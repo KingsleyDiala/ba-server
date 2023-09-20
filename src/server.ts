@@ -1,0 +1,65 @@
+// import module
+import express from 'express';
+import * as dotenv from 'dotenv';
+import userRoutes from './routes/userRoutes.js';
+import studentRoutes from './routes/studentRoutes.js';
+import ticketRoutes from './routes/ticketRoutes.js';
+import appThemeRoutes from './routes/appTheme.js';
+import { notFound, errorHandler } from './middleware/errorMiddleware.js';
+import cookieParser from 'cookie-parser';
+
+
+// Initialize module
+
+dotenv.config();
+const app = express();
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.use(cookieParser());
+
+
+const port = process.env.PORT || 8000;
+
+app.use('/api/v1/tickets', ticketRoutes);
+app.use('/api/v1/users', userRoutes);
+app.use('/api/v1/students', studentRoutes);
+app.use('/api/v1/app-theme', appThemeRoutes);
+
+app.get('/', (req, res) => {
+  res.status(200).json({ message: 'Hello and welcome to the all new ticket-manager API' });
+});
+
+app.use(notFound);
+app.use(errorHandler);
+
+
+app.listen(port, () => console.log(`Server running and listening on port ${port}!`));
+
+
+
+
+
+// Routes ** USERS **
+// ** GET /api/users/profile ** - Get user profile
+// ** POST /api/users ** - Register a user
+// ** POST /api/users/auth ** - Authenticate a user and get token
+// ** POST /api/users/logout ** - Log user out and clear cookie
+// ** PUT /api/users/profile ** - Update user profile
+// ** DELETE /api/users/profile ** - Delete User
+
+
+// ROUTES ** TICKETS **
+// ** GET /api/tickets ** - Get tickets
+// ** GET /api/tickets/ticket ** - Get ticket details
+// ** POST /api/tickets ** - Create new ticket
+// ** PUT /api/tickets/ticket ** - Update ticket
+// ** DELETE /api/tickets/ticket ** - Delete ticket
+
+// ROUTES ** STUDENT **
+// ** GET /api/students ** - Get students
+// ** GET /api/students/student ** - Get student details
+// ** POST /api/students ** - Create new student
+// ** PUT /api/students/student ** - Update student
+// ** DELETE /api/tickets/ticket ** - Delete student
