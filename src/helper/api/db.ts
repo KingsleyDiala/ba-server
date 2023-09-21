@@ -1,6 +1,10 @@
 // Import modules
 import pool from "../../config/db.js";
 import { customAlphabet } from "nanoid";
+import { PrismaClient } from "@prisma/client";
+import { Student } from "@prisma/client";
+
+const prisma = new PrismaClient();
 
 
 interface CheckRecordExistsProps {
@@ -54,6 +58,7 @@ async function getAllRecords(table_name: string): Promise<object | []> {
   );
   return record.rows;
 };
+
 async function getJoinedRecords(table1: string, table2: string, key: string): Promise<object | []> {
   const record = await pool.query(
     `SELECT * FROM ${table1} JOIN ${table2} USING (${key})`,
@@ -83,8 +88,6 @@ async function deleteRecord({ argument, table_name, column_name }: deleteRecordP
     };
   }
 }
-
-
 
 
 export {

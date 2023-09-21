@@ -17,7 +17,7 @@ model User {
   last_name String @db.VarChar(25)
   middle_name String? @db.VarChar(25)
   role Int
-  email String @db.VarChar(50)
+  email String @db.VarChar(50) @unique
   password String @db.VarChar(200)
   created_by BigInt?  // User who created the record
   created_at DateTime @db.Timestamp() @default(now()) // Timestamp of creation
@@ -34,13 +34,13 @@ model Student {
   middle_name String @db.VarChar(25)
   gender String @db.VarChar(10)
   birthday String @db.VarChar(10)
-  email String @db.VarChar(40)
+  email String @db.VarChar(40) @unique
   telephone String @db.VarChar(20)
   address String @db.VarChar(80)
   city String @db.VarChar(30)
   postcode String @db.VarChar(10)
   tickets Ticket[]
-  oders Order[]
+  orders Order[]
   invoices Invoice[]
   created_by BigInt?  // User who created the record
   created_at DateTime @db.Timestamp() @default(now()) // Timestamp of creation
@@ -68,7 +68,7 @@ model Ticket {
 
 // Oder Schema
 model Order {
-  id BigInt @id 
+  id BigInt @id @default(autoincrement())
   student Student @relation(fields: [student_id], references: [id])
   student_id BigInt 
   ticket Ticket @relation(fields: [ticket_id], references: [id])
