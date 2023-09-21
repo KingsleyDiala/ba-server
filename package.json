@@ -1,16 +1,16 @@
 {
-  "name": "ticket-manager",
+  "name": "ba-server",
   "version": "1.0.0",
-  "description": "A ticket manager dashboard",
+  "description": "BA Business Manger Server",
   "type": "module",
-  "main": "server/dist/server.js",
+  "main": "dist/server.js",
   "scripts": {
-    "start": "node server/dist/server.js",
+    "start": "node dist/server.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "tsc",
-    "server": "nodemon server/dist/server.js",
+    "server": "nodemon dist/server.js",
     "client": "npm start --prefix client",
-    "dev": "concurrently \"npm run server\" \"npm run client\""
+    "dev": "concurrently \"npm run server\""
   },
   "keywords": [
     "manager",
@@ -31,9 +31,11 @@
     "concurrently": "^8.0.1",
     "nodemon": "^2.0.22",
     "pg-pool": "^3.6.0",
+    "prisma": "^5.3.1",
     "typescript": "^5.0.4"
   },
   "dependencies": {
+    "@prisma/client": "^5.3.1",
     "bcrypt": "^5.1.0",
     "cookie-parser": "^1.4.6",
     "express-async-handler": "^1.2.0",
