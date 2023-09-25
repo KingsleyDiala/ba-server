@@ -87,7 +87,7 @@ async function deleteStudents(ids: number[]): Promise<boolean> {
 };
 
 // Check student exist
-async function checkStudentExist(email?: string, id?: number): Promise<boolean> {
+async function checkStudentExist(id: number, email?: string): Promise<boolean> {
   try {
     const record = await prisma.student.findMany({
       where: {
@@ -95,7 +95,7 @@ async function checkStudentExist(email?: string, id?: number): Promise<boolean> 
       }
     });
     
-    return record ? true : false;
+    return record.length > 0 ? true : false;
   } catch (error) {
     throw new Error('Prisma encountered a problem checking if user exists!');
   } finally {
@@ -110,4 +110,4 @@ export {
   updateStudent,
   deleteStudents,
   checkStudentExist
-}
+};

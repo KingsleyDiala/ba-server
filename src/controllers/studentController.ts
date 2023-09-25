@@ -2,6 +2,8 @@ import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
 import pool from "../config/db.js";
 import { checkRecordExists, generateUniqueID, getRecord, deleteRecord, getAllRecords } from "../helper/api/db.js";
+import { getAllStudents, getStudent as getSingleStudent } from "../helper/db/fahrschule/students.js";
+import { checkStudentExist } from "../helper/db/fahrschule/students.js";
 
 
 
@@ -9,7 +11,7 @@ import { checkRecordExists, generateUniqueID, getRecord, deleteRecord, getAllRec
 // route        POST api/students/profile
 // @access      Private
 const getStudents: RequestHandler = asyncHandler(async (req, res) => {
-  const record = await getAllRecords('students');
+  const record = await getAllStudents();
   res.status(200).json(record);
 });
 
@@ -17,9 +19,15 @@ const getStudents: RequestHandler = asyncHandler(async (req, res) => {
 // route        POST api/students/profile
 // @access      Private
 const getStudent: RequestHandler = asyncHandler(async (req, res) => {
-  const { id } = req.body;
-  const record = await getRecord({argument: id, table_name: 'students', column_name: 'student_id'})
-  res.status(200).json(record);
+  const { id, email } = req.body;
+  const user = await checkStudentExist(email, id);
+
+  if (user) {
+    const record = await getSingleStudent(id);
+    res.status(200).json(record);
+  } else {
+    res.status(404).json({ message: 'Record not found!' });
+  }
 });
 
 // @desc        Register students
