@@ -1,8 +1,8 @@
 import { customAlphabet } from "nanoid";
 
-function generateUniqueNumericalID(length: number): number {
+function generateUniqueNumericalID(length: number): string {
   let generate: () => string = customAlphabet("1234567890", length);
-  const id = parseInt(generate(), 10);
+  const id = generate();
   return id;
 };
 

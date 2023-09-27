@@ -18,7 +18,7 @@ async function getAllUsers() {
 }
 
 // Return single user
-async function getUser(id: number) {
+async function getUser(id: string) {
   try {
     const record = await prisma.user.findUnique({
       where: { id: id },
@@ -34,7 +34,7 @@ async function getUser(id: number) {
 }
 
 // Update user
-async function updateUser({ id, data }: { id: number; data: User }) {
+async function updateUser({ id, data }: { id: string; data: User }) {
   try {
     const record = await prisma.user.update({
       where: { id: id },
@@ -69,7 +69,7 @@ async function createUser(data: User) {
 }
 
 // Delete user
-async function deleteUsers(ids: number[]): Promise<boolean> {
+async function deleteUsers(ids: string[]): Promise<boolean> {
   try {
     for (const id of ids) {
       const record = await prisma.user.delete({
@@ -87,7 +87,7 @@ async function deleteUsers(ids: number[]): Promise<boolean> {
 };
 
 // Check user exist
-async function checkUserExist(email?: string, id?:number): Promise<boolean> {
+async function checkUserExist(email?: string, id?:string): Promise<boolean> {
   try {
     const record = await prisma.user.findMany({
       where: {

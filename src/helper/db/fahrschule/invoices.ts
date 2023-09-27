@@ -18,7 +18,7 @@ async function getAllInvoices() {
 }
 
 // Return single invoice
-async function getInvoice(id: number) {
+async function getInvoice(id: string) {
   try {
     const record = await prisma.invoice.findUnique({
       where: { id: id },
@@ -34,7 +34,7 @@ async function getInvoice(id: number) {
 }
 
 // Update invoice
-async function updateInvoice({ id, data }: { id: number; data: Invoice }) {
+async function updateInvoice({ id, data }: { id: string; data: Invoice }) {
   try {
     const record = await prisma.invoice.update({
       where: { id: id },
@@ -69,7 +69,7 @@ async function createInvoice(data: Invoice) {
 }
 
 // Delete invoice
-async function deleteInvoices(ids: number[]): Promise<boolean> {
+async function deleteInvoices(ids: string[]): Promise<boolean> {
   try {
     for (const id of ids) {
       const record = await prisma.invoice.delete({
@@ -87,7 +87,7 @@ async function deleteInvoices(ids: number[]): Promise<boolean> {
 };
 
 // Check invoice exist
-async function checkInvoiceExist(id: number): Promise<boolean> {
+async function checkInvoiceExist(id: string): Promise<boolean> {
   try {
     const record = await prisma.student.findUnique({
       where: {id: id}

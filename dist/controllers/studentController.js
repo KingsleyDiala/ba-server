@@ -1,10 +1,11 @@
 import asyncHandler from "express-async-handler";
 import pool from "../config/db.js";
-import { checkRecordExists, generateUniqueID, deleteRecord } from "../helper/api/db.js";
-import { getAllStudents, getStudent as getSingleStudent } from "../helper/db/fahrschule/students.js";
+import { checkRecordExists, deleteRecord } from "../helper/api/db.js";
+import { getAllStudents, getStudent as getSingleStudent, createStudent } from "../helper/db/fahrschule/students.js";
 import { checkStudentExist } from "../helper/db/fahrschule/students.js";
+import { generateUniqueNumericalID } from "../helper/db/general.js";
 // @desc        Get students
-// route        POST api/students/profile
+// route        GET api/students/
 // @access      Private
 const getStudents = asyncHandler(async (req, res) => {
     const record = await getAllStudents();
@@ -15,7 +16,7 @@ const getStudents = asyncHandler(async (req, res) => {
 // @access      Private
 const getStudent = asyncHandler(async (req, res) => {
     const { id, email } = req.body;
-    const user = await checkStudentExist(email, id);
+    const user = await checkStudentExist({ email: email, id: id });
     if (user) {
         const record = await getSingleStudent(id);
         res.status(200).json(record);
@@ -28,26 +29,25 @@ const getStudent = asyncHandler(async (req, res) => {
 // route        POST api/students
 // @access      Public
 const registerStudent = asyncHandler(async (req, res) => {
-    const { first_name, last_name, email, telephone, address, city, postcode, birthday, gender } = req.body;
+    const { email } = req.body;
     // check that user doesn't exist in database
-    if (await checkRecordExists({
-        argument: `${email}`,
-        tableName: "students",
-        columnName: "email",
-    })) {
-        res.status(400);
-        throw new Error("A student with that email already exists in Database");
+    if (await checkStudentExist({ email: email })) {
+        res.status(409);
+        throw new Error("A student with that email already exists in Database.");
     }
     // generate new id
-    const userID = await generateUniqueID({
-        digits: 10,
-        column_name: "student_id",
-        table_name: "students",
-    });
-    const student = await pool.query(`INSERT INTO students
-    (student_id, first_name, last_name, email, telephone, address, city, postcode, birthday, gender)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`, [userID, first_name, last_name, email, telephone, address, city, postcode, birthday, gender]);
-    res.status(201).json(student.rows);
+    let userID;
+    let userExist = true;
+    // Generate new id if id already assigned to a user.
+    while (userExist) {
+        userID = generateUniqueNumericalID(10);
+        userExist = await checkStudentExist({ id: userID });
+    }
+    ;
+    const data = { ...req.body, id: userID, created_by: 1938345928 };
+    // Make api request with data
+    const student = await createStudent(data);
+    res.status(201).json(student);
 });
 // @desc        UPDATE students profile
 // route        PUT api/students/profile

@@ -18,7 +18,7 @@ async function getAllStudents() {
 }
 
 // Return single student
-async function getStudent(id: number) {
+async function getStudent(id: string) {
   try {
     const record = await prisma.student.findUnique({
       where: { id: id },
@@ -34,7 +34,7 @@ async function getStudent(id: number) {
 }
 
 // Update student
-async function updateStudent({ id, data }: { id: number; data: Student }) {
+async function updateStudent({ id, data }: { id: string; data: Student }) {
   try {
     const record = await prisma.student.update({
       where: { id: id },
@@ -69,7 +69,7 @@ async function createStudent(data: Student) {
 }
 
 // Delete student
-async function deleteStudents(ids: number[]): Promise<boolean> {
+async function deleteStudents(ids: string[]): Promise<boolean> {
   try {
     for (const id of ids) {
       const record = await prisma.student.delete({
@@ -87,7 +87,7 @@ async function deleteStudents(ids: number[]): Promise<boolean> {
 };
 
 // Check student exist
-async function checkStudentExist(id: number, email?: string): Promise<boolean> {
+async function checkStudentExist({ id, email }: {id?: string, email?: string}): Promise<boolean> {
   try {
     const record = await prisma.student.findMany({
       where: {
