@@ -14,10 +14,10 @@ async function getAllStudents() {
     }
 }
 // Return single student
-async function getStudent(id) {
+async function getStudent({ id, email }) {
     try {
-        const record = await prisma.student.findUnique({
-            where: { id: id },
+        const record = await prisma.student.findMany({
+            where: { OR: [{ id: id }, { email: email }] },
         });
         return record;
     }

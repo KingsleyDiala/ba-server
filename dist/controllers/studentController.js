@@ -10,13 +10,13 @@ const getStudents = asyncHandler(async (req, res) => {
     res.status(200).json(record);
 });
 // @desc        Get student
-// route        POST api/students/profile
+// route        POST api/students/student/id
 // @access      Private
 const getStudent = asyncHandler(async (req, res) => {
-    const { id, email } = req.body;
+    const { id, email } = req.query;
     const user = await checkStudentExist({ email: email, id: id });
     if (user) {
-        const record = await getSingleStudent(id);
+        const record = await getSingleStudent({ id: id, email: email });
         res.status(200).json(record);
     }
     else {

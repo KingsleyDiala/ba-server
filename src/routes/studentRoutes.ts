@@ -12,7 +12,8 @@ const studentRoutes = express.Router();
 
 studentRoutes.post("/", protect, registerStudent);
 studentRoutes.get('/', protect, getStudents);
-studentRoutes.route("/student").get(protect, getStudent).delete(protect, deleteStudent);
+studentRoutes.route("/student").delete(protect, deleteStudent);
 studentRoutes.patch("/student", protect, updateStudent);
+studentRoutes.get('/student', protect, getStudent);
 
 export default studentRoutes;

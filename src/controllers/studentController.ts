@@ -1,13 +1,10 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
-import pool from "../config/db.js";
-import { checkRecordExists, generateUniqueID, getRecord, deleteRecord, getAllRecords } from "../helper/api/db.js";
 import { getAllStudents, getStudent as getSingleStudent, createStudent, updateStudent as patchStudent, deleteStudents } from "../helper/db/fahrschule/students.js";
 import { checkStudentExist } from "../helper/db/fahrschule/students.js";
 import { generateUniqueNumericalID } from "../helper/db/general.js";
 
 // Types
-import { registerStudentRequestType } from "../types/api/studentController.js";
 import { Student } from "@prisma/client";
 
 
@@ -21,14 +18,15 @@ const getStudents: RequestHandler = asyncHandler(async (req, res) => {
 });
 
 // @desc        Get student
-// route        POST api/students/profile
+// route        POST api/students/student/id
 // @access      Private
 const getStudent: RequestHandler = asyncHandler(async (req, res) => {
-  const { id, email } = req.body;
-  const user = await checkStudentExist({email:email, id: id});
+  const { id, email }: { id?: string, email?: string } = req.query;
+
+  const user = await checkStudentExist({ email: email, id: id });
 
   if (user) {
-    const record = await getSingleStudent(id);
+    const record = await getSingleStudent({ id: id, email: email });
     res.status(200).json(record);
   } else {
     res.status(404).json({ message: 'Record not found!' });
