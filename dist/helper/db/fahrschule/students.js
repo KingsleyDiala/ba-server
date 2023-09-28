@@ -97,5 +97,5 @@ async function checkStudentExist({ id, email }) {
     ;
 }
 ;
-export { getAllStudents, getStudent, createStudent, updateStudent, deleteStudents, checkStudentExist };
+export { getAllStudents, getStudent, createStudent, updateStudent, deleteStudents, checkStudentExist, };
 //# sourceMappingURL=students.js.map

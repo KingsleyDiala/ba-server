@@ -1,7 +1,5 @@
 import asyncHandler from "express-async-handler";
-import pool from "../config/db.js";
-import { checkRecordExists, deleteRecord } from "../helper/api/db.js";
-import { getAllStudents, getStudent as getSingleStudent, createStudent } from "../helper/db/fahrschule/students.js";
+import { getAllStudents, getStudent as getSingleStudent, createStudent, updateStudent as patchStudent, deleteStudents } from "../helper/db/fahrschule/students.js";
 import { checkStudentExist } from "../helper/db/fahrschule/students.js";
 import { generateUniqueNumericalID } from "../helper/db/general.js";
 // @desc        Get students
@@ -44,45 +42,49 @@ const registerStudent = asyncHandler(async (req, res) => {
         userExist = await checkStudentExist({ id: userID });
     }
     ;
-    const data = { ...req.body, id: userID, created_by: 1938345928 };
-    // Make api request with data
+    const data = { ...req.body, id: userID };
+    // Create student with data
     const student = await createStudent(data);
     res.status(201).json(student);
 });
 // @desc        UPDATE students profile
-// route        PUT api/students/profile
+// route        PATCH api/students/student
 // @access      private
 const updateStudent = asyncHandler(async (req, res) => {
-    const { first_name, last_name, email, id, telephone, address, city, postcode, birthday, gender } = req.body;
-    const recordExist = await checkRecordExists({
-        argument: id,
-        tableName: "students",
-        columnName: "student_id",
-    });
+    const { id } = req.body;
+    const recordExist = await checkStudentExist({ id: id });
+    // Trow error if student doesn't exist
     if (!recordExist) {
-        res.status(400);
+        res.status(404);
         throw new Error(`Record not found! Cannot update record with id ${id}.`);
     }
-    else {
-        const updateRecord = await pool.query(`UPDATE students SET first_name = $1, last_name = $2, gender = $3, email=$4, telephone = $5, address = $6, city = $7, postcode = $8, birthday = $9 WHERE student_id = $10 RETURNING *`, [first_name, last_name, gender, email, telephone, address, city, postcode, birthday, id]);
-        updateRecord
-            ? res.status(200).json(updateRecord.rows)
-            : res
-                .status(404)
-                .json({ message: "Something went wrong while updating record." });
-    }
+    const data = { ...req.body };
+    // Patch student with new data
+    const updatedRecord = await patchStudent({ data: data, id: id });
+    res.status(200).json(updatedRecord);
 });
-// @desc        Delete students/destroy token
-// route        DELETE api/students/profile
+// @desc        Delete students/destroy token. Student/s id must be sent in array
+// route        DELETE api/students/student
 // @access      Public
 const deleteStudent = asyncHandler(async (req, res) => {
-    const { id } = req.body;
-    const action = await deleteRecord({
-        argument: `${id}`,
-        table_name: "students",
-        column_name: "student_id",
-    });
-    res.status(200).json(action);
+    const { ids } = req.body;
+    const idsArray = JSON.parse(req.body.ids);
+    // Check if 'ids' is provided and is an array
+    if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
+        res.status(400);
+        throw new Error("Invalid or missing student IDs.");
+    }
+    for (const id of idsArray) {
+        const recordExist = await checkStudentExist({ id: id });
+        // Return error if id doesn't exist
+        if (!recordExist) {
+            res.status(404);
+            throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
+        }
+    }
+    // Delete Record
+    const deletedRecord = await deleteStudents(idsArray);
+    res.status(200).json(deletedRecord);
 });
 export { registerStudent, updateStudent, deleteStudent, getStudents, getStudent };
 //# sourceMappingURL=studentController.js.map

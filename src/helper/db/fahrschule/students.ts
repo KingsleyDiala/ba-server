@@ -103,11 +103,12 @@ async function checkStudentExist({ id, email }: {id?: string, email?: string}): 
   };
 };
 
+
 export {
   getAllStudents,
   getStudent,
   createStudent,
   updateStudent,
   deleteStudents,
-  checkStudentExist
+  checkStudentExist,
 };
