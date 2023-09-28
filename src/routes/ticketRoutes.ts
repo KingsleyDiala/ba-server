@@ -14,7 +14,7 @@ ticketRoutes.route('/').get(protect, getTickets).post(protect, registerTicket);
 ticketRoutes
   .route("/ticket")
   .get(protect, getTicket)
-  .put(protect, updateTicket)
+  .patch(protect, updateTicket)
   .delete(protect, deleteTicket);
 
 export default ticketRoutes;

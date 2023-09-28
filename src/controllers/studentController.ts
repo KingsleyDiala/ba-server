@@ -10,7 +10,7 @@ import { Student } from "@prisma/client";
 
 
 // @desc        Get students
-// route        GET api/students/
+// route        GET api/v1/students/
 // @access      Private
 const getStudents: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllStudents();
@@ -18,7 +18,7 @@ const getStudents: RequestHandler = asyncHandler(async (req, res) => {
 });
 
 // @desc        Get student
-// route        POST api/students/student/id
+// route        POST api/v1/students/student/id
 // @access      Private
 const getStudent: RequestHandler = asyncHandler(async (req, res) => {
   const { id, email }: { id?: string, email?: string } = req.query;
@@ -89,7 +89,6 @@ const updateStudent: RequestHandler = asyncHandler(async (req, res) => {
 // route        DELETE api/students/student
 // @access      Public
 const deleteStudent: RequestHandler = asyncHandler(async (req, res) => {
-  const { ids }: { ids?: string[] } = req.body;
 
   const idsArray = JSON.parse(req.body.ids);
 

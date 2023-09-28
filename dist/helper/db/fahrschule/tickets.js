@@ -16,8 +16,8 @@ async function getAllTickets() {
 // Return single ticket
 async function getTicket(id) {
     try {
-        const record = await prisma.ticket.findUnique({
-            where: { id: id },
+        const record = await prisma.ticket.findMany({
+            where: { OR: [{ id: id }] },
         });
         return record;
     }
@@ -29,7 +29,8 @@ async function getTicket(id) {
     }
 }
 // Update ticket
-async function updateTicket({ id, data }) {
+async function updateTicket(data) {
+    const { id } = data;
     try {
         const record = await prisma.ticket.update({
             where: { id: id },
@@ -60,7 +61,7 @@ async function createTicket(data) {
     }
 }
 // Delete ticket
-async function deleteTicket(ids) {
+async function deleteTickets(ids) {
     try {
         for (const id of ids) {
             const record = await prisma.ticket.delete({
@@ -93,5 +94,5 @@ async function checkTicketExist(id) {
     }
 }
 ;
-export { getAllTickets, getTicket, createTicket, updateTicket, deleteTicket, checkTicketExist };
+export { getAllTickets, getTicket, createTicket, updateTicket, deleteTickets, checkTicketExist };
 //# sourceMappingURL=tickets.js.map

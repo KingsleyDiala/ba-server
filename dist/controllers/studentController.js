@@ -3,14 +3,14 @@ import { getAllStudents, getStudent as getSingleStudent, createStudent, updateSt
 import { checkStudentExist } from "../helper/db/fahrschule/students.js";
 import { generateUniqueNumericalID } from "../helper/db/general.js";
 // @desc        Get students
-// route        GET api/students/
+// route        GET api/v1/students/
 // @access      Private
 const getStudents = asyncHandler(async (req, res) => {
     const record = await getAllStudents();
     res.status(200).json(record);
 });
 // @desc        Get student
-// route        POST api/students/student/id
+// route        POST api/v1/students/student/id
 // @access      Private
 const getStudent = asyncHandler(async (req, res) => {
     const { id, email } = req.query;
