@@ -18,10 +18,12 @@ async function getAllUsers() {
 }
 
 // Return single user
-async function getUser(id: string) {
+async function getUser({ id, email }:{id?: string, email?: string}) {
   try {
-    const record = await prisma.user.findUnique({
-      where: { id: id },
+    const record = await prisma.user.findMany({
+      where: {
+        OR: [{ id: id }, {email: email}],
+      },
     });
     return record;
   } catch (error) {
@@ -34,10 +36,10 @@ async function getUser(id: string) {
 }
 
 // Update user
-async function updateUser({ id, data }: { id: string; data: User }) {
+async function updateUser(data: User) {
   try {
     const record = await prisma.user.update({
-      where: { id: id },
+      where: { id: data.id },
       data: data,
     });
 
@@ -87,7 +89,7 @@ async function deleteUsers(ids: string[]): Promise<boolean> {
 };
 
 // Check user exist
-async function checkUserExist(email?: string, id?:string): Promise<boolean> {
+async function checkUserExist({ email, id }: {email?: string, id?:string}): Promise<boolean> {
   try {
     const record = await prisma.user.findMany({
       where: {
@@ -95,7 +97,7 @@ async function checkUserExist(email?: string, id?:string): Promise<boolean> {
       }
     });
     
-    return record ? true : false;
+    return record.length > 0 ? true : false;
   } catch (error) {
     throw new Error('Prisma encountered a problem checking if record exists!')
   } finally {

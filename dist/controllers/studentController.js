@@ -67,7 +67,6 @@ const updateStudent = asyncHandler(async (req, res) => {
 // route        DELETE api/students/student
 // @access      Public
 const deleteStudent = asyncHandler(async (req, res) => {
-    const { ids } = req.body;
     const idsArray = JSON.parse(req.body.ids);
     // Check if 'ids' is provided and is an array
     if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {

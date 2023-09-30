@@ -1,71 +1,96 @@
 import asyncHandler from "express-async-handler";
-import pool from "../config/db.js";
 import bcrypt from 'bcrypt';
-import { checkRecordExists, generateUniqueID, getRecord, deleteRecord } from "../helper/api/db.js";
+import { getAllUsers, getUser as getSingleUser, updateUser as patchUser, deleteUsers, createUser, checkUserExist } from "../helper/db/fahrschule/users.js";
 import generateToken from "../utils/generateToken.js";
+import { generateUniqueNumericalID } from "../helper/db/general.js";
 // @desc        Auth user/set token
 // route        POST api/users/auth
 // @access      Public
 const authUser = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
-    const user = await pool.query(`SELECT * FROM users WHERE email = $1`, [email]);
-    function userFound() {
-        if (user.rowCount > 0) {
-            return user.rows[0].password;
-        }
-        else {
-            throw new Error("Invalid email or password");
-        }
+    // Make sure there credentials are given
+    if (!email || !password) {
+        res.status(400);
+        throw new Error("Missing credentials");
     }
-    const comparePassword = await bcrypt.compare(password, userFound());
-    if (user.rowCount > 0 && comparePassword) {
-        const token = generateToken(res, user.rows[0].id);
-        res.status(201).json({
-            id: user.rows[0].id,
-            first_name: user.rows[0].first_name,
-            last_name: user.rows[0].last_name,
-            email: user.rows[0].email,
-            role: user.rows[0].role,
-            token,
-        });
+    // check that user exist
+    const userExist = checkUserExist({ email: email });
+    // Authentication forbidden if email doesn't exit
+    if (!userExist) {
+        res.status(401);
+        throw new Error("Invalid email or password");
+    }
+    const user = await getSingleUser({ email: email });
+    const comparePassword = await bcrypt.compare(password, user[0].password);
+    // Generate token
+    if (comparePassword) {
+        const token = generateToken(res, user[0].id);
+        const userWithoutPassword = (({ password, ...rest }) => rest)(user[0]);
+        const data = { ...userWithoutPassword, token };
+        res.status(201).json(data);
     }
     else {
         res.status(401);
         throw new Error('Invalid email or password.');
     }
 });
+// @desc        Get users
+// route        POST api/users
+// @access      Private
+const getUsers = asyncHandler(async (req, res) => {
+    const record = await getAllUsers();
+    res.status(200).json(record);
+});
 // @desc        Get user
 // route        POST api/users/profile
 // @access      Private
 const getUser = asyncHandler(async (req, res) => {
-    const { id } = req.body;
-    const record = await getRecord({ argument: id, table_name: 'users', column_name: 'id' });
-    res.status(200).json(record);
+    const { id } = req.query;
+    // Make sure id is provided
+    if (!id) {
+        res.status(400);
+        throw new Error("No record specified.");
+    }
+    const recordExist = await checkUserExist({ id });
+    if (!recordExist) {
+        res.status(404);
+        throw new Error(`Record not found! Cannot update record with id ${id}.`);
+    }
+    const record = await getSingleUser({ id: id });
+    const response = (({ password, ...rest }) => rest)(record[0]);
+    res.status(200).json(response);
 });
-// @desc        Register user/set token
+// @desc        Register user
 // route        POST api/users
 // @access      Public
 const registerUser = asyncHandler(async (req, res) => {
-    const { email, password, first_name, last_name, admin } = req.body;
-    const hashedPassword = await bcrypt.hash(password, 10);
-    // check that user doesn't exist in database
-    if (await checkRecordExists({
-        argument: `${email}`,
-        tableName: "users",
-        columnName: "email",
-    })) {
-        res.status(400);
-        throw new Error("User already exists");
+    const { email, password } = req.body;
+    const loggedInUser = req.user;
+    // Check that body is present
+    if (!req.body) {
+        throw new Error("No data provided!");
     }
-    ;
+    const userExists = await checkUserExist({ email: email });
+    // check that user doesn't exist in database
+    if (userExists) {
+        res.status(409);
+        throw new Error(`A user with ${email} already exists`);
+    }
     // generate new id
-    const userID = await generateUniqueID({ digits: 10, column_name: 'id', table_name: 'users' });
-    const user = await pool.query(`INSERT INTO users 
-    (id, first_name, last_name, admin, email, password)
-    VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`, [userID, first_name, last_name, admin, email, hashedPassword]);
-    // Insert token before response
-    generateToken(res, user.rows[0].id);
-    res.status(201).json(user.rows);
+    let userID;
+    let userExist = true;
+    // Generate new id if id already assigned to a user.
+    while (userExist) {
+        userID = generateUniqueNumericalID(10);
+        userExist = await checkUserExist({ id: userID });
+    }
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+    // Parsed Values
+    const parsedRole = parseInt(req.body.role);
+    const data = { ...req.body, id: userID, password: hashedPassword, created_by: loggedInUser.id, role: parsedRole };
+    const user = await createUser(data);
+    res.status(201).json(user);
 });
 // @desc        Logout user/destroy token
 // route        POST api/users/Logout
@@ -81,32 +106,44 @@ const logoutUser = asyncHandler(async (req, res) => {
 // route        PUT api/users/profile
 // @access      private
 const updateUser = asyncHandler(async (req, res) => {
-    const { first_name, last_name, admin, email, id } = req.body;
-    const recordExist = await checkRecordExists({ argument: id, tableName: 'users', columnName: 'id' });
-    if (!recordExist) {
+    const { id, password, ...rest } = req.body;
+    // Make sure id is provided
+    if (!id) {
         res.status(400);
+        throw new Error("No record specified.");
+    }
+    const recordExist = await checkUserExist({ id: id });
+    if (!recordExist) {
+        res.status(404);
         throw new Error(`Record not found! Cannot update record with id ${id}.`);
     }
-    else {
-        const updateRecord = await pool.query(`UPDATE users SET first_name = $1, last_name = $2, admin = $3, email=$4 WHERE id = $5 RETURNING *`, [first_name, last_name, admin, email, id]);
-        updateRecord
-            ? res.status(200).json(updateRecord.rows)
-            : res
-                .status(404)
-                .json({ message: "Something went wrong while updating record." });
-    }
+    const updated_by = req.user.id;
+    const updated_at = new Date().toISOString();
+    const data = { ...rest, updated_by, updated_at, id };
+    const updatedRecord = await patchUser(data);
+    const responseData = (({ password, ...rest }) => rest)(updatedRecord);
+    res.status(200).json(responseData);
 });
-// @desc        Delete user/destroy token
+// @desc        Delete user
 // route        DELETE api/users/profile
 // @access      Public
 const deleteUser = asyncHandler(async (req, res) => {
-    const { id } = req.body;
-    const action = await deleteRecord({
-        argument: id,
-        table_name: "users",
-        column_name: "id",
-    });
+    const idsArray = JSON.parse(req.body.ids);
+    // Check if 'ids' is provided and is an array
+    if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0 || !req.body.ids) {
+        res.status(400);
+        throw new Error("Invalid or missing IDs.");
+    }
+    for (const id of idsArray) {
+        const recordExist = await checkUserExist({ id: id });
+        // Return error if id doesn't exist
+        if (!recordExist) {
+            res.status(404);
+            throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
+        }
+    }
+    const action = await deleteUsers(idsArray);
     res.status(200).json(action);
 });
-export { authUser, registerUser, logoutUser, updateUser, deleteUser, getUser };
+export { authUser, registerUser, logoutUser, updateUser, deleteUser, getUser, getUsers };
 //# sourceMappingURL=userController.js.map
