@@ -1,12 +1,12 @@
 import jwt from "jsonwebtoken";
 import expressAsyncHandler from "express-async-handler";
-import { getRecord } from "../helper/api/db.js";
 import { getUser } from "../helper/db/fahrschule/users.js";
 import { Request } from "express";
+import { User } from "@prisma/client";
 
 
-interface GetUserAuthInfoRequest extends Request {
-  user: object,
+export interface GetUserAuthInfoRequest extends Request {
+  user: User,
 };
 const protect = expressAsyncHandler(async (req: GetUserAuthInfoRequest, res, next) => {
   let token: string;
