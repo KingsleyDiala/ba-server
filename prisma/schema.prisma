@@ -12,98 +12,147 @@ datasource db {
 
 // Dashboard User
 model User {
-  id String @id   @db.VarChar(10)
-  first_name String @db.VarChar(25)
-  last_name String @db.VarChar(25)
-  middle_name String? @db.VarChar(25)
-  role Int
-  email String @db.VarChar(50) @unique
-  password String @db.VarChar(200)
-  created_by String?  // User who created the record
-  created_at DateTime @db.Timestamp() @default(now()) // Timestamp of creation
-  updated_by String?  // User who last updated the record
-  updated_at DateTime? // Timestamp of the last update
-  theme Theme?
+  id          String       @id @db.VarChar(10)
+  first_name  String       @db.VarChar(25)
+  last_name   String       @db.VarChar(25)
+  middle_name String?      @db.VarChar(25)
+  email       String       @unique @db.VarChar(50)
+  password    String       @db.VarChar(200)
+  created_by  String? // User who created the record
+  created_at  DateTime     @default(now()) @db.Timestamp() // Timestamp of creation
+  updated_by  String? // User who last updated the record
+  updated_at  DateTime? // Timestamp of the last update
+  theme       Theme?
+  role        Role?
+  Instructor  Instructor[]
+}
+
+// Driving instructor Schema
+model Instructor {
+  id             String    @id @db.VarChar(10)
+  first_name     String    @db.VarChar(25)
+  last_name      String    @db.VarChar(25)
+  middle_name    String    @db.VarChar(25)
+  gender         String    @db.VarChar(10)
+  birthday       String    @db.VarChar(10)
+  email          String    @unique @db.VarChar(40)
+  telephone      String    @db.VarChar(20)
+  address        String    @db.VarChar(80)
+  city           String    @db.VarChar(30)
+  postcode       String    @db.VarChar(10)
+  training_class String[]  @db.VarChar(10)
+  active_since   DateTime?
+  active_till    DateTime?
+  also_active_at String    @db.VarChar(50)
+  students       Student[]
+  password       String?   @db.VarChar(200)
+  user           User?     @relation(fields: [created_by], references: [id])
+  created_by     String?
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  updated_by     String?
 }
 
 // Student Table
 model Student {
-  id String  @id    @db.VarChar(10)
-  first_name String @db.VarChar(25)
-  last_name String @db.VarChar(25)
-  middle_name String @db.VarChar(25)
-  gender String @db.VarChar(10)
-  birthday String @db.VarChar(10)
-  email String @db.VarChar(40) @unique
-  telephone String @db.VarChar(20)
-  address String @db.VarChar(80)
-  city String @db.VarChar(30)
-  postcode String @db.VarChar(10)
-  tickets Ticket[]
-  orders Order[]
-  invoices Invoice[]
-  created_by String?  // User who created the record
-  created_at DateTime @db.Timestamp() @default(now()) // Timestamp of creation
-  updated_by String?  // User who last updated the record
-  updated_at DateTime? // Timestamp of the last update
+  id            String      @id @db.VarChar(10)
+  first_name    String      @db.VarChar(25)
+  last_name     String      @db.VarChar(25)
+  middle_name   String      @db.VarChar(25)
+  gender        String      @db.VarChar(10)
+  birthday      String      @db.VarChar(10)
+  email         String      @unique @db.VarChar(40)
+  telephone     String      @db.VarChar(20)
+  address       String      @db.VarChar(80)
+  city          String      @db.VarChar(30)
+  postcode      String      @db.VarChar(10)
+  registered_at DateTime?
+  location      String?     @db.VarChar(25)
+  class         String?     @db.VarChar(10)
+  salutation    String?     @db.VarChar(10)
+  issue_type    String?     @db.VarChar(30)
+  course        String?     @db.VarChar(30)
+  price_list    String?     @db.VarChar(30)
+  language      String?     @db.VarChar(30)
+  citizenship   String?     @db.VarChar(30)
+  instructore   String?     @db.VarChar(30)
+  info          String?     @db.VarChar(100)
+  visual_aid    Boolean?
+  tickets       Ticket[]
+  orders        Order[]
+  invoices      Invoice[]
+  instructor    Instructor? @relation(fields: [instructor_id], references: [id])
+  instructor_id String
+  created_by    String? // User who created the record
+  created_at    DateTime    @default(now()) @db.Timestamp() // Timestamp of creation
+  updated_by    String? // User who last updated the record
+  updated_at    DateTime? // Timestamp of the last update
 }
 
 // Ticket Schema
 model Ticket {
-  id           String       @id @db.VarChar(10)
-  student      Student   @relation(fields: [student_id], references: [id])
-  student_id   String
-  units        Int       @db.Integer
-  price        Decimal
-  drive_type    String    @db.VarChar(20)
-  comment      String?   @db.VarChar(200)
-  payment_method String   @db.VarChar(20)
-  paid         Boolean
-  oder         Order?
-  created_by String?  // User who created the record
-  created_at DateTime @db.Timestamp() @default(now()) // Timestamp of creation
-  updated_by String?  // User who last updated the record
-  updated_at DateTime? // Timestamp of the last update
+  id             String    @id @db.VarChar(10)
+  student        Student   @relation(fields: [student_id], references: [id])
+  student_id     String
+  units          Int       @db.Integer
+  price          Decimal
+  drive_type     String    @db.VarChar(20)
+  comment        String?   @db.VarChar(200)
+  payment_method String    @db.VarChar(20)
+  paid           Boolean
+  oder           Order?
+  created_by     String? // User who created the record
+  created_at     DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
+  updated_by     String? // User who last updated the record
+  updated_at     DateTime? // Timestamp of the last update
 }
 
 // Oder Schema
 model Order {
-  id Int @id @default(autoincrement())
-  student Student @relation(fields: [student_id], references: [id])
-  student_id String 
-  ticket Ticket @relation(fields: [ticket_id], references: [id])
-  ticket_id String @unique
-  invoice Invoice?
-  created_by String?  // User who created the record
-  created_at DateTime @db.Timestamp() @default(now()) // Timestamp of creation
-  updated_by String?  // User who last updated the record
+  id         Int       @id @default(autoincrement())
+  student    Student   @relation(fields: [student_id], references: [id])
+  student_id String
+  ticket     Ticket    @relation(fields: [ticket_id], references: [id])
+  ticket_id  String    @unique
+  invoice    Invoice?
+  created_by String? // User who created the record
+  created_at DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
+  updated_by String? // User who last updated the record
   updated_at DateTime? // Timestamp of the last update
 }
 
 // INVOICE SCHEMA
 model Invoice {
-  id String @id @db.VarChar(10)
-  student Student @relation(fields: [student_id], references: [id])
-  student_id String @unique
-  order Order @relation(fields: [order_id], references: [id])
-  order_id Int @unique
-  created_by String?  // User who created the record
-  created_at DateTime @db.Timestamp() @default(now()) // Timestamp of creation
-  updated_by String?  // User who last updated the record
+  id         String    @id @db.VarChar(10)
+  student    Student   @relation(fields: [student_id], references: [id])
+  student_id String    @unique
+  order      Order     @relation(fields: [order_id], references: [id])
+  order_id   Int       @unique
+  created_by String? // User who created the record
+  created_at DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
+  updated_by String? // User who last updated the record
   updated_at DateTime? // Timestamp of the last update
 }
 
 // APP Theme
 model Theme {
-  id Int @id @default(autoincrement())
-  user User @relation(fields: [user_id], references: [id])
-  user_id String @unique
-  color_scheme String @db.VarChar(10) @default("light")
-  navigation_positon String @db.VarChar(15) @default("vertical")
+  id                       Int     @id @default(autoincrement())
+  user                     User    @relation(fields: [user_id], references: [id])
+  user_id                  String  @unique
+  color_scheme             String  @default("light") @db.VarChar(10)
+  navigation_positon       String  @default("vertical") @db.VarChar(15)
   semi_dark_header_sidebar Boolean @default(false)
-  layout_style String @db.VarChar(10) @default("full")
-  navbar_type String @db.VarChar(10) @default("sticky")
-  router_transtion String @db.VarChar(20) @default("none")
+  layout_style             String  @default("full") @db.VarChar(10)
+  navbar_type              String  @default("sticky") @db.VarChar(10)
+  router_transtion         String  @default("none") @db.VarChar(20)
 }
 
-
+// Roles Schema
+model Role {
+  id         Int       @id @default(autoincrement())
+  name       String    @db.VarChar(15)
+  created_at DateTime? @default(now())
+  updated_at DateTime? @updatedAt
+  user       User?     @relation(fields: [created_by], references: [id])
+  created_by String?   @unique
+}
