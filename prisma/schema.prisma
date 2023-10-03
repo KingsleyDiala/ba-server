@@ -75,7 +75,6 @@ model Student {
   price_list    String?     @db.VarChar(30)
   language      String?     @db.VarChar(30)
   citizenship   String?     @db.VarChar(30)
-  instructore   String?     @db.VarChar(30)
   info          String?     @db.VarChar(100)
   visual_aid    Boolean?
   tickets       Ticket[]
