@@ -1,11 +1,15 @@
 import Pool from 'pg-pool'
 
 const pool = new Pool({
-  user: 'kingsley-diala',
-  password: 'starboybuski',
-  host: 'localhost',
-  port: 5432,
-  database: 'tickets'
+  user:  process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  host: process.env.DB_HOST,
+  port: process.env.DB_PORT as unknown as number,
+  database: process.env.DB_NAME,
+  ssl: true,
+  max: 20,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 2000,
 });
 
 

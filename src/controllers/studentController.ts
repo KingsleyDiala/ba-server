@@ -8,7 +8,6 @@ import { generateUniqueNumericalID } from "../helper/db/general.js";
 import { Student } from "@prisma/client";
 
 
-
 // @desc        Get students
 // route        GET api/v1/students/
 // @access      Private
@@ -76,7 +75,7 @@ const updateStudent: RequestHandler = asyncHandler(async (req, res) => {
   if (!recordExist) {
     res.status(404);
     throw new Error(`Record not found! Cannot update record with id ${id}.`);
-  } 
+  }
 
   const data = { ...req.body }
   // Patch student with new data
