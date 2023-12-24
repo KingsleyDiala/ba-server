@@ -10,6 +10,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+
 // Dashboard User
 model User {
   id          String       @id @db.VarChar(10)
@@ -18,13 +19,10 @@ model User {
   middle_name String?      @db.VarChar(25)
   email       String       @unique @db.VarChar(50)
   password    String       @db.VarChar(200)
-  created_by  String? // User who created the record
   created_at  DateTime     @default(now()) @db.Timestamp() // Timestamp of creation
-  updated_by  String? // User who last updated the record
-  updated_at  DateTime? // Timestamp of the last update
+  audit_logs  AuditLog[]
   theme       Theme?
-  role        Role?
-  Instructor  Instructor[]
+  roles       UserRole[]
 }
 
 // Driving instructor Schema
@@ -46,11 +44,7 @@ model Instructor {
   also_active_at String    @db.VarChar(50)
   students       Student[]
   password       String?   @db.VarChar(200)
-  user           User?     @relation(fields: [created_by], references: [id])
-  created_by     String?
   created_at     DateTime  @default(now())
-  updated_at     DateTime  @updatedAt
-  updated_by     String?
 }
 
 // Student Table
@@ -77,81 +71,116 @@ model Student {
   citizenship   String?     @db.VarChar(30)
   info          String?     @db.VarChar(100)
   visual_aid    Boolean?
+  deleted_at    DateTime?   @db.Timestamp()
   tickets       Ticket[]
   orders        Order[]
   invoices      Invoice[]
   instructor    Instructor? @relation(fields: [instructor_id], references: [id])
   instructor_id String
-  created_by    String? // User who created the record
   created_at    DateTime    @default(now()) @db.Timestamp() // Timestamp of creation
-  updated_by    String? // User who last updated the record
-  updated_at    DateTime? // Timestamp of the last update
 }
 
 // Ticket Schema
 model Ticket {
   id             String    @id @db.VarChar(10)
   student        Student   @relation(fields: [student_id], references: [id])
-  student_id     String
+  student_id     String    @db.Text
   units          Int       @db.Integer
-  price          Decimal
+  price          Decimal   @db.Decimal(65, 2)
   drive_type     String    @db.VarChar(20)
   comment        String?   @db.VarChar(200)
   payment_method String    @db.VarChar(20)
-  paid           Boolean
+  paid           Boolean   @default(false)
   oder           Order?
-  created_by     String? // User who created the record
   created_at     DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  updated_by     String? // User who last updated the record
-  updated_at     DateTime? // Timestamp of the last update
 }
 
 // Oder Schema
 model Order {
-  id         Int       @id @default(autoincrement())
+  id         String    @id @db.VarChar(10)
   student    Student   @relation(fields: [student_id], references: [id])
   student_id String
   ticket     Ticket    @relation(fields: [ticket_id], references: [id])
   ticket_id  String    @unique
-  invoice    Invoice?
-  created_by String? // User who created the record
+  invoice    Invoice?  
   created_at DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  updated_by String? // User who last updated the record
-  updated_at DateTime? // Timestamp of the last update
 }
 
 // INVOICE SCHEMA
 model Invoice {
   id         String    @id @db.VarChar(10)
+  number     String    @unique @db.VarChar(10)
   student    Student   @relation(fields: [student_id], references: [id])
   student_id String    @unique
   order      Order     @relation(fields: [order_id], references: [id])
-  order_id   Int       @unique
-  created_by String? // User who created the record
+  order_id   String       @unique
   created_at DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  updated_by String? // User who last updated the record
-  updated_at DateTime? // Timestamp of the last update
 }
 
 // APP Theme
 model Theme {
-  id                       Int     @id @default(autoincrement())
+  id                       String  @id @db.VarChar(10)
   user                     User    @relation(fields: [user_id], references: [id])
   user_id                  String  @unique
   color_scheme             String  @default("light") @db.VarChar(10)
-  navigation_positon       String  @default("vertical") @db.VarChar(15)
-  semi_dark_header_sidebar Boolean @default(false)
-  layout_style             String  @default("full") @db.VarChar(10)
-  navbar_type              String  @default("sticky") @db.VarChar(10)
-  router_transtion         String  @default("none") @db.VarChar(20)
+  layout_style             String  @default("beryllium") @db.VarChar(10)
+  color_palette            String  @default("blue") @db.VarChar(10)
+  created_at               DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
 }
 
-// Roles Schema
+// APP Role
+
+// Role Model
 model Role {
-  id         Int       @id @default(autoincrement())
-  name       String    @db.VarChar(15)
-  created_at DateTime? @default(now())
-  updated_at DateTime? @updatedAt
-  user       User?     @relation(fields: [created_by], references: [id])
-  created_by String?   @unique
+  id          String         @id @db.VarChar(10)
+  name        String         @unique @db.VarChar(50)
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+// Permission Model
+model Permission {
+  id    String         @id @db.VarChar(10)
+  name  String         @unique @db.VarChar(50)
+  roles RolePermission[]
+}
+
+// Many-to-Many Relationship between User and Role
+model UserRole {
+  user   User   @relation(fields: [user_id], references: [id])
+  user_id String
+  role   Role   @relation(fields: [role_id], references: [id])
+  role_id String
+
+  @@id([user_id, role_id])
+}
+
+// Many-to-Many Relationship between Role and Permission
+model RolePermission {
+  role        Role        @relation(fields: [role_id], references: [id])
+  role_id     String
+  permission  Permission  @relation(fields: [permission_id], references: [id])
+  permission_id String
+
+  @@id([role_id, permission_id])
+}
+
+// AcTION
+enum Action {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+// Audit Log Schema
+model AuditLog {
+  id           String    @id @db.VarChar(20)
+  entity       String    // Name of the entity/model being audited
+  entity_id     String    // ID of the entity being audited
+  action       Action    // Action performed (create, update, delete, etc.)
+  old_value     Json?   // Old value if applicable (for update operations)
+  newValue     Json?   // New value if applicable (for update operations)
+  user         User?     @relation(fields: [user_id], references: [id])
+  user_id      String?   // User who performed the action
+  timestamp    DateTime  @default(now()) @db.Timestamp()
 }
