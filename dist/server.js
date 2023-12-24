@@ -8,9 +8,11 @@ import appThemeRoutes from './routes/appTheme.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import cookieParser from 'cookie-parser';
 import { protect } from './middleware/authMiddleware.js';
+import helmet from 'helmet';
 // Initialize module
 dotenv.config();
 const app = express();
+app.use(helmet());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());

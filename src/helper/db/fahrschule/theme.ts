@@ -18,7 +18,7 @@ async function getAllThemes() {
 }
 
 // Return single theme
-async function getTheme(id: number) {
+async function getTheme(id: string) {
   try {
     const record = await prisma.theme.findUnique({
       where: { id: id },
@@ -34,7 +34,7 @@ async function getTheme(id: number) {
 }
 
 // Update theme
-async function updateTheme({ id, data }: { id: number; data: Theme }) {
+async function updateTheme({ id, data }: { id: string; data: Theme }) {
   try {
     const record = await prisma.theme.update({
       where: { id: id },
@@ -69,7 +69,7 @@ async function createTheme(data: Theme) {
 }
 
 // Delete theme
-async function deleteThemes(ids: number[]): Promise<boolean> {
+async function deleteThemes(ids: string[]): Promise<boolean> {
   try {
     for (const id of ids) {
       const record = await prisma.theme.delete({

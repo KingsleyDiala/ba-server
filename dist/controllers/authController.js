@@ -1,0 +1,91 @@
+import asyncHandler from "express-async-handler";
+import bcrypt from "bcrypt";
+import { getUser as getSingleUser, createUser, checkUserExist, } from "../helper/db/auth/users.js";
+import { generateUniqueNumericalID } from "../helper/db/general.js";
+import generateToken from "../utils/generateToken.js";
+// @desc        Auth user/set token
+// route        POST api/users/auth
+// @access      Public
+const authUser = asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
+    // Make sure there credentials are given
+    if (!email || !password) {
+        res.status(400).json({ message: "Missing credentials" });
+        throw new Error("Missing credentials");
+    }
+    // check that user exist
+    const userExist = checkUserExist({ email: email });
+    // Authentication forbidden if email doesn't exit
+    if (!userExist) {
+        res.status(401).json({ message: "Invalid email or password" });
+        throw new Error("Invalid email or password");
+    }
+    const user = await getSingleUser({ email: email });
+    const comparePassword = await bcrypt.compare(password, user[0].password);
+    // Generate token
+    if (comparePassword) {
+        const token = generateToken(res, user[0].id);
+        // Remove password from user object
+        const userWithoutPassword = (({ password, ...rest }) => rest)(user[0]);
+        const data = { ...userWithoutPassword, token };
+        res.status(200).json(data);
+    }
+    else {
+        res.status(401).json({ message: "Invalid email or password" });
+        throw new Error("Invalid email or password.");
+    }
+});
+// @desc        Register user
+// route        POST api/users
+// @access      Public
+const registerUser = asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
+    const loggedInUser = req.user;
+    // Check that body is present
+    if (!req.body) {
+        res.status(400).json({ message: "No data provided!" });
+        throw new Error("No data provided!");
+    }
+    const userExists = await checkUserExist({ email: email });
+    // check that user doesn't exist in database
+    if (userExists) {
+        res.status(409).json({ message: "User already exists!" });
+        throw new Error(`A user with ${email} already exists`);
+    }
+    // generate new id
+    let userID;
+    let checkIDTaken = true;
+    // Generate new id if id already assigned to a user.
+    while (checkIDTaken) {
+        userID = generateUniqueNumericalID(10);
+        checkIDTaken = await checkUserExist({ id: userID });
+        if (!checkIDTaken) {
+            break;
+        }
+    }
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+    // Parsed Values
+    const parsedRole = parseInt(req.body.role);
+    const data = {
+        ...req.body,
+        id: userID,
+        password: hashedPassword,
+        created_by: loggedInUser.id,
+        role: parsedRole,
+    };
+    const user = await createUser(data);
+    res.status(201).json(user);
+});
+// @desc        Logout user/destroy token
+// route        POST api/users/Logout
+// @access      private
+const logoutUser = asyncHandler(async (req, res) => {
+    res.cookie("jwt", "", {
+        expires: new Date(0),
+        httpOnly: true,
+    });
+    res.status(200).json({ message: "User Logged out!" });
+});
+export { registerUser, logoutUser, authUser };
+//# sourceMappingURL=authController.js.map

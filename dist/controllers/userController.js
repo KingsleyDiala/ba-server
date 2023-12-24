@@ -1,39 +1,5 @@
 import asyncHandler from "express-async-handler";
-import bcrypt from 'bcrypt';
-import { getAllUsers, getUser as getSingleUser, updateUser as patchUser, deleteUsers, createUser, checkUserExist } from "../helper/db/fahrschule/users.js";
-import generateToken from "../utils/generateToken.js";
-import { generateUniqueNumericalID } from "../helper/db/general.js";
-// @desc        Auth user/set token
-// route        POST api/users/auth
-// @access      Public
-const authUser = asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
-    // Make sure there credentials are given
-    if (!email || !password) {
-        res.status(400);
-        throw new Error("Missing credentials");
-    }
-    // check that user exist
-    const userExist = checkUserExist({ email: email });
-    // Authentication forbidden if email doesn't exit
-    if (!userExist) {
-        res.status(401);
-        throw new Error("Invalid email or password");
-    }
-    const user = await getSingleUser({ email: email });
-    const comparePassword = await bcrypt.compare(password, user[0].password);
-    // Generate token
-    if (comparePassword) {
-        const token = generateToken(res, user[0].id);
-        const userWithoutPassword = (({ password, ...rest }) => rest)(user[0]);
-        const data = { ...userWithoutPassword, token };
-        res.status(201).json(data);
-    }
-    else {
-        res.status(401);
-        throw new Error('Invalid email or password.');
-    }
-});
+import { getAllUsers, getUser as getSingleUser, updateUser as patchUser, deleteUsers, checkUserExist, } from "../helper/db/auth/users.js";
 // @desc        Get users
 // route        POST api/users
 // @access      Private
@@ -59,48 +25,6 @@ const getUser = asyncHandler(async (req, res) => {
     const record = await getSingleUser({ id: id });
     const response = (({ password, ...rest }) => rest)(record[0]);
     res.status(200).json(response);
-});
-// @desc        Register user
-// route        POST api/users
-// @access      Public
-const registerUser = asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
-    const loggedInUser = req.user;
-    // Check that body is present
-    if (!req.body) {
-        throw new Error("No data provided!");
-    }
-    const userExists = await checkUserExist({ email: email });
-    // check that user doesn't exist in database
-    if (userExists) {
-        res.status(409);
-        throw new Error(`A user with ${email} already exists`);
-    }
-    // generate new id
-    let userID;
-    let userExist = true;
-    // Generate new id if id already assigned to a user.
-    while (userExist) {
-        userID = generateUniqueNumericalID(10);
-        userExist = await checkUserExist({ id: userID });
-    }
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-    // Parsed Values
-    const parsedRole = parseInt(req.body.role);
-    const data = { ...req.body, id: userID, password: hashedPassword, created_by: loggedInUser.id, role: parsedRole };
-    const user = await createUser(data);
-    res.status(201).json(user);
-});
-// @desc        Logout user/destroy token
-// route        POST api/users/Logout
-// @access      private
-const logoutUser = asyncHandler(async (req, res) => {
-    res.cookie('jwt', '', {
-        expires: new Date(0),
-        httpOnly: true,
-    });
-    res.status(200).json({ message: 'User Logged out!' });
 });
 // @desc        UPDATE user profile
 // route        PUT api/users/profile
@@ -130,7 +54,10 @@ const updateUser = asyncHandler(async (req, res) => {
 const deleteUser = asyncHandler(async (req, res) => {
     const idsArray = JSON.parse(req.body.ids);
     // Check if 'ids' is provided and is an array
-    if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0 || !req.body.ids) {
+    if (!idsArray ||
+        !Array.isArray(idsArray) ||
+        idsArray.length === 0 ||
+        !req.body.ids) {
         res.status(400);
         throw new Error("Invalid or missing IDs.");
     }
@@ -145,5 +72,5 @@ const deleteUser = asyncHandler(async (req, res) => {
     const action = await deleteUsers(idsArray);
     res.status(200).json(action);
 });
-export { authUser, registerUser, logoutUser, updateUser, deleteUser, getUser, getUsers };
+export { updateUser, deleteUser, getUser, getUsers };
 //# sourceMappingURL=userController.js.map

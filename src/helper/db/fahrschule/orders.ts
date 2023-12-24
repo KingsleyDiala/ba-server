@@ -18,7 +18,7 @@ async function getAllOrders() {
 }
 
 // Return single order
-async function getOrder(id: number) {
+async function getOrder(id: string) {
   try {
     const record = await prisma.order.findUnique({
       where: { id: id },
@@ -34,7 +34,7 @@ async function getOrder(id: number) {
 }
 
 // Update order
-async function updateOrder({ id, data }: { id: number; data: Order }) {
+async function updateOrder({ id, data }: { id: string; data: Order }) {
   try {
     const record = await prisma.order.update({
       where: { id: id },
@@ -69,7 +69,7 @@ async function createOrder(data: Order) {
 }
 
 // Delete order
-async function deleteOrders(ids: number[]): Promise<boolean> {
+async function deleteOrders(ids: string[]): Promise<boolean> {
   try {
     for (const id of ids) {
       const record = await prisma.order.delete({
@@ -87,7 +87,7 @@ async function deleteOrders(ids: number[]): Promise<boolean> {
 }
 
 // Check order exist
-async function checkOrderExist(id: number): Promise<boolean> {
+async function checkOrderExist(id: string): Promise<boolean> {
   try {
     const record = await prisma.order.findUnique({
       where: {id: id}
