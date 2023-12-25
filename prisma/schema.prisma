@@ -11,6 +11,49 @@ datasource db {
 }
 
 
+
+// APP Role
+
+// Role Model
+model Role {
+  id          String         @id @db.VarChar(20)
+  name        String         @unique @db.VarChar(50)
+  permissions RolePermission[]
+  users       UserRole[]
+  deleted_at  DateTime?      @db.Timestamp()
+}
+
+// Permission Model
+model Permission {
+  id    String         @id @db.VarChar(20)
+  name  String         @unique @db.VarChar(50)
+  roles RolePermission[]
+  deleted_at  DateTime?      @db.Timestamp()
+}
+
+// Many-to-Many Relationship between User and Role
+model UserRole {
+  user   User   @relation(fields: [user_id], references: [id])
+  user_id String
+  role   Role   @relation(fields: [role_id], references: [id])
+  role_id String
+  deleted_at DateTime? @db.Timestamp()
+
+  @@id([user_id, role_id])
+}
+
+// Many-to-Many Relationship between Role and Permission
+model RolePermission {
+  role        Role        @relation(fields: [role_id], references: [id])
+  role_id     String
+  permission  Permission  @relation(fields: [permission_id], references: [id])
+  permission_id String
+  deleted_at  DateTime?   @db.Timestamp()
+
+  @@id([role_id, permission_id])
+}
+
+
 // Dashboard User
 model User {
   id          String       @id @db.VarChar(10)
@@ -84,7 +127,7 @@ model Student {
 
 // Oder Schema
 model Order {
-  id         String    @id @db.VarChar(10) 
+  id         String    @id @db.VarChar(20) 
   order_number String  @unique @db.VarChar(10)
   total_price Decimal  @db.Decimal(65, 2)
   order_date DateTime  @db.Timestamp()
@@ -95,7 +138,7 @@ model Order {
   deleted_at DateTime? @db.Timestamp()
   student_id String
   tickets     Ticket[]
-  invoice    Invoice?  
+  invoice    Invoice[]
   created_at DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
 }
 
@@ -117,21 +160,30 @@ model Ticket {
   deleted_at     DateTime? @db.Timestamp()
 }
 
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  VOID
+}
+
 // INVOICE SCHEMA
 model Invoice {
-  id         String    @id @db.VarChar(10)
-  number     String    @unique @db.VarChar(10)
+  id         String    @id @db.VarChar(20)
+  invoice_number     String    @unique @db.VarChar(10)
+  issue_date DateTime  @db.Timestamp()
+  due_date   DateTime  @db.Timestamp()
   student    Student   @relation(fields: [student_id], references: [id])
   student_id String    @unique
-  order      Order     @relation(fields: [order_id], references: [id])
-  order_id   String       @unique
+  orders     Order[]  
   created_at DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at DateTime? @db.Timestamp()
 }
 
 // APP Theme
 model Theme {
-  id                       String  @id @db.VarChar(10)
+  id                       String  @id @db.VarChar(20)
   user                     User    @relation(fields: [user_id], references: [id])
   user_id                  String  @unique
   color_scheme             String  @default("light") @db.VarChar(10)
@@ -139,47 +191,6 @@ model Theme {
   color_palette            String  @default("blue") @db.VarChar(10)
   created_at               DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at               DateTime? @db.Timestamp()
-}
-
-// APP Role
-
-// Role Model
-model Role {
-  id          String         @id @db.VarChar(10)
-  name        String         @unique @db.VarChar(50)
-  permissions RolePermission[]
-  users       UserRole[]
-  deleted_at  DateTime?      @db.Timestamp()
-}
-
-// Permission Model
-model Permission {
-  id    String         @id @db.VarChar(10)
-  name  String         @unique @db.VarChar(50)
-  roles RolePermission[]
-  deleted_at  DateTime?      @db.Timestamp()
-}
-
-// Many-to-Many Relationship between User and Role
-model UserRole {
-  user   User   @relation(fields: [user_id], references: [id])
-  user_id String
-  role   Role   @relation(fields: [role_id], references: [id])
-  role_id String
-  deleted_at DateTime? @db.Timestamp()
-
-  @@id([user_id, role_id])
-}
-
-// Many-to-Many Relationship between Role and Permission
-model RolePermission {
-  role        Role        @relation(fields: [role_id], references: [id])
-  role_id     String
-  permission  Permission  @relation(fields: [permission_id], references: [id])
-  permission_id String
-  deleted_at  DateTime?   @db.Timestamp()
-
-  @@id([role_id, permission_id])
 }
 
 // AcTION
@@ -202,3 +213,4 @@ model AuditLog {
   timestamp    DateTime  @default(now()) @db.Timestamp()
   deleted_at   DateTime? @db.Timestamp()
 }
+

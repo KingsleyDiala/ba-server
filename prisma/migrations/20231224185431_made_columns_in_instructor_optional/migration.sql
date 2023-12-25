@@ -1,5 +1,0 @@
--- AlterTable
-ALTER TABLE "Instructor" ALTER COLUMN "middle_name" DROP NOT NULL,
-ALTER COLUMN "address" DROP NOT NULL,
-ALTER COLUMN "city" DROP NOT NULL,
-ALTER COLUMN "postcode" DROP NOT NULL;
