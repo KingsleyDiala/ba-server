@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getTicket as getSingleTicket, getAllTickets, checkTicketExist, createTicket, updateTicket as patchTicket, deleteTickets } from "../helper/db/fahrschule/tickets.js";
-import { generateUniqueNumericalID } from "../helper/db/general.js";
+import { getTicket as getSingleTicket, getAllTickets, checkTicketExist, createTicket, updateTicket as patchTicket, deleteTickets, } from "../helper/db/fahrschule/tickets.js";
+import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 // @desc        Get tickets
 // route        POST api/v1/fahrschule/tickets
 // @access      Private
@@ -28,7 +28,7 @@ const registerTicket = asyncHandler(async (req, res) => {
     // Confirm that data is sent with request
     if (!req.body) {
         res.status(400);
-        throw new Error('No data sent to server');
+        throw new Error("No data sent to server");
     }
     // generate new id
     let userID;
@@ -38,11 +38,16 @@ const registerTicket = asyncHandler(async (req, res) => {
         userID = generateUniqueNumericalID(10);
         ticketExists = await checkTicketExist(userID);
     }
-    ;
     const parsedPrice = parseFloat(req.body.price);
     const parsedUnits = parseInt(req.body.units);
-    const parsedPaid = req.body.paid === 'true';
-    const data = { ...req.body, id: userID, price: parsedPrice, units: parsedUnits, paid: parsedPaid };
+    const parsedPaid = req.body.paid === "true";
+    const data = {
+        ...req.body,
+        id: userID,
+        price: parsedPrice,
+        units: parsedUnits,
+        paid: parsedPaid,
+    };
     // Create a new ticket with data
     const ticket = await createTicket(data);
     res.status(201).json(ticket);
@@ -62,7 +67,12 @@ const updateTicket = asyncHandler(async (req, res) => {
     const parsedPrice = parseFloat(req.body.price);
     const parsedUnits = parseInt(req.body.units);
     const parsedPaid = req.body.paid === "true";
-    const data = { ...req.body, price: parsedPrice, units: parsedUnits, paid: parsedPaid };
+    const data = {
+        ...req.body,
+        price: parsedPrice,
+        units: parsedUnits,
+        paid: parsedPaid,
+    };
     // Patch student with new data
     const updatedTicket = await patchTicket(data);
     res.status(200).json(updatedTicket);

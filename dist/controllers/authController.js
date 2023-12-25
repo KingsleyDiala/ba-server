@@ -1,7 +1,7 @@
 import asyncHandler from "express-async-handler";
 import bcrypt from "bcrypt";
 import { getUser as getSingleUser, createUser, checkUserExist, } from "../helper/db/auth/users.js";
-import { generateUniqueNumericalID } from "../helper/db/general.js";
+import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 // @desc        Auth user/set token
 // route        POST api/users/auth

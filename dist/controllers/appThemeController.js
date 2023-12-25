@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
 import pool from "../config/db.js";
-import { checkRecordExists, getRecord, } from "../helper/api/db.js";
+import { checkRecordExists, getRecord } from "../helper/db/index.js";
 // @desc        Get app theme
 // route        GET api/appTheme
 // @access      Private
@@ -17,7 +17,7 @@ const getAppTheme = asyncHandler(async (req, res) => {
 // route        PUT api/appTheme
 // @access      private
 const updateAppTheme = asyncHandler(async (req, res) => {
-    const { user_id, layout_type, layout_color, layout_width, menu_position, sidebar_type, sidebar_theme, topbar_theme } = req.body;
+    const { user_id, layout_type, layout_color, layout_width, menu_position, sidebar_type, sidebar_theme, topbar_theme, } = req.body;
     const recordExist = await checkRecordExists({
         argument: user_id,
         tableName: "dashboard_theme",
@@ -28,7 +28,16 @@ const updateAppTheme = asyncHandler(async (req, res) => {
         throw new Error(`Record not found! Cannot update record with user id ${user_id}.`);
     }
     else {
-        const updateRecord = await pool.query(`UPDATE dashboard_theme SET layout_type = $2, layout_color = $3, layout_width=$4, menu_position = $5, sidebar_type = $6, sidebar_theme = $7, topbar_theme = $8 WHERE user_id = $1 RETURNING *`, [user_id, layout_type, layout_color, layout_width, menu_position, sidebar_type, sidebar_theme, topbar_theme]);
+        const updateRecord = await pool.query(`UPDATE dashboard_theme SET layout_type = $2, layout_color = $3, layout_width=$4, menu_position = $5, sidebar_type = $6, sidebar_theme = $7, topbar_theme = $8 WHERE user_id = $1 RETURNING *`, [
+            user_id,
+            layout_type,
+            layout_color,
+            layout_width,
+            menu_position,
+            sidebar_type,
+            sidebar_theme,
+            topbar_theme,
+        ]);
         if (!updateRecord) {
             res.status(402);
             throw new Error("Something went wrong while updating record. Try again.");

@@ -8,7 +8,7 @@ import {
 } from "../helper/db/auth/users.js";
 import { Request } from "express";
 import { User } from "@prisma/client";
-import { generateUniqueNumericalID } from "../helper/db/general.js";
+import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 
 // types

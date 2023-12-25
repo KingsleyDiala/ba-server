@@ -1,12 +1,7 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
 import pool from "../config/db.js";
-import {
-  checkRecordExists,
-  getRecord,
-} from "../helper/api/db.js";
-
-
+import { checkRecordExists, getRecord } from "../helper/db/index.js";
 
 // @desc        Get app theme
 // route        GET api/appTheme
@@ -26,7 +21,14 @@ const getAppTheme: RequestHandler = asyncHandler(async (req, res) => {
 // @access      private
 const updateAppTheme: RequestHandler = asyncHandler(async (req, res) => {
   const {
-    user_id, layout_type,layout_color, layout_width, menu_position, sidebar_type, sidebar_theme, topbar_theme
+    user_id,
+    layout_type,
+    layout_color,
+    layout_width,
+    menu_position,
+    sidebar_type,
+    sidebar_theme,
+    topbar_theme,
   } = req.body;
 
   const recordExist = await checkRecordExists({
@@ -37,11 +39,22 @@ const updateAppTheme: RequestHandler = asyncHandler(async (req, res) => {
 
   if (!recordExist) {
     res.status(400);
-    throw new Error(`Record not found! Cannot update record with user id ${user_id}.`);
+    throw new Error(
+      `Record not found! Cannot update record with user id ${user_id}.`
+    );
   } else {
     const updateRecord = await pool.query(
       `UPDATE dashboard_theme SET layout_type = $2, layout_color = $3, layout_width=$4, menu_position = $5, sidebar_type = $6, sidebar_theme = $7, topbar_theme = $8 WHERE user_id = $1 RETURNING *`,
-      [user_id, layout_type, layout_color, layout_width, menu_position, sidebar_type, sidebar_theme, topbar_theme]
+      [
+        user_id,
+        layout_type,
+        layout_color,
+        layout_width,
+        menu_position,
+        sidebar_type,
+        sidebar_theme,
+        topbar_theme,
+      ]
     );
 
     if (!updateRecord) {
@@ -53,5 +66,4 @@ const updateAppTheme: RequestHandler = asyncHandler(async (req, res) => {
   }
 });
 
-
-export {  updateAppTheme, getAppTheme };
+export { updateAppTheme, getAppTheme };

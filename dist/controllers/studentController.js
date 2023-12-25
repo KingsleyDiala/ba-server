@@ -1,7 +1,7 @@
 import asyncHandler from "express-async-handler";
-import { getAllStudents, getStudent as getSingleStudent, createStudent, updateStudent as patchStudent, deleteStudents } from "../helper/db/fahrschule/students.js";
+import { getAllStudents, getStudent as getSingleStudent, createStudent, updateStudent as patchStudent, deleteStudents, } from "../helper/db/fahrschule/students.js";
 import { checkStudentExist } from "../helper/db/fahrschule/students.js";
-import { generateUniqueNumericalID } from "../helper/db/general.js";
+import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 // @desc        Get students
 // route        GET api/v1/students/
 // @access      Private
@@ -20,7 +20,7 @@ const getStudent = asyncHandler(async (req, res) => {
         res.status(200).json(record);
     }
     else {
-        res.status(404).json({ message: 'Record not found!' });
+        res.status(404).json({ message: "Record not found!" });
     }
 });
 // @desc        Register students
@@ -41,7 +41,6 @@ const registerStudent = asyncHandler(async (req, res) => {
         userID = generateUniqueNumericalID(10);
         userExist = await checkStudentExist({ id: userID });
     }
-    ;
     const data = { ...req.body, id: userID };
     // Create student with data
     const student = await createStudent(data);
@@ -85,5 +84,5 @@ const deleteStudent = asyncHandler(async (req, res) => {
     const deletedRecord = await deleteStudents(idsArray);
     res.status(200).json(deletedRecord);
 });
-export { registerStudent, updateStudent, deleteStudent, getStudents, getStudent };
+export { registerStudent, updateStudent, deleteStudent, getStudents, getStudent, };
 //# sourceMappingURL=studentController.js.map
