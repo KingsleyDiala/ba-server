@@ -33,24 +33,23 @@ model Permission {
 
 // Many-to-Many Relationship between User and Role
 model UserRole {
+  id     String  @id @db.VarChar(20)
   user   User   @relation(fields: [user_id], references: [id])
   user_id String
   role   Role   @relation(fields: [role_id], references: [id])
   role_id String
   deleted_at DateTime? @db.Timestamp()
 
-  @@id([user_id, role_id])
 }
 
 // Many-to-Many Relationship between Role and Permission
 model RolePermission {
+  id          String      @id @db.VarChar(20)
   role        Role        @relation(fields: [role_id], references: [id])
   role_id     String
   permission  Permission  @relation(fields: [permission_id], references: [id])
   permission_id String
   deleted_at  DateTime?   @db.Timestamp()
-
-  @@id([role_id, permission_id])
 }
 
 
