@@ -34,7 +34,9 @@ async function main() {
         due_date: faker.date.future(),
         status: faker.random.arrayElement(['DRAFT', 'SENT', 'PAID', 'OVERDUE', 'VOID']),
         student_id: faker.random.arrayElement(await getAllStudents()).id,
-        order_id: faker.random.arrayElement(await getAllOrders()).id,
+        orders: {
+          connect: faker.random.arrayElement(await getAllOrders())
+        },
       },
     });
   }

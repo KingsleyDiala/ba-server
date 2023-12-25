@@ -11,13 +11,6 @@ function getRandomClass() {
   return result;
 }
 
-function generateRandomId(num) {
-  let number = 4281622546;
-  // Add 1 to number
-  number = (number + num).toString();
-  return number;
-}
-
 async function getAllInstructors() {
   try {
     return await prisma.instructor.findMany();

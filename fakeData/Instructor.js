@@ -28,7 +28,7 @@ async function main() {
   for (let i = 0; i < 10; i++) {
     await prisma.instructor.create({
       data: {
-        id: generateRandomId(i),
+        id: faker.datatype.number({ min: 1000000000, max: 9999999999 }).toString(),
         first_name: faker.name.firstName(),
         last_name: faker.name.lastName(),
         middle_name: faker.name.middleName(),
