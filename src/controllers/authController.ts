@@ -5,6 +5,7 @@ import {
   getUser as getSingleUser,
   createUser,
   checkUserExist,
+  updateUser
 } from "../helper/db/auth/users.js";
 import { Request } from "express";
 import { User } from "@prisma/client";
@@ -107,7 +108,78 @@ const registerUser: RequestHandler = asyncHandler(
 
     const user = await createUser(data);
 
-    res.status(201).json(user);
+    // Remove password from user object
+    const userWithoutPassword = (({ password, ...rest }) => rest)(user);
+
+    res.status(201).json(userWithoutPassword);
+  }
+);
+
+// FORGOT PASSWORD
+// @desc        Forgot password
+// route        POST api/v1/auth/forgot-password
+// @access      Private
+const forgotPassword: RequestHandler = asyncHandler(
+  async (req: CustomRequest, res) => {
+    const { email } = req.body;
+
+    // Check that body is provided
+    if (!req.body) {
+      res.status(400).json({ message: "No data provided!" });
+      throw new Error("No data provided!");
+    }
+
+    const userExists = await checkUserExist({ email: email });
+
+    // check that user doesn't exist in database
+    if (!userExists) {
+      res.status(409).json({ message: "User doesn't exists!" });
+      throw new Error(`A user with ${email} doesn't exists`);
+    }
+
+    res.status(200).json({ message: "Check email to reset password!" });
+  }
+);
+
+// RESET PASSWORD
+// @desc        Reset user password
+// route        POST api/v1/auth/reset-password
+// @access      Private
+const resetPassword: RequestHandler = asyncHandler(
+  async (req: CustomRequest, res) => {
+    const { old_password, new_password } = req.body;
+
+    // Check that body is present
+    if (!req.body) {
+      res.status(400).json({ message: "No data provided!" });
+      throw new Error("No data provided!");
+    }
+
+    const foundUser = await getSingleUser({ email: req.user?.email });
+
+    const comparePassword = await bcrypt.compare(
+      old_password,
+      foundUser[0].password
+    );
+
+    if (!comparePassword) {
+      res.status(401).json({ message: "Invalid password" });
+      throw new Error("Invalid password");
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(new_password, 10);
+
+    const data = {
+      id: req.user?.id,
+      password: hashedPassword,
+    };
+
+    const user = await updateUser(data);
+    // Remove password from user object
+    const userWithoutPassword = (({ password, ...rest }) => rest)(user);
+
+    res.status(201).json(userWithoutPassword);
   }
 );
 
@@ -123,4 +195,4 @@ const logoutUser: RequestHandler = asyncHandler(async (req, res) => {
   res.status(200).json({ message: "User Logged out!" });
 });
 
-export { registerUser, logoutUser, authUser };
+export { registerUser, logoutUser, authUser, resetPassword, forgotPassword };

@@ -36,7 +36,7 @@ async function getUser({ id, email }:{id?: string, email?: string}) {
 }
 
 // Update user
-async function updateUser(data: User) {
+async function updateUser(data: Partial<User>) {
   try {
     const record = await prisma.user.update({
       where: { id: data.id },
