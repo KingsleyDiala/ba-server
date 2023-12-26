@@ -63,7 +63,7 @@ async function createUser(data: User) {
     return record;
   } catch (error) {
     throw new Error(
-      "Prisma encountered a problem creating new record on database!"
+      "Prisma encountered a problem creating new user!"
     );
   } finally {
     await prisma.$disconnect();

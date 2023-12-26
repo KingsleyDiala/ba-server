@@ -17,6 +17,30 @@ interface CustomRequest extends Request {
   user?: User;
 }
 
+// Create new user
+// route        POST api/user
+// @access      Private
+const createUserRecord: RequestHandler = asyncHandler(
+  async (req: CustomRequest, res) => {
+    const { id, ...rest } = req.body;
+
+    const recordExist = await checkUserExist({ email: rest.email });
+
+    if (recordExist) {
+      res.status(400);
+      throw new Error("Record already exists!");
+    }
+
+    const data = { ...rest };
+
+    const record = await createUser(data);
+
+    const responseData = (({ password, ...rest }) => rest)(record);
+
+    res.status(201).json(responseData);
+  }
+);
+
 // @desc        Get users
 // route        POST api/users
 // @access      Private
@@ -117,4 +141,4 @@ const deleteUser: RequestHandler = asyncHandler(async (req, res) => {
   res.status(200).json(action);
 });
 
-export { updateUser, deleteUser, getUser, getUsers };
+export { updateUser, deleteUser, getUser, getUsers, createUserRecord };

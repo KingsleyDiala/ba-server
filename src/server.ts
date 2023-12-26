@@ -4,6 +4,7 @@ import * as dotenv from 'dotenv';
 import userRoutes from './routes/userRoutes.js';
 import studentRoutes from './routes/studentRoutes.js';
 import ticketRoutes from './routes/ticketRoutes.js';
+import authRoutes from './routes/authRoutes.js';
 import appThemeRoutes from './routes/appTheme.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import cookieParser from 'cookie-parser';
@@ -24,6 +25,7 @@ app.use(cookieParser());
 
 const port = process.env.PORT || 8000;
 
+app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/fahrschule/tickets', ticketRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/fahrschule/students', studentRoutes);

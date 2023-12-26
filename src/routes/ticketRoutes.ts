@@ -7,14 +7,15 @@ import {
   getTicket,
 } from "../controllers/ticketController.js";
 import { protect } from "../middleware/authMiddleware.js";
+import { updateValidatorMiddleware, deleteValidatorMiddleware, registerTicketValidatorMiddleware } from "../middleware/reqValidatorMiddleware.js";
 
 const ticketRoutes = express.Router();
 
-ticketRoutes.route('/').get(protect, getTickets).post(protect, registerTicket);
+ticketRoutes.route('/').get(protect, getTickets).post(protect, registerTicketValidatorMiddleware, registerTicket);
 ticketRoutes
   .route("/ticket")
   .get(protect, getTicket)
-  .patch(protect, updateTicket)
-  .delete(protect, deleteTicket);
+  .patch(protect, updateValidatorMiddleware, updateTicket)
+  .delete(protect, deleteValidatorMiddleware, deleteTicket);
 
 export default ticketRoutes;

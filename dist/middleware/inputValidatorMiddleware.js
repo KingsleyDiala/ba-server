@@ -6,7 +6,7 @@ const loginValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
     // Return validation errors
     const result = validationResult(req);
     if (!result.isEmpty()) {
-        res.status(400).json({ errors: result.array() });
+        res.status(400).json(result.array());
         return;
     }
     else {

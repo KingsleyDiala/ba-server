@@ -5,10 +5,10 @@
   "type": "module",
   "main": "dist/server.js",
   "scripts": {
-    "start": "node dist/server.js",
+    "start": "nodemon dist/server.js",
     "test": "jest",
     "build": "tsc",
-    "server": "nodemon dist/server.js",
+    "server": "node dist/server.js",
     "client": "npm start --prefix client",
     "dev": "npm run server"
   },
@@ -17,7 +17,7 @@
       "src"
     ],
     "ext": "ts",
-    "exec": "ts-node src/server.ts"
+    "exec": "ts-node dist/server.js"
   },
   "keywords": [
     "manager",
