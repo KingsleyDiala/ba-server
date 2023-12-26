@@ -43,7 +43,7 @@ This endpoint is used to register a new user. It expects an email and password i
 
 ## Logout User
 
-**Endpoint:** `POST api/users/logout`
+**Endpoint:** `POST api/v1/auth/logout`
 
 **Access:** Private
 

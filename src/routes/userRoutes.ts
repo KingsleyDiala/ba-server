@@ -6,7 +6,6 @@ import {
   getUsers
 } from "../controllers/userController.js";
 import {
-  registerUser,
 } from "../controllers/authController.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { deleteValidatorMiddleware, updateValidatorMiddleware } from "../middleware/reqValidatorMiddleware.js";

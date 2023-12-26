@@ -5,7 +5,6 @@ import {
   getUser as getSingleUser,
   updateUser as patchUser,
   deleteUsers,
-  createUser,
   checkUserExist,
 } from "../helper/db/auth/users.js";
 import { Request } from "express";
@@ -17,32 +16,8 @@ interface CustomRequest extends Request {
   user?: User;
 }
 
-// Create new user
-// route        POST api/user
-// @access      Private
-const createUserRecord: RequestHandler = asyncHandler(
-  async (req: CustomRequest, res) => {
-    const { id, ...rest } = req.body;
-
-    const recordExist = await checkUserExist({ email: rest.email });
-
-    if (recordExist) {
-      res.status(400);
-      throw new Error("Record already exists!");
-    }
-
-    const data = { ...rest };
-
-    const record = await createUser(data);
-
-    const responseData = (({ password, ...rest }) => rest)(record);
-
-    res.status(201).json(responseData);
-  }
-);
-
 // @desc        Get users
-// route        POST api/users
+// route        POST api/v1/users/
 // @access      Private
 const getUsers: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllUsers();
@@ -50,7 +25,7 @@ const getUsers: RequestHandler = asyncHandler(async (req, res) => {
 });
 
 // @desc        Get user
-// route        POST api/users/profile
+// route        POST api/v1/users/profile
 // @access      Private
 const getUser: RequestHandler = asyncHandler(
   async (req: CustomRequest, res) => {
@@ -77,7 +52,7 @@ const getUser: RequestHandler = asyncHandler(
 );
 
 // @desc        UPDATE user profile
-// route        PUT api/users/profile
+// route        PUT api/v1/users/profile
 // @access      private
 const updateUser: RequestHandler = asyncHandler(
   async (req: CustomRequest, res) => {
@@ -110,8 +85,8 @@ const updateUser: RequestHandler = asyncHandler(
 );
 
 // @desc        Delete user
-// route        DELETE api/users/profile
-// @access      Public
+// route        DELETE api/v1/users/profile
+// @access      Private
 const deleteUser: RequestHandler = asyncHandler(async (req, res) => {
   const idsArray: string[] = JSON.parse(req.body.ids);
 
@@ -141,4 +116,4 @@ const deleteUser: RequestHandler = asyncHandler(async (req, res) => {
   res.status(200).json(action);
 });
 
-export { updateUser, deleteUser, getUser, getUsers, createUserRecord };
+export { updateUser, deleteUser, getUser, getUsers };

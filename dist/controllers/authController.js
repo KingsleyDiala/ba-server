@@ -4,7 +4,7 @@ import { getUser as getSingleUser, createUser, checkUserExist, } from "../helper
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 // @desc        Auth user/set token
-// route        POST api/users/auth
+// route        POST api/v1/auth/login
 // @access      Public
 const authUser = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
@@ -36,8 +36,8 @@ const authUser = asyncHandler(async (req, res) => {
     }
 });
 // @desc        Register user
-// route        POST api/users
-// @access      Public
+// route        POST api/v1/auth/register
+// @access      Private
 const registerUser = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
     const loggedInUser = req.user;
@@ -78,7 +78,7 @@ const registerUser = asyncHandler(async (req, res) => {
     res.status(201).json(user);
 });
 // @desc        Logout user/destroy token
-// route        POST api/users/Logout
+// route        POST api/v1/auth/logout
 // @access      private
 const logoutUser = asyncHandler(async (req, res) => {
     res.cookie("jwt", "", {
