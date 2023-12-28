@@ -1,16 +1,27 @@
 import sgMail from "@sendgrid/mail";
 import { resetPasswordEmail } from "../email/resetPassword.js";
+import { getUser } from "../helper/db/auth/users.js";
+import { nanoid } from "nanoid";
+import { createTokenRecord } from "../helper/db/auth/index.js";
 sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 export const sendResetPasswordEmail = async (options) => {
+    const token = nanoid(180);
+    const url = `${process.env.CLIENT_URL}/auth/reset-password?token=${token}`;
+    const recordId = nanoid(20);
     try {
-        const emailHtml = resetPasswordEmail({ userFirstname: 'Kingsley' });
+        // Get user by email
+        const user = await getUser({ email: options.to });
+        // Store token in db
+        await createTokenRecord({ token, user_id: user[0].id, id: recordId });
+        // Generate email html
+        const emailHtml = resetPasswordEmail({ userFirstName: user[0].first_name, resetPasswordLink: url });
         const msg = { ...options, html: emailHtml };
+        // Send email
         const response = await sgMail.send(msg);
-        console.log(response);
         return response;
     }
     catch (error) {
-        console.log(error);
+        throw new Error(error);
     }
 };
 //# sourceMappingURL=sendGrid.js.map

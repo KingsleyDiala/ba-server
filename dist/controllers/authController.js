@@ -86,7 +86,6 @@ const registerUser = asyncHandler(async (req, res) => {
 // @access      Private
 const forgotPassword = asyncHandler(async (req, res) => {
     const { email } = req.body;
-    console.log(email);
     // Check that body is provided
     if (!email) {
         res.status(400).json({ message: "No data provided!" });
@@ -100,11 +99,10 @@ const forgotPassword = asyncHandler(async (req, res) => {
     }
     // Send reset password email
     const response = await sendResetPasswordEmail({
-        to: 'dialakingsley2@gmail.com',
+        to: `${email}`,
         from: 'k.diala@kingstine.com',
         subject: 'Reset Password',
     });
-    console.log(response);
     if (response[0].statusCode !== 202) {
         res.status(500).json({ message: "Error sending email!" });
         throw new Error("Error sending email!");

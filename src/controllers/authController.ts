@@ -12,6 +12,7 @@ import { User } from "@prisma/client";
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
+import { createTokenRecord } from "../helper/db/auth/index.js";
 
 // types
 interface CustomRequest extends Request {
@@ -122,8 +123,8 @@ const registerUser: RequestHandler = asyncHandler(
 // @access      Private
 const forgotPassword: RequestHandler = asyncHandler(
   async (req: CustomRequest, res) => {
-    const { email }: {email: string} = req.body;
-    console.log(email);
+    const { email }: { email: string } = req.body;
+    
     // Check that body is provided
     if (!email) {
       res.status(400).json({ message: "No data provided!" });
@@ -140,12 +141,10 @@ const forgotPassword: RequestHandler = asyncHandler(
 
     // Send reset password email
     const response = await sendResetPasswordEmail({
-      to: 'dialakingsley2@gmail.com',
+      to: `${email}`,
       from: 'k.diala@kingstine.com',
       subject: 'Reset Password',
     });
-
-    console.log(response);
 
     if (response[0].statusCode !== 202) {
       res.status(500).json({ message: "Error sending email!" });

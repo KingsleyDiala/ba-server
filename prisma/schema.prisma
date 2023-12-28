@@ -66,6 +66,16 @@ model User {
   theme       Theme?
   roles       UserRole[]
   deleted_at  DateTime?    @db.Timestamp()
+  PasswordResetToken PasswordResetToken[]
+}
+
+// Password Reset
+model PasswordResetToken {
+  id         String   @id @db.VarChar(20)
+  user_id     String   @db.VarChar(10)
+  token      String   @db.VarChar(200)
+  created_at  DateTime @default(now()) @db.Timestamp()
+  user       User     @relation(fields: [user_id], references: [id])
 }
 
 // Driving instructor Schema
