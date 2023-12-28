@@ -87,10 +87,24 @@ const registerTicketValidatorMiddleware = expressAsyncHandler(async (req, res, n
   }
 });
 
+const forgotPasswordValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  await check("email", "Email is required").isEmail().run(req);
+
+  // Return validation errors
+  const result = validationResult(req);
+  if (!result.isEmpty()) {
+    res.status(400).json(result.array());
+    return;
+  } else {
+    next();
+  }
+});
+
 export {
   loginValidatorMiddleware,
   signupValidatorMiddleware,
   deleteValidatorMiddleware,
   updateValidatorMiddleware,
   registerTicketValidatorMiddleware,
+  forgotPasswordValidatorMiddleware
 };

@@ -11,6 +11,7 @@ import { Request } from "express";
 import { User } from "@prisma/client";
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
+import { sendResetPasswordEmail } from "../utils/sendGrid.js";
 
 // types
 interface CustomRequest extends Request {
@@ -121,10 +122,10 @@ const registerUser: RequestHandler = asyncHandler(
 // @access      Private
 const forgotPassword: RequestHandler = asyncHandler(
   async (req: CustomRequest, res) => {
-    const { email } = req.body;
-
+    const { email }: {email: string} = req.body;
+    console.log(email);
     // Check that body is provided
-    if (!req.body) {
+    if (!email) {
       res.status(400).json({ message: "No data provided!" });
       throw new Error("No data provided!");
     }
@@ -133,9 +134,24 @@ const forgotPassword: RequestHandler = asyncHandler(
 
     // check that user doesn't exist in database
     if (!userExists) {
-      res.status(409).json({ message: "User doesn't exists!" });
+      res.status(404).json({ message: "User doesn't exists!" });
       throw new Error(`A user with ${email} doesn't exists`);
     }
+
+    // Send reset password email
+    const response = await sendResetPasswordEmail({
+      to: 'dialakingsley2@gmail.com',
+      from: 'k.diala@kingstine.com',
+      subject: 'Reset Password',
+    });
+
+    console.log(response);
+
+    if (response[0].statusCode !== 202) {
+      res.status(500).json({ message: "Error sending email!" });
+      throw new Error("Error sending email!");
+    }
+
 
     res.status(200).json({ message: "Check email to reset password!" });
   }

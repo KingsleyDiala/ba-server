@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import { getUser as getSingleUser, createUser, checkUserExist, updateUser } from "../helper/db/auth/users.js";
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
+import { sendResetPasswordEmail } from "../utils/sendGrid.js";
 // @desc        Auth user/set token
 // route        POST api/v1/auth/login
 // @access      Public
@@ -85,16 +86,28 @@ const registerUser = asyncHandler(async (req, res) => {
 // @access      Private
 const forgotPassword = asyncHandler(async (req, res) => {
     const { email } = req.body;
+    console.log(email);
     // Check that body is provided
-    if (!req.body) {
+    if (!email) {
         res.status(400).json({ message: "No data provided!" });
         throw new Error("No data provided!");
     }
     const userExists = await checkUserExist({ email: email });
     // check that user doesn't exist in database
     if (!userExists) {
-        res.status(409).json({ message: "User doesn't exists!" });
+        res.status(404).json({ message: "User doesn't exists!" });
         throw new Error(`A user with ${email} doesn't exists`);
+    }
+    // Send reset password email
+    const response = await sendResetPasswordEmail({
+        to: 'dialakingsley2@gmail.com',
+        from: 'k.diala@kingstine.com',
+        subject: 'Reset Password',
+    });
+    console.log(response);
+    if (response[0].statusCode !== 202) {
+        res.status(500).json({ message: "Error sending email!" });
+        throw new Error("Error sending email!");
     }
     res.status(200).json({ message: "Check email to reset password!" });
 });
