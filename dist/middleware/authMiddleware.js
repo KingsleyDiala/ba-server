@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import expressAsyncHandler from "express-async-handler";
 import { getUser } from "../helper/db/auth/users.js";
+import { getTokenRecord } from "../helper/db/auth/index.js";
 const protect = expressAsyncHandler(async (req, res, next) => {
     let token;
     token = req.cookies.jwt;
@@ -26,5 +27,35 @@ const protect = expressAsyncHandler(async (req, res, next) => {
         throw new Error(" Not authorized. No Token.");
     }
 });
-export { protect };
+const resetPasswordMiddleware = expressAsyncHandler(async (req, res, next) => {
+    let token;
+    // get the token from the token variable in header if present
+    token = req.headers.authorization.split(" ")[1];
+    if (token) {
+        try {
+            // Check if token is valid
+            const decoded = await getTokenRecord(token);
+            if (!decoded) {
+                res.status(401).json({ message: "Token is invalid!" });
+            }
+            const tokenAgeInMinutes = (Date.now() - Number(decoded.created_at)) / (1000 * 60);
+            if (tokenAgeInMinutes > 5) {
+                res.status(401).json({ message: "Not authorized. Expired Token." });
+            }
+            const user = await getUser({ id: decoded.user_id });
+            req.user = user[0];
+            req.token = token;
+            next();
+        }
+        catch (error) {
+            res.status(401).json({ message: "Not authorized. Invalid Token." });
+            console.log(error);
+        }
+    }
+    else {
+        res.status(401).json({ message: "Not authorized. No Token." });
+        throw new Error(" Not authorized. No Token");
+    }
+});
+export { protect, resetPasswordMiddleware };
 //# sourceMappingURL=authMiddleware.js.map

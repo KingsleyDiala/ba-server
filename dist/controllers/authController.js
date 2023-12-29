@@ -4,6 +4,7 @@ import { getUser as getSingleUser, createUser, checkUserExist, updateUser } from
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
+import { updateTokenRecord } from "../helper/db/auth/index.js";
 // @desc        Auth user/set token
 // route        POST api/v1/auth/login
 // @access      Public
@@ -133,9 +134,12 @@ const resetPassword = asyncHandler(async (req, res) => {
         password: hashedPassword,
     };
     const user = await updateUser(data);
-    // Remove password from user object
-    const userWithoutPassword = (({ password, ...rest }) => rest)(user);
-    res.status(201).json(userWithoutPassword);
+    // Delete password from user object
+    delete user.password;
+    delete user.deleted_at;
+    // Remove token from database
+    await updateTokenRecord({ token: req.token, is_used: true });
+    res.status(201).json(user);
 });
 // @desc        Logout user/destroy token
 // route        POST api/v1/auth/logout

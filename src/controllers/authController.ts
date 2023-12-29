@@ -12,11 +12,12 @@ import { User } from "@prisma/client";
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
-import { createTokenRecord } from "../helper/db/auth/index.js";
+import { updateTokenRecord } from "../helper/db/auth/index.js";
 
 // types
 interface CustomRequest extends Request {
   user?: User;
+  token?: string;
 }
 
 // @desc        Auth user/set token
@@ -191,10 +192,14 @@ const resetPassword: RequestHandler = asyncHandler(
     };
 
     const user = await updateUser(data);
-    // Remove password from user object
-    const userWithoutPassword = (({ password, ...rest }) => rest)(user);
+    // Delete password from user object
+    delete user.password;
+    delete user.deleted_at;
 
-    res.status(201).json(userWithoutPassword);
+    // Remove token from database
+    await updateTokenRecord({ token: req.token, is_used: true });
+
+    res.status(201).json(user);
   }
 );
 

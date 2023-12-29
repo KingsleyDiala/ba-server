@@ -73,8 +73,9 @@ model User {
 model PasswordResetToken {
   id         String   @id @db.VarChar(20)
   user_id     String   @db.VarChar(10)
-  token      String   @db.VarChar(200)
-  created_at  DateTime @default(now()) @db.Timestamp()
+  token      String     @unique @db.VarChar(200)
+  created_at  DateTime? @default(now()) @db.Timestamp()
+  is_used   Boolean  @default(false)
   user       User     @relation(fields: [user_id], references: [id])
 }
 
