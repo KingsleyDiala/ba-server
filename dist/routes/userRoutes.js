@@ -1,5 +1,5 @@
 import express from "express";
-import { updateUser, deleteUser, getUser, getUsers } from "../controllers/userController.js";
+import { updateUser, deleteUser, getUser, getUsers, } from "../controllers/userController.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { deleteValidatorMiddleware, updateValidatorMiddleware } from "../middleware/reqValidatorMiddleware.js";
 const userRoutes = express.Router();

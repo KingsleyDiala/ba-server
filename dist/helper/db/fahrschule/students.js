@@ -46,14 +46,15 @@ async function updateStudent({ id, data }) {
 }
 // Create new student
 async function createStudent(data) {
+    console.log(data);
     try {
         const record = prisma.student.create({
-            data: data,
+            data: { ...data, class: [JSON.parse(JSON.stringify(data.class))] }
         });
         return record;
     }
     catch (error) {
-        throw new Error("Prisma encountered a problem creating new record on database!");
+        throw new Error(error);
     }
     finally {
         await prisma.$disconnect();

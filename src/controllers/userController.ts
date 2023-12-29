@@ -46,6 +46,7 @@ const getUser: RequestHandler = asyncHandler(
 
     const record = await getSingleUser({ id: id });
     const response = (({ password, ...rest }) => rest)(record[0]);
+    delete response.deleted_at;
 
     res.status(200).json(response);
   }
@@ -79,7 +80,8 @@ const updateUser: RequestHandler = asyncHandler(
     const updatedRecord = await patchUser(data);
 
     const responseData = (({ password, ...rest }) => rest)(updatedRecord);
-
+    delete responseData.deleted_at;
+    
     res.status(200).json(responseData);
   }
 );

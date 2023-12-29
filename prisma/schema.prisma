@@ -115,7 +115,7 @@ model Student {
   address       String      @db.VarChar(80)
   city          String      @db.VarChar(30)
   postcode      String      @db.VarChar(10)
-  registered_at DateTime?
+  registered_at DateTime?   @default(now()) @db.Timestamp()
   location      String?     @db.VarChar(25)
   class         String[]   @db.VarChar(10)
   salutation    String?     @db.VarChar(10)

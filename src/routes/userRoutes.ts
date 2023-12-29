@@ -3,7 +3,7 @@ import {
   updateUser,
   deleteUser,
   getUser,
-  getUsers
+  getUsers,
 } from "../controllers/userController.js";
 import {
 } from "../controllers/authController.js";

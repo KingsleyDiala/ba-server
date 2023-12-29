@@ -24,6 +24,7 @@ const getUser = asyncHandler(async (req, res) => {
     }
     const record = await getSingleUser({ id: id });
     const response = (({ password, ...rest }) => rest)(record[0]);
+    delete response.deleted_at;
     res.status(200).json(response);
 });
 // @desc        UPDATE user profile
@@ -46,6 +47,7 @@ const updateUser = asyncHandler(async (req, res) => {
     const data = { ...rest, updated_by, updated_at, id };
     const updatedRecord = await patchUser(data);
     const responseData = (({ password, ...rest }) => rest)(updatedRecord);
+    delete responseData.deleted_at;
     res.status(200).json(responseData);
 });
 // @desc        Delete user

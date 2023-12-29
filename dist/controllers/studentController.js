@@ -17,7 +17,7 @@ const getStudent = asyncHandler(async (req, res) => {
     const user = await checkStudentExist({ email: email, id: id });
     if (user) {
         const record = await getSingleStudent({ id: id, email: email });
-        res.status(200).json(record);
+        res.status(200).json(record[0]);
     }
     else {
         res.status(404).json({ message: "Record not found!" });
@@ -82,7 +82,7 @@ const deleteStudent = asyncHandler(async (req, res) => {
     }
     // Delete Record
     const deletedRecord = await deleteStudents(idsArray);
-    res.status(200).json(deletedRecord);
+    res.status(200).json({ deleted: deletedRecord, message: "Record/s deleted successfully!" });
 });
 export { registerStudent, updateStudent, deleteStudent, getStudents, getStudent, };
 //# sourceMappingURL=studentController.js.map

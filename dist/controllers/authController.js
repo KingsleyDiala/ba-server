@@ -67,18 +67,15 @@ const registerUser = asyncHandler(async (req, res) => {
     }
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
-    // Parsed Values
-    const parsedRole = parseInt(req.body.role);
     const data = {
         ...req.body,
         id: userID,
         password: hashedPassword,
-        created_by: loggedInUser.id,
-        role: parsedRole,
     };
     const user = await createUser(data);
     // Remove password from user object
     const userWithoutPassword = (({ password, ...rest }) => rest)(user);
+    delete userWithoutPassword.deleted_at;
     res.status(201).json(userWithoutPassword);
 });
 // FORGOT PASSWORD
