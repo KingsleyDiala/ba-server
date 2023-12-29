@@ -50,3 +50,45 @@ This endpoint is used to register a new user. It expects an email and password i
 This endpoint is used to log out a user. It destroys the token by setting it to an empty string and setting its expiration date to the past. It then returns a 200 status and a message indicating that the user has been logged out.
 
 **Request Body:** None
+
+---
+
+## Forgot Password
+
+### Description
+This function handles the "forgot password" request. It checks if the user exists in the database and sends a password reset email if the user exists.
+
+### Route
+POST api/v1/auth/forgot-password
+
+### Access
+Private
+
+### Parameters
+- `email`: The email address of the user who wants to reset their password.
+
+### Responses
+- 400: No data provided.
+- 404: User doesn't exist.
+- 500: Error sending email.
+- 200: Check email to reset password.
+
+---
+
+## Reset Password
+
+### Description
+This function handles the password reset request. It checks if the request body is present.
+
+### Route
+POST api/v1/auth/reset-password
+
+### Access
+Private
+
+### Parameters
+- `old_password`: The old password of the user.
+- `new_password`: The new password that the user wants to set.
+
+### Responses
+- 400: No data provided.
