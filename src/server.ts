@@ -10,18 +10,37 @@ import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import cookieParser from 'cookie-parser';
 import { protect } from './middleware/authMiddleware.js';
 import helmet from 'helmet';
+import cors from 'cors';
 
 // Initialize module
 
 dotenv.config();
 const app = express();
 
+const corsOptions = {
+  origin: ["*"],
+  methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
+  credentials: false,
+  optionSuccessStatus: 200,
+};
+
+app.use(cors(corsOptions));
+
+// Middleware
 app.use(helmet());
+app.use(helmet.referrerPolicy({ policy: "strict-origin-when-cross-origin" }));
+app.use(
+  helmet.hsts({
+    maxAge: 31536000, // one year in seconds
+    includeSubDomains: true,
+    preload: true,
+  })
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use(cookieParser());
-
 
 const port = process.env.PORT || 8000;
 

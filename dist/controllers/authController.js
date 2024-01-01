@@ -13,14 +13,12 @@ const authUser = asyncHandler(async (req, res) => {
     // Make sure there credentials are given
     if (!email || !password) {
         res.status(400).json({ message: "Missing credentials" });
-        throw new Error("Missing credentials");
     }
     // check that user exist
-    const userExist = checkUserExist({ email: email });
+    const userExist = await checkUserExist({ email: email });
     // Authentication forbidden if email doesn't exit
     if (!userExist) {
         res.status(401).json({ message: "Invalid email or password" });
-        throw new Error("Invalid email or password");
     }
     const user = await getSingleUser({ email: email });
     const comparePassword = await bcrypt.compare(password, user[0].password);
@@ -28,13 +26,12 @@ const authUser = asyncHandler(async (req, res) => {
     if (comparePassword) {
         const token = generateToken(res, user[0].id);
         // Remove password from user object
-        const userWithoutPassword = (({ password, ...rest }) => rest)(user[0]);
-        const data = { ...userWithoutPassword, token };
+        const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user[0]);
+        const data = { ...userWithoutPassword, api_token: token };
         res.status(200).json(data);
     }
     else {
         res.status(401).json({ message: "Invalid email or password" });
-        throw new Error("Invalid email or password.");
     }
 });
 // @desc        Register user
@@ -46,13 +43,11 @@ const registerUser = asyncHandler(async (req, res) => {
     // Check that body is present
     if (!req.body) {
         res.status(400).json({ message: "No data provided!" });
-        throw new Error("No data provided!");
     }
     const userExists = await checkUserExist({ email: email });
     // check that user doesn't exist in database
     if (userExists) {
         res.status(409).json({ message: "User already exists!" });
-        throw new Error(`A user with ${email} already exists`);
     }
     // generate new id
     let userID;
@@ -87,13 +82,11 @@ const forgotPassword = asyncHandler(async (req, res) => {
     // Check that body is provided
     if (!email) {
         res.status(400).json({ message: "No data provided!" });
-        throw new Error("No data provided!");
     }
     const userExists = await checkUserExist({ email: email });
     // check that user doesn't exist in database
     if (!userExists) {
         res.status(404).json({ message: "User doesn't exists!" });
-        throw new Error(`A user with ${email} doesn't exists`);
     }
     // Send reset password email
     const response = await sendResetPasswordEmail({
@@ -103,7 +96,6 @@ const forgotPassword = asyncHandler(async (req, res) => {
     });
     if (response[0].statusCode !== 202) {
         res.status(500).json({ message: "Error sending email!" });
-        throw new Error("Error sending email!");
     }
     res.status(200).json({ message: "Check email to reset password!" });
 });
@@ -116,13 +108,11 @@ const resetPassword = asyncHandler(async (req, res) => {
     // Check that body is present
     if (!req.body) {
         res.status(400).json({ message: "No data provided!" });
-        throw new Error("No data provided!");
     }
     const foundUser = await getSingleUser({ email: req.user?.email });
     const comparePassword = await bcrypt.compare(old_password, foundUser[0].password);
     if (!comparePassword) {
         res.status(401).json({ message: "Invalid password" });
-        throw new Error("Invalid password");
     }
     // Hash password
     const hashedPassword = await bcrypt.hash(new_password, 10);

@@ -12,7 +12,7 @@ import { loginValidatorMiddleware, signupValidatorMiddleware, forgotPasswordVali
 
 const authRoutes = express.Router();
 
-authRoutes.post('/', loginValidatorMiddleware, authUser);
+authRoutes.post("/login", loginValidatorMiddleware, authUser);
 authRoutes.post('/logout', protect, logoutUser);
 authRoutes.route('/register').post(protect, signupValidatorMiddleware, registerUser);
 authRoutes.route('/forgot-password').post(forgotPasswordValidatorMiddleware, forgotPassword);

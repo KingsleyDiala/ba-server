@@ -15,7 +15,16 @@ const protect = expressAsyncHandler(
   async (req: GetUserAuthInfoRequest, res, next) => {
     let token: string;
 
-    token = req.cookies.jwt;
+    // token = req.cookies.jwt;
+    //token = req.headers.authorization.split(" ")[1];
+
+    if (req.cookies.jwt) {
+      token = req.cookies.jwt;
+    }
+    if (req.headers.authorization) {
+      token = req.headers.authorization.split(" ")[1];
+    }
+    
     const now = Date.now();
 
     if (token) {
@@ -23,10 +32,7 @@ const protect = expressAsyncHandler(
         const decoded: any = jwt.verify(token, process.env.JWT_SECRET);
 
         if (decoded.exp > now) {
-          res.status(401).json({ message: "Not authorized. Invalid Token." });
-          throw new Error(
-            " Oops! token expired! Sign in again to get fresh token."
-          );
+          res.status(401).json({ message: "Not authorized. Expired Token." });
         }
 
         const user = await getUser({ id: decoded.userId });
@@ -36,11 +42,9 @@ const protect = expressAsyncHandler(
         next();
       } catch (error) {
         res.status(401).json({ message: "Not authorized. Invalid Token." });
-        throw new Error("Not authorized. Invalid Token.");
       }
     } else {
       res.status(401).json({ message: "Not authorized. No Token." });
-      throw new Error(" Not authorized. No Token.");
     }
   }
 );
@@ -79,7 +83,6 @@ const resetPasswordMiddleware = expressAsyncHandler(
       }
     } else {
       res.status(401).json({ message: "Not authorized. No Token." });
-      throw new Error(" Not authorized. No Token");
     }
   }
 );

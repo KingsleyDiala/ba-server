@@ -26,19 +26,18 @@ interface CustomRequest extends Request {
 const authUser: RequestHandler = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
+
   // Make sure there credentials are given
   if (!email || !password) {
     res.status(400).json({ message: "Missing credentials" });
-    throw new Error("Missing credentials");
   }
 
   // check that user exist
-  const userExist = checkUserExist({ email: email });
+  const userExist = await checkUserExist({ email: email });
 
   // Authentication forbidden if email doesn't exit
   if (!userExist) {
     res.status(401).json({ message: "Invalid email or password" });
-    throw new Error("Invalid email or password");
   }
 
   const user: User[] = await getSingleUser({ email: email });
@@ -49,13 +48,12 @@ const authUser: RequestHandler = asyncHandler(async (req, res) => {
   if (comparePassword) {
     const token: string = generateToken(res, user[0].id);
     // Remove password from user object
-    const userWithoutPassword = (({ password, ...rest }) => rest)(user[0]);
-    const data = { ...userWithoutPassword, token };
+    const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user[0]);
+    const data = { ...userWithoutPassword, api_token:token };
 
     res.status(200).json(data);
   } else {
     res.status(401).json({ message: "Invalid email or password" });
-    throw new Error("Invalid email or password.");
   }
 });
 
@@ -71,7 +69,6 @@ const registerUser: RequestHandler = asyncHandler(
     // Check that body is present
     if (!req.body) {
       res.status(400).json({ message: "No data provided!" });
-      throw new Error("No data provided!");
     }
 
     const userExists = await checkUserExist({ email: email });
@@ -79,7 +76,6 @@ const registerUser: RequestHandler = asyncHandler(
     // check that user doesn't exist in database
     if (userExists) {
       res.status(409).json({ message: "User already exists!" });
-      throw new Error(`A user with ${email} already exists`);
     }
 
     // generate new id
@@ -125,7 +121,6 @@ const forgotPassword: RequestHandler = asyncHandler(
     // Check that body is provided
     if (!email) {
       res.status(400).json({ message: "No data provided!" });
-      throw new Error("No data provided!");
     }
 
     const userExists = await checkUserExist({ email: email });
@@ -133,7 +128,6 @@ const forgotPassword: RequestHandler = asyncHandler(
     // check that user doesn't exist in database
     if (!userExists) {
       res.status(404).json({ message: "User doesn't exists!" });
-      throw new Error(`A user with ${email} doesn't exists`);
     }
 
     // Send reset password email
@@ -145,7 +139,6 @@ const forgotPassword: RequestHandler = asyncHandler(
 
     if (response[0].statusCode !== 202) {
       res.status(500).json({ message: "Error sending email!" });
-      throw new Error("Error sending email!");
     }
 
 
@@ -164,7 +157,6 @@ const resetPassword: RequestHandler = asyncHandler(
     // Check that body is present
     if (!req.body) {
       res.status(400).json({ message: "No data provided!" });
-      throw new Error("No data provided!");
     }
 
     const foundUser = await getSingleUser({ email: req.user?.email });
@@ -176,7 +168,6 @@ const resetPassword: RequestHandler = asyncHandler(
 
     if (!comparePassword) {
       res.status(401).json({ message: "Invalid password" });
-      throw new Error("Invalid password");
     }
 
     // Hash password

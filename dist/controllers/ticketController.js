@@ -19,7 +19,7 @@ const getTicket = asyncHandler(async (req, res) => {
         throw new Error("No record id specified");
     }
     const record = await getSingleTicket(id);
-    res.status(200).json(record);
+    res.status(200).json(record[0]);
 });
 // @desc        Register tickets/set token
 // route        POST api/v1/tickets

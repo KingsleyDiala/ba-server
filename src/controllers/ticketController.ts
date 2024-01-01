@@ -34,7 +34,7 @@ const getTicket: RequestHandler = asyncHandler(async (req, res) => {
   }
 
   const record = await getSingleTicket(id);
-  res.status(200).json(record);
+  res.status(200).json(record[0]);
 });
 
 // @desc        Register tickets/set token
