@@ -4,7 +4,14 @@ import { getUser } from "../helper/db/auth/users.js";
 import { getTokenRecord } from "../helper/db/auth/index.js";
 const protect = expressAsyncHandler(async (req, res, next) => {
     let token;
-    token = req.cookies.jwt;
+    // token = req.cookies.jwt;
+    //token = req.headers.authorization.split(" ")[1];
+    if (req.cookies.jwt) {
+        token = req.cookies.jwt;
+    }
+    if (req.headers.authorization) {
+        token = req.headers.authorization.split(" ")[1];
+    }
     const now = Date.now();
     if (token) {
         try {

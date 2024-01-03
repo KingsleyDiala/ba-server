@@ -152,22 +152,11 @@ const forgotPassword: RequestHandler = asyncHandler(
 // @access      Private
 const resetPassword: RequestHandler = asyncHandler(
   async (req: CustomRequest, res) => {
-    const { old_password, new_password } = req.body;
+    const { new_password } = req.body;
 
     // Check that body is present
     if (!req.body) {
       res.status(400).json({ message: "No data provided!" });
-    }
-
-    const foundUser = await getSingleUser({ email: req.user?.email });
-
-    const comparePassword = await bcrypt.compare(
-      old_password,
-      foundUser[0].password
-    );
-
-    if (!comparePassword) {
-      res.status(401).json({ message: "Invalid password" });
     }
 
     // Hash password

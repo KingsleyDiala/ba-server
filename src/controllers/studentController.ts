@@ -22,7 +22,7 @@ const getStudents: RequestHandler = asyncHandler(async (req, res) => {
 });
 
 // @desc        Get student
-// route        POST api/v1/students/student/id
+// route        GET api/v1/students/student/id
 // @access      Private
 const getStudent: RequestHandler = asyncHandler(async (req, res) => {
   const { id, email }: { id?: string; email?: string } = req.query;
