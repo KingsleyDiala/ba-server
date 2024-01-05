@@ -8,6 +8,7 @@ import {
   checkUserExist,
 } from "../helper/db/auth/users.js";
 import { Request } from "express";
+import { toCamelCase } from "../utils/toCamelCase.js";
 
 // Types
 import { User } from "@prisma/client";
@@ -21,7 +22,7 @@ interface CustomRequest extends Request {
 // @access      Private
 const getUsers: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllUsers();
-  res.status(200).json(record);
+  res.status(200).json(toCamelCase(record));
 });
 
 // @desc        Get user
@@ -48,7 +49,7 @@ const getUser: RequestHandler = asyncHandler(
     const response = (({ password, ...rest }) => rest)(record[0]);
     delete response.deleted_at;
 
-    res.status(200).json(response);
+    res.status(200).json(toCamelCase(response));
   }
 );
 
@@ -82,7 +83,7 @@ const updateUser: RequestHandler = asyncHandler(
     const responseData = (({ password, ...rest }) => rest)(updatedRecord);
     delete responseData.deleted_at;
     
-    res.status(200).json(responseData);
+    res.status(200).json(toCamelCase(responseData));
   }
 );
 

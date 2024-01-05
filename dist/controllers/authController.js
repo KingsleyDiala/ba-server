@@ -4,7 +4,7 @@ import { getUser as getSingleUser, createUser, checkUserExist, updateUser } from
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
-import { updateTokenRecord } from "../helper/db/auth/index.js";
+import { updateTokenRecord, getTokenRecord } from "../helper/db/auth/index.js";
 // @desc        Auth user/set token
 // route        POST api/v1/auth/login
 // @access      Public
@@ -104,15 +104,10 @@ const forgotPassword = asyncHandler(async (req, res) => {
 // route        POST api/v1/auth/reset-password
 // @access      Private
 const resetPassword = asyncHandler(async (req, res) => {
-    const { old_password, new_password } = req.body;
+    const { new_password } = req.body;
     // Check that body is present
     if (!req.body) {
         res.status(400).json({ message: "No data provided!" });
-    }
-    const foundUser = await getSingleUser({ email: req.user?.email });
-    const comparePassword = await bcrypt.compare(old_password, foundUser[0].password);
-    if (!comparePassword) {
-        res.status(401).json({ message: "Invalid password" });
     }
     // Hash password
     const hashedPassword = await bcrypt.hash(new_password, 10);
@@ -128,6 +123,26 @@ const resetPassword = asyncHandler(async (req, res) => {
     await updateTokenRecord({ token: req.token, is_used: true });
     res.status(201).json(user);
 });
+// @desc        Validate user token
+// route        POST api/v1/auth/token/validate
+// @access      public
+const validateToken = asyncHandler(async (req, res) => {
+    const token = req.body.token;
+    // Check that body is present
+    if (!token) {
+        res.status(400).json({ message: "No token provided!" });
+    }
+    // Check if token exist in database
+    const tokenRecord = await getTokenRecord(token);
+    if (!tokenRecord) {
+        res.status(401).json({ message: "Token is invalid!" });
+    }
+    const tokenAgeInMinutes = (Date.now() - Number(tokenRecord.created_at)) / (1000 * 60);
+    if (tokenAgeInMinutes > 5 || tokenRecord.is_used) {
+        res.status(401).json({ message: "Expired Token!" });
+    }
+    res.status(200).json({ message: "Token is valid!" });
+});
 // @desc        Logout user/destroy token
 // route        POST api/v1/auth/logout
 // @access      private
@@ -138,5 +153,5 @@ const logoutUser = asyncHandler(async (req, res) => {
     });
     res.status(200).json({ message: "User Logged out!" });
 });
-export { registerUser, logoutUser, authUser, resetPassword, forgotPassword };
+export { registerUser, logoutUser, authUser, resetPassword, forgotPassword, validateToken };
 //# sourceMappingURL=authController.js.map

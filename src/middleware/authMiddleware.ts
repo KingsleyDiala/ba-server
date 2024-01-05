@@ -67,8 +67,8 @@ const resetPasswordMiddleware = expressAsyncHandler(
 
         const tokenAgeInMinutes: number = (Date.now() - Number(decoded.created_at)) / (1000 * 60);
 
-        if (tokenAgeInMinutes > 5) {
-          res.status(401).json({ message: "Not authorized. Expired Token." });
+        if (tokenAgeInMinutes > 5 || decoded.is_used) {
+          res.status(401).json({ message: "Not authorized. Expired Token. Request new password again." });
         }
 
         const user = await getUser({ id: decoded.user_id });

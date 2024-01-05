@@ -102,14 +102,12 @@ const forgotPasswordValidatorMiddleware = expressAsyncHandler(async (req, res, n
 
 const resetPasswordValidatorMiddleware = expressAsyncHandler(
   async (req, res, next) => {
-    await check("old_password", "Password is required").isLength({ min: 8 }).run(req);
     await check("new_password", "Password is required").isLength({ min: 8 }).run(req);
 
     // Return validation errors
     const result = validationResult(req);
     if (!result.isEmpty()) {
       res.status(400).json(result.array());
-      return;
     } else {
       next();
     }

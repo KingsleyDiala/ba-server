@@ -12,7 +12,8 @@ import { User } from "@prisma/client";
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
-import { updateTokenRecord } from "../helper/db/auth/index.js";
+import { updateTokenRecord, getTokenRecord } from "../helper/db/auth/index.js";
+import { toCamelCase } from "../utils/toCamelCase.js";
 
 // types
 interface CustomRequest extends Request {
@@ -51,7 +52,7 @@ const authUser: RequestHandler = asyncHandler(async (req, res) => {
     const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user[0]);
     const data = { ...userWithoutPassword, api_token:token };
 
-    res.status(200).json(data);
+    res.status(200).json(toCamelCase(data));
   } else {
     res.status(401).json({ message: "Invalid email or password" });
   }
@@ -106,7 +107,7 @@ const registerUser: RequestHandler = asyncHandler(
     const userWithoutPassword = (({ password, ...rest }) => rest)(user);
     delete userWithoutPassword.deleted_at;
 
-    res.status(201).json(userWithoutPassword);
+    res.status(201).json(toCamelCase(userWithoutPassword));
   }
 );
 
@@ -175,9 +176,36 @@ const resetPassword: RequestHandler = asyncHandler(
     // Remove token from database
     await updateTokenRecord({ token: req.token, is_used: true });
 
-    res.status(201).json(user);
+    res.status(201).json(toCamelCase(user));
   }
 );
+
+// @desc        Validate user token
+// route        POST api/v1/auth/token/validate
+// @access      public
+const validateToken: RequestHandler = asyncHandler(async (req: CustomRequest, res) => {
+  const token = req.body.token;
+
+  // Check that body is present
+  if (!token) {
+    res.status(400).json({ message: "No token provided!" });
+  }
+
+  // Check if token exist in database
+  const tokenRecord = await getTokenRecord(token);
+
+  if (!tokenRecord) {
+    res.status(401).json({ message: "Token is invalid!" });
+  }
+
+  const tokenAgeInMinutes: number = (Date.now() - Number(tokenRecord.created_at)) / (1000 * 60);
+
+  if (tokenAgeInMinutes > 5 || tokenRecord.is_used) {
+    res.status(401).json({ message: "Expired Token!" });
+  }
+
+  res.status(200).json({ message: "Token is valid!" });
+});
 
 // @desc        Logout user/destroy token
 // route        POST api/v1/auth/logout
@@ -191,4 +219,4 @@ const logoutUser: RequestHandler = asyncHandler(async (req, res) => {
   res.status(200).json({ message: "User Logged out!" });
 });
 
-export { registerUser, logoutUser, authUser, resetPassword, forgotPassword };
+export { registerUser, logoutUser, authUser, resetPassword, forgotPassword, validateToken };
