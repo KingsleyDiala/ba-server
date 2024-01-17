@@ -6,10 +6,10 @@ import {
   createStudent,
   updateStudent as patchStudent,
   deleteStudents,
-} from "../helper/db/fahrschule/students.js";
-import { checkStudentExist } from "../helper/db/fahrschule/students.js";
-import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
-import { toCamelCase } from "../utils/toCamelCase.js";
+  checkStudentExist,
+} from "../../helper/db/fahrschule/students.js";
+import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+import { toCamelCase } from "../../utils/toCamelCase.js";
 
 // Types
 import { Student } from "@prisma/client";
@@ -19,7 +19,8 @@ import { Student } from "@prisma/client";
 // @access      Private
 const getStudents: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllStudents();
-  res.status(200).json(toCamelCase(record));
+  console.log(record);
+  res.status(200).json(record);
 });
 
 // @desc        Get student
@@ -113,7 +114,12 @@ const deleteStudent: RequestHandler = asyncHandler(async (req, res) => {
   // Delete Record
   const deletedRecord = await deleteStudents(idsArray);
 
-  res.status(200).json({ deleted: deletedRecord, message: "Record/s deleted successfully!" });
+  res
+    .status(200)
+    .json({
+      deleted: deletedRecord,
+      message: "Record/s deleted successfully!",
+    });
 });
 
 export {

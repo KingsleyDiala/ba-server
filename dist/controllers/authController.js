@@ -5,6 +5,7 @@ import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
 import { updateTokenRecord, getTokenRecord } from "../helper/db/auth/index.js";
+import { toCamelCase } from "../utils/toCamelCase.js";
 // @desc        Auth user/set token
 // route        POST api/v1/auth/login
 // @access      Public
@@ -28,7 +29,7 @@ const authUser = asyncHandler(async (req, res) => {
         // Remove password from user object
         const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user[0]);
         const data = { ...userWithoutPassword, api_token: token };
-        res.status(200).json(data);
+        res.status(200).json(toCamelCase(data));
     }
     else {
         res.status(401).json({ message: "Invalid email or password" });
@@ -71,7 +72,7 @@ const registerUser = asyncHandler(async (req, res) => {
     // Remove password from user object
     const userWithoutPassword = (({ password, ...rest }) => rest)(user);
     delete userWithoutPassword.deleted_at;
-    res.status(201).json(userWithoutPassword);
+    res.status(201).json(toCamelCase(userWithoutPassword));
 });
 // FORGOT PASSWORD
 // @desc        Forgot password
@@ -121,7 +122,7 @@ const resetPassword = asyncHandler(async (req, res) => {
     delete user.deleted_at;
     // Remove token from database
     await updateTokenRecord({ token: req.token, is_used: true });
-    res.status(201).json(user);
+    res.status(201).json(toCamelCase(user));
 });
 // @desc        Validate user token
 // route        POST api/v1/auth/token/validate

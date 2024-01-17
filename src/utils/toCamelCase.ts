@@ -1,4 +1,7 @@
 export function toCamelCase(obj: any): any {
+  if (obj === null || obj === undefined) {
+    return obj;
+  }
   if (typeof obj !== "object") {
     return obj;
   }

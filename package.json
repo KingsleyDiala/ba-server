@@ -8,8 +8,6 @@
     "start": "nodemon dist/server.js",
     "test": "jest",
     "build": "tsc",
-    "server": "node dist/server.js",
-    "client": "npm start --prefix client",
     "dev": "npm run server"
   },
   "nodemonConfig": {

@@ -53,7 +53,6 @@ async function updateStudent({ id, data }: { id: string; data: Student }) {
 
 // Create new student
 async function createStudent(data: Student) {
-  console.log(data);
   try {
     const record = prisma.student.create({
       data: {...data, class: [JSON.parse(JSON.stringify(data.class))]}})
