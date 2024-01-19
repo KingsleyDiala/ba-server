@@ -1,11 +1,11 @@
 import asyncHandler from "express-async-handler";
 import bcrypt from "bcrypt";
-import { getUser as getSingleUser, createUser, checkUserExist, updateUser } from "../helper/db/auth/users.js";
+import { getUser as getSingleUser, createUser, checkUserExist, updateUser, } from "../helper/db/auth/users.js";
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
 import { updateTokenRecord, getTokenRecord } from "../helper/db/auth/index.js";
-import { toCamelCase } from "../utils/toCamelCase.js";
+import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
 // @desc        Auth user/set token
 // route        POST api/v1/auth/login
 // @access      Public
@@ -29,7 +29,7 @@ const authUser = asyncHandler(async (req, res) => {
         // Remove password from user object
         const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user[0]);
         const data = { ...userWithoutPassword, api_token: token };
-        res.status(200).json(toCamelCase(data));
+        res.status(200).json(convertKeysToCamelCase(data));
     }
     else {
         res.status(401).json({ message: "Invalid email or password" });
@@ -72,7 +72,7 @@ const registerUser = asyncHandler(async (req, res) => {
     // Remove password from user object
     const userWithoutPassword = (({ password, ...rest }) => rest)(user);
     delete userWithoutPassword.deleted_at;
-    res.status(201).json(toCamelCase(userWithoutPassword));
+    res.status(201).json(convertKeysToCamelCase(userWithoutPassword));
 });
 // FORGOT PASSWORD
 // @desc        Forgot password
@@ -92,8 +92,8 @@ const forgotPassword = asyncHandler(async (req, res) => {
     // Send reset password email
     const response = await sendResetPasswordEmail({
         to: `${email}`,
-        from: 'k.diala@kingstine.com',
-        subject: 'Reset Password',
+        from: "k.diala@kingstine.com",
+        subject: "Reset Password",
     });
     if (response[0].statusCode !== 202) {
         res.status(500).json({ message: "Error sending email!" });
@@ -122,7 +122,7 @@ const resetPassword = asyncHandler(async (req, res) => {
     delete user.deleted_at;
     // Remove token from database
     await updateTokenRecord({ token: req.token, is_used: true });
-    res.status(201).json(toCamelCase(user));
+    res.status(201).json(convertKeysToCamelCase(user));
 });
 // @desc        Validate user token
 // route        POST api/v1/auth/token/validate
@@ -154,5 +154,5 @@ const logoutUser = asyncHandler(async (req, res) => {
     });
     res.status(200).json({ message: "User Logged out!" });
 });
-export { registerUser, logoutUser, authUser, resetPassword, forgotPassword, validateToken };
+export { registerUser, logoutUser, authUser, resetPassword, forgotPassword, validateToken, };
 //# sourceMappingURL=authController.js.map

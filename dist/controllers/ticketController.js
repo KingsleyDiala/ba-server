@@ -1,104 +1,115 @@
 import asyncHandler from "express-async-handler";
-import { getTicket as getSingleTicket, getAllTickets, checkTicketExist, createTicket, updateTicket as patchTicket, deleteTickets, } from "../helper/db/fahrschule/tickets.js";
-import { toCamelCase } from "../utils/toCamelCase.js";
+import {
+  getTicket as getSingleTicket,
+  getAllTickets,
+  checkTicketExist,
+  createTicket,
+  updateTicket as patchTicket,
+  deleteTickets,
+} from "../helper/db/fahrschule/tickets.js";
+import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
 import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
 // @desc        Get tickets
 // route        POST api/v1/fahrschule/tickets
 // @access      Private
 const getTickets = asyncHandler(async (req, res) => {
-    const records = await getAllTickets();
-    res.status(200).json(toCamelCase(records));
+  const records = await getAllTickets();
+  res.status(200).json(convertKeysToCamelCase(records));
 });
 // @desc        Get single ticket
 // route        POST api/v1/fahrschule/tickets/ticket
 // @access      Private
 const getTicket = asyncHandler(async (req, res) => {
-    const { id } = req.query;
-    // check if id is sent
-    if (!id) {
-        res.status(400);
-        throw new Error("No record id specified");
-    }
-    const record = await getSingleTicket(id);
-    res.status(200).json(toCamelCase(record[0]));
+  const { id } = req.query;
+  // check if id is sent
+  if (!id) {
+    res.status(400);
+    throw new Error("No record id specified");
+  }
+  const record = await getSingleTicket(id);
+  res.status(200).json(convertKeysToCamelCase(record[0]));
 });
 // @desc        Register tickets/set token
 // route        POST api/v1/tickets
 // @access      Public
 const registerTicket = asyncHandler(async (req, res) => {
-    // Confirm that data is sent with request
-    if (!req.body) {
-        res.status(400);
-        throw new Error("No data sent to server");
-    }
-    // generate new id
-    let userID;
-    let ticketExists = true;
-    // Generate new id for ticket and check that id is unique.
-    while (ticketExists) {
-        userID = generateUniqueNumericalID(10);
-        ticketExists = await checkTicketExist(userID);
-    }
-    const parsedPrice = parseFloat(req.body.price);
-    const parsedUnits = parseInt(req.body.units);
-    const parsedPaid = req.body.paid === "true";
-    const data = {
-        ...req.body,
-        id: userID,
-        price: parsedPrice,
-        units: parsedUnits,
-        paid: parsedPaid,
-    };
-    // Create a new ticket with data
-    const ticket = await createTicket(data);
-    res.status(201).json(toCamelCase(ticket));
+  // Confirm that data is sent with request
+  if (!req.body) {
+    res.status(400);
+    throw new Error("No data sent to server");
+  }
+  // generate new id
+  let userID;
+  let ticketExists = true;
+  // Generate new id for ticket and check that id is unique.
+  while (ticketExists) {
+    userID = generateUniqueNumericalID(10);
+    ticketExists = await checkTicketExist(userID);
+  }
+  const parsedPrice = parseFloat(req.body.price);
+  const parsedUnits = parseInt(req.body.units);
+  const parsedPaid = req.body.paid === "true";
+  const data = {
+    ...req.body,
+    id: userID,
+    price: parsedPrice,
+    units: parsedUnits,
+    paid: parsedPaid,
+  };
+  // Create a new ticket with data
+  const ticket = await createTicket(data);
+  res.status(201).json(convertKeysToCamelCase(ticket));
 });
 // @desc        UPDATE ticket details
 // route        PUT api/v1/tickets/ticket
 // @access      private
 const updateTicket = asyncHandler(async (req, res) => {
-    const { id } = req.body;
-    const recordExist = await checkTicketExist(id);
-    // Trow error if student doesn't exist
-    if (!recordExist) {
-        res.status(404);
-        throw new Error(`Record not found! Cannot update record with the id: ${id}.`);
-    }
-    // Parse the data
-    const parsedPrice = parseFloat(req.body.price);
-    const parsedUnits = parseInt(req.body.units);
-    const parsedPaid = req.body.paid === "true";
-    const data = {
-        ...req.body,
-        price: parsedPrice,
-        units: parsedUnits,
-        paid: parsedPaid,
-    };
-    // Patch student with new data
-    const updatedTicket = await patchTicket(data);
-    res.status(200).json(toCamelCase(updatedTicket));
+  const { id } = req.body;
+  const recordExist = await checkTicketExist(id);
+  // Trow error if student doesn't exist
+  if (!recordExist) {
+    res.status(404);
+    throw new Error(
+      `Record not found! Cannot update record with the id: ${id}.`
+    );
+  }
+  // Parse the data
+  const parsedPrice = parseFloat(req.body.price);
+  const parsedUnits = parseInt(req.body.units);
+  const parsedPaid = req.body.paid === "true";
+  const data = {
+    ...req.body,
+    price: parsedPrice,
+    units: parsedUnits,
+    paid: parsedPaid,
+  };
+  // Patch student with new data
+  const updatedTicket = await patchTicket(data);
+  res.status(200).json(convertKeysToCamelCase(updatedTicket));
 });
 // @desc        Delete tickets
 // route        DELETE api/tickets/ticket
 // @access      Public
 const deleteTicket = asyncHandler(async (req, res) => {
-    const idsArray = JSON.parse(req.body.ids);
-    // Check if 'ids' is provided and is an array
-    if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
-        res.status(400);
-        throw new Error("Invalid or missing student IDs.");
+  const idsArray = JSON.parse(req.body.ids);
+  // Check if 'ids' is provided and is an array
+  if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
+    res.status(400);
+    throw new Error("Invalid or missing student IDs.");
+  }
+  for (const id of idsArray) {
+    const recordExist = await checkTicketExist(id);
+    // Return error if id doesn't exist
+    if (!recordExist) {
+      res.status(404);
+      throw new Error(
+        `Record not found! Cannot delete record with the ID: ${id}.`
+      );
     }
-    for (const id of idsArray) {
-        const recordExist = await checkTicketExist(id);
-        // Return error if id doesn't exist
-        if (!recordExist) {
-            res.status(404);
-            throw new Error(`Record not found! Cannot delete record with the ID: ${id}.`);
-        }
-    }
-    // Delete Record
-    const deletedRecord = await deleteTickets(idsArray);
-    res.status(200).json(deletedRecord);
+  }
+  // Delete Record
+  const deletedRecord = await deleteTickets(idsArray);
+  res.status(200).json(deletedRecord);
 });
 export { registerTicket, updateTicket, deleteTicket, getTickets, getTicket };
 //# sourceMappingURL=ticketController.js.map

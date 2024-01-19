@@ -1,12 +1,12 @@
 import asyncHandler from "express-async-handler";
 import { getAllUsers, getUser as getSingleUser, updateUser as patchUser, deleteUsers, checkUserExist, } from "../helper/db/auth/users.js";
-import { toCamelCase } from "../utils/toCamelCase.js";
+import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
 // @desc        Get users
 // route        POST api/v1/users/
 // @access      Private
 const getUsers = asyncHandler(async (req, res) => {
     const record = await getAllUsers();
-    res.status(200).json(toCamelCase(record));
+    res.status(200).json(convertKeysToCamelCase(record));
 });
 // @desc        Get user
 // route        POST api/v1/users/profile
@@ -26,7 +26,7 @@ const getUser = asyncHandler(async (req, res) => {
     const record = await getSingleUser({ id: id });
     const response = (({ password, ...rest }) => rest)(record[0]);
     delete response.deleted_at;
-    res.status(200).json(toCamelCase(response));
+    res.status(200).json(convertKeysToCamelCase(response));
 });
 // @desc        UPDATE user profile
 // route        PUT api/v1/users/profile
@@ -49,7 +49,7 @@ const updateUser = asyncHandler(async (req, res) => {
     const updatedRecord = await patchUser(data);
     const responseData = (({ password, ...rest }) => rest)(updatedRecord);
     delete responseData.deleted_at;
-    res.status(200).json(toCamelCase(responseData));
+    res.status(200).json(convertKeysToCamelCase(responseData));
 });
 // @desc        Delete user
 // route        DELETE api/v1/users/profile

@@ -9,7 +9,7 @@ import {
   checkStudentExist,
 } from "../../helper/db/fahrschule/students.js";
 import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
-import { toCamelCase } from "../../utils/toCamelCase.js";
+import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
 import { Student } from "@prisma/client";
@@ -19,8 +19,7 @@ import { Student } from "@prisma/client";
 // @access      Private
 const getStudents: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllStudents();
-  console.log(record);
-  res.status(200).json(record);
+  res.status(200).json(convertKeysToCamelCase(record));
 });
 
 // @desc        Get student
@@ -33,9 +32,9 @@ const getStudent: RequestHandler = asyncHandler(async (req, res) => {
 
   if (user) {
     const record = await getSingleStudent({ id: id, email: email });
-    res.status(200).json(toCamelCase(record[0]));
+    res.status(200).json(convertKeysToCamelCase(record[0]));
   } else {
-    res.status(404).json({ message: "Record not found!" });
+    res.status(200).json({ message: "Record not found!" });
   }
 });
 
@@ -66,7 +65,7 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res) => {
   // Create student with data
   const student = await createStudent(data);
 
-  res.status(201).json(toCamelCase(student));
+  res.status(201).json(convertKeysToCamelCase(student));
 });
 
 // @desc        UPDATE students profile
@@ -87,7 +86,7 @@ const updateStudent: RequestHandler = asyncHandler(async (req, res) => {
   // Patch student with new data
   const updatedRecord = await patchStudent({ data: data, id: id });
 
-  res.status(200).json(toCamelCase(updatedRecord));
+  res.status(200).json(convertKeysToCamelCase(updatedRecord));
 });
 
 // @desc        Delete students/destroy token. Student/s id must be sent in array
@@ -114,12 +113,10 @@ const deleteStudent: RequestHandler = asyncHandler(async (req, res) => {
   // Delete Record
   const deletedRecord = await deleteStudents(idsArray);
 
-  res
-    .status(200)
-    .json({
-      deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
-    });
+  res.status(200).json({
+    deleted: deletedRecord,
+    message: "Record/s deleted successfully!",
+  });
 });
 
 export {

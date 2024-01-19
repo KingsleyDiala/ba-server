@@ -1,13 +1,13 @@
 import asyncHandler from "express-async-handler";
 import { getTicket as getSingleTicket, getAllTickets, checkTicketExist, createTicket, updateTicket as patchTicket, deleteTickets, } from "../../helper/db/fahrschule/tickets.js";
-import { toCamelCase } from "../../utils/toCamelCase.js";
+import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
 // @desc        Get tickets
 // route        POST api/v1/fahrschule/tickets
 // @access      Private
 const getTickets = asyncHandler(async (req, res) => {
     const records = await getAllTickets();
-    res.status(200).json(toCamelCase(records));
+    res.status(200).json(convertKeysToCamelCase(records));
 });
 // @desc        Get single ticket
 // route        POST api/v1/fahrschule/tickets/ticket
@@ -20,7 +20,7 @@ const getTicket = asyncHandler(async (req, res) => {
         throw new Error("No record id specified");
     }
     const record = await getSingleTicket(id);
-    res.status(200).json(toCamelCase(record[0]));
+    res.status(200).json(convertKeysToCamelCase(record[0]));
 });
 // @desc        Register tickets/set token
 // route        POST api/v1/tickets
@@ -51,7 +51,7 @@ const registerTicket = asyncHandler(async (req, res) => {
     };
     // Create a new ticket with data
     const ticket = await createTicket(data);
-    res.status(201).json(toCamelCase(ticket));
+    res.status(201).json(convertKeysToCamelCase(ticket));
 });
 // @desc        UPDATE ticket details
 // route        PUT api/v1/tickets/ticket
@@ -76,7 +76,7 @@ const updateTicket = asyncHandler(async (req, res) => {
     };
     // Patch student with new data
     const updatedTicket = await patchTicket(data);
-    res.status(200).json(toCamelCase(updatedTicket));
+    res.status(200).json(convertKeysToCamelCase(updatedTicket));
 });
 // @desc        Delete tickets
 // route        DELETE api/tickets/ticket

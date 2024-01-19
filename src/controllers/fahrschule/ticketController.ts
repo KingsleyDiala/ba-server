@@ -8,7 +8,7 @@ import {
   updateTicket as patchTicket,
   deleteTickets,
 } from "../../helper/db/fahrschule/tickets.js";
-import { toCamelCase } from "../../utils/toCamelCase.js";
+import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
 import { Ticket } from "@prisma/client";
@@ -19,7 +19,7 @@ import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
 // @access      Private
 const getTickets: RequestHandler = asyncHandler(async (req, res) => {
   const records = await getAllTickets();
-  res.status(200).json(toCamelCase(records));
+  res.status(200).json(convertKeysToCamelCase(records));
 });
 
 // @desc        Get single ticket
@@ -35,7 +35,7 @@ const getTicket: RequestHandler = asyncHandler(async (req, res) => {
   }
 
   const record = await getSingleTicket(id);
-  res.status(200).json(toCamelCase(record[0]));
+  res.status(200).json(convertKeysToCamelCase(record[0]));
 });
 
 // @desc        Register tickets/set token
@@ -73,7 +73,7 @@ const registerTicket: RequestHandler = asyncHandler(async (req, res) => {
   // Create a new ticket with data
   const ticket = await createTicket(data);
 
-  res.status(201).json(toCamelCase(ticket));
+  res.status(201).json(convertKeysToCamelCase(ticket));
 });
 
 // @desc        UPDATE ticket details
@@ -106,7 +106,7 @@ const updateTicket: RequestHandler = asyncHandler(async (req, res) => {
   // Patch student with new data
   const updatedTicket = await patchTicket(data);
 
-  res.status(200).json(toCamelCase(updatedTicket));
+  res.status(200).json(convertKeysToCamelCase(updatedTicket));
 });
 
 // @desc        Delete tickets

@@ -9,7 +9,7 @@ import {
   checkInstructorExist,
 } from "../../helper/db/fahrschule/instructors.js";
 import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
-import { toCamelCase } from "../../utils/toCamelCase.js";
+import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
 import { Instructor } from "@prisma/client";
@@ -19,7 +19,7 @@ import { Instructor } from "@prisma/client";
 // @access      Private
 const getInstructors: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllInstructors();
-  res.status(200).json(toCamelCase(record));
+  res.status(200).json(convertKeysToCamelCase(record));
 });
 
 // @desc        Get instructor
@@ -32,7 +32,7 @@ const getInstructor: RequestHandler = asyncHandler(async (req, res) => {
 
   if (user) {
     const record = await getSingleInstructor({ id: id, email: email });
-    res.status(200).json(toCamelCase(record[0]));
+    res.status(200).json(convertKeysToCamelCase(record[0]));
   } else {
     res.status(404).json({ message: "Record not found!" });
   }
@@ -60,12 +60,16 @@ const registerInstructor: RequestHandler = asyncHandler(async (req, res) => {
     userExist = await checkInstructorExist({ id: userID });
   }
 
-  const data: Instructor = { ...req.body, id: userID, training_class: JSON.parse(req.body.training_class)};
+  const data: Instructor = {
+    ...req.body,
+    id: userID,
+    training_class: JSON.parse(req.body.training_class),
+  };
 
   // Create instructor with data
   const instructor = await createInstructor(data);
 
-  res.status(201).json(toCamelCase(instructor));
+  res.status(201).json(convertKeysToCamelCase(instructor));
 });
 
 // @desc        UPDATE instructors profile
@@ -86,7 +90,7 @@ const updateInstructor: RequestHandler = asyncHandler(async (req, res) => {
   // Patch instructor with new data
   const updatedRecord = await patchInstructor({ data: data, id: id });
 
-  res.status(200).json(toCamelCase(updatedRecord));
+  res.status(200).json(convertKeysToCamelCase(updatedRecord));
 });
 
 // @desc        Delete instructors/destroy token. Instructor/s id must be sent in array
