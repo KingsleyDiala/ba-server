@@ -55,7 +55,7 @@ async function updateStudent({ id, data }: { id: string; data: Student }) {
 async function createStudent(data: Student) {
   try {
     const record = prisma.student.create({
-      data: {...data, class: [JSON.parse(JSON.stringify(data.class))]}})
+      data: {...data}})
 
     return record;
   } catch (error) {

@@ -113,10 +113,12 @@ const deleteStudent: RequestHandler = asyncHandler(async (req, res) => {
   // Delete Record
   const deletedRecord = await deleteStudents(idsArray);
 
-  res.status(200).json({
-    deleted: deletedRecord,
-    message: "Record/s deleted successfully!",
-  });
+  res
+    .status(200)
+    .json({
+      deleted: deletedRecord,
+      message: "Record/s deleted successfully!",
+    });
 });
 
 export {

@@ -70,6 +70,7 @@ model User {
   theme       Theme?
   roles       UserRole[]
   deleted_at  DateTime?    @db.Timestamp()
+  image      Image[]
   PasswordResetToken PasswordResetToken[]
   archived_at DateTime?      @db.Timestamp()
 }
@@ -133,12 +134,17 @@ model Student {
   price_list    String?     @db.VarChar(30)
   language      String?     @db.VarChar(30)
   citizenship   String?     @db.VarChar(30)
+  country       String?     @db.VarChar(30)
   application_date DateTime? @db.Timestamp()
+  expiration_date DateTime? @db.Timestamp()
   return_number String?     @db.VarChar(20)
   test_center   String?     @db.VarChar(30)
   extra_personal_info          String?     @db.VarChar(100)
   extra_training_info          String?     @db.VarChar(100)
-  visual_aid    Boolean?
+  visual_aid    Boolean?    @default(false)
+  total      Decimal?       @db.Decimal(65, 2)
+  paid          Decimal?    @db.Decimal(65, 2)
+  balance       Decimal?    @db.Decimal(65, 2)
   deleted_at    DateTime?   @db.Timestamp()
   eye_aid       Boolean?     @default(false)
   tuv           Tuv[]
@@ -151,8 +157,25 @@ model Student {
   trainings      TrainingProgress[]
   appointments   TrainingAppointment[]
   payments       TrainingPayment[]
+  classes        Class[]
   created_at    DateTime    @default(now()) @db.Timestamp() // Timestamp of creation
   archived_at DateTime?      @db.Timestamp()
+  images        Image?    @relation(fields: [image_id], references: [id])
+  image_id      String?
+}
+
+// Student Image Schema
+model Image {
+  id          String    @id @db.VarChar(50)
+  file_name        String    @db.VarChar(25)
+  file_type        String    @db.VarChar(25)
+  file_size        Int       @db.Integer
+  file_path        String    @db.VarChar(100)
+  student     Student[]
+  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
+  deleted_at  DateTime? @db.Timestamp()
+  archived_at DateTime?      @db.Timestamp()
+  user       User[]
 }
 
 // Payments Schema
@@ -233,6 +256,7 @@ model Class {
   trainings    TrainingProgress[]
   archived_at DateTime?      @db.Timestamp()
   training_payments TrainingPayment[]
+  students     Student[]
 }
 
 // Prce List Schema

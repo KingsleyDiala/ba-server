@@ -1,11 +1,12 @@
+import { Decimal } from "@prisma/client/runtime/library.js";
 
-export function convertKeysToCamelCase(obj: any) {
+export function convertKeysToCamelCase(obj) {
   if (obj === null || typeof obj !== "object") {
     return obj;
   }
 
-  if (obj instanceof Date) {
-    return obj; // Return date values as-is
+  if (obj instanceof Date || obj instanceof Decimal) {
+    return obj; // Return date and decimal values as-is
   }
 
   if (Array.isArray(obj)) {
