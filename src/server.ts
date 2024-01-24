@@ -6,6 +6,7 @@ import studentRoutes from "./routes/fahrschule/studentRoutes.js";
 import ticketRoutes from "./routes/fahrschule/ticketRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import instructorRoutes from "./routes/fahrschule/instructorRoutes.js";
+import branchRoutes from "./routes/fahrschule/branchRoutes.js";
 import appThemeRoutes from "./routes/appTheme.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import cookieParser from "cookie-parser";
@@ -51,6 +52,7 @@ app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/fahrschule/students", studentRoutes);
 app.use("/api/v1/app-theme", appThemeRoutes);
 app.use("/api/v1/fahrschule/instructors", instructorRoutes);
+app.use("/api/v1/fahrschule/branches", branchRoutes);
 
 app.get("/", protect, (req, res) => {
   res.status(200).json({ message: "BA Bildungsakademie API Server" });
