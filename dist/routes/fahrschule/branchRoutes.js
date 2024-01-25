@@ -4,9 +4,9 @@ import { protect } from "../../middleware/authMiddleware.js";
 const branchRoutes = express.Router();
 branchRoutes.post("/", protect, registerBranch);
 branchRoutes.get("/", protect, getBranches);
+branchRoutes.post("/delete", protect, deleteBranch);
 branchRoutes
     .route("/branch")
-    .delete(protect, deleteBranch)
     .get(protect, getBranch)
     .patch(protect, updateBranch);
 export default branchRoutes;

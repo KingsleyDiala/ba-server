@@ -87,15 +87,15 @@ const updateBranch: RequestHandler = asyncHandler(async (req, res) => {
 // route        DELETE api/branches/branch
 // @access      Public
 const deleteBranch: RequestHandler = asyncHandler(async (req, res) => {
-  const idsArray = JSON.parse(req.body.ids);
+  const idArray = req.body.id;
 
   // Check if 'ids' is provided and is an array
-  if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
+  if (!idArray || !Array.isArray(idArray) || idArray.length === 0) {
     res.status(400);
     throw new Error("Invalid or missing branch IDs.");
   }
 
-  for (const id of idsArray) {
+  for (const id of idArray) {
     const recordExist = await checkBranchExist({ id: id });
 
     // Return error if id doesn't exist
@@ -105,11 +105,12 @@ const deleteBranch: RequestHandler = asyncHandler(async (req, res) => {
     }
   }
   // Delete Record
-  const deletedRecord = await deleteBranches(idsArray);
+  const deletedRecord = await deleteBranches(idArray);
 
   res.status(200).json({
     deleted: deletedRecord,
     message: "Record/s deleted successfully!",
+    records: idArray,
   });
 });
 
