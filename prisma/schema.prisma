@@ -199,6 +199,7 @@ model TrainingPayment {
   price       Decimal   @db.Decimal(65, 2)
   student     Student   @relation(fields: [student_id], references: [id])
   class  Class?     @relation(fields: [class_id], references: [id])
+  payment_method StudentPaymentMethod[]
   class_id    String?
   student_id  String
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
@@ -292,10 +293,12 @@ model PriceList {
 model StudentPaymentMethod {
   id          String    @id @db.VarChar(50)
   name        String    @unique @db.VarChar(25)
-  description String?   @db.VarChar(100)
+  description String?   @db.VarChar(200)
+  is_active   Boolean   @default(true)
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at  DateTime? @db.Timestamp()
   students     Student[]
+  payment_methods TrainingPayment[]
   archived_at DateTime?      @db.Timestamp()
 }
 
