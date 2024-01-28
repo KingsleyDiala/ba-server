@@ -26,12 +26,12 @@ const getBranches: RequestHandler = asyncHandler(async (req, res) => {
 // route        GET api/v1/branches/branch/id
 // @access      Private
 const getBranch: RequestHandler = asyncHandler(async (req, res) => {
-  const { id, email }: { id?: string; email?: string } = req.query;
+  const { id }: { id?: string; } = req.query;
 
-  const user = await checkBranchExist({ email: email, id: id });
+  const user = await checkBranchExist({ id: id });
 
   if (user) {
-    const record = await getSingleBranch({ id: id, email: email });
+    const record = await getSingleBranch({ id: id, });
     res.status(200).json(convertKeysToCamelCase(record[0]));
   } else {
     res.status(200).json({ message: "Record not found!" });

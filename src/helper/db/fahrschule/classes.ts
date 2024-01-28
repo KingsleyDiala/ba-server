@@ -6,7 +6,9 @@ const prisma = new PrismaClient();
 // Return all classes
 async function getAllClasses() {
   try {
-    const record = await prisma.class.findMany();
+    const record = await prisma.class.findMany({
+      where: { deleted_at: null },
+    });
     return record;
   } catch (error) {
     throw new Error(
@@ -18,7 +20,7 @@ async function getAllClasses() {
 }
 
 // Return single class
-async function getClass({ id, email }: { id?: string; email?: string }) {
+async function getClass({ id }: { id?: string; }) {
   try {
     const record = await prisma.class.findUnique({
       where: { id: id },

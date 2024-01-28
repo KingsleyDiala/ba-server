@@ -3,7 +3,9 @@ const prisma = new PrismaClient();
 // Return all orders
 async function getAllOrders() {
     try {
-        const record = await prisma.order.findMany();
+        const record = await prisma.order.findMany({
+            where: { deleted_at: null },
+        });
         return record;
     }
     catch (error) {
@@ -17,7 +19,7 @@ async function getAllOrders() {
 async function getOrder(id) {
     try {
         const record = await prisma.order.findUnique({
-            where: { id: id },
+            where: { id: id, deleted_at: null },
         });
         return record;
     }

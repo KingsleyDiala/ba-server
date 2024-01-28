@@ -6,7 +6,9 @@ const prisma = new PrismaClient();
 // Return all students
 async function getAllThemes() {
   try {
-    const record = await prisma.theme.findMany();
+    const record = await prisma.theme.findMany({
+      where: { deleted_at: null },
+    });
     return record;
   } catch (error) {
     throw new Error(
@@ -21,7 +23,7 @@ async function getAllThemes() {
 async function getTheme(id: string) {
   try {
     const record = await prisma.theme.findUnique({
-      where: { id: id },
+      where: { id: id, deleted_at: null },
     });
     return record;
   } catch (error) {

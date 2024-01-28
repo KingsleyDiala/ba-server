@@ -26,12 +26,12 @@ const getClasses: RequestHandler = asyncHandler(async (req, res) => {
 // route        GET api/v1/classes/class/id
 // @access      Private
 const getClass: RequestHandler = asyncHandler(async (req, res) => {
-  const { id, email }: { id?: string; email?: string } = req.query;
+  const { id }: { id?: string; } = req.query;
 
   const user = await checkClassExist({ id: id });
 
   if (user) {
-    const record = await getSingleClass({ id: id, email: email });
+    const record = await getSingleClass({ id: id });
     res.status(200).json(convertKeysToCamelCase(record[0]));
   } else {
     res.status(200).json({ message: "Record not found!" });

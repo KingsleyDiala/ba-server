@@ -6,7 +6,9 @@ const prisma = new PrismaClient();
 // Return all instructors
 async function getAllInstructors() {
   try {
-    const record = await prisma.instructor.findMany();
+    const record = await prisma.instructor.findMany({
+      where: { deleted_at: null },
+    });
     return record;
   } catch (error) {
     throw new Error(
@@ -21,7 +23,7 @@ async function getAllInstructors() {
 async function getInstructor({ id, email }: { id?: string; email?: string }) {
   try {
     const record = await prisma.instructor.findMany({
-      where: { OR: [{ id: id }, { email: email }] },
+      where: { OR: [{ id: id }, { email: email }], deleted_at: null},
     });
     return record;
   } catch (error) {

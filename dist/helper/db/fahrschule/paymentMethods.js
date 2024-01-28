@@ -3,7 +3,10 @@ const prisma = new PrismaClient();
 // Return all payment methods
 async function getAllPaymentMethods() {
     try {
-        const record = await prisma.studentPaymentMethod.findMany();
+        // get all payment methods where is_active is true
+        const record = await prisma.studentPaymentMethod.findMany({
+            where: { deleted_at: null },
+        });
         return record;
     }
     catch (error) {
@@ -17,7 +20,7 @@ async function getAllPaymentMethods() {
 async function getPaymentMethod({ id }) {
     try {
         const record = await prisma.studentPaymentMethod.findUnique({
-            where: { id: id },
+            where: { id: id, deleted_at: null },
         });
         return record;
     }
@@ -39,7 +42,7 @@ async function updatePaymentMethod({ id, data }) {
         return record;
     }
     catch (error) {
-        throw new Error(error?.message || "Prisma encountered a problem while updating record in database!");
+        throw new Error("Prisma encountered a problem while updating record in database!");
     }
     finally {
         await prisma.$disconnect();

@@ -6,7 +6,9 @@ const prisma = new PrismaClient();
 // Return all invoices
 async function getAllInvoices() {
   try {
-    const record = await prisma.invoice.findMany();
+    const record = await prisma.invoice.findMany({
+      where: { deleted_at: null },
+    });
     return record;
   } catch (error) {
     throw new Error(
@@ -21,7 +23,7 @@ async function getAllInvoices() {
 async function getInvoice(id: string) {
   try {
     const record = await prisma.invoice.findUnique({
-      where: { id: id },
+      where: { id: id, deleted_at: null },
     });
     return record;
   } catch (error) {

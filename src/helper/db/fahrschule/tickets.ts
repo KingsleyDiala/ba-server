@@ -6,7 +6,9 @@ const prisma = new PrismaClient();
 // Return all Tickets
 async function getAllTickets() {
   try {
-    const record = await prisma.ticket.findMany();
+    const record = await prisma.ticket.findMany({
+      where: { deleted_at: null },
+    });
     return record;
   } catch (error) {
     throw new Error(
@@ -21,7 +23,7 @@ async function getAllTickets() {
 async function getTicket(id: string) {
   try {
     const record = await prisma.ticket.findMany({
-      where: { OR: [{id: id}] },
+      where: { OR: [{id: id}], deleted_at: null},
     });
     return record;
   } catch (error) {

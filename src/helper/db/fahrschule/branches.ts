@@ -6,7 +6,9 @@ const prisma = new PrismaClient();
 // Return all branches
 async function getAllBranches() {
   try {
-    const record = await prisma.branch.findMany();
+    const record = await prisma.branch.findMany({
+      where: { deleted_at: null },
+    });
     return record;
   } catch (error) {
     throw new Error(
@@ -18,10 +20,10 @@ async function getAllBranches() {
 }
 
 // Return single branch
-async function getBranch({ id, email }: {id?: string, email?: string}) {
+async function getBranch({ id }: {id?: string}) {
   try {
     const record = await prisma.branch.findUnique({
-      where: {  id: id },
+      where: {  id: id, deleted_at: null },
     });
     return record;
   } catch (error) {
