@@ -39,7 +39,7 @@ async function updatePaymentMethod({ id, data }) {
         return record;
     }
     catch (error) {
-        throw new Error("Prisma encountered a problem while updating record in database!");
+        throw new Error(error?.message || "Prisma encountered a problem while updating record in database!");
     }
     finally {
         await prisma.$disconnect();

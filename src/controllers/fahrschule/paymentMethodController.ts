@@ -78,7 +78,7 @@ const updatePaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
     throw new Error(`Record not found! Cannot update record with id ${id}.`);
   }
 
-  const data = { ...req.body };
+  const data = { ...req.body};
   // Patch paymentMethod with new data
   const updatedRecord = await patchPaymentMethod({ data: data, id: id });
 
