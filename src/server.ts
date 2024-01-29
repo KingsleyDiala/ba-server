@@ -1,0 +1,77 @@
+// import module
+import express from "express";
+import * as dotenv from "dotenv";
+import userRoutes from "./routes/userRoutes.js";
+import studentRoutes from "./routes/fahrschule/studentRoutes.js";
+import ticketRoutes from "./routes/fahrschule/ticketRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
+import instructorRoutes from "./routes/fahrschule/instructorRoutes.js";
+import classRoutes from "./routes/fahrschule/classRoutes.js";
+import branchRoutes from "./routes/fahrschule/branchRoutes.js";
+import studentPaymentMethodRoutes from "./routes/fahrschule/paymentMethodRoutes.js";
+import tuvRoutes from "./routes/fahrschule/tuvRoutes.js";
+import appThemeRoutes from "./routes/appTheme.js";
+import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
+import cookieParser from "cookie-parser";
+import { protect } from "./middleware/authMiddleware.js";
+import helmet from "helmet";
+import cors from "cors";
+
+// Initialize module
+
+dotenv.config();
+const app = express();
+
+const corsOptions = {
+  origin: ["192.168.0.79:3000", "http://localhost:3000"],
+  methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
+  credentials: true,
+  optionSuccessStatus: 200,
+};
+
+app.use(cors(corsOptions));
+
+// Middleware
+app.use(helmet());
+app.use(helmet.referrerPolicy({ policy: "strict-origin-when-cross-origin" }));
+app.use(
+  helmet.hsts({
+    maxAge: 31536000, // one year in seconds
+    includeSubDomains: true,
+    preload: true,
+  })
+);
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.use(cookieParser());
+
+const port = process.env.PORT || 8000;
+
+// Authentication Routes
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/users", userRoutes);
+
+// App Theme Routes
+app.use("/api/v1/app-theme", appThemeRoutes);
+
+// Fahrschule Routes
+app.use("/api/v1/fahrschule/tickets", ticketRoutes);
+app.use("/api/v1/fahrschule/students", studentRoutes);
+app.use("/api/v1/fahrschule/instructors", instructorRoutes);
+app.use("/api/v1/fahrschule/branches", branchRoutes);
+app.use("/api/v1/fahrschule/classes", classRoutes);
+app.use("/api/v1/fahrschule/payment-methods", studentPaymentMethodRoutes);
+app.use("/api/v1/fahrschule/tuvs", tuvRoutes);
+
+app.get("/", protect, (req, res) => {
+  res.status(200).json({ message: "BA Bildungsakademie API Server" });
+});
+
+app.use(notFound);
+app.use(errorHandler);
+
+app.listen(port, () =>
+  console.log(`Server running and listening on port ${port}!`)
+);
