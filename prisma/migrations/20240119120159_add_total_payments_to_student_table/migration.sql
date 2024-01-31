@@ -1,5 +1,0 @@
--- AlterTable
-ALTER TABLE "Student" ADD COLUMN     "balance" DECIMAL(65,2) DEFAULT 0.00,
-ADD COLUMN     "paid" DECIMAL(65,2) DEFAULT 0.00,
-ADD COLUMN     "to_pay" DECIMAL(65,2) DEFAULT 0.00,
-ALTER COLUMN "visual_aid" SET DEFAULT false;
