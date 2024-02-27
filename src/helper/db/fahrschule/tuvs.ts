@@ -46,6 +46,7 @@ async function updateTuv({ id, data }: { id: string; data: Tuv }) {
 
     return record;
   } catch (error) {
+    console.log(error);
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
@@ -90,7 +91,6 @@ async function deleteTuvs(ids: string[]): Promise<boolean> {
 // Check tuv exist
 async function checkTuvExist({
   id,
-  email,
 }: {
   id?: string;
   email?: string;
@@ -104,7 +104,8 @@ async function checkTuvExist({
 
     return record ? true : false;
   } catch (error) {
-    throw new Error("Prisma encountered a problem checking if user exists!");
+    console.log(error);
+    throw new Error("Prisma encountered a problem checking if tuv exists!");
   } finally {
     await prisma.$disconnect();
   }

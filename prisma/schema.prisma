@@ -249,11 +249,13 @@ model TrainingProgress {
 // TÜV Schema
 model Tuv {
   id          String    @id @db.VarChar(50)
-  name        String    @unique @db.VarChar(25)
-  street      String    @db.VarChar(80)
+  name        String    @unique @db.VarChar(50)
+  address     String    @db.VarChar(80)
   city        String    @db.VarChar(30)
   postcode    String    @db.VarChar(10)
+  country     String    @db.VarChar(30)
   description String?   @db.VarChar(100)
+  is_active   Boolean   @default(true)
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at  DateTime? @db.Timestamp()
   students     Student[]
