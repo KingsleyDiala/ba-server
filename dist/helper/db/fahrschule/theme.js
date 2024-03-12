@@ -65,7 +65,7 @@ async function createTheme(data) {
 async function deleteThemes(ids) {
     try {
         for (const id of ids) {
-            const record = await prisma.theme.delete({
+            await prisma.theme.delete({
                 where: { id: id },
             });
         }

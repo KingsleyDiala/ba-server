@@ -53,6 +53,7 @@ app.use("/api/v1/fahrschule/classes", classRoutes);
 app.use("/api/v1/fahrschule/payment-methods", studentPaymentMethodRoutes);
 app.use("/api/v1/fahrschule/tuvs", tuvRoutes);
 app.use("/api/v1/fahrschule/courses", courseRoutes);
+// @ts-ignore
 app.get("/", protect, (req, res) => {
     res.status(200).json({ message: "BA Bildungsakademie API" });
 });

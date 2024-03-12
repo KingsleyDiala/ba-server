@@ -74,7 +74,7 @@ async function createPaymentMethod(data: StudentPaymentMethod) {
 async function deletePaymentMethods(ids: string[]): Promise<boolean> {
   try {
     for (const id of ids) {
-      const record = await prisma.studentPaymentMethod.delete({
+      await prisma.studentPaymentMethod.delete({
         where: { id: id },
       });
     }
@@ -91,10 +91,8 @@ async function deletePaymentMethods(ids: string[]): Promise<boolean> {
 // Check payment method exist
 async function checkPaymentMethodExist({
   id,
-  email,
 }: {
   id?: string;
-  email?: string;
 }): Promise<boolean> {
   try {
     const record = await prisma.studentPaymentMethod.findUnique({

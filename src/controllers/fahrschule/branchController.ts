@@ -17,6 +17,7 @@ import { Branch } from "@prisma/client";
 // @desc        Get branches
 // route        GET api/v1/branches/
 // @access      Private
+// @ts-ignore
 const getBranches: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllBranches();
   res.status(200).json(convertKeysToCamelCase(record));

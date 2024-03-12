@@ -66,7 +66,7 @@ async function createTicket(data) {
 async function deleteTickets(ids) {
     try {
         for (const id of ids) {
-            const record = await prisma.ticket.delete({
+            await prisma.ticket.delete({
                 where: { id: id },
             });
         }

@@ -67,7 +67,7 @@ async function createTuv(data) {
 async function deleteTuvs(ids) {
     try {
         for (const id of ids) {
-            const record = await prisma.tuv.delete({
+            await prisma.tuv.delete({
                 where: { id: id },
             });
         }

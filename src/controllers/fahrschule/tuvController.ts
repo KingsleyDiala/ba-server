@@ -17,6 +17,7 @@ import { Tuv } from "@prisma/client";
 // @desc        Get tuvs
 // route        GET api/v1/tuvs/
 // @access      Private
+// @ts-ignore
 const getTuvs: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllTuvs();
   res.status(200).json(convertKeysToCamelCase(record));

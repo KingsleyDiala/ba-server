@@ -65,7 +65,7 @@ async function createInvoice(data) {
 async function deleteInvoices(ids) {
     try {
         for (const id of ids) {
-            const record = await prisma.invoice.delete({
+            await prisma.invoice.delete({
                 where: { id: id },
             });
         }

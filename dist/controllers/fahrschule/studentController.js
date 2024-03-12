@@ -5,6 +5,7 @@ import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @desc        Get students
 // route        GET api/v1/students/
 // @access      Private
+// @ts-ignore
 const getStudents = asyncHandler(async (req, res) => {
     const record = await getAllStudents();
     res.status(200).json(convertKeysToCamelCase(record));

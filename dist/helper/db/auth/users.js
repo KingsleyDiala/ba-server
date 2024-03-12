@@ -65,7 +65,7 @@ async function createUser(data) {
 async function deleteUsers(ids) {
     try {
         for (const id of ids) {
-            const record = await prisma.user.delete({
+            await prisma.user.delete({
                 where: { id: id },
             });
         }

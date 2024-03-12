@@ -17,6 +17,7 @@ import { StudentPaymentMethod } from "@prisma/client";
 // @desc        Get payment methods
 // route        GET api/v1/payment methods/
 // @access      Private
+// @ts-ignore
 const getPaymentMethods: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllPaymentMethods();
   res.status(200).json(convertKeysToCamelCase(record));

@@ -7,7 +7,9 @@ const notFound: RequestHandler = (req, res, next) => {
   next(error);
 };
 
-const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
+// Handle error if route not found
+// @ts-ignore
+const errorHandler: ErrorRequestHandler = (err, req, res) => {
   let statusCode: number = res.statusCode === 200 ? 500 : res.statusCode;
   let message: string | number = err.message;
 

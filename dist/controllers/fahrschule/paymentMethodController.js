@@ -5,6 +5,7 @@ import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @desc        Get payment methods
 // route        GET api/v1/payment methods/
 // @access      Private
+// @ts-ignore
 const getPaymentMethods = asyncHandler(async (req, res) => {
     const record = await getAllPaymentMethods();
     res.status(200).json(convertKeysToCamelCase(record));

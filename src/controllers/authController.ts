@@ -69,8 +69,6 @@ const registerUser: RequestHandler = asyncHandler(
   async (req: CustomRequest, res) => {
     const { email, password }: User = req.body;
 
-    const loggedInUser = req.user;
-
     // Check that body is present
     if (!req.body) {
       res.status(400).json({ message: "No data provided!" });
@@ -216,6 +214,7 @@ const validateToken: RequestHandler = asyncHandler(
 // @desc        Logout user/destroy token
 // route        POST api/v1/auth/logout
 // @access      private
+// @ts-ignore
 const logoutUser: RequestHandler = asyncHandler(async (req, res) => {
   res.cookie("jwt", "", {
     expires: new Date(0),

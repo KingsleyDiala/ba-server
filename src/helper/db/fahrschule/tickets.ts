@@ -75,7 +75,7 @@ async function createTicket(data: Ticket) {
 async function deleteTickets(ids: string[]): Promise<boolean> {
   try {
     for (const id of ids) {
-      const record = await prisma.ticket.delete({
+      await prisma.ticket.delete({
         where: { id: id },
       });
     }

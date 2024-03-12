@@ -65,7 +65,7 @@ async function createOrder(data) {
 async function deleteOrders(ids) {
     try {
         for (const id of ids) {
-            const record = await prisma.order.delete({
+            await prisma.order.delete({
                 where: { id: id },
             });
         }

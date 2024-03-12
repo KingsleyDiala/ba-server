@@ -1,9 +1,6 @@
 // Import modules
 import pool from "../../config/db.js";
 import { customAlphabet } from "nanoid";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
 
 interface CheckRecordExistsProps {
   argument: string;

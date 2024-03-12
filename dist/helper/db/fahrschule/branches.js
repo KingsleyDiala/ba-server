@@ -66,7 +66,7 @@ async function createBranch(data) {
 async function deleteBranches(ids) {
     try {
         for (const id of ids) {
-            const record = await prisma.branch.delete({
+            await prisma.branch.delete({
                 where: { id: id },
             });
         }
@@ -82,7 +82,7 @@ async function deleteBranches(ids) {
 }
 ;
 // Check branch exist
-async function checkBranchExist({ id, email }) {
+async function checkBranchExist({ id }) {
     try {
         const record = await prisma.branch.findUnique({
             where: {

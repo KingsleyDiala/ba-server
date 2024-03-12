@@ -17,6 +17,7 @@ import { Instructor } from "@prisma/client";
 // @desc        Get instructors
 // route        GET api/v1/instructors/
 // @access      Private
+// @ts-ignore
 const getInstructors: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllInstructors();
   res.status(200).json(convertKeysToCamelCase(record));

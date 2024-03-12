@@ -73,7 +73,7 @@ async function createClass(data: Class) {
 async function deleteClasses(ids: string[]): Promise<boolean> {
   try {
     for (const id of ids) {
-      const record = await prisma.class.delete({
+      await prisma.class.delete({
         where: { id: id },
       });
     }

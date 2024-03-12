@@ -4,7 +4,9 @@ const notFound = (req, res, next) => {
     res.status(404);
     next(error);
 };
-const errorHandler = (err, req, res, next) => {
+// Handle error if route not found
+// @ts-ignore
+const errorHandler = (err, req, res) => {
     let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
     let message = err.message;
     if (err.code === "02000" && err.name === "no_data") {

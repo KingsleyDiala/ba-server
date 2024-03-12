@@ -5,6 +5,7 @@ import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
 // @desc        Get tickets
 // route        POST api/v1/fahrschule/tickets
 // @access      Private
+// @ts-ignore
 const getTickets = asyncHandler(async (req, res) => {
     const records = await getAllTickets();
     res.status(200).json(convertKeysToCamelCase(records));

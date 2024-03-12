@@ -20,6 +20,7 @@ interface CustomRequest extends Request {
 // @desc        Get users
 // route        POST api/v1/users/
 // @access      Private
+// @ts-ignore
 const getUsers: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllUsers();
   res.status(200).json(convertKeysToCamelCase(record));

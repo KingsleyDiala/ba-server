@@ -13,11 +13,11 @@ import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
 import { TrainingCourse } from "@prisma/client";
-import type { Class } from "@prisma/client";
 
 // @desc        Get courses
 // route        GET api/v1/courses/
 // @access      Private
+// @ts-ignore
 const getCourses: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllCourses();
   res.status(200).json(convertKeysToCamelCase(record));
