@@ -276,6 +276,23 @@ model Class {
   archived_at DateTime?      @db.Timestamp()
   training_payments TrainingPayment[]
   students     Student[]
+  courses     TrainingCourse[]
+}
+
+// Course Schema
+model TrainingCourse {
+  id          String    @id @db.VarChar(10)
+  name        String    @db.VarChar(50)
+  description String?   @db.VarChar(1000)
+  start_date  DateTime  @db.Timestamp()
+  end_date    DateTime  @db.Timestamp()
+  max_participants String  @db.VarChar(10)
+  overbooking Boolean @default(false)
+  bookable_online Boolean @default(true)
+  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
+  deleted_at  DateTime? @db.Timestamp()
+  classes     Class[]
+  archived_at DateTime?      @db.Timestamp()
 }
 
 // Prce List Schema

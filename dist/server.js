@@ -8,6 +8,7 @@ import authRoutes from "./routes/authRoutes.js";
 import instructorRoutes from "./routes/fahrschule/instructorRoutes.js";
 import classRoutes from "./routes/fahrschule/classRoutes.js";
 import branchRoutes from "./routes/fahrschule/branchRoutes.js";
+import courseRoutes from "./routes/fahrschule/courseRoutes.js";
 import studentPaymentMethodRoutes from "./routes/fahrschule/paymentMethodRoutes.js";
 import tuvRoutes from "./routes/fahrschule/tuvRoutes.js";
 import appThemeRoutes from "./routes/appTheme.js";
@@ -51,8 +52,9 @@ app.use("/api/v1/fahrschule/branches", branchRoutes);
 app.use("/api/v1/fahrschule/classes", classRoutes);
 app.use("/api/v1/fahrschule/payment-methods", studentPaymentMethodRoutes);
 app.use("/api/v1/fahrschule/tuvs", tuvRoutes);
+app.use("/api/v1/fahrschule/courses", courseRoutes);
 app.get("/", protect, (req, res) => {
-    res.status(200).json({ message: "BA Bildungsakademie API Server" });
+    res.status(200).json({ message: "BA Bildungsakademie API" });
 });
 app.use(notFound);
 app.use(errorHandler);
