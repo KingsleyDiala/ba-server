@@ -162,6 +162,7 @@ model Student {
   archived_at DateTime?      @db.Timestamp()
   images        Image?    @relation(fields: [image_id], references: [id])
   image_id      String?
+  courses TrainingCourse[]
 }
 
 // Branches Schema
@@ -292,6 +293,7 @@ model TrainingCourse {
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at  DateTime? @db.Timestamp()
   classes     Class[]
+  students    Student[]
   archived_at DateTime?      @db.Timestamp()
 }
 

@@ -5,6 +5,7 @@ async function getAllCourses() {
     try {
         const record = await prisma.trainingCourse.findMany({
             where: { deleted_at: null },
+            include: { classes: true, students: true },
         });
         return record;
     }
@@ -23,6 +24,7 @@ async function getCourse({ id }) {
     try {
         const record = await prisma.trainingCourse.findUnique({
             where: { id: id },
+            include: { classes: true, students: true },
         });
         return record;
     }
@@ -41,6 +43,7 @@ async function updateCourse({ id, data }) {
         const record = await prisma.trainingCourse.update({
             where: { id: id },
             data: data,
+            include: { classes: true, students: true },
         });
         return record;
     }
@@ -56,6 +59,7 @@ async function createCourse(data) {
     try {
         const record = prisma.trainingCourse.create({
             data: { ...data },
+            include: { classes: true, students: true },
         });
         return record;
     }
