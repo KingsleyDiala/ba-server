@@ -42,18 +42,9 @@ const registerCourse = asyncHandler(async (req, res) => {
         courseID = generateUniqueNumericalID(10);
         courseIdExists = await checkCourseExist({ id: courseID });
     }
-    // Create data object
-    function classesObject(array) {
-        const obj = array.map((item) => ({ id: item }));
-        return obj;
-    }
-    ;
     // Create new course object to be saved in database
     const data = {
         ...req.body,
-        overbooking: JSON.parse(req.body.overbooking),
-        bookable_online: JSON.parse(req.body.bookable_online),
-        classes: { connect: classesObject(req.body.classes) },
         id: courseID,
     };
     // Create course with data

@@ -58,22 +58,9 @@ const registerCourse: RequestHandler = asyncHandler(async (req, res) => {
     courseIdExists = await checkCourseExist({ id: courseID });
   }
 
-  type classObjectType = {
-    id: string;
-  }
-
-  // Create data object
-  function classesObject(array: string[]): classObjectType[] {
-    const obj: classObjectType[] = array.map((item) => ({ id: item }));
-    return obj;
-  };
-
   // Create new course object to be saved in database
   const data: TrainingCourse = {
     ...req.body,
-    overbooking: JSON.parse(req.body.overbooking),
-    bookable_online: JSON.parse(req.body.bookable_online),
-    classes: { connect: classesObject(req.body.classes) },
     id: courseID,
   };
 

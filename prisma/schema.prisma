@@ -114,7 +114,7 @@ model Instructor {
 // Student Table
 model Student {
   id            String      @id @db.VarChar(10)
-  first_name    String      @db.VarChar(25)
+  first_name    String       @db.VarChar(25)
   last_name     String      @db.VarChar(25)
   middle_name   String      @db.VarChar(25)
   gender        String      @db.VarChar(10)
@@ -139,14 +139,14 @@ model Student {
   expiration_date DateTime? @db.Timestamp()
   return_number String?     @db.VarChar(20)
   test_center   String?     @db.VarChar(30)
-  extra_personal_info          String?     @db.VarChar(100)
-  extra_training_info          String?     @db.VarChar(100)
+  extra_personal_info       String?     @db.VarChar(100)
+  extra_training_info       String?     @db.VarChar(100)
   visual_aid    Boolean?    @default(false)
-  total      Decimal?       @db.Decimal(65, 2)
+  total         Decimal?    @db.Decimal(65, 2)
   paid          Decimal?    @db.Decimal(65, 2)
   balance       Decimal?    @db.Decimal(65, 2)
   deleted_at    DateTime?   @db.Timestamp()
-  eye_aid       Boolean?     @default(false)
+  eye_aid       Boolean?    @default(false)
   tuv           Tuv[]
   tickets       Ticket[]
   orders        Order[]
@@ -158,11 +158,11 @@ model Student {
   appointments   TrainingAppointment[]
   payments       TrainingPayment[]
   classes        Class[]
-  created_at    DateTime    @default(now()) @db.Timestamp() // Timestamp of creation
-  archived_at DateTime?      @db.Timestamp()
-  images        Image?    @relation(fields: [image_id], references: [id])
-  image_id      String?
-  courses TrainingCourse[]
+  created_at     DateTime       @default(now()) @db.Timestamp() // Timestamp of creation
+  archived_at    DateTime?      @db.Timestamp()
+  images         Image?         @relation(fields: [image_id], references: [id])
+  image_id       String?
+  courses        TrainingCourse[]
 }
 
 // Branches Schema
@@ -209,7 +209,6 @@ model TrainingPayment {
   training_appointment TrainingAppointment? @relation(fields: [training_appointment_id], references: [id])
   training_appointment_id String?
 }
-
 
 // Training Apointment
 model TrainingAppointment {
@@ -288,6 +287,7 @@ model TrainingCourse {
   start_date  DateTime  @db.Timestamp()
   end_date    DateTime  @db.Timestamp()
   max_participants String  @db.VarChar(10)
+  status      String    @db.VarChar(10) @default("ausstehend")
   overbooking Boolean @default(false)
   bookable_online Boolean @default(true)
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation

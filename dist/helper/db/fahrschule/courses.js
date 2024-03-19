@@ -6,6 +6,7 @@ async function getAllCourses() {
         const record = await prisma.trainingCourse.findMany({
             where: { deleted_at: null },
             include: { classes: true, students: true },
+            orderBy: { start_date: "asc" },
         });
         return record;
     }
@@ -42,12 +43,19 @@ async function updateCourse({ id, data }) {
     try {
         const record = await prisma.trainingCourse.update({
             where: { id: id },
-            data: data,
+            data: {
+                ...data,
+                classes: {
+                    // @ts-ignore
+                    connect: data?.classes?.map((classId) => ({ id: classId })),
+                },
+            },
             include: { classes: true, students: true },
         });
         return record;
     }
     catch (error) {
+        console.log(error);
         throw new Error("Prisma encountered a problem while updating record in database!");
     }
     finally {
@@ -56,9 +64,20 @@ async function updateCourse({ id, data }) {
 }
 // Create new course
 async function createCourse(data) {
+    // Create data object
+    function classesObject(array) {
+        const obj = array.map((item) => ({ id: item }));
+        return obj;
+    }
     try {
+        const course = {
+            ...data,
+            overbooking: JSON.parse(data.overbooking),
+            bookable_online: JSON.parse(data.bookable_online),
+            classes: { connect: classesObject(data.classes) },
+        };
         const record = prisma.trainingCourse.create({
-            data: { ...data },
+            data: { ...course },
             include: { classes: true, students: true },
         });
         return record;

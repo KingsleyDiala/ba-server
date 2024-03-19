@@ -8,7 +8,8 @@ async function getAllCourses() {
   try {
     const record = await prisma.trainingCourse.findMany({
       where: { deleted_at: null },
-      include: { classes: true, students: true},
+      include: { classes: true, students: true },
+      orderBy: { start_date: "asc" },
     });
     return record;
   } catch (error) {
@@ -28,7 +29,7 @@ async function getCourse({ id }: { id?: string }): Promise<TrainingCourse> {
   try {
     const record = await prisma.trainingCourse.findUnique({
       where: { id: id },
-      include: { classes: true, students: true},
+      include: { classes: true, students: true },
     });
     return record;
   } catch (error) {
@@ -46,12 +47,19 @@ async function updateCourse({ id, data }: { id: string; data: TrainingCourse }) 
   try {
     const record = await prisma.trainingCourse.update({
       where: { id: id },
-      data: data,
+      data: {
+        ...data,
+        classes: {
+          // @ts-ignore
+          connect: data?.classes?.map((classId: string) => ({ id: classId })),
+        },
+      },
       include: { classes: true, students: true},
     });
 
     return record;
   } catch (error) {
+    console.log(error);
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
@@ -61,11 +69,27 @@ async function updateCourse({ id, data }: { id: string; data: TrainingCourse }) 
 }
 
 // Create new course
-async function createCourse(data: TrainingCourse) {
+async function createCourse(data: any) {
+  type classObjectType = {
+    id: string;
+  };
+
+  // Create data object
+  function classesObject(array: string[]): classObjectType[] {
+    const obj: classObjectType[] = array.map((item) => ({ id: item }));
+    return obj;
+  }
   try {
+    const course: TrainingCourse = {
+      ...data,
+      overbooking: JSON.parse(data.overbooking),
+      bookable_online: JSON.parse(data.bookable_online),
+      classes: { connect: classesObject(data.classes) },
+    };
+
     const record = prisma.trainingCourse.create({
-      data: { ...data },
-      include: { classes: true, students: true},
+      data: { ...course },
+      include: { classes: true, students: true },
     });
 
     return record;
