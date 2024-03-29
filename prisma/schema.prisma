@@ -10,8 +10,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-
-
 // APP Role
 
 // Role Model
@@ -87,7 +85,7 @@ model PasswordResetToken {
 }
 
 // Driving instructor Schema
-model Instructor {
+model DrivingInstructor {
   id             String    @id @db.VarChar(10)
   first_name     String    @db.VarChar(25)
   last_name      String    @db.VarChar(25)
@@ -114,46 +112,47 @@ model Instructor {
 // Student Table
 model Student {
   id            String      @id @db.VarChar(10)
-  first_name    String       @db.VarChar(25)
-  last_name     String      @db.VarChar(25)
-  middle_name   String      @db.VarChar(25)
+  first_name    String       @db.VarChar(50)
+  last_name     String      @db.VarChar(50)
+  middle_name   String      @db.VarChar(50)
   gender        String      @db.VarChar(10)
-  birthday      String      @db.VarChar(10)
+  birthday      String      @db.VarChar(50)
   email         String      @unique @db.VarChar(50)
   telephone     String      @db.VarChar(20)
   address       String      @db.VarChar(80)
   city          String      @db.VarChar(30)
   postcode      String      @db.VarChar(10)
   registered_at DateTime?   @default(now()) @db.Timestamp()
-  branch        String?     @db.VarChar(25)
-  place_of_birth String?    @db.VarChar(25)
+  branch        Branch?     @relation(fields: [branch_id], references: [id])
+  branch_id     String?
+  place_of_birth String?    @db.VarChar(50)
   salutation    String?     @db.VarChar(10)
   title         String?     @db.VarChar(20)
   issue_type    String?     @db.VarChar(30)
-  course        String?     @db.VarChar(30)
   price_list    String?     @db.VarChar(30)
-  language      String?     @db.VarChar(30)
-  citizenship   String?     @db.VarChar(30)
-  country       String?     @db.VarChar(30)
+  language      String?     @db.VarChar(50)
+  citizenship   String?     @db.VarChar(50)
+  country       String?     @db.VarChar(50)
   application_date DateTime? @db.Timestamp()
   expiration_date DateTime? @db.Timestamp()
+  registration_date DateTime? @db.Timestamp()
   return_number String?     @db.VarChar(20)
-  test_center   String?     @db.VarChar(30)
-  extra_personal_info       String?     @db.VarChar(100)
-  extra_training_info       String?     @db.VarChar(100)
+  test_center   String?     @db.VarChar(50)
+  extra_personal_info       String?     @db.VarChar(500)
+  extra_training_info       String?     @db.VarChar(500)
   visual_aid    Boolean?    @default(false)
   total         Decimal?    @db.Decimal(65, 2)
   paid          Decimal?    @db.Decimal(65, 2)
   balance       Decimal?    @db.Decimal(65, 2)
   deleted_at    DateTime?   @db.Timestamp()
   eye_aid       Boolean?    @default(false)
-  tuv           Tuv[]
+  tuvs           Tuv[]
   tickets       Ticket[]
   orders        Order[]
   invoices      Invoice[]
   payment_methods  StudentPaymentMethod[]
   benefactors    Benefactor[]
-  instructors    Instructor[]
+  driving_instructors    DrivingInstructor[]
   trainings      TrainingProgress[]
   appointments   TrainingAppointment[]
   payments       TrainingPayment[]
@@ -177,6 +176,7 @@ model Branch {
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at  DateTime? @db.Timestamp()
   archived_at DateTime?      @db.Timestamp()
+  students     Student[]
 }
 
 // Student Image Schema
@@ -221,7 +221,7 @@ model TrainingAppointment {
   status      String    @db.VarChar(10) @default("ausstehend")
   price       Decimal   @db.Decimal(65, 2)
   payments     TrainingPayment[]
-  instructor  Instructor? @relation(fields: [instructor_id], references: [id])
+  instructor  DrivingInstructor? @relation(fields: [instructor_id], references: [id])
   instructor_id String?
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at  DateTime? @db.Timestamp()
@@ -287,7 +287,7 @@ model TrainingCourse {
   start_date  DateTime  @db.Timestamp()
   end_date    DateTime  @db.Timestamp()
   max_participants String  @db.VarChar(10)
-  status      String    @db.VarChar(10) @default("ausstehend")
+  status      String    @db.VarChar(10) @default("Demnächst")
   overbooking Boolean @default(false)
   bookable_online Boolean @default(true)
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation

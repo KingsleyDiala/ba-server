@@ -12,7 +12,7 @@ import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
-import { Instructor } from "@prisma/client";
+import { DrivingInstructor } from "@prisma/client";
 
 // @desc        Get instructors
 // route        GET api/v1/instructors/
@@ -61,7 +61,7 @@ const registerInstructor: RequestHandler = asyncHandler(async (req, res) => {
     userExist = await checkInstructorExist({ id: userID });
   }
 
-  const data: Instructor = {
+  const data: DrivingInstructor = {
     ...req.body,
     id: userID,
     training_class: JSON.parse(req.body.training_class),
@@ -94,7 +94,7 @@ const updateInstructor: RequestHandler = asyncHandler(async (req, res) => {
   res.status(200).json(convertKeysToCamelCase(updatedRecord));
 });
 
-// @desc        Delete instructors/destroy token. Instructor/s id must be sent in array
+// @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array
 // route        DELETE api/instructors
 // @access      Public
 const deleteInstructor: RequestHandler = asyncHandler(async (req, res) => {

@@ -17,6 +17,7 @@ import cookieParser from "cookie-parser";
 import { protect } from "./middleware/authMiddleware.js";
 import helmet from "helmet";
 import cors from "cors";
+import "./services/updateCourseStatus.js";
 // Initialize module
 dotenv.config();
 const app = express();

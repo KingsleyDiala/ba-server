@@ -61,7 +61,9 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res) => {
     userExist = await checkStudentExist({ id: userID });
   }
 
-  const data: Student = { ...req.body, id: userID };
+  const data: Student = { ...req.body, id: userID, visual_aid: JSON.parse(req.body.visual_aid) };
+
+  console.log(data);
 
   // Create student with data
   const student = await createStudent(data);

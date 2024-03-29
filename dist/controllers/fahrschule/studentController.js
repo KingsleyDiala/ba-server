@@ -42,7 +42,8 @@ const registerStudent = asyncHandler(async (req, res) => {
         userID = generateUniqueNumericalID(10);
         userExist = await checkStudentExist({ id: userID });
     }
-    const data = { ...req.body, id: userID };
+    const data = { ...req.body, id: userID, visual_aid: JSON.parse(req.body.visual_aid) };
+    console.log(data);
     // Create student with data
     const student = await createStudent(data);
     res.status(201).json(convertKeysToCamelCase(student));

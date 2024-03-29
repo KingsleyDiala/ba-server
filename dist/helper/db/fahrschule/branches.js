@@ -5,6 +5,7 @@ async function getAllBranches() {
     try {
         const record = await prisma.branch.findMany({
             where: { deleted_at: null },
+            orderBy: { name: "asc" },
         });
         return record;
     }

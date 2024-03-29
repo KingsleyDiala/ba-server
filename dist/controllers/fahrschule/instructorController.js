@@ -67,7 +67,7 @@ const updateInstructor = asyncHandler(async (req, res) => {
     const updatedRecord = await patchInstructor({ data: data, id: id });
     res.status(200).json(convertKeysToCamelCase(updatedRecord));
 });
-// @desc        Delete instructors/destroy token. Instructor/s id must be sent in array
+// @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array
 // route        DELETE api/instructors
 // @access      Public
 const deleteInstructor = asyncHandler(async (req, res) => {

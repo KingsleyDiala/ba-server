@@ -3,7 +3,7 @@ const prisma = new PrismaClient();
 // Return all instructors
 async function getAllInstructors() {
     try {
-        const record = await prisma.instructor.findMany({
+        const record = await prisma.drivingInstructor.findMany({
             where: { deleted_at: null },
         });
         return record;
@@ -15,10 +15,10 @@ async function getAllInstructors() {
         await prisma.$disconnect();
     }
 }
-// Return single instructor
+// Return single drivingInstructor
 async function getInstructor({ id, email }) {
     try {
-        const record = await prisma.instructor.findMany({
+        const record = await prisma.drivingInstructor.findMany({
             where: { OR: [{ id: id }, { email: email }], deleted_at: null },
         });
         return record;
@@ -30,10 +30,10 @@ async function getInstructor({ id, email }) {
         await prisma.$disconnect();
     }
 }
-// Update instructor
+// Update drivingInstructor
 async function updateInstructor({ id, data }) {
     try {
-        const record = await prisma.instructor.update({
+        const record = await prisma.drivingInstructor.update({
             where: { id: id },
             data: data,
         });
@@ -46,10 +46,10 @@ async function updateInstructor({ id, data }) {
         await prisma.$disconnect();
     }
 }
-// Create new instructor
+// Create new drivingInstructor
 async function createInstructor(data) {
     try {
-        const record = prisma.instructor.create({
+        const record = prisma.drivingInstructor.create({
             data: { ...data },
         });
         return record;
@@ -61,11 +61,11 @@ async function createInstructor(data) {
         await prisma.$disconnect();
     }
 }
-// Delete instructor
+// Delete drivingInstructor
 async function deleteInstructors(ids) {
     try {
         for (const id of ids) {
-            await prisma.instructor.delete({
+            await prisma.drivingInstructor.delete({
                 where: { id: id },
             });
         }
@@ -80,10 +80,10 @@ async function deleteInstructors(ids) {
     }
 }
 ;
-// Check instructor exist
+// Check drivingInstructor exist
 async function checkInstructorExist({ id, email, }) {
     try {
-        const record = await prisma.instructor.findMany({
+        const record = await prisma.drivingInstructor.findMany({
             where: {
                 OR: [{ id: id }, { email: email }],
             },
