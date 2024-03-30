@@ -9,7 +9,7 @@ import {
   checkStudentExist,
 } from "../../helper/db/fahrschule/students.js";
 import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
-import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
+// import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
 import { Student } from "@prisma/client";
@@ -20,7 +20,7 @@ import { Student } from "@prisma/client";
 // @ts-ignore
 const getStudents: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllStudents();
-  res.status(200).json(convertKeysToCamelCase(record));
+  res.status(200).json(record);
 });
 
 // @desc        Get student
@@ -33,7 +33,7 @@ const getStudent: RequestHandler = asyncHandler(async (req, res) => {
 
   if (user) {
     const record = await getSingleStudent({ id: id, email: email });
-    res.status(200).json(convertKeysToCamelCase(record[0]));
+    res.status(200).json(record[0]);
   } else {
     res.status(200).json({ message: "Record not found!" });
   }
@@ -68,7 +68,7 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res) => {
   // Create student with data
   const student = await createStudent(data);
 
-  res.status(201).json(convertKeysToCamelCase(student));
+  res.status(201).json(student);
 });
 
 // @desc        UPDATE students profile
@@ -89,7 +89,7 @@ const updateStudent: RequestHandler = asyncHandler(async (req, res) => {
   // Patch student with new data
   const updatedRecord = await patchStudent({ data: data, id: id });
 
-  res.status(200).json(convertKeysToCamelCase(updatedRecord));
+  res.status(200).json(updatedRecord);
 });
 
 // @desc        Delete students/destroy token. Student/s id must be sent in array
