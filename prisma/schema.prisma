@@ -141,9 +141,10 @@ model Student {
   extra_personal_info       String?     @db.VarChar(500)
   extra_training_info       String?     @db.VarChar(500)
   visual_aid    Boolean?    @default(false)
-  total         Decimal?    @db.Decimal(65, 2)
-  paid          Decimal?    @db.Decimal(65, 2)
-  balance       Decimal?    @db.Decimal(65, 2)
+  total         Decimal?    @db.Decimal(65, 2) @default(0.00)
+  paid          Decimal?    @db.Decimal(65, 2) @default(0.00)
+  balance       Decimal?    @db.Decimal(65, 2) @default(0.00)
+  status        String?     @db.VarChar(20) @default("Aktiv")
   deleted_at    DateTime?   @db.Timestamp()
   eye_aid       Boolean?    @default(false)
   tuvs           Tuv[]
@@ -177,6 +178,7 @@ model Branch {
   deleted_at  DateTime? @db.Timestamp()
   archived_at DateTime?      @db.Timestamp()
   students     Student[]
+  benefactors    Benefactor[]
 }
 
 // Student Image Schema
@@ -320,25 +322,30 @@ model StudentPaymentMethod {
   deleted_at  DateTime? @db.Timestamp()
   students     Student[]
   payment_methods TrainingPayment[]
+  benefactors    Benefactor[]
   archived_at DateTime?      @db.Timestamp()
 }
 
 // Benefactor Schema
 model Benefactor {
   id                String      @id @db.VarChar(50)
-  first_name        String    @db.VarChar(25)
-  last_name         String    @db.VarChar(25)
-  company_name      String?    @db.VarChar(25)
+  name              String      @db.VarChar(50)
   address           String    @db.VarChar(80)
+  additional_address String?   @db.VarChar(80)
   city              String    @db.VarChar(30)
   postcode          String    @db.VarChar(10)
   telephone         String    @db.VarChar(20)
+  telephone_office   String?   @db.VarChar(20)
   email             String    @unique @db.VarChar(50)
   info              String?   @db.VarChar(100)
+  branch            Branch?   @relation(fields: [branch_id], references: [id])
+  branch_id         String
+  balance           Decimal   @db.Decimal(65, 2) @default(0.00)
+  payment_method    StudentPaymentMethod @relation(fields: [payment_method_id], references: [id])
+  payment_method_id String
   created_at        DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at        DateTime? @db.Timestamp()
-  student           Student   @relation(fields: [student_id], references: [id])
-  student_id        String
+  students           Student[]
   archived_at DateTime?      @db.Timestamp()
 }
 
