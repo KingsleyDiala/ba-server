@@ -49,7 +49,7 @@ const getBenefactor: RequestHandler = asyncHandler(async (req, res) => {
 const registerBenefactor: RequestHandler = asyncHandler(async (req, res) => {
   // Check if benefactor already exists
   const recordExist = await checkBenefactorExist({ email: req.body.email });
-
+  
   if (recordExist) {
     res.status(400);
     throw new Error("Benefactor already exists!");

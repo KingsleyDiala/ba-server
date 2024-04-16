@@ -65,17 +65,12 @@ async function updateBenefactor({ id, data, }) {
 // Create new benefactor
 async function createBenefactor(data) {
     try {
-        const benefactor = {
-            ...data,
-            branch_id: data.branch,
-            payment_method_id: data.payment_method,
-        };
         const record = prisma.benefactor.create({
             data: {
-                ...benefactor,
+                ...data,
                 students: {
                     // @ts-ignore
-                    connect: benefactor?.students?.map((studentId) => ({ id: studentId })),
+                    connect: data?.students?.map((studentId) => ({ id: studentId })),
                 },
             },
             include: { branch: true, students: true, payment_method: true },
@@ -110,9 +105,6 @@ async function deleteBenefactors(ids) {
 ;
 // Check benefactor exist
 async function checkBenefactorExist({ id, email }) {
-    if (!id || !email) {
-        throw new Error("ID or email is required to check if record exists!");
-    }
     try {
         const record = await prisma.benefactor.findFirst({
             where: {

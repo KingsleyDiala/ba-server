@@ -8,7 +8,7 @@ import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @ts-ignore
 const getPaymentMethods = asyncHandler(async (req, res) => {
     const record = await getAllPaymentMethods();
-    res.status(200).json(convertKeysToCamelCase(record));
+    res.status(200).json(record);
 });
 // @desc        Get paymentMethod
 // route        GET api/v1/payment methods/paymentMethod/id
@@ -18,7 +18,7 @@ const getPaymentMethod = asyncHandler(async (req, res) => {
     const user = await checkPaymentMethodExist({ id: id });
     if (user) {
         const record = await getSinglePaymentMethod({ id: id });
-        res.status(200).json(convertKeysToCamelCase(record));
+        res.status(200).json(record);
     }
     else {
         res.status(200).json({ message: "Record not found!" });

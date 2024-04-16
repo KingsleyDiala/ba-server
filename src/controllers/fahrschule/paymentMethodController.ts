@@ -20,7 +20,7 @@ import { StudentPaymentMethod } from "@prisma/client";
 // @ts-ignore
 const getPaymentMethods: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllPaymentMethods();
-  res.status(200).json(convertKeysToCamelCase(record));
+  res.status(200).json(record);
 });
 
 // @desc        Get paymentMethod
@@ -33,7 +33,7 @@ const getPaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
   
   if (user) {
     const record = await getSinglePaymentMethod({ id: id});
-    res.status(200).json(convertKeysToCamelCase(record));
+    res.status(200).json(record);
   } else {
     res.status(200).json({ message: "Record not found!" });
   }

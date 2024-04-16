@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Benefactor" ADD COLUMN     "paid" DECIMAL(65,2) DEFAULT 0.00,
+ADD COLUMN     "total" DECIMAL(65,2) DEFAULT 0.00,
+ALTER COLUMN "status" SET DEFAULT 'Aktiv';
