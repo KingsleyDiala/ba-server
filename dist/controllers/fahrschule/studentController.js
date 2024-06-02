@@ -51,7 +51,7 @@ const registerStudent = asyncHandler(async (req, res) => {
 // route        PATCH api/students/student
 // @access      private
 const updateStudent = asyncHandler(async (req, res) => {
-    const { id } = req.body;
+    const { id } = req.params;
     const recordExist = await checkStudentExist({ id: id });
     // Trow error if student doesn't exist
     if (!recordExist) {

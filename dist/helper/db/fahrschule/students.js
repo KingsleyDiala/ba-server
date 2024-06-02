@@ -20,6 +20,7 @@ async function getAllStudents() {
                 payments: true,
                 branch: true,
             },
+            orderBy: { first_name: "asc" },
         });
         return record;
     }
