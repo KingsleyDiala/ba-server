@@ -10,7 +10,7 @@ const getStudents = asyncHandler(async (req, res) => {
     const data = record.map((student) => ({
         ...student,
         class: student.classes[0].name,
-        benefactors: { ...student.benefactors },
+        benefactor_names: { ...student.benefactors.map((item) => item.name) },
     }));
     res.status(200).json(data);
 });
