@@ -7,7 +7,8 @@ import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
 // @ts-ignore
 const getStudents = asyncHandler(async (req, res) => {
     const record = await getAllStudents();
-    res.status(200).json(record);
+    const data = record.map(student => ({ ...student, class: student.classes[0].name }));
+    res.status(200).json(data);
 });
 // @desc        Get student
 // route        GET api/v1/students/student/id

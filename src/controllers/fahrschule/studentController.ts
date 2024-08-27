@@ -20,7 +20,8 @@ import { Student } from "@prisma/client";
 // @ts-ignore
 const getStudents: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllStudents();
-  res.status(200).json(record);
+  const data = record.map(student => ({ ...student, class: student.classes[0].name }));
+  res.status(200).json(data);
 });
 
 // @desc        Get student
