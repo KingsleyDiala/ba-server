@@ -7,7 +7,11 @@ import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
 // @ts-ignore
 const getStudents = asyncHandler(async (req, res) => {
     const record = await getAllStudents();
-    const data = record.map(student => ({ ...student, class: student.classes[0].name }));
+    const data = record.map((student) => ({
+        ...student,
+        class: student.classes[0].name,
+        benefactors: { ...student.benefactors },
+    }));
     res.status(200).json(data);
 });
 // @desc        Get student
@@ -42,7 +46,11 @@ const registerStudent = asyncHandler(async (req, res) => {
         userID = generateUniqueNumericalID(10);
         userExist = await checkStudentExist({ id: userID });
     }
-    const data = { ...req.body, id: userID, visual_aid: JSON.parse(req.body.visual_aid) };
+    const data = {
+        ...req.body,
+        id: userID,
+        visual_aid: JSON.parse(req.body.visual_aid),
+    };
     console.log(data);
     // Create student with data
     const student = await createStudent(data);
@@ -84,9 +92,7 @@ const deleteStudent = asyncHandler(async (req, res) => {
     }
     // Delete Record
     const deletedRecord = await deleteStudents(idsArray);
-    res
-        .status(200)
-        .json({
+    res.status(200).json({
         deleted: deletedRecord,
         message: "Record/s deleted successfully!",
     });

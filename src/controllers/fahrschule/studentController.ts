@@ -20,7 +20,11 @@ import { Student } from "@prisma/client";
 // @ts-ignore
 const getStudents: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllStudents();
-  const data = record.map(student => ({ ...student, class: student.classes[0].name }));
+  const data = record.map((student) => ({
+    ...student,
+    class: student.classes[0].name,
+    benefactors: { ...student.benefactors },
+  }));
   res.status(200).json(data);
 });
 
@@ -62,7 +66,11 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res) => {
     userExist = await checkStudentExist({ id: userID });
   }
 
-  const data: Student = { ...req.body, id: userID, visual_aid: JSON.parse(req.body.visual_aid) };
+  const data: Student = {
+    ...req.body,
+    id: userID,
+    visual_aid: JSON.parse(req.body.visual_aid),
+  };
 
   console.log(data);
 
@@ -117,12 +125,10 @@ const deleteStudent: RequestHandler = asyncHandler(async (req, res) => {
   // Delete Record
   const deletedRecord = await deleteStudents(idsArray);
 
-  res
-    .status(200)
-    .json({
-      deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
-    });
+  res.status(200).json({
+    deleted: deletedRecord,
+    message: "Record/s deleted successfully!",
+  });
 });
 
 export {
