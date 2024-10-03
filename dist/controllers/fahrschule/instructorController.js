@@ -1,14 +1,13 @@
 import asyncHandler from "express-async-handler";
 import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructor as patchInstructor, deleteInstructors, checkInstructorExist, } from "../../helper/db/fahrschule/instructors.js";
 import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
-import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @desc        Get instructors
 // route        GET api/v1/instructors/
 // @access      Private
 // @ts-ignore
 const getInstructors = asyncHandler(async (req, res) => {
     const record = await getAllInstructors();
-    res.status(200).json(convertKeysToCamelCase(record));
+    res.status(200).json(record);
 });
 // @desc        Get instructor
 // route        GET api/v1/instructors/instructor/id
@@ -18,7 +17,7 @@ const getInstructor = asyncHandler(async (req, res) => {
     const user = await checkInstructorExist({ email: email, id: id });
     if (user) {
         const record = await getSingleInstructor({ id: id, email: email });
-        res.status(200).json(convertKeysToCamelCase(record[0]));
+        res.status(200).json(record[0]);
     }
     else {
         res.status(404).json({ message: "Record not found!" });
@@ -49,7 +48,7 @@ const registerInstructor = asyncHandler(async (req, res) => {
     };
     // Create instructor with data
     const instructor = await createInstructor(data);
-    res.status(201).json(convertKeysToCamelCase(instructor));
+    res.status(201).json(instructor);
 });
 // @desc        UPDATE instructors profile
 // route        PATCH api/instructors/instructor
@@ -65,7 +64,7 @@ const updateInstructor = asyncHandler(async (req, res) => {
     const data = { ...req.body };
     // Patch instructor with new data
     const updatedRecord = await patchInstructor({ data: data, id: id });
-    res.status(200).json(convertKeysToCamelCase(updatedRecord));
+    res.status(200).json(updatedRecord);
 });
 // @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array
 // route        DELETE api/instructors

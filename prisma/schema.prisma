@@ -108,6 +108,7 @@ model DrivingInstructor {
   deleted_at     DateTime? @db.Timestamp()
   training_appointments TrainingAppointment[]
   archived_at DateTime?      @db.Timestamp()
+  status      String?      @db.VarChar(10)
 }
 
 // Student Table
