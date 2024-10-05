@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { Class, PrismaClient, Vehicle } from "@prisma/client";
 import { DrivingInstructor } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -23,7 +23,7 @@ async function getAllInstructors() {
 async function getInstructor({ id, email }: { id?: string; email?: string }) {
   try {
     const record = await prisma.drivingInstructor.findMany({
-      where: { OR: [{ id: id }, { email: email }], deleted_at: null},
+      where: { OR: [{ id: id }, { email: email }], deleted_at: null },
     });
     return record;
   } catch (error) {
@@ -36,17 +36,24 @@ async function getInstructor({ id, email }: { id?: string; email?: string }) {
 }
 
 // Update drivingInstructor
-async function updateInstructor({ id, data }: { id: string; data: DrivingInstructor }) {
+async function updateInstructor(
+  data: Partial<DrivingInstructor>
+): Promise<DrivingInstructor & { classes: Class[]; vehicles: Vehicle[] }> {
   try {
     const record = await prisma.drivingInstructor.update({
-      where: { id: id },
+      where: { id: data.id },
       data: data,
+      include: {
+        classes: true,
+        vehicles: true,
+      },
     });
 
     return record;
   } catch (error) {
     throw new Error(
-      error.message || "Prisma encountered a problem while updating record in database!"
+      error.message ||
+        "Prisma encountered a problem while updating record in database!"
     );
   } finally {
     await prisma.$disconnect();
@@ -54,10 +61,20 @@ async function updateInstructor({ id, data }: { id: string; data: DrivingInstruc
 }
 
 // Create new drivingInstructor
-async function createInstructor(data: DrivingInstructor) {
+async function createInstructor(
+  data: DrivingInstructor & { classes: string[]; vehicles: string[] }
+): Promise<DrivingInstructor & { classes: Class[]; vehicles: Vehicle[] }> {
   try {
     const record = prisma.drivingInstructor.create({
-      data: { ...data },
+      data: {
+        ...data,
+        classes: { connect: data.classes.map((x) => ({ id: x })) },
+        vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
+      },
+      include: {
+        classes: true,
+        vehicles: true,
+      },
     });
 
     return record;
@@ -85,7 +102,7 @@ async function deleteInstructors(ids: string[]): Promise<boolean> {
   } finally {
     await prisma.$disconnect();
   }
-};
+}
 
 // Check drivingInstructor exist
 async function checkInstructorExist({

@@ -91,17 +91,19 @@ model DrivingInstructor {
   last_name      String    @db.VarChar(25)
   middle_name    String?    @db.VarChar(25)
   gender         String    @db.VarChar(15)
+  salutation     String?   @db.VarChar(10)
   birthday       String    @db.VarChar(10)
   email          String    @unique @db.VarChar(50)
   telephone      String    @db.VarChar(20)
   address        String?    @db.VarChar(80)
   city           String?    @db.VarChar(30)
   postcode       String?    @db.VarChar(10)
+  country        String?    @db.VarChar(50)
   training_classes String[]  @db.VarChar(10)
   vehicles       Vehicle[]
-  active_since   DateTime?
+  active_since   DateTime?   @default(now())
   active_till    DateTime?
-  also_active_at String    @db.VarChar(50)
+  also_active_at String?    @db.VarChar(50)
   students       Student[]
   password       String?   @db.VarChar(200)
   created_at     DateTime  @default(now())
@@ -109,6 +111,9 @@ model DrivingInstructor {
   training_appointments TrainingAppointment[]
   archived_at DateTime?      @db.Timestamp()
   status      String?      @db.VarChar(10)
+  image_id    String?
+  additional_info   String?   @db.VarChar(500)
+  classes     Class[]
 }
 
 // Student Table
@@ -300,6 +305,7 @@ model Class {
   training_payments TrainingPayment[]
   students     Student[]
   courses     TrainingCourse[]
+  instructors   DrivingInstructor[]
 }
 
 // Course Schema

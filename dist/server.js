@@ -34,7 +34,7 @@ app.use(cors(corsOptions));
 app.use(helmet());
 app.use(helmet.referrerPolicy({ policy: "strict-origin-when-cross-origin" }));
 app.use(helmet.hsts({
-    maxAge: 31536000,
+    maxAge: 31536000, // one year in seconds
     includeSubDomains: true,
     preload: true,
 }));

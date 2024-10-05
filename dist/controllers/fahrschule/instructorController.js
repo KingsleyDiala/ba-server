@@ -30,7 +30,7 @@ const registerInstructor = asyncHandler(async (req, res) => {
     const { email } = req.body;
     // check that user doesn't exist in database
     if (await checkInstructorExist({ email: email })) {
-        res.status(409);
+        res.status(409).json({ message: "email" });
         throw new Error("A instructor with that email already exists in Database.");
     }
     // generate new id
@@ -44,11 +44,19 @@ const registerInstructor = asyncHandler(async (req, res) => {
     const data = {
         ...req.body,
         id: userID,
-        training_class: JSON.parse(req.body.training_class),
+        gender: req.body.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
+        birthday: new Date(req.body?.birthday).toLocaleDateString("de-DE"),
+        status: "Aktiv",
     };
     // Create instructor with data
     const instructor = await createInstructor(data);
-    res.status(201).json(instructor);
+    // Save the names of the selected classes
+    const update = {
+        training_classes: instructor.classes.map((x) => x.name),
+        id: instructor.id,
+    };
+    const updatedInstructor = await patchInstructor(update);
+    res.status(201).json(updatedInstructor);
 });
 // @desc        UPDATE instructors profile
 // route        PATCH api/instructors/instructor
@@ -63,7 +71,7 @@ const updateInstructor = asyncHandler(async (req, res) => {
     }
     const data = { ...req.body };
     // Patch instructor with new data
-    const updatedRecord = await patchInstructor({ data: data, id: id });
+    const updatedRecord = await patchInstructor(data);
     res.status(200).json(updatedRecord);
 });
 // @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array

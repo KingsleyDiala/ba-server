@@ -31,16 +31,21 @@ async function getInstructor({ id, email }) {
     }
 }
 // Update drivingInstructor
-async function updateInstructor({ id, data }) {
+async function updateInstructor(data) {
     try {
         const record = await prisma.drivingInstructor.update({
-            where: { id: id },
+            where: { id: data.id },
             data: data,
+            include: {
+                classes: true,
+                vehicles: true,
+            },
         });
         return record;
     }
     catch (error) {
-        throw new Error(error.message || "Prisma encountered a problem while updating record in database!");
+        throw new Error(error.message ||
+            "Prisma encountered a problem while updating record in database!");
     }
     finally {
         await prisma.$disconnect();
@@ -50,7 +55,15 @@ async function updateInstructor({ id, data }) {
 async function createInstructor(data) {
     try {
         const record = prisma.drivingInstructor.create({
-            data: { ...data },
+            data: {
+                ...data,
+                classes: { connect: data.classes.map((x) => ({ id: x })) },
+                vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
+            },
+            include: {
+                classes: true,
+                vehicles: true,
+            },
         });
         return record;
     }
@@ -79,7 +92,6 @@ async function deleteInstructors(ids) {
         await prisma.$disconnect();
     }
 }
-;
 // Check drivingInstructor exist
 async function checkInstructorExist({ id, email, }) {
     try {
