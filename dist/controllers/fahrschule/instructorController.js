@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
 import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructor as patchInstructor, deleteInstructors, checkInstructorExist, } from "../../helper/db/fahrschule/instructors.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+import { generateUniqueNumericalID, getFormattedDate, } from "../../helper/db/auxFunctions.js";
 // @desc        Get instructors
 // route        GET api/v1/instructors/
 // @access      Private
@@ -31,7 +31,7 @@ const registerInstructor = asyncHandler(async (req, res) => {
     // check that user doesn't exist in database
     if (await checkInstructorExist({ email: email })) {
         res.status(409).json({ message: "email" });
-        throw new Error("A instructor with that email already exists in Database.");
+        throw new Error("An instructor with that email already exists in Database.");
     }
     // generate new id
     let userID;
@@ -45,7 +45,7 @@ const registerInstructor = asyncHandler(async (req, res) => {
         ...req.body,
         id: userID,
         gender: req.body.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
-        birthday: new Date(req.body?.birthday).toLocaleDateString("de-DE"),
+        birthday: getFormattedDate(req.body.birthday),
         status: "Aktiv",
     };
     // Create instructor with data
@@ -69,10 +69,27 @@ const updateInstructor = asyncHandler(async (req, res) => {
         res.status(404);
         throw new Error(`Record not found! Cannot update record with id ${id}.`);
     }
-    const data = { ...req.body };
+    const data = {
+        ...req.body,
+        ...{
+            ...(req.body.salutation && {
+                gender: req.body.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
+            }),
+        },
+        ...{
+            ...(req.body.birthday && {
+                birthday: getFormattedDate(req.body.birthday),
+            }),
+        },
+    };
     // Patch instructor with new data
     const updatedRecord = await patchInstructor(data);
-    res.status(200).json(updatedRecord);
+    const update = {
+        training_classes: updatedRecord.classes?.map((x) => x.name),
+        id: updatedRecord.id,
+    };
+    const updatedInstructor = await patchInstructor(update);
+    res.status(200).json(updatedInstructor);
 });
 // @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array
 // route        DELETE api/instructors

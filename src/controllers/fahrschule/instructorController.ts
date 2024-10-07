@@ -8,7 +8,10 @@ import {
   deleteInstructors,
   checkInstructorExist,
 } from "../../helper/db/fahrschule/instructors.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+import {
+  generateUniqueNumericalID,
+  getFormattedDate,
+} from "../../helper/db/auxFunctions.js";
 
 // Types
 import { DrivingInstructor } from "@prisma/client";
@@ -66,9 +69,7 @@ const registerInstructor: RequestHandler = asyncHandler(async (req, res) => {
     ...req.body,
     id: userID,
     gender: req.body.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
-    birthday: new Date(req.body?.birthday as string).toLocaleDateString(
-      "de-DE"
-    ),
+    birthday: getFormattedDate(req.body.birthday),
     status: "Aktiv",
   };
 
@@ -100,11 +101,31 @@ const updateInstructor: RequestHandler = asyncHandler(async (req, res) => {
     throw new Error(`Record not found! Cannot update record with id ${id}.`);
   }
 
-  const data = { ...req.body };
+  const data = {
+    ...req.body,
+    ...{
+      ...(req.body.salutation && {
+        gender:
+          req.body.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
+      }),
+    },
+    ...{
+      ...(req.body.birthday && {
+        birthday: getFormattedDate(req.body.birthday),
+      }),
+    },
+  };
   // Patch instructor with new data
   const updatedRecord = await patchInstructor(data);
 
-  res.status(200).json(updatedRecord);
+  const update = {
+    training_classes: updatedRecord.classes?.map((x) => x.name),
+    id: updatedRecord.id,
+  };
+
+  const updatedInstructor = await patchInstructor(update);
+
+  res.status(200).json(updatedInstructor);
 });
 
 // @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array

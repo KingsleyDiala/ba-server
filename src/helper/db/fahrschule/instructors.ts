@@ -8,6 +8,10 @@ async function getAllInstructors() {
   try {
     const record = await prisma.drivingInstructor.findMany({
       where: { deleted_at: null },
+      include: {
+        classes: true,
+        vehicles: true,
+      },
     });
     return record;
   } catch (error) {
@@ -24,6 +28,10 @@ async function getInstructor({ id, email }: { id?: string; email?: string }) {
   try {
     const record = await prisma.drivingInstructor.findMany({
       where: { OR: [{ id: id }, { email: email }], deleted_at: null },
+      include: {
+        classes: true,
+        vehicles: true,
+      },
     });
     return record;
   } catch (error) {
@@ -37,12 +45,24 @@ async function getInstructor({ id, email }: { id?: string; email?: string }) {
 
 // Update drivingInstructor
 async function updateInstructor(
-  data: Partial<DrivingInstructor>
+  data: Partial<DrivingInstructor & { classes: string[]; vehicles: string[] }>
 ): Promise<DrivingInstructor & { classes: Class[]; vehicles: Vehicle[] }> {
   try {
     const record = await prisma.drivingInstructor.update({
       where: { id: data.id },
-      data: data,
+      data: {
+        ...data,
+        ...{
+          ...(data.classes && {
+            classes: { connect: data.classes.map((x) => ({ id: x })) },
+          }),
+        },
+        ...{
+          ...(data.vehicles && {
+            vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
+          }),
+        },
+      },
       include: {
         classes: true,
         vehicles: true,
@@ -68,8 +88,16 @@ async function createInstructor(
     const record = prisma.drivingInstructor.create({
       data: {
         ...data,
-        classes: { connect: data.classes.map((x) => ({ id: x })) },
-        vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
+        ...{
+          ...(data.classes && {
+            classes: { connect: data.classes.map((x) => ({ id: x })) },
+          }),
+        },
+        ...{
+          ...(data.vehicles && {
+            vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
+          }),
+        },
       },
       include: {
         classes: true,
