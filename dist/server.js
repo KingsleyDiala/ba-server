@@ -20,6 +20,7 @@ import { protect } from "./middleware/authMiddleware.js";
 import helmet from "helmet";
 import cors from "cors";
 import "./services/updateCourseStatus.js";
+import testPlannerRoutes from "./routes/fahrschule/testPlannerRoutes.js";
 // Initialize module
 dotenv.config();
 const app = express();
@@ -34,7 +35,7 @@ app.use(cors(corsOptions));
 app.use(helmet());
 app.use(helmet.referrerPolicy({ policy: "strict-origin-when-cross-origin" }));
 app.use(helmet.hsts({
-    maxAge: 31536000, // one year in seconds
+    maxAge: 31536000,
     includeSubDomains: true,
     preload: true,
 }));
@@ -58,9 +59,10 @@ app.use("/api/v1/fahrschule/tuvs", tuvRoutes);
 app.use("/api/v1/fahrschule/courses", courseRoutes);
 app.use("/api/v1/fahrschule/benefactors", benefactorRoutes);
 app.use("/api/v1/fahrschule/vehicles", vehicleRoutes);
+app.use("/api/v1/fahrschule/test_plans", testPlannerRoutes);
 // @ts-ignore
 app.get("/", protect, (req, res) => {
-    res.status(200).json({ message: "BA Bildungsakademie API" });
+    res.status(200).json({ message: "BA Business Manger API" });
 });
 app.use(notFound);
 app.use(errorHandler);

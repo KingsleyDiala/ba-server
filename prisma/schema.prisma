@@ -170,7 +170,25 @@ model Student {
   images         Image?         @relation(fields: [image_id], references: [id])
   image_id       String?
   courses        TrainingCourse[]
+  tests          TestPlanner[]
 }
+
+// Test Planner
+model TestPlanner {
+  id         String    @id @db.VarChar(20)
+  type        String    @db.VarChar(25)
+  test_center  Tuv?       @relation(fields: [test_center_id], references: [id])
+  test_center_id    String?   @db.VarChar(50)
+  seats_available   String    @db.VarChar(10)
+  seats_booked   String?    @db.VarChar(10)
+  students      Student[]
+  appointment_info    TrainingAppointment[]
+  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
+  deleted_at  DateTime? @db.Timestamp()
+  archived_at    DateTime?      @db.Timestamp()
+  notes        String         @db.VarChar(500)
+}
+
 
 // Vehicles Schema
 model Vehicle {
@@ -245,16 +263,19 @@ model TrainingAppointment {
   time        String    @db.VarChar(10)
   status      String    @db.VarChar(10) @default("ausstehend")
   price       Decimal   @db.Decimal(65, 2)
+  test_info   TestPlanner?  @relation(fields: [test_info_id], references: [id])
+  test_info_id  String? 
   payments     TrainingPayment[]
   instructor  DrivingInstructor? @relation(fields: [instructor_id], references: [id])
   instructor_id String?
-  vehicle     Vehicle  @relation(fields: [vehicle_id], references: [id])
-  vehicle_id  String
+  vehicle     Vehicle?  @relation(fields: [vehicle_id], references: [id])
+  vehicle_id  String?
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at  DateTime? @db.Timestamp()
   student     Student   @relation(fields: [student_id], references: [id])
   student_id  String
   archived_at DateTime?      @db.Timestamp()
+  notes        String         @db.VarChar(500)
 }
 
 // Training Progress Schema
@@ -282,6 +303,7 @@ model Tuv {
   postcode    String    @db.VarChar(10)
   country     String    @db.VarChar(30)
   description String?   @db.VarChar(100)
+  tests       TestPlanner[]
   is_active   Boolean   @default(true)
   created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
   deleted_at  DateTime? @db.Timestamp()
@@ -422,6 +444,19 @@ enum InvoiceStatus {
   PAID
   OVERDUE
   VOID
+}
+
+enum TestStatus {
+  SCHEDULED
+  PENDING
+  PASSED
+  FAILED
+}
+
+enum DrivingTrainingStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
 }
 
 // INVOICE SCHEMA

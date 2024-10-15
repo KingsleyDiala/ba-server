@@ -20,6 +20,7 @@ import { protect } from "./middleware/authMiddleware.js";
 import helmet from "helmet";
 import cors from "cors";
 import "./services/updateCourseStatus.js";
+import testPlannerRoutes from "./routes/fahrschule/testPlannerRoutes.js";
 
 // Initialize module
 
@@ -71,10 +72,11 @@ app.use("/api/v1/fahrschule/tuvs", tuvRoutes);
 app.use("/api/v1/fahrschule/courses", courseRoutes);
 app.use("/api/v1/fahrschule/benefactors", benefactorRoutes);
 app.use("/api/v1/fahrschule/vehicles", vehicleRoutes);
+app.use("/api/v1/fahrschule/test_plans", testPlannerRoutes);
 
 // @ts-ignore
 app.get("/", protect, (req, res) => {
-  res.status(200).json({ message: "BA Bildungsakademie API" });
+  res.status(200).json({ message: "BA Business Manger API" });
 });
 
 app.use(notFound);
