@@ -5,6 +5,7 @@ import {
   Tuv,
 } from "@prisma/client";
 import { TestPlanner } from "@prisma/client/edge";
+import { TrainingTestType } from "../../Types/index.js";
 
 const prisma = new PrismaClient();
 
@@ -107,14 +108,17 @@ async function updateTestPlan(
   }
 }
 
+interface ICreateTestPlan {
+  type: TrainingTestType;
+  date: string;
+  test_center: string;
+  seats_available: number;
+  id: string;
+  notes?: string;
+}
+
 // Create new test plan
-async function createTestPlan(
-  data: Omit<TestPlanner, "test_center_id"> & {
-    students: string[];
-    appointment_info: string[];
-    test_center?: string;
-  }
-): Promise<
+async function createTestPlan(data: ICreateTestPlan): Promise<
   TestPlanner & {
     students: Student[];
     appointment_info: TrainingAppointment[];
@@ -125,10 +129,6 @@ async function createTestPlan(
     const record = prisma.testPlanner.create({
       data: {
         ...data,
-        students: { connect: data.students.map((x) => ({ id: x })) },
-        appointment_info: {
-          connect: data.appointment_info.map((x) => ({ id: x })),
-        },
         ...{
           ...(data.test_center && {
             test_center: { connect: { id: data.test_center } },
@@ -170,7 +170,7 @@ async function deleteTestPlans(ids: string[]): Promise<boolean> {
 }
 
 // Check test plan exist
-async function checkTestPlanExist({ id }: { id?: string }): Promise<boolean> {
+async function checkTestPlanExist(id: string): Promise<boolean> {
   try {
     const record = await prisma.drivingInstructor.findMany({
       where: {

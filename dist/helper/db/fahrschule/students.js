@@ -25,6 +25,7 @@ async function getAllStudents() {
         return record;
     }
     catch (error) {
+        console.log(error);
         throw new Error("Prisma encountered a problem while getting records from database!");
     }
     finally {

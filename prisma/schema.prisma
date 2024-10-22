@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,432 +7,442 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// APP Role
-
-// Role Model
 model Role {
-  id          String         @id @db.VarChar(20)
-  name        String         @unique @db.VarChar(50)
+  id          String           @id @db.VarChar(20)
+  name        String           @unique @db.VarChar(50)
+  deleted_at  DateTime?        @db.Timestamp(6)
+  archived_at DateTime?        @db.Timestamp(6)
   permissions RolePermission[]
   users       UserRole[]
-  deleted_at  DateTime?      @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
 }
 
-// Permission Model
 model Permission {
-  id    String         @id @db.VarChar(20)
-  name  String         @unique @db.VarChar(50)
-  roles RolePermission[]
-  deleted_at  DateTime?      @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
+  id          String           @id @db.VarChar(20)
+  name        String           @unique @db.VarChar(50)
+  deleted_at  DateTime?        @db.Timestamp(6)
+  archived_at DateTime?        @db.Timestamp(6)
+  roles       RolePermission[]
 }
 
-// Many-to-Many Relationship between User and Role
 model UserRole {
-  id     String  @id @db.VarChar(20)
-  user   User   @relation(fields: [user_id], references: [id])
-  user_id String
-  role   Role   @relation(fields: [role_id], references: [id])
-  role_id String
-  deleted_at DateTime? @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
-
-}
-
-// Many-to-Many Relationship between Role and Permission
-model RolePermission {
-  id          String      @id @db.VarChar(20)
-  role        Role        @relation(fields: [role_id], references: [id])
+  user_id     String
   role_id     String
-  permission  Permission  @relation(fields: [permission_id], references: [id])
+  deleted_at  DateTime? @db.Timestamp(6)
+  id          String    @id @db.VarChar(20)
+  archived_at DateTime? @db.Timestamp(6)
+  role        Role      @relation(fields: [role_id], references: [id])
+  user        User      @relation(fields: [user_id], references: [id])
+}
+
+model RolePermission {
+  role_id       String
   permission_id String
-  deleted_at  DateTime?   @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
+  deleted_at    DateTime?  @db.Timestamp(6)
+  id            String     @id @db.VarChar(20)
+  archived_at   DateTime?  @db.Timestamp(6)
+  permission    Permission @relation(fields: [permission_id], references: [id])
+  role          Role       @relation(fields: [role_id], references: [id])
 }
 
-
-// Dashboard User
 model User {
-  id          String       @id @db.VarChar(10)
-  first_name  String       @db.VarChar(25)
-  last_name   String       @db.VarChar(25)
-  middle_name String?      @db.VarChar(25)
-  email       String       @unique @db.VarChar(50)
-  password    String       @db.VarChar(200)
-  created_at  DateTime     @default(now()) @db.Timestamp() // Timestamp of creation
-  audit_logs  AuditLog[]
-  theme       Theme?
-  roles       UserRole[]
-  deleted_at  DateTime?    @db.Timestamp()
-  image      Image[]
+  id                 String               @id @db.VarChar(10)
+  first_name         String               @db.VarChar(25)
+  last_name          String               @db.VarChar(25)
+  middle_name        String?              @db.VarChar(25)
+  email              String               @unique @db.VarChar(50)
+  password           String               @db.VarChar(200)
+  created_at         DateTime             @default(now()) @db.Timestamp(6)
+  deleted_at         DateTime?            @db.Timestamp(6)
+  archived_at        DateTime?            @db.Timestamp(6)
+  audit_logs         AuditLog[]
   PasswordResetToken PasswordResetToken[]
-  archived_at DateTime?      @db.Timestamp()
+  theme              Theme?
+  roles              UserRole[]
+  image              Image[]              @relation("ImageToUser")
 }
 
-// Password Reset
 model PasswordResetToken {
-  id         String   @id @db.VarChar(20)
-  user_id     String   @db.VarChar(10)
-  token      String     @unique @db.VarChar(200)
-  created_at  DateTime? @default(now()) @db.Timestamp()
-  is_used   Boolean  @default(false)
-  user       User     @relation(fields: [user_id], references: [id])
-  archived_at DateTime?      @db.Timestamp()
+  id          String    @id @db.VarChar(20)
+  user_id     String    @db.VarChar(10)
+  token       String    @unique @db.VarChar(200)
+  created_at  DateTime? @default(now()) @db.Timestamp(6)
+  is_used     Boolean   @default(false)
+  archived_at DateTime? @db.Timestamp(6)
+  user        User      @relation(fields: [user_id], references: [id])
 }
 
-// Driving instructor Schema
 model DrivingInstructor {
-  id             String    @id @db.VarChar(10)
-  first_name     String    @db.VarChar(25)
-  last_name      String    @db.VarChar(25)
-  middle_name    String?    @db.VarChar(25)
-  gender         String    @db.VarChar(15)
-  salutation     String?   @db.VarChar(10)
-  birthday       String    @db.VarChar(10)
-  email          String    @unique @db.VarChar(50)
-  telephone      String    @db.VarChar(20)
-  address        String?    @db.VarChar(80)
-  city           String?    @db.VarChar(30)
-  postcode       String?    @db.VarChar(10)
-  country        String?    @db.VarChar(50)
-  training_classes String[]  @db.VarChar(10)
-  vehicles       Vehicle[]
-  active_since   DateTime?   @default(now())
-  active_till    DateTime?
-  also_active_at String?    @db.VarChar(50)
-  students       Student[]
-  password       String?   @db.VarChar(200)
-  created_at     DateTime  @default(now())
-  deleted_at     DateTime? @db.Timestamp()
+  id                    String                @id @db.VarChar(10)
+  first_name            String                @db.VarChar(25)
+  last_name             String                @db.VarChar(25)
+  middle_name           String?               @db.VarChar(25)
+  gender                String                @db.VarChar(15)
+  birthday              String                @db.VarChar(10)
+  email                 String                @unique @db.VarChar(50)
+  telephone             String                @db.VarChar(20)
+  address               String?               @db.VarChar(80)
+  city                  String?               @db.VarChar(30)
+  postcode              String?               @db.VarChar(10)
+  training_classes      String[]              @db.VarChar(10)
+  active_since          DateTime?             @default(now())
+  active_till           DateTime?
+  also_active_at        String?               @db.VarChar(50)
+  password              String?               @db.VarChar(200)
+  created_at            DateTime              @default(now())
+  deleted_at            DateTime?             @db.Timestamp(6)
+  archived_at           DateTime?             @db.Timestamp(6)
+  status                String?               @db.VarChar(10)
+  country               String?               @db.VarChar(50)
+  image_id              String?
+  salutation            String?               @db.VarChar(10)
+  additional_info       String?               @db.VarChar(500)
   training_appointments TrainingAppointment[]
-  archived_at DateTime?      @db.Timestamp()
-  status      String?      @db.VarChar(10)
-  image_id    String?
-  additional_info   String?   @db.VarChar(500)
-  classes     Class[]
+  classes               Class[]               @relation("ClassToDrivingInstructor")
+  students              Student[]             @relation("DrivingInstructorToStudent")
+  vehicles              Vehicle[]             @relation("DrivingInstructorToVehicle")
 }
 
-// Student Table
 model Student {
-  id            String      @id @db.VarChar(10)
-  first_name    String       @db.VarChar(50)
-  last_name     String      @db.VarChar(50)
-  middle_name   String      @db.VarChar(50)
-  gender        String      @db.VarChar(10)
-  birthday      String      @db.VarChar(50)
-  email         String      @unique @db.VarChar(50)
-  telephone     String      @db.VarChar(20)
-  address       String      @db.VarChar(80)
-  city          String      @db.VarChar(30)
-  postcode      String      @db.VarChar(10)
-  registered_at DateTime?   @default(now()) @db.Timestamp()
-  branch        Branch?     @relation(fields: [branch_id], references: [id])
-  branch_id     String?
-  place_of_birth String?    @db.VarChar(50)
-  salutation    String?     @db.VarChar(10)
-  title         String?     @db.VarChar(20)
-  issue_type    String?     @db.VarChar(30)
-  price_list    String?     @db.VarChar(30)
-  language      String?     @db.VarChar(50)
-  citizenship   String?     @db.VarChar(50)
-  country       String?     @db.VarChar(50)
-  application_date DateTime? @db.Timestamp()
-  expiration_date DateTime? @db.Timestamp()
-  registration_date DateTime? @db.Timestamp()
-  return_number String?     @db.VarChar(20)
-  test_center   String?     @db.VarChar(50)
-  extra_personal_info       String?     @db.VarChar(500)
-  extra_training_info       String?     @db.VarChar(500)
-  visual_aid    Boolean?    @default(false)
-  total         Decimal?    @db.Decimal(65, 2) @default(0.00)
-  paid          Decimal?    @db.Decimal(65, 2) @default(0.00)
-  balance       Decimal?    @db.Decimal(65, 2) @default(0.00)
-  status        String?     @db.VarChar(20) @default("Aktiv")
-  deleted_at    DateTime?   @db.Timestamp()
-  eye_aid       Boolean?    @default(false)
-  tuvs           Tuv[]
-  tickets       Ticket[]
-  orders        Order[]
-  invoices      Invoice[]
-  payment_methods  StudentPaymentMethod[]
-  benefactors    Benefactor[]
-  driving_instructors    DrivingInstructor[]
-  trainings      TrainingProgress[]
-  appointments   TrainingAppointment[]
-  payments       TrainingPayment[]
-  classes        Class[]
-  created_at     DateTime       @default(now()) @db.Timestamp() // Timestamp of creation
-  archived_at    DateTime?      @db.Timestamp()
-  images         Image?         @relation(fields: [image_id], references: [id])
-  image_id       String?
-  courses        TrainingCourse[]
-  tests          TestPlanner[]
+  id                  String                 @id @db.VarChar(10)
+  first_name          String                 @db.VarChar(50)
+  last_name           String                 @db.VarChar(50)
+  middle_name         String                 @db.VarChar(50)
+  gender              String                 @db.VarChar(10)
+  birthday            String                 @db.VarChar(50)
+  email               String                 @unique @db.VarChar(50)
+  telephone           String                 @db.VarChar(20)
+  address             String                 @db.VarChar(80)
+  city                String                 @db.VarChar(30)
+  postcode            String                 @db.VarChar(10)
+  registered_at       DateTime?              @default(now())
+  salutation          String?                @db.VarChar(10)
+  issue_type          String?                @db.VarChar(30)
+  price_list          String?                @db.VarChar(30)
+  language            String?                @db.VarChar(50)
+  citizenship         String?                @db.VarChar(50)
+  visual_aid          Boolean?               @default(false)
+  deleted_at          DateTime?              @db.Timestamp(6)
+  created_at          DateTime               @default(now()) @db.Timestamp(6)
+  application_date    DateTime?              @db.Timestamp(6)
+  archived_at         DateTime?              @db.Timestamp(6)
+  extra_personal_info String?                @db.VarChar(500)
+  extra_training_info String?                @db.VarChar(500)
+  eye_aid             Boolean?               @default(false)
+  place_of_birth      String?                @db.VarChar(50)
+  return_number       String?                @db.VarChar(20)
+  test_center         String?                @db.VarChar(50)
+  title               String?                @db.VarChar(20)
+  balance             Decimal?               @default(0.00) @db.Decimal(65, 2)
+  paid                Decimal?               @default(0.00) @db.Decimal(65, 2)
+  country             String?                @db.VarChar(50)
+  expiration_date     DateTime?              @db.Timestamp(6)
+  total               Decimal?               @default(0.00) @db.Decimal(65, 2)
+  image_id            String?
+  branch_id           String?
+  registration_date   DateTime?              @db.Timestamp(6)
+  status              String?                @default("Aktiv") @db.VarChar(20)
+  invoices            Invoice[]
+  orders              Order[]
+  branch              Branch?                @relation(fields: [branch_id], references: [id])
+  images              Image?                 @relation(fields: [image_id], references: [id])
+  tickets             Ticket[]
+  appointments        TrainingAppointment[]
+  payments            TrainingPayment[]
+  trainings           TrainingProgress[]
+  benefactors         Benefactor[]           @relation("BenefactorToStudent")
+  classes             Class[]                @relation("ClassToStudent")
+  driving_instructors DrivingInstructor[]    @relation("DrivingInstructorToStudent")
+  payment_methods     StudentPaymentMethod[] @relation("StudentToStudentPaymentMethod")
+  tests               TestPlanner[]          @relation("StudentToTestPlanner")
+  courses             TrainingCourse[]       @relation("StudentToTrainingCourse")
+  tuvs                Tuv[]                  @relation("StudentToTuv")
 }
 
-// Test Planner
 model TestPlanner {
-  id         String    @id @db.VarChar(20)
-  type        String    @db.VarChar(25)
-  test_center  Tuv?       @relation(fields: [test_center_id], references: [id])
-  test_center_id    String?   @db.VarChar(50)
-  seats_available   String    @db.VarChar(10)
-  seats_booked   String?    @db.VarChar(10)
-  students      Student[]
-  appointment_info    TrainingAppointment[]
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  archived_at    DateTime?      @db.Timestamp()
-  notes        String         @db.VarChar(500)
+  id               String                @id @db.VarChar(20)
+  type             String                @db.VarChar(25)
+  test_center_id   String                @db.VarChar(50)
+  created_at       DateTime              @default(now()) @db.Timestamp(6)
+  deleted_at       DateTime?             @db.Timestamp(6)
+  archived_at      DateTime?             @db.Timestamp(6)
+  notes            String?               @db.VarChar(500)
+  date             String                @db.VarChar(40)
+  seats_available  Int
+  seats_booked     Int?
+  test_center      Tuv                   @relation(fields: [test_center_id], references: [id])
+  appointment_info TrainingAppointment[]
+  students         Student[]             @relation("StudentToTestPlanner")
 }
 
-
-// Vehicles Schema
 model Vehicle {
-  id          String    @id @db.VarChar(50)
-  name        String    @unique @db.VarChar(100)
-  license_plate   String  @unique @db.VarChar(20)
-  chassis_no      String    @db.VarChar(50)
-  transmission    String  @db.VarChar(10)
-  driving_instructors   DrivingInstructor[]
-  appointments  TrainingAppointment[]
-  classes     Class[]
-  status      String    @db.VarChar(30)
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
+  id                  String                @id @db.VarChar(50)
+  name                String                @unique @db.VarChar(100)
+  license_plate       String                @unique @db.VarChar(20)
+  chassis_no          String                @db.VarChar(50)
+  transmission        String                @db.VarChar(10)
+  status              String                @db.VarChar(30)
+  created_at          DateTime              @default(now()) @db.Timestamp(6)
+  deleted_at          DateTime?             @db.Timestamp(6)
+  archived_at         DateTime?             @db.Timestamp(6)
+  appointments        TrainingAppointment[]
+  classes             Class[]               @relation("ClassToVehicle")
+  driving_instructors DrivingInstructor[]   @relation("DrivingInstructorToVehicle")
 }
 
-// Branches Schema
 model Branch {
-  id          String    @id @db.VarChar(50)
-  name        String    @unique @db.VarChar(100)
-  address     String    @db.VarChar(80)
-  city        String    @db.VarChar(30)
-  postcode    String    @db.VarChar(10)
-  country     String    @db.VarChar(30)
-  is_active   Boolean   @default(true)
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
-  students     Student[]
-  benefactors    Benefactor[]
+  id          String       @id @db.VarChar(50)
+  name        String       @unique @db.VarChar(100)
+  address     String       @db.VarChar(80)
+  city        String       @db.VarChar(30)
+  postcode    String       @db.VarChar(10)
+  country     String       @db.VarChar(30)
+  created_at  DateTime     @default(now()) @db.Timestamp(6)
+  deleted_at  DateTime?    @db.Timestamp(6)
+  archived_at DateTime?    @db.Timestamp(6)
+  is_active   Boolean      @default(true)
+  benefactors Benefactor[]
+  students    Student[]
 }
 
-// Student Image Schema
 model Image {
   id          String    @id @db.VarChar(50)
-  file_name        String    @db.VarChar(25)
-  file_type        String    @db.VarChar(25)
-  file_size        Int       @db.Integer
-  file_path        String    @db.VarChar(100)
+  file_name   String    @db.VarChar(25)
+  file_type   String    @db.VarChar(25)
+  file_size   Int
+  file_path   String    @db.VarChar(100)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
+  archived_at DateTime? @db.Timestamp(6)
   student     Student[]
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
-  user       User[]
+  user        User[]    @relation("ImageToUser")
 }
 
-// Payments Schema
 model TrainingPayment {
-  id          String    @id @db.VarChar(50)
-  subject     String    @db.VarChar(25)
-  price       Decimal   @db.Decimal(65, 2)
-  student     Student   @relation(fields: [student_id], references: [id])
-  class  Class?     @relation(fields: [class_id], references: [id])
-  payment_method StudentPaymentMethod[]
-  class_id    String?
-  student_id  String
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
-  training_appointment TrainingAppointment? @relation(fields: [training_appointment_id], references: [id])
+  id                      String                 @id @db.VarChar(50)
+  subject                 String                 @db.VarChar(25)
+  price                   Decimal                @db.Decimal(65, 2)
+  class_id                String?
+  student_id              String
+  created_at              DateTime               @default(now()) @db.Timestamp(6)
+  deleted_at              DateTime?              @db.Timestamp(6)
+  archived_at             DateTime?              @db.Timestamp(6)
   training_appointment_id String?
+  class                   Class?                 @relation(fields: [class_id], references: [id])
+  student                 Student                @relation(fields: [student_id], references: [id])
+  training_appointment    TrainingAppointment?   @relation(fields: [training_appointment_id], references: [id])
+  payment_method          StudentPaymentMethod[] @relation("StudentPaymentMethodToTrainingPayment")
 }
 
-// Training Apointment
 model TrainingAppointment {
-  id          String    @id @db.VarChar(50)
-  type        String    @db.VarChar(25)
-  info        String?   @db.VarChar(100)
-  date        DateTime  @db.Timestamp()
-  minutes     String?    @db.VarChar(10)
-  time        String    @db.VarChar(10)
-  status      String    @db.VarChar(10) @default("ausstehend")
-  price       Decimal   @db.Decimal(65, 2)
-  test_info   TestPlanner?  @relation(fields: [test_info_id], references: [id])
-  test_info_id  String? 
-  payments     TrainingPayment[]
-  instructor  DrivingInstructor? @relation(fields: [instructor_id], references: [id])
+  id            String             @id @db.VarChar(50)
+  type          String             @db.VarChar(25)
+  date          String             @db.VarChar(40)
+  minutes       String?            @db.VarChar(10)
+  status        String             @default("ausstehend") @db.VarChar(10)
+  price         Decimal?           @db.Decimal(65, 2)
   instructor_id String?
-  vehicle     Vehicle?  @relation(fields: [vehicle_id], references: [id])
-  vehicle_id  String?
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  student     Student   @relation(fields: [student_id], references: [id])
-  student_id  String
-  archived_at DateTime?      @db.Timestamp()
-  notes        String         @db.VarChar(500)
+  created_at    DateTime?          @default(now()) @db.Timestamp(6)
+  deleted_at    DateTime?          @db.Timestamp(6)
+  student_id    String
+  archived_at   DateTime?          @db.Timestamp(6)
+  vehicle_id    String?
+  notes         String?            @db.VarChar(500)
+  test_info_id  String?
+  instructor    DrivingInstructor? @relation(fields: [instructor_id], references: [id])
+  student       Student            @relation(fields: [student_id], references: [id])
+  test_info     TestPlanner?       @relation(fields: [test_info_id], references: [id])
+  vehicle       Vehicle?           @relation(fields: [vehicle_id], references: [id])
+  payments      TrainingPayment[]
 }
 
-// Training Progress Schema
 model TrainingProgress {
-  id          String    @id @db.VarChar(50)
-  name        String    @db.VarChar(25)
-  mandatory_hours Int   @db.Integer
-  completed_hours Int   @db.Integer
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  class       Class     @relation(fields: [class_id], references: [id])
-  student     Student   @relation(fields: [student_id], references: [id])
-  student_id  String
-  class_id    String
-  archived_at DateTime?      @db.Timestamp()
+  id              String    @id @db.VarChar(50)
+  name            String    @db.VarChar(25)
+  mandatory_hours Int
+  completed_hours Int
+  created_at      DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at      DateTime? @db.Timestamp(6)
+  student_id      String
+  class_id        String
+  archived_at     DateTime? @db.Timestamp(6)
+  class           Class     @relation(fields: [class_id], references: [id])
+  student         Student   @relation(fields: [student_id], references: [id])
 }
 
-
-// TÜV Schema
 model Tuv {
-  id          String    @id @db.VarChar(50)
-  name        String    @unique @db.VarChar(50)
-  address     String    @db.VarChar(80)
-  city        String    @db.VarChar(30)
-  postcode    String    @db.VarChar(10)
-  country     String    @db.VarChar(30)
-  description String?   @db.VarChar(100)
+  id          String        @id @db.VarChar(50)
+  name        String        @unique @db.VarChar(50)
+  city        String        @db.VarChar(30)
+  postcode    String        @db.VarChar(10)
+  description String?       @db.VarChar(100)
+  created_at  DateTime      @default(now()) @db.Timestamp(6)
+  deleted_at  DateTime?     @db.Timestamp(6)
+  archived_at DateTime?     @db.Timestamp(6)
+  address     String        @db.VarChar(80)
+  is_active   Boolean       @default(true)
+  country     String        @db.VarChar(30)
   tests       TestPlanner[]
-  is_active   Boolean   @default(true)
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  students     Student[]
-  archived_at DateTime?      @db.Timestamp()
+  students    Student[]     @relation("StudentToTuv")
 }
 
-// Class Schema
 model Class {
-  id          String    @id @db.VarChar(50)
-  name        String    @unique @db.VarChar(25)
-  description String?   @db.VarChar(100)
-  is_active   Boolean   @default(true)
-  category    String    @db.VarChar(25)
+  id                String              @id @db.VarChar(50)
+  name              String              @unique @db.VarChar(25)
+  description       String?             @db.VarChar(100)
+  created_at        DateTime            @default(now()) @db.Timestamp(6)
+  deleted_at        DateTime?           @db.Timestamp(6)
+  archived_at       DateTime?           @db.Timestamp(6)
+  category          String              @db.VarChar(25)
+  is_active         Boolean             @default(true)
   price_lists       PriceList[]
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  trainings    TrainingProgress[]
-  archived_at DateTime?      @db.Timestamp()
-  vehicles     Vehicle[]
   training_payments TrainingPayment[]
-  students     Student[]
-  courses     TrainingCourse[]
-  instructors   DrivingInstructor[]
+  trainings         TrainingProgress[]
+  instructors       DrivingInstructor[] @relation("ClassToDrivingInstructor")
+  students          Student[]           @relation("ClassToStudent")
+  courses           TrainingCourse[]    @relation("ClassToTrainingCourse")
+  vehicles          Vehicle[]           @relation("ClassToVehicle")
 }
 
-// Course Schema
 model TrainingCourse {
-  id          String    @id @db.VarChar(10)
-  name        String    @db.VarChar(50)
-  description String?   @db.VarChar(1000)
-  start_date  DateTime  @db.Timestamp()
-  end_date    DateTime  @db.Timestamp()
-  max_participants String  @db.VarChar(10)
-  status      String    @db.VarChar(10) @default("Demnächst")
-  overbooking Boolean @default(false)
-  bookable_online Boolean @default(true)
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  classes     Class[]
-  students    Student[]
-  archived_at DateTime?      @db.Timestamp()
+  id               String    @id @db.VarChar(10)
+  name             String    @db.VarChar(50)
+  description      String?   @db.VarChar(1000)
+  start_date       DateTime  @db.Timestamp(6)
+  end_date         DateTime  @db.Timestamp(6)
+  max_participants String    @db.VarChar(10)
+  bookable_online  Boolean   @default(true)
+  created_at       DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at       DateTime? @db.Timestamp(6)
+  archived_at      DateTime? @db.Timestamp(6)
+  overbooking      Boolean   @default(false)
+  status           String    @default("Demnächst") @db.VarChar(10)
+  classes          Class[]   @relation("ClassToTrainingCourse")
+  students         Student[] @relation("StudentToTrainingCourse")
 }
 
-// Prce List Schema
 model PriceList {
   id          String    @id @db.VarChar(50)
   name        String    @unique @db.VarChar(25)
   description String?   @db.VarChar(100)
   price       Decimal   @db.Decimal(65, 2)
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  class       Class     @relation(fields: [class_id], references: [id])
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
   class_id    String
-  archived_at DateTime?      @db.Timestamp()
+  archived_at DateTime? @db.Timestamp(6)
+  class       Class     @relation(fields: [class_id], references: [id])
 }
 
-// Student Payment Mehod Schema
 model StudentPaymentMethod {
-  id          String    @id @db.VarChar(50)
-  name        String    @unique @db.VarChar(25)
-  description String?   @db.VarChar(200)
-  is_active   Boolean   @default(true)
-  created_at  DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at  DateTime? @db.Timestamp()
-  students     Student[]
-  payment_methods TrainingPayment[]
-  benefactors    Benefactor[]
-  archived_at DateTime?      @db.Timestamp()
+  id              String            @id @db.VarChar(50)
+  name            String            @unique @db.VarChar(25)
+  description     String?           @db.VarChar(200)
+  created_at      DateTime          @default(now()) @db.Timestamp(6)
+  deleted_at      DateTime?         @db.Timestamp(6)
+  archived_at     DateTime?         @db.Timestamp(6)
+  is_active       Boolean           @default(true)
+  benefactors     Benefactor[]
+  payment_methods TrainingPayment[] @relation("StudentPaymentMethodToTrainingPayment")
+  students        Student[]         @relation("StudentToStudentPaymentMethod")
 }
 
-// Benefactor Schema
 model Benefactor {
-  id                String      @id @db.VarChar(50)
-  name              String      @db.VarChar(50)
-  address           String    @db.VarChar(80)
-  additional_address String?   @db.VarChar(80)
-  city              String    @db.VarChar(30)
-  postcode          String    @db.VarChar(10)
-  telephone         String    @db.VarChar(20)
-  telephone_office   String?   @db.VarChar(20)
-  email             String    @unique @db.VarChar(50)
-  info              String?   @db.VarChar(200)
-  branch            Branch   @relation(fields: [branch_id], references: [id])
-  branch_id         String
-  balance           Decimal   @db.Decimal(65, 2) @default(0.00)
-  total             Decimal?    @db.Decimal(65, 2) @default(0.00)
-  paid              Decimal?    @db.Decimal(65, 2) @default(0.00)
-  payment_method    StudentPaymentMethod @relation(fields: [payment_method_id], references: [id])
-  payment_method_id String
-  created_at        DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at        DateTime? @db.Timestamp()
-  status            String    @db.VarChar(20) @default("Aktiv")
-  students           Student[]
-  archived_at DateTime?      @db.Timestamp()
+  id                 String               @id @db.VarChar(50)
+  address            String               @db.VarChar(80)
+  city               String               @db.VarChar(30)
+  postcode           String               @db.VarChar(10)
+  telephone          String               @db.VarChar(20)
+  email              String               @unique @db.VarChar(50)
+  info               String?              @db.VarChar(200)
+  created_at         DateTime             @default(now()) @db.Timestamp(6)
+  deleted_at         DateTime?            @db.Timestamp(6)
+  archived_at        DateTime?            @db.Timestamp(6)
+  additional_address String?              @db.VarChar(80)
+  balance            Decimal              @default(0.00) @db.Decimal(65, 2)
+  branch_id          String
+  name               String               @db.VarChar(50)
+  payment_method_id  String
+  telephone_office   String?              @db.VarChar(20)
+  status             String               @default("Aktiv") @db.VarChar(20)
+  paid               Decimal?             @default(0.00) @db.Decimal(65, 2)
+  total              Decimal?             @default(0.00) @db.Decimal(65, 2)
+  branch             Branch               @relation(fields: [branch_id], references: [id])
+  payment_method     StudentPaymentMethod @relation(fields: [payment_method_id], references: [id])
+  students           Student[]            @relation("BenefactorToStudent")
 }
 
-// Oder Schema
 model Order {
-  id         String    @id @db.VarChar(20) 
-  order_number String  @unique @db.VarChar(10)
-  total_price Decimal  @db.Decimal(65, 2)
-  order_date DateTime  @db.Timestamp()
-  shipping_info String @db.VarChar(100)
-  payment_info String  @db.VarChar(100)
-  status     Boolean   @db.Boolean
-  student    Student   @relation(fields: [student_id], references: [id])
-  deleted_at DateTime? @db.Timestamp()
-  student_id String
-  tickets     Ticket[]
-  invoices    Invoice[]
-  created_at DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  archived_at DateTime?      @db.Timestamp()
+  id            String    @id @db.VarChar(20)
+  order_number  String    @unique @db.VarChar(10)
+  total_price   Decimal   @db.Decimal(65, 2)
+  order_date    DateTime  @db.Timestamp(6)
+  shipping_info String    @db.VarChar(100)
+  payment_info  String    @db.VarChar(100)
+  status        Boolean
+  deleted_at    DateTime? @db.Timestamp(6)
+  student_id    String
+  created_at    DateTime  @default(now()) @db.Timestamp(6)
+  archived_at   DateTime? @db.Timestamp(6)
+  student       Student   @relation(fields: [student_id], references: [id])
+  tickets       Ticket[]
+  invoices      Invoice[] @relation("InvoiceToOrder")
 }
 
-// Ticket Schema
 model Ticket {
   id             String    @id @db.VarChar(10)
-  student        Student   @relation(fields: [student_id], references: [id])
-  valid          Boolean    @default(true)
-  student_id     String    @db.Text
-  units          Int       @db.Integer
+  valid          Boolean   @default(true)
+  student_id     String
+  units          Int
   price          Decimal   @db.Decimal(65, 2)
   drive_type     String    @db.VarChar(20)
   comment        String?   @db.VarChar(200)
   payment_method String    @db.VarChar(20)
   paid           Boolean   @default(false)
-  order          Order?     @relation(fields: [order_id], references: [id])
   order_id       String?
-  created_at     DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at     DateTime? @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
+  created_at     DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at     DateTime? @db.Timestamp(6)
+  archived_at    DateTime? @db.Timestamp(6)
+  order          Order?    @relation(fields: [order_id], references: [id])
+  student        Student   @relation(fields: [student_id], references: [id])
+}
+
+model Invoice {
+  id             String        @id @db.VarChar(20)
+  invoice_number String        @unique @db.VarChar(10)
+  issue_date     DateTime      @db.Timestamp(6)
+  due_date       DateTime      @db.Timestamp(6)
+  student_id     String
+  created_at     DateTime      @default(now()) @db.Timestamp(6)
+  deleted_at     DateTime?     @db.Timestamp(6)
+  status         InvoiceStatus
+  archived_at    DateTime?     @db.Timestamp(6)
+  student        Student       @relation(fields: [student_id], references: [id])
+  orders         Order[]       @relation("InvoiceToOrder")
+}
+
+model Theme {
+  id            String    @id @db.VarChar(20)
+  user_id       String    @unique
+  color_scheme  String    @default("light") @db.VarChar(10)
+  layout_style  String    @default("beryllium") @db.VarChar(10)
+  color_palette String    @default("blue") @db.VarChar(10)
+  created_at    DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at    DateTime? @db.Timestamp(6)
+  archived_at   DateTime? @db.Timestamp(6)
+  user          User      @relation(fields: [user_id], references: [id])
+}
+
+model AuditLog {
+  id          String    @id @db.VarChar(20)
+  entity      String
+  entity_id   String
+  action      Action
+  old_value   Json?
+  newValue    Json?
+  user_id     String?
+  timestamp   DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
+  archived_at DateTime? @db.Timestamp(6)
+  user        User?     @relation(fields: [user_id], references: [id])
 }
 
 enum InvoiceStatus {
@@ -459,53 +466,8 @@ enum DrivingTrainingStatus {
   CANCELLED
 }
 
-// INVOICE SCHEMA
-model Invoice {
-  id         String    @id @db.VarChar(20)
-  invoice_number     String    @unique @db.VarChar(10)
-  issue_date DateTime  @db.Timestamp()
-  due_date   DateTime  @db.Timestamp()
-  student    Student   @relation(fields: [student_id], references: [id])
-  status    InvoiceStatus
-  student_id String 
-  orders     Order[]  
-  created_at DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at DateTime? @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
-}
-
-// APP Theme
-model Theme {
-  id                       String  @id @db.VarChar(20)
-  user                     User    @relation(fields: [user_id], references: [id])
-  user_id                  String  @unique
-  color_scheme             String  @default("light") @db.VarChar(10)
-  layout_style             String  @default("beryllium") @db.VarChar(10)
-  color_palette            String  @default("blue") @db.VarChar(10)
-  created_at               DateTime  @default(now()) @db.Timestamp() // Timestamp of creation
-  deleted_at               DateTime? @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
-}
-
-// AcTION
 enum Action {
   CREATE
   UPDATE
   DELETE
 }
-
-// Audit Log Schema
-model AuditLog {
-  id           String    @id @db.VarChar(20)
-  entity       String    // Name of the entity/model being audited
-  entity_id     String    // ID of the entity being audited
-  action       Action    // Action performed (create, update, delete, etc.)
-  old_value     Json?   // Old value if applicable (for update operations)
-  newValue     Json?   // New value if applicable (for update operations)
-  user         User?     @relation(fields: [user_id], references: [id])
-  user_id      String?   // User who performed the action
-  timestamp    DateTime  @default(now()) @db.Timestamp()
-  deleted_at   DateTime? @db.Timestamp()
-  archived_at DateTime?      @db.Timestamp()
-}
-

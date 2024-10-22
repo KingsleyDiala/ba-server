@@ -87,10 +87,6 @@ async function createTestPlan(data) {
         const record = prisma.testPlanner.create({
             data: {
                 ...data,
-                students: { connect: data.students.map((x) => ({ id: x })) },
-                appointment_info: {
-                    connect: data.appointment_info.map((x) => ({ id: x })),
-                },
                 ...{
                     ...(data.test_center && {
                         test_center: { connect: { id: data.test_center } },
@@ -129,7 +125,7 @@ async function deleteTestPlans(ids) {
     }
 }
 // Check test plan exist
-async function checkTestPlanExist({ id }) {
+async function checkTestPlanExist(id) {
     try {
         const record = await prisma.drivingInstructor.findMany({
             where: {

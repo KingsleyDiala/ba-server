@@ -1,0 +1,32 @@
+export enum TrainingTestType {
+  Theory = "Theorie",
+  Practical = "Praxis",
+}
+
+export enum DrivingAppointmentTypes {
+  BasicDrivingTask = "Grundfahraufgabe",
+  PracticeDrive = "Übungsfahrt",
+  HighwayDrive = "Autobahnfahrt",
+  CountryDrive = "Überlandfahrt",
+  NightDrive = "Nachtfahrt",
+  GearShiftCompetence = "Schaltkompetenz",
+  MissedLesson = "Fehlstunde",
+  Instruction = "Unterweisung",
+  SimulatorSession = "Simulatorstunde",
+  exam = "Prüfung",
+}
+
+export enum DrivingTestPlanStatus {
+  Scheduled = "Geplant",
+  Completed = "Abgeschlossen",
+  Cancelled = "Abgesagt",
+  Postponed = "Aufgeschoben",
+}
+
+export enum TrainingTestAppointmentStatus {
+  Pending = "Ausstehend",
+  Failed = "Gescheitert",
+  Passed = "Bestanden",
+  Cancelled = "Abgesagt",
+  Missed = "Verpasst",
+}
