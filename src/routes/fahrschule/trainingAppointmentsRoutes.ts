@@ -7,18 +7,50 @@ import {
   deleteAppointment,
 } from "../../controllers/fahrschule/appointmentController.js";
 import { protect } from "../../middleware/authMiddleware.js";
+import {
+  createTrainingAppointmentValidatorMiddleware as validateCreateBody,
+  updateTrainingAppointmentValidatorMiddleware as validateUpdateBody,
+} from "../../middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
+import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 
 const trainingAppointmentsRoutes = express.Router();
+
+const allowedFields = [
+  "id",
+  "type",
+  "date",
+  "minutes",
+  "status",
+  "price",
+  "test_info",
+  "instructor",
+  "vehicle",
+  "student",
+  "notes",
+  "payments",
+  "deleted_at",
+  "archived_at",
+];
 
 trainingAppointmentsRoutes
   .route("/")
   .delete(protect, deleteAppointment)
   .get(protect, getAppointments)
-  .post(protect, registerAppointment);
+  .post(
+    protect,
+    validateExactFields(allowedFields),
+    validateCreateBody,
+    registerAppointment
+  );
 
 trainingAppointmentsRoutes
   .route("/training_appointment")
   .get(protect, getAppointment)
-  .patch(protect, updateAppointment);
+  .patch(
+    protect,
+    validateExactFields(allowedFields),
+    validateUpdateBody,
+    updateAppointment
+  );
 
 export default trainingAppointmentsRoutes;
