@@ -39,15 +39,20 @@ const getTestPlan: RequestHandler = asyncHandler(async (req, res) => {
 // @desc        create Plan
 // route        POST api/test_plan
 // @access      Public
-interface CreateTestPlanBody {
+export interface ITestPlannerBody {
   type: TrainingTestType;
-  date: string;
   test_center: string;
+  date: string;
   seats_available: number;
-  notes?: string;
+  seats_booked?: number; // Optional
+  notes?: string; // Optional
+  created_at?: Date; // Optional, defaults to now()
+  deleted_at?: Date | null; // Optional
+  archived_at?: Date | null; // Optional
 }
-const registerTestPlan: RequestHandler<{}, {}, CreateTestPlanBody> =
-  asyncHandler(async (req, res) => {
+
+const registerTestPlan: RequestHandler<{}, {}, ITestPlannerBody> = asyncHandler(
+  async (req, res) => {
     const payload = req.body;
     // generate new id
     let planId: string;
@@ -65,7 +70,8 @@ const registerTestPlan: RequestHandler<{}, {}, CreateTestPlanBody> =
     const updatedTestPlan = await createTestPlan(data);
 
     res.status(201).json(updatedTestPlan);
-  });
+  }
+);
 
 // @desc        UPDATE test plan
 // route        PATCH api/test_plans/test_plan

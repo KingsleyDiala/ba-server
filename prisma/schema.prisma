@@ -167,6 +167,7 @@ model TestPlanner {
   archived_at      DateTime?             @db.Timestamp(6)
   notes            String?               @db.VarChar(500)
   date             String                @db.VarChar(40)
+  status           String                @default("Geplant")@db.VarChar(15)
   seats_available  Int
   seats_booked     Int?
   test_center      Tuv                   @relation(fields: [test_center_id], references: [id])

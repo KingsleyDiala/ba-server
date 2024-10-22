@@ -31,4 +31,12 @@ export var TrainingTestAppointmentStatus;
     TrainingTestAppointmentStatus["Cancelled"] = "Abgesagt";
     TrainingTestAppointmentStatus["Missed"] = "Verpasst";
 })(TrainingTestAppointmentStatus = TrainingTestAppointmentStatus || (TrainingTestAppointmentStatus = {}));
+export var ExamStatus;
+(function (ExamStatus) {
+    ExamStatus["SCHEDULED"] = "Geplant";
+    ExamStatus["COMPLETED"] = "Abgeschlossen";
+    ExamStatus["CANCELED"] = "Abgesagt";
+    ExamStatus["POSTPONED"] = "Aufgeschoben";
+    ExamStatus["ARCHIVED"] = "Archiviert";
+})(ExamStatus = ExamStatus || (ExamStatus = {}));
 //# sourceMappingURL=index.js.map

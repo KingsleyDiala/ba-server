@@ -30,3 +30,10 @@ export enum TrainingTestAppointmentStatus {
   Cancelled = "Abgesagt",
   Missed = "Verpasst",
 }
+export enum ExamStatus {
+  SCHEDULED = "Geplant",
+  COMPLETED = "Abgeschlossen",
+  CANCELED = "Abgesagt",
+  POSTPONED = "Aufgeschoben",
+  ARCHIVED = "Archiviert",
+}
