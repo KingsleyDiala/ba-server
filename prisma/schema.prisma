@@ -192,8 +192,8 @@ model PriceListItem {
   entry_type       String     @db.VarChar(40)
   description     String      @db.VarChar(200)
   main_class_price  Float     // Numeric for currency
-  additional_class_price Float 
-  upgrade_price    Float      
+  additional_class_price Float  @default(0.00)
+  upgrade_price    Float          @default(0.00)
   tax_rate         String         @db.VarChar(10)
   status          String?          @default("Aktiv")@db.VarChar(15)
   archived_at   DateTime?          @db.Timestamp(6)

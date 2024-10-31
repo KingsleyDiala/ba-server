@@ -1,4 +1,4 @@
-import { PrismaClient, PriceList } from "@prisma/client";
+import { PrismaClient, PriceList, PriceListItem } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -108,3 +108,118 @@ class PriceListService {
 }
 
 export default new PriceListService();
+
+class PriceListItemService {
+  // Fetch all price list items with related data
+  async getAll(): Promise<PriceListItem[]> {
+    try {
+      return await prisma.priceListItem.findMany({
+        where: { deleted_at: null },
+        orderBy: { created_at: "asc" },
+      });
+    } catch (error) {
+      console.error("Error retrieving all price list items:", error);
+      throw new Error("Failed to retrieve all price list items.");
+    }
+  }
+
+  // Fetch a single price list item by ID
+  async getById(id: number): Promise<PriceListItem> {
+    try {
+      const item = await prisma.priceListItem.findUnique({
+        where: { id, deleted_at: null },
+      });
+      if (!item) {
+        throw new Error(`Price list item with ID ${id} not found.`);
+      }
+      return item;
+    } catch (error) {
+      console.error(`Error retrieving price list item with ID ${id}:`, error);
+      throw new Error("Failed to retrieve price list item.");
+    }
+  }
+
+  // Update a price list item
+  async update(data: Partial<PriceListItem>): Promise<PriceListItem> {
+    try {
+      return await prisma.priceListItem.update({
+        where: { id: data.id },
+        data: {
+          class: data.class || undefined,
+          entry_type: data.entry_type || undefined,
+          description: data.description || undefined,
+          main_class_price: data.main_class_price || undefined,
+          additional_class_price: data.additional_class_price || undefined,
+          upgrade_price: data.upgrade_price || undefined,
+          tax_rate: data.tax_rate || undefined,
+          status: data.status || undefined,
+          archived_at: data.archived_at || undefined,
+          deleted_at: data.deleted_at || undefined,
+          created_at: data.created_at || undefined,
+          price_list_id: data.price_list_id || undefined,
+        },
+      });
+    } catch (error) {
+      console.error("Error updating price list item:", error);
+      throw new Error("Failed to update price list item.");
+    }
+  }
+
+  // Create a new price list item
+  async create(data: {
+    class: string;
+    entry_type: string;
+    description: string;
+    main_class_price: number;
+    additional_class_price?: number;
+    upgrade_price?: number;
+    tax_rate: string;
+    status?: string;
+    price_list_id: number;
+  }): Promise<PriceListItem> {
+    try {
+      return await prisma.priceListItem.create({
+        data: {
+          class: data.class,
+          entry_type: data.entry_type,
+          description: data.description,
+          main_class_price: data.main_class_price,
+          additional_class_price: data.additional_class_price || null,
+          upgrade_price: data.upgrade_price || null,
+          tax_rate: data.tax_rate,
+          status: data.status || "Aktiv", // Default status
+          price_list_id: data.price_list_id,
+        },
+      });
+    } catch (error) {
+      console.error("Error creating price list item:", error);
+      throw new Error("Failed to create price list item.");
+    }
+  }
+
+  // Delete price list items by IDs in a transaction
+  async deleteByIds(ids: number[]): Promise<boolean> {
+    try {
+      await prisma.$transaction(async (prisma) => {
+        await prisma.priceListItem.deleteMany({ where: { id: { in: ids } } });
+      });
+      return true;
+    } catch (error) {
+      console.error("Error deleting price list items:", error);
+      throw new Error("Failed to delete price list items.");
+    }
+  }
+
+  // Check if a price list item exists by ID
+  async exists(id: number): Promise<boolean> {
+    try {
+      const record = await prisma.priceListItem.findUnique({ where: { id } });
+      return !!record;
+    } catch (error) {
+      console.error("Error checking existence of price list item:", error);
+      throw new Error("Failed to check if price list item exists.");
+    }
+  }
+}
+
+export { PriceListItemService };
