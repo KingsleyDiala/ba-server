@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllTuvs, getTuv as getSingleTuv, createTuv, updateTuv as patchTuv, deleteTuvs, checkTuvExist, } from "../../helper/db/fahrschule/tuvs.js";
-import { generateUniqueAlphanumericID } from "../../helper/db/auxFunctions.js";
+import { getAllTuvs, getTuv as getSingleTuv, createTuv, updateTuv as patchTuv, deleteTuvs, checkTuvExist, } from "../../services/db/fahrschule/tuvs.js";
+import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @desc        Get tuvs
 // route        GET api/v1/tuvs/

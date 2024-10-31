@@ -6,7 +6,7 @@ import {
   updateUser as patchUser,
   deleteUsers,
   checkUserExist,
-} from "../helper/db/auth/users.js";
+} from "../services/db/auth/users.js";
 import { Request } from "express";
 import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
 

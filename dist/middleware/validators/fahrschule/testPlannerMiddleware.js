@@ -1,6 +1,6 @@
 import expressAsyncHandler from "express-async-handler";
 import { check, validationResult } from "express-validator";
-import { ExamStatus, TrainingTestType } from "../../../helper/Types/index.js";
+import { ExamStatus, TrainingTestType } from "../../../services/Types/index.js";
 const createTestPlannerValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
     // Validate 'type'
     await check("type", "Invalid test type")

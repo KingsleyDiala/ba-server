@@ -1,15 +1,15 @@
 import sgMail from "@sendgrid/mail";
 import { MailDataRequired } from "@sendgrid/mail";
 import { resetPasswordEmail } from "../email/resetPassword.js";
-import { getUser } from "../helper/db/auth/users.js";
+import { getUser } from "../services/db/auth/users.js";
 import { nanoid } from "nanoid";
-import { createTokenRecord } from "../helper/db/auth/index.js";
-
+import { createTokenRecord } from "../services/db/auth/index.js";
 
 sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 
-
-export const sendResetPasswordEmail = async (options: Partial<MailDataRequired>) => {
+export const sendResetPasswordEmail = async (
+  options: Partial<MailDataRequired>
+) => {
   const token: string = nanoid(180);
   const url: string = `${process.env.CLIENT_URL}/auth/reset-password?token=${token}`;
   const recordId: string = nanoid(20);
@@ -21,7 +21,10 @@ export const sendResetPasswordEmail = async (options: Partial<MailDataRequired>)
     await createTokenRecord({ token, user_id: user[0].id, id: recordId });
 
     // Generate email html
-    const emailHtml = resetPasswordEmail({ userFirstName: user[0].first_name, resetPasswordLink: url });
+    const emailHtml = resetPasswordEmail({
+      userFirstName: user[0].first_name,
+      resetPasswordLink: url,
+    });
 
     const msg: any = { ...options, html: emailHtml };
 

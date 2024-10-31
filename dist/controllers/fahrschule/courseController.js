@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllCourses, getCourse as getSingleCourse, createCourse, updateCourse as patchCourse, deleteCourses, checkCourseExist, } from "../../helper/db/fahrschule/courses.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+import { getAllCourses, getCourse as getSingleCourse, createCourse, updateCourse as patchCourse, deleteCourses, checkCourseExist, } from "../../services/db/fahrschule/courses.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @desc        Get courses
 // route        GET api/v1/courses/
@@ -19,7 +19,6 @@ const getCourse = asyncHandler(async (req, res) => {
         res.status(400);
         throw new Error("ID is required to get record!");
     }
-    ;
     const record = await checkCourseExist({ id: id });
     if (record) {
         const record = await getSingleCourse({ id: id });
@@ -28,7 +27,6 @@ const getCourse = asyncHandler(async (req, res) => {
     else {
         res.status(404).json({ message: "Record not found!" });
     }
-    ;
 });
 // @desc        Register courses
 // route        POST api/courses

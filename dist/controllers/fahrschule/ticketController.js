@@ -1,7 +1,7 @@
 import asyncHandler from "express-async-handler";
-import { getTicket as getSingleTicket, getAllTickets, checkTicketExist, createTicket, updateTicket as patchTicket, deleteTickets, } from "../../helper/db/fahrschule/tickets.js";
+import { getTicket as getSingleTicket, getAllTickets, checkTicketExist, createTicket, updateTicket as patchTicket, deleteTickets, } from "../../services/db/fahrschule/tickets.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 // @desc        Get tickets
 // route        POST api/v1/fahrschule/tickets
 // @access      Private

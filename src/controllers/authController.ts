@@ -6,13 +6,16 @@ import {
   createUser,
   checkUserExist,
   updateUser,
-} from "../helper/db/auth/users.js";
+} from "../services/db/auth/users.js";
 import { Request } from "express";
 import { User } from "@prisma/client";
-import { generateUniqueNumericalID } from "../helper/db/auxFunctions.js";
+import { generateUniqueNumericalID } from "../services/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
-import { updateTokenRecord, getTokenRecord } from "../helper/db/auth/index.js";
+import {
+  updateTokenRecord,
+  getTokenRecord,
+} from "../services/db/auth/index.js";
 import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
 
 // types

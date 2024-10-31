@@ -7,8 +7,8 @@ import {
   updateBenefactor as patchBenefactor,
   deleteBenefactors,
   checkBenefactorExist,
-} from "../../helper/db/fahrschule/benefactors.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/benefactors.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 
 // Types
 import { Benefactor } from "@prisma/client";
@@ -49,7 +49,7 @@ const getBenefactor: RequestHandler = asyncHandler(async (req, res) => {
 const registerBenefactor: RequestHandler = asyncHandler(async (req, res) => {
   // Check if benefactor already exists
   const recordExist = await checkBenefactorExist({ email: req.body.email });
-  
+
   if (recordExist) {
     res.status(400);
     throw new Error("Benefactor already exists!");
@@ -129,4 +129,10 @@ const deleteBenefactor: RequestHandler = asyncHandler(async (req, res) => {
   });
 });
 
-export { registerBenefactor, updateBenefactor, deleteBenefactor, getBenefactors, getBenefactor };
+export {
+  registerBenefactor,
+  updateBenefactor,
+  deleteBenefactor,
+  getBenefactors,
+  getBenefactor,
+};

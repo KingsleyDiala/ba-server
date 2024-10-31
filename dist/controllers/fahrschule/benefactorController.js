@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllBenefactors, getBenefactor as getSingleBenefactor, createBenefactor, updateBenefactor as patchBenefactor, deleteBenefactors, checkBenefactorExist, } from "../../helper/db/fahrschule/benefactors.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+import { getAllBenefactors, getBenefactor as getSingleBenefactor, createBenefactor, updateBenefactor as patchBenefactor, deleteBenefactors, checkBenefactorExist, } from "../../services/db/fahrschule/benefactors.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 // @desc        Get benefactors
 // route        GET api/v1/benefactors/
 // @access      Private
@@ -96,5 +96,5 @@ const deleteBenefactor = asyncHandler(async (req, res) => {
         records: idArray,
     });
 });
-export { registerBenefactor, updateBenefactor, deleteBenefactor, getBenefactors, getBenefactor };
+export { registerBenefactor, updateBenefactor, deleteBenefactor, getBenefactors, getBenefactor, };
 //# sourceMappingURL=benefactorController.js.map

@@ -7,18 +7,18 @@ import {
   updateTrainingAppointment,
   checkTrainingAppointmentExist,
   deleteTrainingAppointments,
-} from "../../helper/db/fahrschule/trainingAppointment.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/trainingAppointment.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 import { PrismaClient } from "@prisma/client";
 import {
   DrivingAppointmentTypes,
   DrivingTestPlanStatus,
   TrainingTestAppointmentStatus,
-} from "../../helper/Types/index.js";
-import { checkTestPlanExist } from "../../helper/db/fahrschule/testPlanner.js";
-import { checkInstructorExist } from "../../helper/db/fahrschule/instructors.js";
-import { checkVehicleExist } from "../../helper/db/fahrschule/vehicles.js";
-import { checkStudentExist } from "../../helper/db/fahrschule/students.js";
+} from "../../services/Types/index.js";
+import { checkTestPlanExist } from "../../services/db/fahrschule/testPlanner.js";
+import { checkInstructorExist } from "../../services/db/fahrschule/instructors.js";
+import { checkVehicleExist } from "../../services/db/fahrschule/vehicles.js";
+import { checkStudentExist } from "../../services/db/fahrschule/students.js";
 
 const prisma = new PrismaClient();
 

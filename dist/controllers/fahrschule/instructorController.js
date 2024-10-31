@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructor as patchInstructor, deleteInstructors, checkInstructorExist, } from "../../helper/db/fahrschule/instructors.js";
-import { generateUniqueNumericalID, getFormattedDate, } from "../../helper/db/auxFunctions.js";
+import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructor as patchInstructor, deleteInstructors, checkInstructorExist, } from "../../services/db/fahrschule/instructors.js";
+import { generateUniqueNumericalID, getFormattedDate, } from "../../services/db/auxFunctions.js";
 // @desc        Get instructors
 // route        GET api/v1/instructors/
 // @access      Private

@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllClasses, getClass as getSingleClass, createClass, updateClass as patchClass, deleteClasses, checkClassExist, } from "../../helper/db/fahrschule/classes.js";
-import { generateUniqueAlphanumericID } from "../../helper/db/auxFunctions.js";
+import { getAllClasses, getClass as getSingleClass, createClass, updateClass as patchClass, deleteClasses, checkClassExist, } from "../../services/db/fahrschule/classes.js";
+import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @desc        Get classes
 // route        GET api/v1/classes/

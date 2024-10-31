@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllTestPlans, getTestPlan as getSingleTestPlan, createTestPlan, updateTestPlan as patchTestPlan, deleteTestPlans, checkTestPlanExist, } from "../../helper/db/fahrschule/testPlanner.js";
-import { generateUniqueAlphanumericID } from "../../helper/db/auxFunctions.js";
+import { getAllTestPlans, getTestPlan as getSingleTestPlan, createTestPlan, updateTestPlan as patchTestPlan, deleteTestPlans, checkTestPlanExist, } from "../../services/db/fahrschule/testPlanner.js";
+import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
 // @desc        Get test plans
 // route        GET api/v1/test_plans
 // @access      Private

@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import expressAsyncHandler from "express-async-handler";
-import { getUser } from "../helper/db/auth/users.js";
-import { getTokenRecord } from "../helper/db/auth/index.js";
+import { getUser } from "../services/db/auth/users.js";
+import { getTokenRecord } from "../services/db/auth/index.js";
 const protect = expressAsyncHandler(async (req, res, next) => {
     let token;
     // token = req.cookies.jwt;
@@ -44,7 +44,9 @@ const resetPasswordMiddleware = expressAsyncHandler(async (req, res, next) => {
             }
             const tokenAgeInMinutes = (Date.now() - Number(decoded.created_at)) / (1000 * 60);
             if (tokenAgeInMinutes > 5 || decoded.is_used) {
-                res.status(401).json({ message: "Not authorized. Expired Token. Request new password again." });
+                res.status(401).json({
+                    message: "Not authorized. Expired Token. Request new password again.",
+                });
             }
             const user = await getUser({ id: decoded.user_id });
             req.user = user[0];

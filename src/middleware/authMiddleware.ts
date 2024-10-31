@@ -1,11 +1,10 @@
 import jwt from "jsonwebtoken";
 import expressAsyncHandler from "express-async-handler";
-import { getUser } from "../helper/db/auth/users.js";
+import { getUser } from "../services/db/auth/users.js";
 import { Request } from "express";
 import { User } from "@prisma/client";
-import { getTokenRecord } from "../helper/db/auth/index.js";
+import { getTokenRecord } from "../services/db/auth/index.js";
 import { PasswordResetToken } from "@prisma/client";
-
 
 export interface GetUserAuthInfoRequest extends Request {
   user: User;
@@ -24,7 +23,7 @@ const protect = expressAsyncHandler(
     if (req.headers.authorization) {
       token = req.headers.authorization.split(" ")[1];
     }
-    
+
     const now = Date.now();
 
     if (token) {
@@ -65,10 +64,14 @@ const resetPasswordMiddleware = expressAsyncHandler(
           res.status(401).json({ message: "Token is invalid!" });
         }
 
-        const tokenAgeInMinutes: number = (Date.now() - Number(decoded.created_at)) / (1000 * 60);
+        const tokenAgeInMinutes: number =
+          (Date.now() - Number(decoded.created_at)) / (1000 * 60);
 
         if (tokenAgeInMinutes > 5 || decoded.is_used) {
-          res.status(401).json({ message: "Not authorized. Expired Token. Request new password again." });
+          res.status(401).json({
+            message:
+              "Not authorized. Expired Token. Request new password again.",
+          });
         }
 
         const user = await getUser({ id: decoded.user_id });
@@ -79,7 +82,7 @@ const resetPasswordMiddleware = expressAsyncHandler(
         next();
       } catch (error) {
         res.status(401).json({ message: "Not authorized. Invalid Token." });
-        console.log(error)
+        console.log(error);
       }
     } else {
       res.status(401).json({ message: "Not authorized. No Token." });

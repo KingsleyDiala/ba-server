@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllBranches, getBranch as getSingleBranch, createBranch, updateBranch as patchBranch, deleteBranches, checkBranchExist, } from "../../helper/db/fahrschule/branches.js";
-import { generateUniqueAlphanumericID } from "../../helper/db/auxFunctions.js";
+import { getAllBranches, getBranch as getSingleBranch, createBranch, updateBranch as patchBranch, deleteBranches, checkBranchExist, } from "../../services/db/fahrschule/branches.js";
+import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @desc        Get branches
 // route        GET api/v1/branches/
@@ -17,7 +17,7 @@ const getBranch = asyncHandler(async (req, res) => {
     const { id } = req.query;
     const user = await checkBranchExist({ id: id });
     if (user) {
-        const record = await getSingleBranch({ id: id, });
+        const record = await getSingleBranch({ id: id });
         res.status(200).json(convertKeysToCamelCase(record[0]));
     }
     else {
@@ -36,7 +36,11 @@ const registerBranch = asyncHandler(async (req, res) => {
         branchID = generateUniqueAlphanumericID(20);
         branchIdExists = await checkBranchExist({ id: branchID });
     }
-    const data = { ...req.body, id: branchID, is_active: JSON.parse(req.body.is_active) };
+    const data = {
+        ...req.body,
+        id: branchID,
+        is_active: JSON.parse(req.body.is_active),
+    };
     // Create branch with data
     const branch = await createBranch(data);
     res.status(201).json(convertKeysToCamelCase(branch));
@@ -83,5 +87,5 @@ const deleteBranch = asyncHandler(async (req, res) => {
         records: idArray,
     });
 });
-export { registerBranch, updateBranch, deleteBranch, getBranches, getBranch, };
+export { registerBranch, updateBranch, deleteBranch, getBranches, getBranch };
 //# sourceMappingURL=branchController.js.map

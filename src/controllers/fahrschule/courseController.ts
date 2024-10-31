@@ -7,8 +7,8 @@ import {
   updateCourse as patchCourse,
   deleteCourses,
   checkCourseExist,
-} from "../../helper/db/fahrschule/courses.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/courses.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
@@ -32,7 +32,7 @@ const getCourse: RequestHandler = asyncHandler(async (req, res) => {
   if (!id) {
     res.status(400);
     throw new Error("ID is required to get record!");
-  };
+  }
 
   const record = await checkCourseExist({ id: id });
 
@@ -41,7 +41,7 @@ const getCourse: RequestHandler = asyncHandler(async (req, res) => {
     res.status(200).json(convertKeysToCamelCase(record[0]));
   } else {
     res.status(404).json({ message: "Record not found!" });
-  };
+  }
 });
 
 // @desc        Register courses

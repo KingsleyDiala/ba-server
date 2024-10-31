@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllVehicles, getVehicle as getSingleVehicle, createVehicle, updateVehicle as patchVehicle, deleteVehicles, checkVehicleExist, } from "../../helper/db/fahrschule/vehicles.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+import { getAllVehicles, getVehicle as getSingleVehicle, createVehicle, updateVehicle as patchVehicle, deleteVehicles, checkVehicleExist, } from "../../services/db/fahrschule/vehicles.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 // @desc        Get vehicles
 // route        GET api/v1/vehicles/
 // @access      Private

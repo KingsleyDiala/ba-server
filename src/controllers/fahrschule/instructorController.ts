@@ -7,11 +7,11 @@ import {
   updateInstructor as patchInstructor,
   deleteInstructors,
   checkInstructorExist,
-} from "../../helper/db/fahrschule/instructors.js";
+} from "../../services/db/fahrschule/instructors.js";
 import {
   generateUniqueNumericalID,
   getFormattedDate,
-} from "../../helper/db/auxFunctions.js";
+} from "../../services/db/auxFunctions.js";
 
 // Types
 import { DrivingInstructor } from "@prisma/client";

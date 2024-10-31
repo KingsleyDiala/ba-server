@@ -7,8 +7,8 @@ import {
   updateTuv as patchTuv,
   deleteTuvs,
   checkTuvExist,
-} from "../../helper/db/fahrschule/tuvs.js";
-import { generateUniqueAlphanumericID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/tuvs.js";
+import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types

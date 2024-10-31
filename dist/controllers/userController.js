@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllUsers, getUser as getSingleUser, updateUser as patchUser, deleteUsers, checkUserExist, } from "../helper/db/auth/users.js";
+import { getAllUsers, getUser as getSingleUser, updateUser as patchUser, deleteUsers, checkUserExist, } from "../services/db/auth/users.js";
 import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
 // @desc        Get users
 // route        POST api/v1/users/

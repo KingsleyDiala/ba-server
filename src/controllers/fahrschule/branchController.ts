@@ -7,8 +7,8 @@ import {
   updateBranch as patchBranch,
   deleteBranches,
   checkBranchExist,
-} from "../../helper/db/fahrschule/branches.js";
-import { generateUniqueAlphanumericID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/branches.js";
+import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
@@ -27,12 +27,12 @@ const getBranches: RequestHandler = asyncHandler(async (req, res) => {
 // route        GET api/v1/branches/branch/id
 // @access      Private
 const getBranch: RequestHandler = asyncHandler(async (req, res) => {
-  const { id }: { id?: string; } = req.query;
+  const { id }: { id?: string } = req.query;
 
   const user = await checkBranchExist({ id: id });
 
   if (user) {
-    const record = await getSingleBranch({ id: id, });
+    const record = await getSingleBranch({ id: id });
     res.status(200).json(convertKeysToCamelCase(record[0]));
   } else {
     res.status(200).json({ message: "Record not found!" });
@@ -43,7 +43,6 @@ const getBranch: RequestHandler = asyncHandler(async (req, res) => {
 // route        POST api/branches
 // @access      Public
 const registerBranch: RequestHandler = asyncHandler(async (req, res) => {
-
   // generate new id
   let branchID: string;
   let branchIdExists: boolean = true;
@@ -54,8 +53,11 @@ const registerBranch: RequestHandler = asyncHandler(async (req, res) => {
     branchIdExists = await checkBranchExist({ id: branchID });
   }
 
-
-  const data: Branch = { ...req.body, id: branchID, is_active: JSON.parse(req.body.is_active) };
+  const data: Branch = {
+    ...req.body,
+    id: branchID,
+    is_active: JSON.parse(req.body.is_active),
+  };
 
   // Create branch with data
   const branch = await createBranch(data);
@@ -115,10 +117,4 @@ const deleteBranch: RequestHandler = asyncHandler(async (req, res) => {
   });
 });
 
-export {
-  registerBranch,
-  updateBranch,
-  deleteBranch,
-  getBranches,
-  getBranch,
-};
+export { registerBranch, updateBranch, deleteBranch, getBranches, getBranch };

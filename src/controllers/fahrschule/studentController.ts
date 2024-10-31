@@ -7,8 +7,8 @@ import {
   updateStudent as patchStudent,
   deleteStudents,
   checkStudentExist,
-} from "../../helper/db/fahrschule/students.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/students.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 // import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types

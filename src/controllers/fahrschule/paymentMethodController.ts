@@ -7,8 +7,8 @@ import {
   updatePaymentMethod as patchPaymentMethod,
   deletePaymentMethods,
   checkPaymentMethodExist,
-} from "../../helper/db/fahrschule/paymentMethods.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/paymentMethods.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
@@ -27,12 +27,12 @@ const getPaymentMethods: RequestHandler = asyncHandler(async (req, res) => {
 // route        GET api/v1/payment methods/paymentMethod/id
 // @access      Private
 const getPaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
-  const { id }: { id?: string; } = req.query;
+  const { id }: { id?: string } = req.query;
 
   const user = await checkPaymentMethodExist({ id: id });
-  
+
   if (user) {
-    const record = await getSinglePaymentMethod({ id: id});
+    const record = await getSinglePaymentMethod({ id: id });
     res.status(200).json(record);
   } else {
     res.status(200).json({ message: "Record not found!" });
@@ -50,7 +50,9 @@ const registerPaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
   // Generate new id if id already assigned to a user.
   while (paymentMethodIdExists) {
     paymentMethodID = generateUniqueNumericalID(30);
-    paymentMethodIdExists = await checkPaymentMethodExist({ id: paymentMethodID });
+    paymentMethodIdExists = await checkPaymentMethodExist({
+      id: paymentMethodID,
+    });
   }
 
   const data: StudentPaymentMethod = {
@@ -79,7 +81,7 @@ const updatePaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
     throw new Error(`Record not found! Cannot update record with id ${id}.`);
   }
 
-  const data = { ...req.body};
+  const data = { ...req.body };
   // Patch paymentMethod with new data
   const updatedRecord = await patchPaymentMethod({ data: data, id: id });
 
@@ -117,4 +119,10 @@ const deletePaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
   });
 });
 
-export { registerPaymentMethod, updatePaymentMethod, deletePaymentMethod, getPaymentMethods, getPaymentMethod };
+export {
+  registerPaymentMethod,
+  updatePaymentMethod,
+  deletePaymentMethod,
+  getPaymentMethods,
+  getPaymentMethod,
+};

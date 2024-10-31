@@ -7,13 +7,13 @@ import {
   updateTestPlan as patchTestPlan,
   deleteTestPlans,
   checkTestPlanExist,
-} from "../../helper/db/fahrschule/testPlanner.js";
-import { generateUniqueAlphanumericID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/testPlanner.js";
+import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
 import { TestPlanner } from "@prisma/client";
 import {
   DrivingTestPlanStatus,
   TrainingTestType,
-} from "../../helper/Types/index.js";
+} from "../../services/Types/index.js";
 
 // @desc        Get test plans
 // route        GET api/v1/test_plans

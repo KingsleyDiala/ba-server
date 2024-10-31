@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllPaymentMethods, getPaymentMethod as getSinglePaymentMethod, createPaymentMethod, updatePaymentMethod as patchPaymentMethod, deletePaymentMethods, checkPaymentMethodExist, } from "../../helper/db/fahrschule/paymentMethods.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+import { getAllPaymentMethods, getPaymentMethod as getSinglePaymentMethod, createPaymentMethod, updatePaymentMethod as patchPaymentMethod, deletePaymentMethods, checkPaymentMethodExist, } from "../../services/db/fahrschule/paymentMethods.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @desc        Get payment methods
 // route        GET api/v1/payment methods/
@@ -34,7 +34,9 @@ const registerPaymentMethod = asyncHandler(async (req, res) => {
     // Generate new id if id already assigned to a user.
     while (paymentMethodIdExists) {
         paymentMethodID = generateUniqueNumericalID(30);
-        paymentMethodIdExists = await checkPaymentMethodExist({ id: paymentMethodID });
+        paymentMethodIdExists = await checkPaymentMethodExist({
+            id: paymentMethodID,
+        });
     }
     const data = {
         ...req.body,
@@ -87,5 +89,5 @@ const deletePaymentMethod = asyncHandler(async (req, res) => {
         records: idArray,
     });
 });
-export { registerPaymentMethod, updatePaymentMethod, deletePaymentMethod, getPaymentMethods, getPaymentMethod };
+export { registerPaymentMethod, updatePaymentMethod, deletePaymentMethod, getPaymentMethods, getPaymentMethod, };
 //# sourceMappingURL=paymentMethodController.js.map

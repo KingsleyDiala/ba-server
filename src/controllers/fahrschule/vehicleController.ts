@@ -7,8 +7,8 @@ import {
   updateVehicle as patchVehicle,
   deleteVehicles,
   checkVehicleExist,
-} from "../../helper/db/fahrschule/vehicles.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/vehicles.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 
 // Types
 import { Vehicle } from "@prisma/client";

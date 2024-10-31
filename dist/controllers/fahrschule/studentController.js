@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllStudents, getStudent as getSingleStudent, createStudent, updateStudent as patchStudent, deleteStudents, checkStudentExist, } from "../../helper/db/fahrschule/students.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
+import { getAllStudents, getStudent as getSingleStudent, createStudent, updateStudent as patchStudent, deleteStudents, checkStudentExist, } from "../../services/db/fahrschule/students.js";
+import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 // @desc        Get students
 // route        GET api/v1/students/
 // @access      Private

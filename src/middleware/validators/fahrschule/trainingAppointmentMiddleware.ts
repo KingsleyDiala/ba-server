@@ -3,7 +3,7 @@ import { check, validationResult } from "express-validator";
 import {
   DrivingAppointmentTypes,
   TrainingTestAppointmentStatus,
-} from "../../../helper/Types/index.js";
+} from "../../../services/Types/index.js";
 
 const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(
   async (req, res, next) => {

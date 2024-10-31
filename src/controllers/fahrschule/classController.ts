@@ -7,8 +7,8 @@ import {
   updateClass as patchClass,
   deleteClasses,
   checkClassExist,
-} from "../../helper/db/fahrschule/classes.js";
-import { generateUniqueAlphanumericID } from "../../helper/db/auxFunctions.js";
+} from "../../services/db/fahrschule/classes.js";
+import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
 import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
@@ -27,7 +27,7 @@ const getClasses: RequestHandler = asyncHandler(async (req, res) => {
 // route        GET api/v1/classes/class/id
 // @access      Private
 const getClass: RequestHandler = asyncHandler(async (req, res) => {
-  const { id }: { id?: string; } = req.query;
+  const { id }: { id?: string } = req.query;
 
   const user = await checkClassExist({ id: id });
 
