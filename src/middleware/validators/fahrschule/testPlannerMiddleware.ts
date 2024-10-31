@@ -105,14 +105,14 @@ const updateTestPlannerValidatorMiddleware = expressAsyncHandler(
       .run(req);
     // Validate 'deleted_at' (optional)
     await check("deleted_at", "deleted_at must be a valid ISO8601 date")
-      .optional()
-      .isISO8601()
+      .optional({ nullable: true }) // allows null or undefined
+      .isISO8601() // applies ISO8601 validation if not null
       .run(req);
 
     // Validate 'archived_at' (optional)
     await check("archived_at", "archived_at must be a valid ISO8601 date")
-      .optional()
-      .isISO8601()
+      .optional({ nullable: true }) // allows null or undefined
+      .isISO8601() // applies ISO8601 validation if not null
       .run(req);
 
     // Validate 'status'

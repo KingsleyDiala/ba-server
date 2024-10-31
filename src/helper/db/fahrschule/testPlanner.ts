@@ -19,6 +19,7 @@ async function getAllTestPlans() {
         students: true,
         appointment_info: true,
       },
+      orderBy: { date: "asc" },
     });
     return record;
   } catch (error) {
@@ -172,7 +173,7 @@ async function deleteTestPlans(ids: string[]): Promise<boolean> {
 // Check test plan exist
 async function checkTestPlanExist(id: string): Promise<boolean> {
   try {
-    const record = await prisma.drivingInstructor.findMany({
+    const record = await prisma.testPlanner.findMany({
       where: {
         OR: [{ id: id }],
       },

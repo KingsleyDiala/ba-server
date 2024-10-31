@@ -10,7 +10,10 @@ import {
 } from "../../helper/db/fahrschule/testPlanner.js";
 import { generateUniqueAlphanumericID } from "../../helper/db/auxFunctions.js";
 import { TestPlanner } from "@prisma/client";
-import { TrainingTestType } from "../../helper/Types/index.js";
+import {
+  DrivingTestPlanStatus,
+  TrainingTestType,
+} from "../../helper/Types/index.js";
 
 // @desc        Get test plans
 // route        GET api/v1/test_plans
@@ -49,6 +52,7 @@ export interface ITestPlannerBody {
   created_at?: Date; // Optional, defaults to now()
   deleted_at?: Date | null; // Optional
   archived_at?: Date | null; // Optional
+  status?: DrivingTestPlanStatus;
 }
 
 const registerTestPlan: RequestHandler<{}, {}, ITestPlannerBody> = asyncHandler(
