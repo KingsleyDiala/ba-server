@@ -20,13 +20,13 @@ const createPriceListValidatorMiddleware = expressAsyncHandler(
 
     // Validate 'archived_at' (optional ISO date)
     await check("archived_at", "archived_at must be a valid ISO8601 date")
-      .optional()
+      .optional({ nullable: true })
       .isISO8601()
       .run(req);
 
     // Validate 'deleted_at' (optional ISO date)
     await check("deleted_at", "deleted_at must be a valid ISO8601 date")
-      .optional()
+      .optional({ nullable: true })
       .isISO8601()
       .run(req);
 
@@ -52,20 +52,17 @@ const createPriceListItemValidatorMiddleware = expressAsyncHandler(
   async (req, res, next) => {
     // Validate 'class' (required, max length 20)
     await check(
-      "class",
-      "Class is required and must be at most 20 characters long"
+      "class_id",
+      "class_id is required and must be at most 20 characters long"
     )
       .isLength({ max: 20 })
       .notEmpty()
       .run(req);
 
     // Validate 'entry_type' (required, max length 40)
-    await check(
-      "entry_type",
-      "Entry type is required and must be at most 40 characters long"
-    )
-      .isLength({ max: 40 })
-      .notEmpty()
+    await check("entry_type_id", "Entry type is required and must be a number")
+      .optional()
+      .isNumeric()
       .run(req);
 
     // Validate 'description' (required, max length 200)
@@ -108,12 +105,9 @@ const createPriceListItemValidatorMiddleware = expressAsyncHandler(
       .run(req);
 
     // Validate 'tax_rate' (required, max length 10)
-    await check(
-      "tax_rate",
-      "Tax rate is required and must be at most 10 characters long"
-    )
-      .isLength({ max: 10 })
-      .notEmpty()
+    await check("tax_rate_id", "tax_rate_id is required and must be a number")
+      .optional()
+      .isNumeric()
       .run(req);
 
     // Validate 'status' (optional, default is "Aktiv")
@@ -124,13 +118,13 @@ const createPriceListItemValidatorMiddleware = expressAsyncHandler(
 
     // Validate 'archived_at' (optional ISO date)
     await check("archived_at", "Archived at must be a valid ISO8601 date")
-      .optional()
+      .optional({ nullable: true })
       .isISO8601()
       .run(req);
 
     // Validate 'deleted_at' (optional ISO date)
     await check("deleted_at", "Deleted at must be a valid ISO8601 date")
-      .optional()
+      .optional({ nullable: true })
       .isISO8601()
       .run(req);
 
@@ -165,12 +159,12 @@ const updatePriceListValidatorMiddleware = expressAsyncHandler(
       .run(req);
 
     await check("archived_at", "archived_at must be a valid ISO8601 date")
-      .optional()
+      .optional({ nullable: true })
       .isISO8601()
       .run(req);
 
     await check("deleted_at", "deleted_at must be a valid ISO8601 date")
-      .optional()
+      .optional({ nullable: true })
       .isISO8601()
       .run(req);
 
@@ -194,14 +188,14 @@ const updatePriceListValidatorMiddleware = expressAsyncHandler(
 const updatePriceListItemValidatorMiddleware = expressAsyncHandler(
   async (req, res, next) => {
     // Validate each field as optional
-    await check("class", "Class must be at most 20 characters long")
+    await check("class_id", "class_id must be at most 20 characters long")
       .optional()
       .isLength({ max: 20 })
       .run(req);
 
-    await check("entry_type", "Entry type must be at most 40 characters long")
+    await check("entry_type_id", "Entry type must be a number")
       .optional()
-      .isLength({ max: 40 })
+      .isNumeric()
       .run(req);
 
     await check(
@@ -213,6 +207,12 @@ const updatePriceListItemValidatorMiddleware = expressAsyncHandler(
       .run(req);
 
     await check("main_class_price", "Main class price must be a number")
+      .optional()
+      .isNumeric()
+      .run(req);
+
+    // Validate 'price_list_id' (numeric)
+    await check("price_list_id", "price_list_id must be a number")
       .optional()
       .isNumeric()
       .run(req);
@@ -230,9 +230,9 @@ const updatePriceListItemValidatorMiddleware = expressAsyncHandler(
       .isNumeric()
       .run(req);
 
-    await check("tax_rate", "Tax rate must be at most 10 characters long")
+    await check("tax_rate_id", "Tax rate must be a number")
       .optional()
-      .isLength({ max: 10 })
+      .isNumeric()
       .run(req);
 
     await check("status", "Status must be at most 15 characters long")

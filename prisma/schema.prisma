@@ -104,7 +104,7 @@ model DrivingInstructor {
 
 model Student {
   id                  String                 @id @db.VarChar(10)
-  first_name          String                  @db.VarChar(50)
+  first_name          String                 @db.VarChar(50)
   last_name           String                 @db.VarChar(50)
   middle_name         String                 @db.VarChar(50)
   gender              String                 @db.VarChar(10)
@@ -117,8 +117,6 @@ model Student {
   registered_at       DateTime?              @default(now())
   salutation          String?                @db.VarChar(10)
   issue_type          String?                @db.VarChar(30)
-  price_list          PriceList?             @relation(fields: [price_list_id], references: [id])
-  price_list_id       Int?                
   language            String?                @db.VarChar(50)
   citizenship         String?                @db.VarChar(50)
   visual_aid          Boolean?               @default(false)
@@ -142,10 +140,12 @@ model Student {
   branch_id           String?
   registration_date   DateTime?              @db.Timestamp(6)
   status              String?                @default("Aktiv") @db.VarChar(20)
+  price_list_id       Int?
   invoices            Invoice[]
   orders              Order[]
   branch              Branch?                @relation(fields: [branch_id], references: [id])
   images              Image?                 @relation(fields: [image_id], references: [id])
+  price_list          PriceList?             @relation(fields: [price_list_id], references: [id])
   tickets             Ticket[]
   appointments        TrainingAppointment[]
   payments            TrainingPayment[]
@@ -168,39 +168,69 @@ model TestPlanner {
   archived_at      DateTime?             @db.Timestamp(6)
   notes            String?               @db.VarChar(500)
   date             String                @db.VarChar(40)
-  status           String                @default("Geplant")@db.VarChar(15)
   seats_available  Int
   seats_booked     Int?
+  status           String                @default("Geplant") @db.VarChar(15)
   test_center      Tuv                   @relation(fields: [test_center_id], references: [id])
   appointment_info TrainingAppointment[]
   students         Student[]             @relation("StudentToTestPlanner")
 }
 
 model PriceList {
-  id               Int      @id @default(autoincrement())
-  name             String                @db.VarChar(25)
-  is_standard       Boolean?         @default(false)
-  items            PriceListItem[]
-  students         Student[]
-  archived_at   DateTime?          @db.Timestamp(6)
-  deleted_at   DateTime?          @db.Timestamp(6)
-  created_at   DateTime?          @default(now()) @db.Timestamp(6)
+  name        String          @db.VarChar(25)
+  created_at  DateTime?       @default(now()) @db.Timestamp(6)
+  deleted_at  DateTime?       @db.Timestamp(6)
+  archived_at DateTime?       @db.Timestamp(6)
+  id          Int             @id @default(autoincrement())
+  is_standard Boolean?        @default(false)
+  items       PriceListItem[]
+  students    Student[]
 }
+
 model PriceListItem {
-  id              Int      @id @default(autoincrement())
-  class           String      @db.VarChar(20)
-  entry_type       String     @db.VarChar(40)
-  description     String      @db.VarChar(200)
-  main_class_price  Float     // Numeric for currency
-  additional_class_price Float  @default(0.00)
-  upgrade_price    Float          @default(0.00)
-  tax_rate         String         @db.VarChar(10)
-  status          String?          @default("Aktiv")@db.VarChar(15)
-  archived_at   DateTime?          @db.Timestamp(6)
-  deleted_at   DateTime?          @db.Timestamp(6)
-  created_at   DateTime?          @default(now()) @db.Timestamp(6)
-  price_list    PriceList        @relation(fields: [price_list_id], references: [id])
-  price_list_id       Int
+  id                     Int                @id @default(autoincrement())
+  description            String             @db.VarChar(200)
+  main_class_price       Float
+  additional_class_price Float              @default(0.00)
+  upgrade_price          Float              @default(0.00)
+  status                 String?            @default("Aktiv") @db.VarChar(15)
+  archived_at            DateTime?          @db.Timestamp(6)
+  deleted_at             DateTime?          @db.Timestamp(6)
+  created_at             DateTime?          @default(now()) @db.Timestamp(6)
+  price_list_id          Int
+  tax_rate_id            Int
+  entry_type_id          Int
+  class_id               String
+  class                  Class              @relation(fields: [class_id], references: [id])
+  entry_type             PriceListEntryType @relation(fields: [entry_type_id], references: [id])
+  price_list             PriceList          @relation(fields: [price_list_id], references: [id])
+  tax_rate               TaxRate            @relation(fields: [tax_rate_id], references: [id])
+
+  @@index([price_list_id])
+  @@index([tax_rate_id])
+  @@index([entry_type_id])
+}
+
+model TaxRate {
+  id               Int             @id @default(autoincrement())
+  rate             Float
+  description      String          @db.VarChar(255)
+  applicable_rules String          @db.VarChar(255)
+  is_active        Boolean         @default(true)
+  created_at       DateTime        @default(now())
+  archived_at      DateTime?       @db.Timestamp(6)
+  deleted_at       DateTime?       @db.Timestamp(6)
+  priceList_items  PriceListItem[]
+}
+
+model PriceListEntryType {
+  id               Int             @id @default(autoincrement())
+  name             String          @unique @db.VarChar(255)
+  description      String?         @db.VarChar(255)
+  created_at       DateTime        @default(now())
+  archived_at      DateTime?       @db.Timestamp(6)
+  deleted_at       DateTime?       @db.Timestamp(6)
+  price_list_items PriceListItem[]
 }
 
 model Vehicle {
@@ -323,6 +353,7 @@ model Class {
   archived_at       DateTime?           @db.Timestamp(6)
   category          String              @db.VarChar(25)
   is_active         Boolean             @default(true)
+  price_list_item   PriceListItem[]
   training_payments TrainingPayment[]
   trainings         TrainingProgress[]
   instructors       DrivingInstructor[] @relation("ClassToDrivingInstructor")
@@ -347,7 +378,6 @@ model TrainingCourse {
   classes          Class[]   @relation("ClassToTrainingCourse")
   students         Student[] @relation("StudentToTrainingCourse")
 }
-
 
 model StudentPaymentMethod {
   id              String            @id @db.VarChar(50)

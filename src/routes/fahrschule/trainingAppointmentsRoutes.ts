@@ -44,7 +44,7 @@ trainingAppointmentsRoutes
   );
 
 trainingAppointmentsRoutes
-  .route("/training_appointment")
+  .route("/training-appointment")
   .get(protect, getAppointment)
   .patch(
     protect,

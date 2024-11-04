@@ -26,7 +26,7 @@ trainingAppointmentsRoutes
     .get(protect, getAppointments)
     .post(protect, validateExactFields(allowedFields), validateCreateBody, registerAppointment);
 trainingAppointmentsRoutes
-    .route("/training_appointment")
+    .route("/training-appointment")
     .get(protect, getAppointment)
     .patch(protect, validateExactFields(allowedFields), validateUpdateBody, updateAppointment);
 export default trainingAppointmentsRoutes;

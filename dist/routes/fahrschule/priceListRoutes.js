@@ -4,6 +4,7 @@ import { protect } from "../../middleware/authMiddleware.js";
 import { createPriceListValidatorMiddleware as validateCreateBody, updatePriceListValidatorMiddleware as validateUpdateBody, createPriceListItemValidatorMiddleware as validateCreateItemBody, updatePriceListItemValidatorMiddleware as validateUpdateItemBody, } from "../../middleware/validators/fahrschule/priceListMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 const priceListRoutes = express.Router();
+const priceListItemsRoutes = express.Router();
 // Define allowed fields for price list operations
 const allowedFields = [
     "id",
@@ -52,16 +53,17 @@ priceListRoutes
 priceListRoutes
     .route("/:id") // Route to handle specific price lists by ID
     .get(protect, getPriceList) // Get a specific price list by ID
-    .patch(validateUpdate, updatePriceList); // Update a specific price list by ID
+    .patch(protect, validateUpdate, updatePriceList); // Update a specific price list by ID
 // Define routes for price list items
-priceListRoutes
-    .route("/items")
+priceListItemsRoutes
+    .route("/")
     .get(protect, getPriceListItems) // Fetch all price list items
-    .post(validateCreateItem, registerPriceListItem) // Create a new price list item
+    .post(protect, validateCreateItem, registerPriceListItem) // Create a new price list item
     .delete(protect, deletePriceListItems); // Delete a price list item (if applicable)
-priceListRoutes
-    .route("/items/:id") // Route to handle specific price list items by ID
+priceListItemsRoutes
+    .route("/:id") // Route to handle specific price list items by ID
     .get(protect, getPriceListItem) // Get a specific price list item by ID
-    .patch(validateUpdateItem, updatePriceListItem); // Update a specific price list item by ID
+    .patch(protect, validateUpdateItem, updatePriceListItem); // Update a specific price list item by ID
 export default priceListRoutes;
+export { priceListItemsRoutes };
 //# sourceMappingURL=priceListRoutes.js.map

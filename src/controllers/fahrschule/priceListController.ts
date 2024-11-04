@@ -3,13 +3,15 @@ import asyncHandler from "express-async-handler";
 import PriceListService, {
   PriceListItemService as PriceListItem,
 } from "../../services/db/fahrschule/priceLists.js";
+import { PrismaClient } from "@prisma/client";
 
 const PriceListItemService = new PriceListItem();
+const prisma = new PrismaClient();
 
 // Request body interface for creating and updating a Price List
 interface IPriceListBody {
   name: string;
-  isStandard?: boolean;
+  is_standard?: boolean;
   archived_at?: Date | null;
   deleted_at?: Date | null;
 }
@@ -51,7 +53,21 @@ const registerPriceList: RequestHandler<{}, {}, IPriceListBody> = asyncHandler(
   async (req, res) => {
     const payload = req.body;
 
-    const newPriceList = await PriceListService.create(payload);
+    // Start a transaction
+    const newPriceList = await prisma.$transaction(async (transaction) => {
+      // Step 1: If the incoming payload has `is_standard` set to true
+      if (payload.is_standard) {
+        // Step 2: Find and update any existing Price List with `is_standard` set to true
+        await transaction.priceList.updateMany({
+          where: { is_standard: true },
+          data: { is_standard: false },
+        });
+      }
+
+      // Step 3: Create the new Price List with the provided payload
+      return transaction.priceList.create({ data: payload });
+    });
+
     res.status(201).json(newPriceList);
   }
 );
@@ -61,7 +77,7 @@ const registerPriceList: RequestHandler<{}, {}, IPriceListBody> = asyncHandler(
 // @access Private
 interface UpdatePriceListBody {
   name?: string;
-  isStandard?: boolean;
+  is_standard?: boolean;
   archived_at?: Date | null;
   deleted_at?: Date | null;
 }
@@ -81,7 +97,26 @@ const updatePriceListController: RequestHandler<
     res.status(404).json({ message: `Price list with ID ${id} not found` });
   }
 
-  const updatedPriceList = await PriceListService.update({ ...req.body, id });
+  // Start a transaction
+  const updatedPriceList = await prisma.$transaction(async (transaction) => {
+    // Step 1: If the incoming payload has `is_standard` set to true
+    if (req.body.is_standard) {
+      // Step 2: Find and update any existing Price List with `is_standard` set to true
+      await transaction.priceList.updateMany({
+        where: { is_standard: true },
+        data: { is_standard: false },
+      });
+    }
+
+    // Step 3: Create the new Price List with the provided payload
+    return transaction.priceList.update({
+      where: { id: Number.parseInt(req.params.id) },
+      data: req.body,
+    });
+  });
+
+  res.status(201).json(updatedPriceList);
+
   res.status(200).json(updatedPriceList);
 });
 
@@ -138,13 +173,13 @@ export {
 
 // Request body interface for creating and updating a Price List Item
 interface IPriceListItemBody {
-  class: string;
-  entry_type: string;
+  class_id: string;
+  entry_type_id: number;
   description: string;
   main_class_price: number;
   additional_class_price?: number;
   upgrade_price?: number;
-  tax_rate: string;
+  tax_rate_id: number;
   status?: string;
   archived_at?: Date | null;
   deleted_at?: Date | null;
@@ -152,7 +187,7 @@ interface IPriceListItemBody {
 }
 
 // @desc Get all price list items
-// @route GET api/v1/price_list_items
+// @route GET api/v1/price-lists/items
 // @access Private
 const getPriceListItems: RequestHandler = asyncHandler(async (_, res) => {
   const records = await PriceListItemService.getAll();
@@ -160,13 +195,12 @@ const getPriceListItems: RequestHandler = asyncHandler(async (_, res) => {
 });
 
 // @desc Get single price list item by ID
-// @route GET api/v1/price_list_items/:id
+// @route GET api/v1/price-lists/items/:id
 // @access Private
 const getPriceListItem: RequestHandler<{ id: string }> = asyncHandler(
   async (req, res) => {
     const id = Number(req.params.id);
-
-    if (isNaN(id)) {
+    if (id && isNaN(id)) {
       res.status(400).json({ message: "Invalid ID format" });
       return;
     }

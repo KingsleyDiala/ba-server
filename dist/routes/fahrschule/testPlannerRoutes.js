@@ -22,7 +22,7 @@ testPlannerRoutes
     .get(protect, getTestPlans)
     .post(protect, validateExactFields(allowedFields), validateCreateBody, registerTestPlan);
 testPlannerRoutes
-    .route("/test_plan")
+    .route("/test-plan")
     .get(protect, getTestPlan)
     .patch(protect, validateExactFields(allowedFields), validateUpdateBody, updateTestPlan);
 export default testPlannerRoutes;

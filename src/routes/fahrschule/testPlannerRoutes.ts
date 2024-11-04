@@ -40,7 +40,7 @@ testPlannerRoutes
   );
 
 testPlannerRoutes
-  .route("/test_plan")
+  .route("/test-plan")
   .get(protect, getTestPlan)
   .patch(
     protect,

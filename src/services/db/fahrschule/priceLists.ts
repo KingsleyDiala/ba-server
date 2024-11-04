@@ -8,7 +8,10 @@ class PriceListService {
     try {
       return await prisma.priceList.findMany({
         where: { deleted_at: null },
-        include: { items: true },
+        include: {
+          items: true,
+          _count: { select: { students: true, items: true } },
+        },
         orderBy: { created_at: "asc" },
       });
     } catch (error) {
@@ -116,6 +119,12 @@ class PriceListItemService {
       return await prisma.priceListItem.findMany({
         where: { deleted_at: null },
         orderBy: { created_at: "asc" },
+        include: {
+          class: true,
+          tax_rate: true,
+          entry_type: true,
+          price_list: true,
+        },
       });
     } catch (error) {
       console.error("Error retrieving all price list items:", error);
@@ -128,6 +137,12 @@ class PriceListItemService {
     try {
       const item = await prisma.priceListItem.findUnique({
         where: { id, deleted_at: null },
+        include: {
+          class: true,
+          tax_rate: true,
+          entry_type: true,
+          price_list: true,
+        },
       });
       if (!item) {
         throw new Error(`Price list item with ID ${id} not found.`);
@@ -145,18 +160,24 @@ class PriceListItemService {
       return await prisma.priceListItem.update({
         where: { id: data.id },
         data: {
-          class: data.class || undefined,
-          entry_type: data.entry_type || undefined,
+          class: { connect: { id: data.class_id || undefined } },
+          entry_type: { connect: { id: data.entry_type_id || undefined } },
           description: data.description || undefined,
           main_class_price: data.main_class_price || undefined,
           additional_class_price: data.additional_class_price || undefined,
           upgrade_price: data.upgrade_price || undefined,
-          tax_rate: data.tax_rate || undefined,
+          tax_rate: { connect: { id: data.tax_rate_id || undefined } },
           status: data.status || undefined,
           archived_at: data.archived_at || undefined,
           deleted_at: data.deleted_at || undefined,
           created_at: data.created_at || undefined,
-          price_list_id: data.price_list_id || undefined,
+          price_list: { connect: { id: data.price_list_id || undefined } },
+        },
+        include: {
+          class: true,
+          tax_rate: true,
+          entry_type: true,
+          price_list: true,
         },
       });
     } catch (error) {
@@ -167,28 +188,34 @@ class PriceListItemService {
 
   // Create a new price list item
   async create(data: {
-    class: string;
-    entry_type: string;
+    class_id: string;
+    entry_type_id: number;
     description: string;
     main_class_price: number;
     additional_class_price?: number;
     upgrade_price?: number;
-    tax_rate: string;
+    tax_rate_id: number;
     status?: string;
     price_list_id: number;
   }): Promise<PriceListItem> {
     try {
       return await prisma.priceListItem.create({
         data: {
-          class: data.class,
-          entry_type: data.entry_type,
+          class: { connect: { id: data.class_id } },
+          entry_type: { connect: { id: data.entry_type_id } },
           description: data.description,
           main_class_price: data.main_class_price,
           additional_class_price: data.additional_class_price || null,
           upgrade_price: data.upgrade_price || null,
-          tax_rate: data.tax_rate,
           status: data.status || "Aktiv", // Default status
-          price_list_id: data.price_list_id,
+          price_list: { connect: { id: data.price_list_id } },
+          tax_rate: { connect: { id: data.tax_rate_id } },
+        },
+        include: {
+          class: true,
+          tax_rate: true,
+          entry_type: true,
+          price_list: true,
         },
       });
     } catch (error) {
