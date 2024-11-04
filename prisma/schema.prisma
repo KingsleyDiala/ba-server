@@ -205,7 +205,7 @@ model PriceListItem {
   entry_type             PriceListEntryType @relation(fields: [entry_type_id], references: [id])
   price_list             PriceList          @relation(fields: [price_list_id], references: [id])
   tax_rate               TaxRate            @relation(fields: [tax_rate_id], references: [id])
-
+  print_contract         Boolean            @default(false)
   @@index([price_list_id])
   @@index([tax_rate_id])
   @@index([entry_type_id])

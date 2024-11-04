@@ -23,6 +23,7 @@ import "./services/updateCourseStatus.js";
 import testPlannerRoutes from "./routes/fahrschule/testPlannerRoutes.js";
 import trainingAppointmentsRoutes from "./routes/fahrschule/trainingAppointmentsRoutes.js";
 import priceListRoutes, { priceListItemsRoutes, } from "./routes/fahrschule/priceListRoutes.js";
+import taxRateRoutes from "./routes/fahrschule/static-data/taxRate.js";
 // Initialize module
 dotenv.config();
 const app = express();
@@ -65,6 +66,7 @@ app.use("/api/v1/fahrschule/test-plans", testPlannerRoutes);
 app.use("/api/v1/fahrschule/training-appointments", trainingAppointmentsRoutes);
 app.use("/api/v1/fahrschule/price-lists", priceListRoutes);
 app.use("/api/v1/fahrschule/price-list-items", priceListItemsRoutes);
+app.use("/api/v1/fahrschule/tax-rates", taxRateRoutes);
 // @ts-ignore
 app.get("/", protect, (req, res) => {
     res.status(200).json({ message: "BA Business Manger API" });
