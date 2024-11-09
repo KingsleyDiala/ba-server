@@ -191,8 +191,8 @@ model PriceListItem {
   id                     Int                @id @default(autoincrement())
   description            String             @db.VarChar(200)
   main_class_price       Float
-  additional_class_price Float              @default(0.00)
-  upgrade_price          Float              @default(0.00)
+  additional_class_price Float?              @default(0.00)
+  upgrade_price          Float?              @default(0.00)
   status                 String?            @default("Aktiv") @db.VarChar(15)
   archived_at            DateTime?          @db.Timestamp(6)
   deleted_at             DateTime?          @db.Timestamp(6)

@@ -74,8 +74,8 @@ async function PriceListTypes() {
       description: "Neuausstellung der Basisgebühr.",
     },
     {
-      name: "Lehrmaterial Grundbetrag Fahrschulwechsel",
-      description: "Basisgebühr für Lehrmaterialien während des Schulwechsels.",
+      name: "Lehrmaterial",
+      description: "Basisgebühr für Lehrmaterialien.",
     },
     {
       name: "Grundfahraufgabe",

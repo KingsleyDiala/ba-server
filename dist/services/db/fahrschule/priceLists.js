@@ -108,7 +108,7 @@ class PriceListItemService {
         try {
             return await prisma.priceListItem.findMany({
                 where: { deleted_at: null },
-                orderBy: { created_at: "asc" },
+                orderBy: { created_at: "desc" },
                 include: {
                     class: true,
                     tax_rate: true,
@@ -147,22 +147,31 @@ class PriceListItemService {
     // Update a price list item
     async update(data) {
         try {
+            // Create a new data object to handle conditional connections
+            const updateData = {
+                ...(data.class_id ? { class: { connect: { id: data.class_id } } } : {}),
+                ...(data.entry_type_id
+                    ? { entry_type: { connect: { id: data.entry_type_id } } }
+                    : {}),
+                ...(data.tax_rate_id
+                    ? { tax_rate: { connect: { id: data.tax_rate_id } } }
+                    : {}),
+                ...(data.price_list_id
+                    ? { price_list: { connect: { id: data.price_list_id } } }
+                    : {}),
+                description: data.description || undefined,
+                main_class_price: data.main_class_price || undefined,
+                additional_class_price: data.additional_class_price || undefined,
+                upgrade_price: data.upgrade_price || undefined,
+                status: data.status || undefined,
+                archived_at: data.archived_at,
+                deleted_at: data.deleted_at,
+                created_at: data.created_at || undefined,
+                print_contract: data.print_contract,
+            };
             return await prisma.priceListItem.update({
                 where: { id: data.id },
-                data: {
-                    class: { connect: { id: data.class_id || undefined } },
-                    entry_type: { connect: { id: data.entry_type_id || undefined } },
-                    description: data.description || undefined,
-                    main_class_price: data.main_class_price || undefined,
-                    additional_class_price: data.additional_class_price || undefined,
-                    upgrade_price: data.upgrade_price || undefined,
-                    tax_rate: { connect: { id: data.tax_rate_id || undefined } },
-                    status: data.status || undefined,
-                    archived_at: data.archived_at || undefined,
-                    deleted_at: data.deleted_at || undefined,
-                    created_at: data.created_at || undefined,
-                    price_list: { connect: { id: data.price_list_id || undefined } },
-                },
+                data: updateData,
                 include: {
                     class: true,
                     tax_rate: true,
@@ -184,12 +193,13 @@ class PriceListItemService {
                     class: { connect: { id: data.class_id } },
                     entry_type: { connect: { id: data.entry_type_id } },
                     description: data.description,
-                    main_class_price: data.main_class_price,
-                    additional_class_price: data.additional_class_price || null,
-                    upgrade_price: data.upgrade_price || null,
+                    main_class_price: data.main_class_price || 0,
+                    additional_class_price: data.additional_class_price || 0,
+                    upgrade_price: data.upgrade_price || 0,
                     status: data.status || "Aktiv",
                     price_list: { connect: { id: data.price_list_id } },
                     tax_rate: { connect: { id: data.tax_rate_id } },
+                    print_contract: data.print_contract,
                 },
                 include: {
                     class: true,

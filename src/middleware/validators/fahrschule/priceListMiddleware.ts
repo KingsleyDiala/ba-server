@@ -92,7 +92,7 @@ const createPriceListItemValidatorMiddleware = expressAsyncHandler(
       .isNumeric()
       .run(req);
 
-    // Validate 'price_list_id' (numeric)
+    // Validate 'price_list' (numeric)
     await check("price_list_id", "price_list_id must be a number")
       .optional()
       .isNumeric()
@@ -114,6 +114,15 @@ const createPriceListItemValidatorMiddleware = expressAsyncHandler(
     await check("status", "Status must be at most 15 characters long")
       .optional()
       .isLength({ max: 15 })
+      .run(req);
+
+    // Validate 'print_contract' (optional, default is "False")
+    await check(
+      "print_contract",
+      "print_contract must be at most 15 characters long"
+    )
+      .isBoolean()
+      .optional()
       .run(req);
 
     // Validate 'archived_at' (optional ISO date)
@@ -240,8 +249,17 @@ const updatePriceListItemValidatorMiddleware = expressAsyncHandler(
       .isLength({ max: 15 })
       .run(req);
 
-    await check("archived_at", "Archived at must be a valid ISO8601 date")
+    // Validate 'print_contract' (optional, default is "False")
+    await check(
+      "print_contract",
+      "print_contract must be at most 15 characters long"
+    )
+      .isBoolean()
       .optional()
+      .run(req);
+
+    await check("archived_at", "Archived at must be a valid ISO8601 date")
+      .optional({ nullable: true })
       .isISO8601()
       .run(req);
 

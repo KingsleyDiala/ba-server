@@ -17,17 +17,18 @@ const allowedFields = [
 ];
 const allowedItemFields = [
     "id",
-    "class",
-    "entry_type",
+    "class_id",
+    "entry_type_id",
     "description",
     "main_class_price",
     "additional_class_price",
     "upgrade_price",
-    "tax_rate",
+    "tax_rate_id",
     "deleted_at",
     "archived_at",
     "status",
     "price_list_id",
+    "print_contract",
 ];
 // Middleware to handle validation and authentication
 const validateFields = validateExactFields(allowedFields);

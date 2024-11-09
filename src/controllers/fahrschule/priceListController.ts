@@ -108,14 +108,30 @@ const updatePriceListController: RequestHandler<
       });
     }
 
-    // Step 3: Create the new Price List with the provided payload
-    return transaction.priceList.update({
+    const priceList = await transaction.priceList.findUnique({ where: { id } });
+
+    // Step 3: Archive all associated list items if price list should be archived
+    // Or restore associated items
+    if (req.body?.archived_at && !priceList.archived_at) {
+      await transaction.priceListItem.updateMany({
+        where: { price_list_id: id },
+        data: { archived_at: new Date(), status: "Archiviert" },
+      });
+    } else if (!req.body?.archived_at && priceList.archived_at) {
+      await transaction.priceListItem.updateMany({
+        where: { price_list_id: id },
+        data: { archived_at: null, status: "Aktiv" },
+      });
+    }
+
+    // Step 4: Create the new Price List with the provided payload
+    const newPriceList = await transaction.priceList.update({
       where: { id: Number.parseInt(req.params.id) },
       data: req.body,
     });
-  });
 
-  res.status(201).json(updatedPriceList);
+    return newPriceList;
+  });
 
   res.status(200).json(updatedPriceList);
 });
@@ -184,6 +200,7 @@ interface IPriceListItemBody {
   archived_at?: Date | null;
   deleted_at?: Date | null;
   price_list_id: number;
+  print_contract: boolean;
 }
 
 // @desc Get all price list items
@@ -232,16 +249,17 @@ const registerPriceListItem: RequestHandler<{}, {}, IPriceListItemBody> =
 // @route PATCH api/v1/price_list_items/:id
 // @access Private
 interface UpdatePriceListItemBody {
-  class?: string;
-  entry_type?: string;
+  class_id?: string;
+  entry_type_id?: number;
   description?: string;
   main_class_price?: number;
   additional_class_price?: number;
   upgrade_price?: number;
-  tax_rate?: string;
+  tax_rate_id?: number;
   status?: string;
   archived_at?: Date | null;
   deleted_at?: Date | null;
+  print_contract: boolean;
 }
 
 const updatePriceListItem: RequestHandler<

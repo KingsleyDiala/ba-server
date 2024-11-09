@@ -25,7 +25,8 @@ import trainingAppointmentsRoutes from "./routes/fahrschule/trainingAppointments
 import priceListRoutes, {
   priceListItemsRoutes,
 } from "./routes/fahrschule/priceListRoutes.js";
-import taxRateRoutes from "./routes/fahrschule/static-data/taxRate.js";
+import taxRateRoutes from "./routes/fahrschule/static-data/taxRateRoutes.js";
+import priceListEntryTypeRoutes from "./routes/fahrschule/static-data/priceListEntryTypesRoutes.js";
 
 // Initialize module
 
@@ -82,6 +83,7 @@ app.use("/api/v1/fahrschule/training-appointments", trainingAppointmentsRoutes);
 app.use("/api/v1/fahrschule/price-lists", priceListRoutes);
 app.use("/api/v1/fahrschule/price-list-items", priceListItemsRoutes);
 app.use("/api/v1/fahrschule/tax-rates", taxRateRoutes);
+app.use("/api/v1/fahrschule/price-list-entry-types", priceListEntryTypeRoutes);
 
 // @ts-ignore
 app.get("/", protect, (req, res) => {
