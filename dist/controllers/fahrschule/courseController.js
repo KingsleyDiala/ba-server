@@ -1,14 +1,13 @@
 import asyncHandler from "express-async-handler";
 import { getAllCourses, getCourse as getSingleCourse, createCourse, updateCourse as patchCourse, deleteCourses, checkCourseExist, } from "../../services/db/fahrschule/courses.js";
 import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
-import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 // @desc        Get courses
 // route        GET api/v1/courses/
 // @access      Private
 // @ts-ignore
 const getCourses = asyncHandler(async (req, res) => {
     const record = await getAllCourses();
-    res.status(200).json(convertKeysToCamelCase(record));
+    res.status(200).json(record);
 });
 // @desc        Get course
 // route        GET api/v1/courses/course/id
@@ -22,7 +21,7 @@ const getCourse = asyncHandler(async (req, res) => {
     const record = await checkCourseExist({ id: id });
     if (record) {
         const record = await getSingleCourse({ id: id });
-        res.status(200).json(convertKeysToCamelCase(record[0]));
+        res.status(200).json(record[0]);
     }
     else {
         res.status(404).json({ message: "Record not found!" });
@@ -47,7 +46,7 @@ const registerCourse = asyncHandler(async (req, res) => {
     };
     // Create course with data
     const newCourse = await createCourse(data);
-    res.status(201).json(convertKeysToCamelCase(newCourse));
+    res.status(201).json(newCourse);
 });
 // @desc        UPDATE courses profile
 // route        PATCH api/courses/course
@@ -63,7 +62,7 @@ const updateCourse = asyncHandler(async (req, res) => {
     const data = { ...req.body };
     // Patch course with new data
     const updatedRecord = await patchCourse({ data: data, id: id });
-    res.status(200).json(convertKeysToCamelCase(updatedRecord));
+    res.status(200).json(updatedRecord);
 });
 // @desc        Delete courses/destroy token. Course/s id must be sent in array
 // route        DELETE api/courses/course

@@ -9,7 +9,6 @@ import {
   checkCourseExist,
 } from "../../services/db/fahrschule/courses.js";
 import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
-import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
 
 // Types
 import { TrainingCourse } from "@prisma/client";
@@ -20,7 +19,7 @@ import { TrainingCourse } from "@prisma/client";
 // @ts-ignore
 const getCourses: RequestHandler = asyncHandler(async (req, res) => {
   const record = await getAllCourses();
-  res.status(200).json(convertKeysToCamelCase(record));
+  res.status(200).json(record);
 });
 
 // @desc        Get course
@@ -38,7 +37,7 @@ const getCourse: RequestHandler = asyncHandler(async (req, res) => {
 
   if (record) {
     const record = await getSingleCourse({ id: id });
-    res.status(200).json(convertKeysToCamelCase(record[0]));
+    res.status(200).json(record[0]);
   } else {
     res.status(404).json({ message: "Record not found!" });
   }
@@ -67,7 +66,7 @@ const registerCourse: RequestHandler = asyncHandler(async (req, res) => {
   // Create course with data
   const newCourse = await createCourse(data);
 
-  res.status(201).json(convertKeysToCamelCase(newCourse));
+  res.status(201).json(newCourse);
 });
 
 // @desc        UPDATE courses profile
@@ -88,7 +87,7 @@ const updateCourse: RequestHandler = asyncHandler(async (req, res) => {
   // Patch course with new data
   const updatedRecord = await patchCourse({ data: data, id: id });
 
-  res.status(200).json(convertKeysToCamelCase(updatedRecord));
+  res.status(200).json(updatedRecord);
 });
 
 // @desc        Delete courses/destroy token. Course/s id must be sent in array
