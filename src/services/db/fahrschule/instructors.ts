@@ -11,6 +11,7 @@ async function getAllInstructors() {
       include: {
         classes: true,
         vehicles: true,
+        image: true,
       },
     });
     return record;
@@ -31,6 +32,7 @@ async function getInstructor({ id, email }: { id?: string; email?: string }) {
       include: {
         classes: true,
         vehicles: true,
+        image: true,
       },
     });
     return record;
@@ -66,6 +68,7 @@ async function updateInstructor(
       include: {
         classes: true,
         vehicles: true,
+        image: true,
       },
     });
 
@@ -102,6 +105,7 @@ async function createInstructor(
       include: {
         classes: true,
         vehicles: true,
+        image: true,
       },
     });
 

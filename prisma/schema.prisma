@@ -93,7 +93,8 @@ model DrivingInstructor {
   archived_at           DateTime?             @db.Timestamp(6)
   status                String?               @db.VarChar(10)
   country               String?               @db.VarChar(50)
-  image_id              String?
+  image                 Image?                 @relation(fields: [image_id], references: [id])
+  image_id              Int?
   salutation            String?               @db.VarChar(10)
   additional_info       String?               @db.VarChar(500)
   training_appointments TrainingAppointment[]
@@ -136,7 +137,7 @@ model Student {
   country             String?                @db.VarChar(50)
   expiration_date     DateTime?              @db.Timestamp(6)
   total               Decimal?               @default(0.00) @db.Decimal(65, 2)
-  image_id            String?
+  image_id            Int?
   branch_id           String?
   registration_date   DateTime?              @db.Timestamp(6)
   status              String?                @default("Aktiv") @db.VarChar(20)
@@ -264,16 +265,19 @@ model Branch {
 }
 
 model Image {
-  id          String    @id @db.VarChar(50)
-  file_name   String    @db.VarChar(25)
-  file_type   String    @db.VarChar(25)
+  id          Int      @id @default(autoincrement())
+  file_name   String    @db.VarChar(255)
+  file_type   String    @db.VarChar(55)
   file_size   Int
-  file_path   String    @db.VarChar(100)
+  app_url    String?   @db.VarChar(255)   @unique
+  file_hash    String?   @db.VarChar(255)   @unique
+  url        String    @db.VarChar(255)   @unique
   created_at  DateTime  @default(now()) @db.Timestamp(6)
   deleted_at  DateTime? @db.Timestamp(6)
   archived_at DateTime? @db.Timestamp(6)
-  student     Student[]
-  user        User[]    @relation("ImageToUser")
+  students     Student[]
+  instructors    DrivingInstructor[]
+  users        User[]    @relation("ImageToUser")
 }
 
 model TrainingPayment {

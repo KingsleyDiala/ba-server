@@ -27,6 +27,7 @@ import priceListRoutes, {
 } from "./routes/fahrschule/priceListRoutes.js";
 import taxRateRoutes from "./routes/fahrschule/static-data/taxRateRoutes.js";
 import priceListEntryTypeRoutes from "./routes/fahrschule/static-data/priceListEntryTypesRoutes.js";
+import uploadRoutes from "./routes/fahrschule/UploadRoutes.js";
 
 // Initialize module
 
@@ -84,9 +85,9 @@ app.use("/api/v1/fahrschule/price-lists", priceListRoutes);
 app.use("/api/v1/fahrschule/price-list-items", priceListItemsRoutes);
 app.use("/api/v1/fahrschule/tax-rates", taxRateRoutes);
 app.use("/api/v1/fahrschule/price-list-entry-types", priceListEntryTypeRoutes);
+app.use("/api/v1/fahrschule/upload/", uploadRoutes);
 
-// @ts-ignore
-app.get("/", protect, (req, res) => {
+app.get("/", protect, (_, res) => {
   res.status(200).json({ message: "BA Business Manger API" });
 });
 
