@@ -49,7 +49,7 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(
     await check("payments", "payments must be an array of strings")
       .optional()
       .isArray()
-      .custom((arr) => arr.every((item) => typeof item === "string"))
+      .custom((arr) => arr.every((item: any) => typeof item === "string"))
       .run(req);
 
     // Return validation errors

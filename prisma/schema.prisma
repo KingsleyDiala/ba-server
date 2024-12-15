@@ -127,7 +127,6 @@ model Student {
   archived_at         DateTime?              @db.Timestamp(6)
   extra_personal_info String?                @db.VarChar(500)
   extra_training_info String?                @db.VarChar(500)
-  eye_aid             Boolean?               @default(false)
   place_of_birth      String?                @db.VarChar(50)
   return_number       String?                @db.VarChar(20)
   test_center         String?                @db.VarChar(50)
@@ -145,7 +144,7 @@ model Student {
   invoices            Invoice[]
   orders              Order[]
   branch              Branch?                @relation(fields: [branch_id], references: [id])
-  images              Image?                 @relation(fields: [image_id], references: [id])
+  image               Image?                 @relation(fields: [image_id], references: [id])
   price_list          PriceList?             @relation(fields: [price_list_id], references: [id])
   tickets             Ticket[]
   appointments        TrainingAppointment[]

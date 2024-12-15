@@ -22,6 +22,7 @@ async function getAllStudents() {
         appointments: true,
         payments: true,
         branch: true,
+        image: true,
       },
       orderBy: { first_name: "asc" },
     });
@@ -55,6 +56,7 @@ async function getStudent({ id, email }: { id?: string; email?: string }) {
         appointments: true,
         payments: true,
         branch: true,
+        image: true,
       },
     });
     return record;
@@ -241,6 +243,7 @@ async function updateStudent({
         trainings: true,
         appointments: true,
         payments: true,
+        image: true,
       },
     });
 
@@ -316,6 +319,7 @@ async function createStudent(
         appointments: true,
         payments: true,
         branch: true,
+        image: true,
       },
     });
 
