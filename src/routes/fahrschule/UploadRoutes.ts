@@ -4,24 +4,58 @@ import {
   getImages,
   registerImage,
   updateImage,
+  deleteImages,
 } from "../../controllers/fahrschule/uploadController.js";
 import {
   createImageValidatorMiddleware,
   updateImageValidatorMiddleware,
+  deleteImageValidatorMiddleware,
 } from "../../middleware/validators/fahrschule/uploadMiddleware.js";
+import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 
 const uploadRoutes = express.Router();
+
+const allowedFields = [
+  "file_name",
+  "file_type",
+  "file_size",
+  "url",
+  "app_url",
+  "file_hash",
+];
+
+const allowedEditFields = [...allowedFields, "archived_at", "deleted_at"];
 
 // Route to retrieve and create images
 uploadRoutes
   .route("/images")
   .get(protect, getImages)
-  .post(protect, createImageValidatorMiddleware, registerImage);
+  .post(
+    protect,
+    validateExactFields(allowedFields),
+    createImageValidatorMiddleware,
+    registerImage
+  );
 
 // Route for getting an Image by ID
 uploadRoutes
   .route("/images/:id")
   .get(protect, getImages)
-  .patch(protect, updateImageValidatorMiddleware, updateImage);
+  .patch(
+    protect,
+    validateExactFields(allowedEditFields),
+    updateImageValidatorMiddleware,
+    updateImage
+  );
+
+// Delete image data
+uploadRoutes
+  .route("/images/delete")
+  .post(
+    protect,
+    validateExactFields(["ids", "urls"]),
+    deleteImageValidatorMiddleware,
+    deleteImages
+  );
 
 export default uploadRoutes;

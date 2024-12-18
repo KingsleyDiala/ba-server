@@ -45,5 +45,49 @@ const updateImage = asyncHandler(async (req, res) => {
     });
     res.status(201).json(Image);
 });
-export { getImages, registerImage, updateImage };
+// @desc Delete multiple images
+// @route DELETE api/v1/fahrschule/upload/images/delete
+// @access Public
+const deleteImages = asyncHandler(async (req, res) => {
+    const { ids, urls } = req.body;
+    if ((!ids || ids.length === 0) && (!urls || urls.length === 0)) {
+        res.status(400).json({
+            message: "You must provide either an array of IDs or an array of URLs.",
+        });
+    }
+    let column;
+    let values;
+    if (ids && ids.length > 0) {
+        column = "id";
+        values = ids;
+    }
+    else {
+        column = "url";
+        values = urls;
+    }
+    const existingImages = await prisma.image.findMany({
+        where: {
+            [column]: { in: values },
+        },
+    });
+    if (existingImages.length !== values.length) {
+        const missingItems = column === "id"
+            ? values.filter((value) => !existingImages.some((image) => image.id === value))
+            : values.filter((value) => !existingImages.some((image) => image.url === value));
+        res.status(404).json({
+            message: `Some ${column === "id" ? "IDs" : "URLs"} were not found.`,
+            missingItems,
+        });
+    }
+    await prisma.image.deleteMany({
+        where: {
+            [column]: { in: values },
+        },
+    });
+    res.status(200).json({
+        message: "Images deleted successfully.",
+        deleted: values,
+    });
+});
+export { getImages, registerImage, updateImage, deleteImages };
 //# sourceMappingURL=uploadController.js.map
