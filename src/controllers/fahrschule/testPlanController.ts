@@ -108,7 +108,7 @@ const updateTestPlan: RequestHandler<{}, {}, UpdateTestPlanBody> = asyncHandler(
 
       const data: Partial<
         Omit<TestPlanner, "test_center_id"> & {
-          appointment_info?: string[];
+          appointment_info?: number[];
           test_center: string;
         }
       > = {

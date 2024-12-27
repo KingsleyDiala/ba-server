@@ -15,9 +15,9 @@ instructorRoutes
   .delete(protect, deleteInstructor)
   .get(protect, getInstructors)
   .post(protect, registerInstructor);
-  
+
 instructorRoutes
-  .route("/instructor")
+  .route("/:id")
   .get(protect, getInstructor)
   .patch(protect, updateInstructor);
 

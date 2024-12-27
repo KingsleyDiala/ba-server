@@ -57,7 +57,7 @@ async function updateTestPlan(
   data: Partial<
     Omit<TestPlanner, "test_center_id"> & {
       students?: string[];
-      appointment_info?: string[];
+      appointment_info?: number[];
       test_center: string;
     }
   >

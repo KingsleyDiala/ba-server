@@ -7,13 +7,14 @@
     "sourceMap": true,
     "outDir": "dist",
     "noUnusedLocals": true,
-    "noUnusedParameters": true,
+    "noUnusedParameters": true
   },
   "include": [
     "src/**/*",
     "dist/server.js",
     "src/**/*.ts",
+    "config/**/*.ts",
     "src/**/*.tsx",
     "src/**/*.jsx"
-  ],
+  ]
 }

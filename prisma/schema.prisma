@@ -169,7 +169,7 @@ model TestPlanner {
   notes            String?               @db.VarChar(500)
   date             String                @db.VarChar(40)
   seats_available  Int
-  seats_booked     Int?
+  seats_booked     Int                   @default(0)
   status           String                @default("Geplant") @db.VarChar(15)
   test_center      Tuv                   @relation(fields: [test_center_id], references: [id])
   appointment_info TrainingAppointment[]
@@ -288,7 +288,7 @@ model TrainingPayment {
   created_at              DateTime               @default(now()) @db.Timestamp(6)
   deleted_at              DateTime?              @db.Timestamp(6)
   archived_at             DateTime?              @db.Timestamp(6)
-  training_appointment_id String?
+  training_appointment_id Int?
   class                   Class?                 @relation(fields: [class_id], references: [id])
   student                 Student                @relation(fields: [student_id], references: [id])
   training_appointment    TrainingAppointment?   @relation(fields: [training_appointment_id], references: [id])
@@ -296,10 +296,12 @@ model TrainingPayment {
 }
 
 model TrainingAppointment {
-  id            String             @id @db.VarChar(50)
+  id            Int             @id @default(autoincrement())
   type          String             @db.VarChar(25)
-  date          String             @db.VarChar(40)
+  date          DateTime           @db.Timestamp(6)
   minutes       String?            @db.VarChar(10)
+  start         DateTime           @db.Timestamp(6)
+  end           DateTime           @db.Timestamp(6)
   status        String             @default("ausstehend") @db.VarChar(10)
   price         Decimal?           @db.Decimal(65, 2)
   instructor_id String?
@@ -310,7 +312,9 @@ model TrainingAppointment {
   vehicle_id    String?
   notes         String?            @db.VarChar(500)
   test_info_id  String?
+  class_id      String?
   instructor    DrivingInstructor? @relation(fields: [instructor_id], references: [id])
+  class         Class?             @relation(fields: [class_id], references: [id])
   student       Student            @relation(fields: [student_id], references: [id])
   test_info     TestPlanner?       @relation(fields: [test_info_id], references: [id])
   vehicle       Vehicle?           @relation(fields: [vehicle_id], references: [id])
@@ -359,6 +363,7 @@ model Class {
   price_list_item   PriceListItem[]
   training_payments TrainingPayment[]
   trainings         TrainingProgress[]
+  appointments      TrainingAppointment[]
   instructors       DrivingInstructor[] @relation("ClassToDrivingInstructor")
   students          Student[]           @relation("ClassToStudent")
   courses           TrainingCourse[]    @relation("ClassToTrainingCourse")
