@@ -18,7 +18,8 @@ import { checkTestPlanExist } from "../../services/db/fahrschule/testPlanner.js"
 import { checkInstructorExist } from "../../services/db/fahrschule/instructors.js";
 import { checkVehicleExist } from "../../services/db/fahrschule/vehicles.js";
 import { checkStudentExist } from "../../services/db/fahrschule/students.js";
-import { messages } from "../../../config/messages.js";
+import { messages } from "../../config/messages.js";
+import addMinutesToTime from "../../utils/addMinutesToTime.js";
 
 const prisma = new PrismaClient();
 
@@ -52,7 +53,7 @@ const getAppointment: RequestHandler = asyncHandler(async (req, res) => {
 // @access      Public
 export interface ITrainingAppointment {
   type: DrivingAppointmentTypes; // Appointment type (e.g., DrivingAppointmentType enum)
-  date: Date; // Date in string format (e.g., "yyyy-mm-dd" or other string formats)
+  date: string; // Date in date format
   minutes?: string; // Optional: Duration in minutes as a string
   status?: TrainingTestAppointmentStatus; // Status of the appointment, defaulting to "ausstehend" ("pending")
   price?: number; // Optional: Price in decimal format
@@ -61,14 +62,14 @@ export interface ITrainingAppointment {
   vehicle?: string; // Optional: Vehicle ID
   student: string; // Required: Student ID
   notes?: string; // Optional: Notes about the appointment
-  start: Date;
-  end: Date;
+  start_time: string;
+  end_time: string;
   payments?: string[];
 }
 
 const registerAppointment: RequestHandler<{}, {}, ITrainingAppointment> =
   asyncHandler(async (req, res) => {
-    const result = prisma.$transaction(async (prisma) => {
+    const result = await prisma.$transaction(async (prisma) => {
       const payload = req.body;
 
       // Check if test plan has valid id
@@ -95,7 +96,12 @@ const registerAppointment: RequestHandler<{}, {}, ITrainingAppointment> =
         );
       }
       // Check that appointment has not been booked and that there is open seat.
-      if (payload.type === DrivingAppointmentTypes.exam) {
+      if (
+        payload.type.toLocaleLowerCase() ===
+          DrivingAppointmentTypes.practical.toLocaleLowerCase() ||
+        payload.type.toLocaleLowerCase() ===
+          DrivingAppointmentTypes.theory.toLocaleLowerCase()
+      ) {
         const testPlan = await prisma.testPlanner.findUnique({
           where: { id: payload.test_info },
           select: {
@@ -110,16 +116,27 @@ const registerAppointment: RequestHandler<{}, {}, ITrainingAppointment> =
           testPlan.students.length >= testPlan.seats_available
         ) {
           res.status(409).json({ msg: messages.fullyBooked });
+          throw new Error(messages.alreadyBooked);
         }
-        const studentExists = await prisma.testPlanner.findUnique({
-          where: { id: payload.student },
-        });
-        if (studentExists)
-          res.status(200).json({ msg: messages.alreadyBooked });
-      }
+        const studentExists = testPlan.students.some(
+          (s) => s.id === payload.student
+        );
 
-      const data = {
+        if (studentExists) {
+          res.status(409).json({ msg: messages.alreadyBooked });
+          throw new Error(messages.alreadyBooked);
+        }
+      }
+      // Set default end time if end time not provided. 45 mins
+      const additionalData =
+        payload.type === DrivingAppointmentTypes.practical ||
+        (payload.type === DrivingAppointmentTypes.theory && !payload.end_time)
+          ? { end_time: addMinutesToTime(payload.start_time, 45) }
+          : {};
+
+      const data: ITrainingAppointment = {
         ...payload,
+        ...additionalData,
         status: payload.status ?? TrainingTestAppointmentStatus.Pending,
       };
 

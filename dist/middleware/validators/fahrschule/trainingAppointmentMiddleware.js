@@ -6,7 +6,10 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
     await check("type", "Appointment type is required")
         .isIn(Object.values(DrivingAppointmentTypes))
         .run(req);
-    await check("date", "date is required").notEmpty().isString().run(req);
+    await check("date", "date is required and must be a valid ISO8601 type")
+        .notEmpty()
+        .isISO8601()
+        .run(req);
     await check("student", "student ID is required")
         .notEmpty()
         .isString()
@@ -23,6 +26,11 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
     await check("price", "price must be a valid number")
         .optional()
         .isDecimal()
+        .run(req);
+    await check("start_time", "start must be a string").isString().run(req);
+    await check("end_time", "end must be a string")
+        .isString()
+        .optional()
         .run(req);
     await check("test_info", "test_info must be a string")
         .optional()
@@ -56,7 +64,6 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
     }
 });
 const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
-    await check("id", "id is required").notEmpty().isString().run(req);
     // Validate optional fields (for update)
     await check("type", "Invalid appointment type")
         .optional()
@@ -69,6 +76,11 @@ const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
     await check("student", "student ID must be a string")
         .optional()
         .isString()
+        .run(req);
+    await check("start_time", "start must be a string").isString().run(req);
+    await check("end_time", "end must be a string")
+        .isString()
+        .optional()
         .run(req);
     await check("minutes", "minutes must be a string")
         .optional()

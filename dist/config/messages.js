@@ -1,11 +1,11 @@
 export const messages = {
-    alreadyBooked: "User already booked for this event.",
-    fullyBooked: "Event has been booked out.",
-    notFound: "Record not found!",
-    recordToUpdateNotFound: (id) => `Record not found! Cannot update record with id ${id}.`,
-    invalidId: "Invalid or missing IDs.",
+    alreadyBooked: "Der Termin ist bereits gebucht",
+    fullyBooked: "Der Termin ist bereits ausgebucht.",
+    notFound: "Eintrag nicht gefunden!",
+    recordToUpdateNotFound: (id) => `Eintrag nicht gefunden! Eintrag mit id kann nicht aktualisiert werden: ${id}.`,
+    invalidId: "Ungültige oder fehlende ID's.",
     deleted: (options) => options.isMultiple
-        ? "Records deleted successfully!"
-        : "Record deleted successfully!",
+        ? "Einträge erfolgreich gelöscht!"
+        : "Eintrag erfolgreich gelöscht!",
 };
 //# sourceMappingURL=messages.js.map

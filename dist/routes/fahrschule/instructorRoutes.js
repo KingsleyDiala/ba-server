@@ -8,8 +8,8 @@ instructorRoutes
     .get(protect, getInstructors)
     .post(protect, registerInstructor);
 instructorRoutes
-    .route("/instructor")
-    .get(protect, getInstructor)
+    .route("/:id")
+    .get(getInstructor)
     .patch(protect, updateInstructor);
 export default instructorRoutes;
 //# sourceMappingURL=instructorRoutes.js.map

@@ -11,7 +11,10 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(
     await check("type", "Appointment type is required")
       .isIn(Object.values(DrivingAppointmentTypes))
       .run(req);
-    await check("date", "date is required").notEmpty().isISO8601().run(req);
+    await check("date", "date is required and must be a valid ISO8601 type")
+      .notEmpty()
+      .isISO8601()
+      .run(req);
     await check("student", "student ID is required")
       .notEmpty()
       .isString()
@@ -30,11 +33,9 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(
       .optional()
       .isDecimal()
       .run(req);
-    await check("start", "start must be a valid ISO8601 date")
-      .isISO8601()
-      .run(req);
-    await check("end", "end must be a valid ISO8601 date")
-      .isISO8601()
+    await check("start_time", "start must be a string").isString().run(req);
+    await check("end_time", "end must be a string")
+      .isString()
       .optional()
       .run(req);
     await check("test_info", "test_info must be a string")
@@ -85,13 +86,10 @@ const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(
       .optional()
       .isString()
       .run(req);
-    await check("start", "start must be a valid ISO8601 date")
+    await check("start_time", "start must be a string").isString().run(req);
+    await check("end_time", "end must be a string")
+      .isString()
       .optional()
-      .isISO8601()
-      .run(req);
-    await check("end", "end must be a valid ISO8601 date")
-      .optional()
-      .isISO8601()
       .run(req);
     await check("minutes", "minutes must be a string")
       .optional()

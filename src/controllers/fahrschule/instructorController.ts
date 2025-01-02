@@ -30,7 +30,6 @@ const getInstructors: RequestHandler = asyncHandler(async (req, res) => {
 // @access      Private
 const getInstructor: RequestHandler = asyncHandler(async (req, res) => {
   const { id }: { id?: string } = req.params;
-
   const user = await checkInstructorExist({ email: id, id: id });
 
   if (user) {

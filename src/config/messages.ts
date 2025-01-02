@@ -1,0 +1,12 @@
+export const messages = {
+  alreadyBooked: "Der Termin ist bereits gebucht",
+  fullyBooked: "Der Termin ist bereits ausgebucht.",
+  notFound: "Eintrag nicht gefunden!",
+  recordToUpdateNotFound: (id: any) =>
+    `Eintrag nicht gefunden! Eintrag mit id kann nicht aktualisiert werden: ${id}.`,
+  invalidId: "Ungültige oder fehlende ID's.",
+  deleted: (options?: { isMultiple: boolean }) =>
+    options.isMultiple
+      ? "Einträge erfolgreich gelöscht!"
+      : "Eintrag erfolgreich gelöscht!",
+};

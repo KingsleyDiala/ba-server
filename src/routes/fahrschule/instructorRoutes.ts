@@ -18,7 +18,7 @@ instructorRoutes
 
 instructorRoutes
   .route("/:id")
-  .get(protect, getInstructor)
+  .get(getInstructor)
   .patch(protect, updateInstructor);
 
 export default instructorRoutes;

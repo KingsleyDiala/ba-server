@@ -16,8 +16,8 @@ import validateExactFields from "../../middleware/validators/fahrschule/validate
 const trainingAppointmentsRoutes = express.Router();
 
 const allowedFields = [
-  "start",
-  "end",
+  "start_time",
+  "end_time",
   "type",
   "date",
   "minutes",
@@ -38,7 +38,6 @@ trainingAppointmentsRoutes
   .delete(protect, deleteAppointment)
   .get(protect, getAppointments)
   .post(
-    protect,
     validateExactFields(allowedFields),
     validateCreateBody,
     registerAppointment

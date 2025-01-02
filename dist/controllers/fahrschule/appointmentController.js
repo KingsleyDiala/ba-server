@@ -1,12 +1,13 @@
 import asyncHandler from "express-async-handler";
 import { getAllTrainingAppointments, getTrainingAppointment, createTrainingAppointment, updateTrainingAppointment, checkTrainingAppointmentExist, deleteTrainingAppointments, } from "../../services/db/fahrschule/trainingAppointment.js";
-import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 import { PrismaClient } from "@prisma/client";
 import { DrivingAppointmentTypes, DrivingTestPlanStatus, TrainingTestAppointmentStatus, } from "../../services/Types/index.js";
 import { checkTestPlanExist } from "../../services/db/fahrschule/testPlanner.js";
 import { checkInstructorExist } from "../../services/db/fahrschule/instructors.js";
 import { checkVehicleExist } from "../../services/db/fahrschule/vehicles.js";
 import { checkStudentExist } from "../../services/db/fahrschule/students.js";
+import { messages } from "../../config/messages.js";
+import addMinutesToTime from "../../utils/addMinutesToTime.js";
 const prisma = new PrismaClient();
 // @desc        Get appointments
 // route        GET api/v1/test_plans
@@ -19,18 +20,19 @@ const getAppointments = asyncHandler(async (_, res) => {
 // route        GET api/v1/test_plans/test_plan/id
 // @access      Private
 const getAppointment = asyncHandler(async (req, res) => {
-    const { id } = req.query;
-    const plan = await checkTrainingAppointmentExist(id);
+    const { id } = req.params;
+    const appointmentId = Number(id);
+    const plan = await checkTrainingAppointmentExist(appointmentId);
     if (plan) {
-        const record = await getTrainingAppointment(id);
+        const record = await getTrainingAppointment(appointmentId);
         res.status(200).json(record[0]);
     }
     else {
-        res.status(404).json({ message: "Record not found!" });
+        res.status(404).json({ msg: messages.notFound });
     }
 });
 const registerAppointment = asyncHandler(async (req, res) => {
-    const result = prisma.$transaction(async (prisma) => {
+    const result = await prisma.$transaction(async (prisma) => {
         const payload = req.body;
         // Check if test plan has valid id
         if (payload.test_info && !checkTestPlanExist(payload.test_info)) {
@@ -50,33 +52,38 @@ const registerAppointment = asyncHandler(async (req, res) => {
             throw new Error("Invalid instructor ID! No instructor with that ID exists.");
         }
         // Check that appointment has not been booked and that there is open seat.
-        if (payload.type === DrivingAppointmentTypes.exam) {
+        if (payload.type.toLocaleLowerCase() ===
+            DrivingAppointmentTypes.practical.toLocaleLowerCase() ||
+            payload.type.toLocaleLowerCase() ===
+                DrivingAppointmentTypes.theory.toLocaleLowerCase()) {
             const testPlan = await prisma.testPlanner.findUnique({
                 where: { id: payload.test_info },
-                include: { students: true },
+                select: {
+                    students: true,
+                    seats_available: true,
+                    seats_booked: true,
+                },
             });
             // Check for open seat
             if (testPlan.seats_booked >= testPlan.seats_available ||
                 testPlan.students.length >= testPlan.seats_available) {
-                throw new Error("Test has been booked out.");
+                res.status(409).json({ msg: messages.fullyBooked });
+                throw new Error(messages.alreadyBooked);
             }
-            const studentExists = await prisma.testPlanner.findUnique({
-                where: { id: payload.student },
-            });
-            if (studentExists)
-                throw new Error("Student was booked already.");
+            const studentExists = testPlan.students.some((s) => s.id === payload.student);
+            if (studentExists) {
+                res.status(409).json({ msg: messages.alreadyBooked });
+                throw new Error(messages.alreadyBooked);
+            }
         }
-        // generate new id
-        let planId;
-        let planExists = true;
-        // Generate new id.
-        while (planExists) {
-            planId = generateUniqueNumericalID(15);
-            planExists = await checkTrainingAppointmentExist(planId);
-        }
+        // Set default end time if end time not provided. 45 mins
+        const additionalData = payload.type === DrivingAppointmentTypes.practical ||
+            (payload.type === DrivingAppointmentTypes.theory && !payload.end_time)
+            ? { end_time: addMinutesToTime(payload.start_time, 45) }
+            : {};
         const data = {
             ...payload,
-            id: planId,
+            ...additionalData,
             status: payload.status ?? TrainingTestAppointmentStatus.Pending,
         };
         // Create plan with data
@@ -101,18 +108,21 @@ const updateAppointment = asyncHandler(async (req, res) => {
     try {
         const result = await prisma.$transaction(async (prisma) => {
             const payload = req.body;
+            const { id } = req.params;
             // Check if the test plan exists
-            const recordExist = await checkTrainingAppointmentExist(payload.id);
+            const recordExist = await checkTrainingAppointmentExist(Number(id));
             if (!recordExist) {
-                throw new Error(`Record not found! Cannot update record with id ${payload.id}.`);
+                res
+                    .status(404)
+                    .json({ msg: messages.recordToUpdateNotFound(Number(id)) });
             }
             const appointment = await prisma.trainingAppointment.findUnique({
-                where: { id: payload.id },
+                where: { id: Number(id) },
             });
             // Update the plan
             if (!payload.test_info) {
                 const cancelledAppointment = await prisma.trainingAppointment.update({
-                    where: { id: payload.id },
+                    where: { id: Number(id) },
                     data: {
                         test_info: { disconnect: true },
                         status: DrivingTestPlanStatus.Cancelled,
@@ -124,7 +134,7 @@ const updateAppointment = asyncHandler(async (req, res) => {
                 });
             }
             else {
-                await updateTrainingAppointment(payload);
+                await updateTrainingAppointment(Number(id), payload);
             }
             // Return the appointment as the result of the transaction
             return appointment;
@@ -144,15 +154,13 @@ const deleteAppointment = asyncHandler(async (req, res) => {
     const idsArray = JSON.parse(req.body.ids);
     // Check if 'ids' is provided and is an array
     if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
-        res.status(400);
-        throw new Error("Invalid or missing IDs.");
+        res.status(400).json({ msg: messages.invalidId });
     }
     for (const id of idsArray) {
         const recordExist = await checkTrainingAppointmentExist(id);
         // Return error if id doesn't exist
         if (!recordExist) {
-            res.status(404);
-            throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
+            res.status(404).json({ msg: messages.recordToUpdateNotFound(id) });
         }
     }
     // Delete Record
@@ -160,8 +168,8 @@ const deleteAppointment = asyncHandler(async (req, res) => {
     res.status(200).json({
         deleted: deletedRecord,
         message: idsArray.length > 1
-            ? "Records deleted successfully!"
-            : "Record deleted successfully!",
+            ? messages.deleted({ isMultiple: true })
+            : messages.deleted(),
     });
 });
 export { registerAppointment, updateAppointment, deleteAppointment, getAppointments, getAppointment, };

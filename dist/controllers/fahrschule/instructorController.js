@@ -13,10 +13,10 @@ const getInstructors = asyncHandler(async (req, res) => {
 // route        GET api/v1/instructors/instructor/id
 // @access      Private
 const getInstructor = asyncHandler(async (req, res) => {
-    const { id, email } = req.query;
-    const user = await checkInstructorExist({ email: email, id: id });
+    const { id } = req.params;
+    const user = await checkInstructorExist({ email: id, id: id });
     if (user) {
-        const record = await getSingleInstructor({ id: id, email: email });
+        const record = await getSingleInstructor({ id: id, email: id });
         res.status(200).json(record[0]);
     }
     else {

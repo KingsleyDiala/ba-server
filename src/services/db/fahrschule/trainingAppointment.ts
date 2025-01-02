@@ -132,8 +132,12 @@ async function createTrainingAppointment(data: ITrainingAppointment): Promise<
         ...{
           ...(data.student && { student: { connect: { id: data.student } } }),
         },
-        payments: {
-          connect: data.payments.map((x) => ({ id: x })),
+        ...{
+          ...(data.payments && {
+            payments: {
+              connect: data.payments.map((x) => ({ id: x })),
+            },
+          }),
         },
         ...{
           ...(data.instructor && {

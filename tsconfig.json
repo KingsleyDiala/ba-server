@@ -13,7 +13,6 @@
     "src/**/*",
     "dist/server.js",
     "src/**/*.ts",
-    "config/**/*.ts",
     "src/**/*.tsx",
     "src/**/*.jsx"
   ]

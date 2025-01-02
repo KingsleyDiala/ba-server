@@ -45,10 +45,10 @@ async function getTrainingAppointment(id) {
     }
 }
 // Update training appointment
-async function updateTrainingAppointment(data) {
+async function updateTrainingAppointment(id, data) {
     try {
         const record = await prisma.trainingAppointment.update({
-            where: { id: data.id },
+            where: { id: id },
             data: {
                 ...data,
                 ...{
@@ -100,8 +100,12 @@ async function createTrainingAppointment(data) {
                 ...{
                     ...(data.student && { student: { connect: { id: data.student } } }),
                 },
-                payments: {
-                    connect: data.payments.map((x) => ({ id: x })),
+                ...{
+                    ...(data.payments && {
+                        payments: {
+                            connect: data.payments.map((x) => ({ id: x })),
+                        },
+                    }),
                 },
                 ...{
                     ...(data.instructor && {
@@ -160,7 +164,7 @@ async function deleteTrainingAppointments(ids) {
 // Check training appointment exist
 async function checkTrainingAppointmentExist(id) {
     try {
-        const record = await prisma.drivingInstructor.findMany({
+        const record = await prisma.trainingAppointment.findMany({
             where: {
                 OR: [{ id: id }],
             },

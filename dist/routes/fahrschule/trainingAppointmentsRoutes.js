@@ -5,7 +5,8 @@ import { createTrainingAppointmentValidatorMiddleware as validateCreateBody, upd
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 const trainingAppointmentsRoutes = express.Router();
 const allowedFields = [
-    "id",
+    "start_time",
+    "end_time",
     "type",
     "date",
     "minutes",
@@ -24,9 +25,9 @@ trainingAppointmentsRoutes
     .route("/")
     .delete(protect, deleteAppointment)
     .get(protect, getAppointments)
-    .post(protect, validateExactFields(allowedFields), validateCreateBody, registerAppointment);
+    .post(validateExactFields(allowedFields), validateCreateBody, registerAppointment);
 trainingAppointmentsRoutes
-    .route("/training-appointment")
+    .route("/:id")
     .get(protect, getAppointment)
     .patch(protect, validateExactFields(allowedFields), validateUpdateBody, updateAppointment);
 export default trainingAppointmentsRoutes;

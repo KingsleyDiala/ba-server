@@ -300,8 +300,8 @@ model TrainingAppointment {
   type          String             @db.VarChar(25)
   date          DateTime           @db.Timestamp(6)
   minutes       String?            @db.VarChar(10)
-  start         DateTime           @db.Timestamp(6)
-  end           DateTime           @db.Timestamp(6)
+  start_time    String           @db.VarChar(10)
+  end_time      String           @db.VarChar(10)
   status        String             @default("ausstehend") @db.VarChar(10)
   price         Decimal?           @db.Decimal(65, 2)
   instructor_id String?
