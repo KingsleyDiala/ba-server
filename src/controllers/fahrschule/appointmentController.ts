@@ -65,6 +65,7 @@ export interface ITrainingAppointment {
   start_time: string;
   end_time: string;
   payments?: string[];
+  class: string;
 }
 
 const registerAppointment: RequestHandler<{}, {}, ITrainingAppointment> =
@@ -95,6 +96,18 @@ const registerAppointment: RequestHandler<{}, {}, ITrainingAppointment> =
           "Invalid instructor ID! No instructor with that ID exists."
         );
       }
+
+      // Fetch test plan to be booked
+      const testPlan = await prisma.testPlanner.findUnique({
+        where: { id: payload.test_info },
+        select: {
+          students: true,
+          seats_available: true,
+          seats_booked: true,
+          class_id: true,
+        },
+      });
+
       // Check that appointment has not been booked and that there is open seat.
       if (
         payload.type.toLocaleLowerCase() ===
@@ -102,14 +115,6 @@ const registerAppointment: RequestHandler<{}, {}, ITrainingAppointment> =
         payload.type.toLocaleLowerCase() ===
           DrivingAppointmentTypes.theory.toLocaleLowerCase()
       ) {
-        const testPlan = await prisma.testPlanner.findUnique({
-          where: { id: payload.test_info },
-          select: {
-            students: true,
-            seats_available: true,
-            seats_booked: true,
-          },
-        });
         // Check for open seat
         if (
           testPlan.seats_booked >= testPlan.seats_available ||
@@ -138,6 +143,7 @@ const registerAppointment: RequestHandler<{}, {}, ITrainingAppointment> =
         ...payload,
         ...additionalData,
         status: payload.status ?? TrainingTestAppointmentStatus.Pending,
+        class: testPlan.class_id,
       };
 
       // Create plan with data

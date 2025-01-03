@@ -48,28 +48,26 @@ async function updateTestPlan(data) {
             where: { id: data.id },
             data: {
                 ...data,
-                ...{
-                    ...(data.students && {
-                        students: { connect: data.students.map((x) => ({ id: x })) },
-                    }),
-                },
-                ...{
-                    ...(data.appointment_info && {
-                        appointment_info: {
-                            connect: data.appointment_info.map((x) => ({ id: x })),
-                        },
-                    }),
-                },
-                ...{
-                    ...(data.test_center && {
-                        test_center: { connect: { id: data.test_center } },
-                    }),
-                },
+                ...(data.students && {
+                    students: { connect: data.students.map((x) => ({ id: x })) },
+                }),
+                ...(data.appointment_info && {
+                    appointment_info: {
+                        connect: data.appointment_info.map((x) => ({ id: x })),
+                    },
+                }),
+                ...(data.test_center && {
+                    test_center: { connect: { id: data.test_center } },
+                }),
+                ...(data.class && {
+                    class: { connect: { id: data.class } },
+                }),
             },
             include: {
                 students: true,
                 appointment_info: true,
                 test_center: true,
+                class: true,
             },
         });
         return record;
@@ -88,16 +86,18 @@ async function createTestPlan(data) {
         const record = prisma.testPlanner.create({
             data: {
                 ...data,
-                ...{
-                    ...(data.test_center && {
-                        test_center: { connect: { id: data.test_center } },
-                    }),
-                },
+                ...(data.test_center && {
+                    test_center: { connect: { id: data.test_center } },
+                }),
+                ...(data.class && {
+                    class: { connect: { id: data.class } },
+                }),
             },
             include: {
                 students: true,
                 appointment_info: true,
                 test_center: true,
+                class: true,
             },
         });
         return record;

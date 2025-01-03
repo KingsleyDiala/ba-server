@@ -55,10 +55,11 @@ async function getTestPlan({ id }: { id?: string }) {
 // Update test plan
 async function updateTestPlan(
   data: Partial<
-    Omit<TestPlanner, "test_center_id"> & {
+    Omit<TestPlanner, "class_id" | "test_center_id"> & {
       students?: string[];
       appointment_info?: number[];
       test_center: string;
+      class?: string;
     }
   >
 ): Promise<
@@ -73,28 +74,26 @@ async function updateTestPlan(
       where: { id: data.id },
       data: {
         ...data,
-        ...{
-          ...(data.students && {
-            students: { connect: data.students.map((x) => ({ id: x })) },
-          }),
-        },
-        ...{
-          ...(data.appointment_info && {
-            appointment_info: {
-              connect: data.appointment_info.map((x) => ({ id: x })),
-            },
-          }),
-        },
-        ...{
-          ...(data.test_center && {
-            test_center: { connect: { id: data.test_center } },
-          }),
-        },
+        ...(data.students && {
+          students: { connect: data.students.map((x) => ({ id: x })) },
+        }),
+        ...(data.appointment_info && {
+          appointment_info: {
+            connect: data.appointment_info.map((x) => ({ id: x })),
+          },
+        }),
+        ...(data.test_center && {
+          test_center: { connect: { id: data.test_center } },
+        }),
+        ...(data.class && {
+          class: { connect: { id: data.class } },
+        }),
       },
       include: {
         students: true,
         appointment_info: true,
         test_center: true,
+        class: true,
       },
     });
 
@@ -116,6 +115,7 @@ interface ICreateTestPlan {
   seats_available: number;
   id: string;
   notes?: string;
+  class?: string;
 }
 
 // Create new test plan
@@ -130,16 +130,18 @@ async function createTestPlan(data: ICreateTestPlan): Promise<
     const record = prisma.testPlanner.create({
       data: {
         ...data,
-        ...{
-          ...(data.test_center && {
-            test_center: { connect: { id: data.test_center } },
-          }),
-        },
+        ...(data.test_center && {
+          test_center: { connect: { id: data.test_center } },
+        }),
+        ...(data.class && {
+          class: { connect: { id: data.class } },
+        }),
       },
       include: {
         students: true,
         appointment_info: true,
         test_center: true,
+        class: true,
       },
     });
 

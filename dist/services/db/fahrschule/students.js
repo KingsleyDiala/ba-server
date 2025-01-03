@@ -16,7 +16,9 @@ async function getAllStudents() {
                 orders: true,
                 invoices: true,
                 trainings: true,
-                appointments: true,
+                appointments: {
+                    include: { instructor: true, class: true, test_info: true },
+                },
                 payments: true,
                 branch: true,
                 image: true,

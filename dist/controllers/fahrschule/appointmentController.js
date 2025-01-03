@@ -51,19 +51,21 @@ const registerAppointment = asyncHandler(async (req, res) => {
         if (!checkStudentExist({ id: payload.student })) {
             throw new Error("Invalid instructor ID! No instructor with that ID exists.");
         }
+        // Fetch test plan to be booked
+        const testPlan = await prisma.testPlanner.findUnique({
+            where: { id: payload.test_info },
+            select: {
+                students: true,
+                seats_available: true,
+                seats_booked: true,
+                class_id: true,
+            },
+        });
         // Check that appointment has not been booked and that there is open seat.
         if (payload.type.toLocaleLowerCase() ===
             DrivingAppointmentTypes.practical.toLocaleLowerCase() ||
             payload.type.toLocaleLowerCase() ===
                 DrivingAppointmentTypes.theory.toLocaleLowerCase()) {
-            const testPlan = await prisma.testPlanner.findUnique({
-                where: { id: payload.test_info },
-                select: {
-                    students: true,
-                    seats_available: true,
-                    seats_booked: true,
-                },
-            });
             // Check for open seat
             if (testPlan.seats_booked >= testPlan.seats_available ||
                 testPlan.students.length >= testPlan.seats_available) {
@@ -85,6 +87,7 @@ const registerAppointment = asyncHandler(async (req, res) => {
             ...payload,
             ...additionalData,
             status: payload.status ?? TrainingTestAppointmentStatus.Pending,
+            class: testPlan.class_id,
         };
         // Create plan with data
         const appointment = await createTrainingAppointment(data);

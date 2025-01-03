@@ -74,11 +74,12 @@ async function updateTrainingAppointment(
       where: { id: id },
       data: {
         ...data,
-        ...{
-          ...(data.student && {
-            student: { connect: { id: data.student } },
-          }),
-        },
+        ...(data.student && {
+          student: { connect: { id: data.student } },
+        }),
+        ...(data.class && {
+          class: { connect: { id: data.class } },
+        }),
         payments: { set: data?.payments.map((x) => ({ id: x })) },
         ...{
           ...(data.instructor && {
@@ -102,6 +103,7 @@ async function updateTrainingAppointment(
         instructor: true,
         student: true,
         vehicle: true,
+        class: true,
       },
     });
 
@@ -129,9 +131,8 @@ async function createTrainingAppointment(data: ITrainingAppointment): Promise<
     const record = prisma.trainingAppointment.create({
       data: {
         ...data,
-        ...{
-          ...(data.student && { student: { connect: { id: data.student } } }),
-        },
+        ...(data.student && { student: { connect: { id: data.student } } }),
+        ...(data.class && { class: { connect: { id: data.class } } }),
         ...{
           ...(data.payments && {
             payments: {
@@ -166,6 +167,7 @@ async function createTrainingAppointment(data: ITrainingAppointment): Promise<
         instructor: true,
         student: true,
         vehicle: true,
+        class: true,
       },
     });
 
