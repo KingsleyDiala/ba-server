@@ -30,6 +30,8 @@ const createTestPlannerValidatorMiddleware = expressAsyncHandler(async (req, res
         .isInt({ min: 0 })
         .toInt() // Converts value to integer
         .run(req);
+    // Validate 'class'
+    await check("class", "Class must be of type string").isString().run(req);
     // Validate 'notes' (optional)
     await check("notes", "Notes must be at most 500 characters")
         .optional()
@@ -79,6 +81,11 @@ const updateTestPlannerValidatorMiddleware = expressAsyncHandler(async (req, res
     await check("seats_booked", "seats_booked must be an integer")
         .optional()
         .isInt()
+        .run(req);
+    // Validate 'class'
+    await check("class", "Class must be of type string")
+        .isString()
+        .optional()
         .run(req);
     await check("notes", "notes must be a string of maximum 500 characters")
         .optional()

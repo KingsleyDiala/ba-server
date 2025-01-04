@@ -38,6 +38,7 @@ trainingAppointmentsRoutes
   .delete(protect, deleteAppointment)
   .get(protect, getAppointments)
   .post(
+    protect,
     validateExactFields(allowedFields),
     validateCreateBody,
     registerAppointment

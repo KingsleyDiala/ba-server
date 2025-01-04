@@ -20,7 +20,9 @@ import { protect } from "./middleware/authMiddleware.js";
 import helmet from "helmet";
 import cors from "cors";
 import "./services/updateCourseStatus.js";
-import testPlannerRoutes from "./routes/fahrschule/testPlannerRoutes.js";
+import testPlannerRoutes, {
+  availableTestPlansRoutes,
+} from "./routes/fahrschule/testPlannerRoutes.js";
 import trainingAppointmentsRoutes from "./routes/fahrschule/trainingAppointmentsRoutes.js";
 import priceListRoutes, {
   priceListItemsRoutes,
@@ -80,6 +82,7 @@ app.use("/api/v1/fahrschule/courses", courseRoutes);
 app.use("/api/v1/fahrschule/benefactors", benefactorRoutes);
 app.use("/api/v1/fahrschule/vehicles", vehicleRoutes);
 app.use("/api/v1/fahrschule/test-plans", testPlannerRoutes);
+app.use("/api/v1/fahrschule/available-test-plans", availableTestPlansRoutes);
 app.use("/api/v1/fahrschule/training-appointments", trainingAppointmentsRoutes);
 app.use("/api/v1/fahrschule/price-lists", priceListRoutes);
 app.use("/api/v1/fahrschule/price-list-items", priceListItemsRoutes);

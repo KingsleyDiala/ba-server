@@ -25,7 +25,7 @@ trainingAppointmentsRoutes
     .route("/")
     .delete(protect, deleteAppointment)
     .get(protect, getAppointments)
-    .post(validateExactFields(allowedFields), validateCreateBody, registerAppointment);
+    .post(protect, validateExactFields(allowedFields), validateCreateBody, registerAppointment);
 trainingAppointmentsRoutes
     .route("/:id")
     .get(protect, getAppointment)

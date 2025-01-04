@@ -1,6 +1,11 @@
 import asyncHandler from "express-async-handler";
 import { getAllTestPlans, getTestPlan as getSingleTestPlan, createTestPlan, updateTestPlan as patchTestPlan, deleteTestPlans, checkTestPlanExist, } from "../../services/db/fahrschule/testPlanner.js";
 import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
+import { PrismaClient } from "@prisma/client";
+import { ExamStatus, } from "../../services/Types/index.js";
+import { capitalize } from "../../utils/capitalize.js";
+import { checkStudentExist } from "../../services/db/fahrschule/students.js";
+const prisma = new PrismaClient();
 // @desc        Get test plans
 // route        GET api/v1/test_plans
 // @access      Private
@@ -22,6 +27,39 @@ const getTestPlan = asyncHandler(async (req, res) => {
         res.status(404).json({ message: "Record not found!" });
     }
 });
+// @desc        Get available test that can be booked.
+// route        GET api/v1/test-plans/available-plans
+// @access      Private
+const getAvailableTestPlans = asyncHandler(async (req, res) => {
+    const queries = req.query;
+    // const today = new Date().toISOString().split("T")[0]; // Get today's date in ISO format (YYYY-MM-DD)
+    const studentExists = await checkStudentExist({ id: queries.student_id });
+    const student = studentExists &&
+        (await prisma.student.findUnique({
+            where: { id: queries.student_id },
+            select: { classes: true, tuvs: true },
+        }));
+    const availableTests = await prisma.testPlanner.findMany({
+        where: {
+            deleted_at: null,
+            archived_at: null,
+            // date: { gte: today }, // Ensures data falls in the present or future
+            status: { in: [ExamStatus.SCHEDULED, ExamStatus.POSTPONED] },
+            seats_booked: {
+                lt: prisma.testPlanner.fields.seats_available, // Ensures only tests with available seats are retrieved.
+            },
+            ...(studentExists && {
+                class_id: { in: student.classes.map((x) => x.id) }, // Ensures only test with class_id values are retrieved
+            }),
+            ...(studentExists && {
+                test_center_id: { in: student.tuvs.map((x) => x.id) }, // Ensures only test with test_center_id values are retrieved
+            }),
+            ...(queries.type && { type: capitalize(queries.type) }),
+            ...(queries.id && { id: queries.id }),
+        },
+    });
+    res.status(200).json(availableTests);
+});
 const registerTestPlan = asyncHandler(async (req, res) => {
     const payload = req.body;
     // generate new id
@@ -39,10 +77,11 @@ const registerTestPlan = asyncHandler(async (req, res) => {
 });
 const updateTestPlan = asyncHandler(async (req, res) => {
     try {
+        const id = req.params.id;
         // Check if the test plan exists
-        const recordExist = await checkTestPlanExist(req.body.id);
+        const recordExist = await checkTestPlanExist(id);
         if (!recordExist) {
-            throw new Error(`Record not found! Cannot update record with id ${req.body.id}.`);
+            throw new Error(`Record not found! Cannot update record with id ${id}.`);
         }
         const deleted_at = req.body.deleted_at && new Date(req.body.deleted_at);
         const archived_at = req.body.archived_at && new Date(req.body.archived_at);
@@ -50,6 +89,7 @@ const updateTestPlan = asyncHandler(async (req, res) => {
             ...req.body,
             ...(deleted_at && { deleted_at }),
             ...(archived_at && { archived_at }),
+            id: id,
         };
         const plan = await patchTestPlan(data);
         // Send a success response with the transaction result
@@ -87,5 +127,5 @@ const deleteTestPlan = asyncHandler(async (req, res) => {
             : "Record deleted successfully!",
     });
 });
-export { registerTestPlan, updateTestPlan, deleteTestPlan, getTestPlans, getTestPlan, };
+export { registerTestPlan, updateTestPlan, deleteTestPlan, getTestPlans, getTestPlan, getAvailableTestPlans, };
 //# sourceMappingURL=testPlanController.js.map

@@ -18,6 +18,7 @@ async function getAllTestPlans() {
         test_center: true,
         students: true,
         appointment_info: true,
+        class: true,
       },
       orderBy: { date: "asc" },
     });
@@ -40,6 +41,7 @@ async function getTestPlan({ id }: { id?: string }) {
         test_center: true,
         students: true,
         appointment_info: true,
+        class: true,
       },
     });
     return record;

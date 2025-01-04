@@ -5,15 +5,19 @@ import {
   deleteTestPlan,
   getTestPlan,
   getTestPlans,
+  getAvailableTestPlans,
 } from "../../controllers/fahrschule/testPlanController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import {
   createTestPlannerValidatorMiddleware as validateCreateBody,
   updateTestPlannerValidatorMiddleware as validateUpdateBody,
 } from "../../middleware/validators/fahrschule/testPlannerMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+import validateExactFields, {
+  validateExactQueryFields,
+} from "../../middleware/validators/fahrschule/validateExactFields.js";
 
 const testPlannerRoutes = express.Router();
+const availableTestPlansRoutes = express.Router();
 
 const allowedFields = [
   "id",
@@ -26,6 +30,7 @@ const allowedFields = [
   "deleted_at",
   "archived_at",
   "status",
+  "class",
 ];
 
 testPlannerRoutes
@@ -40,7 +45,7 @@ testPlannerRoutes
   );
 
 testPlannerRoutes
-  .route("/test-plan")
+  .route("/:id")
   .get(protect, getTestPlan)
   .patch(
     protect,
@@ -49,4 +54,10 @@ testPlannerRoutes
     updateTestPlan
   );
 
+const allowed = ["student_id", "type", "id"];
+availableTestPlansRoutes
+  .route("/")
+  .get(protect, validateExactQueryFields(allowed), getAvailableTestPlans);
+
 export default testPlannerRoutes;
+export { availableTestPlansRoutes };

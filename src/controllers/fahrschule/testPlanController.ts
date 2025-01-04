@@ -9,11 +9,16 @@ import {
   checkTestPlanExist,
 } from "../../services/db/fahrschule/testPlanner.js";
 import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
-import { TestPlanner } from "@prisma/client";
+import { PrismaClient, TestPlanner } from "@prisma/client";
 import {
   DrivingTestPlanStatus,
+  ExamStatus,
   TrainingTestType,
 } from "../../services/Types/index.js";
+import { capitalize } from "../../utils/capitalize.js";
+import { checkStudentExist } from "../../services/db/fahrschule/students.js";
+
+const prisma = new PrismaClient();
 
 // @desc        Get test plans
 // route        GET api/v1/test_plans
@@ -38,6 +43,49 @@ const getTestPlan: RequestHandler = asyncHandler(async (req, res) => {
     res.status(404).json({ message: "Record not found!" });
   }
 });
+
+interface IQuery {
+  type?: string;
+  id?: string;
+  student_id?: string;
+}
+// @desc        Get available test that can be booked.
+// route        GET api/v1/test-plans/available-plans
+// @access      Private
+const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> =
+  asyncHandler(async (req, res) => {
+    const queries = req.query;
+    // const today = new Date().toISOString().split("T")[0]; // Get today's date in ISO format (YYYY-MM-DD)
+
+    const studentExists = await checkStudentExist({ id: queries.student_id });
+    const student =
+      studentExists &&
+      (await prisma.student.findUnique({
+        where: { id: queries.student_id },
+        select: { classes: true, tuvs: true },
+      }));
+
+    const availableTests = await prisma.testPlanner.findMany({
+      where: {
+        deleted_at: null,
+        archived_at: null,
+        // date: { gte: today }, // Ensures data falls in the present or future
+        status: { in: [ExamStatus.SCHEDULED, ExamStatus.POSTPONED] }, // Ensures status matches either value
+        seats_booked: {
+          lt: prisma.testPlanner.fields.seats_available, // Ensures only tests with available seats are retrieved.
+        },
+        ...(studentExists && {
+          class_id: { in: student.classes.map((x) => x.id) }, // Ensures only test with class_id values are retrieved
+        }),
+        ...(studentExists && {
+          test_center_id: { in: student.tuvs.map((x) => x.id) }, // Ensures only test with test_center_id values are retrieved
+        }),
+        ...(queries.type && { type: capitalize(queries.type) }),
+        ...(queries.id && { id: queries.id }),
+      },
+    });
+    res.status(200).json(availableTests);
+  });
 
 // @desc        create Plan
 // route        POST api/test_plan
@@ -81,7 +129,6 @@ const registerTestPlan: RequestHandler<{}, {}, ITestPlannerBody> = asyncHandler(
 // route        PATCH api/test_plans/test_plan
 // @access      private
 interface UpdateTestPlanBody {
-  id: string;
   type?: string;
   date?: string;
   status?: string;
@@ -90,14 +137,16 @@ interface UpdateTestPlanBody {
   deleted_at?: string;
   notes?: string;
 }
-const updateTestPlan: RequestHandler<{}, {}, UpdateTestPlanBody> = asyncHandler(
-  async (req, res) => {
+const updateTestPlan: RequestHandler<{ id: string }, {}, UpdateTestPlanBody> =
+  asyncHandler(async (req, res) => {
     try {
+      const id = req.params.id;
+
       // Check if the test plan exists
-      const recordExist = await checkTestPlanExist(req.body.id);
+      const recordExist = await checkTestPlanExist(id);
       if (!recordExist) {
         throw new Error(
-          `Record not found! Cannot update record with id ${req.body.id}.`
+          `Record not found! Cannot update record with id ${id}.`
         );
       }
 
@@ -115,6 +164,7 @@ const updateTestPlan: RequestHandler<{}, {}, UpdateTestPlanBody> = asyncHandler(
         ...req.body,
         ...(deleted_at && { deleted_at }),
         ...(archived_at && { archived_at }),
+        id: id,
       };
 
       const plan = await patchTestPlan(data);
@@ -125,8 +175,7 @@ const updateTestPlan: RequestHandler<{}, {}, UpdateTestPlanBody> = asyncHandler(
       // Send the error message in the response
       res.status(400).json({ message: error.message });
     }
-  }
-);
+  });
 
 // @desc        Delete plan/s. Ids must be sent in array
 // route        DELETE api/test_plans
@@ -167,4 +216,5 @@ export {
   deleteTestPlan,
   getTestPlans,
   getTestPlan,
+  getAvailableTestPlans,
 };
