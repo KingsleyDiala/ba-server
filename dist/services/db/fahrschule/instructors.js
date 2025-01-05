@@ -90,6 +90,47 @@ async function createInstructor(data) {
                         vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
                     }),
                 },
+                availability: {
+                    createMany: {
+                        data: [
+                            {
+                                day: "Montag",
+                                from_time: "08:00",
+                                till_time: "16:30",
+                            },
+                            {
+                                day: "Dienstag",
+                                from_time: "08:00",
+                                till_time: "16:30",
+                            },
+                            {
+                                day: "Mittwoch",
+                                from_time: "08:00",
+                                till_time: "16:30",
+                            },
+                            {
+                                day: "Donnerstag",
+                                from_time: "08:00",
+                                till_time: "16:30",
+                            },
+                            {
+                                day: "Freitag",
+                                from_time: "08:00",
+                                till_time: "16:30",
+                            },
+                            {
+                                day: "Samstag",
+                                from_time: "08:00",
+                                till_time: "16:30",
+                            },
+                            {
+                                day: "Sonntag",
+                                from_time: "08:00",
+                                till_time: "16:30",
+                            },
+                        ],
+                    },
+                },
             },
             include: {
                 classes: true,

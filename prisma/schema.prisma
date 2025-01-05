@@ -59,6 +59,7 @@ model User {
   theme              Theme?
   roles              UserRole[]
   image              Image[]              @relation("ImageToUser")
+  availability       Availability[]
 }
 
 model PasswordResetToken {
@@ -101,11 +102,12 @@ model DrivingInstructor {
   classes               Class[]               @relation("ClassToDrivingInstructor")
   students              Student[]             @relation("DrivingInstructorToStudent")
   vehicles              Vehicle[]             @relation("DrivingInstructorToVehicle")
+  availability          Availability[]
 }
 
 model Student {
   id                  String                 @id @db.VarChar(10)
-  first_name          String                 @db.VarChar(50)
+  first_name           String                 @db.VarChar(50)
   last_name           String                 @db.VarChar(50)
   middle_name         String                 @db.VarChar(50)
   gender              String                 @db.VarChar(10)
@@ -157,6 +159,29 @@ model Student {
   tests               TestPlanner[]          @relation("StudentToTestPlanner")
   courses             TrainingCourse[]       @relation("StudentToTrainingCourse")
   tuvs                Tuv[]                  @relation("StudentToTuv")
+}
+
+model Availability {
+  id               Int                @id @default(autoincrement())
+  day              Day
+  from_time        String              @db.VarChar(10)
+  till_time        String              @db.VarChar(10)
+  created_at       DateTime           @default(now()) @db.Timestamp(6)
+  deleted_at       DateTime?          @db.Timestamp(6)
+  instructor       DrivingInstructor  @relation(fields: [instructor_id], references: [id])
+  instructor_id    String
+  user             User?            @relation(fields: [user_id], references: [id])
+  user_id          String?
+}
+
+enum Day {
+  Montag
+  Dienstag
+  Mittwoch
+  Donnerstag
+  Freitag
+  Samstag
+  Sonntag
 }
 
 model TestPlanner {

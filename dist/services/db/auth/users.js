@@ -78,24 +78,22 @@ async function deleteUsers(ids) {
         await prisma.$disconnect();
     }
 }
-;
 // Check user exist
-async function checkUserExist({ email, id }) {
+async function checkUserExist({ email, id, }) {
     try {
         const record = await prisma.user.findMany({
             where: {
-                OR: [{ email: email }, { id: id }]
-            }
+                OR: [{ email: email }, { id: id }],
+            },
         });
         return record.length > 0 ? true : false;
     }
     catch (error) {
-        throw new Error('Prisma encountered a problem checking if record exists!');
+        throw new Error("Prisma encountered a problem checking if record exists!");
     }
     finally {
         await prisma.$disconnect();
     }
 }
-;
 export { getAllUsers, getUser, createUser, updateUser, deleteUsers, checkUserExist, };
 //# sourceMappingURL=users.js.map
