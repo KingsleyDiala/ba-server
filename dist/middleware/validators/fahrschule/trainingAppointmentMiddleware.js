@@ -6,7 +6,7 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
     await check("type", "Appointment type is required")
         .isIn(Object.values(DrivingAppointmentTypes))
         .run(req);
-    await check("date", "date is required and must be a valid ISO8601 type")
+    await check("start", "start date is required and must be a valid date type")
         .notEmpty()
         .isISO8601()
         .run(req);
@@ -14,10 +14,9 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
         .notEmpty()
         .isString()
         .run(req);
-    // Validate optional fields
-    await check("minutes", "minutes must be a string")
-        .optional()
-        .isString()
+    await check("units", "number of units is required")
+        .notEmpty()
+        .isNumeric()
         .run(req);
     await check("status", "Invalid status")
         .optional()
@@ -26,11 +25,6 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
     await check("price", "price must be a valid number")
         .optional()
         .isDecimal()
-        .run(req);
-    await check("start_time", "start must be a string").isString().run(req);
-    await check("end_time", "end must be a string")
-        .isString()
-        .optional()
         .run(req);
     await check("test_info", "test_info must be a string")
         .optional()
@@ -53,6 +47,9 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
         .isArray()
         .custom((arr) => arr.every((item) => typeof item === "string"))
         .run(req);
+    await check("email_invoice", "email_invoice must be of type boolean")
+        .isBoolean()
+        .run(req);
     // Return validation errors
     const result = validationResult(req);
     if (!result.isEmpty()) {
@@ -65,22 +62,29 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
 });
 const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
     // Validate optional fields (for update)
+    await check("email_invoice", "email_invoice must be of type boolean")
+        .isBoolean()
+        .optional()
+        .run(req);
     await check("type", "Invalid appointment type")
         .optional()
         .isIn(Object.values(DrivingAppointmentTypes))
         .run(req);
-    await check("date", "date must be a valid string")
+    await check("start", "start date must be a valid Date type")
+        .notEmpty()
+        .isISO8601()
+        .run(req);
+    await check("end", "end date must be a valid Date type")
+        .notEmpty()
+        .isISO8601()
+        .run(req);
+    await check("units", "must be of numeric type")
         .optional()
-        .isString()
+        .isNumeric()
         .run(req);
     await check("student", "student ID must be a string")
         .optional()
         .isString()
-        .run(req);
-    await check("start_time", "start must be a string").isString().run(req);
-    await check("end_time", "end must be a string")
-        .isString()
-        .optional()
         .run(req);
     await check("minutes", "minutes must be a string")
         .optional()
@@ -116,12 +120,12 @@ const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
         .custom((arr) => arr.every((item) => typeof item === "string"))
         .run(req);
     // Validate 'deleted_at' (optional)
-    await check("deleted_at", "deleted_at must be a valid ISO8601 date")
+    await check("deleted_at", "deleted_at must be a valid date")
         .optional()
         .isISO8601()
         .run(req);
     // Validate 'archived_at' (optional)
-    await check("archived_at", "archived_at must be a valid ISO8601 date")
+    await check("archived_at", "archived_at must be a valid date")
         .optional()
         .isISO8601()
         .run(req);

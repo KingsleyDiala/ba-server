@@ -35,7 +35,7 @@ async function getInstructor({ id, email }: { id?: string; email?: string }) {
         image: true,
       },
     });
-    return record;
+    return record[0];
   } catch (error) {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"

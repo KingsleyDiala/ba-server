@@ -13,9 +13,6 @@ export enum DrivingAppointmentTypes {
   MissedLesson = "Fehlstunde",
   Instruction = "Unterweisung",
   SimulatorSession = "Simulatorstunde",
-  exam = "Prüfung",
-  theory = "Theorie",
-  practical = "Praxis",
 }
 
 export enum DrivingTestPlanStatus {

@@ -2,8 +2,9 @@ import express from "express";
 import {
   getAppointment,
   getAppointments,
-  updateAppointment,
-  registerAppointment,
+  updateTestAppointmentController,
+  createTestAppointmentController,
+  createDriveAppointmentController,
   deleteAppointment,
 } from "../../controllers/fahrschule/appointmentController.js";
 import { protect } from "../../middleware/authMiddleware.js";
@@ -15,43 +16,67 @@ import validateExactFields from "../../middleware/validators/fahrschule/validate
 
 const trainingAppointmentsRoutes = express.Router();
 
-const allowedFields = [
-  "start_time",
-  "end_time",
+const testFields = [
   "type",
-  "date",
-  "minutes",
+  "start",
+  "end",
   "status",
   "price",
   "test_info",
   "instructor",
-  "vehicle",
   "student",
   "notes",
   "payments",
-  "deleted_at",
-  "archived_at",
+  "vehicle",
+  "class",
+  "email_invoice",
 ];
 
 trainingAppointmentsRoutes
   .route("/")
   .delete(protect, deleteAppointment)
-  .get(protect, getAppointments)
-  .post(
-    protect,
-    validateExactFields(allowedFields),
-    validateCreateBody,
-    registerAppointment
-  );
+  .get(protect, getAppointments);
+
+// Create test appointment (Prüfung)
+trainingAppointmentsRoutes.post(
+  "/tests",
+  protect,
+  validateExactFields(testFields),
+  validateCreateBody,
+  createTestAppointmentController
+);
+
+const driveFields: string[] = [
+  "type",
+  "start",
+  "end",
+  "price",
+  "instructor",
+  "vehicle",
+  "student",
+  "notes",
+  "payments",
+  "class",
+  "units",
+  "email_invoice",
+];
+
+// Create drive appointments (Fahrtermin)
+trainingAppointmentsRoutes.post(
+  "/practical",
+  validateExactFields(driveFields),
+  validateCreateBody,
+  createDriveAppointmentController
+);
 
 trainingAppointmentsRoutes
-  .route("/:id")
+  .route("test/:id")
   .get(protect, getAppointment)
   .patch(
     protect,
-    validateExactFields(allowedFields),
+    validateExactFields(testFields),
     validateUpdateBody,
-    updateAppointment
+    updateTestAppointmentController
   );
 
 export default trainingAppointmentsRoutes;

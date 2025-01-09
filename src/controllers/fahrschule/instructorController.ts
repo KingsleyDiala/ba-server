@@ -34,7 +34,7 @@ const getInstructor: RequestHandler = asyncHandler(async (req, res) => {
 
   if (user) {
     const record = await getSingleInstructor({ id: id, email: id });
-    res.status(200).json(record[0]);
+    res.status(200).json(record);
   } else {
     res.status(404).json({ message: "Record not found!" });
   }

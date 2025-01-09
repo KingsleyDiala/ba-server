@@ -1,4 +1,12 @@
-import { Prisma, PrismaClient, } from "@prisma/client";
+import { PrismaClient, } from "@prisma/client";
+import { messages } from "../../../config/messages.js";
+import addMinutesToTime from "../../../utils/addMinutesToTime.js";
+import { getVehicle } from "./vehicles.js";
+import { getStudent } from "./students.js";
+import { getClass } from "./classes.js";
+import { TrainingTestType } from "../../Types/index.js";
+import { cleanObject } from "../../../utils/cleanObjects.js";
+import { ConflictError, NotFoundError } from "../../../middleware/appError.js";
 const prisma = new PrismaClient();
 // Return all training appointments
 async function getAllTrainingAppointments() {
@@ -45,108 +53,118 @@ async function getTrainingAppointment(id) {
     }
 }
 // Update training appointment
-async function updateTrainingAppointment(id, data) {
-    try {
-        const record = await prisma.trainingAppointment.update({
+async function updateTestAppointment(id, payload) {
+    const result = await prisma.$transaction(async (prisma) => {
+        // Check if the test plan exists
+        const appointment = await prisma.trainingAppointment.findUnique({
             where: { id: id },
-            data: {
-                ...data,
-                ...(data.student && {
-                    student: { connect: { id: data.student } },
-                }),
-                ...(data.class && {
-                    class: { connect: { id: data.class } },
-                }),
-                payments: { set: data?.payments.map((x) => ({ id: x })) },
-                ...{
-                    ...(data.instructor && {
-                        instructor: { connect: { id: data.instructor } },
-                    }),
-                },
-                ...{
-                    ...(data.vehicle && {
-                        vehicle: { connect: { id: data.vehicle } },
-                    }),
-                },
-                ...{
-                    ...(data.test_info && {
-                        test_info: { connect: { id: data.test_info } },
-                    }),
-                },
-            },
+        });
+        if (!appointment) {
+            throw new NotFoundError(messages.notFound("id"));
+        }
+        const data = {
+            start: payload.start,
+            end: payload.end,
+            class_id: payload.class,
+            instructor_id: payload.instructor,
+            vehicle_id: payload.vehicle,
+            status: payload.status,
+            type: payload.type,
+            test_info_id: payload.test_info,
+        };
+        // Update appointment
+        const updatedAppointment = await prisma.trainingAppointment.update({
+            where: { id: id },
+            data: cleanObject(data),
             include: {
-                test_info: true,
+                student: true,
                 payments: true,
                 instructor: true,
-                student: true,
-                vehicle: true,
-                class: true,
+                test_info: true,
             },
         });
-        return record;
-    }
-    catch (error) {
-        throw new Error(error.message ||
-            "Prisma encountered a problem updating record in database!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+        return updatedAppointment;
+    });
+    return result;
 }
 // Create new training appointment
-async function createTrainingAppointment(data) {
-    try {
-        const record = prisma.trainingAppointment.create({
-            data: {
-                ...data,
-                ...(data.student && { student: { connect: { id: data.student } } }),
-                ...(data.class && { class: { connect: { id: data.class } } }),
-                ...{
-                    ...(data.payments && {
-                        payments: {
-                            connect: data.payments.map((x) => ({ id: x })),
-                        },
-                    }),
-                },
-                ...{
-                    ...(data.instructor && {
-                        instructor: { connect: { id: data.instructor } },
-                    }),
-                },
-                ...{
-                    ...(data.vehicle && {
-                        vehicle: { connect: { id: data.vehicle } },
-                    }),
-                },
-                ...{
-                    ...(data.test_info && {
-                        test_info: { connect: { id: data.test_info } },
-                    }),
-                },
-                ...{
-                    ...(data.price && {
-                        price: new Prisma.Decimal(data.price),
-                    }),
-                },
-            },
-            include: {
-                test_info: true,
-                payments: true,
-                instructor: true,
-                student: true,
-                vehicle: true,
-                class: true,
+async function createTestAppointment(payload) {
+    const result = await prisma.$transaction(async (prisma) => {
+        const test = await prisma.testPlanner.findUnique({
+            where: { id: payload.test_info },
+            select: {
+                students: true,
+                seats_available: true,
+                seats_booked: true,
+                class_id: true,
             },
         });
-        return record;
-    }
-    catch (error) {
-        throw new Error(error.message ||
-            "Prisma encountered a problem creating record in database!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+        const instructor = payload.instructor &&
+            (await prisma.drivingInstructor.findUnique({
+                where: { id: payload.instructor },
+            }));
+        const student = await prisma.student.findUnique({
+            where: { id: payload.student },
+        });
+        // Check if test plan has valid id
+        if (!test) {
+            throw new NotFoundError(messages.notFound("Prüfung"));
+        }
+        // validate instructor
+        if (payload.instructor && !instructor) {
+            throw new NotFoundError(messages.notFound("Fahrlehrer"));
+        }
+        // Validate student
+        if (!student) {
+            throw new NotFoundError(messages.notFound("Schüler"));
+        }
+        // Check that appointment has not been booked and that there is open seat.
+        if (payload.type.toLocaleLowerCase() ===
+            TrainingTestType.Practical.toLocaleLowerCase() ||
+            payload.type.toLocaleLowerCase() ===
+                TrainingTestType.Theory.toLocaleLowerCase()) {
+            // Check for open seat
+            if (test.seats_booked >= test.seats_available ||
+                test.students.length >= test.seats_available) {
+                throw new ConflictError(messages.fullyBooked);
+            }
+            const studentExists = test.students.some((s) => s.id === payload.student);
+            if (studentExists) {
+                throw new ConflictError(messages.alreadyBooked);
+            }
+        }
+        // Set default end time.
+        const endTime = addMinutesToTime(new Date(payload.start), 45).date;
+        payload = { ...payload, end: endTime, class: test.class_id };
+        // Create plan with data
+        const appointment = await prisma.trainingAppointment.create({
+            data: {
+                start: payload.start,
+                end: payload.end,
+                type: payload.type,
+                class_id: payload.class,
+                test_info_id: payload.test_info,
+                instructor_id: payload.instructor,
+                notes: payload.notes,
+                student_id: payload.student,
+            },
+            include: {
+                student: true,
+                payments: true,
+                test_info: true,
+                instructor: true,
+            },
+        });
+        // Update test plan with latest changes
+        await prisma.testPlanner.update({
+            where: { id: payload.test_info },
+            data: {
+                seats_booked: { increment: 1 },
+            },
+        });
+        return appointment;
+    });
+    return result;
 }
 // Delete training appointment
 async function deleteTrainingAppointments(ids) {
@@ -180,5 +198,83 @@ async function checkTrainingAppointmentExist(id) {
         await prisma.$disconnect();
     }
 }
-export { getAllTrainingAppointments, getTrainingAppointment, createTrainingAppointment, updateTrainingAppointment, deleteTrainingAppointments, checkTrainingAppointmentExist, };
+async function createDriveAppointment(payload) {
+    const instructor = await prisma.drivingInstructor.findUnique({
+        where: { id: payload.instructor },
+        include: { training_appointments: true },
+    });
+    const vehicle = await getVehicle({ id: payload.vehicle });
+    const student = await getStudent({ id: payload.student });
+    const classData = await getClass({ id: payload.class });
+    // Throw error if a either dependency records doesn't exist
+    if (!instructor) {
+        throw new NotFoundError(messages.notFound("Fahrlehrer"));
+    }
+    if (!vehicle) {
+        throw new NotFoundError(messages.notFound("Fahrzeug"));
+    }
+    if (!student) {
+        throw new NotFoundError(messages.notFound("Schüler"));
+    }
+    if (!classData) {
+        throw new NotFoundError(messages.notFound("Klasse"));
+    }
+    // Append end_time to payload
+    const endTime = addMinutesToTime(new Date(payload.start), payload.units * 45).date;
+    payload = { ...payload, end: endTime.toISOString() };
+    // Check that time slot is available to be booked
+    const isAvailable = instructor.training_appointments.every((appointment) => {
+        const appointmentDate = new Date(appointment.start)
+            .toISOString()
+            .split("T")[0];
+        const payloadDate = new Date(payload.start).toISOString().split("T")[0];
+        if (appointmentDate !== payloadDate) {
+            return true;
+        }
+        const appointmentStartTime = new Date(`${appointment.start}`).getTime();
+        const appointmentEndTime = new Date(`${appointment.end}`).getTime();
+        const payloadStartTime = new Date(`${payload.start}`).getTime();
+        const payloadEndTime = new Date(`${payload.end}`).getTime();
+        return (payloadEndTime <= appointmentStartTime ||
+            payloadStartTime >= appointmentEndTime);
+    });
+    if (!isAvailable)
+        throw new ConflictError(messages.timeBooked);
+    // Create plan with data
+    const updatedStudent = await prisma.student.update({
+        where: { id: payload.student },
+        data: {
+            appointments: {
+                create: {
+                    type: payload.type,
+                    end: payload.end,
+                    start: payload.start,
+                    class_id: payload.class,
+                    instructor_id: payload.instructor,
+                    units: payload.units,
+                    vehicle_id: payload.vehicle,
+                    notes: payload.notes,
+                },
+            },
+        },
+        include: {
+            tuvs: true,
+            payment_methods: true,
+            benefactors: true,
+            driving_instructors: true,
+            classes: true,
+            courses: true,
+            tickets: true,
+            orders: true,
+            invoices: true,
+            trainings: true,
+            appointments: true,
+            payments: true,
+            branch: true,
+            image: true,
+        },
+    });
+    return updatedStudent;
+}
+export { getAllTrainingAppointments, createDriveAppointment, getTrainingAppointment, createTestAppointment, updateTestAppointment, deleteTrainingAppointments, checkTrainingAppointmentExist, };
 //# sourceMappingURL=trainingAppointment.js.map

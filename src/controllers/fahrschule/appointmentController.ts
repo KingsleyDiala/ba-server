@@ -3,25 +3,18 @@ import asyncHandler from "express-async-handler";
 import {
   getAllTrainingAppointments,
   getTrainingAppointment,
-  createTrainingAppointment,
-  updateTrainingAppointment,
+  createTestAppointment,
   checkTrainingAppointmentExist,
   deleteTrainingAppointments,
+  createDriveAppointment,
+  updateTestAppointment,
 } from "../../services/db/fahrschule/trainingAppointment.js";
-import { PrismaClient } from "@prisma/client";
 import {
   DrivingAppointmentTypes,
-  DrivingTestPlanStatus,
   TrainingTestAppointmentStatus,
+  TrainingTestType,
 } from "../../services/Types/index.js";
-import { checkTestPlanExist } from "../../services/db/fahrschule/testPlanner.js";
-import { checkInstructorExist } from "../../services/db/fahrschule/instructors.js";
-import { checkVehicleExist } from "../../services/db/fahrschule/vehicles.js";
-import { checkStudentExist } from "../../services/db/fahrschule/students.js";
 import { messages } from "../../config/messages.js";
-import addMinutesToTime from "../../utils/addMinutesToTime.js";
-
-const prisma = new PrismaClient();
 
 // @desc        Get appointments
 // route        GET api/v1/test_plans
@@ -52,167 +45,81 @@ const getAppointment: RequestHandler = asyncHandler(async (req, res) => {
 // route        POST api/test_plan
 // @access      Public
 export interface ITrainingAppointment {
-  type: DrivingAppointmentTypes; // Appointment type (e.g., DrivingAppointmentType enum)
-  date: string; // Date in date format
-  minutes?: string; // Optional: Duration in minutes as a string
+  type: DrivingAppointmentTypes | TrainingTestType; // Appointment type (e.g., DrivingAppointmentType enum)
+  start: Date; // Date in ISO format
+  end: Date; // Date in ISO format
   status?: TrainingTestAppointmentStatus; // Status of the appointment, defaulting to "ausstehend" ("pending")
   price?: number; // Optional: Price in decimal format
   test_info?: string; // Optional: Related test info ID (if any)
   instructor?: string; // Optional: Instructor ID
-  vehicle?: string; // Optional: Vehicle ID
   student: string; // Required: Student ID
   notes?: string; // Optional: Notes about the appointment
-  start_time: string;
-  end_time: string;
   payments?: string[];
+  vehicle?: string;
   class: string;
 }
 
-const registerAppointment: RequestHandler<{}, {}, ITrainingAppointment> =
-  asyncHandler(async (req, res) => {
-    const result = await prisma.$transaction(async (prisma) => {
-      const payload = req.body;
-
-      // Check if test plan has valid id
-      if (payload.test_info && !checkTestPlanExist(payload.test_info)) {
-        throw new Error("Invalid test ID! No test with that ID exists.");
-      }
-      // validate instructor
-      if (
-        payload.instructor &&
-        !checkInstructorExist({ id: payload.instructor })
-      ) {
-        throw new Error(
-          "Invalid instructor ID! No instructor with that ID exists."
-        );
-      }
-      // Validate vehicle
-      if (payload.vehicle && !checkVehicleExist({ id: payload.vehicle })) {
-        throw new Error("Invalid vehicle ID! No vehicle with that ID exists.");
-      }
-      // Validate student
-      if (!checkStudentExist({ id: payload.student })) {
-        throw new Error(
-          "Invalid instructor ID! No instructor with that ID exists."
-        );
-      }
-
-      // Fetch test plan to be booked
-      const testPlan = await prisma.testPlanner.findUnique({
-        where: { id: payload.test_info },
-        select: {
-          students: true,
-          seats_available: true,
-          seats_booked: true,
-          class_id: true,
-        },
-      });
-
-      // Check that appointment has not been booked and that there is open seat.
-      if (
-        payload.type.toLocaleLowerCase() ===
-          DrivingAppointmentTypes.practical.toLocaleLowerCase() ||
-        payload.type.toLocaleLowerCase() ===
-          DrivingAppointmentTypes.theory.toLocaleLowerCase()
-      ) {
-        // Check for open seat
-        if (
-          testPlan.seats_booked >= testPlan.seats_available ||
-          testPlan.students.length >= testPlan.seats_available
-        ) {
-          res.status(409).json({ msg: messages.fullyBooked });
-          throw new Error(messages.alreadyBooked);
-        }
-        const studentExists = testPlan.students.some(
-          (s) => s.id === payload.student
-        );
-
-        if (studentExists) {
-          res.status(409).json({ msg: messages.alreadyBooked });
-          throw new Error(messages.alreadyBooked);
-        }
-      }
-      // Set default end time if end time not provided. 45 mins
-      const additionalData =
-        payload.type === DrivingAppointmentTypes.practical ||
-        (payload.type === DrivingAppointmentTypes.theory && !payload.end_time)
-          ? { end_time: addMinutesToTime(payload.start_time, 45) }
-          : {};
-
-      const data: ITrainingAppointment = {
-        ...payload,
-        ...additionalData,
-        status: payload.status ?? TrainingTestAppointmentStatus.Pending,
-        class: testPlan.class_id,
-      };
-
-      // Create plan with data
-      const appointment = await createTrainingAppointment(data);
-
-      // Update test plan with latest changes
-      await prisma.testPlanner.update({
-        where: { id: payload.test_info },
-        data: {
-          students: { connect: { id: appointment.student.id } },
-          seats_booked: { increment: 1 },
-        },
-        select: { _count: true },
-      });
-
-      return appointment;
-    });
-
+const createTestAppointmentController: RequestHandler<
+  {},
+  {},
+  ITrainingAppointment
+> = asyncHandler(async (req, res) => {
+  try {
+    const payload = req.body;
+    const result = await createTestAppointment(payload);
     res.status(201).json(result);
-  });
+  } catch (error) {
+    res.status(400).json({ msg: error.message });
+  }
+});
+
+// @desc        create appointment
+// route        POST api/test_plan
+// @access      Public
+export interface IRegisterDriveAppointment {
+  type: DrivingAppointmentTypes; // Appointment type (e.g., DrivingAppointmentType enum)
+  start: string; // Date in ISO format
+  end: string; // Date in ISO format
+  price?: number; // Optional: Price in decimal format
+  instructor: string; // Optional: Instructor ID
+  vehicle: string; // Optional: Vehicle ID
+  student: string; // Required: Student ID
+  notes?: string; // Optional: Notes about the appointment
+  payments?: string[];
+  class: string;
+  units: number;
+  email_invoice: boolean;
+}
+
+const createDriveAppointmentController: RequestHandler<
+  {},
+  {},
+  IRegisterDriveAppointment
+> = asyncHandler(async (req, res, next) => {
+  try {
+    const payload = req.body;
+    // Create appointment
+    const appointment = await createDriveAppointment(payload);
+    res.status(201).json(appointment);
+  } catch (error) {
+    next(error);
+  }
+});
 
 // @desc        UPDATE test plan
 // route        PATCH api/test_plans/test_plan
 // @access      private
-const updateAppointment: RequestHandler<
+const updateTestAppointmentController: RequestHandler<
   { id: string },
   {},
   Partial<ITrainingAppointment>
 > = asyncHandler(async (req, res) => {
   try {
-    const result = await prisma.$transaction(async (prisma) => {
-      const payload = req.body;
-      const { id } = req.params;
-
-      // Check if the test plan exists
-      const recordExist = await checkTrainingAppointmentExist(Number(id));
-      if (!recordExist) {
-        res
-          .status(404)
-          .json({ msg: messages.recordToUpdateNotFound(Number(id)) });
-      }
-
-      const appointment = await prisma.trainingAppointment.findUnique({
-        where: { id: Number(id) },
-      });
-
-      // Update the plan
-      if (!payload.test_info) {
-        const cancelledAppointment = await prisma.trainingAppointment.update({
-          where: { id: Number(id) },
-          data: {
-            test_info: { disconnect: true },
-            status: DrivingTestPlanStatus.Cancelled,
-          },
-        });
-        await prisma.testPlanner.update({
-          where: { id: cancelledAppointment.test_info_id },
-          data: { seats_booked: { decrement: 1 } }, // Decrease the seats booked
-        });
-      } else {
-        await updateTrainingAppointment(Number(id), payload);
-      }
-
-      // Return the appointment as the result of the transaction
-      return appointment;
-    });
-
+    const payload = req.body;
+    const id = Number(req.params.id);
+    const updatedAppointment = await updateTestAppointment(id, payload);
     // Send a success response with the transaction result
-    res.status(200).json(result);
+    res.status(200).json(updatedAppointment);
   } catch (error) {
     // Send the error message in the response
     res.status(400).json({ message: error.message });
@@ -251,9 +158,10 @@ const deleteAppointment: RequestHandler = asyncHandler(async (req, res) => {
 });
 
 export {
-  registerAppointment,
-  updateAppointment,
+  createTestAppointmentController,
+  updateTestAppointmentController,
   deleteAppointment,
   getAppointments,
+  createDriveAppointmentController,
   getAppointment,
 };

@@ -83,7 +83,7 @@ app.use("/api/v1/fahrschule/benefactors", benefactorRoutes);
 app.use("/api/v1/fahrschule/vehicles", vehicleRoutes);
 app.use("/api/v1/fahrschule/test-plans", testPlannerRoutes);
 app.use("/api/v1/fahrschule/available-test-plans", availableTestPlansRoutes);
-app.use("/api/v1/fahrschule/training-appointments", trainingAppointmentsRoutes);
+app.use("/api/v1/fahrschule/appointments", trainingAppointmentsRoutes);
 app.use("/api/v1/fahrschule/price-lists", priceListRoutes);
 app.use("/api/v1/fahrschule/price-list-items", priceListItemsRoutes);
 app.use("/api/v1/fahrschule/tax-rates", taxRateRoutes);

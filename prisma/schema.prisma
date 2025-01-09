@@ -325,28 +325,30 @@ model TrainingPayment {
 model TrainingAppointment {
   id            Int             @id @default(autoincrement())
   type          String             @db.VarChar(25)
-  date          DateTime           @db.Timestamp(6)
-  minutes       String?            @db.VarChar(10)
-  start_time    String           @db.VarChar(10)
-  end_time      String           @db.VarChar(10)
+  start         DateTime           @db.Timestamp(6)
+  end           DateTime           @db.Timestamp(6)
   status        String             @default("ausstehend") @db.VarChar(10)
   price         Decimal?           @db.Decimal(65, 2)
   instructor_id String?
-  created_at    DateTime?          @default(now()) @db.Timestamp(6)
+  units         Int?
+  is_paid       Boolean            @default(false)
+  updated_at    DateTime           @updatedAt
+  created_at    DateTime           @default(now()) @db.Timestamp(6)
   deleted_at    DateTime?          @db.Timestamp(6)
   student_id    String
   archived_at   DateTime?          @db.Timestamp(6)
   vehicle_id    String?
   notes         String?            @db.VarChar(500)
   test_info_id  String?
-  class_id      String?
+  class_id      String
   instructor    DrivingInstructor? @relation(fields: [instructor_id], references: [id])
-  class         Class?             @relation(fields: [class_id], references: [id])
+  class         Class              @relation(fields: [class_id], references: [id])
   student       Student            @relation(fields: [student_id], references: [id])
   test_info     TestPlanner?       @relation(fields: [test_info_id], references: [id])
   vehicle       Vehicle?           @relation(fields: [vehicle_id], references: [id])
   payments      TrainingPayment[]
 }
+
 
 model TrainingProgress {
   id              String    @id @db.VarChar(50)

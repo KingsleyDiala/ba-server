@@ -1,27 +1,33 @@
-import { RequestHandler, ErrorRequestHandler } from "express";
+import { Request, Response, NextFunction } from "express";
+import { AppError } from "./appError.js";
 
-// Handle error if route not found
-const notFound: RequestHandler = (req, res, next) => {
-  const error = new Error(`Not Found - ${req.originalUrl}`);
-  res.status(404);
+// Middleware to handle 404 Not Found errors
+const notFound = (req: Request, _: Response, next: NextFunction) => {
+  const error = new AppError(`Not Found - ${req.originalUrl}`, 404);
   next(error);
 };
 
-// Handle error if route not found
-// @ts-ignore
-const errorHandler: ErrorRequestHandler = (err, req, res) => {
-  let statusCode: number = res.statusCode === 200 ? 500 : res.statusCode;
-  let message: string | number = err.message;
+// Middleware to handle all errors
+const errorHandler = (
+  err: AppError,
+  _: Request,
+  res: Response,
+  __: NextFunction
+) => {
+  const statusCode = err.statusCode || 500;
+  const message = err.message || "Internal Server Error";
 
-  if (err.code === "02000" && err.name === "no_data") {
-    statusCode = 404;
-    message = 'Resource not found';
+  // Log the error stack in development mode
+  if (process.env.NODE_ENV !== "production") {
+    console.error(err.stack);
   }
 
+  // Send the error response
   res.status(statusCode).json({
+    success: false,
     message: message,
-    stack: process.env.NODE_ENV === 'production' ? null : err.stack
-  })
-}
+    stack: process.env.NODE_ENV === "production" ? null : err.stack,
+  });
+};
 
 export { notFound, errorHandler };

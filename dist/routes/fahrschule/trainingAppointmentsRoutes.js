@@ -1,34 +1,49 @@
 import express from "express";
-import { getAppointment, getAppointments, updateAppointment, registerAppointment, deleteAppointment, } from "../../controllers/fahrschule/appointmentController.js";
+import { getAppointment, getAppointments, updateTestAppointmentController, createTestAppointmentController, createDriveAppointmentController, deleteAppointment, } from "../../controllers/fahrschule/appointmentController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import { createTrainingAppointmentValidatorMiddleware as validateCreateBody, updateTrainingAppointmentValidatorMiddleware as validateUpdateBody, } from "../../middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 const trainingAppointmentsRoutes = express.Router();
-const allowedFields = [
-    "start_time",
-    "end_time",
+const testFields = [
     "type",
-    "date",
-    "minutes",
+    "start",
+    "end",
     "status",
     "price",
     "test_info",
+    "instructor",
+    "student",
+    "notes",
+    "payments",
+    "vehicle",
+    "class",
+    "email_invoice",
+];
+trainingAppointmentsRoutes
+    .route("/")
+    .delete(protect, deleteAppointment)
+    .get(protect, getAppointments);
+// Create test appointment (Prüfung)
+trainingAppointmentsRoutes.post("/tests", protect, validateExactFields(testFields), validateCreateBody, createTestAppointmentController);
+const driveFields = [
+    "type",
+    "start",
+    "end",
+    "price",
     "instructor",
     "vehicle",
     "student",
     "notes",
     "payments",
-    "deleted_at",
-    "archived_at",
+    "class",
+    "units",
+    "email_invoice",
 ];
+// Create drive appointments (Fahrtermin)
+trainingAppointmentsRoutes.post("/practical", validateExactFields(driveFields), validateCreateBody, createDriveAppointmentController);
 trainingAppointmentsRoutes
-    .route("/")
-    .delete(protect, deleteAppointment)
-    .get(protect, getAppointments)
-    .post(protect, validateExactFields(allowedFields), validateCreateBody, registerAppointment);
-trainingAppointmentsRoutes
-    .route("/:id")
+    .route("test/:id")
     .get(protect, getAppointment)
-    .patch(protect, validateExactFields(allowedFields), validateUpdateBody, updateAppointment);
+    .patch(protect, validateExactFields(testFields), validateUpdateBody, updateTestAppointmentController);
 export default trainingAppointmentsRoutes;
 //# sourceMappingURL=trainingAppointmentsRoutes.js.map

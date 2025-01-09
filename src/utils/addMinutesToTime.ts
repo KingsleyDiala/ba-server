@@ -1,23 +1,32 @@
 export default function addMinutesToTime(
-  time: string,
+  time: string | Date,
   minutesToAdd: number
-): string {
-  // Parse the time string (e.g., "10:00:30") into hours, minutes, and seconds
-  const [hours, minutes, seconds] = time.split(":").map(Number);
+): { timeString: string; date: Date } {
+  let date: Date;
 
-  // Create a Date object and set the time
-  const date = new Date();
-  date.setHours(hours);
-  date.setMinutes(minutes);
-  date.setSeconds(seconds);
+  if (typeof time === "string") {
+    // Parse the time string (e.g., "23:00") into hours and minutes
+    const [hours, minutes] = time.split(":").map(Number);
+
+    // Create a Date object and set the time
+    date = new Date();
+    date.setHours(hours);
+    date.setMinutes(minutes);
+    date.setSeconds(0);
+    date.setMilliseconds(0);
+  } else {
+    // If time is already a Date object, use it directly
+    date = new Date(time);
+  }
 
   // Add the minutes
   date.setMinutes(date.getMinutes() + minutesToAdd);
 
-  // Format the result back to a time string with seconds
+  // Format the result back to a time string with hours and minutes
   const resultHours = date.getHours().toString().padStart(2, "0");
   const resultMinutes = date.getMinutes().toString().padStart(2, "0");
-  const resultSeconds = date.getSeconds().toString().padStart(2, "0");
 
-  return `${resultHours}:${resultMinutes}:${resultSeconds}`;
+  const timeString = `${resultHours}:${resultMinutes}`;
+
+  return { timeString, date };
 }
