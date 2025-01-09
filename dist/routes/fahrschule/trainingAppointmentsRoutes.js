@@ -40,7 +40,7 @@ const driveFields = [
     "email_invoice",
 ];
 // Create drive appointments (Fahrtermin)
-trainingAppointmentsRoutes.post("/practical", validateExactFields(driveFields), validateCreateBody, createDriveAppointmentController);
+trainingAppointmentsRoutes.post("/practical", protect, validateExactFields(driveFields), validateCreateBody, createDriveAppointmentController);
 trainingAppointmentsRoutes
     .route("test/:id")
     .get(protect, getAppointment)

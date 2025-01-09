@@ -7,6 +7,7 @@ import {
   updateInstructor as patchInstructor,
   deleteInstructors,
   checkInstructorExist,
+  getAvailableVehiclesService,
 } from "../../services/db/fahrschule/instructors.js";
 import {
   generateUniqueNumericalID,
@@ -28,15 +29,13 @@ const getInstructors: RequestHandler = asyncHandler(async (req, res) => {
 // @desc        Get instructor
 // route        GET api/v1/instructors/instructor/id
 // @access      Private
-const getInstructor: RequestHandler = asyncHandler(async (req, res) => {
-  const { id }: { id?: string } = req.params;
-  const user = await checkInstructorExist({ email: id, id: id });
-
-  if (user) {
-    const record = await getSingleInstructor({ id: id, email: id });
+const getInstructor: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id }: { id?: string } = req.params;
+    const record = await getSingleInstructor({ id: id });
     res.status(200).json(record);
-  } else {
-    res.status(404).json({ message: "Record not found!" });
+  } catch (error) {
+    next(error);
   }
 });
 
@@ -160,7 +159,31 @@ const deleteInstructor: RequestHandler = asyncHandler(async (req, res) => {
   });
 });
 
+// @desc        Get available vehicles
+// route        GET api/v1/vehicles/vehicle/id
+// @access      Private
+const getAvailableVehicleController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      // Start and end are of DateTime ISO type
+      const queries: { start: string; end: string } = req.query as any;
+      const { id }: { id?: string } = req.params;
+
+      const vehicles = await getAvailableVehiclesService({
+        instructor_id: id,
+        start_date: queries.start,
+        end_date: queries.end,
+      });
+
+      res.status(200).json(vehicles);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
+  getAvailableVehicleController,
   registerInstructor,
   updateInstructor,
   deleteInstructor,

@@ -1,4 +1,6 @@
 import { PrismaClient } from "@prisma/client";
+import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
+import { messages } from "../../../config/messages.js";
 const prisma = new PrismaClient();
 // Return all instructors
 async function getAllInstructors() {
@@ -21,24 +23,21 @@ async function getAllInstructors() {
     }
 }
 // Return single drivingInstructor
-async function getInstructor({ id, email }) {
-    try {
-        const record = await prisma.drivingInstructor.findMany({
-            where: { OR: [{ id: id }, { email: email }], deleted_at: null },
-            include: {
-                classes: true,
-                vehicles: true,
-                image: true,
-            },
-        });
-        return record[0];
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+async function getInstructor(props) {
+    if (!props.id)
+        throw new BadRequestError("Email or Id is required");
+    const user = await checkInstructorExist({ email: props.id, id: props.id });
+    if (!user)
+        throw new NotFoundError(messages.notFound(props.id));
+    const record = await prisma.drivingInstructor.findFirst({
+        where: { OR: [{ id: props.id }, { email: props.id }], deleted_at: null },
+        include: {
+            classes: true,
+            vehicles: true,
+            image: true,
+        },
+    });
+    return record;
 }
 // Update drivingInstructor
 async function updateInstructor(data) {
@@ -182,5 +181,52 @@ async function checkInstructorExist({ id, email, }) {
         await prisma.$disconnect();
     }
 }
-export { getAllInstructors, getInstructor, createInstructor, updateInstructor, deleteInstructors, checkInstructorExist, };
+async function getAvailableVehiclesService(props) {
+    if (!props.instructor_id) {
+        throw new BadRequestError(messages.idIsRequired);
+    }
+    if (!props.start_date && !props.end_date)
+        throw new BadRequestError("start and end date is required");
+    const recordExist = await checkInstructorExist({ id: props.instructor_id });
+    if (!recordExist)
+        throw new NotFoundError(messages.notFound(props.instructor_id));
+    const vehicles = await prisma.drivingInstructor.findUnique({
+        where: {
+            id: props.instructor_id,
+            status: { equals: "Aktiv" },
+            deleted_at: null,
+            archived_at: null,
+        },
+        select: {
+            vehicles: {
+                where: {
+                    appointments: {
+                        none: {
+                            OR: [
+                                {
+                                    start: {
+                                        lte: props.end_date,
+                                    },
+                                    end: {
+                                        gte: props.start_date,
+                                    },
+                                },
+                                {
+                                    start: {
+                                        lte: props.start_date,
+                                    },
+                                    end: {
+                                        gte: props.end_date,
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                },
+            },
+        },
+    });
+    return vehicles;
+}
+export { getAvailableVehiclesService, getAllInstructors, getInstructor, createInstructor, updateInstructor, deleteInstructors, checkInstructorExist, };
 //# sourceMappingURL=instructors.js.map

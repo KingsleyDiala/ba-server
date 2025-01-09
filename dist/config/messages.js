@@ -8,5 +8,6 @@ export const messages = {
     deleted: (options) => options.isMultiple
         ? "Einträge erfolgreich gelöscht!"
         : "Eintrag erfolgreich gelöscht!",
+    idIsRequired: "ID ist erforderlich",
 };
 //# sourceMappingURL=messages.js.map

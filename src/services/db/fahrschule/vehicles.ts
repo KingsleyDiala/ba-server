@@ -42,13 +42,7 @@ async function getVehicle({ id }: { id?: string }): Promise<Vehicle> {
 }
 
 // Update vehicle
-async function updateVehicle({
-  id,
-  data,
-}: {
-  id: string;
-  data: Vehicle;
-}) {
+async function updateVehicle({ id, data }: { id: string; data: Vehicle }) {
   delete data.id;
   try {
     const record = await prisma.vehicle.update({
@@ -61,11 +55,15 @@ async function updateVehicle({
         },
         driving_instructors: {
           // @ts-ignore
-          connect: data?.driving_instructors?.map((instructorID: string) => ({ id: instructorID })),
+          connect: data?.driving_instructors?.map((instructorID: string) => ({
+            id: instructorID,
+          })),
         },
         appointments: {
           // @ts-ignore
-          connect: data?.appointments?.map((appointmentID: string) => ({ id: appointmentID })),
+          connect: data?.appointments?.map((appointmentID: string) => ({
+            id: appointmentID,
+          })),
         },
       },
       include: { classes: true, appointments: true, driving_instructors: true },
@@ -94,11 +92,15 @@ async function createVehicle(data: any) {
         },
         driving_instructors: {
           // @ts-ignore
-          connect: data?.driving_instructors?.map((instructorID: string) => ({ id: instructorID })),
+          connect: data?.driving_instructors?.map((instructorID: string) => ({
+            id: instructorID,
+          })),
         },
         appointments: {
           // @ts-ignore
-          connect: data?.appointments?.map((appointmentID: string) => ({ id: appointmentID })),
+          connect: data?.appointments?.map((appointmentID: string) => ({
+            id: appointmentID,
+          })),
         },
       },
       include: { classes: true, appointments: true, driving_instructors: true },
@@ -133,18 +135,21 @@ async function deleteVehicles(ids: string[]): Promise<boolean> {
 // Check vehicle exist
 async function checkVehicleExist({
   name,
-  id
+  id,
 }: {
-    name?: string;
-    id?: string
+  name?: string;
+  id?: string;
 }): Promise<boolean> {
   try {
     const record = await prisma.vehicle.findFirst({
       where: {
-        OR: [{
-          name: name,
-          id: id
-      }]},
+        OR: [
+          {
+            name: name,
+            id: id,
+          },
+        ],
+      },
     });
 
     return record ? true : false;

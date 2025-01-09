@@ -1,5 +1,5 @@
 import express from "express";
-import { registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, } from "../../controllers/fahrschule/instructorController.js";
+import { registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, getAvailableVehicleController, } from "../../controllers/fahrschule/instructorController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 const instructorRoutes = express.Router();
 instructorRoutes
@@ -7,6 +7,7 @@ instructorRoutes
     .delete(protect, deleteInstructor)
     .get(protect, getInstructors)
     .post(protect, registerInstructor);
+instructorRoutes.get("/vehicles/availability/:id", getAvailableVehicleController);
 instructorRoutes
     .route("/:id")
     .get(getInstructor)

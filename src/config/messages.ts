@@ -11,4 +11,5 @@ export const messages = {
     options.isMultiple
       ? "Einträge erfolgreich gelöscht!"
       : "Eintrag erfolgreich gelöscht!",
+  idIsRequired: "ID ist erforderlich",
 };

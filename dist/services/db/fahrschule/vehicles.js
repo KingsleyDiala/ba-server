@@ -37,7 +37,7 @@ async function getVehicle({ id }) {
     }
 }
 // Update vehicle
-async function updateVehicle({ id, data, }) {
+async function updateVehicle({ id, data }) {
     delete data.id;
     try {
         const record = await prisma.vehicle.update({
@@ -50,11 +50,15 @@ async function updateVehicle({ id, data, }) {
                 },
                 driving_instructors: {
                     // @ts-ignore
-                    connect: data?.driving_instructors?.map((instructorID) => ({ id: instructorID })),
+                    connect: data?.driving_instructors?.map((instructorID) => ({
+                        id: instructorID,
+                    })),
                 },
                 appointments: {
                     // @ts-ignore
-                    connect: data?.appointments?.map((appointmentID) => ({ id: appointmentID })),
+                    connect: data?.appointments?.map((appointmentID) => ({
+                        id: appointmentID,
+                    })),
                 },
             },
             include: { classes: true, appointments: true, driving_instructors: true },
@@ -81,11 +85,15 @@ async function createVehicle(data) {
                 },
                 driving_instructors: {
                     // @ts-ignore
-                    connect: data?.driving_instructors?.map((instructorID) => ({ id: instructorID })),
+                    connect: data?.driving_instructors?.map((instructorID) => ({
+                        id: instructorID,
+                    })),
                 },
                 appointments: {
                     // @ts-ignore
-                    connect: data?.appointments?.map((appointmentID) => ({ id: appointmentID })),
+                    connect: data?.appointments?.map((appointmentID) => ({
+                        id: appointmentID,
+                    })),
                 },
             },
             include: { classes: true, appointments: true, driving_instructors: true },
@@ -117,14 +125,16 @@ async function deleteVehicles(ids) {
     }
 }
 // Check vehicle exist
-async function checkVehicleExist({ name, id }) {
+async function checkVehicleExist({ name, id, }) {
     try {
         const record = await prisma.vehicle.findFirst({
             where: {
-                OR: [{
+                OR: [
+                    {
                         name: name,
-                        id: id
-                    }]
+                        id: id,
+                    },
+                ],
             },
         });
         return record ? true : false;

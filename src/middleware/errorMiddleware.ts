@@ -17,11 +17,6 @@ const errorHandler = (
   const statusCode = err.statusCode || 500;
   const message = err.message || "Internal Server Error";
 
-  // Log the error stack in development mode
-  if (process.env.NODE_ENV !== "production") {
-    console.error(err.stack);
-  }
-
   // Send the error response
   res.status(statusCode).json({
     success: false,

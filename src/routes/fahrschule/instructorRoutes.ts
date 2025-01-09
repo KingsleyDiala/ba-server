@@ -5,6 +5,7 @@ import {
   deleteInstructor,
   getInstructors,
   getInstructor,
+  getAvailableVehicleController,
 } from "../../controllers/fahrschule/instructorController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 
@@ -15,6 +16,11 @@ instructorRoutes
   .delete(protect, deleteInstructor)
   .get(protect, getInstructors)
   .post(protect, registerInstructor);
+
+instructorRoutes.get(
+  "/vehicles/availability/:id",
+  getAvailableVehicleController
+);
 
 instructorRoutes
   .route("/:id")

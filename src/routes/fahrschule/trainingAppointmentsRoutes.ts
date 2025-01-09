@@ -64,6 +64,7 @@ const driveFields: string[] = [
 // Create drive appointments (Fahrtermin)
 trainingAppointmentsRoutes.post(
   "/practical",
+  protect,
   validateExactFields(driveFields),
   validateCreateBody,
   createDriveAppointmentController

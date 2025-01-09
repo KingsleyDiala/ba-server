@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructor as patchInstructor, deleteInstructors, checkInstructorExist, } from "../../services/db/fahrschule/instructors.js";
+import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructor as patchInstructor, deleteInstructors, checkInstructorExist, getAvailableVehiclesService, } from "../../services/db/fahrschule/instructors.js";
 import { generateUniqueNumericalID, getFormattedDate, } from "../../services/db/auxFunctions.js";
 // @desc        Get instructors
 // route        GET api/v1/instructors/
@@ -12,15 +12,14 @@ const getInstructors = asyncHandler(async (req, res) => {
 // @desc        Get instructor
 // route        GET api/v1/instructors/instructor/id
 // @access      Private
-const getInstructor = asyncHandler(async (req, res) => {
-    const { id } = req.params;
-    const user = await checkInstructorExist({ email: id, id: id });
-    if (user) {
-        const record = await getSingleInstructor({ id: id, email: id });
+const getInstructor = asyncHandler(async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const record = await getSingleInstructor({ id: id });
         res.status(200).json(record);
     }
-    else {
-        res.status(404).json({ message: "Record not found!" });
+    catch (error) {
+        next(error);
     }
 });
 // @desc        Register instructors
@@ -118,5 +117,24 @@ const deleteInstructor = asyncHandler(async (req, res) => {
             : "Record deleted successfully!",
     });
 });
-export { registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, };
+// @desc        Get available vehicles
+// route        GET api/v1/vehicles/vehicle/id
+// @access      Private
+const getAvailableVehicleController = asyncHandler(async (req, res, next) => {
+    try {
+        // Start and end are of DateTime ISO type
+        const queries = req.query;
+        const { id } = req.params;
+        const vehicles = await getAvailableVehiclesService({
+            instructor_id: id,
+            start_date: queries.start,
+            end_date: queries.end,
+        });
+        res.status(200).json(vehicles);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+export { getAvailableVehicleController, registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, };
 //# sourceMappingURL=instructorController.js.map
