@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllVehicles, getVehicle as getSingleVehicle, createVehicle, updateVehicle as patchVehicle, deleteVehicles, checkVehicleExist, } from "../../services/db/fahrschule/vehicles.js";
+import { getAllVehicles, getVehicle as getSingleVehicle, createVehicle, updateVehicle as patchVehicle, deleteVehicles, checkVehicleExist, checkVehicleAvailabilityService, } from "../../services/db/fahrschule/vehicles.js";
 import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 // @desc        Get vehicles
 // route        GET api/v1/vehicles/
@@ -96,5 +96,20 @@ const deleteVehicle = asyncHandler(async (req, res) => {
         records: idArray,
     });
 });
-export { registerVehicle, updateVehicle, deleteVehicle, getVehicles, getVehicle, };
+const checkVehicleAvailabilityController = asyncHandler(async (req, res, next) => {
+    try {
+        const id = req.params?.id;
+        const queries = req.query;
+        const availability = await checkVehicleAvailabilityService({
+            vehicle_id: id,
+            start_date: queries.start,
+            end_date: queries.end,
+        });
+        res.status(200).json({ isAvailable: availability });
+    }
+    catch (error) {
+        next(error);
+    }
+});
+export { registerVehicle, checkVehicleAvailabilityController, updateVehicle, deleteVehicle, getVehicles, getVehicle, };
 //# sourceMappingURL=vehicleController.js.map

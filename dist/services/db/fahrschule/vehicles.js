@@ -1,4 +1,6 @@
 import { PrismaClient } from "@prisma/client";
+import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
+import { messages } from "../../../config/messages.js";
 const prisma = new PrismaClient();
 // Return all vehicles
 async function getAllVehicles() {
@@ -146,5 +148,46 @@ async function checkVehicleExist({ name, id, }) {
         await prisma.$disconnect();
     }
 }
-export { getAllVehicles, getVehicle, createVehicle, updateVehicle, deleteVehicles, checkVehicleExist, };
+async function checkVehicleAvailabilityService(props) {
+    if (!props.vehicle_id) {
+        throw new BadRequestError(messages.idIsRequired);
+    }
+    if (!props.start_date && !props.end_date)
+        throw new BadRequestError("start and end date is required");
+    const recordExist = await checkVehicleExist({ id: props.vehicle_id });
+    if (!recordExist)
+        throw new NotFoundError(messages.notFound(props.vehicle_id));
+    const vehicles = await prisma.vehicle.findUnique({
+        where: {
+            appointments: {
+                none: {
+                    OR: [
+                        {
+                            start: {
+                                lte: props.end_date,
+                            },
+                            end: {
+                                gte: props.start_date,
+                            },
+                        },
+                        {
+                            start: {
+                                lte: props.start_date,
+                            },
+                            end: {
+                                gte: props.end_date,
+                            },
+                        },
+                    ],
+                },
+            },
+            id: props.vehicle_id,
+            status: { equals: "Aktiv" },
+            deleted_at: null,
+            archived_at: null,
+        },
+    });
+    return !!vehicles;
+}
+export { getAllVehicles, getVehicle, createVehicle, updateVehicle, deleteVehicles, checkVehicleExist, checkVehicleAvailabilityService, };
 //# sourceMappingURL=vehicles.js.map

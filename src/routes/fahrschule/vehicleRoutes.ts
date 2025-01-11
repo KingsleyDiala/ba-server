@@ -5,6 +5,7 @@ import {
   deleteVehicle,
   getVehicles,
   getVehicle,
+  checkVehicleAvailabilityController,
 } from "../../controllers/fahrschule/vehicleController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 
@@ -12,6 +13,7 @@ const vehicleRoutes = express.Router();
 
 vehicleRoutes.post("/", protect, registerVehicle);
 vehicleRoutes.get("/", protect, getVehicles);
+vehicleRoutes.get("/availability/:id", checkVehicleAvailabilityController);
 vehicleRoutes.post("/delete", protect, deleteVehicle);
 vehicleRoutes
   .route("/:id")

@@ -7,6 +7,7 @@ import {
   updateVehicle as patchVehicle,
   deleteVehicles,
   checkVehicleExist,
+  checkVehicleAvailabilityService,
 } from "../../services/db/fahrschule/vehicles.js";
 import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 
@@ -129,8 +130,28 @@ const deleteVehicle: RequestHandler = asyncHandler(async (req, res) => {
   });
 });
 
+const checkVehicleAvailabilityController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const id: string = req.params?.id;
+      const queries: { start: string; end: string } = req.query as any;
+
+      const availability = await checkVehicleAvailabilityService({
+        vehicle_id: id,
+        start_date: queries.start,
+        end_date: queries.end,
+      });
+
+      res.status(200).json({ isAvailable: availability });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
   registerVehicle,
+  checkVehicleAvailabilityController,
   updateVehicle,
   deleteVehicle,
   getVehicles,

@@ -226,7 +226,7 @@ async function getAvailableVehiclesService(props) {
             },
         },
     });
-    return vehicles;
+    return vehicles?.vehicles;
 }
 export { getAvailableVehiclesService, getAllInstructors, getInstructor, createInstructor, updateInstructor, deleteInstructors, checkInstructorExist, };
 //# sourceMappingURL=instructors.js.map

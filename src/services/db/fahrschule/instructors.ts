@@ -256,7 +256,7 @@ async function getAvailableVehiclesService(props: {
     },
   });
 
-  return vehicles;
+  return vehicles?.vehicles;
 }
 
 export {
