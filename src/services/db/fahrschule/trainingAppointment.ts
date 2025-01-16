@@ -18,6 +18,9 @@ import { getClass } from "./classes.js";
 import { TrainingTestType } from "../../Types/index.js";
 import { cleanObject } from "../../../utils/cleanObjects.js";
 import { ConflictError, NotFoundError } from "../../../middleware/appError.js";
+import { format, parseISO } from "date-fns";
+import { de } from "date-fns/locale";
+import toISODateFormat from "../../../utils/toIsoDateFormat.js";
 
 const prisma = new PrismaClient();
 
@@ -252,7 +255,12 @@ async function checkTrainingAppointmentExist(id: number): Promise<boolean> {
 async function createDriveAppointment(payload: IRegisterDriveAppointment) {
   const instructor = await prisma.drivingInstructor.findUnique({
     where: { id: payload.instructor },
-    include: { training_appointments: true },
+    select: {
+      training_appointments: true,
+      availability: true,
+      first_name: true,
+      last_name: true,
+    },
   });
   const vehicle = await getVehicle({ id: payload.vehicle });
   const student = await getStudent({ id: payload.student });
@@ -278,14 +286,25 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
     payload.units * 45
   ).date;
 
-  payload = { ...payload, end: endTime.toISOString() };
+  payload = { ...payload, end: toISODateFormat(endTime) };
 
+  // Check that the date doesn't fall on day of week where is_available is false
+  const slotDay = format(parseISO(payload.start), "EEEE", {
+    locale: de,
+  });
+  const isDayUnavailable = instructor.availability.some((e) => {
+    return e.day === slotDay && e.is_available === false;
+  });
+
+  if (isDayUnavailable) {
+    throw new ConflictError(
+      `${instructor.first_name} ${instructor.last_name} ist nicht verfügbar`
+    );
+  }
   // Check that time slot is available to be booked
   const isAvailable = instructor.training_appointments.every((appointment) => {
-    const appointmentDate = new Date(appointment.start)
-      .toISOString()
-      .split("T")[0];
-    const payloadDate = new Date(payload.start).toISOString().split("T")[0];
+    const appointmentDate = toISODateFormat(appointment.start).split("T")[0];
+    const payloadDate = toISODateFormat(payload.start).split("T")[0];
 
     if (appointmentDate !== payloadDate) {
       return true;

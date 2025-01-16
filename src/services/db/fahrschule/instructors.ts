@@ -5,6 +5,8 @@ import {
   NotFoundError,
 } from "../../../middleware/appError.js";
 import { messages } from "../../../config/messages.js";
+import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
+import { de } from "date-fns/locale";
 
 const prisma = new PrismaClient();
 
@@ -99,11 +101,9 @@ async function createInstructor(
             classes: { connect: data.classes.map((x) => ({ id: x })) },
           }),
         },
-        ...{
-          ...(data.vehicles && {
-            vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
-          }),
-        },
+        ...(data.vehicles && {
+          vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
+        }),
         availability: {
           createMany: {
             data: [
@@ -259,6 +259,87 @@ async function getAvailableVehiclesService(props: {
   return vehicles?.vehicles;
 }
 
+async function getAvailabilityService(props: {
+  instructor_id: string;
+  date: string;
+}) {
+  if (!props.instructor_id) {
+    throw new BadRequestError("Instructor ID is required");
+  }
+
+  if (!props.date) {
+    throw new BadRequestError("Date is required");
+  }
+
+  const recordExist = await prisma.drivingInstructor.findUnique({
+    where: { id: props.instructor_id },
+    include: {
+      availability: true,
+      training_appointments: {
+        where: {
+          archived_at: null,
+          deleted_at: null,
+          start: {
+            gte: new Date(props.date),
+            lt: addMinutes(new Date(props.date), 24 * 60), // End of the day
+          },
+        },
+      },
+    },
+  });
+
+  if (!recordExist) {
+    throw new NotFoundError(
+      `Instructor with ID ${props.instructor_id} not found`
+    );
+  }
+
+  const { availability, training_appointments } = recordExist;
+
+  // Filter availability for the specific day
+  const dayAvailability = availability.filter((slot) => {
+    const slotDay = format(parseISO(props.date), "EEEE", {
+      locale: de,
+    });
+    return slot.day === slotDay;
+  });
+
+  if (dayAvailability.length === 0) {
+    return [];
+  }
+
+  const availableTimes = [];
+
+  dayAvailability.forEach((slot) => {
+    const datePart = props.date.split("T")[0];
+    let currentTime = parseISO(`${datePart}T${slot.from_time}`);
+    const endTime = parseISO(`${datePart}T${slot.till_time}`);
+
+    while (isBefore(currentTime, endTime)) {
+      const nextTime = addMinutes(currentTime, 15);
+      const currentTimePlus45 = addMinutes(currentTime, 45);
+
+      const isBooked = training_appointments.some((appointment) => {
+        const appointmentStart = new Date(appointment.start);
+        const appointmentEnd = new Date(appointment.end);
+
+        return (
+          (currentTime < appointmentEnd && nextTime > appointmentStart) ||
+          (nextTime < appointmentEnd && currentTime > appointmentStart)
+        );
+      });
+
+      if (!isBooked && !isAfter(currentTimePlus45, endTime)) {
+        availableTimes.push(format(currentTime, "HH:mm"));
+      }
+
+      currentTime = nextTime;
+    }
+  });
+
+  return availableTimes;
+}
+
 export {
   getAvailableVehiclesService,
   getAllInstructors,
@@ -267,4 +348,5 @@ export {
   updateInstructor,
   deleteInstructors,
   checkInstructorExist,
+  getAvailabilityService,
 };

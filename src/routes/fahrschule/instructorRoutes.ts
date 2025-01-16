@@ -6,6 +6,7 @@ import {
   getInstructors,
   getInstructor,
   getAvailableVehicleController,
+  getAvailabilityController,
 } from "../../controllers/fahrschule/instructorController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 
@@ -17,14 +18,17 @@ instructorRoutes
   .get(protect, getInstructors)
   .post(protect, registerInstructor);
 
+instructorRoutes.get("/availability/times/:id", getAvailabilityController);
+
 instructorRoutes.get(
   "/vehicles/availability/:id",
+  protect,
   getAvailableVehicleController
 );
 
 instructorRoutes
   .route("/:id")
-  .get(getInstructor)
+  .get(protect, getInstructor)
   .patch(protect, updateInstructor);
 
 export default instructorRoutes;
