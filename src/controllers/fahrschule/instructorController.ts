@@ -9,6 +9,7 @@ import {
   checkInstructorExist,
   getAvailableVehiclesService,
   getAvailabilityService,
+  getInstructorAvailabilityDaysService,
 } from "../../services/db/fahrschule/instructors.js";
 import {
   generateUniqueNumericalID,
@@ -205,8 +206,26 @@ const getAvailabilityController: RequestHandler = asyncHandler(
   }
 );
 
+// @desc        Get instructor availability days
+// route        GET api/v1/instructors/availability/days
+// @access      Private
+const getInstructorAvailabilityDaysController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id }: { id?: string } = req.params;
+
+      const availabilityDays = await getInstructorAvailabilityDaysService(id);
+
+      res.status(200).json(availabilityDays);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
   getAvailableVehicleController,
+  getInstructorAvailabilityDaysController,
   registerInstructor,
   updateInstructor,
   deleteInstructor,

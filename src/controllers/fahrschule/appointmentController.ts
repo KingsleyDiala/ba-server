@@ -63,13 +63,13 @@ const createTestAppointmentController: RequestHandler<
   {},
   {},
   ITrainingAppointment
-> = asyncHandler(async (req, res) => {
+> = asyncHandler(async (req, res, next) => {
   try {
     const payload = req.body;
     const result = await createTestAppointment(payload);
     res.status(201).json(result);
   } catch (error) {
-    res.status(400).json({ msg: error.message });
+    next(error);
   }
 });
 

@@ -23,14 +23,14 @@ const getAppointment = asyncHandler(async (req, res) => {
         res.status(404).json({ msg: messages.notFound });
     }
 });
-const createTestAppointmentController = asyncHandler(async (req, res) => {
+const createTestAppointmentController = asyncHandler(async (req, res, next) => {
     try {
         const payload = req.body;
         const result = await createTestAppointment(payload);
         res.status(201).json(result);
     }
     catch (error) {
-        res.status(400).json({ msg: error.message });
+        next(error);
     }
 });
 const createDriveAppointmentController = asyncHandler(async (req, res, next) => {

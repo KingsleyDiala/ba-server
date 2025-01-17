@@ -17,6 +17,7 @@ const testFields = [
     "payments",
     "vehicle",
     "class",
+    "units",
     "email_invoice",
 ];
 trainingAppointmentsRoutes

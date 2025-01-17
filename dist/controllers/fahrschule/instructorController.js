@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructor as patchInstructor, deleteInstructors, checkInstructorExist, getAvailableVehiclesService, getAvailabilityService, } from "../../services/db/fahrschule/instructors.js";
+import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructor as patchInstructor, deleteInstructors, checkInstructorExist, getAvailableVehiclesService, getAvailabilityService, getInstructorAvailabilityDaysService, } from "../../services/db/fahrschule/instructors.js";
 import { generateUniqueNumericalID, getFormattedDate, } from "../../services/db/auxFunctions.js";
 // @desc        Get instructors
 // route        GET api/v1/instructors/
@@ -154,5 +154,18 @@ const getAvailabilityController = asyncHandler(async (req, res, next) => {
         next(error);
     }
 });
-export { getAvailableVehicleController, registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, getAvailabilityController, };
+// @desc        Get instructor availability days
+// route        GET api/v1/instructors/availability/days
+// @access      Private
+const getInstructorAvailabilityDaysController = asyncHandler(async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const availabilityDays = await getInstructorAvailabilityDaysService(id);
+        res.status(200).json(availabilityDays);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+export { getAvailableVehicleController, getInstructorAvailabilityDaysController, registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, getAvailabilityController, };
 //# sourceMappingURL=instructorController.js.map

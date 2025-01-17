@@ -1,10 +1,10 @@
 import expressAsyncHandler from "express-async-handler";
 import { check, validationResult } from "express-validator";
-import { DrivingAppointmentTypes, TrainingTestAppointmentStatus, } from "../../../services/Types/index.js";
+import { DrivingAppointmentTypes, TrainingTestAppointmentStatus, TrainingTestType, } from "../../../services/Types/index.js";
 const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
     // Validate required fields
     await check("type", "Appointment type is required")
-        .isIn(Object.values(DrivingAppointmentTypes))
+        .isIn(Object.values(DrivingAppointmentTypes && TrainingTestType))
         .run(req);
     await check("start", "start date is required and must be a valid date type")
         .notEmpty()

@@ -340,7 +340,34 @@ async function getAvailabilityService(props: {
   return availableTimes;
 }
 
+async function getInstructorAvailabilityDaysService(instructor_id: string) {
+  if (!instructor_id) {
+    throw new BadRequestError("Instructor ID is required");
+  }
+
+  const recordExist = await prisma.drivingInstructor.findUnique({
+    where: { id: instructor_id },
+    select: {
+      availability: {
+        select: {
+          day: true,
+          from_time: true,
+          till_time: true,
+          is_available: true,
+        },
+      },
+    },
+  });
+
+  if (!recordExist) {
+    throw new NotFoundError(`Instructor with ID ${instructor_id} not found`);
+  }
+
+  return recordExist.availability;
+}
+
 export {
+  getInstructorAvailabilityDaysService,
   getAvailableVehiclesService,
   getAllInstructors,
   getInstructor,
