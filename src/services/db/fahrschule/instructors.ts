@@ -1,4 +1,4 @@
-import { Class, PrismaClient, Vehicle } from "@prisma/client";
+import { Availability, Class, PrismaClient, Vehicle } from "@prisma/client";
 import { DrivingInstructor } from "@prisma/client";
 import {
   BadRequestError,
@@ -7,6 +7,7 @@ import {
 import { messages } from "../../../config/messages.js";
 import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
+import { getFormattedDate } from "../auxFunctions.js";
 
 const prisma = new PrismaClient();
 
@@ -51,24 +52,84 @@ async function getInstructor(props: { id?: string }) {
 }
 
 // Update drivingInstructor
-async function updateInstructor(
-  data: Partial<DrivingInstructor & { classes: string[]; vehicles: string[] }>
+async function updateInstructorService(
+  id: string,
+  payload: Partial<
+    DrivingInstructor & {
+      classes?: string[];
+      vehicles?: string[];
+      availability?: Partial<Availability>[];
+    }
+  >
 ): Promise<DrivingInstructor & { classes: Class[]; vehicles: Vehicle[] }> {
   try {
+    const recordExist = await checkInstructorExist({ id: id });
+
+    // Trow error if instructor doesn't exist
+    if (!recordExist) {
+      throw new NotFoundError(messages.notFound(id));
+    }
+
+    // check that classes exists;
+    const classes =
+      payload.classes &&
+      (await prisma.class.findMany({
+        where: {
+          id: { in: payload.classes },
+        },
+        select: { name: true },
+      }));
+
+    if (payload.classes && classes.length < payload.classes.length) {
+      throw new Error("Provided classes are invalid");
+    }
+
+    const data = {
+      ...(payload.salutation && {
+        gender:
+          payload.salutation === "Herr" || payload.salutation === "Mr."
+            ? "Männlich"
+            : "Weiblich",
+      }),
+      ...(payload.birthday && {
+        birthday: getFormattedDate(payload.birthday),
+      }),
+    };
+
     const record = await prisma.drivingInstructor.update({
-      where: { id: data.id },
+      where: { id: id },
       data: {
         ...data,
-        ...{
-          ...(data.classes && {
-            classes: { connect: data.classes.map((x) => ({ id: x })) },
-          }),
-        },
-        ...{
-          ...(data.vehicles && {
-            vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
-          }),
-        },
+        ...(payload.birthday && {
+          birthday: getFormattedDate(payload.birthday),
+        }),
+        ...(payload.salutation && {
+          gender:
+            payload.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
+        }),
+        ...(payload.classes && {
+          classes: { connect: payload.classes.map((x: string) => ({ id: x })) },
+          training_classes: classes.map((x) => x.name),
+        }),
+        ...(payload.vehicles && {
+          vehicles: {
+            connect: payload.vehicles.map((x: string) => ({ id: x })),
+          },
+        }),
+        ...(payload.availability && {
+          availability: {
+            updateMany: payload.availability.map(
+              (availabilityUpdate: Availability) => ({
+                where: { id: availabilityUpdate.id },
+                data: {
+                  day: availabilityUpdate.day,
+                  from_time: availabilityUpdate.from_time,
+                  till_time: availabilityUpdate.till_time,
+                },
+              })
+            ),
+          },
+        }),
       },
       include: {
         classes: true,
@@ -372,7 +433,7 @@ export {
   getAllInstructors,
   getInstructor,
   createInstructor,
-  updateInstructor,
+  updateInstructorService,
   deleteInstructors,
   checkInstructorExist,
   getAvailabilityService,

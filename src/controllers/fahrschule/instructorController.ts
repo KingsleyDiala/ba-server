@@ -4,7 +4,7 @@ import {
   getAllInstructors,
   getInstructor as getSingleInstructor,
   createInstructor,
-  updateInstructor as patchInstructor,
+  updateInstructorService,
   deleteInstructors,
   checkInstructorExist,
   getAvailableVehiclesService,
@@ -82,7 +82,10 @@ const registerInstructor: RequestHandler = asyncHandler(async (req, res) => {
     id: instructor.id,
   };
 
-  const updatedInstructor = await patchInstructor(update);
+  const updatedInstructor = await updateInstructorService(
+    instructor.id,
+    update
+  );
 
   res.status(201).json(updatedInstructor);
 });
@@ -91,41 +94,13 @@ const registerInstructor: RequestHandler = asyncHandler(async (req, res) => {
 // route        PATCH api/instructors/instructor
 // @access      private
 const updateInstructor: RequestHandler = asyncHandler(async (req, res) => {
-  const { id } = req.body;
+  const { id } = req.params;
+  const payload = req.body;
 
-  const recordExist = await checkInstructorExist({ id: id });
-
-  // Trow error if instructor doesn't exist
-  if (!recordExist) {
-    res.status(404);
-    throw new Error(`Record not found! Cannot update record with id ${id}.`);
-  }
-
-  const data = {
-    ...req.body,
-    ...{
-      ...(req.body.salutation && {
-        gender:
-          req.body.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
-      }),
-    },
-    ...{
-      ...(req.body.birthday && {
-        birthday: getFormattedDate(req.body.birthday),
-      }),
-    },
-  };
   // Patch instructor with new data
-  const updatedRecord = await patchInstructor(data);
+  const updatedRecord = await updateInstructorService(id, payload);
 
-  const update = {
-    training_classes: updatedRecord.classes?.map((x) => x.name),
-    id: updatedRecord.id,
-  };
-
-  const updatedInstructor = await patchInstructor(update);
-
-  res.status(200).json(updatedInstructor);
+  res.status(200).json(updatedRecord);
 });
 
 // @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array

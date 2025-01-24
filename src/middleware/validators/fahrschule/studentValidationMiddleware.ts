@@ -22,8 +22,13 @@ const commonArrayValidator = (field: string, message: string) =>
     .isArray()
     .custom((arr) => arr.every((item: any) => typeof item === "string"));
 
-const commonDateValidator = (field: string, message) =>
-  check(field, message).optional().isISO8601();
+const commonDateValidator = (field: string, message: string) =>
+  check(field, message)
+    .optional({ nullable: true })
+    .custom(
+      (value) => value === null || value === "" || !isNaN(Date.parse(value))
+    )
+    .withMessage(`${field} must be null, empty, or a valid ISO8601 date`);
 
 const validationSchemas = {
   requiredString: (field: string, max: number = 50) =>

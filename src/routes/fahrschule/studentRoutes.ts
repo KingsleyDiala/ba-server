@@ -61,6 +61,7 @@ const allowedEditFields = [
   "tickets",
   "orders",
   "archived_at",
+  "status",
 ];
 
 const studentRoutes = express.Router();

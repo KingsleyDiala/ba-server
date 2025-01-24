@@ -3,6 +3,7 @@ import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js
 import { messages } from "../../../config/messages.js";
 import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
+import { getFormattedDate } from "../auxFunctions.js";
 const prisma = new PrismaClient();
 // Return all instructors
 async function getAllInstructors() {
@@ -42,22 +43,65 @@ async function getInstructor(props) {
     return record;
 }
 // Update drivingInstructor
-async function updateInstructor(data) {
+async function updateInstructorService(id, payload) {
     try {
+        const recordExist = await checkInstructorExist({ id: id });
+        // Trow error if instructor doesn't exist
+        if (!recordExist) {
+            throw new NotFoundError(messages.notFound(id));
+        }
+        // check that classes exists;
+        const classes = payload.classes &&
+            (await prisma.class.findMany({
+                where: {
+                    id: { in: payload.classes },
+                },
+                select: { name: true },
+            }));
+        if (payload.classes && classes.length < payload.classes.length) {
+            throw new Error("Provided classes are invalid");
+        }
+        const data = {
+            ...(payload.salutation && {
+                gender: payload.salutation === "Herr" || payload.salutation === "Mr."
+                    ? "Männlich"
+                    : "Weiblich",
+            }),
+            ...(payload.birthday && {
+                birthday: getFormattedDate(payload.birthday),
+            }),
+        };
         const record = await prisma.drivingInstructor.update({
-            where: { id: data.id },
+            where: { id: id },
             data: {
                 ...data,
-                ...{
-                    ...(data.classes && {
-                        classes: { connect: data.classes.map((x) => ({ id: x })) },
-                    }),
-                },
-                ...{
-                    ...(data.vehicles && {
-                        vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
-                    }),
-                },
+                ...(payload.birthday && {
+                    birthday: getFormattedDate(payload.birthday),
+                }),
+                ...(payload.salutation && {
+                    gender: payload.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
+                }),
+                ...(payload.classes && {
+                    classes: { connect: payload.classes.map((x) => ({ id: x })) },
+                    training_classes: classes.map((x) => x.name),
+                }),
+                ...(payload.vehicles && {
+                    vehicles: {
+                        connect: payload.vehicles.map((x) => ({ id: x })),
+                    },
+                }),
+                ...(payload.availability && {
+                    availability: {
+                        updateMany: payload.availability.map((availabilityUpdate) => ({
+                            where: { id: availabilityUpdate.id },
+                            data: {
+                                day: availabilityUpdate.day,
+                                from_time: availabilityUpdate.from_time,
+                                till_time: availabilityUpdate.till_time,
+                            },
+                        })),
+                    },
+                }),
             },
             include: {
                 classes: true,
@@ -309,5 +353,5 @@ async function getInstructorAvailabilityDaysService(instructor_id) {
     }
     return recordExist.availability;
 }
-export { getInstructorAvailabilityDaysService, getAvailableVehiclesService, getAllInstructors, getInstructor, createInstructor, updateInstructor, deleteInstructors, checkInstructorExist, getAvailabilityService, };
+export { getInstructorAvailabilityDaysService, getAvailableVehiclesService, getAllInstructors, getInstructor, createInstructor, updateInstructorService, deleteInstructors, checkInstructorExist, getAvailabilityService, };
 //# sourceMappingURL=instructors.js.map

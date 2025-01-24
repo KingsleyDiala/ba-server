@@ -26,6 +26,7 @@ import priceListRoutes, { priceListItemsRoutes, } from "./routes/fahrschule/pric
 import taxRateRoutes from "./routes/fahrschule/static-data/taxRateRoutes.js";
 import priceListEntryTypeRoutes from "./routes/fahrschule/static-data/priceListEntryTypesRoutes.js";
 import uploadRoutes from "./routes/fahrschule/UploadRoutes.js";
+import countriesRoute from "./routes/countries.js";
 // Initialize module
 dotenv.config();
 const app = express();
@@ -53,6 +54,8 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/users", userRoutes);
 // App Theme Routes
 app.use("/api/v1/app-theme", appThemeRoutes);
+// Fetch all countries
+app.use("/api/v1/countries", countriesRoute);
 // Fahrschule Routes
 app.use("/api/v1/fahrschule/tickets", ticketRoutes);
 app.use("/api/v1/fahrschule/students", studentRoutes);

@@ -7,7 +7,13 @@
     "sourceMap": true,
     "outDir": "dist",
     "noUnusedLocals": true,
-    "noUnusedParameters": true
+    "noUnusedParameters": true,
+    "baseUrl": "./",
+    "paths": {
+      "@resource/*": ["resource/*"]
+    },
+    "resolveJsonModule": true,
+    "esModuleInterop": true
   },
   "include": [
     "src/**/*",
