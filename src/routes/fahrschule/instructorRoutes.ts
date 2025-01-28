@@ -26,6 +26,7 @@ instructorRoutes.get(
 );
 instructorRoutes.get(
   "/availability/days/:id",
+  protect,
   getInstructorAvailabilityDaysController
 );
 

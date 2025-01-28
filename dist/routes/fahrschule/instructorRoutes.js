@@ -8,7 +8,7 @@ instructorRoutes
     .get(protect, getInstructors)
     .post(protect, registerInstructor);
 instructorRoutes.get("/availability/times/:id", protect, getAvailabilityController);
-instructorRoutes.get("/availability/days/:id", getInstructorAvailabilityDaysController);
+instructorRoutes.get("/availability/days/:id", protect, getInstructorAvailabilityDaysController);
 instructorRoutes.get("/vehicles/availability/:id", protect, getAvailableVehicleController);
 instructorRoutes
     .route("/:id")

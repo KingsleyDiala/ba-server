@@ -17,9 +17,15 @@ async function getAllInstructors() {
     const record = await prisma.drivingInstructor.findMany({
       where: { deleted_at: null },
       include: {
-        classes: true,
-        vehicles: true,
+        classes: { where: { deleted_at: null } },
+        vehicles: { where: { deleted_at: null } },
         image: true,
+        availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
+        students: { where: { deleted_at: null }, include: { image: true } },
+        training_appointments: {
+          where: { deleted_at: null },
+          include: { class: true },
+        },
       },
     });
     return record;
@@ -42,111 +48,115 @@ async function getInstructor(props: { id?: string }) {
   const record = await prisma.drivingInstructor.findFirst({
     where: { OR: [{ id: props.id }, { email: props.id }], deleted_at: null },
     include: {
-      classes: true,
-      vehicles: true,
+      classes: { where: { deleted_at: null } },
+      vehicles: { where: { deleted_at: null } },
       image: true,
+      availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
+      students: { where: { deleted_at: null }, include: { image: true } },
+      training_appointments: {
+        where: { deleted_at: null },
+        include: { class: true },
+      },
     },
   });
 
   return record;
 }
 
-// Update drivingInstructor
-async function updateInstructorService(
-  id: string,
+interface IUpdateInstructorService {
+  id: string;
   payload: Partial<
     DrivingInstructor & {
       classes?: string[];
       vehicles?: string[];
       availability?: Partial<Availability>[];
     }
-  >
+  >;
+}
+
+// Update drivingInstructor
+async function updateInstructorService(
+  props: IUpdateInstructorService
 ): Promise<DrivingInstructor & { classes: Class[]; vehicles: Vehicle[] }> {
-  try {
-    const recordExist = await checkInstructorExist({ id: id });
+  const recordExist = await checkInstructorExist({ id: props.id });
 
-    // Trow error if instructor doesn't exist
-    if (!recordExist) {
-      throw new NotFoundError(messages.notFound(id));
-    }
-
-    // check that classes exists;
-    const classes =
-      payload.classes &&
-      (await prisma.class.findMany({
-        where: {
-          id: { in: payload.classes },
-        },
-        select: { name: true },
-      }));
-
-    if (payload.classes && classes.length < payload.classes.length) {
-      throw new Error("Provided classes are invalid");
-    }
-
-    const data = {
-      ...(payload.salutation && {
-        gender:
-          payload.salutation === "Herr" || payload.salutation === "Mr."
-            ? "Männlich"
-            : "Weiblich",
-      }),
-      ...(payload.birthday && {
-        birthday: getFormattedDate(payload.birthday),
-      }),
-    };
-
-    const record = await prisma.drivingInstructor.update({
-      where: { id: id },
-      data: {
-        ...data,
-        ...(payload.birthday && {
-          birthday: getFormattedDate(payload.birthday),
-        }),
-        ...(payload.salutation && {
-          gender:
-            payload.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
-        }),
-        ...(payload.classes && {
-          classes: { connect: payload.classes.map((x: string) => ({ id: x })) },
-          training_classes: classes.map((x) => x.name),
-        }),
-        ...(payload.vehicles && {
-          vehicles: {
-            connect: payload.vehicles.map((x: string) => ({ id: x })),
-          },
-        }),
-        ...(payload.availability && {
-          availability: {
-            updateMany: payload.availability.map(
-              (availabilityUpdate: Availability) => ({
-                where: { id: availabilityUpdate.id },
-                data: {
-                  day: availabilityUpdate.day,
-                  from_time: availabilityUpdate.from_time,
-                  till_time: availabilityUpdate.till_time,
-                },
-              })
-            ),
-          },
-        }),
-      },
-      include: {
-        classes: true,
-        vehicles: true,
-        image: true,
-      },
-    });
-
-    return record;
-  } catch (error) {
-    throw new Error(
-      error.message ||
-        "Prisma encountered a problem while updating record in database!"
-    );
-  } finally {
-    await prisma.$disconnect();
+  // Trow error if instructor doesn't exist
+  if (!recordExist) {
+    throw new NotFoundError(messages.notFound(props.id));
   }
+
+  // check that classes exists;
+  const classes =
+    props.payload.classes &&
+    (await prisma.class.findMany({
+      where: {
+        id: { in: props.payload.classes },
+      },
+      select: { name: true },
+    }));
+
+  if (props.payload.classes && classes.length < props.payload.classes.length) {
+    throw new Error("Provided classes are invalid");
+  }
+
+  const data = {
+    ...props.payload,
+    ...(props.payload.salutation && {
+      gender:
+        props.payload.salutation === "Herr" ||
+        props.payload.salutation === "Mr."
+          ? "Männlich"
+          : "Weiblich",
+    }),
+    ...(props.payload.birthday && {
+      birthday: getFormattedDate(props.payload.birthday),
+    }),
+  };
+
+  const record = await prisma.drivingInstructor.update({
+    where: { id: props.id },
+    data: {
+      ...data,
+      ...(data.classes && {
+        classes: {
+          connect: data.classes.map((x: string) => ({ id: x })),
+        },
+        training_classes: classes.map((x) => x.name),
+      }),
+      ...(data.vehicles && {
+        vehicles: {
+          connect: data.vehicles.map((x: string) => ({ id: x })),
+        },
+      }),
+      ...(data.availability && {
+        availability: {
+          updateMany: data.availability.map(
+            (availabilityUpdate: Availability) => ({
+              where: { id: availabilityUpdate.id },
+              data: {
+                is_available: availabilityUpdate.is_available,
+                from_time: availabilityUpdate.from_time,
+                till_time: availabilityUpdate.till_time,
+              },
+            })
+          ),
+        },
+      }),
+    },
+    include: {
+      classes: { where: { deleted_at: null } },
+      vehicles: { where: { deleted_at: null } },
+      image: true,
+      availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
+      students: { where: { deleted_at: null }, include: { image: true } },
+      training_appointments: {
+        where: { deleted_at: null },
+        include: { class: true },
+      },
+    },
+  });
+
+  return record;
 }
 
 // Create new drivingInstructor
@@ -208,9 +218,15 @@ async function createInstructor(
         },
       },
       include: {
-        classes: true,
-        vehicles: true,
+        classes: { where: { deleted_at: null } },
+        vehicles: { where: { deleted_at: null } },
         image: true,
+        availability: { where: { deleted_at: null } },
+        students: { where: { deleted_at: null }, include: { image: true } },
+        training_appointments: {
+          where: { deleted_at: null },
+          include: { class: true },
+        },
       },
     });
 

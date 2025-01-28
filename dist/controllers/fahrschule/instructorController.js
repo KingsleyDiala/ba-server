@@ -54,18 +54,29 @@ const registerInstructor = asyncHandler(async (req, res) => {
         training_classes: instructor.classes.map((x) => x.name),
         id: instructor.id,
     };
-    const updatedInstructor = await updateInstructorService(instructor.id, update);
+    const updatedInstructor = await updateInstructorService({
+        id: instructor.id,
+        payload: update,
+    });
     res.status(201).json(updatedInstructor);
 });
 // @desc        UPDATE instructors profile
 // route        PATCH api/instructors/instructor
 // @access      private
-const updateInstructor = asyncHandler(async (req, res) => {
-    const { id } = req.params;
-    const payload = req.body;
-    // Patch instructor with new data
-    const updatedRecord = await updateInstructorService(id, payload);
-    res.status(200).json(updatedRecord);
+const updateInstructor = asyncHandler(async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const payload = req.body;
+        // Patch instructor with new data
+        const updatedRecord = await updateInstructorService({
+            id: id,
+            payload: payload,
+        });
+        res.status(200).json(updatedRecord);
+    }
+    catch (error) {
+        next(error);
+    }
 });
 // @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array
 // route        DELETE api/instructors
