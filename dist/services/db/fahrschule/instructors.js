@@ -1,35 +1,27 @@
 import { PrismaClient } from "@prisma/client";
-import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
 import { messages } from "../../../config/messages.js";
 import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
-import { getFormattedDate } from "../auxFunctions.js";
+import { generateUniqueNumericalID, getFormattedDate, } from "../auxFunctions.js";
 const prisma = new PrismaClient();
 // Return all instructors
 async function getAllInstructors() {
-    try {
-        const record = await prisma.drivingInstructor.findMany({
-            where: { deleted_at: null },
-            include: {
-                classes: { where: { deleted_at: null } },
-                vehicles: { where: { deleted_at: null } },
-                image: true,
-                availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
-                students: { where: { deleted_at: null }, include: { image: true } },
-                training_appointments: {
-                    where: { deleted_at: null },
-                    include: { class: true },
-                },
+    const record = await prisma.drivingInstructor.findMany({
+        where: { deleted_at: null },
+        include: {
+            classes: { where: { deleted_at: null } },
+            vehicles: { where: { deleted_at: null } },
+            image: true,
+            availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
+            students: { where: { deleted_at: null }, include: { image: true } },
+            training_appointments: {
+                where: { deleted_at: null },
+                include: { class: true },
             },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+        },
+    });
+    return record;
 }
 // Return single drivingInstructor
 async function getInstructor(props) {
@@ -61,16 +53,39 @@ async function updateInstructorService(props) {
     if (!recordExist) {
         throw new NotFoundError(messages.notFound(props.id));
     }
-    // check that classes exists;
-    const classes = props.payload.classes &&
-        (await prisma.class.findMany({
+    // Check that classes exist
+    const classes = await prisma.class.findMany({
+        where: {
+            id: { in: props.payload.classes },
+            deleted_at: null,
+        },
+        select: { id: true, name: true },
+    });
+    // Extract ids
+    const classIds = classes.map((x) => x.id);
+    // Identify missing ids
+    const unavailableClasses = props.payload.classes.filter((x) => !classIds.includes(x));
+    // Throw error if a class is found unavailable
+    if (unavailableClasses.length) {
+        throw new BadRequestError(`Bereitgestellte Klassen: ${unavailableClasses.join(", ")} sind ungültig oder gelöscht`);
+    }
+    // Validate vehicles
+    if (props.payload.vehicles && props.payload.vehicles.length > 0) {
+        const vehicles = await prisma.vehicle.findMany({
             where: {
-                id: { in: props.payload.classes },
+                id: { in: props.payload.vehicles },
+                deleted_at: null,
             },
-            select: { name: true },
-        }));
-    if (props.payload.classes && classes.length < props.payload.classes.length) {
-        throw new Error("Provided classes are invalid");
+            select: { id: true },
+        });
+        // Extract vehicles
+        const vehicleIds = vehicles.map((x) => x.id);
+        // Identify false ids
+        const unavailableVehicles = props.payload.vehicles.filter((x) => !vehicleIds.includes(x));
+        // throw error if an id is false
+        if (unavailableVehicles.length) {
+            throw new BadRequestError(`Bereitgestellte Fahrzeuge: ${unavailableVehicles.join(", ")} sind ungültig oder gelöscht`);
+        }
     }
     const data = {
         ...props.payload,
@@ -128,98 +143,150 @@ async function updateInstructorService(props) {
 }
 // Create new drivingInstructor
 async function createInstructor(data) {
-    try {
-        const record = prisma.drivingInstructor.create({
-            data: {
-                ...data,
-                ...{
-                    ...(data.classes && {
-                        classes: { connect: data.classes.map((x) => ({ id: x })) },
-                    }),
-                },
-                ...(data.vehicles && {
-                    vehicles: { connect: data.vehicles.map((x) => ({ id: x })) },
-                }),
-                availability: {
-                    createMany: {
-                        data: [
-                            {
-                                day: "Montag",
-                                from_time: "08:00",
-                                till_time: "16:30",
-                            },
-                            {
-                                day: "Dienstag",
-                                from_time: "08:00",
-                                till_time: "16:30",
-                            },
-                            {
-                                day: "Mittwoch",
-                                from_time: "08:00",
-                                till_time: "16:30",
-                            },
-                            {
-                                day: "Donnerstag",
-                                from_time: "08:00",
-                                till_time: "16:30",
-                            },
-                            {
-                                day: "Freitag",
-                                from_time: "08:00",
-                                till_time: "16:30",
-                            },
-                            {
-                                day: "Samstag",
-                                from_time: "08:00",
-                                till_time: "16:30",
-                            },
-                            {
-                                day: "Sonntag",
-                                from_time: "08:00",
-                                till_time: "16:30",
-                            },
-                        ],
-                    },
-                },
+    // check that user doesn't exist in database
+    if (await checkInstructorExist({ email: data.email })) {
+        throw new ConflictError("Ein Dozent mit dieser E-Mail-Adresse ist bereits in der Datenbank vorhanden.");
+    }
+    // Check that classes exist
+    const classes = await prisma.class.findMany({
+        where: {
+            id: { in: data.classes },
+            deleted_at: null,
+        },
+        select: { id: true, name: true },
+    });
+    // Extract ids
+    const classIds = classes.map((x) => x.id);
+    // Identify missing ids
+    const unavailableClasses = data.classes.filter((x) => !classIds.includes(x));
+    // Throw error if a class is found unavailable
+    if (unavailableClasses.length) {
+        throw new BadRequestError(`Bereitgestellte Klassen: ${unavailableClasses.join(", ")} sind ungültig oder gelöscht`);
+    }
+    // Validate vehicles
+    if (data.vehicles && data.vehicles.length > 0) {
+        const vehicles = await prisma.vehicle.findMany({
+            where: {
+                id: { in: data.vehicles },
+                deleted_at: null,
             },
-            include: {
-                classes: { where: { deleted_at: null } },
-                vehicles: { where: { deleted_at: null } },
-                image: true,
-                availability: { where: { deleted_at: null } },
-                students: { where: { deleted_at: null }, include: { image: true } },
-                training_appointments: {
-                    where: { deleted_at: null },
-                    include: { class: true },
-                },
-            },
+            select: { id: true },
         });
-        return record;
+        // Extract vehicles
+        const vehicleIds = vehicles.map((x) => x.id);
+        // Identify false ids
+        const unavailableVehicles = data.vehicles.filter((x) => !vehicleIds.includes(x));
+        // throw error if an id is false
+        if (unavailableVehicles.length) {
+            throw new BadRequestError(`Bereitgestellte Fahrzeuge: ${unavailableVehicles.join(", ")} sind ungültig oder gelöscht`);
+        }
     }
-    catch (error) {
-        throw new Error(error);
+    // generate new id
+    let userID;
+    let userExist = true;
+    // Generate new id if id already assigned to a user.
+    while (userExist) {
+        userID = generateUniqueNumericalID(10);
+        userExist = await checkInstructorExist({ id: userID });
     }
-    finally {
-        await prisma.$disconnect();
-    }
+    const updatedData = {
+        ...data,
+        id: userID,
+        gender: data.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
+        birthday: getFormattedDate(data.birthday),
+        status: "Aktiv",
+    };
+    const record = prisma.drivingInstructor.create({
+        data: {
+            ...updatedData,
+            training_classes: classes.map((x) => x.name),
+            ...{
+                ...(updatedData.classes && {
+                    classes: { connect: updatedData.classes.map((x) => ({ id: x })) },
+                }),
+            },
+            ...(updatedData.vehicles && {
+                vehicles: { connect: updatedData.vehicles.map((x) => ({ id: x })) },
+            }),
+            availability: {
+                createMany: {
+                    data: [
+                        {
+                            day: "Montag",
+                            from_time: "08:00",
+                            till_time: "16:30",
+                        },
+                        {
+                            day: "Dienstag",
+                            from_time: "08:00",
+                            till_time: "16:30",
+                        },
+                        {
+                            day: "Mittwoch",
+                            from_time: "08:00",
+                            till_time: "16:30",
+                        },
+                        {
+                            day: "Donnerstag",
+                            from_time: "08:00",
+                            till_time: "16:30",
+                        },
+                        {
+                            day: "Freitag",
+                            from_time: "08:00",
+                            till_time: "16:30",
+                        },
+                        {
+                            day: "Samstag",
+                            from_time: "08:00",
+                            till_time: "16:30",
+                        },
+                        {
+                            day: "Sonntag",
+                            from_time: "08:00",
+                            till_time: "16:30",
+                        },
+                    ],
+                },
+            },
+        },
+        include: {
+            classes: { where: { deleted_at: null } },
+            vehicles: { where: { deleted_at: null } },
+            image: true,
+            availability: { where: { deleted_at: null } },
+            students: { where: { deleted_at: null }, include: { image: true } },
+            training_appointments: {
+                where: { deleted_at: null },
+                include: { class: true },
+            },
+        },
+    });
+    return record;
 }
 // Delete drivingInstructor
 async function deleteInstructors(ids) {
-    try {
-        for (const id of ids) {
-            await prisma.drivingInstructor.delete({
-                where: { id: id },
-            });
-        }
-        return true;
+    // Check if 'ids' is provided and is an array
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        throw new BadRequestError("Invalid or missing instructor IDs.");
     }
-    catch (error) {
-        console.log(error);
-        throw new Error(error.message || "Prisma encountered a problem deleting record!");
+    // Fetch all instructors with the provided IDs
+    const existingInstructors = await prisma.drivingInstructor.findMany({
+        where: { id: { in: ids } },
+        select: { id: true },
+    });
+    // Extract the IDs of the existing instructors
+    const existingIds = existingInstructors.map((instructor) => instructor.id);
+    // Identify any missing IDs
+    const missingIds = ids.filter((id) => !existingIds.includes(id));
+    // Throw an error if any IDs are missing
+    if (missingIds.length > 0) {
+        throw new NotFoundError(`Record not found! Cannot delete record with IDs: ${missingIds.join(", ")}.`);
     }
-    finally {
-        await prisma.$disconnect();
-    }
+    await prisma.drivingInstructor.deleteMany({
+        where: { id: { in: ids } },
+    });
+    return true;
 }
 // Check drivingInstructor exist
 async function checkInstructorExist({ id, email, }) {

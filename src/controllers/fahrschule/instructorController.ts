@@ -6,26 +6,22 @@ import {
   createInstructor,
   updateInstructorService,
   deleteInstructors,
-  checkInstructorExist,
   getAvailableVehiclesService,
   getAvailabilityService,
   getInstructorAvailabilityDaysService,
 } from "../../services/db/fahrschule/instructors.js";
-import {
-  generateUniqueNumericalID,
-  getFormattedDate,
-} from "../../services/db/auxFunctions.js";
-
-// Types
-import { DrivingInstructor } from "@prisma/client";
 
 // @desc        Get instructors
 // route        GET api/v1/instructors/
 // @access      Private
 // @ts-ignore
-const getInstructors: RequestHandler = asyncHandler(async (req, res) => {
-  const record = await getAllInstructors();
-  res.status(200).json(record);
+const getInstructors: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const record = await getAllInstructors();
+    res.status(200).json(record);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // @desc        Get instructor
@@ -44,51 +40,19 @@ const getInstructor: RequestHandler = asyncHandler(async (req, res, next) => {
 // @desc        Register instructors
 // route        POST api/instructors
 // @access      Public
-const registerInstructor: RequestHandler = asyncHandler(async (req, res) => {
-  const { email } = req.body;
+const registerInstructor: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const payload = req.body;
+      // Create instructor with data
+      const instructor = await createInstructor(payload);
 
-  // check that user doesn't exist in database
-  if (await checkInstructorExist({ email: email })) {
-    res.status(409).json({ message: "email" });
-    throw new Error(
-      "An instructor with that email already exists in Database."
-    );
+      res.status(201).json(instructor);
+    } catch (error) {
+      next(error);
+    }
   }
-
-  // generate new id
-  let userID: string;
-  let userExist: boolean = true;
-
-  // Generate new id if id already assigned to a user.
-  while (userExist) {
-    userID = generateUniqueNumericalID(10);
-    userExist = await checkInstructorExist({ id: userID });
-  }
-
-  const data: DrivingInstructor & { classes: string[]; vehicles: string[] } = {
-    ...req.body,
-    id: userID,
-    gender: req.body.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
-    birthday: getFormattedDate(req.body.birthday),
-    status: "Aktiv",
-  };
-
-  // Create instructor with data
-  const instructor = await createInstructor(data);
-
-  // Save the names of the selected classes
-  const update = {
-    training_classes: instructor.classes.map((x) => x.name),
-    id: instructor.id,
-  };
-
-  const updatedInstructor = await updateInstructorService({
-    id: instructor.id,
-    payload: update,
-  });
-
-  res.status(201).json(updatedInstructor);
-});
+);
 
 // @desc        UPDATE instructors profile
 // route        PATCH api/instructors/instructor
@@ -115,35 +79,26 @@ const updateInstructor: RequestHandler = asyncHandler(
 // @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array
 // route        DELETE api/instructors
 // @access      Public
-const deleteInstructor: RequestHandler = asyncHandler(async (req, res) => {
-  const idsArray: string[] = JSON.parse(req.body.ids);
+const deleteInstructor: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const idsArray: string[] = JSON.parse(req.body.ids);
 
-  // Check if 'ids' is provided and is an array
-  if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
-    res.status(400);
-    throw new Error("Invalid or missing instructor IDs.");
-  }
+      // Delete Record
+      const deletedRecord = await deleteInstructors(idsArray);
 
-  for (const id of idsArray) {
-    const recordExist = await checkInstructorExist({ id: id });
-
-    // Return error if id doesn't exist
-    if (!recordExist) {
-      res.status(404);
-      throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
+      res.status(200).json({
+        deleted: deletedRecord,
+        message:
+          idsArray.length > 1
+            ? "Records deleted successfully!"
+            : "Record deleted successfully!",
+      });
+    } catch (error) {
+      next(error);
     }
   }
-  // Delete Record
-  const deletedRecord = await deleteInstructors(idsArray);
-
-  res.status(200).json({
-    deleted: deletedRecord,
-    message:
-      idsArray.length > 1
-        ? "Records deleted successfully!"
-        : "Record deleted successfully!",
-  });
-});
+);
 
 // @desc        Get available vehicles
 // route        GET api/v1/vehicles/vehicle/id
