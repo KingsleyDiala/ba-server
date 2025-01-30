@@ -10,7 +10,10 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(
   async (req, res, next) => {
     // Validate required fields
     await check("type", "Appointment type is required")
-      .isIn(Object.values(DrivingAppointmentTypes && TrainingTestType))
+      .isIn([
+        ...Object.values(DrivingAppointmentTypes),
+        ...Object.values(TrainingTestType),
+      ])
       .run(req);
     await check("start", "start date is required and must be a valid date type")
       .notEmpty()
@@ -76,7 +79,10 @@ const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(
       .run(req);
     await check("type", "Invalid appointment type")
       .optional()
-      .isIn(Object.values(DrivingAppointmentTypes))
+      .isIn([
+        ...Object.values(DrivingAppointmentTypes),
+        ...Object.values(TrainingTestType),
+      ])
       .run(req);
     await check("start", "start date must be a valid Date type")
       .notEmpty()
