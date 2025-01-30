@@ -54,20 +54,23 @@ async function updateInstructorService(props) {
         throw new NotFoundError(messages.notFound(props.id));
     }
     // Check that classes exist
-    const classes = await prisma.class.findMany({
-        where: {
-            id: { in: props.payload.classes },
-            deleted_at: null,
-        },
-        select: { id: true, name: true },
-    });
-    // Extract ids
-    const classIds = classes.map((x) => x.id);
-    // Identify missing ids
-    const unavailableClasses = props.payload.classes.filter((x) => !classIds.includes(x));
-    // Throw error if a class is found unavailable
-    if (unavailableClasses.length) {
-        throw new BadRequestError(`Bereitgestellte Klassen: ${unavailableClasses.join(", ")} sind ungültig oder gelöscht`);
+    const classes = props.payload.classes &&
+        (await prisma.class.findMany({
+            where: {
+                id: { in: props.payload.classes },
+                deleted_at: null,
+            },
+            select: { id: true, name: true },
+        }));
+    if (props.payload.classes && classes) {
+        // Extract ids
+        const classIds = classes.map((x) => x.id);
+        // Identify missing ids
+        const unavailableClasses = props.payload.classes.filter((x) => !classIds.includes(x));
+        // Throw error if a class is found unavailable
+        if (unavailableClasses.length) {
+            throw new BadRequestError(`Bereitgestellte Klassen: ${unavailableClasses.join(", ")} sind ungültig oder gelöscht`);
+        }
     }
     // Validate vehicles
     if (props.payload.vehicles && props.payload.vehicles.length > 0) {
@@ -196,13 +199,16 @@ async function createInstructor(data) {
         birthday: getFormattedDate(data.birthday),
         status: "Aktiv",
     };
-    const record = prisma.drivingInstructor.create({
+    const record = await prisma.drivingInstructor.create({
         data: {
             ...updatedData,
             training_classes: classes.map((x) => x.name),
             ...{
                 ...(updatedData.classes && {
-                    classes: { connect: updatedData.classes.map((x) => ({ id: x })) },
+                    classes: {
+                        connect: updatedData.classes.map((x) => ({ id: x })),
+                        training_classes: classes.map((x) => x.name),
+                    },
                 }),
             },
             ...(updatedData.vehicles && {
@@ -240,11 +246,13 @@ async function createInstructor(data) {
                             day: "Samstag",
                             from_time: "08:00",
                             till_time: "16:30",
+                            is_available: false,
                         },
                         {
                             day: "Sonntag",
                             from_time: "08:00",
                             till_time: "16:30",
+                            is_available: false,
                         },
                     ],
                 },
