@@ -1,114 +1,211 @@
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
 import { messages } from "../../../config/messages.js";
+import { generateUniqueNumericalID } from "../auxFunctions.js";
 // Return all vehicles
 async function getAllVehicles() {
-    try {
-        const record = await prisma.vehicle.findMany({
-            where: { deleted_at: null },
-            include: { classes: true, appointments: true, driving_instructors: true },
-            orderBy: { name: "asc" },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting records from database!");
-    }
+    const record = await prisma.vehicle.findMany({
+        where: { deleted_at: null },
+        include: {
+            classes: { where: { deleted_at: null } },
+            appointments: { where: { deleted_at: null } },
+            driving_instructors: { where: { deleted_at: null } },
+        },
+        orderBy: { name: "asc" },
+    });
+    return record;
 }
 // Return single vehicle
 async function getVehicle({ id }) {
     if (!id) {
-        throw new Error("ID is required to get record!");
+        throw new BadRequestError("ID is required to get record!");
     }
-    try {
-        const record = await prisma.vehicle.findUnique({
-            where: { id: id },
-            include: { classes: true, appointments: true, driving_instructors: true },
-        });
-        return record;
+    const vehicleExists = await checkVehicleExist({ id: id });
+    if (!vehicleExists) {
+        throw new NotFoundError("Vehicle not found");
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting record from database!");
-    }
+    const record = await prisma.vehicle.findUnique({
+        where: { id: id, deleted_at: null },
+        include: {
+            classes: { where: { deleted_at: null } },
+            appointments: { where: { deleted_at: null } },
+            driving_instructors: { where: { deleted_at: null } },
+        },
+    });
+    return record;
 }
 // Update vehicle
-async function updateVehicle({ id, data }) {
-    delete data.id;
-    try {
-        const record = await prisma.vehicle.update({
-            where: { id: id },
-            data: {
-                ...data,
-                classes: {
-                    // @ts-ignore
-                    connect: data?.classes?.map((classId) => ({ id: classId })),
-                },
-                driving_instructors: {
-                    // @ts-ignore
-                    connect: data?.driving_instructors?.map((instructorID) => ({
-                        id: instructorID,
-                    })),
-                },
-                appointments: {
-                    // @ts-ignore
-                    connect: data?.appointments?.map((appointmentID) => ({
-                        id: appointmentID,
-                    })),
-                },
+async function updateVehicle({ id, data, }) {
+    const recordExist = await checkVehicleExist({ id: id });
+    // Throw error if vehicle doesn't exist
+    if (!recordExist) {
+        throw new Error(`Vehicle not found!`);
+    }
+    // Validate class ids
+    if (data?.classes?.length) {
+        const classes = (await prisma.class.findMany({
+            where: { id: { in: data.classes } },
+            select: { id: true },
+        })).map((x) => x.id);
+        if (classes.length < data.classes.length) {
+            // Identify invalid ids
+            const invalidIds = data.classes.filter((id) => !classes.includes(id));
+            throw new NotFoundError(`Invalid class ids: ${invalidIds}`);
+        }
+    }
+    // Validate instructor ids
+    if (data?.driving_instructors?.length) {
+        const driving_instructors = (await prisma.drivingInstructor.findMany({
+            where: { id: { in: data.driving_instructors } },
+            select: { id: true },
+        })).map((x) => x.id);
+        if (driving_instructors.length < data.driving_instructors.length) {
+            // Identify invalid ids
+            const invalidIds = data.driving_instructors.filter((id) => !driving_instructors.includes(id));
+            throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
+        }
+    }
+    // Validate appointment ids
+    if (data?.appointments?.length) {
+        const appointments = (await prisma.trainingAppointment.findMany({
+            where: { id: { in: data.appointments } },
+            select: { id: true },
+        })).map((x) => x.id);
+        if (appointments.length < data.appointments.length) {
+            // Identify invalid ids
+            const invalidIds = data.appointments.filter((id) => !appointments.includes(id));
+            throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
+        }
+    }
+    const record = await prisma.vehicle.update({
+        where: { id: id },
+        data: {
+            ...data,
+            classes: {
+                set: data?.classes?.map((id) => ({ id: id })),
             },
-            include: { classes: true, appointments: true, driving_instructors: true },
-        });
-        return record;
-    }
-    catch (error) {
-        console.log(error);
-        throw new Error("Prisma encountered a problem while updating record in database!");
-    }
+            driving_instructors: {
+                set: data?.driving_instructors?.map((id) => ({
+                    id: id,
+                })),
+            },
+            appointments: {
+                set: data?.appointments?.map((id) => ({
+                    id: id,
+                })),
+            },
+        },
+        include: {
+            classes: { where: { deleted_at: null } },
+            appointments: { where: { deleted_at: null } },
+            driving_instructors: { where: { deleted_at: null } },
+        },
+    });
+    return record;
 }
 // Create new vehicle
 async function createVehicle(data) {
-    try {
-        const record = prisma.vehicle.create({
-            data: {
-                ...data,
-                classes: {
-                    // @ts-ignore
-                    connect: data?.classes?.map((classId) => ({ id: classId })),
-                },
-                driving_instructors: {
-                    // @ts-ignore
-                    connect: data?.driving_instructors?.map((instructorID) => ({
-                        id: instructorID,
-                    })),
-                },
-                appointments: {
-                    // @ts-ignore
-                    connect: data?.appointments?.map((appointmentID) => ({
-                        id: appointmentID,
-                    })),
-                },
+    // Check if vehicle already exists
+    const recordExist = await checkVehicleExist({ name: data.name });
+    if (recordExist) {
+        throw new BadRequestError("Vehicle already exists!");
+    }
+    // Validate class ids
+    if (data?.classes?.length) {
+        const classes = (await prisma.class.findMany({
+            where: { id: { in: data.classes } },
+            select: { id: true },
+        })).map((x) => x.id);
+        if (classes.length < data.classes.length) {
+            // Identify invalid ids
+            const invalidIds = data.classes.filter((id) => !classes.includes(id));
+            throw new NotFoundError(`Invalid class ids: ${invalidIds}`);
+        }
+    }
+    // Validate instructor ids
+    if (data?.driving_instructors?.length) {
+        const driving_instructors = (await prisma.drivingInstructor.findMany({
+            where: { id: { in: data.driving_instructors } },
+            select: { id: true },
+        })).map((x) => x.id);
+        if (driving_instructors.length < data.driving_instructors.length) {
+            // Identify invalid ids
+            const invalidIds = data.driving_instructors.filter((id) => !driving_instructors.includes(id));
+            throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
+        }
+    }
+    // Validate appointment ids
+    if (data?.appointments?.length) {
+        const appointments = (await prisma.trainingAppointment.findMany({
+            where: { id: { in: data.appointments } },
+            select: { id: true },
+        })).map((x) => x.id);
+        if (appointments.length < data.appointments.length) {
+            // Identify invalid ids
+            const invalidIds = data.appointments.filter((id) => !appointments.includes(id));
+            throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
+        }
+    }
+    // generate new id
+    let vehicleID;
+    let vehicleIdExists = true;
+    // Generate new id if id already assigned to a user.
+    while (vehicleIdExists) {
+        vehicleID = generateUniqueNumericalID(5);
+        vehicleIdExists = await checkVehicleExist({ id: vehicleID });
+    }
+    // Create new vehicle object to be saved in database
+    const vehicle = {
+        ...data,
+        id: vehicleID,
+    };
+    const record = prisma.vehicle.create({
+        data: {
+            ...vehicle,
+            classes: {
+                connect: vehicle?.classes?.map((classId) => ({
+                    id: classId,
+                })),
             },
-            include: { classes: true, appointments: true, driving_instructors: true },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error(error);
-    }
+            driving_instructors: {
+                connect: vehicle?.driving_instructors?.map((instructorID) => ({
+                    id: instructorID,
+                })),
+            },
+            appointments: {
+                connect: vehicle?.appointments?.map((id) => ({
+                    id: id,
+                })),
+            },
+        },
+        include: {
+            classes: { where: { deleted_at: null } },
+            appointments: { where: { deleted_at: null } },
+            driving_instructors: { where: { deleted_at: null } },
+        },
+    });
+    return record;
 }
 // Delete vehicle
 async function deleteVehicles(ids) {
-    try {
-        for (const id of ids) {
-            await prisma.vehicle.delete({
-                where: { id: id },
-            });
-        }
-        return true;
+    // Check if 'ids' is provided and is an array
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        throw new BadRequestError("Missing vehicle IDs.");
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem deleting record/s from database");
+    // Check that ids are valid
+    const idsExist = (await prisma.vehicle.findMany({
+        where: { id: { in: ids } },
+        select: { id: true },
+    })).map((x) => x.id);
+    // Compare
+    if (idsExist.length < ids.length) {
+        // Extract ids
+        const invalidIds = ids.filter((id) => !idsExist.includes(id));
+        // Throw error
+        throw new NotFoundError(`Vehicles with ids: ${invalidIds} not found!`);
     }
+    const res = await prisma.vehicle.deleteMany({ where: { id: { in: ids } } });
+    return res;
 }
 // Check vehicle exist
 async function checkVehicleExist({ name, id, }) {
