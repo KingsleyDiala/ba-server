@@ -1,4 +1,3 @@
-import { PrismaClient, } from "@prisma/client";
 import { messages } from "../../../config/messages.js";
 import addMinutesToTime from "../../../utils/addMinutesToTime.js";
 import { getVehicle } from "./vehicles.js";
@@ -10,7 +9,7 @@ import { ConflictError, NotFoundError } from "../../../middleware/appError.js";
 import { format, parseISO } from "date-fns";
 import { de } from "date-fns/locale";
 import toISODateFormat from "../../../utils/toIsoDateFormat.js";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all training appointments
 async function getAllTrainingAppointments() {
     try {
@@ -28,9 +27,6 @@ async function getAllTrainingAppointments() {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Return single training appointment
@@ -50,9 +46,6 @@ async function getTrainingAppointment(id) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Update training appointment
@@ -180,9 +173,6 @@ async function deleteTrainingAppointments(ids) {
     catch (error) {
         throw new Error(error.message || "Prisma encountered a problem deleting record!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Check training appointment exist
 async function checkTrainingAppointmentExist(id) {
@@ -196,9 +186,6 @@ async function checkTrainingAppointmentExist(id) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem checking if user exists!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 async function createDriveAppointment(payload) {

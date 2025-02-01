@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import { Class } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 
 // Return all classes
 async function getAllClasses() {
@@ -14,13 +12,11 @@ async function getAllClasses() {
     throw new Error(
       "Prisma encountered a problem while getting records from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
 // Return single class
-async function getClass({ id }: { id?: string; }) {
+async function getClass({ id }: { id?: string }) {
   try {
     const record = await prisma.class.findUnique({
       where: { id: id },
@@ -30,8 +26,6 @@ async function getClass({ id }: { id?: string; }) {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -49,8 +43,6 @@ async function updateClass({ id, data }: { id: string; data: Class }) {
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -64,8 +56,6 @@ async function createClass(data: Class) {
     return record;
   } catch (error) {
     throw new Error(error);
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -82,13 +72,11 @@ async function deleteClasses(ids: string[]): Promise<boolean> {
     throw new Error(
       "Prisma encountered a problem deleting record/s from database"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
 // Check class exist
-async function checkClassExist({id,}: { id?: string; }): Promise<boolean> {
+async function checkClassExist({ id }: { id?: string }): Promise<boolean> {
   try {
     const record = await prisma.class.findUnique({
       where: {
@@ -99,8 +87,6 @@ async function checkClassExist({id,}: { id?: string; }): Promise<boolean> {
     return record ? true : false;
   } catch (error) {
     throw new Error("Prisma encountered a problem checking if user exists!");
-  } finally {
-    await prisma.$disconnect();
   }
 }
 

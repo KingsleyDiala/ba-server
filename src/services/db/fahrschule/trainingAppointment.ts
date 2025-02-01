@@ -1,6 +1,5 @@
 import {
   DrivingInstructor,
-  PrismaClient,
   Student,
   TestPlanner,
   TrainingAppointment,
@@ -21,8 +20,7 @@ import { ConflictError, NotFoundError } from "../../../middleware/appError.js";
 import { format, parseISO } from "date-fns";
 import { de } from "date-fns/locale";
 import toISODateFormat from "../../../utils/toIsoDateFormat.js";
-
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 
 // Return all training appointments
 async function getAllTrainingAppointments() {
@@ -42,8 +40,6 @@ async function getAllTrainingAppointments() {
     throw new Error(
       "Prisma encountered a problem while getting records from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -65,8 +61,6 @@ async function getTrainingAppointment(id: number) {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -230,8 +224,6 @@ async function deleteTrainingAppointments(ids: number[]): Promise<boolean> {
     throw new Error(
       error.message || "Prisma encountered a problem deleting record!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -247,8 +239,6 @@ async function checkTrainingAppointmentExist(id: number): Promise<boolean> {
     return record.length > 0 ? true : false;
   } catch (error) {
     throw new Error("Prisma encountered a problem checking if user exists!");
-  } finally {
-    await prisma.$disconnect();
   }
 }
 

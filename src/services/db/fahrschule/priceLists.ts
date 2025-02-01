@@ -1,6 +1,5 @@
-import { PrismaClient, PriceList, PriceListItem } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { PriceList, PriceListItem } from "@prisma/client";
+import prisma from "../../../prismaClient.js";
 
 class PriceListService {
   // Fetch all price lists with related data

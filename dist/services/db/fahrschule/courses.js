@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all courses
 async function getAllCourses() {
     try {
@@ -12,9 +11,6 @@ async function getAllCourses() {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Return single course
@@ -32,13 +28,9 @@ async function getCourse({ id }) {
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
-;
 // Update course
-async function updateCourse({ id, data }) {
+async function updateCourse({ id, data, }) {
     delete data.id;
     try {
         const record = await prisma.trainingCourse.update({
@@ -57,9 +49,6 @@ async function updateCourse({ id, data }) {
     catch (error) {
         console.log(error);
         throw new Error("Prisma encountered a problem while updating record in database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Create new course
@@ -85,9 +74,6 @@ async function createCourse(data) {
     catch (error) {
         throw new Error(error);
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Delete course
 async function deleteCourses(ids) {
@@ -102,16 +88,12 @@ async function deleteCourses(ids) {
     catch (error) {
         throw new Error("Prisma encountered a problem deleting record/s from database");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Check course exist
 async function checkCourseExist({ id }) {
     if (!id) {
         throw new Error("ID is required to check if record exists!");
     }
-    ;
     try {
         const record = await prisma.trainingCourse.findUnique({
             where: {
@@ -123,9 +105,6 @@ async function checkCourseExist({ id }) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem checking if user exists!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 export { getAllCourses, getCourse, createCourse, updateCourse, deleteCourses, checkCourseExist, };

@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all classes
 async function getAllClasses() {
     try {
@@ -10,9 +9,6 @@ async function getAllClasses() {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Return single class
@@ -25,9 +21,6 @@ async function getClass({ id }) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Update class
@@ -43,9 +36,6 @@ async function updateClass({ id, data }) {
     catch (error) {
         throw new Error("Prisma encountered a problem while updating record in database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Create new class
 async function createClass(data) {
@@ -57,9 +47,6 @@ async function createClass(data) {
     }
     catch (error) {
         throw new Error(error);
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Delete class
@@ -75,12 +62,9 @@ async function deleteClasses(ids) {
     catch (error) {
         throw new Error("Prisma encountered a problem deleting record/s from database");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Check class exist
-async function checkClassExist({ id, }) {
+async function checkClassExist({ id }) {
     try {
         const record = await prisma.class.findUnique({
             where: {
@@ -91,9 +75,6 @@ async function checkClassExist({ id, }) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem checking if user exists!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 export { getAllClasses, getClass, createClass, updateClass, deleteClasses, checkClassExist, };

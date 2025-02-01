@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all branches
 async function getAllBranches() {
     try {
@@ -12,9 +11,6 @@ async function getAllBranches() {
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Return single branch
 async function getBranch({ id }) {
@@ -26,9 +22,6 @@ async function getBranch({ id }) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Update branch
@@ -44,23 +37,17 @@ async function updateBranch({ id, data }) {
     catch (error) {
         throw new Error("Prisma encountered a problem while updating record in database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Create new branch
 async function createBranch(data) {
     try {
         const record = prisma.branch.create({
-            data: { ...data }
+            data: { ...data },
         });
         return record;
     }
     catch (error) {
         throw new Error(error);
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Delete branch
@@ -76,12 +63,7 @@ async function deleteBranches(ids) {
     catch (error) {
         throw new Error("Prisma encountered a problem deleting record/s from database");
     }
-    finally {
-        await prisma.$disconnect();
-    }
-    ;
 }
-;
 // Check branch exist
 async function checkBranchExist({ id }) {
     try {
@@ -93,13 +75,8 @@ async function checkBranchExist({ id }) {
         return record ? true : false;
     }
     catch (error) {
-        throw new Error('Prisma encountered a problem checking if user exists!');
+        throw new Error("Prisma encountered a problem checking if user exists!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
-    ;
 }
-;
 export { getAllBranches, getBranch, createBranch, updateBranch, deleteBranches, checkBranchExist, };
 //# sourceMappingURL=branches.js.map

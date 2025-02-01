@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all payment methods
 async function getAllPaymentMethods() {
     try {
@@ -11,9 +10,6 @@ async function getAllPaymentMethods() {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Return single payment method
@@ -27,12 +23,9 @@ async function getPaymentMethod({ id }) {
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Update payment method
-async function updatePaymentMethod({ id, data }) {
+async function updatePaymentMethod({ id, data, }) {
     delete data.id;
     try {
         const record = await prisma.studentPaymentMethod.update({
@@ -43,9 +36,6 @@ async function updatePaymentMethod({ id, data }) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while updating record in database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Create new payment method
@@ -58,9 +48,6 @@ async function createPaymentMethod(data) {
     }
     catch (error) {
         throw new Error(error);
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Delete payment method
@@ -76,9 +63,6 @@ async function deletePaymentMethods(ids) {
     catch (error) {
         throw new Error("Prisma encountered a problem deleting record/s from database");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Check payment method exist
 async function checkPaymentMethodExist({ id, }) {
@@ -92,9 +76,6 @@ async function checkPaymentMethodExist({ id, }) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem checking if user exists!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 export { getAllPaymentMethods, getPaymentMethod, createPaymentMethod, updatePaymentMethod, deletePaymentMethods, checkPaymentMethodExist, };

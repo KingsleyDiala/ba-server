@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all Tickets
 async function getAllTickets() {
     try {
@@ -10,9 +9,6 @@ async function getAllTickets() {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Return single ticket
@@ -25,9 +21,6 @@ async function getTicket(id) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Update ticket
@@ -43,9 +36,6 @@ async function updateTicket(data) {
     catch (error) {
         throw new Error("Prisma encountered a problem while updating record in database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Create new ticket
 async function createTicket(data) {
@@ -57,9 +47,6 @@ async function createTicket(data) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem creating new record on database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Delete ticket
@@ -75,26 +62,18 @@ async function deleteTickets(ids) {
     catch (error) {
         throw new Error("Prisma encountered a problem deleting record/s from database");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
-;
 // Check ticket exist
 async function checkTicketExist(id) {
     try {
         const record = await prisma.ticket.findUnique({
-            where: { id: id }
+            where: { id: id },
         });
         return record ? true : false;
     }
     catch (error) {
-        throw new Error('Prisma encountered a problem checking if user exists!');
-    }
-    finally {
-        await prisma.$disconnect();
+        throw new Error("Prisma encountered a problem checking if user exists!");
     }
 }
-;
-export { getAllTickets, getTicket, createTicket, updateTicket, deleteTickets, checkTicketExist };
+export { getAllTickets, getTicket, createTicket, updateTicket, deleteTickets, checkTicketExist, };
 //# sourceMappingURL=tickets.js.map

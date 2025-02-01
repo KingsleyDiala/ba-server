@@ -409,8 +409,6 @@ async function checkInstructorExist({
     return record.length > 0 ? true : false;
   } catch (error) {
     throw new Error("Prisma encountered a problem checking if user exists!");
-  } finally {
-    await prisma.$disconnect();
   }
 }
 

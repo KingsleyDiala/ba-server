@@ -1,12 +1,10 @@
-import { PrismaClient } from "@prisma/client";
+import prisma from "../../../prismaClient.js";
 import { Vehicle } from "@prisma/client";
 import {
   BadRequestError,
   NotFoundError,
 } from "../../../middleware/appError.js";
 import { messages } from "../../../config/messages.js";
-
-const prisma = new PrismaClient();
 
 // Return all vehicles
 async function getAllVehicles() {
@@ -21,8 +19,6 @@ async function getAllVehicles() {
     throw new Error(
       "Prisma encountered a problem while getting records from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -41,8 +37,6 @@ async function getVehicle({ id }: { id?: string }): Promise<Vehicle> {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -80,8 +74,6 @@ async function updateVehicle({ id, data }: { id: string; data: Vehicle }) {
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -114,8 +106,6 @@ async function createVehicle(data: any) {
     return record;
   } catch (error) {
     throw new Error(error);
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -132,8 +122,6 @@ async function deleteVehicles(ids: string[]): Promise<boolean> {
     throw new Error(
       "Prisma encountered a problem deleting record/s from database"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -160,8 +148,6 @@ async function checkVehicleExist({
     return record ? true : false;
   } catch (error) {
     throw new Error("Prisma encountered a problem checking if user exists!");
-  } finally {
-    await prisma.$disconnect();
   }
 }
 

@@ -307,9 +307,6 @@ async function checkInstructorExist({ id, email, }) {
     catch (error) {
         throw new Error("Prisma encountered a problem checking if user exists!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 async function getAvailableVehiclesService(props) {
     if (!props.instructor_id) {

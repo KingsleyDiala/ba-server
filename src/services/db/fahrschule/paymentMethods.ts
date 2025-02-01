@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import prisma from "../../../prismaClient.js";
 import { StudentPaymentMethod } from "@prisma/client";
-
-const prisma = new PrismaClient();
 
 // Return all payment methods
 async function getAllPaymentMethods() {
@@ -15,13 +13,11 @@ async function getAllPaymentMethods() {
     throw new Error(
       "Prisma encountered a problem while getting records from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
 // Return single payment method
-async function getPaymentMethod({ id }: { id?: string; }) {
+async function getPaymentMethod({ id }: { id?: string }) {
   try {
     const record = await prisma.studentPaymentMethod.findUnique({
       where: { id: id, deleted_at: null },
@@ -31,13 +27,17 @@ async function getPaymentMethod({ id }: { id?: string; }) {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
 // Update payment method
-async function updatePaymentMethod({ id, data }: { id: string; data: StudentPaymentMethod }) {
+async function updatePaymentMethod({
+  id,
+  data,
+}: {
+  id: string;
+  data: StudentPaymentMethod;
+}) {
   delete data.id;
   try {
     const record = await prisma.studentPaymentMethod.update({
@@ -50,8 +50,6 @@ async function updatePaymentMethod({ id, data }: { id: string; data: StudentPaym
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -65,8 +63,6 @@ async function createPaymentMethod(data: StudentPaymentMethod) {
     return record;
   } catch (error) {
     throw new Error(error);
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -83,8 +79,6 @@ async function deletePaymentMethods(ids: string[]): Promise<boolean> {
     throw new Error(
       "Prisma encountered a problem deleting record/s from database"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -104,8 +98,6 @@ async function checkPaymentMethodExist({
     return record ? true : false;
   } catch (error) {
     throw new Error("Prisma encountered a problem checking if user exists!");
-  } finally {
-    await prisma.$disconnect();
   }
 }
 

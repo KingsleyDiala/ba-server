@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all students
 async function getAllThemes() {
     try {
@@ -10,9 +9,6 @@ async function getAllThemes() {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Return single theme
@@ -25,9 +21,6 @@ async function getTheme(id) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Update theme
@@ -42,9 +35,6 @@ async function updateTheme({ id, data }) {
     catch (error) {
         throw new Error("Prisma encountered a problem while updating record in database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Create new theme
 async function createTheme(data) {
@@ -56,9 +46,6 @@ async function createTheme(data) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem creating new record on database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Delete theme
@@ -74,9 +61,6 @@ async function deleteThemes(ids) {
     catch (error) {
         throw new Error("Prisma encountered a problem deleting record/s from database");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
-export { getAllThemes, getTheme, createTheme, updateTheme, deleteThemes, };
+export { getAllThemes, getTheme, createTheme, updateTheme, deleteThemes };
 //# sourceMappingURL=theme.js.map

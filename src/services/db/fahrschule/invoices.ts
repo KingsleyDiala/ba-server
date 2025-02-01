@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import prisma from "../../../prismaClient.js";
 import { Invoice } from "@prisma/client";
-
-const prisma = new PrismaClient();
 
 // Return all invoices
 async function getAllInvoices() {
@@ -14,8 +12,6 @@ async function getAllInvoices() {
     throw new Error(
       "Prisma encountered a problem while getting records from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -30,8 +26,6 @@ async function getInvoice(id: string) {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -48,8 +42,6 @@ async function updateInvoice({ id, data }: { id: string; data: Invoice }) {
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -65,8 +57,6 @@ async function createInvoice(data: Invoice) {
     throw new Error(
       "Prisma encountered a problem creating new record on database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -83,25 +73,21 @@ async function deleteInvoices(ids: string[]): Promise<boolean> {
     throw new Error(
       "Prisma encountered a problem deleting record/s from database"
     );
-  } finally {
-    await prisma.$disconnect();
   }
-};
+}
 
 // Check invoice exist
 async function checkInvoiceExist(id: string): Promise<boolean> {
   try {
     const record = await prisma.student.findUnique({
-      where: {id: id}
-    })
-    
+      where: { id: id },
+    });
+
     return record ? true : false;
   } catch (error) {
-    throw new Error('Prisma encountered a problem checking if user exists!')
-  } finally {
-    await prisma.$disconnect();
+    throw new Error("Prisma encountered a problem checking if user exists!");
   }
-};
+}
 
 export {
   getAllInvoices,
@@ -109,5 +95,5 @@ export {
   createInvoice,
   updateInvoice,
   deleteInvoices,
-  checkInvoiceExist
+  checkInvoiceExist,
 };

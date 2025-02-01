@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import { TrainingCourse } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 
 // Return all courses
 async function getAllCourses() {
@@ -16,8 +14,6 @@ async function getAllCourses() {
     throw new Error(
       "Prisma encountered a problem while getting records from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -36,13 +32,17 @@ async function getCourse({ id }: { id?: string }): Promise<TrainingCourse> {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
-};
+}
 
 // Update course
-async function updateCourse({ id, data }: { id: string; data: TrainingCourse }) {
+async function updateCourse({
+  id,
+  data,
+}: {
+  id: string;
+  data: TrainingCourse;
+}) {
   delete data.id;
   try {
     const record = await prisma.trainingCourse.update({
@@ -54,7 +54,7 @@ async function updateCourse({ id, data }: { id: string; data: TrainingCourse }) 
           connect: data?.classes?.map((classId: string) => ({ id: classId })),
         },
       },
-      include: { classes: true, students: true},
+      include: { classes: true, students: true },
     });
 
     return record;
@@ -63,8 +63,6 @@ async function updateCourse({ id, data }: { id: string; data: TrainingCourse }) 
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -95,8 +93,6 @@ async function createCourse(data: any) {
     return record;
   } catch (error) {
     throw new Error(error);
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -113,8 +109,6 @@ async function deleteCourses(ids: string[]): Promise<boolean> {
     throw new Error(
       "Prisma encountered a problem deleting record/s from database"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -122,7 +116,7 @@ async function deleteCourses(ids: string[]): Promise<boolean> {
 async function checkCourseExist({ id }: { id?: string }): Promise<boolean> {
   if (!id) {
     throw new Error("ID is required to check if record exists!");
-  };
+  }
   try {
     const record = await prisma.trainingCourse.findUnique({
       where: {
@@ -134,8 +128,6 @@ async function checkCourseExist({ id }: { id?: string }): Promise<boolean> {
     return record ? true : false;
   } catch (error) {
     throw new Error("Prisma encountered a problem checking if user exists!");
-  } finally {
-    await prisma.$disconnect();
   }
 }
 

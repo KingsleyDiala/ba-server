@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import { Tuv } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 
 // Return all tuvs
 async function getAllTuvs() {
@@ -14,8 +12,6 @@ async function getAllTuvs() {
     throw new Error(
       "Prisma encountered a problem while getting records from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -30,8 +26,6 @@ async function getTuv({ id }: { id?: string }) {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -50,8 +44,6 @@ async function updateTuv({ id, data }: { id: string; data: Tuv }) {
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -65,8 +57,6 @@ async function createTuv(data: Tuv) {
     return record;
   } catch (error) {
     throw new Error(error);
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -83,8 +73,6 @@ async function deleteTuvs(ids: string[]): Promise<boolean> {
     throw new Error(
       "Prisma encountered a problem deleting record/s from database"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -106,16 +94,7 @@ async function checkTuvExist({
   } catch (error) {
     console.log(error);
     throw new Error("Prisma encountered a problem checking if tuv exists!");
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
-export {
-  getAllTuvs,
-  getTuv,
-  createTuv,
-  updateTuv,
-  deleteTuvs,
-  checkTuvExist,
-};
+export { getAllTuvs, getTuv, createTuv, updateTuv, deleteTuvs, checkTuvExist };

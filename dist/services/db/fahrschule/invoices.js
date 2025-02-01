@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all invoices
 async function getAllInvoices() {
     try {
@@ -10,9 +9,6 @@ async function getAllInvoices() {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Return single invoice
@@ -25,9 +21,6 @@ async function getInvoice(id) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Update invoice
@@ -42,9 +35,6 @@ async function updateInvoice({ id, data }) {
     catch (error) {
         throw new Error("Prisma encountered a problem while updating record in database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Create new invoice
 async function createInvoice(data) {
@@ -56,9 +46,6 @@ async function createInvoice(data) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem creating new record on database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Delete invoice
@@ -74,26 +61,18 @@ async function deleteInvoices(ids) {
     catch (error) {
         throw new Error("Prisma encountered a problem deleting record/s from database");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
-;
 // Check invoice exist
 async function checkInvoiceExist(id) {
     try {
         const record = await prisma.student.findUnique({
-            where: { id: id }
+            where: { id: id },
         });
         return record ? true : false;
     }
     catch (error) {
-        throw new Error('Prisma encountered a problem checking if user exists!');
-    }
-    finally {
-        await prisma.$disconnect();
+        throw new Error("Prisma encountered a problem checking if user exists!");
     }
 }
-;
-export { getAllInvoices, getInvoice, createInvoice, updateInvoice, deleteInvoices, checkInvoiceExist };
+export { getAllInvoices, getInvoice, createInvoice, updateInvoice, deleteInvoices, checkInvoiceExist, };
 //# sourceMappingURL=invoices.js.map

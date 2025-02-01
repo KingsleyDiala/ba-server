@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import { Branch } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 
 // Return all branches
 async function getAllBranches() {
@@ -15,24 +13,20 @@ async function getAllBranches() {
     throw new Error(
       "Prisma encountered a problem while getting records from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
 // Return single branch
-async function getBranch({ id }: {id?: string}) {
+async function getBranch({ id }: { id?: string }) {
   try {
     const record = await prisma.branch.findUnique({
-      where: {  id: id, deleted_at: null },
+      where: { id: id, deleted_at: null },
     });
     return record;
   } catch (error) {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -50,8 +44,6 @@ async function updateBranch({ id, data }: { id: string; data: Branch }) {
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -59,13 +51,12 @@ async function updateBranch({ id, data }: { id: string; data: Branch }) {
 async function createBranch(data: Branch) {
   try {
     const record = prisma.branch.create({
-      data: {...data}})
+      data: { ...data },
+    });
 
     return record;
   } catch (error) {
     throw new Error(error);
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -82,28 +73,23 @@ async function deleteBranches(ids: string[]): Promise<boolean> {
     throw new Error(
       "Prisma encountered a problem deleting record/s from database"
     );
-  } finally {
-    await prisma.$disconnect();
-  };
-};
+  }
+}
 
 // Check branch exist
-async function checkBranchExist({ id }: {id?: string}): Promise<boolean> {
+async function checkBranchExist({ id }: { id?: string }): Promise<boolean> {
   try {
     const record = await prisma.branch.findUnique({
       where: {
         id: id,
       },
     });
-    
+
     return record ? true : false;
   } catch (error) {
-    throw new Error('Prisma encountered a problem checking if user exists!');
-  } finally {
-    await prisma.$disconnect();
-  };
-};
-
+    throw new Error("Prisma encountered a problem checking if user exists!");
+  }
+}
 
 export {
   getAllBranches,

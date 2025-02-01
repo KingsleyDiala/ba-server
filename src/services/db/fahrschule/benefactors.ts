@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import { Benefactor } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 
 // Return all benefactors
 async function getAllBenefactors() {
@@ -16,8 +14,6 @@ async function getAllBenefactors() {
     throw new Error(
       "Prisma encountered a problem while getting records from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -36,8 +32,6 @@ async function getBenefactor({ id }: { id?: string }): Promise<Benefactor> {
     throw new Error(
       "Prisma encountered a problem while getting record from database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -69,10 +63,8 @@ async function updateBenefactor({
     throw new Error(
       "Prisma encountered a problem while updating record in database!"
     );
-  } finally {
-    await prisma.$disconnect();
   }
-};
+}
 
 // Create new benefactor
 async function createBenefactor(data: any) {
@@ -82,19 +74,19 @@ async function createBenefactor(data: any) {
         ...data,
         students: {
           // @ts-ignore
-          connect: data?.students?.map((studentId: string) => ({ id: studentId })),
+          connect: data?.students?.map((studentId: string) => ({
+            id: studentId,
+          })),
         },
       },
       include: { branch: true, students: true, payment_method: true },
     });
-    
+
     return record;
   } catch (error) {
     throw new Error(error);
-  } finally {
-    await prisma.$disconnect();
   }
-};
+}
 
 // Delete benefactor
 async function deleteBenefactors(ids: string[]): Promise<boolean> {
@@ -109,28 +101,27 @@ async function deleteBenefactors(ids: string[]): Promise<boolean> {
     throw new Error(
       "Prisma encountered a problem deleting record/s from database"
     );
-  } finally {
-    await prisma.$disconnect();
   }
-};
+}
 
 // Check benefactor exist
-async function checkBenefactorExist({ id, email }: { id?: string, email?: string }): Promise<boolean> {
+async function checkBenefactorExist({
+  id,
+  email,
+}: {
+  id?: string;
+  email?: string;
+}): Promise<boolean> {
   try {
     const record = await prisma.benefactor.findFirst({
       where: {
-        OR: [
-          { id: id },
-          { email: email },
-        ],
+        OR: [{ id: id }, { email: email }],
       },
     });
 
     return record ? true : false;
   } catch (error) {
     throw new Error("Prisma encountered a problem checking if user exists!");
-  } finally {
-    await prisma.$disconnect();
   }
 }
 

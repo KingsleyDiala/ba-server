@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all orders
 async function getAllOrders() {
     try {
@@ -10,9 +9,6 @@ async function getAllOrders() {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Return single order
@@ -25,9 +21,6 @@ async function getOrder(id) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Update order
@@ -42,9 +35,6 @@ async function updateOrder({ id, data }) {
     catch (error) {
         throw new Error("Prisma encountered a problem while updating record in database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Create new order
 async function createOrder(data) {
@@ -56,9 +46,6 @@ async function createOrder(data) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem creating new record on database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Delete order
@@ -74,25 +61,18 @@ async function deleteOrders(ids) {
     catch (error) {
         throw new Error("Prisma encountered a problem deleting record/s from database");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Check order exist
 async function checkOrderExist(id) {
     try {
         const record = await prisma.order.findUnique({
-            where: { id: id }
+            where: { id: id },
         });
         return record ? true : false;
     }
     catch (error) {
-        throw new Error('Prisma encountered a problem checking if user exists!');
-    }
-    finally {
-        await prisma.$disconnect();
+        throw new Error("Prisma encountered a problem checking if user exists!");
     }
 }
-;
 export { getAllOrders, getOrder, createOrder, updateOrder, deleteOrders, checkOrderExist, };
 //# sourceMappingURL=orders.js.map

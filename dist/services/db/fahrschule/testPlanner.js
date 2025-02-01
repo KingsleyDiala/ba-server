@@ -1,5 +1,4 @@
-import { PrismaClient, } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all test plans
 async function getAllTestPlans() {
     try {
@@ -18,9 +17,6 @@ async function getAllTestPlans() {
     catch (error) {
         throw new Error("Prisma encountered a problem while getting records from database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Return single test plan
 async function getTestPlan({ id }) {
@@ -38,9 +34,6 @@ async function getTestPlan({ id }) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Update test plan
@@ -78,9 +71,6 @@ async function updateTestPlan(data) {
         throw new Error(error.message ||
             "Prisma encountered a problem updating record in database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Create new test plan
 async function createTestPlan(data) {
@@ -108,9 +98,6 @@ async function createTestPlan(data) {
         throw new Error(error.message ||
             "Prisma encountered a problem creating record in database!");
     }
-    finally {
-        await prisma.$disconnect();
-    }
 }
 // Delete test plan
 async function deleteTestPlans(ids) {
@@ -122,9 +109,6 @@ async function deleteTestPlans(ids) {
     }
     catch (error) {
         throw new Error(error.message || "Prisma encountered a problem deleting record!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 // Check test plan exist
@@ -139,9 +123,6 @@ async function checkTestPlanExist(id) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem checking if user exists!");
-    }
-    finally {
-        await prisma.$disconnect();
     }
 }
 export { getAllTestPlans, getTestPlan, createTestPlan, updateTestPlan, deleteTestPlans, checkTestPlanExist, };
