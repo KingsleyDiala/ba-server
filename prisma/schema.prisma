@@ -84,7 +84,7 @@ model DrivingInstructor {
   address               String?               @db.VarChar(80)
   city                  String?               @db.VarChar(30)
   postcode              String?               @db.VarChar(10)
-  training_classes      String[]              @db.VarChar(10)
+  training_classes      String[]              
   active_since          DateTime?             @default(now())
   active_till           DateTime?
   also_active_at        String?               @db.VarChar(50)
@@ -94,8 +94,10 @@ model DrivingInstructor {
   archived_at           DateTime?             @db.Timestamp(6)
   status                String?               @db.VarChar(10)
   country               String?               @db.VarChar(50)
-  image                 Image?                 @relation(fields: [image_id], references: [id])
+  image                 Image?                @relation(fields: [image_id], references: [id])
+  branch                Branch?               @relation(fields: [branch_Id], references: [id])
   image_id              Int?
+  branch_Id             String?
   salutation            String?               @db.VarChar(10)
   additional_info       String?               @db.VarChar(500)
   training_appointments TrainingAppointment[]
@@ -289,6 +291,7 @@ model Branch {
   is_active   Boolean      @default(true)
   benefactors Benefactor[]
   students    Student[]
+  instructors DrivingInstructor[]
 }
 
 model Image {

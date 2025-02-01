@@ -9,9 +9,6 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "baseUrl": "./",
-    "paths": {
-      "@resource/*": ["resource/*"]
-    },
     "resolveJsonModule": true,
     "esModuleInterop": true
   },

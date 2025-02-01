@@ -1,18 +1,47 @@
 import express from "express";
 import { registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, getAvailableVehicleController, getAvailabilityController, getInstructorAvailabilityDaysController, } from "../../controllers/fahrschule/instructorController.js";
 import { protect } from "../../middleware/authMiddleware.js";
+import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+import { createInstructorValidatorMiddleware, updateInstructorValidatorMiddleware, deleteInstructorValidatorMiddleware, } from "../../middleware/validators/fahrschule/instructorValidationMiddleware.js";
+const allowedCreateFields = [
+    "first_name",
+    "last_name",
+    "gender",
+    "birthday",
+    "email",
+    "telephone",
+    "address",
+    "city",
+    "postcode",
+    "salutation",
+    "language",
+    "additional_info",
+    "country",
+    "image_id",
+    "branch_id",
+    "classes",
+    "middle_name",
+    "vehicles",
+];
+const allowedEditFieldsFields = [
+    ...allowedCreateFields,
+    "archived_at",
+    "deleted_at",
+    "availability",
+    "status",
+];
 const instructorRoutes = express.Router();
 instructorRoutes
     .route("/")
-    .delete(protect, deleteInstructor)
+    .delete(protect, deleteInstructorValidatorMiddleware, deleteInstructor)
     .get(protect, getInstructors)
-    .post(protect, registerInstructor);
+    .post(protect, validateExactFields(allowedCreateFields), createInstructorValidatorMiddleware, registerInstructor);
 instructorRoutes.get("/availability/times/:id", protect, getAvailabilityController);
 instructorRoutes.get("/availability/days/:id", protect, getInstructorAvailabilityDaysController);
 instructorRoutes.get("/vehicles/availability/:id", protect, getAvailableVehicleController);
 instructorRoutes
     .route("/:id")
     .get(protect, getInstructor)
-    .patch(protect, updateInstructor);
+    .patch(protect, validateExactFields(allowedEditFieldsFields), updateInstructorValidatorMiddleware, updateInstructor);
 export default instructorRoutes;
 //# sourceMappingURL=instructorRoutes.js.map

@@ -6,6 +6,7 @@ import {
   commonUrlValidator,
   commonIntValidator,
 } from "../../utils/validation.js";
+import { BadRequestError } from "../../middleware/appError.js";
 
 const validationSchemas = {
   requiredString: (field: string, max: number = 100) =>
@@ -29,8 +30,12 @@ const validationSchemas = {
   optionalUrl: (field: string) =>
     commonUrlValidator(field, `${field} must be a valid URL`),
 
-  isoDate: (field: string) =>
-    commonDateValidator(field, `${field} must be a valid ISO8601 date`),
+  isoDate: (field: string, nullable?: boolean) =>
+    commonDateValidator(
+      field,
+      `${field} must be a valid ISO8601 date`,
+      nullable
+    ),
 
   makeOptional: (validator: ValidationChain) => validator.optional(),
 
@@ -42,6 +47,34 @@ const validationSchemas = {
 
   booleanField: (field: string) =>
     check(field, `${field} must be a boolean`).optional().isBoolean(),
+
+  requiredEmail: (field: string) =>
+    check(field, `${field} is required and must be a valid email`)
+      .notEmpty()
+      .isEmail(),
+
+  optionalEmail: (field: string) =>
+    check(field, `${field} must be a valid email`).optional().isEmail(),
+
+  arrayOfType: (field: string, itemValidators: ValidationChain[]) =>
+    check(field, `${field} must be an array of valid items`)
+      .isArray()
+      .withMessage(`${field} must be an array`)
+      .custom(async (array) => {
+        if (!Array.isArray(array)) {
+          throw new BadRequestError(`${field} must be an array`);
+        }
+        for (const item of array) {
+          for (const validator of itemValidators) {
+            const req = { body: item };
+            const result = await validator.run(req);
+            if (!result.isEmpty()) {
+              throw new BadRequestError(`${field} contains invalid items`);
+            }
+          }
+        }
+        return true;
+      }),
 };
 
 export { validationSchemas };

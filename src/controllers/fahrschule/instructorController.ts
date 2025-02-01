@@ -49,6 +49,7 @@ const registerInstructor: RequestHandler = asyncHandler(
 
       res.status(201).json(instructor);
     } catch (error) {
+      console.log(error);
       next(error);
     }
   }

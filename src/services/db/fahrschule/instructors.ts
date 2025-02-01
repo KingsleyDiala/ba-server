@@ -1,4 +1,4 @@
-import { Availability, Class, PrismaClient, Vehicle } from "@prisma/client";
+import { Availability, Class, Vehicle } from "@prisma/client";
 import { DrivingInstructor } from "@prisma/client";
 import {
   BadRequestError,
@@ -12,8 +12,7 @@ import {
   generateUniqueNumericalID,
   getFormattedDate,
 } from "../auxFunctions.js";
-
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 
 // Return all instructors
 async function getAllInstructors() {
@@ -161,6 +160,8 @@ async function updateInstructorService(
         classes: {
           connect: data.classes.map((x: string) => ({ id: x })),
         },
+      }),
+      ...(data.classes && {
         training_classes: classes.map((x) => x.name),
       }),
       ...(data.vehicles && {
@@ -286,15 +287,12 @@ async function createInstructor(
   const record = await prisma.drivingInstructor.create({
     data: {
       ...updatedData,
-      training_classes: classes.map((x) => x.name),
-      ...{
-        ...(updatedData.classes && {
-          classes: {
-            connect: updatedData.classes.map((x) => ({ id: x })),
-            training_classes: classes.map((x) => x.name),
-          },
-        }),
-      },
+      ...(updatedData.classes && {
+        classes: {
+          connect: updatedData.classes.map((x) => ({ id: x })),
+        },
+        training_classes: classes.map((x) => x.name),
+      }),
       ...(updatedData.vehicles && {
         vehicles: { connect: updatedData.vehicles.map((x) => ({ id: x })) },
       }),

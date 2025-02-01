@@ -1,10 +1,9 @@
-import { PrismaClient } from "@prisma/client";
 import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
 import { messages } from "../../../config/messages.js";
 import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
 import { generateUniqueNumericalID, getFormattedDate, } from "../auxFunctions.js";
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 // Return all instructors
 async function getAllInstructors() {
     const record = await prisma.drivingInstructor.findMany({
@@ -110,6 +109,8 @@ async function updateInstructorService(props) {
                 classes: {
                     connect: data.classes.map((x) => ({ id: x })),
                 },
+            }),
+            ...(data.classes && {
                 training_classes: classes.map((x) => x.name),
             }),
             ...(data.vehicles && {
@@ -202,15 +203,12 @@ async function createInstructor(data) {
     const record = await prisma.drivingInstructor.create({
         data: {
             ...updatedData,
-            training_classes: classes.map((x) => x.name),
-            ...{
-                ...(updatedData.classes && {
-                    classes: {
-                        connect: updatedData.classes.map((x) => ({ id: x })),
-                        training_classes: classes.map((x) => x.name),
-                    },
-                }),
-            },
+            ...(updatedData.classes && {
+                classes: {
+                    connect: updatedData.classes.map((x) => ({ id: x })),
+                },
+                training_classes: classes.map((x) => x.name),
+            }),
             ...(updatedData.vehicles && {
                 vehicles: { connect: updatedData.vehicles.map((x) => ({ id: x })) },
             }),
