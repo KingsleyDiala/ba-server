@@ -1,30 +1,33 @@
 import asyncHandler from "express-async-handler";
-import { getAllTestPlans, getTestPlan as getSingleTestPlan, createTestPlan, updateTestPlan as patchTestPlan, deleteTestPlans, checkTestPlanExist, } from "../../services/db/fahrschule/testPlanner.js";
-import { generateUniqueAlphanumericID } from "../../services/db/auxFunctions.js";
+import { getAllTestPlans, getTestPlan as getSingleTestPlan, createTestPlan, updateTestPlan as patchTestPlan, deleteTestPlans, } from "../../services/db/fahrschule/testPlanner.js";
 import { PrismaClient } from "@prisma/client";
-import { ExamStatus, } from "../../services/Types/index.js";
+import { ExamStatus } from "../../services/Types/index.js";
 import { capitalize } from "../../utils/capitalize.js";
 import { checkStudentExist } from "../../services/db/fahrschule/students.js";
 const prisma = new PrismaClient();
 // @desc        Get test plans
 // route        GET api/v1/test_plans
 // @access      Private
-const getTestPlans = asyncHandler(async (_, res) => {
-    const record = await getAllTestPlans();
-    res.status(200).json(record);
+const getTestPlans = asyncHandler(async (_, res, next) => {
+    try {
+        const record = await getAllTestPlans();
+        res.status(200).json(record);
+    }
+    catch (error) {
+        next(error);
+    }
 });
 // @desc        Get test plans
 // route        GET api/v1/test_plans/test_plan/id
 // @access      Private
-const getTestPlan = asyncHandler(async (req, res) => {
-    const { id } = req.query;
-    const plan = await checkTestPlanExist(id);
-    if (plan) {
-        const record = await getSingleTestPlan({ id: id });
+const getTestPlan = asyncHandler(async (req, res, next) => {
+    try {
+        const { id } = req.query;
+        const record = await getSingleTestPlan(id);
         res.status(200).json(record[0]);
     }
-    else {
-        res.status(404).json({ message: "Record not found!" });
+    catch (error) {
+        next(error);
     }
 });
 // @desc        Get available test that can be booked.
@@ -60,72 +63,51 @@ const getAvailableTestPlans = asyncHandler(async (req, res) => {
     });
     res.status(200).json(availableTests);
 });
-const registerTestPlan = asyncHandler(async (req, res) => {
-    const payload = req.body;
-    // generate new id
-    let planId;
-    let planExists = true;
-    // Generate new id if id already assigned to a plan.
-    while (planExists) {
-        planId = generateUniqueAlphanumericID(20);
-        planExists = await checkTestPlanExist(planId);
+// @desc        create Plan
+// route        POST api/test_plan
+// @access      Public
+const registerTestPlan = asyncHandler(async (req, res, next) => {
+    try {
+        const payload = req.body;
+        // Create plan with data
+        const updatedTestPlan = await createTestPlan(payload);
+        res.status(201).json(updatedTestPlan);
     }
-    const data = { ...payload, id: planId };
-    // Create plan with data
-    const updatedTestPlan = await createTestPlan(data);
-    res.status(201).json(updatedTestPlan);
+    catch (error) {
+        next(error);
+    }
 });
-const updateTestPlan = asyncHandler(async (req, res) => {
+// @desc        UPDATE test plan
+// route        PATCH api/test_plans/test_plan
+// @access      private
+const updateTestPlan = asyncHandler(async (req, res, next) => {
     try {
         const id = req.params.id;
-        // Check if the test plan exists
-        const recordExist = await checkTestPlanExist(id);
-        if (!recordExist) {
-            throw new Error(`Record not found! Cannot update record with id ${id}.`);
-        }
-        const deleted_at = req.body.deleted_at && new Date(req.body.deleted_at);
-        const archived_at = req.body.archived_at && new Date(req.body.archived_at);
-        const data = {
-            ...req.body,
-            ...(deleted_at && { deleted_at }),
-            ...(archived_at && { archived_at }),
-            id: id,
-        };
-        const plan = await patchTestPlan(data);
-        // Send a success response with the transaction result
+        const plan = await patchTestPlan(id, req.body);
         res.status(200).json(plan);
     }
     catch (error) {
-        // Send the error message in the response
-        res.status(400).json({ message: error.message });
+        next(error);
     }
 });
 // @desc        Delete plan/s. Ids must be sent in array
 // route        DELETE api/test_plans
 // @access      Public
-const deleteTestPlan = asyncHandler(async (req, res) => {
-    const idsArray = JSON.parse(req.body.ids);
-    // Check if 'ids' is provided and is an array
-    if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
-        res.status(400);
-        throw new Error("Invalid or missing IDs.");
+const deleteTestPlan = asyncHandler(async (req, res, next) => {
+    try {
+        const idsArray = req.body.ids;
+        // Delete Record
+        const deletedRecord = await deleteTestPlans(idsArray);
+        res.status(200).json({
+            deleted: deletedRecord,
+            message: idsArray.length > 1
+                ? "Records deleted successfully!"
+                : "Record deleted successfully!",
+        });
     }
-    for (const id of idsArray) {
-        const recordExist = await checkTestPlanExist(id);
-        // Return error if id doesn't exist
-        if (!recordExist) {
-            res.status(404);
-            throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
-        }
+    catch (error) {
+        next(error);
     }
-    // Delete Record
-    const deletedRecord = await deleteTestPlans(idsArray);
-    res.status(200).json({
-        deleted: deletedRecord,
-        message: idsArray.length > 1
-            ? "Records deleted successfully!"
-            : "Record deleted successfully!",
-    });
 });
 export { registerTestPlan, updateTestPlan, deleteTestPlan, getTestPlans, getTestPlan, getAvailableTestPlans, };
 //# sourceMappingURL=testPlanController.js.map

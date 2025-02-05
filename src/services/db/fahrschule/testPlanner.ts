@@ -1,59 +1,64 @@
-import { Student, TrainingAppointment, Tuv } from "@prisma/client";
+import { Prisma, Student, TrainingAppointment, Tuv } from "@prisma/client";
 import { TestPlanner } from "@prisma/client/edge";
-import { TrainingTestType } from "../../Types/index.js";
+import { DrivingTestPlanStatus, TrainingTestType } from "../../Types/index.js";
 import prisma from "../../../prismaClient.js";
+import {
+  BadRequestError,
+  NotFoundError,
+} from "../../../middleware/appError.js";
+import { checkClassExist } from "./classes.js";
+import { checkTuvExist } from "./tuvs.js";
+import { generateUniqueAlphanumericID } from "../auxFunctions.js";
 
 // Return all test plans
 async function getAllTestPlans() {
-  try {
-    const record = await prisma.testPlanner.findMany({
-      where: { deleted_at: null },
-      include: {
-        test_center: true,
-        students: true,
-        appointment_info: true,
-        class: true,
-      },
-      orderBy: { date: "asc" },
-    });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting records from database!"
-    );
-  }
+  const record = await prisma.testPlanner.findMany({
+    where: { deleted_at: null },
+    include: {
+      test_center: true,
+      students: true,
+      appointment_info: true,
+      class: true,
+    },
+    orderBy: { date: "desc" },
+  });
+  return record;
 }
 
 // Return single test plan
-async function getTestPlan({ id }: { id?: string }) {
-  try {
-    const record = await prisma.testPlanner.findMany({
-      where: { OR: [{ id: id }], deleted_at: null },
-      include: {
-        test_center: true,
-        students: true,
-        appointment_info: true,
-        class: true,
-      },
-    });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting record from database!"
-    );
-  }
+async function getTestPlan(id: string) {
+  const plan = await checkTestPlanExist(id);
+
+  if (!plan) throw new NotFoundError("Test not found");
+
+  const record = await prisma.testPlanner.findUnique({
+    where: { id: id, deleted_at: null },
+    include: {
+      test_center: true,
+      students: true,
+      appointment_info: true,
+      class: true,
+    },
+  });
+  return record;
 }
 
+export interface UpdateTestPlanBody {
+  type?: string;
+  date?: string;
+  status?: string;
+  test_center?: string;
+  archived_at?: string;
+  deleted_at?: string;
+  notes?: string;
+  students?: string[];
+  appointment_info?: number[];
+  class: string;
+}
 // Update test plan
 async function updateTestPlan(
-  data: Partial<
-    Omit<TestPlanner, "class_id" | "test_center_id"> & {
-      students?: string[];
-      appointment_info?: number[];
-      test_center: string;
-      class?: string;
-    }
-  >
+  id: string,
+  data: UpdateTestPlanBody
 ): Promise<
   TestPlanner & {
     students?: Student[];
@@ -61,101 +66,196 @@ async function updateTestPlan(
     test_center?: Tuv;
   }
 > {
-  try {
-    const record = await prisma.testPlanner.update({
-      where: { id: data.id },
-      data: {
-        ...data,
-        ...(data.students && {
-          students: { connect: data.students.map((x) => ({ id: x })) },
-        }),
-        ...(data.appointment_info && {
-          appointment_info: {
-            connect: data.appointment_info.map((x) => ({ id: x })),
-          },
-        }),
-        ...(data.test_center && {
-          test_center: { connect: { id: data.test_center } },
-        }),
-        ...(data.class && {
-          class: { connect: { id: data.class } },
-        }),
-      },
-      include: {
-        students: true,
-        appointment_info: true,
-        test_center: true,
-        class: true,
-      },
-    });
+  // Check if the test plan exists
+  const recordExist = await checkTestPlanExist(id);
 
-    return record;
-  } catch (error) {
-    throw new Error(
-      error.message ||
-        "Prisma encountered a problem updating record in database!"
+  if (!recordExist) {
+    throw new NotFoundError(
+      `Test not found! Cannot update test with id ${id}.`
     );
   }
+
+  if (data.class) {
+    const classExists = await checkClassExist({ id: data.class });
+    if (!classExists) {
+      throw new NotFoundError(
+        `Class not found! Cannot update class with id ${data.class}.`
+      );
+    }
+  }
+
+  if (data.test_center) {
+    const testCenterExists = await checkTuvExist({ id: data.test_center });
+    if (!testCenterExists) {
+      throw new NotFoundError(
+        `Test center not found! Cannot update center with id ${data.test_center}.`
+      );
+    }
+  }
+
+  if (data.students?.length) {
+    const students = (
+      await prisma.student.findMany({
+        where: { id: { in: data.students } },
+        select: { id: true },
+      })
+    ).map((x) => x.id);
+    if (students.length < data.students.length) {
+      // Extract invalid ids
+      const invalidIds = data.students.filter((x) => !students.includes(x));
+      if (invalidIds.length) {
+        throw new NotFoundError(
+          `Invalid student ids: ${invalidIds.join(", ")}.`
+        );
+      }
+    }
+  }
+
+  if (data.appointment_info?.length) {
+    const appointments = (
+      await prisma.trainingAppointment.findMany({
+        where: { id: { in: data.appointment_info } },
+        select: { id: true },
+      })
+    ).map((x) => x.id);
+    if (appointments.length < data.appointment_info.length) {
+      // Extract invalid ids
+      const invalidIds = data.appointment_info.filter(
+        (x) => !appointments.includes(x)
+      );
+      if (invalidIds.length) {
+        throw new NotFoundError(
+          `Invalid appointment ids: ${invalidIds.join(", ")}.`
+        );
+      }
+    }
+  }
+
+  const record = await prisma.testPlanner.update({
+    where: { id: id },
+    data: {
+      ...data,
+      students: { connect: data?.students?.map((x) => ({ id: x })) },
+      appointment_info: {
+        connect: data?.appointment_info?.map((x) => ({ id: x })),
+      },
+      ...(data.test_center && {
+        test_center: { connect: { id: data.test_center } },
+      }),
+      ...(data.class && {
+        class: { connect: { id: data.class } },
+      }),
+    },
+    include: {
+      students: true,
+      appointment_info: true,
+      test_center: true,
+      class: true,
+    },
+  });
+
+  return record;
 }
 
-interface ICreateTestPlan {
+export interface createTestPlanBody {
   type: TrainingTestType;
-  date: string;
   test_center: string;
+  date: string;
+  class: string;
   seats_available: number;
-  id: string;
-  notes?: string;
-  class?: string;
+  seats_booked?: number; // Optional
+  notes?: string; // Optional
+  status?: DrivingTestPlanStatus;
 }
 
 // Create new test plan
-async function createTestPlan(data: ICreateTestPlan): Promise<
+async function createTestPlan(data: createTestPlanBody): Promise<
   TestPlanner & {
     students: Student[];
     appointment_info: TrainingAppointment[];
     test_center: Tuv;
   }
 > {
-  try {
-    const record = prisma.testPlanner.create({
-      data: {
-        ...data,
-        ...(data.test_center && {
-          test_center: { connect: { id: data.test_center } },
-        }),
-        ...(data.class && {
-          class: { connect: { id: data.class } },
-        }),
-      },
-      include: {
-        students: true,
-        appointment_info: true,
-        test_center: true,
-        class: true,
-      },
-    });
-
-    return record;
-  } catch (error) {
-    throw new Error(
-      error.message ||
-        "Prisma encountered a problem creating record in database!"
-    );
+  if (data.class) {
+    const classExists = await checkClassExist({ id: data.class });
+    if (!classExists) {
+      throw new NotFoundError(
+        `Class not found! Cannot update class with id ${data.class}.`
+      );
+    }
   }
+
+  if (data.test_center) {
+    const testCenterExists = await checkTuvExist({ id: data.test_center });
+    if (!testCenterExists) {
+      throw new NotFoundError(
+        `Test center not found! Cannot update center with id ${data.test_center}.`
+      );
+    }
+  }
+
+  // generate new id
+  let planId: string;
+  let planExists: boolean = true;
+
+  // Generate new id if id already assigned to a plan.
+  while (planExists) {
+    planId = generateUniqueAlphanumericID(20);
+    planExists = await checkTestPlanExist(planId);
+  }
+
+  const record = prisma.testPlanner.create({
+    data: {
+      ...data,
+      id: planId,
+      ...(data.test_center && {
+        test_center: { connect: { id: data.test_center } },
+      }),
+      ...(data.class && {
+        class: { connect: { id: data.class } },
+      }),
+    },
+    include: {
+      students: true,
+      appointment_info: true,
+      test_center: true,
+      class: true,
+    },
+  });
+
+  return record;
 }
 
 // Delete test plan
-async function deleteTestPlans(ids: string[]): Promise<boolean> {
-  try {
-    await prisma.testPlanner.deleteMany({
-      where: { id: { in: ids } },
-    });
-    return true;
-  } catch (error) {
-    throw new Error(
-      error.message || "Prisma encountered a problem deleting record!"
+async function deleteTestPlans(ids: string[]): Promise<Prisma.BatchPayload> {
+  // Check if 'ids' is provided and is an array
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new BadRequestError(
+      "Invalid or missing IDs. ids must be of type array of string."
     );
   }
+
+  const tests = (
+    await prisma.testPlanner.findMany({
+      where: { id: { in: ids } },
+      select: { id: true },
+    })
+  ).map((x) => x.id);
+
+  if (tests.length < ids.length) {
+    // Extract invalid ids
+    const invalidIds = ids.filter((x) => !tests.includes(x));
+    if (invalidIds.length) {
+      throw new NotFoundError(`Invalid test ids: ${invalidIds.join(", ")}.`);
+    }
+  }
+
+  // Delete records
+  const deletedTests = await prisma.testPlanner.deleteMany({
+    where: { id: { in: ids } },
+  });
+
+  return deletedTests;
 }
 
 // Check test plan exist
