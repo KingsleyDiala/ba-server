@@ -54,12 +54,13 @@ const registerBenefactor: RequestHandler<{}, {}, CreateUpdateRequestBody> =
 // route        PATCH api/benefactors/benefactor
 // @access      private
 const updateBenefactor: RequestHandler<
+  { id: string },
   {},
-  {},
-  CreateUpdateRequestBody & { id: string; students?: string[] }
+  CreateUpdateRequestBody & { students?: string[] }
 > = asyncHandler(async (req, res, next) => {
   try {
-    const { id, ...data } = req.body;
+    const data = req.body;
+    const { id } = req.params;
 
     // Patch benefactor with new data
     const updatedRecord = await patchBenefactor(id, data);

@@ -44,7 +44,8 @@ const registerBenefactor = asyncHandler(async (req, res, next) => {
 // @access      private
 const updateBenefactor = asyncHandler(async (req, res, next) => {
     try {
-        const { id, ...data } = req.body;
+        const data = req.body;
+        const { id } = req.params;
         // Patch benefactor with new data
         const updatedRecord = await patchBenefactor(id, data);
         res.status(200).json(updatedRecord);
