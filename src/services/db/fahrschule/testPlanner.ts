@@ -76,12 +76,7 @@ async function updateTestPlan(
   }
 
   if (data.class) {
-    const classExists = await checkClassExist({ id: data.class });
-    if (!classExists) {
-      throw new NotFoundError(
-        `Class not found! Cannot update class with id ${data.class}.`
-      );
-    }
+    await checkClassExist(data.class);
   }
 
   if (data.test_center) {
@@ -177,12 +172,7 @@ async function createTestPlan(data: createTestPlanBody): Promise<
   }
 > {
   if (data.class) {
-    const classExists = await checkClassExist({ id: data.class });
-    if (!classExists) {
-      throw new NotFoundError(
-        `Class not found! Cannot update class with id ${data.class}.`
-      );
-    }
+    await checkClassExist(data.class);
   }
 
   if (data.test_center) {

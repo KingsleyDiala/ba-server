@@ -1,4 +1,5 @@
 import prisma from "../../../prismaClient.js";
+import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
 // Return all classes
 async function getAllClasses() {
     try {
@@ -64,17 +65,32 @@ async function deleteClasses(ids) {
     }
 }
 // Check class exist
-async function checkClassExist({ id }) {
-    try {
+async function checkClassExist(id) {
+    if (typeof id === "string") {
         const record = await prisma.class.findUnique({
             where: {
                 id: id,
             },
         });
-        return record ? true : false;
+        if (!record)
+            throw new NotFoundError(`Class not found: ${id}`);
+        return true;
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem checking if user exists!");
+    else {
+        if (!id.length)
+            throw new BadRequestError("No class id provided");
+        const classes = (await prisma.class.findMany({
+            where: { id: { in: id } },
+            select: { id: true },
+        })).map((x) => x.id);
+        if (classes.length < id.length) {
+            // Extract missing ids
+            const invalidIds = id.filter((id) => !classes.includes(id));
+            if (invalidIds.length) {
+                throw new NotFoundError(`Invalid class ids: ${invalidIds}.`);
+            }
+        }
+        return true;
     }
 }
 export { getAllClasses, getClass, createClass, updateClass, deleteClasses, checkClassExist, };

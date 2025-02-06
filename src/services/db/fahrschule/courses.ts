@@ -1,38 +1,100 @@
-import { TrainingCourse } from "@prisma/client";
+import { Prisma, TrainingCourse } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
+import {
+  BadRequestError,
+  NotFoundError,
+} from "../../../middleware/appError.js";
+import { generateUniqueNumericalID } from "../auxFunctions.js";
+import { checkClassExist } from "./classes.js";
 
 // Return all courses
 async function getAllCourses() {
-  try {
-    const record = await prisma.trainingCourse.findMany({
-      where: { deleted_at: null },
-      include: { classes: true, students: true },
-      orderBy: { start_date: "asc" },
-    });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting records from database!"
-    );
-  }
+  const record = await prisma.trainingCourse.findMany({
+    where: { deleted_at: null },
+    include: {
+      classes: { where: { deleted_at: null } },
+      students: {
+        where: { deleted_at: null },
+        include: { image: true },
+        orderBy: { first_name: "asc" },
+      },
+    },
+    orderBy: { start_date: "desc" },
+  });
+  return record;
 }
 
 // Return single course
-async function getCourse({ id }: { id?: string }): Promise<TrainingCourse> {
+async function getCourse(id: string): Promise<TrainingCourse> {
   if (!id) {
-    throw new Error("ID is required to get record!");
+    throw new BadRequestError("ID is required to get course!");
   }
-  try {
-    const record = await prisma.trainingCourse.findUnique({
-      where: { id: id },
-      include: { classes: true, students: true },
+  await checkCourseExist(id);
+
+  const record = await prisma.trainingCourse.findUnique({
+    where: { id: id },
+    include: {
+      classes: { where: { deleted_at: null } },
+      students: {
+        where: { deleted_at: null },
+        include: { image: true },
+        orderBy: { first_name: "asc" },
+      },
+    },
+  });
+  return record;
+}
+
+export interface CreateCourseBody {
+  name: string;
+  description?: string;
+  start_date: Date;
+  end_date: Date;
+  max_participants: string;
+  overbooking: boolean;
+  bookable_online: boolean;
+  classes: string[];
+}
+// Create new course
+async function createCourse(payload: CreateCourseBody) {
+  // Validate classes
+  await checkClassExist(payload.classes);
+
+  // generate new id
+  let courseID: string;
+  let courseIdExists: boolean = true;
+
+  // Generate new id if id already assigned to a user.
+  while (courseIdExists) {
+    courseID = generateUniqueNumericalID(10);
+    const course = await prisma.trainingCourse.findUnique({
+      where: { id: courseID },
     });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting record from database!"
-    );
+    courseIdExists = !course ? false : true;
   }
+
+  // Create new course object to be saved in database
+  const data = {
+    ...payload,
+    id: courseID,
+  };
+
+  const record = prisma.trainingCourse.create({
+    data: {
+      ...data,
+      classes: { connect: data.classes.map((x) => ({ id: x })) },
+    },
+    include: {
+      classes: { where: { deleted_at: null } },
+      students: {
+        where: { deleted_at: null },
+        include: { image: true },
+        orderBy: { first_name: "asc" },
+      },
+    },
+  });
+
+  return record;
 }
 
 // Update course
@@ -41,83 +103,66 @@ async function updateCourse({
   data,
 }: {
   id: string;
-  data: TrainingCourse;
+  data: Partial<
+    CreateCourseBody & {
+      status: string;
+      archived_at: string;
+      deleted_at: string;
+    }
+  >;
 }) {
-  delete data.id;
-  try {
-    const record = await prisma.trainingCourse.update({
-      where: { id: id },
-      data: {
-        ...data,
-        classes: {
-          // @ts-ignore
-          connect: data?.classes?.map((classId: string) => ({ id: classId })),
-        },
-      },
-      include: { classes: true, students: true },
-    });
+  if (!id) throw new BadRequestError("Course id is required!");
 
-    return record;
-  } catch (error) {
-    console.log(error);
-    throw new Error(
-      "Prisma encountered a problem while updating record in database!"
-    );
+  await checkCourseExist(id);
+
+  // Validate classes
+  if (data?.classes?.length) {
+    await checkClassExist(data.classes);
   }
-}
 
-// Create new course
-async function createCourse(data: any) {
-  type classObjectType = {
-    id: string;
-  };
-
-  // Create data object
-  function classesObject(array: string[]): classObjectType[] {
-    const obj: classObjectType[] = array.map((item) => ({ id: item }));
-    return obj;
-  }
-  try {
-    const course: TrainingCourse = {
+  const record = await prisma.trainingCourse.update({
+    where: { id: id },
+    data: {
       ...data,
-      overbooking: JSON.parse(data.overbooking),
-      bookable_online: JSON.parse(data.bookable_online),
-      classes: { connect: classesObject(data.classes) },
-    };
+      classes: {
+        connect: data?.classes?.map((classId: string) => ({ id: classId })),
+      },
+    },
+    include: {
+      classes: { where: { deleted_at: null } },
+      students: {
+        where: { deleted_at: null },
+        include: { image: true },
+        orderBy: { first_name: "asc" },
+      },
+    },
+  });
 
-    const record = prisma.trainingCourse.create({
-      data: { ...course },
-      include: { classes: true, students: true },
-    });
-
-    return record;
-  } catch (error) {
-    throw new Error(error);
-  }
+  return record;
 }
 
 // Delete course
-async function deleteCourses(ids: string[]): Promise<boolean> {
-  try {
-    for (const id of ids) {
-      await prisma.trainingCourse.delete({
-        where: { id: id },
-      });
-    }
-    return true;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem deleting record/s from database"
-    );
+async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
+  // Check if 'ids' is provided and is an array
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new BadRequestError("Invalid or missing course IDs.");
   }
+
+  // Validate courses
+  await checkCourseExist(ids);
+
+  const deletedCourses = await prisma.trainingCourse.deleteMany({
+    where: { id: { in: ids } },
+  });
+  return deletedCourses;
 }
 
 // Check course exist
-async function checkCourseExist({ id }: { id?: string }): Promise<boolean> {
-  if (!id) {
-    throw new Error("ID is required to check if record exists!");
-  }
-  try {
+async function checkCourseExist(id: string | string[]): Promise<boolean> {
+  if (typeof id === "string") {
+    if (!id) {
+      throw new Error("ID is required to check if course exists!");
+    }
     const record = await prisma.trainingCourse.findUnique({
       where: {
         id: id,
@@ -125,9 +170,28 @@ async function checkCourseExist({ id }: { id?: string }): Promise<boolean> {
       },
     });
 
-    return record ? true : false;
-  } catch (error) {
-    throw new Error("Prisma encountered a problem checking if user exists!");
+    if (!record) throw new NotFoundError(`Invalid class id: ${id}.`);
+
+    return true;
+  } else {
+    if (!id.length) throw new BadRequestError("No course id provided.");
+
+    const classes = (
+      await prisma.class.findMany({
+        where: { id: { in: id } },
+        select: { id: true },
+      })
+    ).map((x) => x.id);
+
+    if (classes.length < id.length) {
+      // Extract missing ids
+      const invalidIds = id.filter((id) => !classes.includes(id));
+      if (invalidIds.length) {
+        throw new NotFoundError(`Invalid class ids: ${invalidIds}.`);
+      }
+    }
+
+    return true;
   }
 }
 

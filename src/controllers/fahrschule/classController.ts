@@ -29,14 +29,10 @@ const getClasses: RequestHandler = asyncHandler(async (req, res) => {
 const getClass: RequestHandler = asyncHandler(async (req, res) => {
   const { id }: { id?: string } = req.query;
 
-  const user = await checkClassExist({ id: id });
+  await checkClassExist(id);
 
-  if (user) {
-    const record = await getSingleClass({ id: id });
-    res.status(200).json(convertKeysToCamelCase(record[0]));
-  } else {
-    res.status(200).json({ message: "Record not found!" });
-  }
+  const record = await getSingleClass({ id: id });
+  res.status(200).json(convertKeysToCamelCase(record[0]));
 });
 
 // @desc        Register classes
@@ -50,7 +46,7 @@ const registerClass: RequestHandler = asyncHandler(async (req, res) => {
   // Generate new id if id already assigned to a user.
   while (classIdExists) {
     classID = generateUniqueAlphanumericID(20);
-    classIdExists = await checkClassExist({ id: classID });
+    classIdExists = await checkClassExist(classID);
   }
 
   const data: Class = {
@@ -71,13 +67,7 @@ const registerClass: RequestHandler = asyncHandler(async (req, res) => {
 const updateClass: RequestHandler = asyncHandler(async (req, res) => {
   const { id } = req.body;
 
-  const recordExist = await checkClassExist({ id: id });
-
-  // Trow error if class doesn't exist
-  if (!recordExist) {
-    res.status(404);
-    throw new Error(`Record not found! Cannot update record with id ${id}.`);
-  }
+  await checkClassExist(id);
 
   const data = { ...req.body };
   // Patch class with new data
@@ -99,13 +89,7 @@ const deleteClass: RequestHandler = asyncHandler(async (req, res) => {
   }
 
   for (const id of idArray) {
-    const recordExist = await checkClassExist({ id: id });
-
-    // Return error if id doesn't exist
-    if (!recordExist) {
-      res.status(404);
-      throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
-    }
+    await checkClassExist(id);
   }
   // Delete Record
   const deletedRecord = await deleteClasses(idArray);

@@ -15,14 +15,9 @@ const getClasses = asyncHandler(async (req, res) => {
 // @access      Private
 const getClass = asyncHandler(async (req, res) => {
     const { id } = req.query;
-    const user = await checkClassExist({ id: id });
-    if (user) {
-        const record = await getSingleClass({ id: id });
-        res.status(200).json(convertKeysToCamelCase(record[0]));
-    }
-    else {
-        res.status(200).json({ message: "Record not found!" });
-    }
+    await checkClassExist(id);
+    const record = await getSingleClass({ id: id });
+    res.status(200).json(convertKeysToCamelCase(record[0]));
 });
 // @desc        Register classes
 // route        POST api/classes
@@ -34,7 +29,7 @@ const registerClass = asyncHandler(async (req, res) => {
     // Generate new id if id already assigned to a user.
     while (classIdExists) {
         classID = generateUniqueAlphanumericID(20);
-        classIdExists = await checkClassExist({ id: classID });
+        classIdExists = await checkClassExist(classID);
     }
     const data = {
         ...req.body,
@@ -50,12 +45,7 @@ const registerClass = asyncHandler(async (req, res) => {
 // @access      private
 const updateClass = asyncHandler(async (req, res) => {
     const { id } = req.body;
-    const recordExist = await checkClassExist({ id: id });
-    // Trow error if class doesn't exist
-    if (!recordExist) {
-        res.status(404);
-        throw new Error(`Record not found! Cannot update record with id ${id}.`);
-    }
+    await checkClassExist(id);
     const data = { ...req.body };
     // Patch class with new data
     const updatedRecord = await patchClass({ data: data, id: id });
@@ -72,12 +62,7 @@ const deleteClass = asyncHandler(async (req, res) => {
         throw new Error("Invalid or missing class IDs.");
     }
     for (const id of idArray) {
-        const recordExist = await checkClassExist({ id: id });
-        // Return error if id doesn't exist
-        if (!recordExist) {
-            res.status(404);
-            throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
-        }
+        await checkClassExist(id);
     }
     // Delete Record
     const deletedRecord = await deleteClasses(idArray);
