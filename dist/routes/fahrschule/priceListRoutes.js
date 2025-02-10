@@ -34,17 +34,9 @@ const allowedItemFields = [
 const validateFields = validateExactFields(allowedFields);
 const validateItemFields = validateExactFields(allowedItemFields);
 const validateCreate = [protect, validateFields, validateCreateBody];
-const validateCreateItem = [
-    protect,
-    validateItemFields,
-    validateCreateItemBody,
-];
-const validateUpdate = [protect, validateFields, validateUpdateBody];
-const validateUpdateItem = [
-    protect,
-    validateItemFields,
-    validateUpdateItemBody,
-];
+const validateCreateItem = [validateItemFields, validateCreateItemBody];
+const validateUpdate = [validateFields, validateUpdateBody];
+const validateUpdateItem = [validateItemFields, validateUpdateItemBody];
 // Define routes for price lists
 priceListRoutes
     .route("/")
