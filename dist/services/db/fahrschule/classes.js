@@ -1,68 +1,61 @@
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
+import { generateUniqueAlphanumericID } from "../auxFunctions.js";
 // Return all classes
 async function getAllClasses() {
-    try {
-        const record = await prisma.class.findMany({
-            where: { deleted_at: null },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting records from database!");
-    }
+    const record = await prisma.class.findMany({
+        where: { deleted_at: null },
+        orderBy: { name: "asc" },
+    });
+    return record;
 }
 // Return single class
-async function getClass({ id }) {
-    try {
-        const record = await prisma.class.findUnique({
-            where: { id: id },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-}
-// Update class
-async function updateClass({ id, data }) {
-    delete data.id;
-    try {
-        const record = await prisma.class.update({
-            where: { id: id },
-            data: data,
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while updating record in database!");
-    }
+async function getClass(id) {
+    await checkClassExist(id);
+    const record = await prisma.class.findUnique({
+        where: { id: id },
+    });
+    return record;
 }
 // Create new class
 async function createClass(data) {
-    try {
-        const record = prisma.class.create({
-            data: { ...data },
-        });
-        return record;
+    // generate new id
+    let classID;
+    let classIdExists = true;
+    // Generate new id if id already assigned to a user.
+    while (classIdExists) {
+        classID = generateUniqueAlphanumericID(20);
+        classIdExists = !!(await prisma.class.findUnique({
+            where: { id: classID },
+        }));
     }
-    catch (error) {
-        throw new Error(error);
-    }
+    const classData = {
+        ...data,
+        id: classID,
+    };
+    const record = prisma.class.create({
+        data: { ...classData },
+    });
+    return record;
+}
+// Update class
+async function updateClass(id, data) {
+    await checkClassExist(id);
+    const record = await prisma.class.update({
+        where: { id: id },
+        data: data,
+    });
+    return record;
 }
 // Delete class
 async function deleteClasses(ids) {
-    try {
-        for (const id of ids) {
-            await prisma.class.delete({
-                where: { id: id },
-            });
-        }
-        return true;
+    // Check if 'ids' is provided and is an array
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        throw new BadRequestError("Missing class IDs.");
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem deleting record/s from database");
-    }
+    await checkClassExist(ids);
+    const res = await prisma.class.deleteMany({ where: { id: { in: ids } } });
+    return res;
 }
 // Check class exist
 async function checkClassExist(id) {

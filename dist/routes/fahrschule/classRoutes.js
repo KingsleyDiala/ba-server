@@ -5,9 +5,6 @@ const classRoutes = express.Router();
 classRoutes.post("/", protect, registerClass);
 classRoutes.get("/", protect, getClasses);
 classRoutes.post("/delete", protect, deleteClass);
-classRoutes
-    .route("/class")
-    .get(protect, getClass)
-    .patch(protect, updateClass);
+classRoutes.route("/:id").get(protect, getClass).patch(protect, updateClass);
 export default classRoutes;
 //# sourceMappingURL=classRoutes.js.map

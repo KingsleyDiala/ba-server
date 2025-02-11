@@ -200,7 +200,7 @@ async function createDriveAppointment(payload) {
     });
     const vehicle = await getVehicle({ id: payload.vehicle });
     const student = await getStudent({ id: payload.student });
-    const classData = await getClass({ id: payload.class });
+    const classData = await getClass(payload.class);
     // Throw error if a either dependency records doesn't exist
     if (!instructor) {
         throw new NotFoundError(messages.notFound("Fahrlehrer"));
