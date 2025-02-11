@@ -1,93 +1,126 @@
-import { Branch } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
+import {
+  BadRequestError,
+  NotFoundError,
+} from "../../../middleware/appError.js";
+import { generateUniqueAlphanumericID } from "../auxFunctions.js";
 
 // Return all branches
 async function getAllBranches() {
-  try {
-    const record = await prisma.branch.findMany({
-      where: { deleted_at: null },
-      orderBy: { name: "asc" },
-    });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting records from database!"
-    );
-  }
+  const record = await prisma.branch.findMany({
+    where: { deleted_at: null },
+    orderBy: { name: "asc" },
+  });
+  return record;
 }
 
 // Return single branch
-async function getBranch({ id }: { id?: string }) {
-  try {
-    const record = await prisma.branch.findUnique({
-      where: { id: id, deleted_at: null },
-    });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting record from database!"
-    );
+async function getBranch(id: string) {
+  if (!id) throw new BadRequestError("An id is required!");
+
+  await checkBranchExist(id);
+
+  const record = await prisma.branch.findUnique({
+    where: { id: id, deleted_at: null },
+  });
+  return record;
+}
+
+export type CreateBranchType = {
+  name: string;
+  address: string;
+  postcode: string;
+  city: string;
+  is_active: boolean;
+  country: string;
+};
+
+// Create new branch
+async function createBranch(data: CreateBranchType) {
+  // generate new id
+  let branchID: string;
+  let branchIdExists: boolean = true;
+
+  // Generate new id if id already assigned to a user.
+  while (branchIdExists) {
+    branchID = generateUniqueAlphanumericID(20);
+    branchIdExists = !!(await prisma.branch.findUnique({
+      where: { id: branchID },
+    }));
   }
+
+  const body = {
+    ...data,
+    id: branchID,
+  };
+  const record = prisma.branch.create({
+    data: body,
+  });
+
+  return record;
 }
 
 // Update branch
-async function updateBranch({ id, data }: { id: string; data: Branch }) {
-  delete data.id;
-  try {
-    const record = await prisma.branch.update({
-      where: { id: id },
-      data: data,
-    });
+async function updateBranch(id: string, data: Partial<CreateBranchType>) {
+  await checkBranchExist(id);
 
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while updating record in database!"
-    );
-  }
-}
+  const record = await prisma.branch.update({
+    where: { id: id },
+    data: data,
+  });
 
-// Create new branch
-async function createBranch(data: Branch) {
-  try {
-    const record = prisma.branch.create({
-      data: { ...data },
-    });
-
-    return record;
-  } catch (error) {
-    throw new Error(error);
-  }
+  return record;
 }
 
 // Delete branch
-async function deleteBranches(ids: string[]): Promise<boolean> {
-  try {
-    for (const id of ids) {
-      await prisma.branch.delete({
-        where: { id: id },
-      });
-    }
-    return true;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem deleting record/s from database"
-    );
+async function deleteBranches(ids: string[]): Promise<Prisma.BatchPayload> {
+  // Check if 'ids' is provided and is an array
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new BadRequestError("Missing branch IDs.");
   }
+
+  await checkBranchExist(ids);
+
+  const deletedBranches = await prisma.branch.deleteMany({
+    where: { id: { in: ids } },
+  });
+
+  return deletedBranches;
 }
 
 // Check branch exist
-async function checkBranchExist({ id }: { id?: string }): Promise<boolean> {
-  try {
+async function checkBranchExist(id: string | string[]): Promise<boolean> {
+  if (typeof id === "string") {
     const record = await prisma.branch.findUnique({
       where: {
         id: id,
       },
     });
 
+    if (record === null) {
+      throw new NotFoundError(
+        `Record not found! Cannot update branch with id ${id}.`
+      );
+    }
+
     return record ? true : false;
-  } catch (error) {
-    throw new Error("Prisma encountered a problem checking if user exists!");
+  } else {
+    const record = (
+      await prisma.branch.findMany({ where: { id: { in: id } } })
+    ).map((x) => x.id);
+    if (record.length < id.length) {
+      // Extract missing ids
+      const invalidIds = id.filter((x) => !record.includes(x));
+
+      if (invalidIds.length) {
+        throw new NotFoundError(
+          `Record not found! Cannot update branch with id ${invalidIds.join(
+            ", "
+          )}.`
+        );
+      }
+    } else return true;
   }
 }
 

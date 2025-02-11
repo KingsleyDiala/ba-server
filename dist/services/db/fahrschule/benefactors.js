@@ -34,7 +34,7 @@ async function createBenefactor(data) {
         throw new ConflictError(`Benefactor with email: ${data.email} already exists!`);
     }
     if (data.branch_id) {
-        const branchExists = await checkBranchExist({ id: data.branch_id });
+        const branchExists = await checkBranchExist(data.branch_id);
         if (!branchExists)
             throw new NotFoundError(`Branch id is invalid: ${data.branch_id}`);
     }
@@ -86,7 +86,7 @@ async function updateBenefactor(id, data) {
         }
     }
     if (data.branch_id) {
-        const branchExists = await checkBranchExist({ id: data.branch_id });
+        const branchExists = await checkBranchExist(data.branch_id);
         if (!branchExists)
             throw new NotFoundError(`Branch id is invalid: ${data.branch_id}`);
     }
