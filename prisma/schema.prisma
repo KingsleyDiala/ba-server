@@ -379,7 +379,7 @@ model Tuv {
   archived_at DateTime?     @db.Timestamp(6)
   address     String        @db.VarChar(80)
   is_active   Boolean       @default(true)
-  country     String        @db.VarChar(30)
+  country     String        @db.VarChar(50)
   tests       TestPlanner[]
   students    Student[]     @relation("StudentToTuv")
 }

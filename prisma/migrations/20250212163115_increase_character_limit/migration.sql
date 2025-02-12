@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Tuv" ALTER COLUMN "country" SET DATA TYPE VARCHAR(50);

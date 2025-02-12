@@ -1,82 +1,92 @@
 import prisma from "../../../prismaClient.js";
+import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
+import { generateUniqueAlphanumericID } from "../auxFunctions.js";
 // Return all tuvs
 async function getAllTuvs() {
-    try {
-        const record = await prisma.tuv.findMany({
-            where: { deleted_at: null },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting records from database!");
-    }
+    const record = await prisma.tuv.findMany({
+        where: { deleted_at: null },
+    });
+    return record;
 }
 // Return single tuv
-async function getTuv({ id }) {
-    try {
-        const record = await prisma.tuv.findUnique({
-            where: { id: id, deleted_at: null },
-        });
-        return record;
+async function getTuv(id) {
+    if (!id) {
+        throw new BadRequestError("No id provided!");
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-}
-// Update tuv
-async function updateTuv({ id, data }) {
-    delete data.id;
-    try {
-        const record = await prisma.tuv.update({
-            where: { id: id },
-            data: data,
-        });
-        return record;
-    }
-    catch (error) {
-        console.log(error);
-        throw new Error("Prisma encountered a problem while updating record in database!");
-    }
+    await checkTuvExist(id);
+    const record = await prisma.tuv.findUnique({
+        where: { id: id, deleted_at: null },
+    });
+    return record;
 }
 // Create new tuv
 async function createTuv(data) {
-    try {
-        const record = prisma.tuv.create({
-            data: { ...data },
-        });
-        return record;
+    // generate new id
+    let tuvID;
+    let tuvIdExists = true;
+    // Generate new id if id already assigned to a user.
+    while (tuvIdExists) {
+        tuvID = generateUniqueAlphanumericID(20);
+        tuvIdExists = !!(await prisma.tuv.findUnique({ where: { id: tuvID } }));
     }
-    catch (error) {
-        throw new Error(error);
-    }
+    const updatedData = {
+        ...data,
+        id: tuvID,
+    };
+    const record = prisma.tuv.create({
+        data: updatedData,
+    });
+    return record;
+}
+// Update tuv
+async function updateTuv(id, data) {
+    if (!id)
+        throw new BadRequestError("No id to related record provided.");
+    await checkTuvExist(id);
+    const record = await prisma.tuv.update({
+        where: { id: id },
+        data: data,
+    });
+    return record;
 }
 // Delete tuv
 async function deleteTuvs(ids) {
-    try {
-        for (const id of ids) {
-            await prisma.tuv.delete({
-                where: { id: id },
-            });
-        }
-        return true;
+    // Check if 'ids' is provided and is an array
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        throw new BadRequestError("Missing tuv IDs.");
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem deleting record/s from database");
-    }
+    await checkTuvExist(ids);
+    const res = await prisma.tuv.deleteMany({
+        where: { id: { in: ids } },
+    });
+    return res;
 }
 // Check tuv exist
-async function checkTuvExist({ id, }) {
-    try {
+async function checkTuvExist(id) {
+    if (typeof id === "string") {
         const record = await prisma.tuv.findUnique({
             where: {
                 id: id,
             },
         });
-        return record ? true : false;
+        if (!record) {
+            throw new NotFoundError(`Record not found! ${id}.`);
+        }
+        else {
+            return true;
+        }
     }
-    catch (error) {
-        console.log(error);
-        throw new Error("Prisma encountered a problem checking if tuv exists!");
+    else {
+        const record = (await prisma.tuv.findMany({ where: { id: { in: id } } })).map((x) => x.id);
+        if (record.length < id.length) {
+            // Extract missing ids
+            const invalidIds = id.filter((x) => !record.includes(x));
+            if (invalidIds.length) {
+                throw new NotFoundError(`Records not found! ${invalidIds.join(", ")}.`);
+            }
+        }
+        else
+            return true;
     }
 }
 export { getAllTuvs, getTuv, createTuv, updateTuv, deleteTuvs, checkTuvExist };

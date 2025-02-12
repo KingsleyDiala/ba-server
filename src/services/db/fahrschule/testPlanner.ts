@@ -80,7 +80,7 @@ async function updateTestPlan(
   }
 
   if (data.test_center) {
-    const testCenterExists = await checkTuvExist({ id: data.test_center });
+    const testCenterExists = await checkTuvExist(data.test_center);
     if (!testCenterExists) {
       throw new NotFoundError(
         `Test center not found! Cannot update center with id ${data.test_center}.`
@@ -176,7 +176,7 @@ async function createTestPlan(data: createTestPlanBody): Promise<
   }
 
   if (data.test_center) {
-    const testCenterExists = await checkTuvExist({ id: data.test_center });
+    const testCenterExists = await checkTuvExist(data.test_center);
     if (!testCenterExists) {
       throw new NotFoundError(
         `Test center not found! Cannot update center with id ${data.test_center}.`
