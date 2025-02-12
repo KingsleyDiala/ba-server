@@ -6,7 +6,7 @@ studentPaymentMethodRoutes.post("/", protect, registerPaymentMethod);
 studentPaymentMethodRoutes.get("/", protect, getPaymentMethods);
 studentPaymentMethodRoutes.post("/delete", protect, deletePaymentMethod);
 studentPaymentMethodRoutes
-    .route("/method")
+    .route("/:id")
     .get(protect, getPaymentMethod)
     .patch(protect, updatePaymentMethod);
 export default studentPaymentMethodRoutes;

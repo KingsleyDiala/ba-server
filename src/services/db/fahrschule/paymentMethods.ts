@@ -1,103 +1,113 @@
+import {
+  BadRequestError,
+  NotFoundError,
+} from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
-import { StudentPaymentMethod } from "@prisma/client";
+import { Prisma, StudentPaymentMethod } from "@prisma/client";
+import { generateUniqueNumericalID } from "../auxFunctions.js";
 
 // Return all payment methods
 async function getAllPaymentMethods() {
-  try {
-    // get all payment methods where is_active is true
-    const record = await prisma.studentPaymentMethod.findMany({
-      where: { deleted_at: null },
-    });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting records from database!"
-    );
-  }
+  const record = await prisma.studentPaymentMethod.findMany({
+    where: { deleted_at: null },
+    orderBy: { name: "asc" },
+  });
+  return record;
 }
 
 // Return single payment method
-async function getPaymentMethod({ id }: { id?: string }) {
-  try {
-    const record = await prisma.studentPaymentMethod.findUnique({
-      where: { id: id, deleted_at: null },
-    });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting record from database!"
-    );
-  }
+async function getPaymentMethod(id: string) {
+  await checkPaymentMethodExist(id);
+  const record = await prisma.studentPaymentMethod.findUnique({
+    where: { id: id, deleted_at: null },
+  });
+  return record;
 }
 
 // Update payment method
-async function updatePaymentMethod({
-  id,
-  data,
-}: {
-  id: string;
-  data: StudentPaymentMethod;
-}) {
-  delete data.id;
-  try {
-    const record = await prisma.studentPaymentMethod.update({
-      where: { id: id },
-      data: data,
-    });
+async function updatePaymentMethod(
+  id: string,
+  data: Partial<StudentPaymentMethod>
+) {
+  if (!id) throw new BadRequestError("No resource id provided");
 
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while updating record in database!"
-    );
-  }
+  await checkPaymentMethodExist(id);
+
+  const record = await prisma.studentPaymentMethod.update({
+    where: { id: id },
+    data: data,
+  });
+
+  return record;
 }
 
 // Create new payment method
 async function createPaymentMethod(data: StudentPaymentMethod) {
-  try {
-    const record = prisma.studentPaymentMethod.create({
-      data: { ...data },
-    });
+  // generate new id
+  let paymentMethodID: string;
+  let paymentMethodIdExists: boolean = true;
 
-    return record;
-  } catch (error) {
-    throw new Error(error);
+  // Generate new id if id already assigned to a user.
+  while (paymentMethodIdExists) {
+    paymentMethodID = generateUniqueNumericalID(30);
+    paymentMethodIdExists = !!(await prisma.studentPaymentMethod.findUnique({
+      where: { id: paymentMethodID },
+    }));
   }
+
+  const record = await prisma.studentPaymentMethod.create({
+    data: { ...data, id: paymentMethodID },
+  });
+
+  return record;
 }
 
 // Delete payment method
-async function deletePaymentMethods(ids: string[]): Promise<boolean> {
-  try {
-    for (const id of ids) {
-      await prisma.studentPaymentMethod.delete({
-        where: { id: id },
-      });
-    }
-    return true;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem deleting record/s from database"
-    );
+async function deletePaymentMethods(
+  ids: string[]
+): Promise<Prisma.BatchPayload> {
+  // Check if 'ids' is provided and is an array
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new BadRequestError("Missing paymentMethod IDs.");
   }
+
+  await checkPaymentMethodExist(ids);
+
+  const res = await prisma.studentPaymentMethod.deleteMany({
+    where: { id: { in: ids } },
+  });
+
+  return res;
 }
 
 // Check payment method exist
-async function checkPaymentMethodExist({
-  id,
-}: {
-  id?: string;
-}): Promise<boolean> {
-  try {
+async function checkPaymentMethodExist(
+  id: string | string[]
+): Promise<boolean> {
+  if (typeof id === "string") {
     const record = await prisma.studentPaymentMethod.findUnique({
       where: {
         id: id,
       },
     });
 
+    if (record === null) {
+      throw new NotFoundError(`Record not found! ${id}.`);
+    }
+
     return record ? true : false;
-  } catch (error) {
-    throw new Error("Prisma encountered a problem checking if user exists!");
+  } else {
+    const record = (
+      await prisma.studentPaymentMethod.findMany({ where: { id: { in: id } } })
+    ).map((x) => x.id);
+    if (record.length < id.length) {
+      // Extract missing ids
+      const invalidIds = id.filter((x) => !record.includes(x));
+
+      if (invalidIds.length) {
+        throw new NotFoundError(`Records not found! ${invalidIds.join(", ")}.`);
+      }
+    } else return true;
   }
 }
 
