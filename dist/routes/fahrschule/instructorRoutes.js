@@ -1,5 +1,5 @@
 import express from "express";
-import { registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, getAvailableVehicleController, getAvailabilityController, getInstructorAvailabilityDaysController, } from "../../controllers/fahrschule/instructorController.js";
+import { registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, getAvailableVehicleController, getAvailabilityController, getInstructorAvailabilityDaysController, getInstructorAppointmentsController, } from "../../controllers/fahrschule/instructorController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createInstructorValidatorMiddleware, updateInstructorValidatorMiddleware, deleteInstructorValidatorMiddleware, } from "../../middleware/validators/fahrschule/instructorValidationMiddleware.js";
@@ -43,5 +43,6 @@ instructorRoutes
     .route("/:id")
     .get(protect, getInstructor)
     .patch(protect, validateExactFields(allowedEditFieldsFields), updateInstructorValidatorMiddleware, updateInstructor);
+instructorRoutes.get("/appointments/:id", protect, getInstructorAppointmentsController);
 export default instructorRoutes;
 //# sourceMappingURL=instructorRoutes.js.map

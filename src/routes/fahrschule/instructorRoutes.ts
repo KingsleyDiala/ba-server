@@ -8,6 +8,7 @@ import {
   getAvailableVehicleController,
   getAvailabilityController,
   getInstructorAvailabilityDaysController,
+  getInstructorAppointmentsController,
 } from "../../controllers/fahrschule/instructorController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
@@ -85,5 +86,11 @@ instructorRoutes
     updateInstructorValidatorMiddleware,
     updateInstructor
   );
+
+instructorRoutes.get(
+  "/appointments/:id",
+  protect,
+  getInstructorAppointmentsController
+);
 
 export default instructorRoutes;
