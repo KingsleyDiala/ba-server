@@ -1,44 +1,98 @@
+import { NotFoundError } from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 // Return all students
 async function getAllStudents() {
-    try {
-        const record = await prisma.student.findMany({
-            where: { deleted_at: null },
-            include: {
-                tuvs: true,
-                payment_methods: true,
-                benefactors: true,
-                driving_instructors: true,
-                classes: true,
-                courses: true,
-                tickets: true,
-                orders: true,
-                invoices: true,
-                trainings: true,
-                appointments: {
-                    include: { instructor: true, class: true, test_info: true },
-                },
-                payments: true,
-                branch: true,
-                image: true,
+    const record = await prisma.student.findMany({
+        where: { deleted_at: null },
+        include: {
+            tuvs: true,
+            payment_methods: true,
+            benefactors: true,
+            driving_instructors: true,
+            classes: true,
+            courses: true,
+            tickets: true,
+            orders: true,
+            invoices: true,
+            trainings: true,
+            appointments: {
+                include: { instructor: true, class: true, test_info: true },
             },
-            orderBy: { first_name: "asc" },
-        });
-        return record;
-    }
-    catch (error) {
-        console.log(error);
-        throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+            payments: true,
+            branch: true,
+            image: true,
+        },
+        orderBy: { first_name: "asc" },
+    });
+    return record.map((student) => ({
+        ...student,
+        class: student.classes[0].name,
+    }));
 }
 // Return single student
 async function getStudent({ id, email }) {
+    const user = await checkStudentExist({ email: email, id: id });
+    if (!user)
+        throw new NotFoundError("Student not found");
+    const record = await prisma.student.findFirst({
+        where: { OR: [{ id: id }, { email: email }], deleted_at: null },
+        include: {
+            tuvs: true,
+            payment_methods: true,
+            benefactors: true,
+            driving_instructors: true,
+            classes: true,
+            courses: true,
+            tickets: true,
+            orders: true,
+            invoices: true,
+            trainings: true,
+            appointments: true,
+            payments: true,
+            branch: true,
+            image: true,
+        },
+    });
+    return record;
+}
+// Create new student
+async function createStudent(data) {
     try {
-        const record = await prisma.student.findMany({
-            where: { OR: [{ id: id }, { email: email }], deleted_at: null },
+        const record = prisma.student.create({
+            data: {
+                ...data,
+                tuvs: {
+                    connect: data?.tuvs?.map((tuvId) => ({ id: tuvId })),
+                },
+                payment_methods: {
+                    connect: data?.payment_methods?.map((paymentMethodId) => ({
+                        id: paymentMethodId,
+                    })),
+                },
+                benefactors: {
+                    connect: data?.benefactors?.map((benefactorId) => ({
+                        id: benefactorId,
+                    })),
+                },
+                driving_instructors: {
+                    connect: data?.driving_instructors?.map((instructorId) => ({
+                        id: instructorId,
+                    })),
+                },
+                classes: {
+                    connect: data?.classes?.map((classId) => ({ id: classId })),
+                },
+                courses: {
+                    connect: data?.courses?.map((courseId) => ({ id: courseId })),
+                },
+                ...{
+                    ...(data.instructors && {
+                        connect: data?.instructors?.map((x) => ({
+                            id: x,
+                        })),
+                    }),
+                },
+            },
             include: {
                 tuvs: true,
                 payment_methods: true,
@@ -59,7 +113,7 @@ async function getStudent({ id, email }) {
         return record;
     }
     catch (error) {
-        throw new Error("Prisma encountered a problem while getting record from database!");
+        throw new Error(error);
     }
     finally {
         await prisma.$disconnect();
@@ -218,70 +272,6 @@ async function updateStudent({ id, data, }) {
     }
     catch (error) {
         throw new Error("Prisma encountered a problem while updating record in database!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
-}
-// Create new student
-async function createStudent(data) {
-    try {
-        const record = prisma.student.create({
-            data: {
-                ...data,
-                tuvs: {
-                    connect: data?.tuvs?.map((tuvId) => ({ id: tuvId })),
-                },
-                payment_methods: {
-                    connect: data?.payment_methods?.map((paymentMethodId) => ({
-                        id: paymentMethodId,
-                    })),
-                },
-                benefactors: {
-                    connect: data?.benefactors?.map((benefactorId) => ({
-                        id: benefactorId,
-                    })),
-                },
-                driving_instructors: {
-                    connect: data?.driving_instructors?.map((instructorId) => ({
-                        id: instructorId,
-                    })),
-                },
-                classes: {
-                    connect: data?.classes?.map((classId) => ({ id: classId })),
-                },
-                courses: {
-                    connect: data?.courses?.map((courseId) => ({ id: courseId })),
-                },
-                ...{
-                    ...(data.instructors && {
-                        connect: data?.instructors?.map((x) => ({
-                            id: x,
-                        })),
-                    }),
-                },
-            },
-            include: {
-                tuvs: true,
-                payment_methods: true,
-                benefactors: true,
-                driving_instructors: true,
-                classes: true,
-                courses: true,
-                tickets: true,
-                orders: true,
-                invoices: true,
-                trainings: true,
-                appointments: true,
-                payments: true,
-                branch: true,
-                image: true,
-            },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error(error);
     }
     finally {
         await prisma.$disconnect();

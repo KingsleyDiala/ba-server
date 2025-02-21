@@ -18,28 +18,27 @@ import { Student } from "@prisma/client";
 // route        GET api/v1/students/
 // @access      Private
 // @ts-ignore
-const getStudents: RequestHandler = asyncHandler(async (req, res) => {
-  const record = await getAllStudents();
-  const data = record.map((student) => ({
-    ...student,
-    class: student.classes[0].name,
-  }));
-  res.status(200).json(data);
+const getStudents: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const record = await getAllStudents();
+    res.status(200).json(record);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // @desc        Get student
 // route        GET api/v1/students/student/id
 // @access      Private
-const getStudent: RequestHandler = asyncHandler(async (req, res) => {
-  const { id, email }: { id?: string; email?: string } = req.query;
+const getStudent: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { email }: { id?: string; email?: string } = req.query;
+    const { id } = req.params;
 
-  const user = await checkStudentExist({ email: email, id: id });
-
-  if (user) {
     const record = await getSingleStudent({ id: id, email: email });
-    res.status(200).json(record[0]);
-  } else {
-    res.status(200).json({ message: "Record not found!" });
+    res.status(200).json(record);
+  } catch (error) {
+    next(error);
   }
 });
 
@@ -70,8 +69,6 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res) => {
     id: userID,
     visual_aid: JSON.parse(req.body.visual_aid),
   };
-
-  console.log(data);
 
   // Create student with data
   const student = await createStudent(data);

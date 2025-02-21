@@ -5,26 +5,27 @@ import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 // route        GET api/v1/students/
 // @access      Private
 // @ts-ignore
-const getStudents = asyncHandler(async (req, res) => {
-    const record = await getAllStudents();
-    const data = record.map((student) => ({
-        ...student,
-        class: student.classes[0].name,
-    }));
-    res.status(200).json(data);
+const getStudents = asyncHandler(async (req, res, next) => {
+    try {
+        const record = await getAllStudents();
+        res.status(200).json(record);
+    }
+    catch (error) {
+        next(error);
+    }
 });
 // @desc        Get student
 // route        GET api/v1/students/student/id
 // @access      Private
-const getStudent = asyncHandler(async (req, res) => {
-    const { id, email } = req.query;
-    const user = await checkStudentExist({ email: email, id: id });
-    if (user) {
+const getStudent = asyncHandler(async (req, res, next) => {
+    try {
+        const { email } = req.query;
+        const { id } = req.params;
         const record = await getSingleStudent({ id: id, email: email });
-        res.status(200).json(record[0]);
+        res.status(200).json(record);
     }
-    else {
-        res.status(200).json({ message: "Record not found!" });
+    catch (error) {
+        next(error);
     }
 });
 // @desc        Register students
@@ -50,7 +51,6 @@ const registerStudent = asyncHandler(async (req, res) => {
         id: userID,
         visual_aid: JSON.parse(req.body.visual_aid),
     };
-    console.log(data);
     // Create student with data
     const student = await createStudent(data);
     res.status(201).json(student);

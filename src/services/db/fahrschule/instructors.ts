@@ -421,8 +421,16 @@ async function getAvailableVehiclesService(props: {
     throw new BadRequestError(messages.idIsRequired);
   }
 
-  if (!props.start_date && !props.end_date)
-    throw new BadRequestError("start and end date is required");
+  if (!props.start_date || !props.end_date)
+    throw new BadRequestError("start and end date are required");
+
+  // Convert string inputs to proper Date objects
+  const startDate = new Date(props.start_date);
+  const endDate = new Date(props.end_date);
+
+  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+    throw new BadRequestError("Invalid date format. Must be ISO 8601.");
+  }
 
   const recordExist = await checkInstructorExist({ id: props.instructor_id });
   if (!recordExist)
@@ -443,18 +451,18 @@ async function getAvailableVehiclesService(props: {
               OR: [
                 {
                   start: {
-                    lte: props.end_date,
+                    lt: endDate,
                   },
                   end: {
-                    gte: props.start_date,
+                    gt: startDate,
                   },
                 },
                 {
                   start: {
-                    lte: props.start_date,
+                    lt: startDate,
                   },
                   end: {
-                    gte: props.end_date,
+                    gt: endDate,
                   },
                 },
               ],
@@ -592,7 +600,13 @@ async function getInstructorAppointmentsService(instructor_id: string) {
       training_appointments: {
         where: { deleted_at: null, archived_at: null },
         orderBy: { start: "asc" },
-        include: { class: true, test_info: true, student: true, vehicle: true },
+        include: {
+          class: true,
+          test_info: true,
+          student: true,
+          vehicle: true,
+          instructor: true,
+        },
       },
     },
   });

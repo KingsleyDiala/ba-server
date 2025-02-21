@@ -8,6 +8,7 @@ import {
   deleteTrainingAppointments,
   createDriveAppointment,
   updateTestAppointment,
+  updateDriveAppointment,
 } from "../../services/db/fahrschule/trainingAppointment.js";
 import {
   DrivingAppointmentTypes,
@@ -46,8 +47,8 @@ const getAppointment: RequestHandler = asyncHandler(async (req, res) => {
 // @access      Public
 export interface ITrainingAppointment {
   type: DrivingAppointmentTypes | TrainingTestType; // Appointment type (e.g., DrivingAppointmentType enum)
-  start: Date; // Date in ISO format
-  end: Date; // Date in ISO format
+  start: string; // Date in ISO format
+  end: string; // Date in ISO format
   status?: TrainingTestAppointmentStatus; // Status of the appointment, defaulting to "ausstehend" ("pending")
   price?: number; // Optional: Price in decimal format
   test_info?: string; // Optional: Related test info ID (if any)
@@ -100,7 +101,12 @@ const createDriveAppointmentController: RequestHandler<
     const payload = req.body;
     // Create appointment
     const appointment = await createDriveAppointment(payload);
-    res.status(201).json(appointment);
+
+    if (appointment.isOverlapping) {
+      res.status(409).json(appointment.data);
+    } else {
+      res.status(201).json(appointment.data);
+    }
   } catch (error) {
     next(error);
   }
@@ -157,6 +163,31 @@ const deleteAppointment: RequestHandler = asyncHandler(async (req, res) => {
   });
 });
 
+// @desc        UPDATE test plan
+// route        PATCH api/test_plans/test_plan
+// @access      private
+const updateDriveAppointmentController: RequestHandler<
+  { id: string },
+  {},
+  Partial<IRegisterDriveAppointment>
+> = asyncHandler(async (req, res, next) => {
+  try {
+    const payload = req.body;
+    const id = Number(req.params.id);
+
+    const updatedAppointment = await updateDriveAppointment(id, payload);
+
+    // Send a success response with appropriate status code and response
+    if (updatedAppointment.isOverlapping) {
+      res.status(409).json(updatedAppointment.data);
+    } else {
+      res.status(200).json(updatedAppointment.data);
+    }
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   createTestAppointmentController,
   updateTestAppointmentController,
@@ -164,4 +195,5 @@ export {
   getAppointments,
   createDriveAppointmentController,
   getAppointment,
+  updateDriveAppointmentController,
 };

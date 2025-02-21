@@ -6,6 +6,7 @@ import {
   createTestAppointmentController,
   createDriveAppointmentController,
   deleteAppointment,
+  updateDriveAppointmentController,
 } from "../../controllers/fahrschule/appointmentController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import {
@@ -80,5 +81,13 @@ trainingAppointmentsRoutes
     validateUpdateBody,
     updateTestAppointmentController
   );
+
+trainingAppointmentsRoutes.post(
+  "/practical/:id",
+  protect,
+  validateExactFields(driveFields),
+  validateUpdateBody,
+  updateDriveAppointmentController
+);
 
 export default trainingAppointmentsRoutes;

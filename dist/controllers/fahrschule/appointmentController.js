@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllTrainingAppointments, getTrainingAppointment, createTestAppointment, checkTrainingAppointmentExist, deleteTrainingAppointments, createDriveAppointment, updateTestAppointment, } from "../../services/db/fahrschule/trainingAppointment.js";
+import { getAllTrainingAppointments, getTrainingAppointment, createTestAppointment, checkTrainingAppointmentExist, deleteTrainingAppointments, createDriveAppointment, updateTestAppointment, updateDriveAppointment, } from "../../services/db/fahrschule/trainingAppointment.js";
 import { messages } from "../../config/messages.js";
 // @desc        Get appointments
 // route        GET api/v1/test_plans
@@ -38,7 +38,12 @@ const createDriveAppointmentController = asyncHandler(async (req, res, next) => 
         const payload = req.body;
         // Create appointment
         const appointment = await createDriveAppointment(payload);
-        res.status(201).json(appointment);
+        if (appointment.isOverlapping) {
+            res.status(409).json(appointment.data);
+        }
+        else {
+            res.status(201).json(appointment.data);
+        }
     }
     catch (error) {
         next(error);
@@ -85,5 +90,25 @@ const deleteAppointment = asyncHandler(async (req, res) => {
             : messages.deleted(),
     });
 });
-export { createTestAppointmentController, updateTestAppointmentController, deleteAppointment, getAppointments, createDriveAppointmentController, getAppointment, };
+// @desc        UPDATE test plan
+// route        PATCH api/test_plans/test_plan
+// @access      private
+const updateDriveAppointmentController = asyncHandler(async (req, res, next) => {
+    try {
+        const payload = req.body;
+        const id = Number(req.params.id);
+        const updatedAppointment = await updateDriveAppointment(id, payload);
+        // Send a success response with appropriate status code and response
+        if (updatedAppointment.isOverlapping) {
+            res.status(409).json(updatedAppointment.data);
+        }
+        else {
+            res.status(200).json(updatedAppointment.data);
+        }
+    }
+    catch (error) {
+        next(error);
+    }
+});
+export { createTestAppointmentController, updateTestAppointmentController, deleteAppointment, getAppointments, createDriveAppointmentController, getAppointment, updateDriveAppointmentController, };
 //# sourceMappingURL=appointmentController.js.map

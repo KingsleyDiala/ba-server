@@ -1,15 +1,15 @@
 import { messages } from "../../../config/messages.js";
-import addMinutesToTime from "../../../utils/addMinutesToTime.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudent } from "./students.js";
 import { getClass } from "./classes.js";
 import { TrainingTestType } from "../../Types/index.js";
 import { cleanObject } from "../../../utils/cleanObjects.js";
-import { ConflictError, NotFoundError } from "../../../middleware/appError.js";
-import { format, parseISO } from "date-fns";
+import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
+import { addMinutes, areIntervalsOverlapping, format, formatISO, parseISO, } from "date-fns";
 import { de } from "date-fns/locale";
-import toISODateFormat from "../../../utils/toIsoDateFormat.js";
 import prisma from "../../../prismaClient.js";
+import { getInstructor } from "./instructors.js";
+import { checkPaymentMethodExist } from "./paymentMethods.js";
 // Return all training appointments
 async function getAllTrainingAppointments() {
     try {
@@ -130,7 +130,7 @@ async function createTestAppointment(payload) {
             }
         }
         // Set default end time.
-        const endTime = addMinutesToTime(new Date(payload.start), 45).date;
+        const endTime = formatISO(addMinutes(new Date(payload.start), 45));
         payload = { ...payload, end: endTime, class: test.class_id };
         // Create plan with data
         const appointment = await prisma.trainingAppointment.create({
@@ -214,9 +214,6 @@ async function createDriveAppointment(payload) {
     if (!classData) {
         throw new NotFoundError(messages.notFound("Klasse"));
     }
-    // Append end_time to payload
-    const endTime = addMinutesToTime(new Date(payload.start), payload.units * 45).date;
-    payload = { ...payload, end: toISODateFormat(endTime) };
     // Check that the date doesn't fall on day of week where is_available is false
     const slotDay = format(parseISO(payload.start), "EEEE", {
         locale: de,
@@ -225,59 +222,135 @@ async function createDriveAppointment(payload) {
         return e.day === slotDay && e.is_available === false;
     });
     if (isDayUnavailable) {
-        throw new ConflictError(`${instructor.first_name} ${instructor.last_name} ist nicht verfügbar`);
+        throw new ConflictError(`${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`);
     }
     // Check that time slot is available to be booked
-    const isAvailable = instructor.training_appointments.every((appointment) => {
-        const appointmentDate = toISODateFormat(appointment.start).split("T")[0];
-        const payloadDate = toISODateFormat(payload.start).split("T")[0];
-        if (appointmentDate !== payloadDate) {
-            return true;
-        }
-        const appointmentStartTime = new Date(`${appointment.start}`).getTime();
-        const appointmentEndTime = new Date(`${appointment.end}`).getTime();
-        const payloadStartTime = new Date(`${payload.start}`).getTime();
-        const payloadEndTime = new Date(`${payload.end}`).getTime();
-        return (payloadEndTime <= appointmentStartTime ||
-            payloadStartTime >= appointmentEndTime);
+    // If unavailable return the overlapping appointment
+    const overlappingAppointment = instructor.training_appointments.find((appointment) => {
+        const appointmentStart = parseISO(appointment.start.toISOString());
+        const appointmentEnd = parseISO(appointment.end.toISOString());
+        const payloadStart = parseISO(payload.start);
+        const payloadEnd = parseISO(payload.end);
+        // Check for overlap
+        return areIntervalsOverlapping({ start: payloadStart, end: payloadEnd }, { start: appointmentStart, end: appointmentEnd }, { inclusive: false } // Ensures that touching intervals are not considered overlapping
+        );
     });
-    if (!isAvailable)
-        throw new ConflictError(messages.timeBooked);
-    // Create plan with data
-    const updatedStudent = await prisma.student.update({
-        where: { id: payload.student },
-        data: {
-            appointments: {
-                create: {
-                    type: payload.type,
-                    end: payload.end,
-                    start: payload.start,
-                    class_id: payload.class,
-                    instructor_id: payload.instructor,
-                    units: payload.units,
-                    vehicle_id: payload.vehicle,
-                    notes: payload.notes,
+    // If there's an overlap, return the conflicting appointment; otherwise, return null
+    const isAvailable = !overlappingAppointment ? true : overlappingAppointment;
+    if (isAvailable === true) {
+        // Create plan with data
+        const updatedStudent = await prisma.student.update({
+            where: { id: payload.student },
+            data: {
+                appointments: {
+                    create: {
+                        type: payload.type,
+                        end: payload.end,
+                        start: payload.start,
+                        class_id: payload.class,
+                        instructor_id: payload.instructor,
+                        units: payload.units,
+                        vehicle_id: payload.vehicle,
+                        notes: payload.notes,
+                    },
                 },
             },
+            include: {
+                tuvs: true,
+                payment_methods: true,
+                benefactors: true,
+                driving_instructors: true,
+                classes: true,
+                courses: true,
+                tickets: true,
+                orders: true,
+                invoices: true,
+                trainings: true,
+                appointments: true,
+                payments: true,
+                branch: true,
+                image: true,
+            },
+        });
+        return { data: updatedStudent, isOverlapping: false };
+    }
+    else {
+        // Return overlapping appointment
+        return { data: overlappingAppointment, isOverlapping: true };
+    }
+}
+async function updateDriveAppointment(id, payload) {
+    // Throw error if a either dependency records doesn't exist
+    if (!payload.instructor) {
+        throw new BadRequestError("Instructor ID is mandatory");
+    }
+    if (payload.vehicle) {
+        await getVehicle({ id: payload.vehicle });
+    }
+    if (payload.student) {
+        await getStudent({ id: payload.student });
+    }
+    if (payload.class) {
+        await getClass(payload.class);
+    }
+    if (payload.payments) {
+        await checkPaymentMethodExist(payload.payments);
+    }
+    const instructor = await getInstructor({ id: payload.instructor });
+    if (payload.start || payload.end) {
+        if (!payload.start || !payload.end)
+            throw new BadRequestError("Both start and end dates are synonyms! One cannot exist without the other.");
+        // Check that the date doesn't fall on day of week where is_available is false
+        const slotDay = format(parseISO(payload.start), "EEEE", {
+            locale: de,
+        });
+        const isDayUnavailable = instructor.availability.some((e) => {
+            return e.day === slotDay && e.is_available === false;
+        });
+        if (isDayUnavailable) {
+            throw new ConflictError(`${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`);
+        }
+        // Check that time slot is available to be booked
+        // If unavailable return the overlapping appointment
+        const overlappingAppointment = instructor.training_appointments.find((appointment) => {
+            const appointmentStart = parseISO(appointment.start.toISOString());
+            const appointmentEnd = parseISO(appointment.end.toISOString());
+            const payloadStart = parseISO(payload.start);
+            const payloadEnd = parseISO(payload.end);
+            // Check for overlap
+            return appointment.id === id
+                ? false
+                : areIntervalsOverlapping({ start: payloadStart, end: payloadEnd }, { start: appointmentStart, end: appointmentEnd }, { inclusive: false } // Ensures that touching intervals are not considered overlapping
+                );
+        });
+        // If there's an overlap, return the conflicting appointment; otherwise, return null
+        const isAvailable = !overlappingAppointment ? true : false;
+        if (!isAvailable) {
+            // Return overlapping appointment
+            return { data: overlappingAppointment, isOverlapping: true };
+        }
+    }
+    const updatedAppointment = await prisma.trainingAppointment.update({
+        where: { id: id },
+        data: {
+            ...payload,
+            ...(payload.instructor && {
+                instructor: { connect: { id: payload.instructor } },
+            }),
+            ...(payload.class && { class: { connect: { id: payload.class } } }),
+            ...(payload.student && { student: { connect: { id: payload.student } } }),
+            ...(payload.vehicle && { vehicle: { connect: { id: payload.vehicle } } }),
+            payments: { connect: payload.payments?.map((id) => ({ id: id })) },
         },
         include: {
-            tuvs: true,
-            payment_methods: true,
-            benefactors: true,
-            driving_instructors: true,
-            classes: true,
-            courses: true,
-            tickets: true,
-            orders: true,
-            invoices: true,
-            trainings: true,
-            appointments: true,
+            test_info: true,
             payments: true,
-            branch: true,
-            image: true,
+            instructor: true,
+            student: true,
+            vehicle: true,
         },
     });
-    return updatedStudent;
+    return { data: updatedAppointment, isOverlapping: false };
 }
-export { getAllTrainingAppointments, createDriveAppointment, getTrainingAppointment, createTestAppointment, updateTestAppointment, deleteTrainingAppointments, checkTrainingAppointmentExist, };
+export { getAllTrainingAppointments, createDriveAppointment, getTrainingAppointment, createTestAppointment, updateDriveAppointment, updateTestAppointment, deleteTrainingAppointments, checkTrainingAppointmentExist, };
 //# sourceMappingURL=trainingAppointment.js.map
