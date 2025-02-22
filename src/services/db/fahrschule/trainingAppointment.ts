@@ -335,25 +335,25 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
           },
         },
       },
-      include: {
-        tuvs: true,
-        payment_methods: true,
-        benefactors: true,
-        driving_instructors: true,
-        classes: true,
-        courses: true,
-        tickets: true,
-        orders: true,
-        invoices: true,
-        trainings: true,
-        appointments: true,
-        payments: true,
-        branch: true,
-        image: true,
+      select: {
+        appointments: {
+          where: {
+            start: payload.start,
+            end: payload.end,
+          },
+          take: 1,
+          include: {
+            test_info: true,
+            payments: true,
+            instructor: true,
+            student: true,
+            vehicle: true,
+          },
+        },
       },
     });
 
-    return { data: updatedStudent, isOverlapping: false };
+    return { data: updatedStudent.appointments[0], isOverlapping: false };
   } else {
     // Return overlapping appointment
     return { data: overlappingAppointment, isOverlapping: true };

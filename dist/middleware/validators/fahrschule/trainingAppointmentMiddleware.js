@@ -77,11 +77,11 @@ const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
     ])
         .run(req);
     await check("start", "start date must be a valid Date type")
-        .notEmpty()
+        .optional()
         .isISO8601()
         .run(req);
     await check("end", "end date must be a valid Date type")
-        .notEmpty()
+        .optional()
         .isISO8601()
         .run(req);
     await check("units", "must be of numeric type")
