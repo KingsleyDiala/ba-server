@@ -1,26 +1,30 @@
 import asyncHandler from "express-async-handler";
-import { getAllTrainingAppointments, getTrainingAppointment, createTestAppointment, checkTrainingAppointmentExist, deleteTrainingAppointments, createDriveAppointment, updateTestAppointment, updateDriveAppointment, } from "../../services/db/fahrschule/trainingAppointment.js";
+import { getAllTrainingAppointments, getTrainingAppointment, createTestAppointment, deleteTrainingAppointments, createDriveAppointment, updateTestAppointment, updateDriveAppointment, } from "../../services/db/fahrschule/trainingAppointment.js";
 import { messages } from "../../config/messages.js";
 // @desc        Get appointments
 // route        GET api/v1/test_plans
 // @access      Private
-const getAppointments = asyncHandler(async (_, res) => {
-    const record = await getAllTrainingAppointments();
-    res.status(200).json(record);
+const getAppointments = asyncHandler(async (_, res, next) => {
+    try {
+        const record = await getAllTrainingAppointments();
+        res.status(200).json(record);
+    }
+    catch (error) {
+        next(error);
+    }
 });
 // @desc        Get appointment
 // route        GET api/v1/test_plans/test_plan/id
 // @access      Private
-const getAppointment = asyncHandler(async (req, res) => {
-    const { id } = req.params;
-    const appointmentId = Number(id);
-    const plan = await checkTrainingAppointmentExist(appointmentId);
-    if (plan) {
+const getAppointment = asyncHandler(async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const appointmentId = Number(id);
         const record = await getTrainingAppointment(appointmentId);
-        res.status(200).json(record[0]);
+        res.status(200).json(record);
     }
-    else {
-        res.status(404).json({ msg: messages.notFound });
+    catch (error) {
+        next(error);
     }
 });
 const createTestAppointmentController = asyncHandler(async (req, res, next) => {
@@ -52,7 +56,7 @@ const createDriveAppointmentController = asyncHandler(async (req, res, next) => 
 // @desc        UPDATE test plan
 // route        PATCH api/test_plans/test_plan
 // @access      private
-const updateTestAppointmentController = asyncHandler(async (req, res) => {
+const updateTestAppointmentController = asyncHandler(async (req, res, next) => {
     try {
         const payload = req.body;
         const id = Number(req.params.id);
@@ -62,33 +66,27 @@ const updateTestAppointmentController = asyncHandler(async (req, res) => {
     }
     catch (error) {
         // Send the error message in the response
-        res.status(400).json({ message: error.message });
+        next(error);
     }
 });
 // @desc        Delete plan/s. Ids must be sent in array
 // route        DELETE api/test_plans
 // @access      Public
-const deleteAppointment = asyncHandler(async (req, res) => {
-    const idsArray = JSON.parse(req.body.ids);
-    // Check if 'ids' is provided and is an array
-    if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
-        res.status(400).json({ msg: messages.invalidId });
+const deleteAppointmentController = asyncHandler(async (req, res, next) => {
+    try {
+        const idsArray = req.body.ids;
+        // Delete Record
+        await deleteTrainingAppointments(idsArray);
+        res.status(200).json({
+            deleted: idsArray,
+            message: idsArray.length > 1
+                ? messages.deleted({ isMultiple: true })
+                : messages.deleted(),
+        });
     }
-    for (const id of idsArray) {
-        const recordExist = await checkTrainingAppointmentExist(id);
-        // Return error if id doesn't exist
-        if (!recordExist) {
-            res.status(404).json({ msg: messages.recordToUpdateNotFound(id) });
-        }
+    catch (error) {
+        next(error);
     }
-    // Delete Record
-    const deletedRecord = await deleteTrainingAppointments(idsArray);
-    res.status(200).json({
-        deleted: deletedRecord,
-        message: idsArray.length > 1
-            ? messages.deleted({ isMultiple: true })
-            : messages.deleted(),
-    });
 });
 // @desc        UPDATE test plan
 // route        PATCH api/test_plans/test_plan
@@ -110,5 +108,5 @@ const updateDriveAppointmentController = asyncHandler(async (req, res, next) => 
         next(error);
     }
 });
-export { createTestAppointmentController, updateTestAppointmentController, deleteAppointment, getAppointments, createDriveAppointmentController, getAppointment, updateDriveAppointmentController, };
+export { createTestAppointmentController, updateTestAppointmentController, deleteAppointmentController, getAppointments, createDriveAppointmentController, getAppointment, updateDriveAppointmentController, };
 //# sourceMappingURL=appointmentController.js.map

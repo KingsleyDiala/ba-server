@@ -8,7 +8,7 @@ export const messages = {
     `Eintrag nicht gefunden! Eintrag mit id kann nicht aktualisiert werden: ${id}.`,
   invalidId: "Ungültige oder fehlende ID's.",
   deleted: (options?: { isMultiple: boolean }) =>
-    options.isMultiple
+    options && options.isMultiple === true
       ? "Einträge erfolgreich gelöscht!"
       : "Eintrag erfolgreich gelöscht!",
   idIsRequired: "ID ist erforderlich",

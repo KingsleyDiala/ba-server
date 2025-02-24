@@ -12,41 +12,32 @@ import { getInstructor } from "./instructors.js";
 import { checkPaymentMethodExist } from "./paymentMethods.js";
 // Return all training appointments
 async function getAllTrainingAppointments() {
-    try {
-        const record = await prisma.trainingAppointment.findMany({
-            where: { deleted_at: null },
-            include: {
-                test_info: true,
-                payments: true,
-                instructor: true,
-                student: true,
-                vehicle: true,
-            },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting records from database!");
-    }
+    const record = await prisma.trainingAppointment.findMany({
+        where: { deleted_at: null },
+        include: {
+            test_info: true,
+            payments: true,
+            instructor: true,
+            student: true,
+            vehicle: true,
+        },
+    });
+    return record;
 }
 // Return single training appointment
 async function getTrainingAppointment(id) {
-    try {
-        const record = await prisma.trainingAppointment.findMany({
-            where: { OR: [{ id: id }], deleted_at: null },
-            include: {
-                test_info: true,
-                payments: true,
-                instructor: true,
-                student: true,
-                vehicle: true,
-            },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting record from database!");
-    }
+    validateTrainingAppointmentExist(id);
+    const record = await prisma.trainingAppointment.findUnique({
+        where: { id: id, deleted_at: null },
+        include: {
+            test_info: true,
+            payments: true,
+            instructor: true,
+            student: true,
+            vehicle: true,
+        },
+    });
+    return record;
 }
 // Update training appointment
 async function updateTestAppointment(id, payload) {
@@ -164,35 +155,59 @@ async function createTestAppointment(payload) {
 }
 // Delete training appointment
 async function deleteTrainingAppointments(ids) {
-    try {
-        await prisma.trainingAppointment.deleteMany({
-            where: { id: { in: ids } },
-        });
-        return true;
-    }
-    catch (error) {
-        throw new Error(error.message || "Prisma encountered a problem deleting record!");
-    }
+    validateTrainingAppointmentExist(ids);
+    await prisma.trainingAppointment.updateMany({
+        where: { id: { in: ids } },
+        data: { deleted_at: new Date().toISOString() },
+    });
+    return true;
 }
 // Check training appointment exist
 async function checkTrainingAppointmentExist(id) {
-    try {
-        const record = await prisma.trainingAppointment.findMany({
+    const record = await prisma.trainingAppointment.findMany({
+        where: {
+            OR: [{ id: id }],
+        },
+    });
+    return record.length > 0 ? true : false;
+}
+// Validate Appointments
+async function validateTrainingAppointmentExist(ids) {
+    if (!ids)
+        throw new BadRequestError("Provide an appointment id.");
+    if (Array.isArray(ids)) {
+        const records = await prisma.trainingAppointment.findMany({
             where: {
-                OR: [{ id: id }],
+                id: { in: ids },
+                deleted_at: null,
             },
+            select: { id: true },
         });
-        return record.length > 0 ? true : false;
+        // Check that all ids are valid
+        if (records.length < ids.length) {
+            // Extract missing ids
+            const appointments = records.map((x) => x.id);
+            const invalidIds = ids.filter((id) => !appointments.includes(id));
+            if (invalidIds.length > 0) {
+                throw new NotFoundError(`Invalid appointment ids: ${invalidIds.join(", ")}`);
+            }
+        }
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem checking if user exists!");
+    else {
+        const record = await prisma.trainingAppointment.findUnique({
+            where: { id: ids },
+        });
+        if (!record)
+            throw new NotFoundError(`Invalid appointment id: ${record}`);
     }
 }
 async function createDriveAppointment(payload) {
     const instructor = await prisma.drivingInstructor.findUnique({
-        where: { id: payload.instructor },
+        where: { id: payload.instructor, deleted_at: null },
         select: {
-            training_appointments: true,
+            training_appointments: {
+                where: { deleted_at: null },
+            },
             availability: true,
             first_name: true,
             last_name: true,
@@ -352,5 +367,5 @@ async function updateDriveAppointment(id, payload) {
     });
     return { data: updatedAppointment, isOverlapping: false };
 }
-export { getAllTrainingAppointments, createDriveAppointment, getTrainingAppointment, createTestAppointment, updateDriveAppointment, updateTestAppointment, deleteTrainingAppointments, checkTrainingAppointmentExist, };
+export { getAllTrainingAppointments, createDriveAppointment, getTrainingAppointment, createTestAppointment, updateDriveAppointment, updateTestAppointment, deleteTrainingAppointments, checkTrainingAppointmentExist, validateTrainingAppointmentExist, };
 //# sourceMappingURL=trainingAppointment.js.map

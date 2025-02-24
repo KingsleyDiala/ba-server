@@ -1,5 +1,5 @@
 import express from "express";
-import { getAppointment, getAppointments, updateTestAppointmentController, createTestAppointmentController, createDriveAppointmentController, deleteAppointment, updateDriveAppointmentController, } from "../../controllers/fahrschule/appointmentController.js";
+import { getAppointment, getAppointments, updateTestAppointmentController, createTestAppointmentController, createDriveAppointmentController, deleteAppointmentController, updateDriveAppointmentController, } from "../../controllers/fahrschule/appointmentController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import { createTrainingAppointmentValidatorMiddleware as validateCreateBody, updateTrainingAppointmentValidatorMiddleware as validateUpdateBody, } from "../../middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
@@ -22,7 +22,7 @@ const testFields = [
 ];
 trainingAppointmentsRoutes
     .route("/")
-    .delete(protect, deleteAppointment)
+    .delete(protect, validateExactFields(["ids"]), deleteAppointmentController)
     .get(protect, getAppointments);
 // Create test appointment (Prüfung)
 trainingAppointmentsRoutes.post("/tests", protect, validateExactFields(testFields), validateCreateBody, createTestAppointmentController);

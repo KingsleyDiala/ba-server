@@ -5,7 +5,7 @@ import {
   updateTestAppointmentController,
   createTestAppointmentController,
   createDriveAppointmentController,
-  deleteAppointment,
+  deleteAppointmentController,
   updateDriveAppointmentController,
 } from "../../controllers/fahrschule/appointmentController.js";
 import { protect } from "../../middleware/authMiddleware.js";
@@ -36,7 +36,7 @@ const testFields = [
 
 trainingAppointmentsRoutes
   .route("/")
-  .delete(protect, deleteAppointment)
+  .delete(protect, validateExactFields(["ids"]), deleteAppointmentController)
   .get(protect, getAppointments);
 
 // Create test appointment (Prüfung)
