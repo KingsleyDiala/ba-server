@@ -4,6 +4,7 @@ import { PrismaClient } from "@prisma/client";
 import { ExamStatus } from "../../services/Types/index.js";
 import { capitalize } from "../../utils/capitalize.js";
 import { checkStudentExist } from "../../services/db/fahrschule/students.js";
+import { NotFoundError } from "../../middleware/appError.js";
 const prisma = new PrismaClient();
 // @desc        Get test plans
 // route        GET api/v1/test_plans
@@ -33,35 +34,54 @@ const getTestPlan = asyncHandler(async (req, res, next) => {
 // @desc        Get available test that can be booked.
 // route        GET api/v1/test-plans/available-plans
 // @access      Private
-const getAvailableTestPlans = asyncHandler(async (req, res) => {
-    const queries = req.query;
-    // const today = new Date().toISOString().split("T")[0]; // Get today's date in ISO format (YYYY-MM-DD)
-    const studentExists = await checkStudentExist({ id: queries.student_id });
-    const student = studentExists &&
-        (await prisma.student.findUnique({
-            where: { id: queries.student_id },
-            select: { classes: true, tuvs: true },
-        }));
-    const availableTests = await prisma.testPlanner.findMany({
-        where: {
+const getAvailableTestPlans = asyncHandler(async (req, res, next) => {
+    try {
+        const { student_id, type, id } = req.query;
+        // Validate student_id if provided
+        let student = null;
+        if (student_id) {
+            const studentExists = await checkStudentExist({ id: student_id });
+            if (!studentExists) {
+                throw new NotFoundError("Student not found");
+            }
+            student = await prisma.student.findUnique({
+                where: { id: student_id },
+                select: { classes: true, tuvs: true },
+            });
+        }
+        // Build where clause
+        const whereClause = {
             deleted_at: null,
             archived_at: null,
-            // date: { gte: today }, // Ensures data falls in the present or future
             status: { in: [ExamStatus.SCHEDULED, ExamStatus.POSTPONED] },
-            seats_booked: {
-                lt: prisma.testPlanner.fields.seats_available, // Ensures only tests with available seats are retrieved.
-            },
-            ...(studentExists && {
-                class_id: { in: student.classes.map((x) => x.id) }, // Ensures only test with class_id values are retrieved
-            }),
-            ...(studentExists && {
-                test_center_id: { in: student.tuvs.map((x) => x.id) }, // Ensures only test with test_center_id values are retrieved
-            }),
-            ...(queries.type && { type: capitalize(queries.type) }),
-            ...(queries.id && { id: queries.id }),
-        },
-    });
-    res.status(200).json(availableTests);
+            seats_booked: { lt: prisma.testPlanner.fields.seats_available },
+        };
+        // Add date filter (uncomment if needed)
+        // const today = new Date().toISOString().split('T')[0];
+        // whereClause.date = { gte: today };
+        // Add student-specific filters if student exists
+        if (student) {
+            whereClause.class_id = { in: student.classes.map((x) => x.id) };
+            whereClause.test_center_id = { in: student.tuvs.map((x) => x.id) };
+        }
+        // Add optional filters
+        if (type) {
+            whereClause.type = capitalize(type); // Ensure type matches your enum/casing
+        }
+        if (id) {
+            whereClause.id = id;
+        }
+        // Fetch available tests
+        const availableTests = await prisma.testPlanner.findMany({
+            where: whereClause,
+        });
+        // Return only tests that are available for booking
+        const filteredTests = availableTests.filter((x) => x.seats_available > x.seats_booked);
+        res.status(200).json(filteredTests);
+    }
+    catch (error) {
+        next(error);
+    }
 });
 // @desc        create Plan
 // route        POST api/test_plan

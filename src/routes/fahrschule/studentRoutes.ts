@@ -5,6 +5,7 @@ import {
   deleteStudent,
   getStudents,
   getStudent,
+  getStudentsInstructorsController,
 } from "../../controllers/fahrschule/studentController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
@@ -82,6 +83,11 @@ studentRoutes.patch(
   updateStudent
 );
 studentRoutes.post("/delete", protect, deleteStudent);
+studentRoutes.get(
+  "/:id/instructors",
+  protect,
+  getStudentsInstructorsController
+);
 studentRoutes.get("/:id", protect, getStudent);
 
 export default studentRoutes;

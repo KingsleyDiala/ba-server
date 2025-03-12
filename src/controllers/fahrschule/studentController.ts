@@ -7,6 +7,7 @@ import {
   updateStudent as patchStudent,
   deleteStudents,
   checkStudentExist,
+  getStudentInstructorsService,
 } from "../../services/db/fahrschule/students.js";
 import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 // import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
@@ -127,10 +128,35 @@ const deleteStudent: RequestHandler = asyncHandler(async (req, res) => {
   });
 });
 
+// @desc        Get available instructors withing a given time range
+// route        GET api/v1/students/id/available-instructors?start=dateString&end=dateString
+// @access      Private
+
+const getStudentsInstructorsController: RequestHandler<
+  { id: string },
+  {},
+  {},
+  { start: string; end: string }
+> = asyncHandler(async (req, res, next) => {
+  try {
+    const { start, end } = req.query;
+    const { id } = req.params;
+
+    const records = await getStudentInstructorsService(id, {
+      start: start,
+      end: end,
+    });
+    res.status(200).json(records);
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   registerStudent,
   updateStudent,
   deleteStudent,
   getStudents,
   getStudent,
+  getStudentsInstructorsController,
 };

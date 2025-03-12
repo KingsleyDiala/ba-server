@@ -468,5 +468,35 @@ async function getInstructorAppointmentsService(instructor_id) {
     });
     return appointments.training_appointments;
 }
-export { getInstructorAvailabilityDaysService, getAvailableVehiclesService, getAllInstructors, getInstructor, createInstructor, updateInstructorService, deleteInstructors, checkInstructorExist, getAvailabilityService, getInstructorAppointmentsService, };
+// Validate Instructor
+async function validateTrainingInstructors(ids) {
+    if (!ids)
+        throw new BadRequestError("Provide an instructor's id.");
+    if (Array.isArray(ids)) {
+        const records = await prisma.drivingInstructor.findMany({
+            where: {
+                id: { in: ids },
+                deleted_at: null,
+            },
+            select: { id: true },
+        });
+        // Check that all ids are valid
+        if (records.length < ids.length) {
+            // Extract missing ids
+            const instructor = records.map((x) => x.id);
+            const invalidIds = ids.filter((id) => !instructor.includes(id));
+            if (invalidIds.length > 0) {
+                throw new NotFoundError(`Invalid instructor ids: ${invalidIds.join(", ")}`);
+            }
+        }
+    }
+    else {
+        const record = await prisma.drivingInstructor.findUnique({
+            where: { id: ids },
+        });
+        if (!record)
+            throw new NotFoundError(`Invalid instructor id: ${record}`);
+    }
+}
+export { getInstructorAvailabilityDaysService, getAvailableVehiclesService, getAllInstructors, getInstructor, createInstructor, updateInstructorService, deleteInstructors, checkInstructorExist, getAvailabilityService, getInstructorAppointmentsService, validateTrainingInstructors, };
 //# sourceMappingURL=instructors.js.map

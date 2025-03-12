@@ -49,6 +49,7 @@ export interface UpdateTestPlanBody {
   status?: string;
   test_center?: string;
   archived_at?: string;
+  seats_available?: number;
   deleted_at?: string;
   notes?: string;
   students?: string[];
@@ -130,6 +131,12 @@ async function updateTestPlan(
     where: { id: id },
     data: {
       ...data,
+      ...(data.seats_available && {
+        seats_available:
+          typeof data.seats_available === "string"
+            ? JSON.parse(data.seats_available)
+            : data.seats_available,
+      }),
       students: { connect: data?.students?.map((x) => ({ id: x })) },
       appointment_info: {
         connect: data?.appointment_info?.map((x) => ({ id: x })),

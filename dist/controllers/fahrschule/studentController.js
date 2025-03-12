@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllStudents, getStudent as getSingleStudent, createStudent, updateStudent as patchStudent, deleteStudents, checkStudentExist, } from "../../services/db/fahrschule/students.js";
+import { getAllStudents, getStudent as getSingleStudent, createStudent, updateStudent as patchStudent, deleteStudents, checkStudentExist, getStudentInstructorsService, } from "../../services/db/fahrschule/students.js";
 import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
 // @desc        Get students
 // route        GET api/v1/students/
@@ -96,5 +96,22 @@ const deleteStudent = asyncHandler(async (req, res) => {
         message: "Record/s deleted successfully!",
     });
 });
-export { registerStudent, updateStudent, deleteStudent, getStudents, getStudent, };
+// @desc        Get available instructors withing a given time range
+// route        GET api/v1/students/id/available-instructors?start=dateString&end=dateString
+// @access      Private
+const getStudentsInstructorsController = asyncHandler(async (req, res, next) => {
+    try {
+        const { start, end } = req.query;
+        const { id } = req.params;
+        const records = await getStudentInstructorsService(id, {
+            start: start,
+            end: end,
+        });
+        res.status(200).json(records);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+export { registerStudent, updateStudent, deleteStudent, getStudents, getStudent, getStudentsInstructorsController, };
 //# sourceMappingURL=studentController.js.map

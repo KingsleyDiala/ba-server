@@ -28,9 +28,7 @@ testPlannerRoutes
     .get(protect, getTestPlan)
     .patch(protect, validateExactFields(allowedFields), validateUpdateBody, updateTestPlan);
 const allowed = ["student_id", "type", "id"];
-availableTestPlansRoutes
-    .route("/")
-    .get(protect, validateExactQueryFields(allowed), getAvailableTestPlans);
+availableTestPlansRoutes.get("/", protect, validateExactQueryFields(allowed), getAvailableTestPlans);
 export default testPlannerRoutes;
 export { availableTestPlansRoutes };
 //# sourceMappingURL=testPlannerRoutes.js.map

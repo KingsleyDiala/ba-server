@@ -614,6 +614,42 @@ async function getInstructorAppointmentsService(instructor_id: string) {
   return appointments.training_appointments;
 }
 
+// Validate Instructor
+async function validateTrainingInstructors(
+  ids: string | string[]
+): Promise<void> {
+  if (!ids) throw new BadRequestError("Provide an instructor's id.");
+
+  if (Array.isArray(ids)) {
+    const records = await prisma.drivingInstructor.findMany({
+      where: {
+        id: { in: ids },
+        deleted_at: null,
+      },
+      select: { id: true },
+    });
+
+    // Check that all ids are valid
+    if (records.length < ids.length) {
+      // Extract missing ids
+      const instructor = records.map((x) => x.id);
+      const invalidIds = ids.filter((id) => !instructor.includes(id));
+
+      if (invalidIds.length > 0) {
+        throw new NotFoundError(
+          `Invalid instructor ids: ${invalidIds.join(", ")}`
+        );
+      }
+    }
+  } else {
+    const record = await prisma.drivingInstructor.findUnique({
+      where: { id: ids },
+    });
+
+    if (!record) throw new NotFoundError(`Invalid instructor id: ${record}`);
+  }
+}
+
 export {
   getInstructorAvailabilityDaysService,
   getAvailableVehiclesService,
@@ -625,4 +661,5 @@ export {
   checkInstructorExist,
   getAvailabilityService,
   getInstructorAppointmentsService,
+  validateTrainingInstructors,
 };

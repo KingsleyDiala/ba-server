@@ -1,4 +1,4 @@
-import { NotFoundError } from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 // Return all students
 async function getAllStudents() {
@@ -8,7 +8,7 @@ async function getAllStudents() {
             tuvs: true,
             payment_methods: true,
             benefactors: true,
-            driving_instructors: true,
+            driving_instructors: { include: { image: true } },
             classes: true,
             courses: true,
             tickets: true,
@@ -40,7 +40,7 @@ async function getStudent({ id, email }) {
             tuvs: true,
             payment_methods: true,
             benefactors: true,
-            driving_instructors: true,
+            driving_instructors: { include: { image: true } },
             classes: true,
             courses: true,
             tickets: true,
@@ -97,7 +97,7 @@ async function createStudent(data) {
                 tuvs: true,
                 payment_methods: true,
                 benefactors: true,
-                driving_instructors: true,
+                driving_instructors: { include: { image: true } },
                 classes: true,
                 courses: true,
                 tickets: true,
@@ -256,7 +256,7 @@ async function updateStudent({ id, data, }) {
                 tuvs: true,
                 payment_methods: true,
                 benefactors: true,
-                driving_instructors: true,
+                driving_instructors: { include: { image: true } },
                 classes: true,
                 courses: true,
                 tickets: true,
@@ -296,20 +296,82 @@ async function deleteStudents(ids) {
 }
 // Check student exist
 async function checkStudentExist({ id, email, }) {
-    try {
-        const record = await prisma.student.findMany({
+    const record = await prisma.student.findMany({
+        where: {
+            OR: [{ id: id }, { email: email }],
+        },
+    });
+    return record.length > 0 ? true : false;
+}
+async function validateStudents(ids) {
+    if (!ids)
+        throw new BadRequestError("Provide a student's id.");
+    if (Array.isArray(ids)) {
+        const records = await prisma.student.findMany({
             where: {
-                OR: [{ id: id }, { email: email }],
+                id: { in: ids },
+                deleted_at: null,
             },
+            select: { id: true },
         });
-        return record.length > 0 ? true : false;
+        // Check that all ids are valid
+        if (records.length < ids.length) {
+            // Extract missing ids
+            const student = records.map((x) => x.id);
+            const invalidIds = ids.filter((id) => !student.includes(id));
+            if (invalidIds.length > 0) {
+                throw new NotFoundError(`Invalid student ids: ${invalidIds.join(", ")}`);
+            }
+        }
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem checking if user exists!");
-    }
-    finally {
-        await prisma.$disconnect();
+    else {
+        const record = await prisma.student.findUnique({
+            where: { id: ids },
+        });
+        if (!record)
+            throw new NotFoundError(`Invalid student id: ${record}`);
     }
 }
-export { getAllStudents, getStudent, createStudent, updateStudent, deleteStudents, checkStudentExist, };
+async function getStudentInstructorsService(id, options) {
+    // Validate student id
+    validateStudents(id);
+    // Convert start and end to Date objects if provided
+    const startDate = options.start ? new Date(options.start) : undefined;
+    const endDate = options.end ? new Date(options.end) : undefined;
+    const student = await prisma.student.findUnique({
+        where: { id: id },
+        select: {
+            driving_instructors: {
+                where: {
+                    deleted_at: null,
+                    // Filter instructors based on availability if date range is provided
+                    ...(startDate && endDate
+                        ? {
+                            // Ensure instructor has no conflicting training appointments in the range
+                            training_appointments: {
+                                none: {
+                                    OR: [
+                                        {
+                                            deleted_at: null,
+                                            start: { lt: endDate },
+                                            end: { gt: startDate },
+                                        },
+                                    ],
+                                },
+                            },
+                        }
+                        : {}),
+                },
+                // Include relevant instructor fields
+                include: {
+                    classes: { where: { deleted_at: null } },
+                    vehicles: { where: { deleted_at: null } },
+                    image: true,
+                },
+            },
+        },
+    });
+    return student.driving_instructors;
+}
+export { getAllStudents, getStudent, createStudent, updateStudent, deleteStudents, checkStudentExist, validateStudents, getStudentInstructorsService, };
 //# sourceMappingURL=students.js.map

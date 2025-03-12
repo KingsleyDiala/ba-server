@@ -2,10 +2,10 @@ import { messages } from "../../../config/messages.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudent } from "./students.js";
 import { getClass } from "./classes.js";
-import { TrainingTestType } from "../../Types/index.js";
+import { ExamStatus, TrainingTestType } from "../../Types/index.js";
 import { cleanObject } from "../../../utils/cleanObjects.js";
 import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
-import { addMinutes, areIntervalsOverlapping, format, formatISO, parseISO, } from "date-fns";
+import { addMinutes, areIntervalsOverlapping, format, isFuture, parseISO, } from "date-fns";
 import { de } from "date-fns/locale";
 import prisma from "../../../prismaClient.js";
 import { getInstructor } from "./instructors.js";
@@ -92,6 +92,7 @@ async function createTestAppointment(payload) {
             }));
         const student = await prisma.student.findUnique({
             where: { id: payload.student },
+            select: { tests: true },
         });
         // Check if test plan has valid id
         if (!test) {
@@ -120,8 +121,17 @@ async function createTestAppointment(payload) {
                 throw new ConflictError(messages.alreadyBooked);
             }
         }
+        // Check that there's no unconcluded tests
+        student.tests.forEach((test) => {
+            if (test.type === payload.type) {
+                if ((isFuture(test.date) && test.status === ExamStatus.SCHEDULED) ||
+                    (isFuture(test.date) && test.status === ExamStatus.POSTPONED)) {
+                    throw new ConflictError("Ein neuer Termin kann erst gebucht werden, wenn der anstehende Termin geklärt ist.", { upcomingAppointment: test });
+                }
+            }
+        });
         // Set default end time.
-        const endTime = formatISO(addMinutes(new Date(payload.start), 45));
+        const endTime = addMinutes(new Date(payload.start), 45).toISOString();
         payload = { ...payload, end: endTime, class: test.class_id };
         // Create plan with data
         const appointment = await prisma.trainingAppointment.create({
@@ -147,6 +157,9 @@ async function createTestAppointment(payload) {
             where: { id: payload.test_info },
             data: {
                 seats_booked: { increment: 1 },
+                students: {
+                    connect: { id: appointment.student_id },
+                },
             },
         });
         return appointment;
