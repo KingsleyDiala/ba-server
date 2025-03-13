@@ -57,8 +57,8 @@ const getAvailableTestPlans = asyncHandler(async (req, res, next) => {
             seats_booked: { lt: prisma.testPlanner.fields.seats_available },
         };
         // Add date filter (uncomment if needed)
-        // const today = new Date().toISOString().split('T')[0];
-        // whereClause.date = { gte: today };
+        const today = new Date().toISOString().split("T")[0];
+        whereClause.date = { gte: today };
         // Add student-specific filters if student exists
         if (student) {
             whereClause.class_id = { in: student.classes.map((x) => x.id) };

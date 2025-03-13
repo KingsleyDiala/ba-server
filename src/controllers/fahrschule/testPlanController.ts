@@ -9,7 +9,7 @@ import {
   UpdateTestPlanBody,
   createTestPlanBody,
 } from "../../services/db/fahrschule/testPlanner.js";
-import { PrismaClient, TestPlanner } from "@prisma/client";
+import { Prisma, PrismaClient, TestPlanner } from "@prisma/client";
 import { ExamStatus } from "../../services/Types/index.js";
 import { capitalize } from "../../utils/capitalize.js";
 import { checkStudentExist } from "../../services/db/fahrschule/students.js";
@@ -69,7 +69,7 @@ const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> =
       }
 
       // Build where clause
-      const whereClause: any = {
+      const whereClause: Prisma.TestPlannerWhereInput = {
         deleted_at: null,
         archived_at: null,
         status: { in: [ExamStatus.SCHEDULED, ExamStatus.POSTPONED] },
@@ -77,8 +77,8 @@ const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> =
       };
 
       // Add date filter (uncomment if needed)
-      // const today = new Date().toISOString().split('T')[0];
-      // whereClause.date = { gte: today };
+      const today = new Date().toISOString().split("T")[0];
+      whereClause.date = { gte: today };
 
       // Add student-specific filters if student exists
       if (student) {

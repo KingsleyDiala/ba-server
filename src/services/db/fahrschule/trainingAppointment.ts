@@ -13,7 +13,12 @@ import { messages } from "../../../config/messages.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudent } from "./students.js";
 import { getClass } from "./classes.js";
-import { ExamStatus, TrainingTestType } from "../../Types/index.js";
+import {
+  DrivingAppointmentTypes,
+  ExamStatus,
+  TrainingTestAppointmentStatus,
+  TrainingTestType,
+} from "../../Types/index.js";
 import { cleanObject } from "../../../utils/cleanObjects.js";
 import {
   BadRequestError,
@@ -117,8 +122,25 @@ async function updateTestAppointment(
   return result;
 }
 
+export type TrainingAppointmentBody = {
+  type: DrivingAppointmentTypes | TrainingTestType; // Appointment type (e.g., DrivingAppointmentType enum)
+  status?: TrainingTestAppointmentStatus; // Status of the appointment, defaulting to "ausstehend" ("pending")
+  price?: number; // Optional: Price in decimal format
+  test_info?: string; // Optional: Related test info ID (if any)
+  instructor?: string; // Optional: Instructor ID
+  vehicle?: string; // Optional: Vehicle ID
+  student: string; // Required: Student ID
+  notes?: string; // Optional: Notes about the appointment
+  start: string;
+  units?: number;
+  end?: string;
+  payments?: string[];
+  email_invoice: boolean;
+  class?: string;
+};
+
 // Create new training appointment
-async function createTestAppointment(payload: ITrainingAppointment): Promise<
+async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
   TrainingAppointment & {
     student: Student;
     payments?: TrainingPayment[];
@@ -159,6 +181,25 @@ async function createTestAppointment(payload: ITrainingAppointment): Promise<
       throw new NotFoundError(messages.notFound("Schüler"));
     }
 
+    // Check that there's no unconcluded tests
+    student.tests.forEach((test) => {
+      if (test.type === payload.type) {
+        if (
+          (isFuture(test.date) && test.status === ExamStatus.SCHEDULED) ||
+          (isFuture(test.date) && test.status === ExamStatus.POSTPONED)
+        ) {
+          throw new ConflictError(
+            `Ein neuer Termin kann erst gebucht werden, wenn der anstehende Termin geklärt ist. (${
+              test.type
+            }prüfung am ${format(test.date, "d. MMMM yyyy 'um' HH:mm 'Uhr'", {
+              locale: de,
+            })}).`,
+            { upcomingAppointment: test }
+          );
+        }
+      }
+    });
+
     // Check that appointment has not been booked and that there is open seat.
     if (
       payload.type.toLocaleLowerCase() ===
@@ -173,6 +214,7 @@ async function createTestAppointment(payload: ITrainingAppointment): Promise<
       ) {
         throw new ConflictError(messages.fullyBooked);
       }
+
       const studentExists = test.students.some((s) => s.id === payload.student);
 
       if (studentExists) {
@@ -180,37 +222,29 @@ async function createTestAppointment(payload: ITrainingAppointment): Promise<
       }
     }
 
-    // Check that there's no unconcluded tests
-    student.tests.forEach((test) => {
-      if (test.type === payload.type) {
-        if (
-          (isFuture(test.date) && test.status === ExamStatus.SCHEDULED) ||
-          (isFuture(test.date) && test.status === ExamStatus.POSTPONED)
-        ) {
-          throw new ConflictError(
-            "Ein neuer Termin kann erst gebucht werden, wenn der anstehende Termin geklärt ist.",
-            { upcomingAppointment: test }
-          );
-        }
-      }
-    });
-
     // Set default end time.
     const endTime = addMinutes(new Date(payload.start), 45).toISOString();
     payload = { ...payload, end: endTime, class: test.class_id };
 
+    // Prepare create data object
+    const crateData: any = {
+      start: payload.start,
+      end: payload.end,
+      type: payload.type,
+      class_id: payload.class,
+      test_info_id: payload.test_info,
+      instructor_id: payload.instructor,
+      notes: payload.notes,
+      student_id: payload.student,
+    };
+
+    if (payload.vehicle) {
+      crateData.vehicle_id = payload.vehicle;
+    }
+
     // Create plan with data
     const appointment = await prisma.trainingAppointment.create({
-      data: {
-        start: payload.start,
-        end: payload.end,
-        type: payload.type,
-        class_id: payload.class,
-        test_info_id: payload.test_info,
-        instructor_id: payload.instructor,
-        notes: payload.notes,
-        student_id: payload.student,
-      },
+      data: crateData,
       include: {
         student: true,
         payments: true,
@@ -223,10 +257,8 @@ async function createTestAppointment(payload: ITrainingAppointment): Promise<
     await prisma.testPlanner.update({
       where: { id: payload.test_info },
       data: {
+        students: { connect: { id: appointment.student_id } },
         seats_booked: { increment: 1 },
-        students: {
-          connect: { id: appointment.student_id },
-        },
       },
     });
 

@@ -8,9 +8,11 @@ const notFound = (req, _, next) => {
 const errorHandler = (err, _, res, __) => {
     const statusCode = err.statusCode || 500;
     const message = err.message || "Internal Server Error";
+    const details = err.details || {};
     // Send the error response
     res.status(statusCode).json({
         success: false,
+        details: details,
         message: message,
         stack: process.env.NODE_ENV === "production" ? null : err.stack,
     });

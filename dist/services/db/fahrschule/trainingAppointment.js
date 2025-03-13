@@ -2,7 +2,7 @@ import { messages } from "../../../config/messages.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudent } from "./students.js";
 import { getClass } from "./classes.js";
-import { ExamStatus, TrainingTestType } from "../../Types/index.js";
+import { ExamStatus, TrainingTestType, } from "../../Types/index.js";
 import { cleanObject } from "../../../utils/cleanObjects.js";
 import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
 import { addMinutes, areIntervalsOverlapping, format, isFuture, parseISO, } from "date-fns";
@@ -106,6 +106,17 @@ async function createTestAppointment(payload) {
         if (!student) {
             throw new NotFoundError(messages.notFound("Schüler"));
         }
+        // Check that there's no unconcluded tests
+        student.tests.forEach((test) => {
+            if (test.type === payload.type) {
+                if ((isFuture(test.date) && test.status === ExamStatus.SCHEDULED) ||
+                    (isFuture(test.date) && test.status === ExamStatus.POSTPONED)) {
+                    throw new ConflictError(`Ein neuer Termin kann erst gebucht werden, wenn der anstehende Termin geklärt ist. (${test.type}prüfung am ${format(test.date, "d. MMMM yyyy 'um' HH:mm 'Uhr'", {
+                        locale: de,
+                    })}).`, { upcomingAppointment: test });
+                }
+            }
+        });
         // Check that appointment has not been booked and that there is open seat.
         if (payload.type.toLocaleLowerCase() ===
             TrainingTestType.Practical.toLocaleLowerCase() ||
@@ -121,30 +132,26 @@ async function createTestAppointment(payload) {
                 throw new ConflictError(messages.alreadyBooked);
             }
         }
-        // Check that there's no unconcluded tests
-        student.tests.forEach((test) => {
-            if (test.type === payload.type) {
-                if ((isFuture(test.date) && test.status === ExamStatus.SCHEDULED) ||
-                    (isFuture(test.date) && test.status === ExamStatus.POSTPONED)) {
-                    throw new ConflictError("Ein neuer Termin kann erst gebucht werden, wenn der anstehende Termin geklärt ist.", { upcomingAppointment: test });
-                }
-            }
-        });
         // Set default end time.
         const endTime = addMinutes(new Date(payload.start), 45).toISOString();
         payload = { ...payload, end: endTime, class: test.class_id };
+        // Prepare create data object
+        const crateData = {
+            start: payload.start,
+            end: payload.end,
+            type: payload.type,
+            class_id: payload.class,
+            test_info_id: payload.test_info,
+            instructor_id: payload.instructor,
+            notes: payload.notes,
+            student_id: payload.student,
+        };
+        if (payload.vehicle) {
+            crateData.vehicle_id = payload.vehicle;
+        }
         // Create plan with data
         const appointment = await prisma.trainingAppointment.create({
-            data: {
-                start: payload.start,
-                end: payload.end,
-                type: payload.type,
-                class_id: payload.class,
-                test_info_id: payload.test_info,
-                instructor_id: payload.instructor,
-                notes: payload.notes,
-                student_id: payload.student,
-            },
+            data: crateData,
             include: {
                 student: true,
                 payments: true,
@@ -156,10 +163,8 @@ async function createTestAppointment(payload) {
         await prisma.testPlanner.update({
             where: { id: payload.test_info },
             data: {
+                students: { connect: { id: appointment.student_id } },
                 seats_booked: { increment: 1 },
-                students: {
-                    connect: { id: appointment.student_id },
-                },
             },
         });
         return appointment;

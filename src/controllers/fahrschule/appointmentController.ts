@@ -8,6 +8,7 @@ import {
   createDriveAppointment,
   updateTestAppointment,
   updateDriveAppointment,
+  TrainingAppointmentBody,
 } from "../../services/db/fahrschule/trainingAppointment.js";
 import {
   DrivingAppointmentTypes,
@@ -63,7 +64,7 @@ export interface ITrainingAppointment {
 const createTestAppointmentController: RequestHandler<
   {},
   {},
-  ITrainingAppointment
+  TrainingAppointmentBody
 > = asyncHandler(async (req, res, next) => {
   try {
     const payload = req.body;
