@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 const getTaxRates = asyncHandler(async (_, res) => {
     try {
         const taxRates = await prisma.taxRate.findMany({
-            where: { deleted_at: null, is_active: true },
+            where: { deleted_at: null, is_active: true }, // Only active records
             orderBy: { created_at: "asc" },
         });
         res.status(200).json(taxRates);

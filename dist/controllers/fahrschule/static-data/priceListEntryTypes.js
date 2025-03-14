@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 const getPriceListEntryTypes = asyncHandler(async (_, res) => {
     try {
         const entryTypes = await prisma.priceListEntryType.findMany({
-            where: { deleted_at: null },
+            where: { deleted_at: null }, // Only active records (not deleted)
             orderBy: { created_at: "asc" },
         });
         res.status(200).json(entryTypes);

@@ -2,7 +2,7 @@ export var TrainingTestType;
 (function (TrainingTestType) {
     TrainingTestType["Theory"] = "Theorie";
     TrainingTestType["Practical"] = "Praxis";
-})(TrainingTestType = TrainingTestType || (TrainingTestType = {}));
+})(TrainingTestType || (TrainingTestType = {}));
 export var DrivingAppointmentTypes;
 (function (DrivingAppointmentTypes) {
     DrivingAppointmentTypes["BasicDrivingTask"] = "Grundfahraufgabe";
@@ -14,14 +14,14 @@ export var DrivingAppointmentTypes;
     DrivingAppointmentTypes["MissedLesson"] = "Fehlstunde";
     DrivingAppointmentTypes["Instruction"] = "Unterweisung";
     DrivingAppointmentTypes["SimulatorSession"] = "Simulatorstunde";
-})(DrivingAppointmentTypes = DrivingAppointmentTypes || (DrivingAppointmentTypes = {}));
+})(DrivingAppointmentTypes || (DrivingAppointmentTypes = {}));
 export var DrivingTestPlanStatus;
 (function (DrivingTestPlanStatus) {
     DrivingTestPlanStatus["Scheduled"] = "Geplant";
     DrivingTestPlanStatus["Completed"] = "Abgeschlossen";
     DrivingTestPlanStatus["Cancelled"] = "Abgesagt";
     DrivingTestPlanStatus["Postponed"] = "Aufgeschoben";
-})(DrivingTestPlanStatus = DrivingTestPlanStatus || (DrivingTestPlanStatus = {}));
+})(DrivingTestPlanStatus || (DrivingTestPlanStatus = {}));
 export var TrainingTestAppointmentStatus;
 (function (TrainingTestAppointmentStatus) {
     TrainingTestAppointmentStatus["Pending"] = "Ausstehend";
@@ -29,7 +29,7 @@ export var TrainingTestAppointmentStatus;
     TrainingTestAppointmentStatus["Passed"] = "Bestanden";
     TrainingTestAppointmentStatus["Cancelled"] = "Abgesagt";
     TrainingTestAppointmentStatus["Missed"] = "Verpasst";
-})(TrainingTestAppointmentStatus = TrainingTestAppointmentStatus || (TrainingTestAppointmentStatus = {}));
+})(TrainingTestAppointmentStatus || (TrainingTestAppointmentStatus = {}));
 export var ExamStatus;
 (function (ExamStatus) {
     ExamStatus["SCHEDULED"] = "Geplant";
@@ -37,5 +37,5 @@ export var ExamStatus;
     ExamStatus["CANCELED"] = "Abgesagt";
     ExamStatus["POSTPONED"] = "Aufgeschoben";
     ExamStatus["ARCHIVED"] = "Archiviert";
-})(ExamStatus = ExamStatus || (ExamStatus = {}));
+})(ExamStatus || (ExamStatus = {}));
 //# sourceMappingURL=index.js.map
