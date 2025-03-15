@@ -368,7 +368,7 @@ model TrainingDetail {
 
 model TrainingProgress {
   id              String    @id @default(uuid())
-  name            String    @db.VarChar(25)
+  type            String    @db.VarChar(25)
   mandatory_hours Int
   completed_hours Int
   created_at      DateTime  @default(now()) @db.Timestamp(6)
