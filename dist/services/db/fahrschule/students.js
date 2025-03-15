@@ -92,6 +92,60 @@ async function createStudent(data) {
                         })),
                     }),
                 },
+                trainings: {
+                    createMany: {
+                        data: [
+                            {
+                                name: "Überlandfahrten",
+                                mandatory_hours: 4,
+                                completed_hours: 0,
+                                class_id: "JYLgAKxmslaNXTKNhVlt",
+                            },
+                            {
+                                name: "Autobahnfahrten",
+                                mandatory_hours: 4,
+                                completed_hours: 0,
+                                class_id: "JYLgAKxmslaNXTKNhVlt",
+                            },
+                            {
+                                name: "Nachtfahrten",
+                                mandatory_hours: 2,
+                                completed_hours: 0,
+                                class_id: "JYLgAKxmslaNXTKNhVlt",
+                            },
+                            {
+                                name: "Übungsfahrten",
+                                mandatory_hours: 10,
+                                completed_hours: 0,
+                                class_id: "JYLgAKxmslaNXTKNhVlt",
+                            },
+                            {
+                                name: "Schalterstunden",
+                                mandatory_hours: 4,
+                                completed_hours: 0,
+                                class_id: "JYLgAKxmslaNXTKNhVlt",
+                            },
+                            {
+                                name: "TestFahrt",
+                                mandatory_hours: 0,
+                                completed_hours: 0,
+                                class_id: "JYLgAKxmslaNXTKNhVlt",
+                            },
+                            {
+                                name: "Sonstige",
+                                mandatory_hours: 0,
+                                completed_hours: 0,
+                                class_id: "JYLgAKxmslaNXTKNhVlt",
+                            },
+                            {
+                                name: "Theorie",
+                                mandatory_hours: 12,
+                                completed_hours: 0,
+                                class_id: "JYLgAKxmslaNXTKNhVlt",
+                            },
+                        ],
+                    },
+                },
             },
             include: {
                 tuvs: true,
