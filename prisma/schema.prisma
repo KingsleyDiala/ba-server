@@ -355,7 +355,7 @@ model TrainingAppointment {
 
 
 model TrainingProgress {
-  id              String    @id @db.VarChar(50)
+  id              String    @id @default(uuid())
   name            String    @db.VarChar(25)
   mandatory_hours Int
   completed_hours Int
