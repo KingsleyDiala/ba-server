@@ -354,7 +354,7 @@ model TrainingAppointment {
   payments      TrainingPayment[]
 }
 
-model TrainingDetails {
+model TrainingDetail {
   id              String    @id @default(uuid())
   class_id        String
   class           Class     @relation(fields: [class_id], references: [id])
@@ -409,7 +409,7 @@ model Class {
   price_list_item    PriceListItem[]
   training_payments  TrainingPayment[]
   trainings_progress TrainingProgress[]
-  training_details   TrainingDetails[]
+  training_details   TrainingDetail[]
   appointments       TrainingAppointment[]
   instructors        DrivingInstructor[]   @relation("ClassToDrivingInstructor")
   students           Student[]             @relation("ClassToStudent")
