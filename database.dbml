@@ -247,7 +247,7 @@ Table "TrainingAppointment" {
 }
 
 Table "TrainingProgress" {
-  "id" varchar(50) [pk, not null]
+  "id" text [pk, not null]
   "name" varchar(25) [not null]
   "mandatory_hours" int4 [not null]
   "completed_hours" int4 [not null]
@@ -256,6 +256,7 @@ Table "TrainingProgress" {
   "student_id" text [not null]
   "class_id" text [not null]
   "archived_at" timestamp
+  "updated_at" timestamp [not null]
 }
 
 Table "Tuv" {
@@ -605,6 +606,17 @@ Table "Availability" {
   "is_available" bool [not null, default: true]
 }
 
+Table "TrainingDetails" {
+  "id" text [pk, not null]
+  "class_id" text [not null]
+  "type" varchar(25) [not null]
+  "mandatory_hours" int4 [not null]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "updated_at" timestamp [not null]
+  "archived_at" timestamp
+}
+
 Ref "AuditLog_user_id_fkey":"User"."id" < "AuditLog"."user_id" [update: cascade, delete: set null]
 
 Ref "Availability_instructor_id_fkey":"DrivingInstructor"."id" < "Availability"."instructor_id" [update: cascade, delete: restrict]
@@ -662,6 +674,8 @@ Ref "TrainingAppointment_student_id_fkey":"Student"."id" < "TrainingAppointment"
 Ref "TrainingAppointment_test_info_id_fkey":"TestPlanner"."id" < "TrainingAppointment"."test_info_id" [update: cascade, delete: set null]
 
 Ref "TrainingAppointment_vehicle_id_fkey":"Vehicle"."id" < "TrainingAppointment"."vehicle_id" [update: cascade, delete: set null]
+
+Ref "TrainingDetails_class_id_fkey":"Class"."id" < "TrainingDetails"."class_id" [update: cascade, delete: restrict]
 
 Ref "TrainingPayment_class_id_fkey":"Class"."id" < "TrainingPayment"."class_id" [update: cascade, delete: set null]
 

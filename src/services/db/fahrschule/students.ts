@@ -19,7 +19,7 @@ async function getAllStudents() {
       tickets: true,
       orders: true,
       invoices: true,
-      trainings: true,
+      trainings_progress: true,
       appointments: {
         include: { instructor: true, class: true, test_info: true },
       },
@@ -53,7 +53,7 @@ async function getStudent({ id, email }: { id?: string; email?: string }) {
       tickets: true,
       orders: true,
       invoices: true,
-      trainings: true,
+      trainings_progress: true,
       appointments: true,
       payments: true,
       branch: true,
@@ -110,7 +110,7 @@ async function createStudent(
             })),
           }),
         },
-        trainings: {
+        trainings_progress: {
           createMany: {
             data: [
               {
@@ -175,7 +175,7 @@ async function createStudent(
         tickets: true,
         orders: true,
         invoices: true,
-        trainings: true,
+        trainings_progress: true,
         appointments: true,
         payments: true,
         branch: true,
@@ -320,7 +320,7 @@ async function updateStudent({
             id: invoiceId,
           })),
         },
-        trainings: {
+        trainings_progress: {
           // @ts-ignore
           connect: data?.trainings?.map((trainingId: string) => ({
             id: trainingId,
@@ -362,7 +362,7 @@ async function updateStudent({
         tickets: true,
         orders: true,
         invoices: true,
-        trainings: true,
+        trainings_progress: true,
         appointments: true,
         payments: true,
         image: true,
