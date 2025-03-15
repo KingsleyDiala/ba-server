@@ -199,7 +199,7 @@ Table "_InvoiceToOrder" {
   "B" varchar(20) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_InvoiceToOrder_AB_unique"]
+    (A, B) [type: btree, name: "_InvoiceToOrder_AB_pkey"]
     B [type: btree, name: "_InvoiceToOrder_B_index"]
   }
 }
@@ -330,7 +330,7 @@ Table "_StudentToTuv" {
   "B" varchar(50) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_StudentToTuv_AB_unique"]
+    (A, B) [type: btree, name: "_StudentToTuv_AB_pkey"]
     B [type: btree, name: "_StudentToTuv_B_index"]
   }
 }
@@ -340,7 +340,7 @@ Table "_StudentToStudentPaymentMethod" {
   "B" varchar(50) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_StudentToStudentPaymentMethod_AB_unique"]
+    (A, B) [type: btree, name: "_StudentToStudentPaymentMethod_AB_pkey"]
     B [type: btree, name: "_StudentToStudentPaymentMethod_B_index"]
   }
 }
@@ -350,7 +350,7 @@ Table "_ClassToStudent" {
   "B" varchar(10) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_ClassToStudent_AB_unique"]
+    (A, B) [type: btree, name: "_ClassToStudent_AB_pkey"]
     B [type: btree, name: "_ClassToStudent_B_index"]
   }
 }
@@ -386,7 +386,7 @@ Table "_ImageToUser" {
   "A" int4 [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_ImageToUser_AB_unique"]
+    (A, B) [type: btree, name: "_ImageToUser_AB_pkey"]
     B [type: btree, name: "_ImageToUser_B_index"]
   }
 }
@@ -396,7 +396,7 @@ Table "_StudentPaymentMethodToTrainingPayment" {
   "B" varchar(50) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_StudentPaymentMethodToTrainingPayment_AB_unique"]
+    (A, B) [type: btree, name: "_StudentPaymentMethodToTrainingPayment_AB_pkey"]
     B [type: btree, name: "_StudentPaymentMethodToTrainingPayment_B_index"]
   }
 }
@@ -421,7 +421,7 @@ Table "_ClassToTrainingCourse" {
   "B" varchar(10) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_ClassToTrainingCourse_AB_unique"]
+    (A, B) [type: btree, name: "_ClassToTrainingCourse_AB_pkey"]
     B [type: btree, name: "_ClassToTrainingCourse_B_index"]
   }
 }
@@ -431,7 +431,7 @@ Table "_StudentToTrainingCourse" {
   "B" varchar(10) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_StudentToTrainingCourse_AB_unique"]
+    (A, B) [type: btree, name: "_StudentToTrainingCourse_AB_pkey"]
     B [type: btree, name: "_StudentToTrainingCourse_B_index"]
   }
 }
@@ -469,7 +469,7 @@ Table "_DrivingInstructorToStudent" {
   "B" varchar(10) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_DrivingInstructorToStudent_AB_unique"]
+    (A, B) [type: btree, name: "_DrivingInstructorToStudent_AB_pkey"]
     B [type: btree, name: "_DrivingInstructorToStudent_B_index"]
   }
 }
@@ -479,7 +479,7 @@ Table "_BenefactorToStudent" {
   "B" varchar(10) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_BenefactorToStudent_AB_unique"]
+    (A, B) [type: btree, name: "_BenefactorToStudent_AB_pkey"]
     B [type: btree, name: "_BenefactorToStudent_B_index"]
   }
 }
@@ -501,7 +501,7 @@ Table "_DrivingInstructorToVehicle" {
   "B" varchar(50) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_DrivingInstructorToVehicle_AB_unique"]
+    (A, B) [type: btree, name: "_DrivingInstructorToVehicle_AB_pkey"]
     B [type: btree, name: "_DrivingInstructorToVehicle_B_index"]
   }
 }
@@ -511,7 +511,7 @@ Table "_ClassToVehicle" {
   "B" varchar(50) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_ClassToVehicle_AB_unique"]
+    (A, B) [type: btree, name: "_ClassToVehicle_AB_pkey"]
     B [type: btree, name: "_ClassToVehicle_B_index"]
   }
 }
@@ -521,7 +521,7 @@ Table "_ClassToDrivingInstructor" {
   "B" varchar(10) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_ClassToDrivingInstructor_AB_unique"]
+    (A, B) [type: btree, name: "_ClassToDrivingInstructor_AB_pkey"]
     B [type: btree, name: "_ClassToDrivingInstructor_B_index"]
   }
 }
@@ -546,7 +546,7 @@ Table "_StudentToTestPlanner" {
   "B" varchar(20) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_StudentToTestPlanner_AB_unique"]
+    (A, B) [type: btree, name: "_StudentToTestPlanner_AB_pkey"]
     B [type: btree, name: "_StudentToTestPlanner_B_index"]
   }
 }
@@ -606,7 +606,7 @@ Table "Availability" {
   "is_available" bool [not null, default: true]
 }
 
-Table "TrainingDetails" {
+Table "TrainingDetail" {
   "id" text [pk, not null]
   "class_id" text [not null]
   "type" varchar(25) [not null]
@@ -675,7 +675,7 @@ Ref "TrainingAppointment_test_info_id_fkey":"TestPlanner"."id" < "TrainingAppoin
 
 Ref "TrainingAppointment_vehicle_id_fkey":"Vehicle"."id" < "TrainingAppointment"."vehicle_id" [update: cascade, delete: set null]
 
-Ref "TrainingDetails_class_id_fkey":"Class"."id" < "TrainingDetails"."class_id" [update: cascade, delete: restrict]
+Ref "TrainingDetail_class_id_fkey":"Class"."id" < "TrainingDetail"."class_id" [update: cascade, delete: restrict]
 
 Ref "TrainingPayment_class_id_fkey":"Class"."id" < "TrainingPayment"."class_id" [update: cascade, delete: set null]
 

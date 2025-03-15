@@ -105,8 +105,41 @@ async function checkClassExist(id: string | string[]): Promise<boolean> {
   }
 }
 
+// Validate Instructor
+async function validateClasses(ids: string | string[]): Promise<void> {
+  if (!ids) throw new BadRequestError("Provide class id.");
+
+  if (Array.isArray(ids)) {
+    const records = await prisma.class.findMany({
+      where: {
+        id: { in: ids },
+        deleted_at: null,
+      },
+      select: { id: true },
+    });
+
+    // Check that all ids are valid
+    if (records.length < ids.length) {
+      // Extract missing ids
+      const classId = records.map((x) => x.id);
+      const invalidIds = ids.filter((id) => !classId.includes(id));
+
+      if (invalidIds.length > 0) {
+        throw new NotFoundError(`Invalid class ids: ${invalidIds.join(", ")}`);
+      }
+    }
+  } else {
+    const record = await prisma.class.findUnique({
+      where: { id: ids },
+    });
+
+    if (!record) throw new NotFoundError(`Invalid class id: ${record}`);
+  }
+}
+
 export {
   getAllClasses,
+  validateClasses,
   getClass,
   createClass,
   updateClass,
