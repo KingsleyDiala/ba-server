@@ -19,6 +19,7 @@ const allowedCreateFields = [
   "type",
   "duplicate_class_details",
   "duplicate_class_id",
+  "mins_per_hour",
 ];
 
 const allowedEditFieldsFields = [
@@ -29,14 +30,10 @@ const allowedEditFieldsFields = [
 
 const trainingDetailRoutes = express.Router();
 
+// Route for fetching all training details (or a filtered list) and creating new ones
 trainingDetailRoutes
-  .route("/:id")
-  .delete(
-    protect,
-    deleteTrainingDetailValidatorMiddleware,
-    deleteTrainingDetailController
-  )
-  .get(protect, getTrainingDetailsController)
+  .route("/")
+  .get(protect, getTrainingDetailsController) // Handle GET /api/v1/fahrschule/training-details
   .post(
     protect,
     validateExactFields(allowedCreateFields),
@@ -44,8 +41,15 @@ trainingDetailRoutes
     registerTrainingDetailController
   );
 
+// Route for operations on a specific training detail by ID
 trainingDetailRoutes
   .route("/:id")
+  .delete(
+    protect,
+    deleteTrainingDetailValidatorMiddleware,
+    deleteTrainingDetailController
+  )
+  .get(protect, getTrainingDetailsController) // Handle GET /api/v1/fahrschule/training-details/:id
   .patch(
     protect,
     validateExactFields(allowedEditFieldsFields),

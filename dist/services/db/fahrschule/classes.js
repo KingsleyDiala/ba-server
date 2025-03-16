@@ -6,6 +6,9 @@ async function getAllClasses() {
     const record = await prisma.class.findMany({
         where: { deleted_at: null },
         orderBy: { name: "asc" },
+        include: {
+            training_details: { where: { deleted_at: null } },
+        },
     });
     return record;
 }
@@ -14,6 +17,9 @@ async function getClass(id) {
     await checkClassExist(id);
     const record = await prisma.class.findUnique({
         where: { id: id },
+        include: {
+            training_details: { where: { deleted_at: null } },
+        },
     });
     return record;
 }
@@ -35,6 +41,9 @@ async function createClass(data) {
     };
     const record = prisma.class.create({
         data: { ...classData },
+        include: {
+            training_details: { where: { deleted_at: null } },
+        },
     });
     return record;
 }
@@ -44,6 +53,9 @@ async function updateClass(id, data) {
     const record = await prisma.class.update({
         where: { id: id },
         data: data,
+        include: {
+            training_details: { where: { deleted_at: null } },
+        },
     });
     return record;
 }

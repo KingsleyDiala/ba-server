@@ -5,6 +5,7 @@ import { validationSchemas } from "../../../services/utils/validationSchema.js";
 const instructorValidationFields = [
   validationSchemas.requiredString("class_id"),
   validationSchemas.integerField("mandatory_hours"),
+  validationSchemas.integerField("mins_per_hour"),
   validationSchemas.optionalString("type", 50),
   validationSchemas.booleanField("duplicate_class_details"),
   validationSchemas.optionalString("duplicate_class_id"),
@@ -14,7 +15,7 @@ const updateTrainingDetailValidationFields = [
   ...instructorValidationFields.map(validationSchemas.makeOptional),
   ...[
     validationSchemas.isoDate("deleted_at"),
-    validationSchemas.isoDate("archived_at", true),
+    validationSchemas.isoDate("archived_at", false),
   ].map(validationSchemas.makeOptional),
 ];
 

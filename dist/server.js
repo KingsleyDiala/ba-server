@@ -76,7 +76,7 @@ app.use("/api/v1/fahrschule/price-list-items", priceListItemsRoutes);
 app.use("/api/v1/fahrschule/tax-rates", taxRateRoutes);
 app.use("/api/v1/fahrschule/price-list-entry-types", priceListEntryTypeRoutes);
 app.use("/api/v1/fahrschule/upload/", uploadRoutes);
-app.use("/api/v1/fahrschule/training_details", trainingDetailRoutes);
+app.use("/api/v1/fahrschule/training-details", trainingDetailRoutes);
 app.get("/", protect, (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });
 });

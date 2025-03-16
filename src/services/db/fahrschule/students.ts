@@ -133,7 +133,7 @@ async function createStudent(
             class_id: x.class_id,
             completed_hours: 0,
             mandatory_hours: x.mandatory_hours,
-            name: x.type,
+            type: x.type,
           })),
         },
       };
