@@ -3,7 +3,8 @@ import {
   NotFoundError,
 } from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
-import { Student } from "@prisma/client";
+import { Prisma, Student } from "@prisma/client";
+import { validateClasses } from "./classes.js";
 
 // Return all students
 async function getAllStudents() {
@@ -19,7 +20,7 @@ async function getAllStudents() {
       tickets: true,
       orders: true,
       invoices: true,
-      trainings: true,
+      trainings_progress: true,
       appointments: {
         include: { instructor: true, class: true, test_info: true },
       },
@@ -53,7 +54,7 @@ async function getStudent({ id, email }: { id?: string; email?: string }) {
       tickets: true,
       orders: true,
       invoices: true,
-      trainings: true,
+      trainings_progress: true,
       appointments: true,
       payments: true,
       branch: true,
@@ -76,106 +77,84 @@ async function createStudent(
   }
 ) {
   try {
-    const record = prisma.student.create({
-      data: {
-        ...data,
-        tuvs: {
-          connect: data?.tuvs?.map((tuvId: string) => ({ id: tuvId })),
-        },
-        payment_methods: {
-          connect: data?.payment_methods?.map((paymentMethodId: string) => ({
-            id: paymentMethodId,
-          })),
-        },
-        benefactors: {
-          connect: data?.benefactors?.map((benefactorId: string) => ({
-            id: benefactorId,
-          })),
-        },
-        driving_instructors: {
-          connect: data?.driving_instructors?.map((instructorId: string) => ({
-            id: instructorId,
-          })),
-        },
-        classes: {
-          connect: data?.classes?.map((classId: string) => ({ id: classId })),
-        },
-        courses: {
-          connect: data?.courses?.map((courseId: string) => ({ id: courseId })),
-        },
-        ...{
-          ...(data.instructors && {
-            connect: data?.instructors?.map((x: string) => ({
-              id: x,
-            })),
-          }),
-        },
-        trainings: {
-          createMany: {
-            data: [
-              {
-                name: "Überlandfahrten",
-                mandatory_hours: 4,
-                completed_hours: 0,
-                class_id: "JYLgAKxmslaNXTKNhVlt",
-              },
-              {
-                name: "Autobahnfahrten",
-                mandatory_hours: 4,
-                completed_hours: 0,
-                class_id: "JYLgAKxmslaNXTKNhVlt",
-              },
-              {
-                name: "Nachtfahrten",
-                mandatory_hours: 2,
-                completed_hours: 0,
-                class_id: "JYLgAKxmslaNXTKNhVlt",
-              },
-              {
-                name: "Übungsfahrten",
-                mandatory_hours: 10,
-                completed_hours: 0,
-                class_id: "JYLgAKxmslaNXTKNhVlt",
-              },
-              {
-                name: "Schalterstunden",
-                mandatory_hours: 4,
-                completed_hours: 0,
-                class_id: "JYLgAKxmslaNXTKNhVlt",
-              },
-              {
-                name: "TestFahrt",
-                mandatory_hours: 0,
-                completed_hours: 0,
-                class_id: "JYLgAKxmslaNXTKNhVlt",
-              },
-              {
-                name: "Sonstige",
-                mandatory_hours: 0,
-                completed_hours: 0,
-                class_id: "JYLgAKxmslaNXTKNhVlt",
-              },
-              {
-                name: "Theorie",
-                mandatory_hours: 12,
-                completed_hours: 0,
-                class_id: "JYLgAKxmslaNXTKNhVlt",
-              },
-            ],
-          },
-        },
+    // Prepare data object
+    const studentData: Prisma.StudentCreateInput = {
+      ...data,
+      tuvs: {
+        connect: data?.tuvs?.map((tuvId: string) => ({ id: tuvId })),
       },
+      payment_methods: {
+        connect: data?.payment_methods?.map((paymentMethodId: string) => ({
+          id: paymentMethodId,
+        })),
+      },
+      benefactors: {
+        connect: data?.benefactors?.map((benefactorId: string) => ({
+          id: benefactorId,
+        })),
+      },
+      driving_instructors: {
+        connect: data?.driving_instructors?.map((instructorId: string) => ({
+          id: instructorId,
+        })),
+      },
+      classes: {
+        connect: data?.classes?.map((classId: string) => ({ id: classId })),
+      },
+      courses: {
+        connect: data?.courses?.map((courseId: string) => ({ id: courseId })),
+      },
+      ...{
+        ...(data.instructors && {
+          connect: data?.instructors?.map((x: string) => ({
+            id: x,
+          })),
+        }),
+      },
+    };
+
+    if (data.classes) {
+      // Validate classes
+      await validateClasses(data.classes);
+
+      // Extract the training details
+      const records = await prisma.trainingDetail.findMany({
+        where: {
+          id: { in: data.classes },
+          deleted_at: null,
+          archived_at: null,
+        },
+      });
+
+      // Append to student object
+      studentData.trainings_progress = {
+        createMany: {
+          data: records.map((x) => ({
+            class_id: x.class_id,
+            completed_hours: 0,
+            mandatory_hours: x.mandatory_hours,
+            type: x.type,
+          })),
+        },
+      };
+    }
+
+    const record = prisma.student.create({
+      data: studentData,
       include: {
         tuvs: true,
-        payment_methods: true,
-        benefactors: true,
-        driving_instructors: { include: { image: true } },
-        classes: true,
+        payment_methods: { where: { deleted_at: null, archived_at: null } },
+        benefactors: { where: { deleted_at: null, archived_at: null } },
+        driving_instructors: {
+          include: { image: true },
+          where: { deleted_at: null, archived_at: null },
+        },
+        classes: { where: { deleted_at: null, archived_at: null } },
         courses: true,
         tickets: true,
         orders: true,
         invoices: true,
-        trainings: true,
+        trainings_progress: { where: { deleted_at: null, archived_at: null } },
         appointments: true,
         payments: true,
         branch: true,
@@ -212,145 +191,145 @@ async function updateStudent({
   };
 }) {
   try {
-    const record = await prisma.student.update({
-      where: { id: id },
-      data: {
-        ...data,
-        tuvs: {
-          ...{
-            ...(data.tuvs && {
-              connect: data?.tuvs?.map((tuvId: string) => ({ id: tuvId })),
-            }),
-          },
-          ...{
-            ...(data.delete_tuvs && {
-              disconnect: data?.delete_tuvs?.map((tuvId: string) => ({
-                id: tuvId,
-              })),
-            }),
-          },
+    const studentData = {
+      ...data,
+      tuvs: {
+        ...{
+          ...(data.tuvs && {
+            connect: data?.tuvs?.map((tuvId: string) => ({ id: tuvId })),
+          }),
         },
-        payment_methods: {
-          ...{
-            ...(data.payment_methods && {
-              connect: data?.payment_methods?.map(
-                (paymentMethodId: string) => ({
-                  id: paymentMethodId,
-                })
-              ),
-            }),
-          },
-          ...{
-            ...(data.delete_payment_methods && {
-              disconnect: data?.delete_payment_methods?.map(
-                (paymentMethodId: string) => ({ id: paymentMethodId })
-              ),
-            }),
-          },
-        },
-        benefactors: {
-          ...{
-            ...(data.benefactors && {
-              connect: data?.benefactors?.map((benefactorId: string) => ({
-                id: benefactorId,
-              })),
-            }),
-          },
-          ...{
-            ...(data.delete_benefactors && {
-              disconnect: data?.delete_benefactors?.map(
-                (benefactorId: string) => ({
-                  id: benefactorId,
-                })
-              ),
-            }),
-          },
-        },
-        driving_instructors: {
-          connect: data?.driving_instructors?.map((instructorId: string) => ({
-            id: instructorId,
-          })),
-          ...{
-            ...(data.delete_instructors && {
-              disconnect: data?.delete_instructors?.map(
-                (instructorId: string) => ({
-                  id: instructorId,
-                })
-              ),
-            }),
-          },
-        },
-        classes: {
-          connect: data?.classes?.map((classId: string) => ({ id: classId })),
-          // @ts-ignore
-          disconnect: data?.delete_classes?.map((classId: string) => ({
-            id: classId,
-          })),
-        },
-        courses: {
-          connect: data?.courses?.map((courseId: string) => ({ id: courseId })),
-          // @ts-ignore
-          disconnect: data?.delete_courses?.map((courseId: string) => ({
-            id: courseId,
-          })),
-        },
-        tickets: {
-          // @ts-ignore
-          connect: data?.tickets?.map((ticketId: string) => ({ id: ticketId })),
-          // @ts-ignore
-          disconnect: data?.delete_tickets?.map((ticketId: string) => ({
-            id: ticketId,
-          })),
-        },
-        orders: {
-          // @ts-ignore
-          connect: data?.orders?.map((orderId: string) => ({ id: orderId })),
-          // @ts-ignore
-          disconnect: data?.delete_orders?.map((orderId: string) => ({
-            id: orderId,
-          })),
-        },
-        invoices: {
-          // @ts-ignore
-          connect: data?.invoices?.map((invoiceId: string) => ({
-            id: invoiceId,
-          })),
-          // @ts-ignore
-          disconnect: data?.delete_invoices?.map((invoiceId: string) => ({
-            id: invoiceId,
-          })),
-        },
-        trainings: {
-          // @ts-ignore
-          connect: data?.trainings?.map((trainingId: string) => ({
-            id: trainingId,
-          })),
-          // @ts-ignore
-          disconnect: data?.delete_trainings?.map((trainingId: string) => ({
-            id: trainingId,
-          })),
-        },
-        appointments: {
-          // @ts-ignore
-          connect: data?.appointments?.map((appointmentId: string) => ({
-            id: appointmentId,
-          })),
-          // @ts-ignore
-          disconnect: data?.delete_appointments?.map(
-            (appointmentId: string) => ({ id: appointmentId })
-          ),
-        },
-        payments: {
-          // @ts-ignore
-          connect: data?.payments?.map((paymentId: string) => ({
-            id: paymentId,
-          })),
-          // @ts-ignore
-          disconnect: data?.delete_payments?.map((paymentId: string) => ({
-            id: paymentId,
-          })),
+        ...{
+          ...(data.delete_tuvs && {
+            disconnect: data?.delete_tuvs?.map((tuvId: string) => ({
+              id: tuvId,
+            })),
+          }),
         },
       },
+      payment_methods: {
+        ...{
+          ...(data.payment_methods && {
+            connect: data?.payment_methods?.map((paymentMethodId: string) => ({
+              id: paymentMethodId,
+            })),
+          }),
+        },
+        ...{
+          ...(data.delete_payment_methods && {
+            disconnect: data?.delete_payment_methods?.map(
+              (paymentMethodId: string) => ({ id: paymentMethodId })
+            ),
+          }),
+        },
+      },
+      benefactors: {
+        ...{
+          ...(data.benefactors && {
+            connect: data?.benefactors?.map((benefactorId: string) => ({
+              id: benefactorId,
+            })),
+          }),
+        },
+        ...{
+          ...(data.delete_benefactors && {
+            disconnect: data?.delete_benefactors?.map(
+              (benefactorId: string) => ({
+                id: benefactorId,
+              })
+            ),
+          }),
+        },
+      },
+      driving_instructors: {
+        connect: data?.driving_instructors?.map((instructorId: string) => ({
+          id: instructorId,
+        })),
+        ...{
+          ...(data.delete_instructors && {
+            disconnect: data?.delete_instructors?.map(
+              (instructorId: string) => ({
+                id: instructorId,
+              })
+            ),
+          }),
+        },
+      },
+      classes: {
+        connect: data?.classes?.map((classId: string) => ({ id: classId })),
+        // @ts-ignore
+        disconnect: data?.delete_classes?.map((classId: string) => ({
+          id: classId,
+        })),
+      },
+      courses: {
+        connect: data?.courses?.map((courseId: string) => ({ id: courseId })),
+        // @ts-ignore
+        disconnect: data?.delete_courses?.map((courseId: string) => ({
+          id: courseId,
+        })),
+      },
+      tickets: {
+        // @ts-ignore
+        connect: data?.tickets?.map((ticketId: string) => ({ id: ticketId })),
+        // @ts-ignore
+        disconnect: data?.delete_tickets?.map((ticketId: string) => ({
+          id: ticketId,
+        })),
+      },
+      orders: {
+        // @ts-ignore
+        connect: data?.orders?.map((orderId: string) => ({ id: orderId })),
+        // @ts-ignore
+        disconnect: data?.delete_orders?.map((orderId: string) => ({
+          id: orderId,
+        })),
+      },
+      invoices: {
+        // @ts-ignore
+        connect: data?.invoices?.map((invoiceId: string) => ({
+          id: invoiceId,
+        })),
+        // @ts-ignore
+        disconnect: data?.delete_invoices?.map((invoiceId: string) => ({
+          id: invoiceId,
+        })),
+      },
+      trainings_progress: {
+        // @ts-ignore
+        connect: data?.trainings?.map((trainingId: string) => ({
+          id: trainingId,
+        })),
+        // @ts-ignore
+        disconnect: data?.delete_trainings?.map((trainingId: string) => ({
+          id: trainingId,
+        })),
+      },
+      appointments: {
+        // @ts-ignore
+        connect: data?.appointments?.map((appointmentId: string) => ({
+          id: appointmentId,
+        })),
+        // @ts-ignore
+        disconnect: data?.delete_appointments?.map((appointmentId: string) => ({
+          id: appointmentId,
+        })),
+      },
+      payments: {
+        // @ts-ignore
+        connect: data?.payments?.map((paymentId: string) => ({
+          id: paymentId,
+        })),
+        // @ts-ignore
+        disconnect: data?.delete_payments?.map((paymentId: string) => ({
+          id: paymentId,
+        })),
+      },
+    };
+
+    const record = await prisma.student.update({
+      where: { id: id },
+      data: studentData,
       include: {
         branch: true,
         tuvs: true,
@@ -362,7 +341,7 @@ async function updateStudent({
         tickets: true,
         orders: true,
         invoices: true,
-        trainings: true,
+        trainings_progress: true,
         appointments: true,
         payments: true,
         image: true,

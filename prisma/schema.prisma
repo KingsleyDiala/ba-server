@@ -84,7 +84,7 @@ model DrivingInstructor {
   address               String?               @db.VarChar(80)
   city                  String?               @db.VarChar(30)
   postcode              String?               @db.VarChar(10)
-  training_classes      String[]              
+  training_classes      String[]
   active_since          DateTime?             @default(now())
   active_till           DateTime?
   also_active_at        String?               @db.VarChar(50)
@@ -109,7 +109,7 @@ model DrivingInstructor {
 
 model Student {
   id                  String                 @id @db.VarChar(10)
-  first_name           String                 @db.VarChar(50)
+  first_name          String                 @db.VarChar(50)
   last_name           String                 @db.VarChar(50)
   middle_name         String                 @db.VarChar(50)
   gender              String                 @db.VarChar(10)
@@ -153,7 +153,7 @@ model Student {
   tickets             Ticket[]
   appointments        TrainingAppointment[]
   payments            TrainingPayment[]
-  trainings           TrainingProgress[]
+  trainings_progress  TrainingProgress[]
   benefactors         Benefactor[]           @relation("BenefactorToStudent")
   classes             Class[]                @relation("ClassToStudent")
   driving_instructors DrivingInstructor[]    @relation("DrivingInstructorToStudent")
@@ -164,17 +164,17 @@ model Student {
 }
 
 model Availability {
-  id               Int                @id @default(autoincrement())
-  day              Day
-  is_available     Boolean             @default(true)
-  from_time        String              @db.VarChar(10)
-  till_time        String              @db.VarChar(10)
-  created_at       DateTime           @default(now()) @db.Timestamp(6)
-  deleted_at       DateTime?          @db.Timestamp(6)
-  instructor       DrivingInstructor  @relation(fields: [instructor_id], references: [id])
-  instructor_id    String
-  user             User?            @relation(fields: [user_id], references: [id])
-  user_id          String?
+  id            Int               @id @default(autoincrement())
+  day           Day
+  is_available  Boolean           @default(true)
+  from_time     String            @db.VarChar(10)
+  till_time     String            @db.VarChar(10)
+  created_at    DateTime          @default(now()) @db.Timestamp(6)
+  deleted_at    DateTime?         @db.Timestamp(6)
+  instructor    DrivingInstructor @relation(fields: [instructor_id], references: [id])
+  instructor_id String
+  user          User?             @relation(fields: [user_id], references: [id])
+  user_id       String?
 }
 
 enum Day {
@@ -221,8 +221,8 @@ model PriceListItem {
   id                     Int                @id @default(autoincrement())
   description            String             @db.VarChar(200)
   main_class_price       Float
-  additional_class_price Float?              @default(0.00)
-  upgrade_price          Float?              @default(0.00)
+  additional_class_price Float?             @default(0.00)
+  upgrade_price          Float?             @default(0.00)
   status                 String?            @default("Aktiv") @db.VarChar(15)
   archived_at            DateTime?          @db.Timestamp(6)
   deleted_at             DateTime?          @db.Timestamp(6)
@@ -236,6 +236,7 @@ model PriceListItem {
   price_list             PriceList          @relation(fields: [price_list_id], references: [id])
   tax_rate               TaxRate            @relation(fields: [tax_rate_id], references: [id])
   print_contract         Boolean            @default(false)
+
   @@index([price_list_id])
   @@index([tax_rate_id])
   @@index([entry_type_id])
@@ -279,35 +280,35 @@ model Vehicle {
 }
 
 model Branch {
-  id          String       @id @db.VarChar(50)
-  name        String       @unique @db.VarChar(100)
-  address     String       @db.VarChar(80)
-  city        String       @db.VarChar(30)
-  postcode    String       @db.VarChar(10)
-  country     String       @db.VarChar(30)
-  created_at  DateTime     @default(now()) @db.Timestamp(6)
-  deleted_at  DateTime?    @db.Timestamp(6)
-  archived_at DateTime?    @db.Timestamp(6)
-  is_active   Boolean      @default(true)
+  id          String              @id @db.VarChar(50)
+  name        String              @unique @db.VarChar(100)
+  address     String              @db.VarChar(80)
+  city        String              @db.VarChar(30)
+  postcode    String              @db.VarChar(10)
+  country     String              @db.VarChar(30)
+  created_at  DateTime            @default(now()) @db.Timestamp(6)
+  deleted_at  DateTime?           @db.Timestamp(6)
+  archived_at DateTime?           @db.Timestamp(6)
+  is_active   Boolean             @default(true)
   benefactors Benefactor[]
   students    Student[]
   instructors DrivingInstructor[]
 }
 
 model Image {
-  id          Int      @id @default(autoincrement())
-  file_name   String    @db.VarChar(255)
-  file_type   String    @db.VarChar(55)
+  id          Int                 @id @default(autoincrement())
+  file_name   String              @db.VarChar(255)
+  file_type   String              @db.VarChar(55)
   file_size   Int
-  app_url    String?   @db.VarChar(255)   @unique
-  file_hash    String?   @db.VarChar(255)   @unique
-  url        String    @db.VarChar(255)   @unique
-  created_at  DateTime  @default(now()) @db.Timestamp(6)
-  deleted_at  DateTime? @db.Timestamp(6)
-  archived_at DateTime? @db.Timestamp(6)
-  students     Student[]
-  instructors    DrivingInstructor[]
-  users        User[]    @relation("ImageToUser")
+  app_url     String?             @unique @db.VarChar(255)
+  file_hash   String?             @unique @db.VarChar(255)
+  url         String              @unique @db.VarChar(255)
+  created_at  DateTime            @default(now()) @db.Timestamp(6)
+  deleted_at  DateTime?           @db.Timestamp(6)
+  archived_at DateTime?           @db.Timestamp(6)
+  students    Student[]
+  instructors DrivingInstructor[]
+  users       User[]              @relation("ImageToUser")
 }
 
 model TrainingPayment {
@@ -327,7 +328,7 @@ model TrainingPayment {
 }
 
 model TrainingAppointment {
-  id            Int             @id @default(autoincrement())
+  id            Int                @id @default(autoincrement())
   type          String             @db.VarChar(25)
   start         DateTime           @db.Timestamp(6)
   end           DateTime           @db.Timestamp(6)
@@ -353,14 +354,27 @@ model TrainingAppointment {
   payments      TrainingPayment[]
 }
 
+model TrainingDetail {
+  id              String    @id @default(uuid())
+  class_id        String
+  class           Class     @relation(fields: [class_id], references: [id])
+  type            String    @db.VarChar(25)
+  mandatory_hours Int
+  mins_per_hour   Int       @default(0)
+  created_at      DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at      DateTime? @db.Timestamp(6)
+  updated_at      DateTime  @updatedAt
+  archived_at     DateTime? @db.Timestamp(6)
+}
 
 model TrainingProgress {
   id              String    @id @default(uuid())
-  name            String    @db.VarChar(25)
+  type            String    @db.VarChar(25)
   mandatory_hours Int
   completed_hours Int
   created_at      DateTime  @default(now()) @db.Timestamp(6)
   deleted_at      DateTime? @db.Timestamp(6)
+  updated_at      DateTime  @updatedAt
   student_id      String
   class_id        String
   archived_at     DateTime? @db.Timestamp(6)
@@ -385,23 +399,24 @@ model Tuv {
 }
 
 model Class {
-  id                String              @id @db.VarChar(50)
-  name              String              @unique @db.VarChar(25)
-  description       String?             @db.VarChar(100)
-  created_at        DateTime            @default(now()) @db.Timestamp(6)
-  deleted_at        DateTime?           @db.Timestamp(6)
-  archived_at       DateTime?           @db.Timestamp(6)
-  category          String              @db.VarChar(25)
-  is_active         Boolean             @default(true)
-  price_list_item   PriceListItem[]
-  training_payments TrainingPayment[]
-  trainings         TrainingProgress[]
-  appointments      TrainingAppointment[]
-  instructors       DrivingInstructor[] @relation("ClassToDrivingInstructor")
-  students          Student[]           @relation("ClassToStudent")
-  courses           TrainingCourse[]    @relation("ClassToTrainingCourse")
-  vehicles          Vehicle[]           @relation("ClassToVehicle")
-  tests             TestPlanner[]
+  id                 String                @id @db.VarChar(50)
+  name               String                @unique @db.VarChar(25)
+  description        String?               @db.VarChar(100)
+  created_at         DateTime              @default(now()) @db.Timestamp(6)
+  deleted_at         DateTime?             @db.Timestamp(6)
+  archived_at        DateTime?             @db.Timestamp(6)
+  category           String                @db.VarChar(25)
+  is_active          Boolean               @default(true)
+  price_list_item    PriceListItem[]
+  training_payments  TrainingPayment[]
+  trainings_progress TrainingProgress[]
+  training_details   TrainingDetail[]
+  appointments       TrainingAppointment[]
+  instructors        DrivingInstructor[]   @relation("ClassToDrivingInstructor")
+  students           Student[]             @relation("ClassToStudent")
+  courses            TrainingCourse[]      @relation("ClassToTrainingCourse")
+  vehicles           Vehicle[]             @relation("ClassToVehicle")
+  tests              TestPlanner[]
 }
 
 model TrainingCourse {

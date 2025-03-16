@@ -6,6 +6,9 @@ async function getAllClasses() {
     const record = await prisma.class.findMany({
         where: { deleted_at: null },
         orderBy: { name: "asc" },
+        include: {
+            training_details: { where: { deleted_at: null } },
+        },
     });
     return record;
 }
@@ -14,6 +17,9 @@ async function getClass(id) {
     await checkClassExist(id);
     const record = await prisma.class.findUnique({
         where: { id: id },
+        include: {
+            training_details: { where: { deleted_at: null } },
+        },
     });
     return record;
 }
@@ -35,6 +41,9 @@ async function createClass(data) {
     };
     const record = prisma.class.create({
         data: { ...classData },
+        include: {
+            training_details: { where: { deleted_at: null } },
+        },
     });
     return record;
 }
@@ -44,6 +53,9 @@ async function updateClass(id, data) {
     const record = await prisma.class.update({
         where: { id: id },
         data: data,
+        include: {
+            training_details: { where: { deleted_at: null } },
+        },
     });
     return record;
 }
@@ -86,5 +98,35 @@ async function checkClassExist(id) {
         return true;
     }
 }
-export { getAllClasses, getClass, createClass, updateClass, deleteClasses, checkClassExist, };
+// Validate Instructor
+async function validateClasses(ids) {
+    if (!ids)
+        throw new BadRequestError("Provide class id.");
+    if (Array.isArray(ids)) {
+        const records = await prisma.class.findMany({
+            where: {
+                id: { in: ids },
+                deleted_at: null,
+            },
+            select: { id: true },
+        });
+        // Check that all ids are valid
+        if (records.length < ids.length) {
+            // Extract missing ids
+            const classId = records.map((x) => x.id);
+            const invalidIds = ids.filter((id) => !classId.includes(id));
+            if (invalidIds.length > 0) {
+                throw new NotFoundError(`Invalid class ids: ${invalidIds.join(", ")}`);
+            }
+        }
+    }
+    else {
+        const record = await prisma.class.findUnique({
+            where: { id: ids },
+        });
+        if (!record)
+            throw new NotFoundError(`Invalid class id: ${record}`);
+    }
+}
+export { getAllClasses, validateClasses, getClass, createClass, updateClass, deleteClasses, checkClassExist, };
 //# sourceMappingURL=classes.js.map
