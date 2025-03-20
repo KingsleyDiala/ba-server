@@ -248,7 +248,6 @@ Table "TrainingAppointment" {
 
 Table "TrainingProgress" {
   "id" text [pk, not null]
-  "name" varchar(25) [not null]
   "mandatory_hours" int4 [not null]
   "completed_hours" int4 [not null]
   "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
@@ -257,6 +256,7 @@ Table "TrainingProgress" {
   "class_id" text [not null]
   "archived_at" timestamp
   "updated_at" timestamp [not null]
+  "type" varchar(25) [not null]
 }
 
 Table "Tuv" {
@@ -615,6 +615,7 @@ Table "TrainingDetail" {
   "deleted_at" timestamp
   "updated_at" timestamp [not null]
   "archived_at" timestamp
+  "mins_per_hour" int4 [not null, default: 0]
 }
 
 Ref "AuditLog_user_id_fkey":"User"."id" < "AuditLog"."user_id" [update: cascade, delete: set null]
