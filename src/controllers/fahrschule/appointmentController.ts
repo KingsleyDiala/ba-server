@@ -35,7 +35,7 @@ const getAppointments: RequestHandler = asyncHandler(async (_, res, next) => {
 const getAppointment: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { id }: { id?: string } = req.params;
-    const appointmentId = Number(id);
+    const appointmentId = id;
     const record = await getTrainingAppointment(appointmentId);
     res.status(200).json(record);
   } catch (error) {
@@ -123,7 +123,7 @@ const updateTestAppointmentController: RequestHandler<
 > = asyncHandler(async (req, res, next) => {
   try {
     const payload = req.body;
-    const id = Number(req.params.id);
+    const id = req.params.id;
     const updatedAppointment = await updateTestAppointment(id, payload);
     // Send a success response with the transaction result
     res.status(200).json(updatedAppointment);
@@ -139,7 +139,7 @@ const updateTestAppointmentController: RequestHandler<
 const deleteAppointmentController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
-      const idsArray: number[] = req.body.ids;
+      const idsArray: string[] = req.body.ids;
 
       // Delete Record
       await deleteTrainingAppointments(idsArray);
@@ -167,7 +167,7 @@ const updateDriveAppointmentController: RequestHandler<
 > = asyncHandler(async (req, res, next) => {
   try {
     const payload = req.body;
-    const id = Number(req.params.id);
+    const id = req.params.id;
 
     const updatedAppointment = await updateDriveAppointment(id, payload);
 

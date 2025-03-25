@@ -30,7 +30,7 @@ const getTaxRate = asyncHandler(async (req, res) => {
     }
     try {
         const taxRate = await prisma.taxRate.findUnique({
-            where: { id: Number(id) },
+            where: { id: id },
         });
         if (!taxRate || taxRate.deleted_at !== null) {
             res

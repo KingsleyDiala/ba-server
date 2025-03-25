@@ -1,0 +1,133 @@
+import asyncHandler from "express-async-handler";
+import { getAllTestPlans, getTestPlan as getSingleTestPlan, createTestPlan, updateTestPlan as patchTestPlan, deleteTestPlans, } from "../../services/db/fahrschule/testPlanner.js";
+import { PrismaClient } from "@prisma/client";
+import { ExamStatus } from "../../services/Types/index.js";
+import { capitalize } from "../../utils/capitalize.js";
+import { checkStudentExist } from "../../services/db/fahrschule/students.js";
+import { NotFoundError } from "../../middleware/appError.js";
+const prisma = new PrismaClient();
+// @desc        Get test plans
+// route        GET api/v1/test_plans
+// @access      Private
+const getTestPlans = asyncHandler(async (_, res, next) => {
+    try {
+        const record = await getAllTestPlans();
+        res.status(200).json(record);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+// @desc        Get test plans
+// route        GET api/v1/test_plans/test_plan/id
+// @access      Private
+const getTestPlan = asyncHandler(async (req, res, next) => {
+    try {
+        const { id } = req.query;
+        const record = await getSingleTestPlan(id);
+        res.status(200).json(record[0]);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+// @desc        Get available test that can be booked.
+// route        GET api/v1/test-plans/available-plans
+// @access      Private
+const getAvailableTestPlans = asyncHandler(async (req, res, next) => {
+    try {
+        const { student_id, type, id } = req.query;
+        // Validate student_id if provided
+        let student = null;
+        if (student_id) {
+            const studentExists = await checkStudentExist({ id: student_id });
+            if (!studentExists) {
+                throw new NotFoundError("Student not found");
+            }
+            student = await prisma.student.findUnique({
+                where: { id: student_id },
+                select: { classes: true, tuvs: true },
+            });
+        }
+        // Build where clause
+        const whereClause = {
+            deleted_at: null,
+            archived_at: null,
+            status: { in: [ExamStatus.SCHEDULED, ExamStatus.POSTPONED] },
+            seats_booked: { lt: prisma.testPlanner.fields.seats_available },
+        };
+        // Add date filter (uncomment if needed)
+        const today = new Date().toISOString().split("T")[0];
+        whereClause.date = { gte: today };
+        // Add student-specific filters if student exists
+        if (student) {
+            whereClause.class_id = { in: student.classes.map((x) => x.id) };
+            whereClause.test_center_id = { in: student.tuvs.map((x) => x.id) };
+        }
+        // Add optional filters
+        if (type) {
+            whereClause.type = capitalize(type); // Ensure type matches your enum/casing
+        }
+        if (id) {
+            whereClause.id = id;
+        }
+        // Fetch available tests
+        const availableTests = await prisma.testPlanner.findMany({
+            where: whereClause,
+        });
+        // Return only tests that are available for booking
+        const filteredTests = availableTests.filter((x) => x.seats_available > x.seats_booked);
+        res.status(200).json(filteredTests);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+// @desc        create Plan
+// route        POST api/test_plan
+// @access      Public
+const registerTestPlan = asyncHandler(async (req, res, next) => {
+    try {
+        const payload = req.body;
+        // Create plan with data
+        const updatedTestPlan = await createTestPlan(payload);
+        res.status(201).json(updatedTestPlan);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+// @desc        UPDATE test plan
+// route        PATCH api/test_plans/test_plan
+// @access      private
+const updateTestPlan = asyncHandler(async (req, res, next) => {
+    try {
+        const id = req.params.id;
+        const plan = await patchTestPlan(id, req.body);
+        res.status(200).json(plan);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+// @desc        Delete plan/s. Ids must be sent in array
+// route        DELETE api/test_plans
+// @access      Public
+const deleteTestPlan = asyncHandler(async (req, res, next) => {
+    try {
+        const idsArray = req.body.ids;
+        // Delete Record
+        const deletedRecord = await deleteTestPlans(idsArray);
+        res.status(200).json({
+            deleted: deletedRecord,
+            message: idsArray.length > 1
+                ? "Records deleted successfully!"
+                : "Record deleted successfully!",
+        });
+    }
+    catch (error) {
+        next(error);
+    }
+});
+export { registerTestPlan, updateTestPlan, deleteTestPlan, getTestPlans, getTestPlan, getAvailableTestPlans, };
+//# sourceMappingURL=testPlanController.js.map

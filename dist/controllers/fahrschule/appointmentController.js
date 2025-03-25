@@ -19,7 +19,7 @@ const getAppointments = asyncHandler(async (_, res, next) => {
 const getAppointment = asyncHandler(async (req, res, next) => {
     try {
         const { id } = req.params;
-        const appointmentId = Number(id);
+        const appointmentId = id;
         const record = await getTrainingAppointment(appointmentId);
         res.status(200).json(record);
     }
@@ -59,7 +59,7 @@ const createDriveAppointmentController = asyncHandler(async (req, res, next) => 
 const updateTestAppointmentController = asyncHandler(async (req, res, next) => {
     try {
         const payload = req.body;
-        const id = Number(req.params.id);
+        const id = req.params.id;
         const updatedAppointment = await updateTestAppointment(id, payload);
         // Send a success response with the transaction result
         res.status(200).json(updatedAppointment);
@@ -94,7 +94,7 @@ const deleteAppointmentController = asyncHandler(async (req, res, next) => {
 const updateDriveAppointmentController = asyncHandler(async (req, res, next) => {
     try {
         const payload = req.body;
-        const id = Number(req.params.id);
+        const id = req.params.id;
         const updatedAppointment = await updateDriveAppointment(id, payload);
         // Send a success response with appropriate status code and response
         if (updatedAppointment.isOverlapping) {

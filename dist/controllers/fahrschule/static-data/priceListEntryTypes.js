@@ -30,7 +30,7 @@ const getPriceListEntryType = asyncHandler(async (req, res) => {
     }
     try {
         const entryType = await prisma.priceListEntryType.findUnique({
-            where: { id: Number(id) },
+            where: { id: id },
         });
         if (!entryType || entryType.deleted_at !== null) {
             res.status(404).json({

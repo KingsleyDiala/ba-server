@@ -35,21 +35,150 @@ Enum "TestStatus" {
   "FAILED"
 }
 
-Table "_prisma_migrations" {
-  "id" varchar(36) [pk, not null]
-  "checksum" varchar(64) [not null]
-  "finished_at" timestamptz
-  "migration_name" varchar(255) [not null]
-  "logs" text
-  "rolled_back_at" timestamptz
-  "started_at" timestamptz [not null, default: `now()`]
-  "applied_steps_count" int4 [not null, default: 0]
+Table "AuditLog" {
+  "id" varchar(20) [pk, not null]
+  "entity" text [not null]
+  "entity_id" text [not null]
+  "action" Action [not null]
+  "old_value" jsonb
+  "newValue" jsonb
+  "user_id" text
+  "timestamp" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
 }
 
-Table "Role" {
-  "id" varchar(20) [pk, not null]
-  "name" varchar(50) [unique, not null]
+Table "Availability" {
+  "id" text [pk, not null, default: `gen_random_uuid()`]
+  "day" Day [not null]
+  "from_time" varchar(10) [not null]
+  "till_time" varchar(10) [not null]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
   "deleted_at" timestamp
+  "instructor_id" text [not null]
+  "user_id" text
+  "is_available" bool [not null, default: true]
+}
+
+Table "Benefactor" {
+  "id" varchar(50) [pk, not null]
+  "address" varchar(80) [not null]
+  "city" varchar(30) [not null]
+  "postcode" varchar(10) [not null]
+  "telephone" varchar(20) [not null]
+  "email" varchar(50) [unique, not null]
+  "info" varchar(200)
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
+  "additional_address" varchar(80)
+  "balance" numeric(65,2) [not null, default: 0.00]
+  "branch_id" text [not null]
+  "name" varchar(50) [not null]
+  "payment_method_id" text [not null]
+  "telephone_office" varchar(20)
+  "status" varchar(20) [not null, default: 'Aktiv']
+  "paid" numeric(65,2) [default: 0.00]
+  "total" numeric(65,2) [default: 0.00]
+}
+
+Table "Branch" {
+  "id" varchar(50) [pk, not null]
+  "name" varchar(100) [unique, not null]
+  "address" varchar(80) [not null]
+  "city" varchar(30) [not null]
+  "postcode" varchar(10) [not null]
+  "country" varchar(30) [not null]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
+  "is_active" bool [not null, default: true]
+}
+
+Table "Class" {
+  "id" varchar(50) [pk, not null]
+  "name" varchar(25) [unique, not null]
+  "description" varchar(100)
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
+  "category" varchar(25) [not null]
+  "is_active" bool [not null, default: true]
+}
+
+Table "DrivingInstructor" {
+  "id" varchar(10) [pk, not null]
+  "first_name" varchar(25) [not null]
+  "last_name" varchar(25) [not null]
+  "middle_name" varchar(25)
+  "gender" varchar(15) [not null]
+  "birthday" varchar(10) [not null]
+  "email" varchar(50) [unique, not null]
+  "telephone" varchar(20) [not null]
+  "address" varchar(80)
+  "city" varchar(30)
+  "postcode" varchar(10)
+  "training_classes" "text[]"
+  "active_since" timestamp [default: `CURRENT_TIMESTAMP`]
+  "active_till" timestamp
+  "also_active_at" varchar(50)
+  "password" varchar(200)
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
+  "status" varchar(10)
+  "country" varchar(50)
+  "salutation" varchar(10)
+  "additional_info" varchar(500)
+  "image_id" text
+  "branch_Id" text
+}
+
+Table "Image" {
+  "file_name" varchar(255) [not null]
+  "file_type" varchar(55) [not null]
+  "file_size" int4 [not null]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
+  "url" varchar(255) [unique, not null]
+  "app_url" varchar(255) [unique]
+  "file_hash" varchar(255) [unique]
+  "id" text [pk, not null, default: `gen_random_uuid()`]
+}
+
+Table "Invoice" {
+  "id" varchar(20) [pk, not null]
+  "invoice_number" varchar(10) [unique, not null]
+  "issue_date" timestamp [not null]
+  "due_date" timestamp [not null]
+  "student_id" text [not null]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "status" InvoiceStatus [not null]
+  "archived_at" timestamp
+}
+
+Table "Order" {
+  "id" varchar(20) [pk, not null]
+  "order_number" varchar(10) [unique, not null]
+  "total_price" numeric(65,2) [not null]
+  "order_date" timestamp [not null]
+  "shipping_info" varchar(100) [not null]
+  "payment_info" varchar(100) [not null]
+  "status" bool [not null]
+  "deleted_at" timestamp
+  "student_id" text [not null]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "archived_at" timestamp
+}
+
+Table "PasswordResetToken" {
+  "id" varchar(20) [pk, not null]
+  "user_id" varchar(10) [not null]
+  "token" varchar(200) [unique, not null]
+  "created_at" timestamp [default: `CURRENT_TIMESTAMP`]
+  "is_used" bool [not null, default: false]
   "archived_at" timestamp
 }
 
@@ -60,11 +189,51 @@ Table "Permission" {
   "archived_at" timestamp
 }
 
-Table "UserRole" {
-  "user_id" text [not null]
-  "role_id" text [not null]
+Table "PriceList" {
+  "name" varchar(25) [not null]
+  "created_at" timestamp [default: `CURRENT_TIMESTAMP`]
   "deleted_at" timestamp
+  "archived_at" timestamp
+  "is_standard" bool [default: false]
+  "id" text [pk, not null, default: `gen_random_uuid()`]
+}
+
+Table "PriceListEntryType" {
+  "name" varchar(255) [unique, not null]
+  "description" varchar(255)
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "archived_at" timestamp
+  "deleted_at" timestamp
+  "id" text [pk, not null, default: `gen_random_uuid()`]
+}
+
+Table "PriceListItem" {
+  "id" text [pk, not null, default: `gen_random_uuid()`]
+  "description" varchar(200) [not null]
+  "main_class_price" float8 [not null]
+  "additional_class_price" float8 [default: 0.00]
+  "upgrade_price" float8 [default: 0.00]
+  "status" varchar(15) [default: 'Aktiv']
+  "archived_at" timestamp
+  "deleted_at" timestamp
+  "created_at" timestamp [default: `CURRENT_TIMESTAMP`]
+  "price_list_id" text [not null]
+  "tax_rate_id" text [not null]
+  "entry_type_id" text [not null]
+  "class_id" text [not null]
+  "print_contract" bool [not null, default: false]
+
+  Indexes {
+    entry_type_id [type: btree, name: "PriceListItem_entry_type_id_idx"]
+    price_list_id [type: btree, name: "PriceListItem_price_list_id_idx"]
+    tax_rate_id [type: btree, name: "PriceListItem_tax_rate_id_idx"]
+  }
+}
+
+Table "Role" {
   "id" varchar(20) [pk, not null]
+  "name" varchar(50) [unique, not null]
+  "deleted_at" timestamp
   "archived_at" timestamp
 }
 
@@ -73,18 +242,6 @@ Table "RolePermission" {
   "permission_id" text [not null]
   "deleted_at" timestamp
   "id" varchar(20) [pk, not null]
-  "archived_at" timestamp
-}
-
-Table "User" {
-  "id" varchar(10) [pk, not null]
-  "first_name" varchar(25) [not null]
-  "last_name" varchar(25) [not null]
-  "middle_name" varchar(25)
-  "email" varchar(50) [unique, not null]
-  "password" varchar(200) [not null]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
   "archived_at" timestamp
 }
 
@@ -124,21 +281,54 @@ Table "Student" {
   "branch_id" text
   "registration_date" timestamp
   "status" varchar(20) [default: 'Aktiv']
-  "price_list_id" int4
-  "image_id" int4
+  "price_list_id" text
+  "image_id" text
 }
 
-Table "Order" {
-  "id" varchar(20) [pk, not null]
-  "order_number" varchar(10) [unique, not null]
-  "total_price" numeric(65,2) [not null]
-  "order_date" timestamp [not null]
-  "shipping_info" varchar(100) [not null]
-  "payment_info" varchar(100) [not null]
-  "status" bool [not null]
-  "deleted_at" timestamp
-  "student_id" text [not null]
+Table "StudentPaymentMethod" {
+  "id" varchar(50) [pk, not null]
+  "name" varchar(25) [unique, not null]
+  "description" varchar(500)
   "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
+  "is_active" bool [not null, default: true]
+}
+
+Table "TaxRate" {
+  "rate" float8 [not null]
+  "description" varchar(255) [not null]
+  "applicable_rules" varchar(255) [not null]
+  "is_active" bool [not null, default: true]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "archived_at" timestamp
+  "deleted_at" timestamp
+  "id" text [pk, not null, default: `gen_random_uuid()`]
+}
+
+Table "TestPlanner" {
+  "id" varchar(20) [pk, not null]
+  "type" varchar(25) [not null]
+  "test_center_id" varchar(50) [not null]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
+  "notes" varchar(500)
+  "date" varchar(40) [not null]
+  "seats_available" int4 [not null]
+  "seats_booked" int4 [not null, default: 0]
+  "status" varchar(15) [not null, default: 'Geplant']
+  "class_id" text [not null]
+}
+
+Table "Theme" {
+  "id" varchar(20) [pk, not null]
+  "user_id" text [unique, not null]
+  "color_scheme" varchar(10) [not null, default: 'light']
+  "layout_style" varchar(10) [not null, default: 'beryllium']
+  "color_palette" varchar(10) [not null, default: 'blue']
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
   "archived_at" timestamp
 }
 
@@ -158,73 +348,6 @@ Table "Ticket" {
   "archived_at" timestamp
 }
 
-Table "Invoice" {
-  "id" varchar(20) [pk, not null]
-  "invoice_number" varchar(10) [unique, not null]
-  "issue_date" timestamp [not null]
-  "due_date" timestamp [not null]
-  "student_id" text [not null]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "status" InvoiceStatus [not null]
-  "archived_at" timestamp
-}
-
-Table "Theme" {
-  "id" varchar(20) [pk, not null]
-  "user_id" text [unique, not null]
-  "color_scheme" varchar(10) [not null, default: 'light']
-  "layout_style" varchar(10) [not null, default: 'beryllium']
-  "color_palette" varchar(10) [not null, default: 'blue']
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-}
-
-Table "AuditLog" {
-  "id" varchar(20) [pk, not null]
-  "entity" text [not null]
-  "entity_id" text [not null]
-  "action" Action [not null]
-  "old_value" jsonb
-  "newValue" jsonb
-  "user_id" text
-  "timestamp" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-}
-
-Table "_InvoiceToOrder" {
-  "A" varchar(20) [not null]
-  "B" varchar(20) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_InvoiceToOrder_AB_pkey"]
-    B [type: btree, name: "_InvoiceToOrder_B_index"]
-  }
-}
-
-Table "PasswordResetToken" {
-  "id" varchar(20) [pk, not null]
-  "user_id" varchar(10) [not null]
-  "token" varchar(200) [unique, not null]
-  "created_at" timestamp [default: `CURRENT_TIMESTAMP`]
-  "is_used" bool [not null, default: false]
-  "archived_at" timestamp
-}
-
-Table "TrainingPayment" {
-  "id" varchar(50) [pk, not null]
-  "subject" varchar(25) [not null]
-  "price" numeric(65,2) [not null]
-  "class_id" text
-  "student_id" text [not null]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-  "training_appointment_id" int4
-}
-
 Table "TrainingAppointment" {
   "type" varchar(25) [not null]
   "status" varchar(10) [not null, default: 'ausstehend']
@@ -238,12 +361,51 @@ Table "TrainingAppointment" {
   "notes" varchar(500)
   "test_info_id" text
   "class_id" text [not null]
-  "id" int4 [pk, not null, increment]
   "units" int4
   "end" timestamp [not null]
   "is_paid" bool [not null, default: false]
   "start" timestamp [not null]
   "updated_at" timestamp [not null]
+  "id" text [pk, not null, default: `gen_random_uuid()`]
+}
+
+Table "TrainingCourse" {
+  "id" varchar(10) [pk, not null]
+  "name" varchar(50) [not null]
+  "description" varchar(1000)
+  "start_date" timestamp [not null]
+  "end_date" timestamp [not null]
+  "max_participants" varchar(10) [not null]
+  "bookable_online" bool [not null, default: true]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
+  "overbooking" bool [not null, default: false]
+  "status" varchar(10) [not null, default: 'Demnächst']
+}
+
+Table "TrainingDetail" {
+  "id" text [pk, not null]
+  "class_id" text [not null]
+  "type" varchar(25) [not null]
+  "mandatory_hours" int4 [not null]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "updated_at" timestamp [not null]
+  "archived_at" timestamp
+  "mins_per_hour" int4 [not null, default: 0]
+}
+
+Table "TrainingPayment" {
+  "id" varchar(50) [pk, not null]
+  "subject" varchar(25) [not null]
+  "price" numeric(65,2) [not null]
+  "class_id" text
+  "student_id" text [not null]
+  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  "deleted_at" timestamp
+  "archived_at" timestamp
+  "training_appointment_id" text
 }
 
 Table "TrainingProgress" {
@@ -273,215 +435,24 @@ Table "Tuv" {
   "country" varchar(50) [not null]
 }
 
-Table "Class" {
-  "id" varchar(50) [pk, not null]
-  "name" varchar(25) [unique, not null]
-  "description" varchar(100)
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-  "category" varchar(25) [not null]
-  "is_active" bool [not null, default: true]
-}
-
-Table "PriceList" {
-  "name" varchar(25) [not null]
-  "created_at" timestamp [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-  "id" int4 [pk, not null, increment]
-  "is_standard" bool [default: false]
-}
-
-Table "StudentPaymentMethod" {
-  "id" varchar(50) [pk, not null]
-  "name" varchar(25) [unique, not null]
-  "description" varchar(500)
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-  "is_active" bool [not null, default: true]
-}
-
-Table "Benefactor" {
-  "id" varchar(50) [pk, not null]
-  "address" varchar(80) [not null]
-  "city" varchar(30) [not null]
-  "postcode" varchar(10) [not null]
-  "telephone" varchar(20) [not null]
-  "email" varchar(50) [unique, not null]
-  "info" varchar(200)
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-  "additional_address" varchar(80)
-  "balance" numeric(65,2) [not null, default: 0.00]
-  "branch_id" text [not null]
-  "name" varchar(50) [not null]
-  "payment_method_id" text [not null]
-  "telephone_office" varchar(20)
-  "status" varchar(20) [not null, default: 'Aktiv']
-  "paid" numeric(65,2) [default: 0.00]
-  "total" numeric(65,2) [default: 0.00]
-}
-
-Table "_StudentToTuv" {
-  "A" varchar(10) [not null]
-  "B" varchar(50) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_StudentToTuv_AB_pkey"]
-    B [type: btree, name: "_StudentToTuv_B_index"]
-  }
-}
-
-Table "_StudentToStudentPaymentMethod" {
-  "A" varchar(10) [not null]
-  "B" varchar(50) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_StudentToStudentPaymentMethod_AB_pkey"]
-    B [type: btree, name: "_StudentToStudentPaymentMethod_B_index"]
-  }
-}
-
-Table "_ClassToStudent" {
-  "A" varchar(50) [not null]
-  "B" varchar(10) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_ClassToStudent_AB_pkey"]
-    B [type: btree, name: "_ClassToStudent_B_index"]
-  }
-}
-
-Table "Image" {
-  "file_name" varchar(255) [not null]
-  "file_type" varchar(55) [not null]
-  "file_size" int4 [not null]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-  "url" varchar(255) [unique, not null]
-  "id" int4 [pk, not null, increment]
-  "app_url" varchar(255) [unique]
-  "file_hash" varchar(255) [unique]
-}
-
-Table "Branch" {
-  "id" varchar(50) [pk, not null]
-  "name" varchar(100) [unique, not null]
-  "address" varchar(80) [not null]
-  "city" varchar(30) [not null]
-  "postcode" varchar(10) [not null]
-  "country" varchar(30) [not null]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-  "is_active" bool [not null, default: true]
-}
-
-Table "_ImageToUser" {
-  "B" varchar(10) [not null]
-  "A" int4 [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_ImageToUser_AB_pkey"]
-    B [type: btree, name: "_ImageToUser_B_index"]
-  }
-}
-
-Table "_StudentPaymentMethodToTrainingPayment" {
-  "A" varchar(50) [not null]
-  "B" varchar(50) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_StudentPaymentMethodToTrainingPayment_AB_pkey"]
-    B [type: btree, name: "_StudentPaymentMethodToTrainingPayment_B_index"]
-  }
-}
-
-Table "TrainingCourse" {
-  "id" varchar(10) [pk, not null]
-  "name" varchar(50) [not null]
-  "description" varchar(1000)
-  "start_date" timestamp [not null]
-  "end_date" timestamp [not null]
-  "max_participants" varchar(10) [not null]
-  "bookable_online" bool [not null, default: true]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-  "overbooking" bool [not null, default: false]
-  "status" varchar(10) [not null, default: 'Demnächst']
-}
-
-Table "_ClassToTrainingCourse" {
-  "A" varchar(50) [not null]
-  "B" varchar(10) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_ClassToTrainingCourse_AB_pkey"]
-    B [type: btree, name: "_ClassToTrainingCourse_B_index"]
-  }
-}
-
-Table "_StudentToTrainingCourse" {
-  "A" varchar(10) [not null]
-  "B" varchar(10) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_StudentToTrainingCourse_AB_pkey"]
-    B [type: btree, name: "_StudentToTrainingCourse_B_index"]
-  }
-}
-
-Table "DrivingInstructor" {
+Table "User" {
   "id" varchar(10) [pk, not null]
   "first_name" varchar(25) [not null]
   "last_name" varchar(25) [not null]
   "middle_name" varchar(25)
-  "gender" varchar(15) [not null]
-  "birthday" varchar(10) [not null]
   "email" varchar(50) [unique, not null]
-  "telephone" varchar(20) [not null]
-  "address" varchar(80)
-  "city" varchar(30)
-  "postcode" varchar(10)
-  "training_classes" "text[]"
-  "active_since" timestamp [default: `CURRENT_TIMESTAMP`]
-  "active_till" timestamp
-  "also_active_at" varchar(50)
-  "password" varchar(200)
+  "password" varchar(200) [not null]
   "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
   "deleted_at" timestamp
   "archived_at" timestamp
-  "status" varchar(10)
-  "country" varchar(50)
-  "salutation" varchar(10)
-  "additional_info" varchar(500)
-  "image_id" int4
-  "branch_Id" text
 }
 
-Table "_DrivingInstructorToStudent" {
-  "A" varchar(10) [not null]
-  "B" varchar(10) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_DrivingInstructorToStudent_AB_pkey"]
-    B [type: btree, name: "_DrivingInstructorToStudent_B_index"]
-  }
-}
-
-Table "_BenefactorToStudent" {
-  "A" varchar(50) [not null]
-  "B" varchar(10) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_BenefactorToStudent_AB_pkey"]
-    B [type: btree, name: "_BenefactorToStudent_B_index"]
-  }
+Table "UserRole" {
+  "user_id" text [not null]
+  "role_id" text [not null]
+  "deleted_at" timestamp
+  "id" varchar(20) [pk, not null]
+  "archived_at" timestamp
 }
 
 Table "Vehicle" {
@@ -496,23 +467,13 @@ Table "Vehicle" {
   "archived_at" timestamp
 }
 
-Table "_DrivingInstructorToVehicle" {
-  "A" varchar(10) [not null]
-  "B" varchar(50) [not null]
-
-  Indexes {
-    (A, B) [type: btree, name: "_DrivingInstructorToVehicle_AB_pkey"]
-    B [type: btree, name: "_DrivingInstructorToVehicle_B_index"]
-  }
-}
-
-Table "_ClassToVehicle" {
+Table "_BenefactorToStudent" {
   "A" varchar(50) [not null]
-  "B" varchar(50) [not null]
+  "B" varchar(10) [not null]
 
   Indexes {
-    (A, B) [type: btree, name: "_ClassToVehicle_AB_pkey"]
-    B [type: btree, name: "_ClassToVehicle_B_index"]
+    (A, B) [type: btree, name: "_BenefactorToStudent_AB_pkey"]
+    B [type: btree, name: "_BenefactorToStudent_B_index"]
   }
 }
 
@@ -526,19 +487,94 @@ Table "_ClassToDrivingInstructor" {
   }
 }
 
-Table "TestPlanner" {
-  "id" varchar(20) [pk, not null]
-  "type" varchar(25) [not null]
-  "test_center_id" varchar(50) [not null]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "archived_at" timestamp
-  "notes" varchar(500)
-  "date" varchar(40) [not null]
-  "seats_available" int4 [not null]
-  "seats_booked" int4 [not null, default: 0]
-  "status" varchar(15) [not null, default: 'Geplant']
-  "class_id" text [not null]
+Table "_ClassToStudent" {
+  "A" varchar(50) [not null]
+  "B" varchar(10) [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_ClassToStudent_AB_pkey"]
+    B [type: btree, name: "_ClassToStudent_B_index"]
+  }
+}
+
+Table "_ClassToTrainingCourse" {
+  "A" varchar(50) [not null]
+  "B" varchar(10) [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_ClassToTrainingCourse_AB_pkey"]
+    B [type: btree, name: "_ClassToTrainingCourse_B_index"]
+  }
+}
+
+Table "_ClassToVehicle" {
+  "A" varchar(50) [not null]
+  "B" varchar(50) [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_ClassToVehicle_AB_pkey"]
+    B [type: btree, name: "_ClassToVehicle_B_index"]
+  }
+}
+
+Table "_DrivingInstructorToStudent" {
+  "A" varchar(10) [not null]
+  "B" varchar(10) [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_DrivingInstructorToStudent_AB_pkey"]
+    B [type: btree, name: "_DrivingInstructorToStudent_B_index"]
+  }
+}
+
+Table "_DrivingInstructorToVehicle" {
+  "A" varchar(10) [not null]
+  "B" varchar(50) [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_DrivingInstructorToVehicle_AB_pkey"]
+    B [type: btree, name: "_DrivingInstructorToVehicle_B_index"]
+  }
+}
+
+Table "_ImageToUser" {
+  "B" varchar(10) [not null]
+  "A" text [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_ImageToUser_AB_pkey"]
+    B [type: btree, name: "_ImageToUser_B_index"]
+  }
+}
+
+Table "_InvoiceToOrder" {
+  "A" varchar(20) [not null]
+  "B" varchar(20) [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_InvoiceToOrder_AB_pkey"]
+    B [type: btree, name: "_InvoiceToOrder_B_index"]
+  }
+}
+
+Table "_StudentPaymentMethodToTrainingPayment" {
+  "A" varchar(50) [not null]
+  "B" varchar(50) [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_StudentPaymentMethodToTrainingPayment_AB_pkey"]
+    B [type: btree, name: "_StudentPaymentMethodToTrainingPayment_B_index"]
+  }
+}
+
+Table "_StudentToStudentPaymentMethod" {
+  "A" varchar(10) [not null]
+  "B" varchar(50) [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_StudentToStudentPaymentMethod_AB_pkey"]
+    B [type: btree, name: "_StudentToStudentPaymentMethod_B_index"]
+  }
 }
 
 Table "_StudentToTestPlanner" {
@@ -551,71 +587,35 @@ Table "_StudentToTestPlanner" {
   }
 }
 
-Table "PriceListItem" {
-  "id" int4 [pk, not null, increment]
-  "description" varchar(200) [not null]
-  "main_class_price" float8 [not null]
-  "additional_class_price" float8 [default: 0.00]
-  "upgrade_price" float8 [default: 0.00]
-  "status" varchar(15) [default: 'Aktiv']
-  "archived_at" timestamp
-  "deleted_at" timestamp
-  "created_at" timestamp [default: `CURRENT_TIMESTAMP`]
-  "price_list_id" int4 [not null]
-  "tax_rate_id" int4 [not null]
-  "entry_type_id" int4 [not null]
-  "class_id" text [not null]
-  "print_contract" bool [not null, default: false]
+Table "_StudentToTrainingCourse" {
+  "A" varchar(10) [not null]
+  "B" varchar(10) [not null]
 
   Indexes {
-    entry_type_id [type: btree, name: "PriceListItem_entry_type_id_idx"]
-    price_list_id [type: btree, name: "PriceListItem_price_list_id_idx"]
-    tax_rate_id [type: btree, name: "PriceListItem_tax_rate_id_idx"]
+    (A, B) [type: btree, name: "_StudentToTrainingCourse_AB_pkey"]
+    B [type: btree, name: "_StudentToTrainingCourse_B_index"]
   }
 }
 
-Table "TaxRate" {
-  "id" int4 [pk, not null, increment]
-  "rate" float8 [not null]
-  "description" varchar(255) [not null]
-  "applicable_rules" varchar(255) [not null]
-  "is_active" bool [not null, default: true]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "archived_at" timestamp
-  "deleted_at" timestamp
+Table "_StudentToTuv" {
+  "A" varchar(10) [not null]
+  "B" varchar(50) [not null]
+
+  Indexes {
+    (A, B) [type: btree, name: "_StudentToTuv_AB_pkey"]
+    B [type: btree, name: "_StudentToTuv_B_index"]
+  }
 }
 
-Table "PriceListEntryType" {
-  "id" int4 [pk, not null, increment]
-  "name" varchar(255) [unique, not null]
-  "description" varchar(255)
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "archived_at" timestamp
-  "deleted_at" timestamp
-}
-
-Table "Availability" {
-  "id" int4 [pk, not null, increment]
-  "day" Day [not null]
-  "from_time" varchar(10) [not null]
-  "till_time" varchar(10) [not null]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "instructor_id" text [not null]
-  "user_id" text
-  "is_available" bool [not null, default: true]
-}
-
-Table "TrainingDetail" {
-  "id" text [pk, not null]
-  "class_id" text [not null]
-  "type" varchar(25) [not null]
-  "mandatory_hours" int4 [not null]
-  "created_at" timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  "deleted_at" timestamp
-  "updated_at" timestamp [not null]
-  "archived_at" timestamp
-  "mins_per_hour" int4 [not null, default: 0]
+Table "_prisma_migrations" {
+  "id" varchar(36) [pk, not null]
+  "checksum" varchar(64) [not null]
+  "finished_at" timestamptz
+  "migration_name" varchar(255) [not null]
+  "logs" text
+  "rolled_back_at" timestamptz
+  "started_at" timestamptz [not null, default: `now()`]
+  "applied_steps_count" int4 [not null, default: 0]
 }
 
 Ref "AuditLog_user_id_fkey":"User"."id" < "AuditLog"."user_id" [update: cascade, delete: set null]
@@ -630,7 +630,7 @@ Ref "Benefactor_payment_method_id_fkey":"StudentPaymentMethod"."id" < "Benefacto
 
 Ref "DrivingInstructor_branch_Id_fkey":"Branch"."id" < "DrivingInstructor"."branch_Id" [update: cascade, delete: set null]
 
-Ref "DrivingInstructor_image_id_fkey":"Image"."id" < "DrivingInstructor"."image_id" [update: cascade, delete: set null]
+Ref "DrivingInstructor_image_id_fkey":"Image"."id" < "DrivingInstructor"."image_id" [delete: set null]
 
 Ref "Invoice_student_id_fkey":"Student"."id" < "Invoice"."student_id" [update: cascade, delete: restrict]
 
@@ -640,11 +640,11 @@ Ref "PasswordResetToken_user_id_fkey":"User"."id" < "PasswordResetToken"."user_i
 
 Ref "PriceListItem_class_id_fkey":"Class"."id" < "PriceListItem"."class_id" [update: cascade, delete: restrict]
 
-Ref "PriceListItem_entry_type_id_fkey":"PriceListEntryType"."id" < "PriceListItem"."entry_type_id" [update: cascade, delete: restrict]
+Ref "PriceListItem_entry_type_id_fkey":"PriceListEntryType"."id" < "PriceListItem"."entry_type_id"
 
-Ref "PriceListItem_price_list_id_fkey":"PriceList"."id" < "PriceListItem"."price_list_id" [update: cascade, delete: restrict]
+Ref "PriceListItem_price_list_id_fkey":"PriceList"."id" < "PriceListItem"."price_list_id"
 
-Ref "PriceListItem_tax_rate_id_fkey":"TaxRate"."id" < "PriceListItem"."tax_rate_id" [update: cascade, delete: restrict]
+Ref "PriceListItem_tax_rate_id_fkey":"TaxRate"."id" < "PriceListItem"."tax_rate_id"
 
 Ref "RolePermission_permission_id_fkey":"Permission"."id" < "RolePermission"."permission_id" [update: cascade, delete: restrict]
 
@@ -652,9 +652,9 @@ Ref "RolePermission_role_id_fkey":"Role"."id" < "RolePermission"."role_id" [upda
 
 Ref "Student_branch_id_fkey":"Branch"."id" < "Student"."branch_id" [update: cascade, delete: set null]
 
-Ref "Student_image_id_fkey":"Image"."id" < "Student"."image_id" [update: cascade, delete: set null]
+Ref "Student_image_id_fkey":"Image"."id" < "Student"."image_id" [delete: set null]
 
-Ref "Student_price_list_id_fkey":"PriceList"."id" < "Student"."price_list_id" [update: cascade, delete: set null]
+Ref "Student_price_list_id_fkey":"PriceList"."id" < "Student"."price_list_id" [delete: set null]
 
 Ref "TestPlanner_class_id_fkey":"Class"."id" < "TestPlanner"."class_id" [update: cascade, delete: restrict]
 
@@ -682,7 +682,7 @@ Ref "TrainingPayment_class_id_fkey":"Class"."id" < "TrainingPayment"."class_id" 
 
 Ref "TrainingPayment_student_id_fkey":"Student"."id" < "TrainingPayment"."student_id" [update: cascade, delete: restrict]
 
-Ref "TrainingPayment_training_appointment_id_fkey":"TrainingAppointment"."id" < "TrainingPayment"."training_appointment_id" [update: cascade, delete: set null]
+Ref "TrainingPayment_training_appointment_id_fkey":"TrainingAppointment"."id" < "TrainingPayment"."training_appointment_id" [delete: set null]
 
 Ref "TrainingProgress_class_id_fkey":"Class"."id" < "TrainingProgress"."class_id" [update: cascade, delete: restrict]
 

@@ -1,13 +1,12 @@
 import asyncHandler from "express-async-handler";
-import { getAllStudents, getStudent as getSingleStudent, createStudent, updateStudent as patchStudent, deleteStudents, checkStudentExist, getStudentInstructorsService, } from "../../services/db/fahrschule/students.js";
-import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
+import { getAllStudentsService, getStudentService, createStudentService, updateStudentService, deleteStudentsService, getStudentInstructorsService, } from "../../services/db/fahrschule/students.js";
 // @desc        Get students
 // route        GET api/v1/students/
 // @access      Private
 // @ts-ignore
 const getStudents = asyncHandler(async (req, res, next) => {
     try {
-        const record = await getAllStudents();
+        const record = await getAllStudentsService();
         res.status(200).json(record);
     }
     catch (error) {
@@ -21,7 +20,7 @@ const getStudent = asyncHandler(async (req, res, next) => {
     try {
         const { email } = req.query;
         const { id } = req.params;
-        const record = await getSingleStudent({ id: id, email: email });
+        const record = await getStudentService({ id: id, email: email });
         res.status(200).json(record);
     }
     catch (error) {
@@ -31,70 +30,47 @@ const getStudent = asyncHandler(async (req, res, next) => {
 // @desc        Register students
 // route        POST api/students
 // @access      Public
-const registerStudent = asyncHandler(async (req, res) => {
-    const { email } = req.body;
-    // check that user doesn't exist in database
-    if (await checkStudentExist({ email: email })) {
-        res.status(409);
-        throw new Error("A student with that email already exists in Database.");
+const registerStudent = asyncHandler(async (req, res, next) => {
+    try {
+        // Create student with data
+        const student = await createStudentService(req.body);
+        res.status(201).json(student);
     }
-    // generate new id
-    let userID;
-    let userExist = true;
-    // Generate new id if id already assigned to a user.
-    while (userExist) {
-        userID = generateUniqueNumericalID(10);
-        userExist = await checkStudentExist({ id: userID });
+    catch (error) {
+        next(error);
     }
-    const data = {
-        ...req.body,
-        id: userID,
-        visual_aid: JSON.parse(req.body.visual_aid),
-    };
-    // Create student with data
-    const student = await createStudent(data);
-    res.status(201).json(student);
 });
 // @desc        UPDATE students profile
 // route        PATCH api/students/student
 // @access      private
-const updateStudent = asyncHandler(async (req, res) => {
-    const { id } = req.params;
-    const recordExist = await checkStudentExist({ id: id });
-    // Trow error if student doesn't exist
-    if (!recordExist) {
-        res.status(404);
-        throw new Error(`Record not found! Cannot update record with id ${id}.`);
+const updateStudent = asyncHandler(async (req, res, next) => {
+    try {
+        const data = { ...req.body };
+        const { id } = req.params;
+        // Patch student with new data
+        const updatedRecord = await updateStudentService(id, data);
+        res.status(200).json(updatedRecord);
     }
-    const data = { ...req.body };
-    // Patch student with new data
-    const updatedRecord = await patchStudent({ data: data, id: id });
-    res.status(200).json(updatedRecord);
+    catch (error) {
+        next(error);
+    }
 });
 // @desc        Delete students/destroy token. Student/s id must be sent in array
 // route        DELETE api/students/student
 // @access      Public
-const deleteStudent = asyncHandler(async (req, res) => {
-    const idsArray = JSON.parse(req.body.ids);
-    // Check if 'ids' is provided and is an array
-    if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
-        res.status(400);
-        throw new Error("Invalid or missing student IDs.");
+const deleteStudent = asyncHandler(async (req, res, next) => {
+    try {
+        const idsArray = JSON.parse(req.body.ids);
+        // Delete Record
+        const deletedRecord = await deleteStudentsService(idsArray);
+        res.status(200).json({
+            deleted: deletedRecord,
+            message: "Record/s deleted successfully!",
+        });
     }
-    for (const id of idsArray) {
-        const recordExist = await checkStudentExist({ id: id });
-        // Return error if id doesn't exist
-        if (!recordExist) {
-            res.status(404);
-            throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
-        }
+    catch (error) {
+        next(error);
     }
-    // Delete Record
-    const deletedRecord = await deleteStudents(idsArray);
-    res.status(200).json({
-        deleted: deletedRecord,
-        message: "Record/s deleted successfully!",
-    });
 });
 // @desc        Get available instructors withing a given time range
 // route        GET api/v1/students/id/available-instructors?start=dateString&end=dateString

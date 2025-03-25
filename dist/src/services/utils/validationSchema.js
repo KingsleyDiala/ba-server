@@ -1,0 +1,47 @@
+import { check } from "express-validator";
+import { commonArrayValidator, commonDateValidator, commonStringValidator, commonUrlValidator, commonIntValidator, } from "../../utils/validation.js";
+import { BadRequestError } from "../../middleware/appError.js";
+const validationSchemas = {
+    requiredString: (field, max = 100) => check(field, `${field} is required and must be a string`)
+        .notEmpty()
+        .isString()
+        .isLength({ max }),
+    optionalString: (field, max = 50) => commonStringValidator(field, `${field} must be a string`, {
+        optional: true,
+        max,
+    }),
+    integerField: (field, required = false) => check(field, `${field} must be a valid integer`)
+        .if((_, { req }) => required || req.body[field] !== undefined) // Only run the validator if required or field exists
+        .custom((value) => value === null || Number.isInteger(value)) // Allow null or valid integers
+        .withMessage(`${field} must be null or a valid integer`),
+    optionalUrl: (field) => commonUrlValidator(field, `${field} must be a valid URL`),
+    isoDate: (field, nullable) => commonDateValidator(field, `${field} must be a valid ISO8601 date`, nullable),
+    makeOptional: (validator) => validator.optional(),
+    arrayOfStrings: (field) => commonArrayValidator(field, `${field} must be an array of strings`),
+    arrayOfInt: (field) => commonIntValidator(field, `${field} must be an array of integers`),
+    booleanField: (field) => check(field, `${field} must be a boolean`).optional().isBoolean(),
+    requiredEmail: (field) => check(field, `${field} is required and must be a valid email`)
+        .notEmpty()
+        .isEmail(),
+    optionalEmail: (field) => check(field, `${field} must be a valid email`).optional().isEmail(),
+    arrayOfType: (field, itemValidators) => check(field, `${field} must be an array of valid items`)
+        .isArray()
+        .withMessage(`${field} must be an array`)
+        .custom(async (array) => {
+        if (!Array.isArray(array)) {
+            throw new BadRequestError(`${field} must be an array`);
+        }
+        for (const item of array) {
+            for (const validator of itemValidators) {
+                const req = { body: item };
+                const result = await validator.run(req);
+                if (!result.isEmpty()) {
+                    throw new BadRequestError(`${field} contains invalid items`);
+                }
+            }
+        }
+        return true;
+    }),
+};
+export { validationSchemas };
+//# sourceMappingURL=validationSchema.js.map

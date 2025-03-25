@@ -1,6 +1,6 @@
 import { messages } from "../../../config/messages.js";
 import { getVehicle } from "./vehicles.js";
-import { getStudent } from "./students.js";
+import { getStudentService } from "./students.js";
 import { getClass } from "./classes.js";
 import { ExamStatus, TrainingTestType, } from "../../Types/index.js";
 import { cleanObject } from "../../../utils/cleanObjects.js";
@@ -232,7 +232,7 @@ async function createDriveAppointment(payload) {
         },
     });
     const vehicle = await getVehicle({ id: payload.vehicle });
-    const student = await getStudent({ id: payload.student });
+    const student = await getStudentService({ id: payload.student });
     const classData = await getClass(payload.class);
     // Throw error if a either dependency records doesn't exist
     if (!instructor) {
@@ -321,7 +321,7 @@ async function updateDriveAppointment(id, payload) {
         await getVehicle({ id: payload.vehicle });
     }
     if (payload.student) {
-        await getStudent({ id: payload.student });
+        await getStudentService({ id: payload.student });
     }
     if (payload.class) {
         await getClass(payload.class);

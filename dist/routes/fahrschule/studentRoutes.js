@@ -53,11 +53,15 @@ const allowedEditFields = [
     "status",
 ];
 const studentRoutes = express.Router();
-studentRoutes.post("/", protect, validateExactFields(allowedFields), validateCreateBody, registerStudent);
-studentRoutes.get("/", protect, getStudents);
-studentRoutes.patch("/:id", protect, validateExactFields(allowedEditFields), validateUpdateBody, updateStudent);
-studentRoutes.post("/delete", protect, deleteStudent);
+studentRoutes
+    .route("/")
+    .post(protect, validateExactFields(allowedFields), validateCreateBody, registerStudent)
+    .delete(protect, deleteStudent)
+    .get(protect, getStudents);
+studentRoutes
+    .route("/:id")
+    .patch(protect, validateExactFields(allowedEditFields), validateUpdateBody, updateStudent)
+    .get(protect, getStudent);
 studentRoutes.get("/:id/instructors", protect, getStudentsInstructorsController);
-studentRoutes.get("/:id", protect, getStudent);
 export default studentRoutes;
 //# sourceMappingURL=studentRoutes.js.map

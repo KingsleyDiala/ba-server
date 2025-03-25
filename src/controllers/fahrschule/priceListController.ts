@@ -29,11 +29,7 @@ const getPriceLists: RequestHandler = asyncHandler(async (_, res) => {
 // @access Private
 const getPriceList: RequestHandler<{ id: string }> = asyncHandler(
   async (req, res) => {
-    const id = Number(req.params.id);
-
-    if (isNaN(id)) {
-      res.status(400).json({ message: "Invalid ID format" });
-    }
+    const id = req.params.id;
 
     const listExists = await PriceListService.exists(id);
 
@@ -86,11 +82,7 @@ const updatePriceListController: RequestHandler<
   {},
   UpdatePriceListBody
 > = asyncHandler(async (req, res) => {
-  const id = Number(req.params.id);
-
-  if (isNaN(id)) {
-    res.status(400).json({ message: "Invalid ID format" });
-  }
+  const id = req.params.id;
 
   const listExists = await PriceListService.exists(id);
   if (!listExists) {
@@ -126,7 +118,7 @@ const updatePriceListController: RequestHandler<
 
     // Step 4: Create the new Price List with the provided payload
     const newPriceList = await transaction.priceList.update({
-      where: { id: Number.parseInt(req.params.id) },
+      where: { id: req.params.id },
       data: req.body,
     });
 
@@ -190,16 +182,16 @@ export {
 // Request body interface for creating and updating a Price List Item
 interface IPriceListItemBody {
   class_id: string;
-  entry_type_id: number;
+  entry_type_id: string;
   description: string;
   main_class_price: number;
   additional_class_price?: number;
   upgrade_price?: number;
-  tax_rate_id: number;
+  tax_rate_id: string;
   status?: string;
   archived_at?: Date | null;
   deleted_at?: Date | null;
-  price_list_id: number;
+  price_list_id: string;
   print_contract: boolean;
 }
 
@@ -216,11 +208,7 @@ const getPriceListItems: RequestHandler = asyncHandler(async (_, res) => {
 // @access Private
 const getPriceListItem: RequestHandler<{ id: string }> = asyncHandler(
   async (req, res) => {
-    const id = Number(req.params.id);
-    if (id && isNaN(id)) {
-      res.status(400).json({ message: "Invalid ID format" });
-      return;
-    }
+    const id = req.params.id;
 
     const itemExists = await PriceListItemService.exists(id);
 
@@ -250,12 +238,12 @@ const registerPriceListItem: RequestHandler<{}, {}, IPriceListItemBody> =
 // @access Private
 interface UpdatePriceListItemBody {
   class_id?: string;
-  entry_type_id?: number;
+  entry_type_id?: string;
   description?: string;
   main_class_price?: number;
   additional_class_price?: number;
   upgrade_price?: number;
-  tax_rate_id?: number;
+  tax_rate_id?: string;
   status?: string;
   archived_at?: Date | null;
   deleted_at?: Date | null;
@@ -267,12 +255,7 @@ const updatePriceListItem: RequestHandler<
   {},
   UpdatePriceListItemBody
 > = asyncHandler(async (req, res) => {
-  const id = Number(req.params.id);
-
-  if (isNaN(id)) {
-    res.status(400).json({ message: "Invalid ID format" });
-    return;
-  }
+  const id = req.params.id;
 
   const itemExists = await PriceListItemService.exists(id);
   if (!itemExists) {

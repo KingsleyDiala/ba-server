@@ -1,0 +1,1 @@
+{"version":3,"file":"cleanObjects.js","sourceRoot":"","sources":["../../../src/utils/cleanObjects.ts"],"names":[],"mappings":"AAAA,MAAM,UAAU,WAAW,CAAgC,MAAS;IAClE,OAAO,MAAM,CAAC,WAAW,CACvB,MAAM,CAAC,OAAO,CAAC,MAAM,CAAC,CAAC,MAAM,CAAC,CAAC,CAAC,CAAC,EAAE,KAAK,CAAC,EAAE,EAAE,CAAC,KAAK,IAAI,IAAI,IAAI,KAAK,KAAK,EAAE,CAAC,CACxE,CAAC;AACT,CAAC"}

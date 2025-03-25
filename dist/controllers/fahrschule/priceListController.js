@@ -14,10 +14,7 @@ const getPriceLists = asyncHandler(async (_, res) => {
 // @route GET api/v1/price_lists/:id
 // @access Private
 const getPriceList = asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
-    if (isNaN(id)) {
-        res.status(400).json({ message: "Invalid ID format" });
-    }
+    const id = req.params.id;
     const listExists = await PriceListService.exists(id);
     if (!listExists) {
         res.status(404).json({ message: "Price list not found" });
@@ -46,10 +43,7 @@ const registerPriceList = asyncHandler(async (req, res) => {
     res.status(201).json(newPriceList);
 });
 const updatePriceListController = asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
-    if (isNaN(id)) {
-        res.status(400).json({ message: "Invalid ID format" });
-    }
+    const id = req.params.id;
     const listExists = await PriceListService.exists(id);
     if (!listExists) {
         res.status(404).json({ message: `Price list with ID ${id} not found` });
@@ -81,7 +75,7 @@ const updatePriceListController = asyncHandler(async (req, res) => {
         }
         // Step 4: Create the new Price List with the provided payload
         const newPriceList = await transaction.priceList.update({
-            where: { id: Number.parseInt(req.params.id) },
+            where: { id: req.params.id },
             data: req.body,
         });
         return newPriceList;
@@ -134,11 +128,7 @@ const getPriceListItems = asyncHandler(async (_, res) => {
 // @route GET api/v1/price-lists/items/:id
 // @access Private
 const getPriceListItem = asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
-    if (id && isNaN(id)) {
-        res.status(400).json({ message: "Invalid ID format" });
-        return;
-    }
+    const id = req.params.id;
     const itemExists = await PriceListItemService.exists(id);
     if (!itemExists) {
         res.status(404).json({ message: "Price list item not found" });
@@ -156,11 +146,7 @@ const registerPriceListItem = asyncHandler(async (req, res) => {
     res.status(201).json(newPriceListItem);
 });
 const updatePriceListItem = asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
-    if (isNaN(id)) {
-        res.status(400).json({ message: "Invalid ID format" });
-        return;
-    }
+    const id = req.params.id;
     const itemExists = await PriceListItemService.exists(id);
     if (!itemExists) {
         res

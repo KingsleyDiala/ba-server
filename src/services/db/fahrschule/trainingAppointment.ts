@@ -11,7 +11,7 @@ import {
 } from "../../../controllers/fahrschule/appointmentController.js";
 import { messages } from "../../../config/messages.js";
 import { getVehicle } from "./vehicles.js";
-import { getStudent } from "./students.js";
+import { getStudentService } from "./students.js";
 import { getClass } from "./classes.js";
 import {
   DrivingAppointmentTypes,
@@ -53,7 +53,7 @@ async function getAllTrainingAppointments() {
 }
 
 // Return single training appointment
-async function getTrainingAppointment(id: number) {
+async function getTrainingAppointment(id: string) {
   validateTrainingAppointmentExist(id);
 
   const record = await prisma.trainingAppointment.findUnique({
@@ -71,7 +71,7 @@ async function getTrainingAppointment(id: number) {
 
 // Update training appointment
 async function updateTestAppointment(
-  id: number,
+  id: string,
   payload: Partial<ITrainingAppointment>
 ): Promise<
   TrainingAppointment & {
@@ -269,7 +269,7 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
 }
 
 // Delete training appointment
-async function deleteTrainingAppointments(ids: number[]): Promise<boolean> {
+async function deleteTrainingAppointments(ids: string[]): Promise<boolean> {
   validateTrainingAppointmentExist(ids);
 
   await prisma.trainingAppointment.updateMany({
@@ -280,7 +280,7 @@ async function deleteTrainingAppointments(ids: number[]): Promise<boolean> {
 }
 
 // Check training appointment exist
-async function checkTrainingAppointmentExist(id: number): Promise<boolean> {
+async function checkTrainingAppointmentExist(id: string): Promise<boolean> {
   const record = await prisma.trainingAppointment.findMany({
     where: {
       OR: [{ id: id }],
@@ -292,7 +292,7 @@ async function checkTrainingAppointmentExist(id: number): Promise<boolean> {
 
 // Validate Appointments
 async function validateTrainingAppointmentExist(
-  ids: number | number[]
+  ids: string | string[]
 ): Promise<void> {
   if (!ids) throw new BadRequestError("Provide an appointment id.");
 
@@ -339,7 +339,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
     },
   });
   const vehicle = await getVehicle({ id: payload.vehicle });
-  const student = await getStudent({ id: payload.student });
+  const student = await getStudentService({ id: payload.student });
   const classData = await getClass(payload.class);
 
   // Throw error if a either dependency records doesn't exist
@@ -434,7 +434,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
 }
 
 async function updateDriveAppointment(
-  id: number,
+  id: string,
   payload: Partial<IRegisterDriveAppointment>
 ) {
   // Throw error if a either dependency records doesn't exist
@@ -445,7 +445,7 @@ async function updateDriveAppointment(
     await getVehicle({ id: payload.vehicle });
   }
   if (payload.student) {
-    await getStudent({ id: payload.student });
+    await getStudentService({ id: payload.student });
   }
   if (payload.class) {
     await getClass(payload.class);

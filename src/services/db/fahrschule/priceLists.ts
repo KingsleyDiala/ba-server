@@ -20,7 +20,7 @@ class PriceListService {
   }
 
   // Fetch a single price list by ID with related data
-  async getById(id: number): Promise<PriceList> {
+  async getById(id: string): Promise<PriceList> {
     try {
       return await prisma.priceList.findUnique({
         where: { id, deleted_at: null },
@@ -34,7 +34,7 @@ class PriceListService {
 
   // Update a price list and connect related items and students if provided
   async update(
-    data: Partial<PriceList & { items?: number[]; students?: string[] }>
+    data: Partial<PriceList & { items?: string[]; students?: string[] }>
   ): Promise<PriceList> {
     try {
       return await prisma.priceList.update({
@@ -61,7 +61,7 @@ class PriceListService {
   async create(data: {
     name: string;
     is_standard?: boolean;
-    items?: number[];
+    items?: string[];
     students?: string[];
   }): Promise<PriceList> {
     try {
@@ -85,7 +85,7 @@ class PriceListService {
   }
 
   // Delete price lists by IDs in a transaction
-  async deleteByIds(ids: number[]) {
+  async deleteByIds(ids: string[]) {
     try {
       await prisma.$transaction(async (prisma) => {
         await prisma.priceList.deleteMany({ where: { id: { in: ids } } });
@@ -98,7 +98,7 @@ class PriceListService {
   }
 
   // Check if a price list exists by ID
-  async exists(id: number): Promise<boolean> {
+  async exists(id: string): Promise<boolean> {
     try {
       const record = await prisma.priceList.findUnique({ where: { id } });
       return !!record;
@@ -132,7 +132,7 @@ class PriceListItemService {
   }
 
   // Fetch a single price list item by ID
-  async getById(id: number): Promise<PriceListItem> {
+  async getById(id: string): Promise<PriceListItem> {
     try {
       const item = await prisma.priceListItem.findUnique({
         where: { id, deleted_at: null },
@@ -198,14 +198,14 @@ class PriceListItemService {
   // Create a new price list item
   async create(data: {
     class_id: string;
-    entry_type_id: number;
+    entry_type_id: string;
     description: string;
     main_class_price: number;
     additional_class_price?: number;
     upgrade_price?: number;
-    tax_rate_id: number;
+    tax_rate_id: string;
     status?: string;
-    price_list_id: number;
+    price_list_id: string;
     print_contract: boolean;
   }): Promise<PriceListItem> {
     try {
@@ -236,7 +236,7 @@ class PriceListItemService {
   }
 
   // Delete price list items by IDs in a transaction
-  async deleteByIds(ids: number[]): Promise<boolean> {
+  async deleteByIds(ids: string[]): Promise<boolean> {
     try {
       await prisma.$transaction(async (prisma) => {
         await prisma.priceListItem.deleteMany({ where: { id: { in: ids } } });
@@ -249,7 +249,7 @@ class PriceListItemService {
   }
 
   // Check if a price list item exists by ID
-  async exists(id: number): Promise<boolean> {
+  async exists(id: string): Promise<boolean> {
     try {
       const record = await prisma.priceListItem.findUnique({ where: { id } });
       return !!record;
