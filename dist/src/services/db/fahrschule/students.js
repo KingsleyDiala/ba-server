@@ -59,7 +59,7 @@ async function getStudentService({ id, email, }) {
     return record;
 }
 // Create new student
-async function createStudentService(data) {
+async function createStudentService({ branch_id, price_list_id, instructors, ...data }) {
     // check that user doesn't exist in database
     if (await checkStudentExist({ email: data.email })) {
         throw new ConflictError("Ein Schüler mit dieser E-Mail-Adresse ist bereits in der Datenbank vorhanden.");
@@ -73,66 +73,68 @@ async function createStudentService(data) {
         userExist = await checkStudentExist({ id: userID });
     }
     data.id = userID;
-    data.visual_aid = JSON.parse(data.visual_aid);
+    // Validate classes
+    await validateClasses(data.classes);
+    // Validate instructor
+    await validateTrainingInstructors(instructors);
     // Prepare data object
     const studentData = {
         ...data,
         tuvs: {
-            connect: data?.tuvs?.map((tuvId) => ({ id: tuvId })),
+            connect: data.tuvs.map((id) => ({ id })),
+        },
+        branch: {
+            connect: { id: branch_id },
+        },
+        price_list: {
+            connect: { id: price_list_id },
         },
         payment_methods: {
-            connect: data?.payment_methods?.map((paymentMethodId) => ({
-                id: paymentMethodId,
+            connect: data.payment_methods.map((id) => ({
+                id,
             })),
         },
         benefactors: {
-            connect: data?.benefactors?.map((benefactorId) => ({
-                id: benefactorId,
-            })),
-        },
-        driving_instructors: {
-            connect: data?.driving_instructors?.map((instructorId) => ({
-                id: instructorId,
+            connect: data.benefactors.map((id) => ({
+                id,
             })),
         },
         classes: {
-            connect: data?.classes?.map((classId) => ({ id: classId })),
+            connect: data.classes.map((id) => ({ id })),
         },
-        courses: {
-            connect: data?.courses?.map((courseId) => ({ id: courseId })),
-        },
-        ...{
-            ...(data.instructors && {
-                connect: data?.instructors?.map((x) => ({
+        ...(data.courses && {
+            courses: {
+                connect: data.courses.map((id) => ({ id })),
+            },
+        }),
+        ...(instructors && {
+            driving_instructors: {
+                connect: instructors.map((x) => ({
                     id: x,
                 })),
-            }),
+            },
+        }),
+    };
+    // Extract the training details
+    const records = await prisma.trainingHours.findMany({
+        where: {
+            class_id: { in: data.classes },
+            deleted_at: null,
+            archived_at: null,
+        },
+    });
+    // Append to student object
+    studentData.trainings_progress = {
+        createMany: {
+            data: records.map((x) => ({
+                class_id: x.class_id,
+                completed_hours: 0,
+                mandatory_hours: x.mandatory_hours,
+                type: x.type,
+            })),
         },
     };
-    if (data.classes) {
-        // Validate classes
-        await validateClasses(data.classes);
-        // Extract the training details
-        const records = await prisma.trainingHours.findMany({
-            where: {
-                id: { in: data.classes },
-                deleted_at: null,
-                archived_at: null,
-            },
-        });
-        // Append to student object
-        studentData.trainings_progress = {
-            createMany: {
-                data: records.map((x) => ({
-                    class_id: x.class_id,
-                    completed_hours: 0,
-                    mandatory_hours: x.mandatory_hours,
-                    type: x.type,
-                })),
-            },
-        };
-    }
-    const record = prisma.student.create({
+    const record = await prisma.student.create({
         data: studentData,
         include: {
             tuvs: true,

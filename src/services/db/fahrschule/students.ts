@@ -74,17 +74,12 @@ async function getStudentService({
 }
 
 // Create new student
-async function createStudentService(
-  data: Student & {
-    tuvs?: string[];
-    payment_methods?: string[];
-    benefactors?: string[];
-    driving_instructors?: string[];
-    classes?: string[];
-    courses?: string[];
-    instructors?: string[];
-  }
-) {
+async function createStudentService({
+  branch_id,
+  price_list_id,
+  instructors,
+  ...data
+}: StudentCreateInput) {
   // check that user doesn't exist in database
   if (await checkStudentExist({ email: data.email })) {
     throw new ConflictError(
@@ -103,71 +98,74 @@ async function createStudentService(
   }
 
   data.id = userID;
-  data.visual_aid = JSON.parse(data.visual_aid as any);
+
+  // Validate classes
+  await validateClasses(data.classes);
+
+  // Validate instructor
+  await validateTrainingInstructors(instructors);
 
   // Prepare data object
   const studentData: Prisma.StudentCreateInput = {
     ...data,
     tuvs: {
-      connect: data?.tuvs?.map((tuvId: string) => ({ id: tuvId })),
+      connect: data.tuvs.map((id: string) => ({ id })),
+    },
+    branch: {
+      connect: { id: branch_id },
+    },
+    price_list: {
+      connect: { id: price_list_id },
     },
     payment_methods: {
-      connect: data?.payment_methods?.map((paymentMethodId: string) => ({
-        id: paymentMethodId,
+      connect: data.payment_methods.map((id: string) => ({
+        id,
       })),
     },
     benefactors: {
-      connect: data?.benefactors?.map((benefactorId: string) => ({
-        id: benefactorId,
-      })),
-    },
-    driving_instructors: {
-      connect: data?.driving_instructors?.map((instructorId: string) => ({
-        id: instructorId,
+      connect: data.benefactors.map((id: string) => ({
+        id,
       })),
     },
     classes: {
-      connect: data?.classes?.map((classId: string) => ({ id: classId })),
+      connect: data.classes.map((id: string) => ({ id })),
     },
-    courses: {
-      connect: data?.courses?.map((courseId: string) => ({ id: courseId })),
-    },
-    ...{
-      ...(data.instructors && {
-        connect: data?.instructors?.map((x: string) => ({
+    ...(data.courses && {
+      courses: {
+        connect: data.courses.map((id: string) => ({ id })),
+      },
+    }),
+    ...(instructors && {
+      driving_instructors: {
+        connect: instructors.map((x: string) => ({
           id: x,
         })),
-      }),
+      },
+    }),
+  };
+
+  // Extract the training details
+  const records = await prisma.trainingHours.findMany({
+    where: {
+      class_id: { in: data.classes },
+      deleted_at: null,
+      archived_at: null,
+    },
+  });
+
+  // Append to student object
+  studentData.trainings_progress = {
+    createMany: {
+      data: records.map((x) => ({
+        class_id: x.class_id,
+        completed_hours: 0,
+        mandatory_hours: x.mandatory_hours,
+        type: x.type,
+      })),
     },
   };
 
-  if (data.classes) {
-    // Validate classes
-    await validateClasses(data.classes);
-
-    // Extract the training details
-    const records = await prisma.trainingHours.findMany({
-      where: {
-        id: { in: data.classes },
-        deleted_at: null,
-        archived_at: null,
-      },
-    });
-
-    // Append to student object
-    studentData.trainings_progress = {
-      createMany: {
-        data: records.map((x) => ({
-          class_id: x.class_id,
-          completed_hours: 0,
-          mandatory_hours: x.mandatory_hours,
-          type: x.type,
-        })),
-      },
-    };
-  }
-
-  const record = prisma.student.create({
+  const record = await prisma.student.create({
     data: studentData,
     include: {
       tuvs: true,
@@ -426,4 +424,49 @@ export {
   checkStudentExist,
   validateStudents,
   getStudentInstructorsService,
+};
+
+export type StudentCreateInput = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  middle_name?: string;
+  gender: string;
+  birthday: string;
+  email: string;
+  telephone: string;
+  address: string;
+  city: string;
+  postcode: string;
+  registered_at?: string | null;
+  salutation?: string;
+  issue_type?: string;
+  language?: string;
+  citizenship?: string;
+  visual_aid?: boolean;
+  deleted_at?: string | null;
+  application_date?: string | null;
+  archived_at?: string | null;
+  extra_personal_info?: string | null;
+  extra_training_info?: string | null;
+  place_of_birth?: string;
+  return_number?: string | null;
+  test_center?: string;
+  title?: string | null;
+  balance?: number | string | null;
+  paid?: number | string | null;
+  country?: string;
+  expiration_date?: string | null;
+  total?: number | string | null;
+  registration_date?: string | null;
+  status?: string | null;
+  branch_id?: string;
+  image_id?: string;
+  price_list_id?: string;
+  benefactors?: string[];
+  classes?: string[];
+  instructors?: string[];
+  payment_methods?: string[];
+  courses?: string[];
+  tuvs?: string[];
 };

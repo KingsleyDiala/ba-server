@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "description": "BA Business Manger Server",
   "type": "module",
-  "main": "dist/server.js",
+  "main": "dist/src/server.js",
   "scripts": {
-    "start": "nodemon dist/server.js",
+    "start": "nodemon dist/src/server.js",
     "test": "jest",
     "build": "tsc",
     "dev": "npm run server",
@@ -19,7 +19,7 @@
       "src"
     ],
     "ext": "ts",
-    "exec": "ts-node dist/server.js"
+    "exec": "ts-node dist/src/server.js"
   },
   "keywords": [
     "manager",
