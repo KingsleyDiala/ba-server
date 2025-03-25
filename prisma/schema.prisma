@@ -111,7 +111,7 @@ model Student {
   id                  String                 @id @db.VarChar(10)
   first_name          String                 @db.VarChar(50)
   last_name           String                 @db.VarChar(50)
-  middle_name         String                 @db.VarChar(50)
+  middle_name         String?                 @db.VarChar(50)
   gender              String                 @db.VarChar(10)
   birthday            String                 @db.VarChar(50)
   email               String                 @unique @db.VarChar(50)
@@ -500,8 +500,8 @@ model Ticket {
 }
 
 model Invoice {
-  id             String        @id @db.VarChar(20)
-  invoice_number String        @unique @db.VarChar(10)
+  id             String        @id @default(uuid())
+  invoice_number Int            @unique @default(autoincrement())
   issue_date     DateTime      @db.Timestamp(6)
   due_date       DateTime      @db.Timestamp(6)
   student_id     String
