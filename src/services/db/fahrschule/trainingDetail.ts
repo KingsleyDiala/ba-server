@@ -1,4 +1,4 @@
-import { TrainingDetail } from "@prisma/client";
+import { TrainingHours } from "@prisma/client";
 import {
   BadRequestError,
   ConflictError,
@@ -10,7 +10,7 @@ import { checkClassExist } from "./classes.js";
 
 // Return all training details
 async function getAllTrainingDetailsService() {
-  const record = await prisma.trainingDetail.findMany({
+  const record = await prisma.trainingHours.findMany({
     where: { deleted_at: null },
     include: {
       class: true,
@@ -27,7 +27,7 @@ async function getSingleTrainingDetailService(id: string) {
 
   if (!training) throw new NotFoundError(messages.notFound(id));
 
-  const record = await prisma.trainingDetail.findFirst({
+  const record = await prisma.trainingHours.findFirst({
     where: { id: id, deleted_at: null },
     include: {
       class: true,
@@ -48,7 +48,7 @@ export interface createTrainingDetailData {
 // Create a new training detail
 async function createTrainingDetailService(
   props: createTrainingDetailData
-): Promise<TrainingDetail | TrainingDetail[]> {
+): Promise<TrainingHours | TrainingHours[]> {
   if (!props.class_id) {
     throw new BadRequestError("Provide a valid class id.");
   }
@@ -82,7 +82,7 @@ async function createTrainingDetailService(
 
   // Validate type
   if (!props.duplicate_class_details) {
-    const records = await prisma.trainingDetail.findFirst({
+    const records = await prisma.trainingHours.findFirst({
       where: { class_id: props.class_id, type: props.type, deleted_at: null },
       include: { class: true },
     });
@@ -96,7 +96,7 @@ async function createTrainingDetailService(
 
   // Append additional fields and return
   if (!props.duplicate_class_details) {
-    const record = await prisma.trainingDetail.create({
+    const record = await prisma.trainingHours.create({
       data: {
         class: { connect: { id: props.class_id } },
         mandatory_hours: props.mandatory_hours,
@@ -110,12 +110,12 @@ async function createTrainingDetailService(
 
     return record;
   } else {
-    const details = await prisma.trainingDetail.findMany({
+    const details = await prisma.trainingHours.findMany({
       where: { class_id: props.duplicate_class_id, deleted_at: null },
     });
 
     // Create many training details
-    await prisma.trainingDetail.createMany({
+    await prisma.trainingHours.createMany({
       data: details.map((detail) => {
         return {
           mandatory_hours: detail.mandatory_hours,
@@ -127,7 +127,7 @@ async function createTrainingDetailService(
     });
 
     // Get all created records
-    const records = await prisma.trainingDetail.findMany({
+    const records = await prisma.trainingHours.findMany({
       where: {
         deleted_at: null,
         class_id: props.class_id,
@@ -154,7 +154,7 @@ interface IUpdateTrainingDetailProps {
 // Update training details
 async function updateTrainingDetailsService(
   props: IUpdateTrainingDetailProps
-): Promise<TrainingDetail> {
+): Promise<TrainingHours> {
   // Validate props
   if (!props.id) {
     throw new BadRequestError("Provide a valid class id.");
@@ -174,13 +174,13 @@ async function updateTrainingDetailsService(
   }
 
   // Get record to update
-  const trainingToUpdate = await prisma.trainingDetail.findUnique({
+  const trainingToUpdate = await prisma.trainingHours.findUnique({
     where: { id: props.id },
   });
 
   // Insure new class does not already have duplicate types
   if (props.payload.class_id) {
-    const records = await prisma.trainingDetail.findFirst({
+    const records = await prisma.trainingHours.findFirst({
       where: {
         class_id: props.payload.class_id,
         type: trainingToUpdate.type,
@@ -198,7 +198,7 @@ async function updateTrainingDetailsService(
 
   // Insure new type does not a duplicate in the class category
   if (props.payload.type) {
-    const records = await prisma.trainingDetail.findFirst({
+    const records = await prisma.trainingHours.findFirst({
       where: {
         class_id: trainingToUpdate.class_id,
         type: props.payload.type,
@@ -214,7 +214,7 @@ async function updateTrainingDetailsService(
     }
   }
 
-  const record = await prisma.trainingDetail.update({
+  const record = await prisma.trainingHours.update({
     where: { id: props.id },
     data: props.payload,
     include: {
@@ -233,14 +233,14 @@ async function deleteTrainingDetailsService(ids: string[]): Promise<boolean> {
   }
 
   // Fetch all training details with the provided IDs
-  const existingTrainings = await prisma.trainingDetail.findMany({
+  const existingTrainings = await prisma.trainingHours.findMany({
     where: { id: { in: ids } },
     select: { id: true },
   });
 
   // Extract the IDs of the existing training details
   const existingIds = existingTrainings.map(
-    (trainingDetail) => trainingDetail.id
+    (trainingHours) => trainingHours.id
   );
 
   // Identify any missing IDs
@@ -264,7 +264,7 @@ async function deleteTrainingDetailsService(ids: string[]): Promise<boolean> {
 
 // Check training details exist
 async function checkTrainingDetailExists(id: string): Promise<boolean> {
-  const record = await prisma.trainingDetail.findUnique({
+  const record = await prisma.trainingHours.findUnique({
     where: { id, deleted_at: null },
   });
 
@@ -278,7 +278,7 @@ async function validateTrainingTrainingDetails(
   if (!ids) throw new BadRequestError("Provide an training detail's id.");
 
   if (Array.isArray(ids)) {
-    const records = await prisma.trainingDetail.findMany({
+    const records = await prisma.trainingHours.findMany({
       where: {
         id: { in: ids },
         deleted_at: null,
@@ -289,8 +289,8 @@ async function validateTrainingTrainingDetails(
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const trainingDetail = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !trainingDetail.includes(id));
+      const trainingHours = records.map((x) => x.id);
+      const invalidIds = ids.filter((id) => !trainingHours.includes(id));
 
       if (invalidIds.length > 0) {
         throw new NotFoundError(
@@ -299,7 +299,7 @@ async function validateTrainingTrainingDetails(
       }
     }
   } else {
-    const record = await prisma.trainingDetail.findUnique({
+    const record = await prisma.trainingHours.findUnique({
       where: { id: ids },
     });
 

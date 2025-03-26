@@ -54,7 +54,7 @@ async function updateVehicle({
     Vehicle & {
       classes?: string[];
       driving_instructors?: string[];
-      appointments?: number[];
+      appointments?: string[];
     },
     "id"
   >;
@@ -128,7 +128,7 @@ async function updateVehicle({
         })),
       },
       appointments: {
-        set: data?.appointments?.map((id: number) => ({
+        set: data?.appointments?.map((id: string) => ({
           id: id,
         })),
       },
@@ -215,7 +215,7 @@ async function createVehicle(data: any) {
   const vehicle: Vehicle & {
     classes?: string[];
     driving_instructors?: string[];
-    appointments?: number[];
+    appointments?: string[];
   } = {
     ...data,
     id: vehicleID,
@@ -234,7 +234,7 @@ async function createVehicle(data: any) {
         })),
       },
       appointments: {
-        connect: vehicle?.appointments?.map((id: number) => ({
+        connect: vehicle?.appointments?.map((id: string) => ({
           id: id,
         })),
       },

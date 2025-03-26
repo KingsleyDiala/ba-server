@@ -1,3 +1,0 @@
--- AlterTable
-ALTER TABLE "DrivingInstructor" ALTER COLUMN "active_since" SET DEFAULT CURRENT_TIMESTAMP,
-ALTER COLUMN "country" SET DATA TYPE VARCHAR(50);

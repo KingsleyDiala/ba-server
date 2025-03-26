@@ -8,7 +8,7 @@ datasource db {
 }
 
 model Role {
-  id          String           @id @db.VarChar(20)
+  id          String           @id @default(uuid()) @db.VarChar(20)
   name        String           @unique @db.VarChar(50)
   deleted_at  DateTime?        @db.Timestamp(6)
   archived_at DateTime?        @db.Timestamp(6)
@@ -17,7 +17,7 @@ model Role {
 }
 
 model Permission {
-  id          String           @id @db.VarChar(20)
+  id          String           @id @default(uuid()) @db.VarChar(20)
   name        String           @unique @db.VarChar(50)
   deleted_at  DateTime?        @db.Timestamp(6)
   archived_at DateTime?        @db.Timestamp(6)
@@ -28,7 +28,7 @@ model UserRole {
   user_id     String
   role_id     String
   deleted_at  DateTime? @db.Timestamp(6)
-  id          String    @id @db.VarChar(20)
+  id          String    @id @default(uuid()) @db.VarChar(20)
   archived_at DateTime? @db.Timestamp(6)
   role        Role      @relation(fields: [role_id], references: [id])
   user        User      @relation(fields: [user_id], references: [id])
@@ -38,7 +38,7 @@ model RolePermission {
   role_id       String
   permission_id String
   deleted_at    DateTime?  @db.Timestamp(6)
-  id            String     @id @db.VarChar(20)
+  id            String     @id @default(uuid()) @db.VarChar(20)
   archived_at   DateTime?  @db.Timestamp(6)
   permission    Permission @relation(fields: [permission_id], references: [id])
   role          Role       @relation(fields: [role_id], references: [id])
@@ -55,15 +55,15 @@ model User {
   deleted_at         DateTime?            @db.Timestamp(6)
   archived_at        DateTime?            @db.Timestamp(6)
   audit_logs         AuditLog[]
+  availability       Availability[]
   PasswordResetToken PasswordResetToken[]
   theme              Theme?
   roles              UserRole[]
   image              Image[]              @relation("ImageToUser")
-  availability       Availability[]
 }
 
 model PasswordResetToken {
-  id          String    @id @db.VarChar(20)
+  id          String    @id @default(uuid()) @db.VarChar(20)
   user_id     String    @db.VarChar(10)
   token       String    @unique @db.VarChar(200)
   created_at  DateTime? @default(now()) @db.Timestamp(6)
@@ -94,24 +94,24 @@ model DrivingInstructor {
   archived_at           DateTime?             @db.Timestamp(6)
   status                String?               @db.VarChar(10)
   country               String?               @db.VarChar(50)
-  image                 Image?                @relation(fields: [image_id], references: [id])
-  branch                Branch?               @relation(fields: [branch_Id], references: [id])
-  image_id              Int?
-  branch_Id             String?
   salutation            String?               @db.VarChar(10)
   additional_info       String?               @db.VarChar(500)
+  image_id              String?
+  branch_Id             String?
+  availability          Availability[]
+  branch                Branch?               @relation(fields: [branch_Id], references: [id])
+  image                 Image?                @relation(fields: [image_id], references: [id], onUpdate: NoAction)
   training_appointments TrainingAppointment[]
   classes               Class[]               @relation("ClassToDrivingInstructor")
   students              Student[]             @relation("DrivingInstructorToStudent")
   vehicles              Vehicle[]             @relation("DrivingInstructorToVehicle")
-  availability          Availability[]
 }
 
 model Student {
   id                  String                 @id @db.VarChar(10)
   first_name          String                 @db.VarChar(50)
   last_name           String                 @db.VarChar(50)
-  middle_name         String                 @db.VarChar(50)
+  middle_name         String?                 @db.VarChar(50)
   gender              String                 @db.VarChar(10)
   birthday            String                 @db.VarChar(50)
   email               String                 @unique @db.VarChar(50)
@@ -140,16 +140,16 @@ model Student {
   country             String?                @db.VarChar(100)
   expiration_date     DateTime?              @db.Timestamp(6)
   total               Decimal?               @default(0.00) @db.Decimal(65, 2)
-  image_id            Int?
   branch_id           String?
   registration_date   DateTime?              @db.Timestamp(6)
   status              String?                @default("Aktiv") @db.VarChar(20)
-  price_list_id       Int?
+  price_list_id       String?
+  image_id            String?
   invoices            Invoice[]
   orders              Order[]
   branch              Branch?                @relation(fields: [branch_id], references: [id])
-  image               Image?                 @relation(fields: [image_id], references: [id])
-  price_list          PriceList?             @relation(fields: [price_list_id], references: [id])
+  image               Image?                 @relation(fields: [image_id], references: [id], onUpdate: NoAction)
+  price_list          PriceList?             @relation(fields: [price_list_id], references: [id], onUpdate: NoAction)
   tickets             Ticket[]
   appointments        TrainingAppointment[]
   payments            TrainingPayment[]
@@ -164,31 +164,21 @@ model Student {
 }
 
 model Availability {
-  id            Int               @id @default(autoincrement())
+  id            String            @id @default(dbgenerated("gen_random_uuid()"))
   day           Day
-  is_available  Boolean           @default(true)
   from_time     String            @db.VarChar(10)
   till_time     String            @db.VarChar(10)
   created_at    DateTime          @default(now()) @db.Timestamp(6)
   deleted_at    DateTime?         @db.Timestamp(6)
-  instructor    DrivingInstructor @relation(fields: [instructor_id], references: [id])
   instructor_id String
-  user          User?             @relation(fields: [user_id], references: [id])
   user_id       String?
-}
-
-enum Day {
-  Montag
-  Dienstag
-  Mittwoch
-  Donnerstag
-  Freitag
-  Samstag
-  Sonntag
+  is_available  Boolean           @default(true)
+  instructor    DrivingInstructor @relation(fields: [instructor_id], references: [id])
+  user          User?             @relation(fields: [user_id], references: [id])
 }
 
 model TestPlanner {
-  id               String                @id @db.VarChar(20)
+  id               String                @id @default(uuid()) @db.VarChar(20)
   type             String                @db.VarChar(25)
   test_center_id   String                @db.VarChar(50)
   created_at       DateTime              @default(now()) @db.Timestamp(6)
@@ -199,11 +189,11 @@ model TestPlanner {
   seats_available  Int
   seats_booked     Int                   @default(0)
   status           String                @default("Geplant") @db.VarChar(15)
+  class_id         String
+  class            Class                 @relation(fields: [class_id], references: [id])
   test_center      Tuv                   @relation(fields: [test_center_id], references: [id])
   appointment_info TrainingAppointment[]
   students         Student[]             @relation("StudentToTestPlanner")
-  class            Class                 @relation(fields: [class_id], references: [id])
-  class_id         String
 }
 
 model PriceList {
@@ -211,14 +201,14 @@ model PriceList {
   created_at  DateTime?       @default(now()) @db.Timestamp(6)
   deleted_at  DateTime?       @db.Timestamp(6)
   archived_at DateTime?       @db.Timestamp(6)
-  id          Int             @id @default(autoincrement())
   is_standard Boolean?        @default(false)
+  id          String          @id @unique(map: "PriceList_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   items       PriceListItem[]
   students    Student[]
 }
 
 model PriceListItem {
-  id                     Int                @id @default(autoincrement())
+  id                     String             @id @default(dbgenerated("gen_random_uuid()"))
   description            String             @db.VarChar(200)
   main_class_price       Float
   additional_class_price Float?             @default(0.00)
@@ -227,15 +217,15 @@ model PriceListItem {
   archived_at            DateTime?          @db.Timestamp(6)
   deleted_at             DateTime?          @db.Timestamp(6)
   created_at             DateTime?          @default(now()) @db.Timestamp(6)
-  price_list_id          Int
-  tax_rate_id            Int
-  entry_type_id          Int
+  price_list_id          String
+  tax_rate_id            String
+  entry_type_id          String
   class_id               String
-  class                  Class              @relation(fields: [class_id], references: [id])
-  entry_type             PriceListEntryType @relation(fields: [entry_type_id], references: [id])
-  price_list             PriceList          @relation(fields: [price_list_id], references: [id])
-  tax_rate               TaxRate            @relation(fields: [tax_rate_id], references: [id])
   print_contract         Boolean            @default(false)
+  class                  Class              @relation(fields: [class_id], references: [id])
+  entry_type             PriceListEntryType @relation(fields: [entry_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  price_list             PriceList          @relation(fields: [price_list_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tax_rate               TaxRate            @relation(fields: [tax_rate_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([price_list_id])
   @@index([tax_rate_id])
@@ -243,7 +233,6 @@ model PriceListItem {
 }
 
 model TaxRate {
-  id               Int             @id @default(autoincrement())
   rate             Float
   description      String          @db.VarChar(255)
   applicable_rules String          @db.VarChar(255)
@@ -251,16 +240,17 @@ model TaxRate {
   created_at       DateTime        @default(now())
   archived_at      DateTime?       @db.Timestamp(6)
   deleted_at       DateTime?       @db.Timestamp(6)
+  id               String          @id @unique(map: "TaxRate_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   priceList_items  PriceListItem[]
 }
 
 model PriceListEntryType {
-  id               Int             @id @default(autoincrement())
   name             String          @unique @db.VarChar(255)
   description      String?         @db.VarChar(255)
   created_at       DateTime        @default(now())
   archived_at      DateTime?       @db.Timestamp(6)
   deleted_at       DateTime?       @db.Timestamp(6)
+  id               String          @id @unique(map: "PriceListEntryType_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   price_list_items PriceListItem[]
 }
 
@@ -280,7 +270,7 @@ model Vehicle {
 }
 
 model Branch {
-  id          String              @id @db.VarChar(50)
+  id          String              @id @default(uuid()) @db.VarChar(50)
   name        String              @unique @db.VarChar(100)
   address     String              @db.VarChar(80)
   city        String              @db.VarChar(30)
@@ -291,28 +281,28 @@ model Branch {
   archived_at DateTime?           @db.Timestamp(6)
   is_active   Boolean             @default(true)
   benefactors Benefactor[]
-  students    Student[]
   instructors DrivingInstructor[]
+  students    Student[]
 }
 
 model Image {
-  id          Int                 @id @default(autoincrement())
   file_name   String              @db.VarChar(255)
   file_type   String              @db.VarChar(55)
   file_size   Int
-  app_url     String?             @unique @db.VarChar(255)
-  file_hash   String?             @unique @db.VarChar(255)
-  url         String              @unique @db.VarChar(255)
   created_at  DateTime            @default(now()) @db.Timestamp(6)
   deleted_at  DateTime?           @db.Timestamp(6)
   archived_at DateTime?           @db.Timestamp(6)
-  students    Student[]
+  url         String              @unique @db.VarChar(255)
+  app_url     String?             @unique @db.VarChar(255)
+  file_hash   String?             @unique @db.VarChar(255)
+  id          String              @id @unique(map: "Image_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   instructors DrivingInstructor[]
+  students    Student[]
   users       User[]              @relation("ImageToUser")
 }
 
 model TrainingPayment {
-  id                      String                 @id @db.VarChar(50)
+  id                      String                 @id @default(uuid()) @db.VarChar(50)
   subject                 String                 @db.VarChar(25)
   price                   Decimal                @db.Decimal(65, 2)
   class_id                String?
@@ -320,24 +310,18 @@ model TrainingPayment {
   created_at              DateTime               @default(now()) @db.Timestamp(6)
   deleted_at              DateTime?              @db.Timestamp(6)
   archived_at             DateTime?              @db.Timestamp(6)
-  training_appointment_id Int?
+  training_appointment_id String?
   class                   Class?                 @relation(fields: [class_id], references: [id])
   student                 Student                @relation(fields: [student_id], references: [id])
-  training_appointment    TrainingAppointment?   @relation(fields: [training_appointment_id], references: [id])
+  training_appointment    TrainingAppointment?   @relation(fields: [training_appointment_id], references: [id], onUpdate: NoAction)
   payment_method          StudentPaymentMethod[] @relation("StudentPaymentMethodToTrainingPayment")
 }
 
 model TrainingAppointment {
-  id            Int                @id @default(autoincrement())
   type          String             @db.VarChar(25)
-  start         DateTime           @db.Timestamp(6)
-  end           DateTime           @db.Timestamp(6)
   status        String             @default("ausstehend") @db.VarChar(10)
   price         Decimal?           @db.Decimal(65, 2)
   instructor_id String?
-  units         Int?
-  is_paid       Boolean            @default(false)
-  updated_at    DateTime           @updatedAt
   created_at    DateTime           @default(now()) @db.Timestamp(6)
   deleted_at    DateTime?          @db.Timestamp(6)
   student_id    String
@@ -346,44 +330,50 @@ model TrainingAppointment {
   notes         String?            @db.VarChar(500)
   test_info_id  String?
   class_id      String
-  instructor    DrivingInstructor? @relation(fields: [instructor_id], references: [id])
+  units         Int?
+  end           DateTime           @db.Timestamp(6)
+  is_paid       Boolean            @default(false)
+  start         DateTime           @db.Timestamp(6)
+  updated_at    DateTime           @updatedAt
+  id            String             @id @unique(map: "TrainingAppointment_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   class         Class              @relation(fields: [class_id], references: [id])
+  instructor    DrivingInstructor? @relation(fields: [instructor_id], references: [id])
   student       Student            @relation(fields: [student_id], references: [id])
   test_info     TestPlanner?       @relation(fields: [test_info_id], references: [id])
   vehicle       Vehicle?           @relation(fields: [vehicle_id], references: [id])
   payments      TrainingPayment[]
 }
 
-model TrainingDetail {
+model TrainingHours {
   id              String    @id @default(uuid())
   class_id        String
-  class           Class     @relation(fields: [class_id], references: [id])
   type            String    @db.VarChar(25)
   mandatory_hours Int
-  mins_per_hour   Int       @default(0)
   created_at      DateTime  @default(now()) @db.Timestamp(6)
   deleted_at      DateTime? @db.Timestamp(6)
   updated_at      DateTime  @updatedAt
   archived_at     DateTime? @db.Timestamp(6)
+  mins_per_hour   Int       @default(0)
+  class           Class     @relation(fields: [class_id], references: [id])
 }
 
 model TrainingProgress {
   id              String    @id @default(uuid())
-  type            String    @db.VarChar(25)
   mandatory_hours Int
   completed_hours Int
   created_at      DateTime  @default(now()) @db.Timestamp(6)
   deleted_at      DateTime? @db.Timestamp(6)
-  updated_at      DateTime  @updatedAt
   student_id      String
   class_id        String
   archived_at     DateTime? @db.Timestamp(6)
+  updated_at      DateTime  @updatedAt
+  type            String    @db.VarChar(25)
   class           Class     @relation(fields: [class_id], references: [id])
   student         Student   @relation(fields: [student_id], references: [id])
 }
 
 model Tuv {
-  id          String        @id @db.VarChar(50)
+  id          String        @id @default(uuid()) @db.VarChar(50)
   name        String        @unique @db.VarChar(50)
   city        String        @db.VarChar(30)
   postcode    String        @db.VarChar(10)
@@ -399,7 +389,7 @@ model Tuv {
 }
 
 model Class {
-  id                 String                @id @db.VarChar(50)
+  id                 String                @id @default(uuid()) @db.VarChar(50)
   name               String                @unique @db.VarChar(25)
   description        String?               @db.VarChar(100)
   created_at         DateTime              @default(now()) @db.Timestamp(6)
@@ -408,19 +398,19 @@ model Class {
   category           String                @db.VarChar(25)
   is_active          Boolean               @default(true)
   price_list_item    PriceListItem[]
+  tests              TestPlanner[]
+  appointments       TrainingAppointment[]
+  training_details   TrainingHours[]
   training_payments  TrainingPayment[]
   trainings_progress TrainingProgress[]
-  training_details   TrainingDetail[]
-  appointments       TrainingAppointment[]
   instructors        DrivingInstructor[]   @relation("ClassToDrivingInstructor")
   students           Student[]             @relation("ClassToStudent")
   courses            TrainingCourse[]      @relation("ClassToTrainingCourse")
   vehicles           Vehicle[]             @relation("ClassToVehicle")
-  tests              TestPlanner[]
 }
 
 model TrainingCourse {
-  id               String    @id @db.VarChar(10)
+  id               String    @id @default(uuid()) @db.VarChar(10)
   name             String    @db.VarChar(50)
   description      String?   @db.VarChar(1000)
   start_date       DateTime  @db.Timestamp(6)
@@ -437,7 +427,7 @@ model TrainingCourse {
 }
 
 model StudentPaymentMethod {
-  id              String            @id @db.VarChar(50)
+  id              String            @id @default(uuid()) @db.VarChar(50)
   name            String            @unique @db.VarChar(25)
   description     String?           @db.VarChar(500)
   created_at      DateTime          @default(now()) @db.Timestamp(6)
@@ -450,7 +440,7 @@ model StudentPaymentMethod {
 }
 
 model Benefactor {
-  id                 String               @id @db.VarChar(50)
+  id                 String               @id @default(uuid()) @db.VarChar(50)
   address            String               @db.VarChar(80)
   city               String               @db.VarChar(30)
   postcode           String               @db.VarChar(10)
@@ -510,8 +500,8 @@ model Ticket {
 }
 
 model Invoice {
-  id             String        @id @db.VarChar(20)
-  invoice_number String        @unique @db.VarChar(10)
+  id             String        @id @default(uuid())
+  invoice_number Int            @unique @default(autoincrement())
   issue_date     DateTime      @db.Timestamp(6)
   due_date       DateTime      @db.Timestamp(6)
   student_id     String
@@ -524,7 +514,7 @@ model Invoice {
 }
 
 model Theme {
-  id            String    @id @db.VarChar(20)
+  id            String    @id @default(uuid()) @db.VarChar(20)
   user_id       String    @unique
   color_scheme  String    @default("light") @db.VarChar(10)
   layout_style  String    @default("beryllium") @db.VarChar(10)
@@ -536,7 +526,7 @@ model Theme {
 }
 
 model AuditLog {
-  id          String    @id @db.VarChar(20)
+  id          String    @id @default(uuid()) @db.VarChar(20)
   entity      String
   entity_id   String
   action      Action
@@ -547,6 +537,16 @@ model AuditLog {
   deleted_at  DateTime? @db.Timestamp(6)
   archived_at DateTime? @db.Timestamp(6)
   user        User?     @relation(fields: [user_id], references: [id])
+}
+
+enum Day {
+  Montag
+  Dienstag
+  Mittwoch
+  Donnerstag
+  Freitag
+  Samstag
+  Sonntag
 }
 
 enum InvoiceStatus {

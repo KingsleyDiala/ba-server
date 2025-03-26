@@ -53,7 +53,7 @@ export interface UpdateTestPlanBody {
   deleted_at?: string;
   notes?: string;
   students?: string[];
-  appointment_info?: number[];
+  appointment_info?: string[];
   class: string;
 }
 // Update test plan

@@ -51,7 +51,7 @@ interface IUpdateImageBody {
   url?: string;
   app_url?: string;
   file_hash?: string;
-  id: number;
+  id: string;
   deleted_at?: string;
   archived_at?: string;
 }
@@ -81,7 +81,7 @@ const updateImage: RequestHandler<{}, {}, IUpdateImageBody> = asyncHandler(
 );
 
 interface IDeleteImagesBody {
-  ids: number[]; // Array of image IDs to delete
+  ids: string[]; // Array of image IDs to delete
   urls?: string[];
 }
 
@@ -118,7 +118,7 @@ const deleteImages: RequestHandler<{}, {}, IDeleteImagesBody> = asyncHandler(
     if (existingImages.length !== values.length) {
       const missingItems =
         column === "id"
-          ? (values as number[]).filter(
+          ? (values as string[]).filter(
               (value) => !existingImages.some((image) => image.id === value)
             )
           : (values as string[]).filter(

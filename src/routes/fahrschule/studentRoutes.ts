@@ -13,11 +13,13 @@ import {
   createStudentValidatorMiddleware as validateCreateBody,
   editStudentValidatorMiddleware as validateUpdateBody,
 } from "../../middleware/validators/fahrschule/studentValidationMiddleware.js";
+import { StudentCreateInput } from "src/services/db/fahrschule/students.js";
 
-const allowedFields = [
+const allowedFields: (keyof StudentCreateInput)[] = [
   "id",
   "first_name",
   "last_name",
+  "middle_name",
   "gender",
   "birthday",
   "email",
@@ -25,32 +27,37 @@ const allowedFields = [
   "address",
   "city",
   "postcode",
+  "registered_at",
   "salutation",
   "issue_type",
   "language",
   "citizenship",
   "visual_aid",
+  "deleted_at",
+  "application_date",
+  "archived_at",
   "extra_personal_info",
   "extra_training_info",
-  "eye_aid",
   "place_of_birth",
   "return_number",
   "test_center",
   "title",
+  "balance",
+  "paid",
   "country",
   "expiration_date",
-  "price_list_id",
-  "image_id",
-  "branch_id",
-  "tuvs",
-  "payment_methods",
-  "driving_instructors",
-  "courses",
-  "benefactors",
-  "application_date",
-  "classes",
-  "middle_name",
+  "total",
   "registration_date",
+  "status",
+  "branch_id",
+  "image_id",
+  "price_list_id",
+  "benefactors",
+  "classes",
+  "instructors",
+  "payment_methods",
+  "courses",
+  "tuvs",
 ];
 
 const allowedEditFields = [
@@ -67,27 +74,31 @@ const allowedEditFields = [
 
 const studentRoutes = express.Router();
 
-studentRoutes.post(
-  "/",
-  protect,
-  validateExactFields(allowedFields),
-  validateCreateBody,
-  registerStudent
-);
-studentRoutes.get("/", protect, getStudents);
-studentRoutes.patch(
-  "/:id",
-  protect,
-  validateExactFields(allowedEditFields),
-  validateUpdateBody,
-  updateStudent
-);
-studentRoutes.post("/delete", protect, deleteStudent);
+studentRoutes
+  .route("/")
+  .post(
+    protect,
+    validateExactFields(allowedFields),
+    validateCreateBody,
+    registerStudent
+  )
+  .delete(protect, deleteStudent)
+  .get(protect, getStudents);
+
+studentRoutes
+  .route("/:id")
+  .patch(
+    protect,
+    validateExactFields(allowedEditFields),
+    validateUpdateBody,
+    updateStudent
+  )
+  .get(protect, getStudent);
+
 studentRoutes.get(
   "/:id/instructors",
   protect,
   getStudentsInstructorsController
 );
-studentRoutes.get("/:id", protect, getStudent);
 
 export default studentRoutes;
