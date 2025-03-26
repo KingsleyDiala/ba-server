@@ -8,6 +8,7 @@ import { Prisma, Student } from "@prisma/client";
 import { validateClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors } from "./instructors.js";
+import { compareArrays } from "../../../utils/compareArrays.js";
 
 // Return all students
 async function getAllStudentsService() {
@@ -23,7 +24,7 @@ async function getAllStudentsService() {
       tickets: true,
       orders: true,
       invoices: true,
-      trainings_progress: true,
+      trainings_progress: { where: { deleted_at: null } },
       appointments: {
         include: { instructor: true, class: true, test_info: true },
       },
@@ -63,7 +64,7 @@ async function getStudentService({
       tickets: true,
       orders: true,
       invoices: true,
-      trainings_progress: true,
+      trainings_progress: { where: { deleted_at: null } },
       appointments: true,
       payments: true,
       branch: true,
@@ -144,6 +145,28 @@ async function createStudentService({
     }),
   };
 
+  // Make sure the class has training hours pre-populated
+  for (const id of data.classes) {
+    // Query all training hours related to the class
+    const records = await prisma.trainingHours.findMany({
+      where: {
+        class_id: id as string,
+        deleted_at: null,
+        archived_at: null,
+      },
+    });
+
+    // Throw error if no training hours are found
+    if (!records.length) {
+      const record = await prisma.class.findUnique({
+        where: { id: id as string },
+      });
+      throw new NotFoundError(
+        `Für die Ausbildungsklasse ${record.name} sind noch keine Ausbildungsstunden festgelegt. Bitte erstelle die Ausbildungsstunden für diese Klasse: ${record.name}`
+      );
+    }
+  }
+
   // Extract the training details
   const records = await prisma.trainingHours.findMany({
     where: {
@@ -180,7 +203,7 @@ async function createStudentService({
       tickets: true,
       orders: true,
       invoices: true,
-      trainings_progress: { where: { deleted_at: null, archived_at: null } },
+      trainings_progress: { where: { deleted_at: null } },
       appointments: true,
       payments: true,
       branch: true,
@@ -203,7 +226,7 @@ interface StudentUpdateData extends Partial<Omit<Student, "image_id" | "id">> {
   orders?: string[];
   invoices?: string[];
   trainings_progress?: string[];
-  appointments?: number[];
+  appointments?: string[];
   payments?: string[];
 }
 
@@ -227,8 +250,7 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
   }
 
   // Helper function to map IDs to Prisma format; returns [] for empty array to remove all connections
-  const mapIds = (ids?: string[] | number[]) =>
-    ids?.map((id) => ({ id })) || [];
+  const mapIds = (ids?: string[]) => ids?.map((id) => ({ id })) || [];
 
   // Prepare the update data
   const studentData: Prisma.StudentUpdateInput = {
@@ -267,6 +289,100 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
     }),
   };
 
+  // Create or archive training hours accordingly
+  if (data.classes) {
+    const currentClasses = (
+      await prisma.student.findUnique({
+        where: { id: id },
+        select: { classes: true },
+      })
+    ).classes.map((x) => x.id);
+
+    // Compare both arrays
+    const { added, removed } = compareArrays(currentClasses, data.classes);
+
+    // Create new training hours for the new classes
+    if (added.length > 0) {
+      // Check if class progress exists else create new
+      const trainingProgressClassId = (
+        await prisma.student.findUnique({
+          where: { id },
+          select: { trainings_progress: true },
+        })
+      ).trainings_progress.map((x) => x.class_id);
+
+      if (added.some((x) => trainingProgressClassId.includes(x as string))) {
+        await prisma.student.update({
+          where: { id },
+          data: {
+            trainings_progress: {
+              updateMany: {
+                where: { class_id: { in: added as string[] } },
+                data: { archived_at: null },
+              },
+            },
+          },
+        });
+      } else {
+        // Make sure the class has training hours pre-populated
+        for (const id of added) {
+          // Query all training hours related to the class
+          const records = await prisma.trainingHours.findMany({
+            where: {
+              class_id: id as string,
+              deleted_at: null,
+              archived_at: null,
+            },
+          });
+
+          // Throw error if no training hours are found
+          if (!records.length) {
+            const record = await prisma.class.findUnique({
+              where: { id: id as string },
+            });
+            throw new NotFoundError(
+              `Für die Ausbildungsklasse ${record.name} sind noch keine Ausbildungsstunden festgelegt. Bitte erstelle die Ausbildungsstunden für diese Klasse: ${record.name}`
+            );
+          }
+        }
+
+        // Extract the training details
+        const records = await prisma.trainingHours.findMany({
+          where: {
+            class_id: { in: added as string[] },
+            deleted_at: null,
+            archived_at: null,
+          },
+        });
+
+        // Append to student object
+        studentData.trainings_progress = {
+          createMany: {
+            data: records.map((x) => ({
+              class_id: x.class_id,
+              completed_hours: 0,
+              mandatory_hours: x.mandatory_hours,
+              type: x.type,
+            })),
+          },
+        };
+      }
+    }
+
+    // Archive training progress of removed classes
+    if (removed.length > 0) {
+      // Extract the training details
+      await prisma.trainingHours.updateMany({
+        where: {
+          class_id: { in: removed as string[] },
+        },
+        data: {
+          archived_at: new Date().toISOString(),
+        },
+      });
+    }
+  }
+
   // Perform the update
   const record = await prisma.student.update({
     where: { id },
@@ -282,7 +398,7 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
       tickets: true,
       orders: true,
       invoices: true,
-      trainings_progress: true,
+      trainings_progress: { where: { deleted_at: null } },
       appointments: true,
       payments: true,
       image: true,
