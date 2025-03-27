@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import { User } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import prisma from "../../../prismaClient.js";
 
 // Return all users
 async function getAllUsers() {
