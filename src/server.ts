@@ -39,7 +39,7 @@ dotenv.config();
 const app = express();
 
 const corsOptions = {
-  origin: ["192.168.0.79:3000", "http://localhost:3000"],
+  origin: process.env.CORS_ORIGINS.split(","),
   methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
   credentials: true,
   optionSuccessStatus: 200,
