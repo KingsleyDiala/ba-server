@@ -14,6 +14,7 @@ export var DrivingAppointmentTypes;
     DrivingAppointmentTypes["MissedLesson"] = "Fehlstunde";
     DrivingAppointmentTypes["Instruction"] = "Unterweisung";
     DrivingAppointmentTypes["SimulatorSession"] = "Simulatorstunde";
+    DrivingAppointmentTypes["ManualTraining"] = "Schaltstunde";
 })(DrivingAppointmentTypes || (DrivingAppointmentTypes = {}));
 export var DrivingTestPlanStatus;
 (function (DrivingTestPlanStatus) {
