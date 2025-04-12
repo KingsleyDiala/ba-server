@@ -13,6 +13,7 @@ const allowedCreateFields = [
     "overbooking",
     "bookable_online",
     "classes",
+    "branch_id",
 ];
 const allowedUpdateFields = [
     ...allowedCreateFields,

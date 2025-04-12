@@ -4,10 +4,11 @@ import { validationSchemas } from "../../../services/utils/validationSchema.js";
 
 const courseValidationFields = [
   validationSchemas.requiredString("name", 50),
+  validationSchemas.requiredString("branch_id", 50),
   validationSchemas.optionalString("description", 500),
   validationSchemas.isoDate("start_date"),
   validationSchemas.isoDate("end_date"),
-  validationSchemas.requiredString("max_participants", 7),
+  validationSchemas.integerField("max_participants", true),
   validationSchemas.arrayOfStrings("classes"),
   validationSchemas.booleanField("overbooking"),
   validationSchemas.booleanField("bookable_online"),
