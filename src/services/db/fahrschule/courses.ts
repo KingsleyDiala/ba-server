@@ -13,6 +13,7 @@ async function getAllCourses() {
     where: { deleted_at: null },
     include: {
       classes: { where: { deleted_at: null } },
+      branch: true,
       students: {
         where: { deleted_at: null },
         include: { image: true },
@@ -35,6 +36,7 @@ async function getCourse(id: string): Promise<TrainingCourse> {
     where: { id: id },
     include: {
       classes: { where: { deleted_at: null } },
+      branch: true,
       students: {
         where: { deleted_at: null },
         include: { image: true },
@@ -50,10 +52,11 @@ export interface CreateCourseBody {
   description?: string;
   start_date: Date;
   end_date: Date;
-  max_participants: string;
+  max_participants: number;
   overbooking: boolean;
   bookable_online: boolean;
   classes: string[];
+  branch_id: string;
 }
 // Create new course
 async function createCourse(payload: CreateCourseBody) {
@@ -86,6 +89,7 @@ async function createCourse(payload: CreateCourseBody) {
     },
     include: {
       classes: { where: { deleted_at: null } },
+      branch: true,
       students: {
         where: { deleted_at: null },
         include: { image: true },
@@ -130,6 +134,7 @@ async function updateCourse({
     },
     include: {
       classes: { where: { deleted_at: null } },
+      branch: true,
       students: {
         where: { deleted_at: null },
         include: { image: true },

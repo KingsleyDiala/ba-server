@@ -8,6 +8,7 @@ async function getAllCourses() {
         where: { deleted_at: null },
         include: {
             classes: { where: { deleted_at: null } },
+            branch: true,
             students: {
                 where: { deleted_at: null },
                 include: { image: true },
@@ -28,6 +29,7 @@ async function getCourse(id) {
         where: { id: id },
         include: {
             classes: { where: { deleted_at: null } },
+            branch: true,
             students: {
                 where: { deleted_at: null },
                 include: { image: true },
@@ -64,6 +66,7 @@ async function createCourse(payload) {
         },
         include: {
             classes: { where: { deleted_at: null } },
+            branch: true,
             students: {
                 where: { deleted_at: null },
                 include: { image: true },
@@ -92,6 +95,7 @@ async function updateCourse({ id, data, }) {
         },
         include: {
             classes: { where: { deleted_at: null } },
+            branch: true,
             students: {
                 where: { deleted_at: null },
                 include: { image: true },

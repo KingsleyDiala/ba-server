@@ -98,6 +98,7 @@ model DrivingInstructor {
   additional_info       String?               @db.VarChar(500)
   image_id              String?
   branch_Id             String?
+  lessons                Lesson[]
   availability          Availability[]
   branch                Branch?               @relation(fields: [branch_Id], references: [id])
   image                 Image?                @relation(fields: [image_id], references: [id], onUpdate: NoAction)
@@ -154,6 +155,8 @@ model Student {
   appointments        TrainingAppointment[]
   payments            TrainingPayment[]
   trainings_progress  TrainingProgress[]
+  lessons              Lesson[]
+  lesson_attendance LessonAttendance[]
   benefactors         Benefactor[]           @relation("BenefactorToStudent")
   classes             Class[]                @relation("ClassToStudent")
   driving_instructors DrivingInstructor[]    @relation("DrivingInstructorToStudent")
@@ -283,6 +286,7 @@ model Branch {
   benefactors Benefactor[]
   instructors DrivingInstructor[]
   students    Student[]
+  courses     TrainingCourse[]
 }
 
 model Image {
@@ -415,15 +419,55 @@ model TrainingCourse {
   description      String?   @db.VarChar(1000)
   start_date       DateTime  @db.Timestamp(6)
   end_date         DateTime  @db.Timestamp(6)
-  max_participants String    @db.VarChar(10)
+  max_participants Int
   bookable_online  Boolean   @default(true)
   created_at       DateTime  @default(now()) @db.Timestamp(6)
   deleted_at       DateTime? @db.Timestamp(6)
   archived_at      DateTime? @db.Timestamp(6)
   overbooking      Boolean   @default(false)
   status           String    @default("Demnächst") @db.VarChar(10)
+  branch_id        String
+  branch           Branch    @relation(fields: [branch_id], references: [id])
   classes          Class[]   @relation("ClassToTrainingCourse")
   students         Student[] @relation("StudentToTrainingCourse")
+  lessons          Lesson[]
+}
+
+model Lesson {
+  id              String    @id @default(uuid()) @db.VarChar(10)
+  training_course_id String
+  training_course TrainingCourse @relation(fields: [training_course_id], references: [id])
+  topic            String    @db.VarChar(100)
+  description     String?   @db.VarChar(500)
+  start            DateTime  @db.Timestamp(6)
+  end              DateTime  @db.Timestamp(6)
+  duration_minutes Int
+  instructor_id   String
+  instructor      DrivingInstructor? @relation(fields: [instructor_id], references: [id])
+  students         Student[]
+  attendance       LessonAttendance[] // Tracks student participation
+
+  created_at      DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at      DateTime? @db.Timestamp(6)
+  archived_at     DateTime? @db.Timestamp(6)
+  updated_at      DateTime   @updatedAt  
+}
+
+// Tracks student attendance and completion for a lesson
+model LessonAttendance {
+  id               String    @id @default(uuid()) @db.VarChar(10)
+  lesson_id        String
+  lesson           Lesson    @relation(fields: [lesson_id], references: [id])
+  student_id       String
+  student          Student  @relation(fields: [student_id], references: [id])
+  status           LessonStatus @default(GEPLANT) // e.g., COMPLETED, MISSED
+  signature        String?   @db.VarChar(255) // Stores digital signature (e.g., base64 or hash)
+  signed_at        DateTime? @db.Timestamp(6) // When signature was recorded
+
+
+  created_at       DateTime  @default(now()) @db.Timestamp(6)
+  updated_at       DateTime  @updatedAt
+  deleted_at       DateTime? @db.Timestamp(6)
 }
 
 model StudentPaymentMethod {
@@ -574,4 +618,12 @@ enum Action {
   CREATE
   UPDATE
   DELETE
+}
+
+// Enum for lesson status
+enum LessonStatus {
+  GEPLANT
+  ABGESCHLOSSEN
+  VERPASST
+  ABGESAGT
 }
