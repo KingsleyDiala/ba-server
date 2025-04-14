@@ -13,6 +13,10 @@ async function getAllCourses() {
     where: { deleted_at: null },
     include: {
       classes: { where: { deleted_at: null } },
+      lessons: {
+        where: { deleted_at: null },
+        include: { chapter: true, students: true },
+      },
       branch: true,
       students: {
         where: { deleted_at: null },
@@ -36,6 +40,10 @@ async function getCourse(id: string): Promise<TrainingCourse> {
     where: { id: id },
     include: {
       classes: { where: { deleted_at: null } },
+      lessons: {
+        where: { deleted_at: null },
+        include: { chapter: true, students: true },
+      },
       branch: true,
       students: {
         where: { deleted_at: null },
@@ -89,6 +97,10 @@ async function createCourse(payload: CreateCourseBody) {
     },
     include: {
       classes: { where: { deleted_at: null } },
+      lessons: {
+        where: { deleted_at: null },
+        include: { chapter: true, students: true },
+      },
       branch: true,
       students: {
         where: { deleted_at: null },
@@ -101,7 +113,16 @@ async function createCourse(payload: CreateCourseBody) {
   return record;
 }
 
-// Update course
+// Interface for creating or updating a lesson
+export interface LessonBody {
+  id?: string;
+  chapter_id: string;
+  description?: string;
+  start: Date;
+  end: Date;
+  instructor_id: string;
+}
+
 async function updateCourse({
   id,
   data,
@@ -109,9 +130,10 @@ async function updateCourse({
   id: string;
   data: Partial<
     CreateCourseBody & {
-      status: string;
-      archived_at: string;
-      deleted_at: string;
+      status?: string;
+      archived_at?: string;
+      deleted_at?: string;
+      lesson?: LessonBody;
     }
   >;
 }) {
@@ -124,17 +146,51 @@ async function updateCourse({
     await checkClassExist(data.classes);
   }
 
+  // Validate lesson
+  if (data.lesson) {
+    if (data.lesson.id) {
+      await validateLesson(data.lesson.id);
+    } else {
+      if (
+        !data.lesson.start ||
+        !data.lesson.end ||
+        !data.lesson.instructor_id ||
+        !data.lesson.chapter_id
+      ) {
+        throw new BadRequestError(
+          "All fields must be provided to create a lesson: start, end, chapter_id, instructor_id"
+        );
+      }
+    }
+  }
+
+  // Prepare data object
+  const courseData: Prisma.TrainingCourseUpdateInput = {
+    ...data,
+    classes: data?.classes?.length
+      ? { connect: data.classes.map((classId: string) => ({ id: classId })) }
+      : undefined,
+    lessons: data?.lesson
+      ? {
+          upsert: {
+            where: { id: data.lesson.id || "" },
+            update: data.lesson,
+            create: data.lesson,
+          },
+        }
+      : undefined,
+  };
+
   const record = await prisma.trainingCourse.update({
-    where: { id: id },
-    data: {
-      ...data,
-      classes: {
-        connect: data?.classes?.map((classId: string) => ({ id: classId })),
-      },
-    },
+    where: { id },
+    data: courseData,
     include: {
       classes: { where: { deleted_at: null } },
       branch: true,
+      lessons: {
+        where: { deleted_at: null },
+        include: { chapter: true, students: true },
+      },
       students: {
         where: { deleted_at: null },
         include: { image: true },
@@ -200,7 +256,40 @@ async function checkCourseExist(id: string | string[]): Promise<boolean> {
   }
 }
 
+// Check lesson exists
+async function validateLesson(id: string | string[]): Promise<boolean> {
+  if (typeof id === "string") {
+    if (!id) {
+      throw new BadRequestError("ID is required to check if lesson exists!");
+    }
+    const record = await prisma.lesson.findUnique({
+      where: { id, deleted_at: null },
+    });
+
+    if (!record) throw new NotFoundError(`Invalid lesson id: ${id}.`);
+
+    return true;
+  } else {
+    if (!id.length) throw new BadRequestError("No lesson IDs provided.");
+
+    const lessons = (
+      await prisma.lesson.findMany({
+        where: { id: { in: id }, deleted_at: null },
+        select: { id: true },
+      })
+    ).map((x) => x.id);
+
+    if (lessons.length < id.length) {
+      const invalidIds = id.filter((id) => !lessons.includes(id));
+      throw new NotFoundError(`Invalid lesson IDs: ${invalidIds.join(", ")}.`);
+    }
+
+    return true;
+  }
+}
+
 export {
+  validateLesson,
   getAllCourses,
   getCourse,
   createCourse,
