@@ -17,6 +17,7 @@ const allowedCreateFields = [
 ];
 const allowedUpdateFields = [
     ...allowedCreateFields,
+    "lesson",
     "archived_at",
     "deleted_at",
     "status",

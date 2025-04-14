@@ -7,6 +7,7 @@ import {
   updateCourse as patchCourse,
   deleteCourses,
   CreateCourseBody,
+  LessonBody,
 } from "../../services/db/fahrschule/courses.js";
 
 // @desc        Get courses
@@ -62,6 +63,7 @@ const updateCourse: RequestHandler<
       status: string;
       archived_at: string;
       deleted_at: string;
+      lesson: LessonBody;
     }
   >
 > = asyncHandler(async (req, res, next) => {

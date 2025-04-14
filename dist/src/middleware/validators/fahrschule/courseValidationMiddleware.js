@@ -12,12 +12,21 @@ const courseValidationFields = [
     validationSchemas.booleanField("overbooking"),
     validationSchemas.booleanField("bookable_online"),
 ];
+const LessonValidator = [
+    validationSchemas.optionalString("id"),
+    validationSchemas.optionalString("start"),
+    validationSchemas.optionalString("end"),
+    validationSchemas.optionalString("instructor_id"),
+    validationSchemas.optionalString("chapter_id"),
+    validationSchemas.optionalString("description"),
+];
 const updateCourseValidationFields = [
     ...courseValidationFields.map(validationSchemas.makeOptional),
     ...[
         validationSchemas.isoDate("deleted_at"),
         validationSchemas.isoDate("archived_at", false),
         validationSchemas.optionalString("status", 15),
+        validationSchemas.arrayOfType("lesson", LessonValidator),
     ].map(validationSchemas.makeOptional),
 ];
 const deleteCourseValidationFields = [validationSchemas.arrayOfStrings("ids")];
