@@ -75,6 +75,26 @@ const validationSchemas = {
         }
         return true;
       }),
+  objectOfType: (
+    field: string,
+    fieldValidators: Record<string, ValidationChain>
+  ) =>
+    check(field, `${field} must be an object with valid fields`)
+      .isObject()
+      .withMessage(`${field} must be an object`)
+      .custom(async (obj) => {
+        if (typeof obj !== "object" || obj === null) {
+          throw new BadRequestError(`${field} must be an object`);
+        }
+        for (const [key, validator] of Object.entries(fieldValidators)) {
+          const req = { body: { [key]: obj[key] } };
+          const result = await validator.run(req);
+          if (!result.isEmpty()) {
+            throw new BadRequestError(`${field}.${key} is invalid`);
+          }
+        }
+        return true;
+      }),
 };
 
 export { validationSchemas };

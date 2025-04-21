@@ -1,5 +1,5 @@
 import express from "express";
-import { registerCourse, updateCourse, deleteCourse, getCourses, getCourse, } from "../../controllers/fahrschule/courseController.js";
+import { registerCourse, updateCourse, deleteCourse, getCourses, getCourse, getLessonChapterController, } from "../../controllers/fahrschule/courseController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createCourseValidatorMiddleware, updateCourseValidatorMiddleware, deleteCourseValidatorMiddleware, } from "../../middleware/validators/fahrschule/courseValidationMiddleware.js";
@@ -23,6 +23,7 @@ const allowedUpdateFields = [
     "status",
 ];
 courseRoutes.post("/", protect, validateExactFields(allowedCreateFields), createCourseValidatorMiddleware, registerCourse);
+courseRoutes.get("/chapters", protect, getLessonChapterController);
 courseRoutes.get("/", protect, getCourses);
 courseRoutes.post("/delete", protect, validateExactFields(["ids"]), deleteCourseValidatorMiddleware, deleteCourse);
 courseRoutes

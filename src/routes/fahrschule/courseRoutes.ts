@@ -5,6 +5,7 @@ import {
   deleteCourse,
   getCourses,
   getCourse,
+  getLessonChapterController,
 } from "../../controllers/fahrschule/courseController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
@@ -43,6 +44,7 @@ courseRoutes.post(
   createCourseValidatorMiddleware,
   registerCourse
 );
+courseRoutes.get("/chapters", protect, getLessonChapterController);
 courseRoutes.get("/", protect, getCourses);
 courseRoutes.post(
   "/delete",

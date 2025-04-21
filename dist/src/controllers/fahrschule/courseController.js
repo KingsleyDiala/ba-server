@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllCourses, getCourse as getSingleCourse, createCourse, updateCourse as patchCourse, deleteCourses, } from "../../services/db/fahrschule/courses.js";
+import { getAllCourses, getCourse as getSingleCourse, createCourse, updateCourse as patchCourse, deleteCourses, getLessonChaptersService, } from "../../services/db/fahrschule/courses.js";
 // @desc        Get courses
 // route        GET api/v1/courses/
 // @access      Private
@@ -71,5 +71,18 @@ const deleteCourse = asyncHandler(async (req, res, next) => {
         next(error);
     }
 });
-export { registerCourse, updateCourse, deleteCourse, getCourses, getCourse };
+const getLessonChapterController = asyncHandler(async (req, res, next) => {
+    try {
+        const class_id = req.query.class_id?.split(",");
+        const duplicate = req.query.duplicate
+            ? JSON.parse(req.query.duplicate)
+            : false;
+        const record = await getLessonChaptersService({ class_id, duplicate });
+        res.status(200).json(record);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+export { registerCourse, updateCourse, deleteCourse, getCourses, getCourse, getLessonChapterController, };
 //# sourceMappingURL=courseController.js.map
