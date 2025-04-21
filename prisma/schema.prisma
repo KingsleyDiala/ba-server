@@ -437,17 +437,18 @@ model TrainingCourse {
 model Lesson {
   id                 String             @id @default(uuid()) @db.VarChar(36)
   training_course_id String
-  description        String?            @db.VarChar(500)
+  description        String?            @db.VarChar(2000)
   start              DateTime           @db.Timestamp(6)
   end                DateTime           @db.Timestamp(6)
+  prev_start         DateTime?          @db.Timestamp(6)
+  prev_end           DateTime?          @db.Timestamp(6)
   instructor_id      String
   created_at         DateTime           @default(now()) @db.Timestamp(6)
   deleted_at         DateTime?          @db.Timestamp(6)
   archived_at        DateTime?          @db.Timestamp(6)
   updated_at         DateTime           @updatedAt
-  chapter_id         String
   status             LessonStatus       @default(GEPLANT)
-  chapter            Chapter            @relation(fields: [chapter_id], references: [id])
+  chapters           Chapter[]         @relation("LessonToChapter")
   instructor         DrivingInstructor  @relation(fields: [instructor_id], references: [id])
   training_course    TrainingCourse     @relation(fields: [training_course_id], references: [id])
   attendances        LessonAttendance[]
@@ -463,7 +464,7 @@ model Chapter {
   updated_at  DateTime  @updatedAt
   deleted_at  DateTime? @db.Timestamp(6)
   class       Class     @relation(fields: [class_id], references: [id])
-  lessons     Lesson[]
+  lessons     Lesson[]  @relation("LessonToChapter")
 }
 
 model LessonAttendance {
@@ -612,16 +613,16 @@ enum InvoiceStatus {
 }
 
 enum TestStatus {
-  SCHEDULED
-  PENDING
-  PASSED
-  FAILED
+  GEPLANT
+  AUSSTEHEND
+  BESTANDEN
+  GESCHEITERT
 }
 
 enum DrivingTrainingStatus {
-  SCHEDULED
-  COMPLETED
-  CANCELLED
+  GEPLANT
+  ABGESCHLOSSEN
+  ABGESAGT
 }
 
 enum Action {
@@ -635,4 +636,5 @@ enum LessonStatus {
   ABGESCHLOSSEN
   VERPASST
   ABGESAGT
+  VERSCHOBEN
 }

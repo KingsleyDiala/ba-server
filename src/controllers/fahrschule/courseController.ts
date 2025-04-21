@@ -8,6 +8,7 @@ import {
   deleteCourses,
   CreateCourseBody,
   LessonBody,
+  getLessonChaptersService,
 } from "../../services/db/fahrschule/courses.js";
 
 // @desc        Get courses
@@ -99,4 +100,27 @@ const deleteCourse: RequestHandler = asyncHandler(async (req, res, next) => {
   }
 });
 
-export { registerCourse, updateCourse, deleteCourse, getCourses, getCourse };
+const getLessonChapterController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const class_id: string[] = (req.query.class_id as string)?.split(",");
+      const duplicate: boolean = req.query.duplicate
+        ? JSON.parse(req.query.duplicate as string)
+        : false;
+
+      const record = await getLessonChaptersService({ class_id, duplicate });
+      res.status(200).json(record);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+export {
+  registerCourse,
+  updateCourse,
+  deleteCourse,
+  getCourses,
+  getCourse,
+  getLessonChapterController,
+};

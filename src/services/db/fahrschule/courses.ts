@@ -1,4 +1,4 @@
-import { Prisma, TrainingCourse } from "@prisma/client";
+import { LessonStatus, Prisma, TrainingCourse } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import {
   BadRequestError,
@@ -6,6 +6,7 @@ import {
 } from "../../../middleware/appError.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { checkClassExist } from "./classes.js";
+import { validateTrainingInstructors } from "./instructors.js";
 
 // Return all courses
 async function getAllCourses() {
@@ -15,7 +16,14 @@ async function getAllCourses() {
       classes: { where: { deleted_at: null } },
       lessons: {
         where: { deleted_at: null },
-        include: { chapter: true, students: true },
+        include: {
+          chapters: { where: { deleted_at: null } },
+          students: { where: { deleted_at: null }, include: { image: true } },
+          training_course: {
+            include: { classes: true, students: { include: { image: true } } },
+          },
+        },
+        orderBy: { created_at: "desc" },
       },
       branch: true,
       students: {
@@ -42,13 +50,19 @@ async function getCourse(id: string): Promise<TrainingCourse> {
       classes: { where: { deleted_at: null } },
       lessons: {
         where: { deleted_at: null },
-        include: { chapter: true, students: true },
+        include: {
+          chapters: { where: { deleted_at: null } },
+          students: { where: { deleted_at: null }, include: { image: true } },
+          training_course: {
+            include: { classes: true, students: { include: { image: true } } },
+          },
+        },
+        orderBy: { created_at: "desc" },
       },
       branch: true,
       students: {
         where: { deleted_at: null },
         include: { image: true },
-        orderBy: { first_name: "asc" },
       },
     },
   });
@@ -99,7 +113,14 @@ async function createCourse(payload: CreateCourseBody) {
       classes: { where: { deleted_at: null } },
       lessons: {
         where: { deleted_at: null },
-        include: { chapter: true, students: true },
+        include: {
+          chapters: { where: { deleted_at: null } },
+          students: { where: { deleted_at: null }, include: { image: true } },
+          training_course: {
+            include: { classes: true, students: { include: { image: true } } },
+          },
+        },
+        orderBy: { created_at: "desc" },
       },
       branch: true,
       students: {
@@ -116,11 +137,14 @@ async function createCourse(payload: CreateCourseBody) {
 // Interface for creating or updating a lesson
 export interface LessonBody {
   id?: string;
-  chapter_id: string;
+  chapter_id: string[];
   description?: string;
   start: Date;
   end: Date;
   instructor_id: string;
+  students_id?: string[];
+  status?: LessonStatus;
+  archived_at?: string;
 }
 
 async function updateCourse({
@@ -170,16 +194,80 @@ async function updateCourse({
     classes: data?.classes?.length
       ? { connect: data.classes.map((classId: string) => ({ id: classId })) }
       : undefined,
-    lessons: data?.lesson
-      ? {
-          upsert: {
-            where: { id: data.lesson.id || "" },
-            update: data.lesson,
-            create: data.lesson,
-          },
-        }
-      : undefined,
   };
+
+  // Append lesson if present in payload
+  // Append lesson if present in payload
+  if (data.lesson) {
+    // Validate instructor
+    if (data.lesson.instructor_id)
+      await validateTrainingInstructors(data.lesson.instructor_id);
+
+    // Update record if id exist else create new record
+    if (data.lesson.id) {
+      const lesson = await prisma.lesson.findUnique({
+        where: { id: data.lesson.id },
+      });
+      courseData.lessons = {
+        update: {
+          where: { id: data.lesson.id },
+          data: {
+            ...(data.lesson.instructor_id && {
+              instructor: { connect: { id: data.lesson.instructor_id } },
+            }),
+            ...(data.lesson.chapter_id && {
+              chapters: { set: data.lesson.chapter_id.map((id) => ({ id })) },
+            }),
+            ...(data.lesson.students_id && {
+              students: {
+                set: data.lesson.students_id.map((id) => ({ id })),
+              },
+            }),
+            ...(data.lesson.description && {
+              description: data.lesson.description,
+            }),
+            ...(data.lesson.start && {
+              start: data.lesson.start,
+              prev_start: lesson.start,
+              status: "VERSCHOBEN",
+            }),
+            ...(data.lesson.end && {
+              end: data.lesson.end,
+              prev_end: lesson.end,
+              status: "VERSCHOBEN",
+            }),
+            ...(data.lesson.status && { status: data.lesson.status }),
+            ...(data.lesson.archived_at && {
+              archived_at: data.lesson.archived_at,
+            }),
+          },
+        },
+      };
+    } else {
+      courseData.lessons = {
+        create: {
+          instructor_id: data.lesson.instructor_id,
+          end: data.lesson.end,
+          start: data.lesson.start,
+          chapters: {
+            connect: data.lesson.chapter_id.map((id) => ({ id })),
+          },
+          ...(data.lesson.students_id && {
+            students: {
+              connect: data.lesson.students_id.map((id) => ({ id })),
+            },
+          }),
+          ...(data.lesson.description && {
+            description: data.lesson.description,
+          }),
+        },
+      };
+    }
+  }
+
+  // Delete lesson to avoid invocation error
+  // @ts-ignore
+  delete courseData?.lesson;
 
   const record = await prisma.trainingCourse.update({
     where: { id },
@@ -189,7 +277,14 @@ async function updateCourse({
       branch: true,
       lessons: {
         where: { deleted_at: null },
-        include: { chapter: true, students: true },
+        include: {
+          chapters: { where: { deleted_at: null } },
+          students: { where: { deleted_at: null }, include: { image: true } },
+          training_course: {
+            include: { classes: true, students: { include: { image: true } } },
+          },
+        },
+        orderBy: { created_at: "desc" },
       },
       students: {
         where: { deleted_at: null },
@@ -288,7 +383,66 @@ async function validateLesson(id: string | string[]): Promise<boolean> {
   }
 }
 
+// Return all courses
+async function getLessonChaptersService(props: {
+  class_id: string[];
+  duplicate: boolean;
+}) {
+  // Prepare where clause
+  let whereClause: Prisma.ChapterWhereInput = {
+    deleted_at: null,
+  };
+
+  // Append class ids if present
+  if (props.class_id && props.class_id.length) {
+    whereClause.class = { id: { in: props.class_id }, deleted_at: null };
+  }
+
+  const chapters = await prisma.chapter.findMany({
+    where: whereClause,
+    include: {
+      lessons: {
+        where: { deleted_at: null },
+        include: {
+          chapters: { where: { deleted_at: null } },
+          students: { where: { deleted_at: null }, include: { image: true } },
+        },
+      },
+      class: true,
+    },
+  });
+
+  // Return unique chapters with aggregated class names if duplicate is false
+  if (!props.duplicate) {
+    const uniqueMap = new Map<
+      string,
+      { chapter: (typeof chapters)[0]; classNames: Set<string> }
+    >();
+    for (const chapter of chapters) {
+      const key = `${chapter.name}_${chapter.description || ""}`;
+      const existing = uniqueMap.get(key);
+      if (!existing || chapter.updated_at > existing.chapter.updated_at) {
+        uniqueMap.set(key, {
+          chapter,
+          classNames: new Set(existing?.classNames || []).add(
+            chapter.class.name
+          ),
+        });
+      } else {
+        existing.classNames.add(chapter.class.name);
+      }
+    }
+    return Array.from(uniqueMap.values()).map(({ chapter, classNames }) => ({
+      ...chapter,
+      classes: Array.from(classNames).sort().join(", "),
+    }));
+  }
+
+  return chapters;
+}
+
 export {
+  getLessonChaptersService,
   validateLesson,
   getAllCourses,
   getCourse,

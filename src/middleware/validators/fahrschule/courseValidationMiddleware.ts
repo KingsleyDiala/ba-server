@@ -14,14 +14,15 @@ const courseValidationFields = [
   validationSchemas.booleanField("bookable_online"),
 ];
 
-const LessonValidator: ValidationChain[] = [
-  validationSchemas.optionalString("id"),
-  validationSchemas.optionalString("start"),
-  validationSchemas.optionalString("end"),
-  validationSchemas.optionalString("instructor_id"),
-  validationSchemas.optionalString("chapter_id"),
-  validationSchemas.optionalString("description"),
-];
+const LessonValidator: Record<string, ValidationChain> = {
+  id: validationSchemas.optionalString("id"),
+  start: validationSchemas.optionalString("start"),
+  end: validationSchemas.optionalString("end"),
+  instructor_id: validationSchemas.optionalString("instructor_id"),
+  description: validationSchemas.optionalString("description", 10000),
+  chapter_id: validationSchemas.arrayOfStrings("chapter_id"),
+  students_id: validationSchemas.arrayOfStrings("students_id"),
+};
 
 const updateCourseValidationFields = [
   ...courseValidationFields.map(validationSchemas.makeOptional),
@@ -29,7 +30,7 @@ const updateCourseValidationFields = [
     validationSchemas.isoDate("deleted_at"),
     validationSchemas.isoDate("archived_at", false),
     validationSchemas.optionalString("status", 15),
-    validationSchemas.arrayOfType("lesson", LessonValidator),
+    validationSchemas.objectOfType("lesson", LessonValidator),
   ].map(validationSchemas.makeOptional),
 ];
 
