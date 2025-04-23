@@ -637,4 +637,5 @@ enum LessonStatus {
   VERPASST
   ABGESAGT
   VERSCHOBEN
+  ARCHIVIERT
 }
