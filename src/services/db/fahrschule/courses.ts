@@ -17,6 +17,7 @@ async function getAllCourses() {
       lessons: {
         where: { deleted_at: null },
         include: {
+          instructor: true,
           chapters: { where: { deleted_at: null } },
           students: { where: { deleted_at: null }, include: { image: true } },
           training_course: {
@@ -57,6 +58,7 @@ async function getCourse(id: string): Promise<TrainingCourse> {
       lessons: {
         where: { deleted_at: null },
         include: {
+          instructor: true,
           chapters: { where: { deleted_at: null } },
           students: { where: { deleted_at: null }, include: { image: true } },
           training_course: {
@@ -126,6 +128,7 @@ async function createCourse(payload: CreateCourseBody) {
       lessons: {
         where: { deleted_at: null },
         include: {
+          instructor: true,
           chapters: { where: { deleted_at: null } },
           students: { where: { deleted_at: null }, include: { image: true } },
           training_course: {
@@ -317,6 +320,7 @@ async function updateCourse({
       lessons: {
         where: { deleted_at: null },
         include: {
+          instructor: true,
           chapters: { where: { deleted_at: null } },
           students: { where: { deleted_at: null }, include: { image: true } },
           training_course: {
