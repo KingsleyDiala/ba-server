@@ -15,7 +15,13 @@ async function getAllCourses() {
                     chapters: { where: { deleted_at: null } },
                     students: { where: { deleted_at: null }, include: { image: true } },
                     training_course: {
-                        include: { classes: true, students: { include: { image: true } } },
+                        include: {
+                            classes: true,
+                            students: {
+                                where: { deleted_at: null },
+                                include: { image: true },
+                            },
+                        },
                     },
                 },
                 orderBy: { created_at: "desc" },
@@ -47,7 +53,13 @@ async function getCourse(id) {
                     chapters: { where: { deleted_at: null } },
                     students: { where: { deleted_at: null }, include: { image: true } },
                     training_course: {
-                        include: { classes: true, students: { include: { image: true } } },
+                        include: {
+                            classes: true,
+                            students: {
+                                where: { deleted_at: null },
+                                include: { image: true },
+                            },
+                        },
                     },
                 },
                 orderBy: { created_at: "desc" },
@@ -94,7 +106,13 @@ async function createCourse(payload) {
                     chapters: { where: { deleted_at: null } },
                     students: { where: { deleted_at: null }, include: { image: true } },
                     training_course: {
-                        include: { classes: true, students: { include: { image: true } } },
+                        include: {
+                            classes: true,
+                            students: {
+                                where: { deleted_at: null },
+                                include: { image: true },
+                            },
+                        },
                     },
                 },
                 orderBy: { created_at: "desc" },
@@ -167,19 +185,39 @@ async function updateCourse({ id, data, }) {
                         ...(data.lesson.description && {
                             description: data.lesson.description,
                         }),
-                        ...(data.lesson.start && {
-                            start: data.lesson.start,
-                            prev_start: lesson.start,
-                            status: "VERSCHOBEN",
-                        }),
+                        ...(data.lesson.start && data.lesson.end
+                            ? {
+                                prev_start: lesson.start,
+                                prev_end: lesson.end,
+                                start: data.lesson.start,
+                                end: data.lesson.end,
+                                status: "VERSCHOBEN",
+                            }
+                            : data.lesson.end
+                                ? {
+                                    end: data.lesson.end,
+                                    prev_end: lesson.end,
+                                    prev_start: lesson.start,
+                                    status: "VERSCHOBEN",
+                                }
+                                : data.lesson.start && {
+                                    start: data.lesson.start,
+                                    prev_end: lesson.end,
+                                    prev_start: lesson.start,
+                                    status: "VERSCHOBEN",
+                                }),
                         ...(data.lesson.end && {
                             end: data.lesson.end,
                             prev_end: lesson.end,
+                            prev_start: lesson.start,
                             status: "VERSCHOBEN",
                         }),
                         ...(data.lesson.status && { status: data.lesson.status }),
-                        ...(data.lesson.archived_at && {
+                        ...(data.lesson.archived_at !== undefined && {
                             archived_at: data.lesson.archived_at,
+                        }),
+                        ...(data.lesson.deleted_at !== undefined && {
+                            deleted_at: data.lesson.deleted_at,
                         }),
                     },
                 },
@@ -221,7 +259,13 @@ async function updateCourse({ id, data, }) {
                     chapters: { where: { deleted_at: null } },
                     students: { where: { deleted_at: null }, include: { image: true } },
                     training_course: {
-                        include: { classes: true, students: { include: { image: true } } },
+                        include: {
+                            classes: true,
+                            students: {
+                                where: { deleted_at: null },
+                                include: { image: true },
+                            },
+                        },
                     },
                 },
                 orderBy: { created_at: "desc" },
