@@ -214,7 +214,7 @@ async function updateCourse({
   const courseData: Prisma.TrainingCourseUpdateInput = {
     ...data,
     classes: data?.classes?.length
-      ? { connect: data.classes.map((classId: string) => ({ id: classId })) }
+      ? { set: data.classes.map((classId: string) => ({ id: classId })) }
       : undefined,
   };
 
