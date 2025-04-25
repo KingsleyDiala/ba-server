@@ -156,7 +156,7 @@ async function updateCourse({ id, data, }) {
     const courseData = {
         ...data,
         classes: data?.classes?.length
-            ? { connect: data.classes.map((classId) => ({ id: classId })) }
+            ? { set: data.classes.map((classId) => ({ id: classId })) }
             : undefined,
     };
     // Append lesson if present in payload
