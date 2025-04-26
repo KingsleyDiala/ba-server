@@ -6,10 +6,10 @@ import {
   createCourse,
   updateCourse as patchCourse,
   deleteCourses,
-  CreateCourseBody,
   LessonBody,
   getLessonChaptersService,
 } from "../../services/db/fahrschule/courses.js";
+import { CreateCourseBody } from "../../../src/utils/fahrschule/course.js";
 
 // @desc        Get courses
 // route        GET api/v1/courses/
@@ -44,7 +44,7 @@ const registerCourse: RequestHandler<{}, {}, CreateCourseBody> = asyncHandler(
   async (req, res, next) => {
     try {
       // Create course with data
-      const newCourse = await createCourse(req.body);
+      const newCourse = await createCourse({ payload: req.body });
 
       res.status(201).json(newCourse);
     } catch (error) {

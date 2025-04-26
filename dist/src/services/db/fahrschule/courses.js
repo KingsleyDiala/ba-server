@@ -1,8 +1,8 @@
 import prisma from "../../../prismaClient.js";
-import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
-import { generateUniqueNumericalID } from "../auxFunctions.js";
-import { checkClassExist } from "./classes.js";
-import { validateTrainingInstructors } from "./instructors.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
+import { validateClasses } from "./classes.js";
+import { validateStudents } from "./students.js";
+import { generateUniqueCourseId, prepareCourseCreateData, prepareCourseUpdateData, validateCourseDates, validateInstructorAvailability, validateStudentAvailability, } from "../../../../src/utils/fahrschule/course.js";
 // Return all courses
 async function getAllCourses() {
     const record = await prisma.trainingCourse.findMany({
@@ -75,31 +75,61 @@ async function getCourse(id) {
     });
     return record;
 }
-// Create new course
-async function createCourse(payload) {
-    // Validate classes
-    await checkClassExist(payload.classes);
-    // generate new id
-    let courseID;
-    let courseIdExists = true;
-    // Generate new id if id already assigned to a user.
-    while (courseIdExists) {
-        courseID = generateUniqueNumericalID(10);
-        const course = await prisma.trainingCourse.findUnique({
-            where: { id: courseID },
-        });
-        courseIdExists = !course ? false : true;
+async function createCourse({ payload }) {
+    // Validate required fields
+    if (!payload.name ||
+        !payload.start_date ||
+        !payload.end_date ||
+        !payload.branch_id) {
+        throw new BadRequestError("Name, start_date, end_date, and branch_id are required");
     }
-    // Create new course object to be saved in database
-    const data = {
-        ...payload,
-        id: courseID,
-    };
-    const record = prisma.trainingCourse.create({
-        data: {
-            ...data,
-            classes: { connect: data.classes.map((x) => ({ id: x })) },
-        },
+    // Validate dates
+    validateCourseDates(payload.start_date, payload.end_date);
+    // Validate classes and students
+    if (payload.classes?.length)
+        await validateClasses(payload.classes);
+    if (payload.students?.length)
+        await validateStudents(payload.students);
+    // Validate participant limits
+    if (!payload.overbooking &&
+        payload.students?.length &&
+        payload.max_participants) {
+        if (payload.students.length > payload.max_participants) {
+            throw new ConflictError("Der ausgewählten Teilnehmer darf die maximale Teilnehmerzahl nicht überschreiten.", { title: "Maximale Teilnehmerzahl überschritten" });
+        }
+    }
+    // Ensure at least one class in which the student is enrolled is part of the course
+    if (payload.students?.length) {
+        for (const studentId of payload.students) {
+            const student = await prisma.student.findUnique({
+                where: { id: studentId },
+                include: { classes: true },
+            });
+            if (!student) {
+                throw new NotFoundError(`Student with ID ${studentId} not found.`);
+            }
+            const studentClassIds = student.classes.map((cls) => cls.id);
+            const courseClassIds = payload.classes || [];
+            const hasValidClass = studentClassIds.some((classId) => courseClassIds.includes(classId));
+            if (!hasValidClass) {
+                const studentFullName = [
+                    student.first_name,
+                    student.middle_name,
+                    student.last_name,
+                ]
+                    .filter(Boolean)
+                    .join(" ");
+                throw new ConflictError(`Der Schüler ${studentFullName} ist in keiner der Klassen des Kurses eingeschrieben.`, { title: "Ungültige Schülerklassen" });
+            }
+        }
+    }
+    // Generate unique course ID
+    const courseId = await generateUniqueCourseId();
+    // Prepare data for creation
+    const courseData = prepareCourseCreateData(courseId, payload);
+    // Create course
+    const record = await prisma.trainingCourse.create({
+        data: courseData,
         include: {
             classes: { where: { deleted_at: null } },
             lessons: {
@@ -130,126 +160,47 @@ async function createCourse(payload) {
     });
     return record;
 }
-async function updateCourse({ id, data, }) {
+async function updateCourse({ id, data }) {
     if (!id)
         throw new BadRequestError("Course id is required!");
     await checkCourseExist(id);
-    // Validate classes
-    if (data?.classes?.length) {
-        await checkClassExist(data.classes);
-    }
-    // Validate lesson
+    // Validate inputs
+    if (data.classes?.length)
+        await validateClasses(data.classes);
+    if (data.students)
+        await validateStudents(data.students);
     if (data.lesson) {
         if (data.lesson.id) {
             await validateLesson(data.lesson.id);
         }
-        else {
-            if (!data.lesson.start ||
-                !data.lesson.end ||
-                !data.lesson.instructor_id ||
-                !data.lesson.chapter_id) {
-                throw new BadRequestError("All fields must be provided to create a lesson: start, end, chapter_id, instructor_id");
-            }
+        else if (!data.lesson.start ||
+            !data.lesson.end ||
+            !data.lesson.instructor_id ||
+            !data.lesson.chapter_id) {
+            throw new BadRequestError("All fields must be provided to create a lesson: start, end, chapter_id, instructor_id");
         }
     }
-    // Prepare data object
-    const courseData = {
-        ...data,
-        classes: data?.classes?.length
-            ? { connect: data.classes.map((classId) => ({ id: classId })) }
-            : undefined,
-    };
-    // Append lesson if present in payload
-    // Append lesson if present in payload
+    // Validate participant limits
+    if (!data.overbooking && data.students) {
+        const maxParticipants = data.max_participants ?? (await getCurrentMaxParticipants(id));
+        if (data.students.length > maxParticipants) {
+            throw new ConflictError("Der ausgewählten Teilnehmer darf die maximale Teilnehmerzahl nicht überschreiten.", { title: "Maximale Teilnehmerzahl überschritten" });
+        }
+    }
+    // Validate lesson availability
     if (data.lesson) {
-        // Validate instructor
-        if (data.lesson.instructor_id)
-            await validateTrainingInstructors(data.lesson.instructor_id);
-        // Update record if id exist else create new record
-        if (data.lesson.id) {
-            const lesson = await prisma.lesson.findUnique({
+        const existingLesson = data.lesson.id
+            ? await prisma.lesson.findUnique({
                 where: { id: data.lesson.id },
-            });
-            courseData.lessons = {
-                update: {
-                    where: { id: data.lesson.id },
-                    data: {
-                        ...(data.lesson.instructor_id && {
-                            instructor: { connect: { id: data.lesson.instructor_id } },
-                        }),
-                        ...(data.lesson.chapter_id && {
-                            chapters: { set: data.lesson.chapter_id.map((id) => ({ id })) },
-                        }),
-                        ...(data.lesson.students_id && {
-                            students: {
-                                set: data.lesson.students_id.map((id) => ({ id })),
-                            },
-                        }),
-                        ...(data.lesson.description && {
-                            description: data.lesson.description,
-                        }),
-                        ...(data.lesson.start && data.lesson.end
-                            ? {
-                                prev_start: lesson.start,
-                                prev_end: lesson.end,
-                                start: data.lesson.start,
-                                end: data.lesson.end,
-                                status: "VERSCHOBEN",
-                            }
-                            : data.lesson.end
-                                ? {
-                                    end: data.lesson.end,
-                                    prev_end: lesson.end,
-                                    prev_start: lesson.start,
-                                    status: "VERSCHOBEN",
-                                }
-                                : data.lesson.start && {
-                                    start: data.lesson.start,
-                                    prev_end: lesson.end,
-                                    prev_start: lesson.start,
-                                    status: "VERSCHOBEN",
-                                }),
-                        ...(data.lesson.end && {
-                            end: data.lesson.end,
-                            prev_end: lesson.end,
-                            prev_start: lesson.start,
-                            status: "VERSCHOBEN",
-                        }),
-                        ...(data.lesson.status && { status: data.lesson.status }),
-                        ...(data.lesson.archived_at !== undefined && {
-                            archived_at: data.lesson.archived_at,
-                        }),
-                        ...(data.lesson.deleted_at !== undefined && {
-                            deleted_at: data.lesson.deleted_at,
-                        }),
-                    },
-                },
-            };
-        }
-        else {
-            courseData.lessons = {
-                create: {
-                    instructor_id: data.lesson.instructor_id,
-                    end: data.lesson.end,
-                    start: data.lesson.start,
-                    chapters: {
-                        connect: data.lesson.chapter_id.map((id) => ({ id })),
-                    },
-                    ...(data.lesson.students_id && {
-                        students: {
-                            connect: data.lesson.students_id.map((id) => ({ id })),
-                        },
-                    }),
-                    ...(data.lesson.description && {
-                        description: data.lesson.description,
-                    }),
-                },
-            };
-        }
+                include: { students: true, instructor: true },
+            })
+            : undefined;
+        await validateInstructorAvailability(data.lesson, existingLesson);
+        await validateStudentAvailability(data.lesson, existingLesson);
     }
-    // Delete lesson to avoid invocation error
-    // @ts-ignore
-    delete courseData?.lesson;
+    // Prepare update data
+    const courseData = await prepareCourseUpdateData(id, data);
+    // Update course
     const record = await prisma.trainingCourse.update({
         where: { id },
         data: courseData,
@@ -282,6 +233,14 @@ async function updateCourse({ id, data, }) {
         },
     });
     return record;
+}
+// Helper to fetch current max_participants
+async function getCurrentMaxParticipants(courseId) {
+    const course = await prisma.trainingCourse.findUnique({
+        where: { id: courseId },
+        select: { max_participants: true },
+    });
+    return course?.max_participants ?? 0;
 }
 // Delete course
 async function deleteCourses(ids) {

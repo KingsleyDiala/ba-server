@@ -1,0 +1,234 @@
+import { parseISO, format, isValid } from "date-fns";
+import { de } from "date-fns/locale";
+import { areIntervalsOverlapping } from "date-fns";
+import prisma from "../../../src/prismaClient.js";
+import { BadRequestError, ConflictError, } from "../../../src/middleware/appError.js";
+export async function validateInstructorAvailability(lesson, existingLesson) {
+    const instructorId = lesson.instructor_id || existingLesson?.instructor_id;
+    if (!instructorId)
+        return;
+    const instructor = await prisma.drivingInstructor.findUnique({
+        where: { id: instructorId },
+        include: {
+            availability: { where: { deleted_at: null } },
+            training_appointments: { where: { deleted_at: null } },
+            lessons: { where: { deleted_at: null } },
+        },
+    });
+    const payloadStart = parseISO(lesson.start || existingLesson.start.toISOString());
+    const payloadEnd = parseISO(lesson.end || existingLesson.end.toISOString());
+    // Check day availability
+    const slotDay = format(payloadStart, "EEEE", { locale: de });
+    const isDayUnavailable = instructor.availability.some((e) => e.day === slotDay && !e.is_available);
+    if (isDayUnavailable) {
+        throw new ConflictError(`${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`, { unavailable: true, title: "Unverfügbarer Dozent" });
+    }
+    // Check overlapping training appointments
+    const overlappingAppointment = instructor.training_appointments.find((appt) => {
+        const apptStart = parseISO(appt.start.toISOString());
+        const apptEnd = parseISO(appt.end.toISOString());
+        return areIntervalsOverlapping({ start: payloadStart, end: payloadEnd }, { start: apptStart, end: apptEnd }, { inclusive: false });
+    });
+    if (overlappingAppointment) {
+        throw new ConflictError(`Der Unterrichtstermin überschneidet sich mit einem bereits bestehenden Termin. ${instructor.first_name} ${instructor.last_name} ist am ${format(overlappingAppointment.start, "dd. MMM yyyy 'von' HH:mm")} bis ${format(overlappingAppointment.end, "HH:mm 'Uhr.'")} nicht verfügbar.`, {
+            data: overlappingAppointment,
+            isOverlapping: true,
+            title: "Überschneidende Termine",
+        });
+    }
+    // Check overlapping lessons
+    const overlappingLesson = instructor.lessons
+        .filter((l) => l.id !== lesson.id)
+        .find((l) => {
+        const lessonStart = parseISO(l.start.toISOString());
+        const lessonEnd = parseISO(l.end.toISOString());
+        return areIntervalsOverlapping({ start: payloadStart, end: payloadEnd }, { start: lessonStart, end: lessonEnd }, { inclusive: false });
+    });
+    if (overlappingLesson) {
+        throw new ConflictError(`Der Unterrichtstermin überschneidet sich mit einem bereits bestehenden Termin. ${instructor.first_name} ${instructor.last_name} hat bereits einen Unterricht am ${format(overlappingLesson.start, "dd. MMM yyyy 'von' HH:mm")} bis ${format(overlappingLesson.end, "HH:mm 'Uhr.'")}.`, {
+            data: overlappingLesson,
+            isOverlapping: true,
+            title: "Überschneidende Termine",
+        });
+    }
+}
+export async function validateStudentAvailability(lesson, existingLesson) {
+    const studentsId = lesson.students_id || existingLesson?.students.map((s) => s.id);
+    if (!studentsId?.length)
+        return;
+    const payloadStart = parseISO(lesson.start || existingLesson.start.toISOString());
+    const payloadEnd = parseISO(lesson.end || existingLesson.end.toISOString());
+    for (const studentId of studentsId) {
+        const student = await prisma.student.findUnique({
+            where: { id: studentId },
+            include: {
+                appointments: { where: { deleted_at: null } },
+                lessons: { where: { deleted_at: null } },
+            },
+        });
+        // Check overlapping appointments
+        const overlappingAppointment = student.appointments.find((appt) => {
+            const apptStart = parseISO(appt.start.toISOString());
+            const apptEnd = parseISO(appt.end.toISOString());
+            return areIntervalsOverlapping({ start: payloadStart, end: payloadEnd }, { start: apptStart, end: apptEnd }, { inclusive: false });
+        });
+        if (overlappingAppointment) {
+            throw new ConflictError(`Der Unterrichtstermin überschneidet sich mit einem bereits bestehenden Termin. ${student.first_name} ${student.middle_name ?? ""} ${student.last_name}: ${overlappingAppointment.type} am ${format(overlappingAppointment.start, "dd. MMM yyyy 'von' HH:mm")} bis ${format(overlappingAppointment.end, "HH:mm 'Uhr.'")}`, {
+                data: overlappingAppointment,
+                isOverlapping: true,
+                title: "Überschneidende Termine",
+            });
+        }
+        // Check overlapping lessons
+        const overlappingLesson = student.lessons
+            .filter((l) => l.id !== lesson.id)
+            .find((l) => {
+            const lessonStart = parseISO(l.start.toISOString());
+            const lessonEnd = parseISO(l.end.toISOString());
+            return areIntervalsOverlapping({ start: payloadStart, end: payloadEnd }, { start: lessonStart, end: lessonEnd }, { inclusive: false });
+        });
+        if (overlappingLesson) {
+            throw new ConflictError(`Der Unterrichtstermin überschneidet sich mit einem bereits bestehenden Termin. ${student.first_name} ${student.middle_name ?? ""} ${student.last_name}: Theorieunterricht am ${format(overlappingLesson.start, "dd. MMM yyyy 'um' HH:mm 'Uhr'")} und endet am ${format(overlappingLesson.end, "dd. MMM yyyy 'um' HH:mm 'Uhr.'")}`, {
+                data: overlappingLesson,
+                isOverlapping: true,
+                title: "Überschneidende Termine",
+            });
+        }
+    }
+}
+// Data Preparation
+export async function prepareCourseUpdateData(_, data) {
+    const courseData = {
+        ...data,
+        classes: data.classes?.length
+            ? { connect: data.classes.map((classId) => ({ id: classId })) }
+            : undefined,
+        students: data.students?.length
+            ? { connect: data.students.map((id) => ({ id })) }
+            : undefined,
+    };
+    if (data.lesson) {
+        if (data.lesson.id) {
+            const lesson = await prisma.lesson.findUnique({
+                where: { id: data.lesson.id },
+            });
+            courseData.lessons = {
+                update: {
+                    where: { id: data.lesson.id },
+                    data: {
+                        ...(data.lesson.instructor_id && {
+                            instructor: { connect: { id: data.lesson.instructor_id } },
+                        }),
+                        ...(data.lesson.chapter_id && {
+                            chapters: { set: data.lesson.chapter_id.map((id) => ({ id })) },
+                        }),
+                        ...(data.lesson.students_id && {
+                            students: {
+                                set: data.lesson.students_id.map((id) => ({ id })),
+                            },
+                        }),
+                        ...(data.lesson.description && {
+                            description: data.lesson.description,
+                        }),
+                        ...(data.lesson.start || data.lesson.end
+                            ? {
+                                ...(data.lesson.start && {
+                                    start: data.lesson.start,
+                                    prev_start: lesson?.start,
+                                }),
+                                ...(data.lesson.end && {
+                                    end: data.lesson.end,
+                                    prev_end: lesson?.end,
+                                }),
+                                status: "VERSCHOBEN",
+                            }
+                            : {}),
+                        ...(data.lesson.status && { status: data.lesson.status }),
+                        ...(data.lesson.archived_at !== undefined && {
+                            archived_at: data.lesson.archived_at,
+                        }),
+                        ...(data.lesson.deleted_at !== undefined && {
+                            deleted_at: data.lesson.deleted_at,
+                        }),
+                    },
+                },
+            };
+        }
+        else {
+            courseData.lessons = {
+                create: {
+                    instructor_id: data.lesson.instructor_id,
+                    end: data.lesson.end,
+                    start: data.lesson.start,
+                    chapters: {
+                        connect: data.lesson.chapter_id.map((id) => ({ id })),
+                    },
+                    ...(data.lesson.students_id && {
+                        students: {
+                            connect: data.lesson.students_id.map((id) => ({ id })),
+                        },
+                    }),
+                    ...(data.lesson.description && {
+                        description: data.lesson.description,
+                    }),
+                },
+            };
+        }
+    }
+    // Remove lesson to avoid Prisma invocation error
+    delete courseData.lesson;
+    return courseData;
+}
+// Generate unique course ID
+export async function generateUniqueCourseId() {
+    const generateId = () => Math.random().toString(36).substring(2, 12); // 10-char alphanumeric
+    let courseId;
+    let exists = true;
+    while (exists) {
+        courseId = generateId();
+        const course = await prisma.trainingCourse.findUnique({
+            where: { id: courseId },
+        });
+        exists = !!course;
+    }
+    return courseId;
+}
+// Validate course dates
+export function validateCourseDates(startDate, endDate) {
+    const parsedStart = parseISO(startDate);
+    const parsedEnd = parseISO(endDate);
+    // Check valid ISO format
+    if (!isValid(parsedStart) || !isValid(parsedEnd)) {
+        throw new BadRequestError("start_date and end_date must be valid ISO date strings");
+    }
+    // Ensure start_date <= end_date
+    if (parsedStart > parsedEnd) {
+        throw new BadRequestError("start_date must be less than or equal to end_date");
+    }
+    // Ensure dates are not in the past
+    const now = new Date();
+    if (parsedStart < now || parsedEnd < now) {
+        throw new BadRequestError("start_date and end_date must not be in the past");
+    }
+}
+// Prepare data for course creation
+export function prepareCourseCreateData(courseId, payload) {
+    return {
+        id: courseId,
+        name: payload.name,
+        description: payload.description,
+        start_date: payload.start_date,
+        end_date: payload.end_date,
+        max_participants: payload.max_participants ?? 0,
+        overbooking: payload.overbooking ?? false,
+        bookable_online: payload.bookable_online ?? false,
+        branch: { connect: { id: payload.branch_id } },
+        classes: payload.classes?.length
+            ? { connect: payload.classes.map((id) => ({ id })) }
+            : undefined,
+        students: payload.students?.length
+            ? { connect: payload.students.map((id) => ({ id })) }
+            : undefined,
+    };
+}
+//# sourceMappingURL=course.js.map
