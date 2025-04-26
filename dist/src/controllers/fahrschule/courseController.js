@@ -32,7 +32,7 @@ const getCourse = asyncHandler(async (req, res, next) => {
 const registerCourse = asyncHandler(async (req, res, next) => {
     try {
         // Create course with data
-        const newCourse = await createCourse(req.body);
+        const newCourse = await createCourse({ payload: req.body });
         res.status(201).json(newCourse);
     }
     catch (error) {

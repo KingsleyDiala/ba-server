@@ -333,6 +333,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
       training_appointments: {
         where: { deleted_at: null },
       },
+      lessons: { where: { deleted_at: null } },
       availability: true,
       first_name: true,
       last_name: true,
@@ -387,8 +388,28 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
     }
   );
 
+  // If unavailable return the overlapping lesson appointment
+  const overlappingLessonAppointments = instructor.lessons.find(
+    (appointment) => {
+      const appointmentStart = parseISO(appointment.start.toISOString());
+      const appointmentEnd = parseISO(appointment.end.toISOString());
+      const payloadStart = parseISO(payload.start);
+      const payloadEnd = parseISO(payload.end);
+
+      // Check for overlap
+      return areIntervalsOverlapping(
+        { start: payloadStart, end: payloadEnd },
+        { start: appointmentStart, end: appointmentEnd },
+        { inclusive: false } // Ensures that touching intervals are not considered overlapping
+      );
+    }
+  );
+
   // If there's an overlap, return the conflicting appointment; otherwise, return null
-  const isAvailable = !overlappingAppointment ? true : overlappingAppointment;
+  const isAvailable =
+    !overlappingAppointment && !overlappingLessonAppointments
+      ? true
+      : overlappingAppointment || overlappingLessonAppointments;
 
   if (isAvailable === true) {
     // Create plan with data

@@ -11,6 +11,7 @@ const allowedCreateFields = [
     "end_date",
     "max_participants",
     "overbooking",
+    "students",
     "bookable_online",
     "classes",
     "branch_id",
