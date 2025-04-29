@@ -479,7 +479,7 @@ async function validateStudents(ids: string | string[]): Promise<void> {
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid student id: ${record}`);
+    if (!record) throw new NotFoundError(`Invalid student id: ${ids}`);
   }
 }
 
