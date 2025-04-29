@@ -388,7 +388,7 @@ async function validateStudents(ids) {
             where: { id: ids },
         });
         if (!record)
-            throw new NotFoundError(`Invalid student id: ${record}`);
+            throw new NotFoundError(`Invalid student id: ${ids}`);
     }
 }
 async function getStudentInstructorsService(id, options) {

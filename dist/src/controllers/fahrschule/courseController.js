@@ -20,7 +20,7 @@ const getCourse = asyncHandler(async (req, res, next) => {
     try {
         const { id } = req.params;
         const record = await getSingleCourse(id);
-        res.status(200).json(record[0]);
+        res.status(200).json(record);
     }
     catch (error) {
         next(error);

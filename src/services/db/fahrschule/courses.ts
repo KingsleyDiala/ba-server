@@ -268,7 +268,13 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
   }
 
   // Validate lesson availability
-  if (data.lesson) {
+  if (
+    data.lesson &&
+    (data.lesson.start ||
+      !data.lesson.end ||
+      data.lesson.instructor_id ||
+      data.lesson.students_id)
+  ) {
     const existingLesson = data.lesson.id
       ? await prisma.lesson.findUnique({
           where: { id: data.lesson.id },
