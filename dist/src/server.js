@@ -28,6 +28,7 @@ import priceListEntryTypeRoutes from "./routes/fahrschule/static-data/priceListE
 import uploadRoutes from "./routes/fahrschule/UploadRoutes.js";
 import countriesRoute from "./routes/countries.js";
 import trainingDetailRoutes from "./routes/fahrschule/trainingDetailsRoutes.js";
+import creditTransactionRoutes from "./routes/fahrschule/creditTransactionRoutes.js";
 // Initialize module
 dotenv.config();
 const app = express();
@@ -77,6 +78,7 @@ app.use("/api/v1/fahrschule/tax-rates", taxRateRoutes);
 app.use("/api/v1/fahrschule/price-list-entry-types", priceListEntryTypeRoutes);
 app.use("/api/v1/fahrschule/upload/", uploadRoutes);
 app.use("/api/v1/fahrschule/training-details", trainingDetailRoutes);
+app.use("/api/v1/fahrschule/credit-transactions", creditTransactionRoutes);
 app.get("/", protect, (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });
 });

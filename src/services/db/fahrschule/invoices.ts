@@ -1,99 +1,109 @@
+import {
+  BadRequestError,
+  NotFoundError,
+} from "../../../../src/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
-import { Invoice } from "@prisma/client";
+import { TrainingInvoice } from "@prisma/client";
 
 // Return all invoices
-async function getAllInvoices() {
-  try {
-    const record = await prisma.invoice.findMany({
-      where: { deleted_at: null },
-    });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting records from database!"
-    );
-  }
+async function getAllInvoicesService() {
+  const record = await prisma.trainingInvoice.findMany({
+    where: { deleted_at: null },
+  });
+  return record;
 }
 
 // Return single invoice
-async function getInvoice(id: string) {
-  try {
-    const record = await prisma.invoice.findUnique({
-      where: { id: id, deleted_at: null },
-    });
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting record from database!"
-    );
-  }
+async function getInvoiceService(id: string) {
+  const record = await prisma.trainingInvoice.findUnique({
+    where: { id: id, deleted_at: null },
+  });
+  return record;
 }
 
 // Update invoice
-async function updateInvoice({ id, data }: { id: string; data: Invoice }) {
-  try {
-    const record = await prisma.invoice.update({
-      where: { id: id },
-      data: data,
-    });
+async function updateInvoiceService({
+  id,
+  data,
+}: {
+  id: string;
+  data: TrainingInvoice;
+}) {
+  const record = await prisma.trainingInvoice.update({
+    where: { id: id },
+    data: data,
+  });
 
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while updating record in database!"
-    );
-  }
+  return record;
 }
 
 // Create new invoice
-async function createInvoice(data: Invoice) {
-  try {
-    const record = prisma.invoice.create({
-      data: data,
-    });
+async function createInvoiceService(data: TrainingInvoice) {
+  const record = prisma.trainingInvoice.create({
+    data: data,
+  });
 
-    return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem creating new record on database!"
-    );
-  }
+  return record;
 }
 
 // Delete invoice
-async function deleteInvoices(ids: string[]): Promise<boolean> {
-  try {
-    for (const id of ids) {
-      await prisma.invoice.delete({
-        where: { id: id },
-      });
-    }
-    return true;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem deleting record/s from database"
-    );
+async function deleteInvoicesService(ids: string[]): Promise<boolean> {
+  for (const id of ids) {
+    await prisma.trainingInvoice.delete({
+      where: { id: id },
+    });
   }
+  return true;
 }
 
 // Check invoice exist
 async function checkInvoiceExist(id: string): Promise<boolean> {
-  try {
-    const record = await prisma.student.findUnique({
-      where: { id: id },
+  const record = await prisma.student.findUnique({
+    where: { id: id },
+  });
+
+  return record ? true : false;
+}
+
+async function validateInvoice(ids: string | string[]): Promise<void> {
+  if (!ids) throw new BadRequestError("Provide an invoice id.");
+
+  if (Array.isArray(ids)) {
+    const records = await prisma.trainingInvoice.findMany({
+      where: {
+        id: { in: ids },
+        deleted_at: null,
+      },
+      select: { id: true },
     });
 
-    return record ? true : false;
-  } catch (error) {
-    throw new Error("Prisma encountered a problem checking if user exists!");
+    // Check that all ids are valid
+    if (records.length < ids.length) {
+      // Extract missing ids
+      const invoice = records.map((x) => x.id);
+      const invalidIds = ids.filter((id) => !invoice.includes(id));
+
+      if (invalidIds.length > 0) {
+        throw new NotFoundError(
+          `Invalid invoices ids: ${invalidIds.join(", ")}`
+        );
+      }
+    }
+  } else {
+    const record = await prisma.trainingInvoice.findUnique({
+      where: { id: ids },
+    });
+
+    if (!record) throw new NotFoundError(`Invalid invoice id: ${ids}`);
   }
 }
 
 export {
-  getAllInvoices,
-  getInvoice,
-  createInvoice,
-  updateInvoice,
-  deleteInvoices,
+  getAllInvoicesService,
+  getInvoiceService,
+  createInvoiceService,
+  updateInvoiceService,
+  deleteInvoicesService,
   checkInvoiceExist,
+  validateInvoice,
 };

@@ -146,7 +146,7 @@ model Student {
   status                  String?                   @default("Aktiv") @db.VarChar(20)
   price_list_id           String?
   image_id                String?
-  invoices                Invoice[]
+  invoices                TrainingInvoice[]
   lesson_attendance       LessonAttendance[]
   orders                  Order[]
   branch                  Branch?                   @relation(fields: [branch_id], references: [id])
@@ -164,6 +164,7 @@ model Student {
   payment_methods         StudentPaymentMethod[]    @relation("StudentToStudentPaymentMethod")
   tests                   TestPlanner[]             @relation("StudentToTestPlanner")
   tuvs                    Tuv[]                     @relation("StudentToTuv")
+  credit_transactions     CreditTransaction[] // Track all credit transactions
 }
 
 model Availability {
@@ -315,10 +316,30 @@ model TrainingPayment {
   deleted_at              DateTime?              @db.Timestamp(6)
   archived_at             DateTime?              @db.Timestamp(6)
   training_appointment_id String?
+  payment_type            PaymentType?
   class                   Class?                 @relation(fields: [class_id], references: [id])
   student                 Student                @relation(fields: [student_id], references: [id])
   training_appointment    TrainingAppointment?   @relation(fields: [training_appointment_id], references: [id], onUpdate: NoAction)
   payment_method          StudentPaymentMethod[] @relation("StudentPaymentMethodToTrainingPayment")
+}
+
+model CreditTransaction {
+  id                String      @id @default(uuid()) @db.VarChar(50)
+  student_id        String
+  amount            Decimal     @db.Decimal(65, 2) // Positive for top-up, negative for deduction
+  type              CreditTransactionType // TOP_UP, DEDUCTION, ADJUSTMENT
+  date              DateTime?   @db.Timestamp(6)
+  description       String?     @db.VarChar(200) // e.g., "Top-up via bank transfer"
+  created_at        DateTime    @default(now()) @db.Timestamp(6)
+  deleted_at        DateTime?   @db.Timestamp(6)
+  archived_at       DateTime?   @db.Timestamp(6)
+  appointment_id    String?     // Link to appointment for deductions
+  payment_method_id String?     // Link to payment method for top-ups
+  invoice_id        String?     // Link to invoice for top-ups or debt
+  student           Student     @relation(fields: [student_id], references: [id])
+  appointment       TrainingAppointment? @relation(fields: [appointment_id], references: [id])
+  payment_method    StudentPaymentMethod? @relation(fields: [payment_method_id], references: [id])
+  invoice           TrainingInvoice?    @relation(fields: [invoice_id], references: [id])
 }
 
 model TrainingAppointment {
@@ -339,6 +360,8 @@ model TrainingAppointment {
   is_paid       Boolean            @default(false)
   start         DateTime           @db.Timestamp(6)
   updated_at    DateTime           @updatedAt
+  payment_type  PaymentType? // CREDIT, STANDARD // Indicates payment method used
+  credit_transaction CreditTransaction[] // Link to credit deduction (if used)
   id            String             @id @unique(map: "TrainingAppointment_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   class         Class              @relation(fields: [class_id], references: [id])
   instructor    DrivingInstructor? @relation(fields: [instructor_id], references: [id])
@@ -489,6 +512,7 @@ model StudentPaymentMethod {
   deleted_at      DateTime?         @db.Timestamp(6)
   archived_at     DateTime?         @db.Timestamp(6)
   is_active       Boolean           @default(true)
+  credit_transactions  CreditTransaction[]
   benefactors     Benefactor[]
   payment_methods TrainingPayment[] @relation("StudentPaymentMethodToTrainingPayment")
   students        Student[]         @relation("StudentToStudentPaymentMethod")
@@ -533,7 +557,7 @@ model Order {
   archived_at   DateTime? @db.Timestamp(6)
   student       Student   @relation(fields: [student_id], references: [id])
   tickets       Ticket[]
-  invoices      Invoice[] @relation("InvoiceToOrder")
+  invoices      TrainingInvoice[] @relation("InvoiceToOrder")
 }
 
 model Ticket {
@@ -554,14 +578,17 @@ model Ticket {
   student        Student   @relation(fields: [student_id], references: [id])
 }
 
-model Invoice {
+model TrainingInvoice {
   id             String        @id @default(uuid())
   issue_date     DateTime      @db.Timestamp(6)
   due_date       DateTime      @db.Timestamp(6)
   student_id     String
   created_at     DateTime      @default(now()) @db.Timestamp(6)
   deleted_at     DateTime?     @db.Timestamp(6)
+  credit_transactions     CreditTransaction[]
   status         InvoiceStatus
+  payment_type   PaymentType
+  note           String?       @db.VarChar(1000)
   archived_at    DateTime?     @db.Timestamp(6)
   invoice_number Int           @unique @default(autoincrement())
   student        Student       @relation(fields: [student_id], references: [id])
@@ -638,4 +665,16 @@ enum LessonStatus {
   ABGESAGT
   VERSCHOBEN
   ARCHIVIERT
+}
+
+// Add enums for payment and transaction types
+enum PaymentType {
+  CREDIT
+  STANDARD
+}
+
+enum CreditTransactionType {
+  TOP_UP
+  DEDUCTION
+  ADJUSTMENT
 }
