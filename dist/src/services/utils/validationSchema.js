@@ -1,6 +1,7 @@
 import { check } from "express-validator";
 import { commonArrayValidator, commonDateValidator, commonStringValidator, commonUrlValidator, commonIntValidator, } from "../../utils/validation.js";
 import { BadRequestError } from "../../middleware/appError.js";
+import { body } from "express-validator";
 const validationSchemas = {
     requiredString: (field, max = 100) => check(field, `${field} is required and must be a string`)
         .notEmpty()
@@ -14,8 +15,15 @@ const validationSchemas = {
         .if((_, { req }) => required || req.body[field] !== undefined) // Only run the validator if required or field exists
         .custom((value) => value === null || Number.isInteger(value)) // Allow null or valid integers
         .withMessage(`${field} must be null or a valid integer`),
+    decimalField: (field, required = false) => check(field, `${field} must be a valid decimal`)
+        .if((_, { req }) => required || req.body[field] !== undefined) // Only run if required or field exists
+        .custom((value) => value === null || !isNaN(parseFloat(value))) // Allow null or valid decimals
+        .withMessage(`${field} must be null or a valid decimal number`),
     optionalUrl: (field) => commonUrlValidator(field, `${field} must be a valid URL`),
     isoDate: (field, nullable) => commonDateValidator(field, `${field} must be a valid ISO8601 date`, nullable),
+    enumField: (field, allowedValues) => body(field)
+        .isIn(allowedValues)
+        .withMessage(`${field} must be one of: ${allowedValues.join(", ")}`),
     makeOptional: (validator) => validator.optional(),
     arrayOfStrings: (field) => commonArrayValidator(field, `${field} must be an array of strings`),
     arrayOfInt: (field) => commonIntValidator(field, `${field} must be an array of integers`),

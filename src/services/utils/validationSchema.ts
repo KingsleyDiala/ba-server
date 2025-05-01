@@ -7,6 +7,7 @@ import {
   commonIntValidator,
 } from "../../utils/validation.js";
 import { BadRequestError } from "../../middleware/appError.js";
+import { body } from "express-validator";
 
 const validationSchemas = {
   requiredString: (field: string, max: number = 100) =>
@@ -27,6 +28,12 @@ const validationSchemas = {
       .custom((value) => value === null || Number.isInteger(value)) // Allow null or valid integers
       .withMessage(`${field} must be null or a valid integer`),
 
+  decimalField: (field: string, required = false) =>
+    check(field, `${field} must be a valid decimal`)
+      .if((_, { req }) => required || req.body[field] !== undefined) // Only run if required or field exists
+      .custom((value) => value === null || !isNaN(parseFloat(value))) // Allow null or valid decimals
+      .withMessage(`${field} must be null or a valid decimal number`),
+
   optionalUrl: (field: string) =>
     commonUrlValidator(field, `${field} must be a valid URL`),
 
@@ -36,6 +43,11 @@ const validationSchemas = {
       `${field} must be a valid ISO8601 date`,
       nullable
     ),
+
+  enumField: (field: string, allowedValues: string[]) =>
+    body(field)
+      .isIn(allowedValues)
+      .withMessage(`${field} must be one of: ${allowedValues.join(", ")}`),
 
   makeOptional: (validator: ValidationChain) => validator.optional(),
 

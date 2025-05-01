@@ -1,78 +1,78 @@
+import { BadRequestError, NotFoundError, } from "../../../../src/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 // Return all invoices
-async function getAllInvoices() {
-    try {
-        const record = await prisma.invoice.findMany({
-            where: { deleted_at: null },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting records from database!");
-    }
+async function getAllInvoicesService() {
+    const record = await prisma.trainingInvoice.findMany({
+        where: { deleted_at: null },
+    });
+    return record;
 }
 // Return single invoice
-async function getInvoice(id) {
-    try {
-        const record = await prisma.invoice.findUnique({
-            where: { id: id, deleted_at: null },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting record from database!");
-    }
+async function getInvoiceService(id) {
+    const record = await prisma.trainingInvoice.findUnique({
+        where: { id: id, deleted_at: null },
+    });
+    return record;
 }
 // Update invoice
-async function updateInvoice({ id, data }) {
-    try {
-        const record = await prisma.invoice.update({
-            where: { id: id },
-            data: data,
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while updating record in database!");
-    }
+async function updateInvoiceService({ id, data, }) {
+    const record = await prisma.trainingInvoice.update({
+        where: { id: id },
+        data: data,
+    });
+    return record;
 }
 // Create new invoice
-async function createInvoice(data) {
-    try {
-        const record = prisma.invoice.create({
-            data: data,
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem creating new record on database!");
-    }
+async function createInvoiceService(data) {
+    const record = prisma.trainingInvoice.create({
+        data: data,
+    });
+    return record;
 }
 // Delete invoice
-async function deleteInvoices(ids) {
-    try {
-        for (const id of ids) {
-            await prisma.invoice.delete({
-                where: { id: id },
-            });
-        }
-        return true;
+async function deleteInvoicesService(ids) {
+    for (const id of ids) {
+        await prisma.trainingInvoice.delete({
+            where: { id: id },
+        });
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem deleting record/s from database");
-    }
+    return true;
 }
 // Check invoice exist
 async function checkInvoiceExist(id) {
-    try {
-        const record = await prisma.student.findUnique({
-            where: { id: id },
+    const record = await prisma.student.findUnique({
+        where: { id: id },
+    });
+    return record ? true : false;
+}
+async function validateInvoice(ids) {
+    if (!ids)
+        throw new BadRequestError("Provide an invoice id.");
+    if (Array.isArray(ids)) {
+        const records = await prisma.trainingInvoice.findMany({
+            where: {
+                id: { in: ids },
+                deleted_at: null,
+            },
+            select: { id: true },
         });
-        return record ? true : false;
+        // Check that all ids are valid
+        if (records.length < ids.length) {
+            // Extract missing ids
+            const invoice = records.map((x) => x.id);
+            const invalidIds = ids.filter((id) => !invoice.includes(id));
+            if (invalidIds.length > 0) {
+                throw new NotFoundError(`Invalid invoices ids: ${invalidIds.join(", ")}`);
+            }
+        }
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem checking if user exists!");
+    else {
+        const record = await prisma.trainingInvoice.findUnique({
+            where: { id: ids },
+        });
+        if (!record)
+            throw new NotFoundError(`Invalid invoice id: ${ids}`);
     }
 }
-export { getAllInvoices, getInvoice, createInvoice, updateInvoice, deleteInvoices, checkInvoiceExist, };
+export { getAllInvoicesService, getInvoiceService, createInvoiceService, updateInvoiceService, deleteInvoicesService, checkInvoiceExist, validateInvoice, };
 //# sourceMappingURL=invoices.js.map
