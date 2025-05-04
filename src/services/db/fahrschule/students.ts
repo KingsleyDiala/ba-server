@@ -24,7 +24,10 @@ async function getAllStudentsService() {
       tickets: true,
       orders: true,
       invoices: true,
-      credit_transactions: { where: { deleted_at: null } },
+      credit_transactions: {
+        where: { deleted_at: null },
+        include: { student: true },
+      },
       trainings_progress: { where: { deleted_at: null } },
       appointments: {
         where: { deleted_at: null },
@@ -66,7 +69,10 @@ async function getStudentService({
       tickets: true,
       orders: true,
       invoices: true,
-      credit_transactions: { where: { deleted_at: null } },
+      credit_transactions: {
+        where: { deleted_at: null },
+        include: { student: true },
+      },
       trainings_progress: { where: { deleted_at: null } },
       appointments: {
         where: { deleted_at: null },
@@ -212,6 +218,10 @@ async function createStudentService({
       trainings_progress: { where: { deleted_at: null } },
       appointments: true,
       payments: true,
+      credit_transactions: {
+        where: { deleted_at: null },
+        include: { student: true },
+      },
       branch: true,
       image: true,
     },
@@ -404,6 +414,10 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
       tickets: true,
       orders: true,
       invoices: true,
+      credit_transactions: {
+        where: { deleted_at: null },
+        include: { student: true },
+      },
       trainings_progress: { where: { deleted_at: null } },
       appointments: true,
       payments: true,
