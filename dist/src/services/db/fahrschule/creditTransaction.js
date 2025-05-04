@@ -1,6 +1,7 @@
+import { Decimal } from "@prisma/client/runtime/library";
 import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
-import { CreditTransactionType, PaymentType } from "@prisma/client";
+import { PaymentType } from "@prisma/client";
 import { validateStudents } from "./students.js";
 import { validateInvoice } from "./invoices.js";
 import { validateTrainingAppointmentExist } from "./trainingAppointment.js";
@@ -88,66 +89,76 @@ async function createCreditTransactionService(data) {
         }),
         prisma.student.update({
             where: { id: data.student_id },
-            data: { balance: { increment: data.amount } },
+            data: {
+                balance: { increment: data.amount },
+                paid: { increment: data.amount },
+            },
         }),
     ]);
     return transaction;
 }
-// Update credit transaction
 async function updateCreditTransactionService(id, data) {
     // Check if transaction exists
     const exists = await checkCreditTransactionExist(id);
     if (!exists)
         throw new NotFoundError(`Credit transaction with ID ${id} not found`);
     // Validate optional relations
-    if (data.appointment_id)
-        await validateTrainingAppointmentExist(data.appointment_id);
     if (data.payment_method_id)
         await validatePaymentMethod(data.payment_method_id);
-    if (data.invoice_id)
-        await validateInvoice(data.invoice_id);
-    // Validate amount and type if provided
+    // Validate amount if provided
     if (data.amount !== undefined && data.amount === 0) {
         throw new BadRequestError("Amount must be non-zero.");
     }
-    if (data.type && !Object.values(CreditTransactionType).includes(data.type)) {
-        throw new BadRequestError("Invalid transaction type.");
-    }
     // Calculate balance adjustment
     const current = await prisma.creditTransaction.findUnique({ where: { id } });
-    const amountDifference = typeof data.amount === "number" && typeof current?.amount === "number"
-        ? data.amount - current.amount
-        : 0;
-    // Update transaction and student balance atomically
+    const amountDifference = data.amount !== undefined && current?.amount !== undefined
+        ? new Decimal(data.amount).minus(current.amount)
+        : new Decimal(0);
+    // Prepare transaction update data, only including provided fields
+    const transactionUpdateData = {};
+    if (data.amount !== undefined)
+        transactionUpdateData.amount = data.amount;
+    if (data.description !== undefined)
+        transactionUpdateData.description = data.description;
+    if (data.date !== undefined)
+        transactionUpdateData.date = data.date;
+    if (data.payment_method_id !== undefined) {
+        transactionUpdateData.payment_method = data.payment_method_id
+            ? { connect: { id: data.payment_method_id } }
+            : { disconnect: true };
+    }
+    // Prepare invoice update data, only including provided fields
+    const invoiceUpdateData = {};
+    if (data.date !== undefined) {
+        invoiceUpdateData.due_date = data.date;
+        invoiceUpdateData.issue_date = data.date;
+    }
+    if (data.description !== undefined)
+        invoiceUpdateData.note = data.description;
+    // Update transaction, invoice, and student balance atomically
     const [updatedTransaction] = await prisma.$transaction([
         prisma.creditTransaction.update({
             where: { id },
             data: {
-                amount: data.amount,
-                type: data.type,
-                description: data.description,
-                appointment: data.appointment_id
-                    ? { connect: { id: data.appointment_id } }
-                    : undefined,
-                payment_method: data.payment_method_id
-                    ? { connect: { id: data.payment_method_id } }
-                    : undefined,
-                invoice: data.invoice_id
-                    ? { connect: { id: data.invoice_id } }
+                ...transactionUpdateData,
+                invoice: Object.keys(invoiceUpdateData).length
+                    ? { update: invoiceUpdateData }
                     : undefined,
             },
             include: {
                 student: true,
-                appointment: true,
                 payment_method: true,
                 invoice: true,
             },
         }),
-        ...(amountDifference !== 0
+        ...(amountDifference !== new Decimal(0)
             ? [
                 prisma.student.update({
                     where: { id: current.student_id },
-                    data: { balance: { increment: amountDifference } },
+                    data: {
+                        balance: { increment: amountDifference },
+                        paid: { increment: amountDifference },
+                    },
                 }),
             ]
             : []),
@@ -173,7 +184,10 @@ async function deleteCreditTransactionsService(ids) {
             await tx.creditTransaction.delete({ where: { id } });
             await tx.student.update({
                 where: { id: transaction.student_id },
-                data: { balance: { decrement: transaction.amount } },
+                data: {
+                    balance: { decrement: transaction.amount },
+                    paid: { decrement: transaction.amount },
+                },
             });
         }
     });
