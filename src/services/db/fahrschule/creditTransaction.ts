@@ -54,7 +54,7 @@ async function createCreditTransactionService(
   if (data.invoice_id) await validateInvoice(data.invoice_id);
 
   // Validate amount and type
-  if (!data.amount || data.amount === 0) {
+  if (!data.amount || new Decimal(data.amount).equals(0)) {
     throw new BadRequestError("Amount must be non-zero.");
   }
   if (!["TOP_UP", "DEDUCTION", "ADJUSTMENT"].includes(data.type)) {
@@ -63,7 +63,7 @@ async function createCreditTransactionService(
 
   // Prepare transaction data
   const transactionData: Prisma.CreditTransactionCreateInput = {
-    amount: data.amount,
+    amount: new Decimal(data.amount),
     type: data.type,
     description: data.description,
     student: { connect: { id: data.student_id } },
@@ -86,7 +86,30 @@ async function createCreditTransactionService(
     },
   };
 
-  // Create transaction and update student balance atomically
+  // Calculate updates based on transaction type
+  const amount = new Decimal(data.amount);
+  const isTopUp = data.type === "TOP_UP";
+  const isDeduction = data.type === "DEDUCTION";
+
+  const studentUpdate: Prisma.StudentUpdateInput = {
+    total: {
+      increment: isTopUp
+        ? amount
+        : isDeduction
+        ? amount.negated()
+        : new Decimal(0),
+    },
+    to_pay: { increment: isDeduction ? amount : new Decimal(0) },
+    balance: {
+      increment: isTopUp
+        ? amount
+        : isDeduction
+        ? amount.negated()
+        : new Decimal(0),
+    },
+  };
+
+  // Create transaction and update student atomically
   const [transaction] = await prisma.$transaction([
     prisma.creditTransaction.create({
       data: transactionData,
@@ -99,16 +122,14 @@ async function createCreditTransactionService(
     }),
     prisma.student.update({
       where: { id: data.student_id },
-      data: {
-        balance: { increment: data.amount },
-        paid: { increment: data.amount },
-      },
+      data: studentUpdate,
     }),
   ]);
 
   return transaction;
 }
 
+// Update credit transaction
 async function updateCreditTransactionService(
   id: string,
   data: CreditTransactionUpdateInput
@@ -123,7 +144,7 @@ async function updateCreditTransactionService(
     await validatePaymentMethod(data.payment_method_id);
 
   // Validate amount if provided
-  if (data.amount !== undefined && data.amount === 0) {
+  if (data.amount !== undefined && new Decimal(data.amount).equals(0)) {
     throw new BadRequestError("Amount must be non-zero.");
   }
 
@@ -136,7 +157,8 @@ async function updateCreditTransactionService(
 
   // Prepare transaction update data, only including provided fields
   const transactionUpdateData: Prisma.CreditTransactionUpdateInput = {};
-  if (data.amount !== undefined) transactionUpdateData.amount = data.amount;
+  if (data.amount !== undefined)
+    transactionUpdateData.amount = new Decimal(data.amount);
   if (data.description !== undefined)
     transactionUpdateData.description = data.description;
   if (data.date !== undefined) transactionUpdateData.date = data.date;
@@ -154,7 +176,31 @@ async function updateCreditTransactionService(
   }
   if (data.description !== undefined) invoiceUpdateData.note = data.description;
 
-  // Update transaction, invoice, and student balance atomically
+  // Prepare student update based on amount difference and transaction type
+  const studentUpdate: Prisma.StudentUpdateInput = {};
+  if (!amountDifference.equals(0) && current) {
+    const isTopUp = current.type === "TOP_UP";
+    const isDeduction = current.type === "DEDUCTION";
+    studentUpdate.total = {
+      increment: isTopUp
+        ? amountDifference
+        : isDeduction
+        ? amountDifference.negated()
+        : new Decimal(0),
+    };
+    studentUpdate.to_pay = {
+      increment: isDeduction ? amountDifference : new Decimal(0),
+    };
+    studentUpdate.balance = {
+      increment: isTopUp
+        ? amountDifference
+        : isDeduction
+        ? amountDifference.negated()
+        : new Decimal(0),
+    };
+  }
+
+  // Update transaction, invoice, and student atomically
   const [updatedTransaction] = await prisma.$transaction([
     prisma.creditTransaction.update({
       where: { id },
@@ -170,14 +216,11 @@ async function updateCreditTransactionService(
         invoice: true,
       },
     }),
-    ...(amountDifference !== new Decimal(0)
+    ...(Object.keys(studentUpdate).length
       ? [
           prisma.student.update({
             where: { id: current.student_id },
-            data: {
-              balance: { increment: amountDifference },
-              paid: { increment: amountDifference },
-            },
+            data: studentUpdate,
           }),
         ]
       : []),
@@ -207,11 +250,28 @@ async function deleteCreditTransactionsService(
         where: { id },
       });
       await tx.creditTransaction.delete({ where: { id } });
+      const isTopUp = transaction.type === "TOP_UP";
+      const isDeduction = transaction.type === "DEDUCTION";
       await tx.student.update({
         where: { id: transaction.student_id },
         data: {
-          balance: { decrement: transaction.amount },
-          paid: { decrement: transaction.amount },
+          total: {
+            decrement: isTopUp
+              ? transaction.amount
+              : isDeduction
+              ? transaction.amount.negated()
+              : new Decimal(0),
+          },
+          to_pay: {
+            decrement: isDeduction ? transaction.amount : new Decimal(0),
+          },
+          balance: {
+            decrement: isTopUp
+              ? transaction.amount
+              : isDeduction
+              ? transaction.amount.negated()
+              : new Decimal(0),
+          },
         },
       });
     }
