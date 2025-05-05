@@ -137,7 +137,7 @@ model Student {
   test_center             String?                   @db.VarChar(50)
   title                   String?                   @db.VarChar(20)
   balance                 Decimal?                  @default(0.00) @db.Decimal(65, 2)
-  paid                    Decimal?                  @default(0.00) @db.Decimal(65, 2)
+  to_pay                  Decimal?                  @default(0.00) @db.Decimal(65, 2)
   country                 String?                   @db.VarChar(100)
   expiration_date         DateTime?                 @db.Timestamp(6)
   total                   Decimal?                  @default(0.00) @db.Decimal(65, 2)
