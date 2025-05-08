@@ -2,11 +2,11 @@ import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
 import bcrypt from "bcrypt";
 import {
-  getUser as getSingleUser,
-  createUser,
+  getUserService,
+  createUserService,
   checkUserExist,
-  updateUser,
-} from "../services/db/auth/users.js";
+  updateUserService,
+} from "../services/db/auth/userService.js";
 import { Request } from "express";
 import { User } from "@prisma/client";
 import { generateUniqueNumericalID } from "../services/db/auxFunctions.js";
@@ -43,20 +43,20 @@ const authUser: RequestHandler = asyncHandler(async (req, res) => {
     res.status(401).json({ message: "Invalid email or password" });
   }
 
-  const user: User[] = await getSingleUser({ email: email });
+  const user: User = await getUserService({ email: email });
 
-  const comparePassword = await bcrypt.compare(password, user[0].password);
+  const comparePassword = await bcrypt.compare(password, user.password);
 
   // Generate token
   if (comparePassword) {
-    const token: string = generateToken(res, user[0].id);
+    const token: string = generateToken(res, user.id);
     // Remove password from user object
     const userWithoutPassword = (({
       password,
       deleted_at,
       created_at,
       ...rest
-    }) => rest)(user[0]);
+    }) => rest)(user);
     const data = { ...userWithoutPassword, api_token: token };
 
     res.status(200).json(convertKeysToCamelCase(data));
@@ -106,13 +106,13 @@ const registerUser: RequestHandler = asyncHandler(
       password: hashedPassword,
     };
 
-    const user = await createUser(data);
+    const user = await createUserService(data);
 
     // Remove password from user object
     const userWithoutPassword = (({ password, ...rest }) => rest)(user);
     delete userWithoutPassword.deleted_at;
 
-    res.status(201).json(convertKeysToCamelCase(userWithoutPassword));
+    res.status(201).json(userWithoutPassword);
   }
 );
 
@@ -172,7 +172,7 @@ const resetPassword: RequestHandler = asyncHandler(
       password: hashedPassword,
     };
 
-    const user = await updateUser(data);
+    const user = await updateUserService(data);
     // Delete password from user object
     delete user.password;
     delete user.deleted_at;
@@ -180,7 +180,7 @@ const resetPassword: RequestHandler = asyncHandler(
     // Remove token from database
     await updateTokenRecord({ token: req.token, is_used: true });
 
-    res.status(201).json(convertKeysToCamelCase(user));
+    res.status(201).json(user);
   }
 );
 
@@ -189,25 +189,25 @@ const resetPassword: RequestHandler = asyncHandler(
 // @access      public
 const validateToken: RequestHandler = asyncHandler(
   async (req: CustomRequest, res) => {
-    const token = req.body.token;
+    const { token } = req.body;
 
-    // Check that body is present
+    // Check for token
     if (!token) {
       res.status(400).json({ message: "No token provided!" });
+      return;
     }
 
-    // Check if token exist in database
+    // Check if token exists
     const tokenRecord = await getTokenRecord(token);
-
     if (!tokenRecord) {
       res.status(401).json({ message: "Token is invalid!" });
+      return;
     }
 
-    const tokenAgeInMinutes: number =
-      (Date.now() - Number(tokenRecord.created_at)) / (1000 * 60);
-
-    if (tokenAgeInMinutes > 5 || tokenRecord.is_used) {
+    // Check if token is expired
+    if (tokenRecord.expires < new Date()) {
       res.status(401).json({ message: "Expired Token!" });
+      return;
     }
 
     res.status(200).json({ message: "Token is valid!" });

@@ -1,98 +1,50 @@
 import prisma from "../../../prismaClient.js";
 // Return all users
 async function getAllUsers() {
-    try {
-        const record = await prisma.user.findMany();
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting records from database!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+    const record = await prisma.user.findMany();
+    return record;
 }
 // Return single user
 async function getUser({ id, email }) {
-    try {
-        const record = await prisma.user.findMany({
-            where: {
-                OR: [{ id: id }, { email: email }],
-            },
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while getting record from database!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+    const record = await prisma.user.findMany({
+        where: {
+            OR: [{ id: id }, { email: email }],
+        },
+    });
+    return record;
 }
 // Update user
 async function updateUser(data) {
-    try {
-        const record = await prisma.user.update({
-            where: { id: data.id },
-            data: data,
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem while updating record in database!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+    const record = await prisma.user.update({
+        where: { id: data.id },
+        data: data,
+    });
+    return record;
 }
 // Create new user
 async function createUser(data) {
-    try {
-        const record = prisma.user.create({
-            data: data,
-        });
-        return record;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem creating new user!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+    const record = prisma.user.create({
+        data: data,
+    });
+    return record;
 }
 // Delete user
 async function deleteUsers(ids) {
-    try {
-        for (const id of ids) {
-            await prisma.user.delete({
-                where: { id: id },
-            });
-        }
-        return true;
+    for (const id of ids) {
+        await prisma.user.delete({
+            where: { id: id },
+        });
     }
-    catch (error) {
-        throw new Error("Prisma encountered a problem deleting record/s from database");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+    return true;
 }
 // Check user exist
 async function checkUserExist({ email, id, }) {
-    try {
-        const record = await prisma.user.findMany({
-            where: {
-                OR: [{ email: email }, { id: id }],
-            },
-        });
-        return record.length > 0 ? true : false;
-    }
-    catch (error) {
-        throw new Error("Prisma encountered a problem checking if record exists!");
-    }
-    finally {
-        await prisma.$disconnect();
-    }
+    const record = await prisma.user.findMany({
+        where: {
+            OR: [{ email: email }, { id: id }],
+        },
+    });
+    return record.length > 0 ? true : false;
 }
 export { getAllUsers, getUser, createUser, updateUser, deleteUsers, checkUserExist, };
 //# sourceMappingURL=users.js.map

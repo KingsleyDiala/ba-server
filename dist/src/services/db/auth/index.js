@@ -1,28 +1,27 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 async function createTokenRecord(data) {
     try {
-        const record = await prisma.passwordResetToken.create({
+        const record = await prisma.verificationToken.create({
             data,
         });
         return record;
     }
     catch (error) {
-        console.error('Error creating record:', error);
+        console.error("Error creating record:", error);
         throw error;
     }
 }
-;
 // Get a single record from reset password token table
 async function getTokenRecord(token) {
     try {
-        const record = await prisma.passwordResetToken.findUnique({
+        const record = await prisma.verificationToken.findUnique({
             where: { token: token },
         });
         return record;
     }
     catch (error) {
-        throw new Error('Error getting record: ' + error);
+        throw new Error("Error getting record: " + error);
     }
 }
 // Update a single record from reset password token table
@@ -31,14 +30,14 @@ async function updateTokenRecord(data) {
     // delete token from data object
     delete data.token;
     try {
-        const record = await prisma.passwordResetToken.update({
+        const record = await prisma.verificationToken.update({
             where: { token: token },
             data: data,
         });
         return record;
     }
     catch (error) {
-        throw new Error('Error updating record: ' + error);
+        throw new Error("Error updating record: " + error);
     }
 }
 export { createTokenRecord, getTokenRecord, updateTokenRecord };
