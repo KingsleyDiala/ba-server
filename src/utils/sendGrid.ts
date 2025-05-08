@@ -1,7 +1,7 @@
 import sgMail from "@sendgrid/mail";
 import { MailDataRequired } from "@sendgrid/mail";
 import { resetPasswordEmail } from "../email/resetPassword.js";
-import { getUser } from "../services/db/auth/users.js";
+import { getUserService } from "../services/db/auth/userService.js";
 import { nanoid } from "nanoid";
 import { createTokenRecord } from "../services/db/auth/index.js";
 
@@ -15,14 +15,14 @@ export const sendResetPasswordEmail = async (
   const recordId: string = nanoid(20);
   try {
     // Get user by email
-    const user = await getUser({ email: options.to as any });
+    const user = await getUserService({ email: options.to as any });
 
     // Store token in db
-    await createTokenRecord({ token, user_id: user[0].id, id: recordId });
+    await createTokenRecord({ token, user_id: user.id, id: recordId });
 
     // Generate email html
     const emailHtml = resetPasswordEmail({
-      userFirstName: user[0].first_name,
+      userFirstName: user.first_name,
       resetPasswordLink: url,
     });
 

@@ -1,0 +1,97 @@
+import { User } from "@prisma/client";
+import prisma from "../../../prismaClient.js";
+
+// Return all users
+async function getAllUsersService(): Promise<User[]> {
+  return prisma.user.findMany({
+    where: { deleted_at: null },
+    include: { roles: true },
+  });
+}
+
+// Return single user
+async function getUserService({
+  id,
+  email,
+}: {
+  id?: string;
+  email?: string;
+}): Promise<User | null> {
+  if (!id && !email) {
+    throw new Error("ID or email is required");
+  }
+  return prisma.user.findFirst({
+    where: {
+      OR: [{ id }, { email }],
+      deleted_at: null,
+    },
+    include: { roles: true, image: true },
+  });
+}
+
+// Update user
+async function updateUserService(
+  data: Partial<User> & { id: string }
+): Promise<User> {
+  if (!data.id) {
+    throw new Error("User ID is required");
+  }
+  return prisma.user.update({
+    where: { id: data.id },
+    data: {
+      ...data,
+    },
+    include: { roles: true, image: true },
+  });
+}
+
+// Create new user
+async function createUserService(
+  data: Omit<User, "id" | "created_at" | "deleted_at" | "archived_at">
+): Promise<User> {
+  return prisma.user.create({
+    data: {
+      ...data,
+      created_at: new Date(),
+    },
+    include: { roles: true, image: true },
+  });
+}
+
+// Delete user (soft delete)
+async function deleteUsersService(ids: string[]): Promise<boolean> {
+  await prisma.user.updateMany({
+    where: { id: { in: ids }, deleted_at: null },
+    data: { deleted_at: new Date() },
+  });
+  return true;
+}
+
+// Check user exists
+async function checkUserExist({
+  email,
+  id,
+}: {
+  email?: string;
+  id?: string;
+}): Promise<boolean> {
+  if (!id && !email) {
+    return false;
+  }
+  const record = await prisma.user.findFirst({
+    where: {
+      OR: [{ email }, { id }],
+      deleted_at: null,
+    },
+  });
+  return !!record;
+}
+
+export {
+  getAllUsersService,
+  getUserService,
+  createUserService,
+  updateUserService,
+  deleteUsersService,
+  checkUserExist,
+};

@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
 import bcrypt from "bcrypt";
-import { getUser as getSingleUser, createUser, checkUserExist, updateUser, } from "../services/db/auth/users.js";
+import { getUserService, createUserService, checkUserExist, updateUserService, } from "../services/db/auth/userService.js";
 import { generateUniqueNumericalID } from "../services/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
@@ -21,13 +21,13 @@ const authUser = asyncHandler(async (req, res) => {
     if (!userExist) {
         res.status(401).json({ message: "Invalid email or password" });
     }
-    const user = await getSingleUser({ email: email });
-    const comparePassword = await bcrypt.compare(password, user[0].password);
+    const user = await getUserService({ email: email });
+    const comparePassword = await bcrypt.compare(password, user.password);
     // Generate token
     if (comparePassword) {
-        const token = generateToken(res, user[0].id);
+        const token = generateToken(res, user.id);
         // Remove password from user object
-        const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user[0]);
+        const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user);
         const data = { ...userWithoutPassword, api_token: token };
         res.status(200).json(convertKeysToCamelCase(data));
     }
@@ -67,11 +67,11 @@ const registerUser = asyncHandler(async (req, res) => {
         id: userID,
         password: hashedPassword,
     };
-    const user = await createUser(data);
+    const user = await createUserService(data);
     // Remove password from user object
     const userWithoutPassword = (({ password, ...rest }) => rest)(user);
     delete userWithoutPassword.deleted_at;
-    res.status(201).json(convertKeysToCamelCase(userWithoutPassword));
+    res.status(201).json(userWithoutPassword);
 });
 // FORGOT PASSWORD
 // @desc        Forgot password
@@ -115,31 +115,34 @@ const resetPassword = asyncHandler(async (req, res) => {
         id: req.user?.id,
         password: hashedPassword,
     };
-    const user = await updateUser(data);
+    const user = await updateUserService(data);
     // Delete password from user object
     delete user.password;
     delete user.deleted_at;
     // Remove token from database
     await updateTokenRecord({ token: req.token, is_used: true });
-    res.status(201).json(convertKeysToCamelCase(user));
+    res.status(201).json(user);
 });
 // @desc        Validate user token
 // route        POST api/v1/auth/token/validate
 // @access      public
 const validateToken = asyncHandler(async (req, res) => {
-    const token = req.body.token;
-    // Check that body is present
+    const { token } = req.body;
+    // Check for token
     if (!token) {
         res.status(400).json({ message: "No token provided!" });
+        return;
     }
-    // Check if token exist in database
+    // Check if token exists
     const tokenRecord = await getTokenRecord(token);
     if (!tokenRecord) {
         res.status(401).json({ message: "Token is invalid!" });
+        return;
     }
-    const tokenAgeInMinutes = (Date.now() - Number(tokenRecord.created_at)) / (1000 * 60);
-    if (tokenAgeInMinutes > 5 || tokenRecord.is_used) {
+    // Check if token is expired
+    if (tokenRecord.expires < new Date()) {
         res.status(401).json({ message: "Expired Token!" });
+        return;
     }
     res.status(200).json({ message: "Token is valid!" });
 });

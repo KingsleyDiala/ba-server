@@ -1,45 +1,45 @@
-import { PrismaClient } from '@prisma/client';
-import { PasswordResetToken } from '@prisma/client';
+import { PrismaClient } from "@prisma/client";
+import { VerificationToken } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-async function createTokenRecord(data: any): Promise<PasswordResetToken> {
+async function createTokenRecord(data: any): Promise<VerificationToken> {
   try {
-    const record = await prisma.passwordResetToken.create({
+    const record = await prisma.verificationToken.create({
       data,
     });
     return record;
   } catch (error) {
-    console.error('Error creating record:', error);
+    console.error("Error creating record:", error);
     throw error;
   }
-};
+}
 
 // Get a single record from reset password token table
-async function getTokenRecord(token: string): Promise<PasswordResetToken> {
+async function getTokenRecord(token: string): Promise<VerificationToken> {
   try {
-    const record = await prisma.passwordResetToken.findUnique({
-      where: {token: token},
+    const record = await prisma.verificationToken.findUnique({
+      where: { token: token },
     });
     return record;
   } catch (error) {
-    throw new Error('Error getting record: ' + error);
+    throw new Error("Error getting record: " + error);
   }
 }
 
 // Update a single record from reset password token table
-async function updateTokenRecord(data: any): Promise<PasswordResetToken> {
+async function updateTokenRecord(data: any): Promise<VerificationToken> {
   const token = data.token;
   // delete token from data object
   delete data.token;
   try {
-    const record = await prisma.passwordResetToken.update({
-      where: {token: token},
+    const record = await prisma.verificationToken.update({
+      where: { token: token },
       data: data,
     });
     return record;
   } catch (error) {
-    throw new Error('Error updating record: ' + error);
+    throw new Error("Error updating record: " + error);
   }
 }
 
