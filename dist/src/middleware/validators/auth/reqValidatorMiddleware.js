@@ -16,9 +16,15 @@ const loginValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
 // Signup validation
 const signupValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
     await check("email", "Email is required").isEmail().run(req);
-    await check("password", "Password is required").isLength({ min: 6 }).run(req);
-    await check("first_name", "First name is required").isLength({ min: 2 }).run(req);
-    await check("last_name", "Last name is required").isLength({ min: 2 }).run(req);
+    await check("password", "Password is required")
+        .isLength({ min: 6 })
+        .run(req);
+    await check("first_name", "First name is required")
+        .isLength({ min: 2 })
+        .run(req);
+    await check("last_name", "Last name is required")
+        .isLength({ min: 2 })
+        .run(req);
     // Return validation errors
     const result = validationResult(req);
     if (!result.isEmpty()) {
@@ -60,12 +66,20 @@ const deleteValidatorMiddleware = expressAsyncHandler(async (req, res, next) => 
 // Register ticket validation
 const registerTicketValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
     // check that required fields are provided
-    await check("student_id", "Student ID is required").isLength({ min: 1 }).run(req);
+    await check("student_id", "Student ID is required")
+        .isLength({ min: 1 })
+        .run(req);
     await check("unit", "Unit name is required").isLength({ min: 1 }).run(req);
     await check("price", "Price is required").isNumeric().run(req);
-    await check("drive_type", "Drive_type is required").isLength({ min: 1 }).run(req);
-    await check("payment_method", "Payment method is required").isLength({ min: 1 }).run(req);
-    await check("order_id", "Order ID is required").isLength({ min: 1 }).run(req);
+    await check("drive_type", "Drive_type is required")
+        .isLength({ min: 1 })
+        .run(req);
+    await check("payment_method", "Payment method is required")
+        .isLength({ min: 1 })
+        .run(req);
+    await check("order_id", "Order ID is required")
+        .isLength({ min: 1 })
+        .run(req);
     // Return validation errors
     const result = validationResult(req);
     if (!result.isEmpty()) {
@@ -89,7 +103,13 @@ const forgotPasswordValidatorMiddleware = expressAsyncHandler(async (req, res, n
     }
 });
 const resetPasswordValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
-    await check("new_password", "Password is required").isLength({ min: 8 }).run(req);
+    await check("new_password", "Password is required")
+        .isLength({ min: 8 })
+        .run(req);
+    await check("current_password", "Current password must be greater than 8")
+        .isLength({ min: 8 })
+        .optional()
+        .run(req);
     // Return validation errors
     const result = validationResult(req);
     if (!result.isEmpty()) {
