@@ -1,4 +1,5 @@
 import prisma from "../../../prismaClient.js";
+import { BadRequestError } from "../../../../src/middleware/appError.js";
 // Return all users
 async function getAllUsersService() {
     return prisma.user.findMany({
@@ -9,7 +10,7 @@ async function getAllUsersService() {
 // Return single user
 async function getUserService({ id, email, }) {
     if (!id && !email) {
-        throw new Error("ID or email is required");
+        throw new BadRequestError("ID or email is required");
     }
     return prisma.user.findFirst({
         where: {
@@ -20,12 +21,12 @@ async function getUserService({ id, email, }) {
     });
 }
 // Update user
-async function updateUserService(data) {
-    if (!data.id) {
-        throw new Error("User ID is required");
+async function updateUserService(id, data) {
+    if (!id) {
+        throw new BadRequestError("User ID is required");
     }
     return prisma.user.update({
-        where: { id: data.id },
+        where: { id },
         data: {
             ...data,
         },

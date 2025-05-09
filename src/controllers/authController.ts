@@ -168,11 +168,10 @@ const resetPassword: RequestHandler = asyncHandler(
     const hashedPassword = await bcrypt.hash(new_password, 10);
 
     const data = {
-      id: req.user?.id,
       password: hashedPassword,
     };
 
-    const user = await updateUserService(data);
+    const user = await updateUserService(req.user?.id, data);
     // Delete password from user object
     delete user.password;
     delete user.deleted_at;
