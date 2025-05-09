@@ -11,6 +11,10 @@ import { Request } from "express";
 
 // Types
 import { User } from "@prisma/client";
+import {
+  BadRequestError,
+  NotFoundError,
+} from "../../src/middleware/appError.js";
 
 interface CustomRequest extends Request {
   user?: User;
@@ -40,15 +44,13 @@ const getUserController: RequestHandler = asyncHandler(
 
       // Make sure id is provided
       if (!id) {
-        res.status(400);
-        throw new Error("No record specified.");
+        throw new BadRequestError("No record specified.");
       }
 
       const recordExist = await checkUserExist({ id });
 
       if (!recordExist) {
-        res.status(404);
-        throw new Error(
+        throw new NotFoundError(
           `Record not found! Cannot update record with id ${id}.`
         );
       }
@@ -70,29 +72,25 @@ const getUserController: RequestHandler = asyncHandler(
 const updateUserController: RequestHandler = asyncHandler(
   async (req: CustomRequest, res, next) => {
     try {
-      const { id, password, ...rest } = req.body;
+      const { password, ...rest } = req.body;
+      const { id } = req.params;
 
       // Make sure id is provided
       if (!id) {
-        res.status(400);
-        throw new Error("No record specified.");
+        throw new BadRequestError("No record specified.");
       }
 
       const recordExist = await checkUserExist({ id: id });
 
       if (!recordExist) {
-        res.status(404);
-        throw new Error(
+        throw new NotFoundError(
           `Record not found! Cannot update record with id ${id}.`
         );
       }
 
-      const updated_by = req.user.id;
-      const updated_at = new Date().toISOString();
+      const data = { ...rest };
 
-      const data = { ...rest, updated_by, updated_at, id };
-
-      const updatedRecord = await updateUserService(data);
+      const updatedRecord = await updateUserService(id, data);
 
       const responseData = (({ password, ...rest }) => rest)(updatedRecord);
       delete responseData.deleted_at;
@@ -119,8 +117,7 @@ const deleteUserController: RequestHandler = asyncHandler(
         idsArray.length === 0 ||
         !req.body.ids
       ) {
-        res.status(400);
-        throw new Error("Invalid or missing IDs.");
+        throw new BadRequestError("Invalid or missing IDs.");
       }
 
       for (const id of idsArray) {
@@ -128,8 +125,7 @@ const deleteUserController: RequestHandler = asyncHandler(
 
         // Return error if id doesn't exist
         if (!recordExist) {
-          res.status(404);
-          throw new Error(
+          throw new NotFoundError(
             `Record not found! Cannot delete record with ID ${id}.`
           );
         }
