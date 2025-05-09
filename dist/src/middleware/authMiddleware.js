@@ -2,7 +2,8 @@ import jwt from "jsonwebtoken";
 import expressAsyncHandler from "express-async-handler";
 import { getUserService } from "../services/db/auth/userService.js";
 import { getTokenRecord } from "../services/db/auth/index.js";
-const protect = expressAsyncHandler(async (req, res, next) => {
+import { UnauthorizedError } from "./appError.js";
+const protect = expressAsyncHandler(async (req, _, next) => {
     let token;
     // Extract token from cookies or Authorization header
     if (req.cookies?.jwt) {
@@ -13,31 +14,28 @@ const protect = expressAsyncHandler(async (req, res, next) => {
         token = req.headers.authorization.split(" ")[1];
     }
     if (!token) {
-        res.status(401).json({ message: "Not authorized. No Token." });
-        return;
+        throw new UnauthorizedError("Not authorized. No Token.");
     }
     try {
         // Verify JWT
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         // Check if token is expired
         if (decoded.exp && decoded.exp * 1000 < Date.now()) {
-            res.status(401).json({ message: "Not authorized. Expired Token." });
-            return;
+            throw new UnauthorizedError("Not authorized. Expired Token.");
         }
         // Fetch user
         const user = await getUserService({ id: decoded.userId });
         if (!user) {
-            res.status(401).json({ message: "Not authorized. User not found." });
-            return;
+            throw new UnauthorizedError("Not authorized. User not found.");
         }
         req.user = user;
         next();
     }
     catch (error) {
-        res.status(401).json({ message: "Not authorized. Invalid Token." });
+        throw new UnauthorizedError("Not authorized. Invalid Token.");
     }
 });
-const resetPasswordMiddleware = expressAsyncHandler(async (req, res, next) => {
+const resetPasswordMiddleware = expressAsyncHandler(async (req, _, next) => {
     let token;
     // Extract token from Authorization header
     if (req.headers.authorization &&
@@ -45,36 +43,42 @@ const resetPasswordMiddleware = expressAsyncHandler(async (req, res, next) => {
         token = req.headers.authorization.split(" ")[1];
     }
     if (!token) {
-        res.status(401).json({ message: "Not authorized. No Token." });
-        return;
+        throw new UnauthorizedError("Not authorized. No Token.");
     }
     try {
         // Fetch verification token
         const tokenRecord = await getTokenRecord(token);
         if (!tokenRecord) {
-            res.status(401).json({ message: "Not authorized. Invalid Token." });
-            return;
+            // If no token record is found, validate the token to see if valid
+            // Verify JWT
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            // Check if token is expired
+            if (decoded.exp && decoded.exp * 1000 < Date.now()) {
+                throw new UnauthorizedError("Not authorized. Expired Token.");
+            }
+            // Fetch user
+            const user = await getUserService({ id: decoded.userId });
+            if (!user) {
+                throw new UnauthorizedError("Not authorized. User not found.");
+            }
+            req.user = user;
+            return next();
         }
         // Check if token is expired
         if (tokenRecord.expires < new Date()) {
-            res.status(401).json({
-                message: "Not authorized. Expired Token. Request new password again.",
-            });
-            return;
+            throw new UnauthorizedError("Not authorized. Expired Token. Request new password again.");
         }
         // Fetch user
         const user = await getUserService({ id: tokenRecord.user_id });
         if (!user) {
-            res.status(401).json({ message: "Not authorized. User not found." });
-            return;
+            throw new UnauthorizedError("Not authorized. User not found.");
         }
         req.user = user;
         req.token = token;
         next();
     }
     catch (error) {
-        console.error(error);
-        res.status(401).json({ message: "Not authorized. Invalid Token." });
+        throw new UnauthorizedError("Not authorized. Invalid Token.");
     }
 });
 export { protect, resetPasswordMiddleware };

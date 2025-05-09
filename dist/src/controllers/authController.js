@@ -6,144 +6,178 @@ import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
 import { updateTokenRecord, getTokenRecord, } from "../services/db/auth/index.js";
 import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
+import { BadRequestError, ConflictError, InternalServerError, UnauthorizedError, } from "../../src/middleware/appError.js";
 // @desc        Auth user/set token
 // route        POST api/v1/auth/login
 // @access      Public
-const authUser = asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
-    // Make sure there credentials are given
-    if (!email || !password) {
-        res.status(400).json({ message: "Missing credentials" });
+const authUser = asyncHandler(async (req, res, next) => {
+    try {
+        const { email, password } = req.body;
+        // Make sure there credentials are given
+        if (!email || !password) {
+            throw new BadRequestError("Missing credentials");
+        }
+        // check that user exist
+        const userExist = await checkUserExist({ email: email });
+        // Authentication forbidden if email doesn't exit
+        if (!userExist) {
+            throw new UnauthorizedError("Invalid email or password");
+        }
+        const user = await getUserService({ email: email });
+        const comparePassword = await bcrypt.compare(password, user.password);
+        // Generate token
+        if (comparePassword) {
+            const token = generateToken(res, user.id);
+            // Remove password from user object
+            const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user);
+            const data = { ...userWithoutPassword, api_token: token };
+            res.status(200).json(convertKeysToCamelCase(data));
+        }
+        else {
+            throw new UnauthorizedError("Invalid email or password");
+        }
     }
-    // check that user exist
-    const userExist = await checkUserExist({ email: email });
-    // Authentication forbidden if email doesn't exit
-    if (!userExist) {
-        res.status(401).json({ message: "Invalid email or password" });
-    }
-    const user = await getUserService({ email: email });
-    const comparePassword = await bcrypt.compare(password, user.password);
-    // Generate token
-    if (comparePassword) {
-        const token = generateToken(res, user.id);
-        // Remove password from user object
-        const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user);
-        const data = { ...userWithoutPassword, api_token: token };
-        res.status(200).json(convertKeysToCamelCase(data));
-    }
-    else {
-        res.status(401).json({ message: "Invalid email or password" });
+    catch (error) {
+        next(error);
     }
 });
 // @desc        Register user
 // route        POST api/v1/auth/register
 // @access      Private
-const registerUser = asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
-    // Check that body is present
-    if (!req.body) {
-        res.status(400).json({ message: "No data provided!" });
-    }
-    const userExists = await checkUserExist({ email: email });
-    // check that user doesn't exist in database
-    if (userExists) {
-        res.status(409).json({ message: "User already exists!" });
-    }
-    // generate new id
-    let userID;
-    let checkIDTaken = true;
-    // Generate new id if id already assigned to a user.
-    while (checkIDTaken) {
-        userID = generateUniqueNumericalID(10);
-        checkIDTaken = await checkUserExist({ id: userID });
-        if (!checkIDTaken) {
-            break;
+const registerUser = asyncHandler(async (req, res, next) => {
+    try {
+        const { email, password } = req.body;
+        // Check that body is present
+        if (!req.body) {
+            throw new BadRequestError("No data provided!");
         }
+        const userExists = await checkUserExist({ email: email });
+        // check that user doesn't exist in database
+        if (userExists) {
+            throw new ConflictError("Benutzer existiert bereits!");
+        }
+        // generate new id
+        let userID;
+        let checkIDTaken = true;
+        // Generate new id if id already assigned to a user.
+        while (checkIDTaken) {
+            userID = generateUniqueNumericalID(10);
+            checkIDTaken = await checkUserExist({ id: userID });
+            if (!checkIDTaken) {
+                break;
+            }
+        }
+        // Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const data = {
+            ...req.body,
+            id: userID,
+            password: hashedPassword,
+        };
+        const user = await createUserService(data);
+        // Remove password from user object
+        const userWithoutPassword = (({ password, ...rest }) => rest)(user);
+        delete userWithoutPassword.deleted_at;
+        res.status(201).json(userWithoutPassword);
     }
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const data = {
-        ...req.body,
-        id: userID,
-        password: hashedPassword,
-    };
-    const user = await createUserService(data);
-    // Remove password from user object
-    const userWithoutPassword = (({ password, ...rest }) => rest)(user);
-    delete userWithoutPassword.deleted_at;
-    res.status(201).json(userWithoutPassword);
+    catch (error) {
+        next(error);
+    }
 });
 // FORGOT PASSWORD
 // @desc        Forgot password
 // route        POST api/v1/auth/forgot-password
 // @access      Private
-const forgotPassword = asyncHandler(async (req, res) => {
-    const { email } = req.body;
-    // Check that body is provided
-    if (!email) {
-        res.status(400).json({ message: "No data provided!" });
+const forgotPassword = asyncHandler(async (req, res, next) => {
+    try {
+        const { email } = req.body;
+        // Check that body is provided
+        if (!email) {
+            throw new BadRequestError("No data provided!");
+        }
+        const userExists = await checkUserExist({ email: email });
+        // check that user doesn't exist in database
+        if (!userExists) {
+            throw new BadRequestError("User doesn't exists!");
+        }
+        // Send reset password email
+        const response = await sendResetPasswordEmail({
+            to: `${email}`,
+            from: "k.diala@kingstine.com",
+            subject: "Passwort zurücksetzen",
+        });
+        if (response[0].statusCode !== 202) {
+            throw new InternalServerError("Error sending email!");
+        }
+        res.status(200).json({
+            message: "Prüfe deine E-Mail, um dein Passwort zurückzusetzen!",
+        });
     }
-    const userExists = await checkUserExist({ email: email });
-    // check that user doesn't exist in database
-    if (!userExists) {
-        res.status(404).json({ message: "User doesn't exists!" });
+    catch (error) {
+        next(error);
     }
-    // Send reset password email
-    const response = await sendResetPasswordEmail({
-        to: `${email}`,
-        from: "k.diala@kingstine.com",
-        subject: "Reset Password",
-    });
-    if (response[0].statusCode !== 202) {
-        res.status(500).json({ message: "Error sending email!" });
-    }
-    res.status(200).json({ message: "Check email to reset password!" });
 });
 // RESET PASSWORD
 // @desc        Reset user password
 // route        POST api/v1/auth/reset-password
 // @access      Private
-const resetPassword = asyncHandler(async (req, res) => {
-    const { new_password } = req.body;
-    // Check that body is present
-    if (!req.body) {
-        res.status(400).json({ message: "No data provided!" });
+const resetPassword = asyncHandler(async (req, res, next) => {
+    try {
+        const { new_password, current_password } = req.body;
+        // Check that body is present
+        if (!req.body) {
+            throw new BadRequestError("No data provided!");
+        }
+        // compare current password
+        if (current_password) {
+            const comparePassword = await bcrypt.compare(current_password, req.user.password);
+            if (!comparePassword) {
+                throw new UnauthorizedError("Das aktuelle Passwort ist ungültig.");
+            }
+        }
+        // Hash password
+        const hashedPassword = await bcrypt.hash(new_password, 10);
+        const data = {
+            password: hashedPassword,
+        };
+        const user = await updateUserService(req.user?.id, data);
+        // Delete password from user object
+        delete user.password;
+        delete user.deleted_at;
+        if (!current_password) {
+            // Remove token from database
+            await updateTokenRecord({ token: req.token });
+        }
+        res.status(201).json(user);
     }
-    // Hash password
-    const hashedPassword = await bcrypt.hash(new_password, 10);
-    const data = {
-        password: hashedPassword,
-    };
-    const user = await updateUserService(req.user?.id, data);
-    // Delete password from user object
-    delete user.password;
-    delete user.deleted_at;
-    // Remove token from database
-    await updateTokenRecord({ token: req.token, is_used: true });
-    res.status(201).json(user);
+    catch (error) {
+        next(error);
+    }
 });
 // @desc        Validate user token
 // route        POST api/v1/auth/token/validate
 // @access      public
-const validateToken = asyncHandler(async (req, res) => {
-    const { token } = req.body;
-    // Check for token
-    if (!token) {
-        res.status(400).json({ message: "No token provided!" });
-        return;
+const validateToken = asyncHandler(async (req, res, next) => {
+    try {
+        const { token } = req.body;
+        // Check for token
+        if (!token) {
+            throw new BadRequestError("No token provided!");
+        }
+        // Check if token exists
+        const tokenRecord = await getTokenRecord(token);
+        if (!tokenRecord) {
+            throw new UnauthorizedError("Token is invalid!");
+        }
+        // Check if token is expired
+        if (tokenRecord.expires < new Date()) {
+            throw new UnauthorizedError("Expired Token!");
+        }
+        res.status(200).json({ message: "Token is valid!" });
     }
-    // Check if token exists
-    const tokenRecord = await getTokenRecord(token);
-    if (!tokenRecord) {
-        res.status(401).json({ message: "Token is invalid!" });
-        return;
+    catch (error) {
+        next(error);
     }
-    // Check if token is expired
-    if (tokenRecord.expires < new Date()) {
-        res.status(401).json({ message: "Expired Token!" });
-        return;
-    }
-    res.status(200).json({ message: "Token is valid!" });
 });
 // @desc        Logout user/destroy token
 // route        POST api/v1/auth/logout
