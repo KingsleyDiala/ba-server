@@ -1,12 +1,14 @@
 import asyncHandler from "express-async-handler";
 import bcrypt from "bcrypt";
 import { getUserService, createUserService, checkUserExist, updateUserService, } from "../services/db/auth/userService.js";
+import { UserStatus } from "@prisma/client";
 import { generateUniqueNumericalID } from "../services/db/auxFunctions.js";
 import generateToken from "../utils/generateToken.js";
 import { sendResetPasswordEmail } from "../utils/sendGrid.js";
 import { updateTokenRecord, getTokenRecord, } from "../services/db/auth/index.js";
 import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
 import { BadRequestError, ConflictError, InternalServerError, UnauthorizedError, } from "../../src/middleware/appError.js";
+import { isFuture } from "date-fns";
 // @desc        Auth user/set token
 // route        POST api/v1/auth/login
 // @access      Public
@@ -24,7 +26,16 @@ const authUser = asyncHandler(async (req, res, next) => {
             throw new UnauthorizedError("Invalid email or password");
         }
         const user = await getUserService({ email: email });
-        const comparePassword = await bcrypt.compare(password, user.password);
+        // Check that user is not locked out
+        if (isFuture(user.active_since) ||
+            user.archived_at ||
+            user.status === UserStatus.AUSSTEHEND ||
+            user.status === UserStatus.DEAKTIVIERT) {
+            throw new UnauthorizedError("Invalid email or password");
+        }
+        const comparePassword = user.temporary_password
+            ? bcrypt.compare(password, user.temporary_password)
+            : await bcrypt.compare(password, user.password);
         // Generate token
         if (comparePassword) {
             const token = generateToken(res, user.id);
@@ -139,11 +150,11 @@ const resetPassword = asyncHandler(async (req, res, next) => {
         const hashedPassword = await bcrypt.hash(new_password, 10);
         const data = {
             password: hashedPassword,
+            temporary_password: null,
         };
         const user = await updateUserService(req.user?.id, data);
         // Delete password from user object
         delete user.password;
-        delete user.deleted_at;
         if (!current_password) {
             // Remove token from database
             await updateTokenRecord({ token: req.token });

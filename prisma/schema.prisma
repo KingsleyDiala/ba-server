@@ -55,10 +55,13 @@ model User {
   middle_name        String?             @db.VarChar(25)
   email              String?             @unique @db.VarChar(50)
   alt_email          String?             @unique @db.VarChar(50)
-  email_verified       DateTime?           @map("email_verified") @db.Timestamp(6)
+  email_verified      DateTime?           @map("email_verified") @db.Timestamp(6)
   password           String?             @db.VarChar(200)
   phone              String?             @db.VarChar(20)
+  status             UserStatus?         @default(AKTIV)
+  active_since       DateTime?           @default(now()) @db.Timestamp(6)
   alt_phone          String?             @db.VarChar(20)
+  temporary_password String?             @db.VarChar(200)
   birthday           DateTime?             @db.Timestamp(6)
   country            String?             @db.VarChar(100)
   salutation         String?            @db.VarChar(10)
@@ -770,4 +773,11 @@ enum CreditTransactionType {
   TOP_UP
   DEDUCTION
   ADJUSTMENT
+}
+
+
+enum UserStatus {
+  AKTIV
+  DEAKTIVIERT
+  AUSSTEHEND
 }
