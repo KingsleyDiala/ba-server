@@ -1,12 +1,15 @@
 import { User } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import { BadRequestError } from "../../../../src/middleware/appError.js";
+import {
+  BadRequestError,
+  NotFoundError,
+} from "../../../../src/middleware/appError.js";
 
 // Return all users
 async function getAllUsersService(): Promise<User[]> {
   return prisma.user.findMany({
     where: { deleted_at: null },
-    include: { roles: true },
+    include: { roles: true, image: true },
   });
 }
 
@@ -18,8 +21,17 @@ async function getUserService({
   id?: string;
   email?: string;
 }): Promise<User | null> {
+  // Make sure id is provided
   if (!id && !email) {
-    throw new BadRequestError("ID or email is required");
+    throw new BadRequestError("No record specified.");
+  }
+
+  const recordExist = await checkUserExist({ id, email });
+
+  if (!recordExist) {
+    throw new NotFoundError(
+      `Record not found! Cannot update record with id ${id}.`
+    );
   }
   return prisma.user.findFirst({
     where: {
@@ -38,6 +50,15 @@ async function updateUserService(
   if (!id) {
     throw new BadRequestError("User ID is required");
   }
+
+  const recordExist = await checkUserExist({ id: id });
+
+  if (!recordExist) {
+    throw new NotFoundError(
+      `Record not found! Cannot update record with id ${id}.`
+    );
+  }
+
   return prisma.user.update({
     where: { id },
     data: {
@@ -54,7 +75,6 @@ async function createUserService(
   return prisma.user.create({
     data: {
       ...data,
-      created_at: new Date(),
     },
     include: { roles: true, image: true },
   });
@@ -62,9 +82,20 @@ async function createUserService(
 
 // Delete user (soft delete)
 async function deleteUsersService(ids: string[]): Promise<boolean> {
+  for (const id of ids) {
+    const recordExist = await checkUserExist({ id: id });
+
+    // Return error if id doesn't exist
+    if (!recordExist) {
+      throw new NotFoundError(
+        `Record not found! Cannot delete record with ID ${id}.`
+      );
+    }
+  }
+
   await prisma.user.updateMany({
     where: { id: { in: ids }, deleted_at: null },
-    data: { deleted_at: new Date() },
+    data: { deleted_at: new Date(), status: "DEAKTIVIERT" },
   });
   return true;
 }
