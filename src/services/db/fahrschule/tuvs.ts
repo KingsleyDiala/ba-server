@@ -75,8 +75,9 @@ async function deleteTuvs(ids: string[]): Promise<Prisma.BatchPayload> {
 
   await checkTuvExist(ids);
 
-  const res = await prisma.tuv.deleteMany({
+  const res = await prisma.tuv.updateMany({
     where: { id: { in: ids } },
+    data: { deleted_at: new Date() },
   });
 
   return res;

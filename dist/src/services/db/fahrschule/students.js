@@ -366,11 +366,10 @@ async function deleteStudentsService(ids) {
             throw new NotFoundError(`Eintrag nicht gefunden! Eintrag mit ID: ${id} kann nicht gelöscht werden.`);
         }
     }
-    for (const id of ids) {
-        await prisma.student.delete({
-            where: { id: id },
-        });
-    }
+    await prisma.student.updateMany({
+        where: { id: { in: ids } },
+        data: { deleted_at: new Date() },
+    });
     return true;
 }
 // Check student exist

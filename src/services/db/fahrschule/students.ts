@@ -446,11 +446,10 @@ async function deleteStudentsService(ids: string[]): Promise<boolean> {
     }
   }
 
-  for (const id of ids) {
-    await prisma.student.delete({
-      where: { id: id },
-    });
-  }
+  await prisma.student.updateMany({
+    where: { id: { in: ids } },
+    data: { deleted_at: new Date() },
+  });
   return true;
 }
 

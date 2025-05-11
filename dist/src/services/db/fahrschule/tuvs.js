@@ -56,8 +56,9 @@ async function deleteTuvs(ids) {
         throw new BadRequestError("Missing tuv IDs.");
     }
     await checkTuvExist(ids);
-    const res = await prisma.tuv.deleteMany({
+    const res = await prisma.tuv.updateMany({
         where: { id: { in: ids } },
+        data: { deleted_at: new Date() },
     });
     return res;
 }

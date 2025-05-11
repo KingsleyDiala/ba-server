@@ -3,6 +3,7 @@ import { registerStudent, updateStudent, deleteStudent, getStudents, getStudent,
 import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createStudentValidatorMiddleware as validateCreateBody, editStudentValidatorMiddleware as validateUpdateBody, } from "../../middleware/validators/fahrschule/studentValidationMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 const allowedFields = [
     "id",
     "first_name",
@@ -61,12 +62,12 @@ const allowedEditFields = [
 const studentRoutes = express.Router();
 studentRoutes
     .route("/")
-    .post(protect, validateExactFields(allowedFields), validateCreateBody, registerStudent)
-    .delete(protect, deleteStudent)
+    .post(protect, validateExactFields(allowedFields), validateCreateBody, auditLogMiddleware("Student"), registerStudent)
+    .delete(protect, auditLogMiddleware("Student"), deleteStudent)
     .get(protect, getStudents);
 studentRoutes
     .route("/:id")
-    .patch(protect, validateExactFields(allowedEditFields), validateUpdateBody, updateStudent)
+    .patch(protect, validateExactFields(allowedEditFields), validateUpdateBody, auditLogMiddleware("Student"), updateStudent)
     .get(protect, getStudent);
 studentRoutes.get("/:id/instructors", protect, getStudentsInstructorsController);
 export default studentRoutes;

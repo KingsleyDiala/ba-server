@@ -255,8 +255,9 @@ async function deleteTrainingDetailsService(ids: string[]): Promise<boolean> {
     );
   }
 
-  await prisma.drivingInstructor.deleteMany({
+  await prisma.drivingInstructor.updateMany({
     where: { id: { in: ids } },
+    data: { deleted_at: new Date() },
   });
 
   return true;

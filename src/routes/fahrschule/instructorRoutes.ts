@@ -17,6 +17,7 @@ import {
   updateInstructorValidatorMiddleware,
   deleteInstructorValidatorMiddleware,
 } from "../../middleware/validators/fahrschule/instructorValidationMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const allowedCreateFields = [
   "first_name",
@@ -51,12 +52,18 @@ const instructorRoutes = express.Router();
 
 instructorRoutes
   .route("/")
-  .delete(protect, deleteInstructorValidatorMiddleware, deleteInstructor)
+  .delete(
+    protect,
+    deleteInstructorValidatorMiddleware,
+    auditLogMiddleware("DrivingInstructor"),
+    deleteInstructor
+  )
   .get(protect, getInstructors)
   .post(
     protect,
     validateExactFields(allowedCreateFields),
     createInstructorValidatorMiddleware,
+    auditLogMiddleware("DrivingInstructor"),
     registerInstructor
   );
 
@@ -84,6 +91,7 @@ instructorRoutes
     protect,
     validateExactFields(allowedEditFieldsFields),
     updateInstructorValidatorMiddleware,
+    auditLogMiddleware("DrivingInstructor"),
     updateInstructor
   );
 

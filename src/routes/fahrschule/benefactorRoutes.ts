@@ -13,6 +13,7 @@ import {
   updateBenefactorValidatorMiddleware,
   deleteBenefactorValidatorMiddleware,
 } from "../../middleware/validators/fahrschule/benefactorValidationMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const benefactorRoutes = express.Router();
 
@@ -43,13 +44,15 @@ benefactorRoutes.post(
   validateExactFields(createFields),
   createBenefactorValidatorMiddleware,
   protect,
+  auditLogMiddleware("Benefactor"),
   registerBenefactor
 );
 benefactorRoutes.get("/", protect, getBenefactors);
-benefactorRoutes.post(
-  "/delete",
+benefactorRoutes.delete(
+  "/",
   protect,
   deleteBenefactorValidatorMiddleware,
+  auditLogMiddleware("Benefactor"),
   deleteBenefactor
 );
 benefactorRoutes
@@ -59,6 +62,7 @@ benefactorRoutes
     protect,
     validateExactFields(updateFields),
     updateBenefactorValidatorMiddleware,
+    auditLogMiddleware("Benefactor"),
     updateBenefactor
   );
 

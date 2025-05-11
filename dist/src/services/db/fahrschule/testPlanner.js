@@ -161,8 +161,9 @@ async function deleteTestPlans(ids) {
         }
     }
     // Delete records
-    const deletedTests = await prisma.testPlanner.deleteMany({
+    const deletedTests = await prisma.testPlanner.updateMany({
         where: { id: { in: ids } },
+        data: { deleted_at: new Date() },
     });
     return deletedTests;
 }

@@ -3,6 +3,7 @@ import { getAppointment, getAppointments, updateTestAppointmentController, creat
 import { protect } from "../../middleware/authMiddleware.js";
 import { createTrainingAppointmentValidatorMiddleware as validateCreateBody, updateTrainingAppointmentValidatorMiddleware as validateUpdateBody, } from "../../middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 const trainingAppointmentsRoutes = express.Router();
 const testFields = [
     "type",
@@ -22,10 +23,10 @@ const testFields = [
 ];
 trainingAppointmentsRoutes
     .route("/")
-    .delete(protect, validateExactFields(["ids"]), deleteAppointmentController)
+    .delete(protect, validateExactFields(["ids"]), auditLogMiddleware("TrainingAppointment"), deleteAppointmentController)
     .get(protect, getAppointments);
 // Create test appointment (Prüfung)
-trainingAppointmentsRoutes.post("/tests", protect, validateExactFields(testFields), validateCreateBody, createTestAppointmentController);
+trainingAppointmentsRoutes.post("/tests", protect, validateExactFields(testFields), validateCreateBody, auditLogMiddleware("TrainingAppointment"), createTestAppointmentController);
 const driveFields = [
     "type",
     "start",
@@ -41,11 +42,11 @@ const driveFields = [
     "email_invoice",
 ];
 // Create drive appointments (Fahrtermin)
-trainingAppointmentsRoutes.post("/practical", protect, validateExactFields(driveFields), validateCreateBody, createDriveAppointmentController);
+trainingAppointmentsRoutes.post("/practical", protect, validateExactFields(driveFields), validateCreateBody, auditLogMiddleware("TrainingAppointment"), createDriveAppointmentController);
 trainingAppointmentsRoutes
     .route("test/:id")
     .get(protect, getAppointment)
-    .patch(protect, validateExactFields(testFields), validateUpdateBody, updateTestAppointmentController);
-trainingAppointmentsRoutes.post("/practical/:id", protect, validateExactFields(driveFields), validateUpdateBody, updateDriveAppointmentController);
+    .patch(protect, validateExactFields(testFields), validateUpdateBody, auditLogMiddleware("TrainingAppointment"), updateTestAppointmentController);
+trainingAppointmentsRoutes.post("/practical/:id", protect, validateExactFields(driveFields), validateUpdateBody, auditLogMiddleware("TrainingAppointment"), updateDriveAppointmentController);
 export default trainingAppointmentsRoutes;
 //# sourceMappingURL=trainingAppointmentsRoutes.js.map

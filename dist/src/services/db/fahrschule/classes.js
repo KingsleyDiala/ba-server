@@ -66,7 +66,10 @@ async function deleteClasses(ids) {
         throw new BadRequestError("Missing class IDs.");
     }
     await checkClassExist(ids);
-    const res = await prisma.class.deleteMany({ where: { id: { in: ids } } });
+    const res = await prisma.class.updateMany({
+        where: { id: { in: ids } },
+        data: { deleted_at: new Date() },
+    });
     return res;
 }
 // Check class exist

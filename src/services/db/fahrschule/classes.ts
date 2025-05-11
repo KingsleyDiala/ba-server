@@ -81,7 +81,10 @@ async function deleteClasses(ids: string[]): Promise<Prisma.BatchPayload> {
 
   await checkClassExist(ids);
 
-  const res = await prisma.class.deleteMany({ where: { id: { in: ids } } });
+  const res = await prisma.class.updateMany({
+    where: { id: { in: ids } },
+    data: { deleted_at: new Date() },
+  });
 
   return res;
 }

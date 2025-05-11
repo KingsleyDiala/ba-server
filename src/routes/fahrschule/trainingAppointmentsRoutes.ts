@@ -14,6 +14,7 @@ import {
   updateTrainingAppointmentValidatorMiddleware as validateUpdateBody,
 } from "../../middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const trainingAppointmentsRoutes = express.Router();
 
@@ -36,7 +37,12 @@ const testFields = [
 
 trainingAppointmentsRoutes
   .route("/")
-  .delete(protect, validateExactFields(["ids"]), deleteAppointmentController)
+  .delete(
+    protect,
+    validateExactFields(["ids"]),
+    auditLogMiddleware("TrainingAppointment"),
+    deleteAppointmentController
+  )
   .get(protect, getAppointments);
 
 // Create test appointment (Prüfung)
@@ -45,6 +51,7 @@ trainingAppointmentsRoutes.post(
   protect,
   validateExactFields(testFields),
   validateCreateBody,
+  auditLogMiddleware("TrainingAppointment"),
   createTestAppointmentController
 );
 
@@ -69,6 +76,7 @@ trainingAppointmentsRoutes.post(
   protect,
   validateExactFields(driveFields),
   validateCreateBody,
+  auditLogMiddleware("TrainingAppointment"),
   createDriveAppointmentController
 );
 
@@ -79,6 +87,7 @@ trainingAppointmentsRoutes
     protect,
     validateExactFields(testFields),
     validateUpdateBody,
+    auditLogMiddleware("TrainingAppointment"),
     updateTestAppointmentController
   );
 
@@ -87,6 +96,7 @@ trainingAppointmentsRoutes.post(
   protect,
   validateExactFields(driveFields),
   validateUpdateBody,
+  auditLogMiddleware("TrainingAppointment"),
   updateDriveAppointmentController
 );
 

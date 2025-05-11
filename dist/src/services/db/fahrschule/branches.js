@@ -56,8 +56,9 @@ async function deleteBranches(ids) {
         throw new BadRequestError("Missing branch IDs.");
     }
     await checkBranchExist(ids);
-    const deletedBranches = await prisma.branch.deleteMany({
+    const deletedBranches = await prisma.branch.updateMany({
         where: { id: { in: ids } },
+        data: { deleted_at: new Date() },
     });
     return deletedBranches;
 }

@@ -3,6 +3,7 @@ import { registerCourse, updateCourse, deleteCourse, getCourses, getCourse, getL
 import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createCourseValidatorMiddleware, updateCourseValidatorMiddleware, deleteCourseValidatorMiddleware, } from "../../middleware/validators/fahrschule/courseValidationMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 const courseRoutes = express.Router();
 const allowedCreateFields = [
     "name",
@@ -23,13 +24,13 @@ const allowedUpdateFields = [
     "deleted_at",
     "status",
 ];
-courseRoutes.post("/", protect, validateExactFields(allowedCreateFields), createCourseValidatorMiddleware, registerCourse);
+courseRoutes.post("/", protect, validateExactFields(allowedCreateFields), createCourseValidatorMiddleware, auditLogMiddleware("TrainingCourse"), registerCourse);
 courseRoutes.get("/chapters", protect, getLessonChapterController);
 courseRoutes.get("/", protect, getCourses);
-courseRoutes.post("/delete", protect, validateExactFields(["ids"]), deleteCourseValidatorMiddleware, deleteCourse);
+courseRoutes.delete("/", protect, validateExactFields(["ids"]), deleteCourseValidatorMiddleware, auditLogMiddleware("TrainingCourse"), deleteCourse);
 courseRoutes
     .route("/:id")
     .get(protect, getCourse)
-    .patch(protect, validateExactFields(allowedUpdateFields), updateCourseValidatorMiddleware, updateCourse);
+    .patch(protect, validateExactFields(allowedUpdateFields), updateCourseValidatorMiddleware, auditLogMiddleware("TrainingCourse"), updateCourse);
 export default courseRoutes;
 //# sourceMappingURL=courseRoutes.js.map

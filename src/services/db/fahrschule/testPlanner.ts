@@ -248,8 +248,9 @@ async function deleteTestPlans(ids: string[]): Promise<Prisma.BatchPayload> {
   }
 
   // Delete records
-  const deletedTests = await prisma.testPlanner.deleteMany({
+  const deletedTests = await prisma.testPlanner.updateMany({
     where: { id: { in: ids } },
+    data: { deleted_at: new Date() },
   });
 
   return deletedTests;

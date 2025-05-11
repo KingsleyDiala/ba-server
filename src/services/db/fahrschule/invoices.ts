@@ -48,11 +48,11 @@ async function createInvoiceService(data: TrainingInvoice) {
 
 // Delete invoice
 async function deleteInvoicesService(ids: string[]): Promise<boolean> {
-  for (const id of ids) {
-    await prisma.trainingInvoice.delete({
-      where: { id: id },
-    });
-  }
+  await prisma.trainingInvoice.updateMany({
+    where: { id: { in: ids } },
+    data: { deleted_at: new Date() },
+  });
+
   return true;
 }
 
