@@ -19,6 +19,7 @@ import {
   updatePriceListItemValidatorMiddleware as validateUpdateItemBody,
 } from "../../middleware/validators/fahrschule/priceListMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const priceListRoutes = express.Router();
 const priceListItemsRoutes = express.Router();
@@ -62,25 +63,40 @@ const validateUpdateItem = [validateItemFields, validateUpdateItemBody];
 priceListRoutes
   .route("/")
   .get(protect, getPriceLists) // Fetch all price lists
-  .post(validateCreate, createPriceList) // Create a new price list
-  .delete(protect, deletePriceList); // Delete a price list (if applicable)
+  .post(validateCreate, auditLogMiddleware("PriceList"), createPriceList) // Create a new price list
+  .delete(protect, auditLogMiddleware("PriceList"), deletePriceList); // Delete a price list (if applicable)
 
 priceListRoutes
   .route("/:id") // Route to handle specific price lists by ID
   .get(protect, getPriceList) // Get a specific price list by ID
-  .patch(protect, validateUpdate, updatePriceList); // Update a specific price list by ID
+  .patch(
+    protect,
+    validateUpdate,
+    auditLogMiddleware("PriceList"),
+    updatePriceList
+  ); // Update a specific price list by ID
 
 // Define routes for price list items
 priceListItemsRoutes
   .route("/")
   .get(protect, getPriceListItems) // Fetch all price list items
-  .post(protect, validateCreateItem, registerPriceListItem) // Create a new price list item
-  .delete(protect, deletePriceListItems); // Delete a price list item (if applicable)
+  .post(
+    protect,
+    validateCreateItem,
+    auditLogMiddleware("PriceListItem"),
+    registerPriceListItem
+  ) // Create a new price list item
+  .delete(protect, auditLogMiddleware("PriceListItem"), deletePriceListItems); // Delete a price list item (if applicable)
 
 priceListItemsRoutes
   .route("/:id") // Route to handle specific price list items by ID
   .get(protect, getPriceListItem) // Get a specific price list item by ID
-  .patch(protect, validateUpdateItem, updatePriceListItem); // Update a specific price list item by ID
+  .patch(
+    protect,
+    validateUpdateItem,
+    auditLogMiddleware("PriceListItem"),
+    updatePriceListItem
+  ); // Update a specific price list item by ID
 
 export default priceListRoutes;
 

@@ -64,11 +64,10 @@ async function createTicket(data: Ticket) {
 // Delete ticket
 async function deleteTickets(ids: string[]): Promise<boolean> {
   try {
-    for (const id of ids) {
-      await prisma.ticket.delete({
-        where: { id: id },
-      });
-    }
+    await prisma.ticket.updateMany({
+      where: { id: { in: ids } },
+      data: { deleted_at: new Date() },
+    });
     return true;
   } catch (error) {
     throw new Error(

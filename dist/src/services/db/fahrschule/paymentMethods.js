@@ -52,8 +52,9 @@ async function deletePaymentMethods(ids) {
         throw new BadRequestError("Missing paymentMethod IDs.");
     }
     await checkPaymentMethodExist(ids);
-    const res = await prisma.studentPaymentMethod.deleteMany({
+    const res = await prisma.studentPaymentMethod.updateMany({
         where: { id: { in: ids } },
+        data: { deleted_at: new Date() },
     });
     return res;
 }

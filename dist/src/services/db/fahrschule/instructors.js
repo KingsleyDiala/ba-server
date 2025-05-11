@@ -289,8 +289,9 @@ async function deleteInstructors(ids) {
     if (missingIds.length > 0) {
         throw new NotFoundError(`Record not found! Cannot delete record with IDs: ${missingIds.join(", ")}.`);
     }
-    await prisma.drivingInstructor.deleteMany({
+    await prisma.drivingInstructor.updateMany({
         where: { id: { in: ids } },
+        data: { deleted_at: new Date() },
     });
     return true;
 }

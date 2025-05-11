@@ -15,6 +15,7 @@ import {
   deleteCreditTransactionValidatorMiddleware,
   updateCreditTransactionValidatorMiddleware,
 } from "../../../src/middleware/validators/fahrschule/creditTransactionMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const allowedCreateFields = [
   "student_id",
@@ -39,12 +40,14 @@ creditTransactionRoutes
     protect,
     validateExactFields(allowedCreateFields),
     createCreditTransactionValidatorMiddleware,
+    auditLogMiddleware("CreditTransaction"),
     createCreditTransaction
   )
   .delete(
     protect,
     validateExactFields(["ids"]),
     deleteCreditTransactionValidatorMiddleware,
+    auditLogMiddleware("CreditTransaction"),
     deleteCreditTransactions
   );
 
@@ -55,6 +58,7 @@ creditTransactionRoutes
     protect,
     validateExactFields(allowedEditFields),
     updateCreditTransactionValidatorMiddleware,
+    auditLogMiddleware("CreditTransaction"),
     updateCreditTransaction
   );
 

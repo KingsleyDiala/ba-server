@@ -12,6 +12,7 @@ import {
   updateTrainingDetailValidatorMiddleware,
   deleteTrainingDetailValidatorMiddleware,
 } from "../../middleware/validators/fahrschule/trainingDetailValidationMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const allowedCreateFields = [
   "class_id",
@@ -38,6 +39,7 @@ trainingDetailRoutes
     protect,
     validateExactFields(allowedCreateFields),
     createTrainingDetailValidatorMiddleware,
+    auditLogMiddleware("TrainingHours"),
     registerTrainingDetailController
   );
 
@@ -47,6 +49,7 @@ trainingDetailRoutes
   .delete(
     protect,
     deleteTrainingDetailValidatorMiddleware,
+    auditLogMiddleware("TrainingHours"),
     deleteTrainingDetailController
   )
   .get(protect, getTrainingDetailsController) // Handle GET /api/v1/fahrschule/training-details/:id
@@ -54,6 +57,7 @@ trainingDetailRoutes
     protect,
     validateExactFields(allowedEditFieldsFields),
     updateTrainingDetailValidatorMiddleware,
+    auditLogMiddleware("TrainingHours"),
     updateTrainingDetailController
   );
 

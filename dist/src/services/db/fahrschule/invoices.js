@@ -31,11 +31,10 @@ async function createInvoiceService(data) {
 }
 // Delete invoice
 async function deleteInvoicesService(ids) {
-    for (const id of ids) {
-        await prisma.trainingInvoice.delete({
-            where: { id: id },
-        });
-    }
+    await prisma.trainingInvoice.updateMany({
+        where: { id: { in: ids } },
+        data: { deleted_at: new Date() },
+    });
     return true;
 }
 // Check invoice exist

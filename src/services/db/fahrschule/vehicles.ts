@@ -272,7 +272,10 @@ async function deleteVehicles(ids: string[]): Promise<Prisma.BatchPayload> {
     throw new NotFoundError(`Vehicles with ids: ${invalidIds} not found!`);
   }
 
-  const res = await prisma.vehicle.deleteMany({ where: { id: { in: ids } } });
+  const res = await prisma.vehicle.updateMany({
+    where: { id: { in: ids } },
+    data: { deleted_at: new Date() },
+  });
   return res;
 }
 

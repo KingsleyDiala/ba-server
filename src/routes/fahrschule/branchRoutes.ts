@@ -12,6 +12,7 @@ import {
   createBranchValidatorMiddleware,
   updateBranchValidatorMiddleware,
 } from "../../middleware/validators/fahrschule/branchMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const branchRoutes = express.Router();
 
@@ -31,13 +32,15 @@ branchRoutes.post(
   validateExactFields(createFields),
   createBranchValidatorMiddleware,
   protect,
+  auditLogMiddleware("Branch"),
   registerBranch
 );
 branchRoutes.get("/", protect, getBranches);
-branchRoutes.post(
-  "/delete",
+branchRoutes.delete(
+  "/",
   validateExactFields(["id"]),
   protect,
+  auditLogMiddleware("Branch"),
   deleteBranch
 );
 branchRoutes
@@ -47,6 +50,7 @@ branchRoutes
     protect,
     validateExactFields(updateFields),
     updateBranchValidatorMiddleware,
+    auditLogMiddleware("Branch"),
     updateBranch
   );
 

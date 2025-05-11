@@ -12,7 +12,7 @@ model Role {
   name        String           @unique @db.VarChar(50)
   deleted_at  DateTime?        @db.Timestamp(6)
   archived_at DateTime?        @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at  DateTime?        @updatedAt
   permissions RolePermission[]
   users       UserRole[]
 }
@@ -20,7 +20,7 @@ model Role {
 model Permission {
   id          String           @id @default(uuid()) @db.VarChar(20)
   name        String           @unique @db.VarChar(50)
-  updated_at         DateTime?            @updatedAt
+  updated_at  DateTime?        @updatedAt
   deleted_at  DateTime?        @db.Timestamp(6)
   archived_at DateTime?        @db.Timestamp(6)
   roles       RolePermission[]
@@ -32,7 +32,7 @@ model UserRole {
   deleted_at  DateTime? @db.Timestamp(6)
   id          String    @id @default(uuid()) @db.VarChar(20)
   archived_at DateTime? @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at  DateTime? @updatedAt
   role        Role      @relation(fields: [role_id], references: [id])
   user        User      @relation(fields: [user_id], references: [id])
 }
@@ -43,93 +43,93 @@ model RolePermission {
   deleted_at    DateTime?  @db.Timestamp(6)
   id            String     @id @default(uuid()) @db.VarChar(20)
   archived_at   DateTime?  @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at    DateTime?  @updatedAt
   permission    Permission @relation(fields: [permission_id], references: [id])
   role          Role       @relation(fields: [role_id], references: [id])
 }
 
 model User {
-  id                 String             @id @default(cuid())
-  first_name         String              @db.VarChar(25)
-  last_name          String              @db.VarChar(25)
-  middle_name        String?             @db.VarChar(25)
-  email              String?             @unique @db.VarChar(50)
-  alt_email          String?             @unique @db.VarChar(50)
+  id                  String              @id @default(cuid())
+  first_name          String              @db.VarChar(25)
+  last_name           String              @db.VarChar(25)
+  middle_name         String?             @db.VarChar(25)
+  email               String?             @unique @db.VarChar(50)
+  alt_email           String?             @unique @db.VarChar(50)
   email_verified      DateTime?           @map("email_verified") @db.Timestamp(6)
-  password           String?             @db.VarChar(200)
-  phone              String?             @db.VarChar(20)
-  status             UserStatus?         @default(AKTIV)
-  active_since       DateTime?           @default(now()) @db.Timestamp(6)
-  alt_phone          String?             @db.VarChar(20)
-  temporary_password String?             @db.VarChar(200)
-  birthday           DateTime?             @db.Timestamp(6)
-  country            String?             @db.VarChar(100)
-  salutation         String?            @db.VarChar(10)
-  bio                String?             @db.Text
-  postcode          String?              @db.VarChar(10)
-  city               String?             @db.VarChar(50)
-  address            String?             @db.VarChar(100)
-  created_at         DateTime            @default(now()) @db.Timestamp(6)
-  deleted_at         DateTime?           @db.Timestamp(6)
-  archived_at        DateTime?           @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
-  accounts           Account[]
-  sessions           Session[]
-  audit_logs         AuditLog[]
-  availability       Availability[]
-  theme              Theme?
-  roles              UserRole[]
-  image_id           String?
-  image              Image?              @relation(fields: [image_id], references: [id])
+  password            String?             @db.VarChar(200)
+  phone               String?             @db.VarChar(20)
+  status              UserStatus?         @default(AKTIV)
+  active_since        DateTime?           @default(now()) @db.Timestamp(6)
+  alt_phone           String?             @db.VarChar(20)
+  temporary_password  String?             @db.VarChar(200)
+  birthday            DateTime?           @db.Timestamp(6)
+  country             String?             @db.VarChar(100)
+  salutation          String?             @db.VarChar(10)
+  bio                 String?             @db.Text
+  postcode            String?             @db.VarChar(10)
+  city                String?             @db.VarChar(50)
+  address             String?             @db.VarChar(100)
+  created_at          DateTime            @default(now()) @db.Timestamp(6)
+  deleted_at          DateTime?           @db.Timestamp(6)
+  archived_at         DateTime?           @db.Timestamp(6)
+  updated_at          DateTime?           @updatedAt
+  accounts            Account[]
+  sessions            Session[]
+  audit_logs          AuditLog[]
+  availability        Availability[]
+  theme               Theme?
+  roles               UserRole[]
+  image_id            String?
+  image               Image?              @relation(fields: [image_id], references: [id])
   verification_tokens VerificationToken[]
-  students           Student[]           @relation("UserToStudent")
-  instructors        DrivingInstructor[] @relation("UserToInstructor")
+  students            Student[]           @relation("UserToStudent")
+  instructors         DrivingInstructor[] @relation("UserToInstructor")
 
   @@map("users")
 }
 
 model Account {
-  id                String    @id @default(cuid())
-  user_id            String    @map("user_id")
-  type              String
-  provider          String
-  updated_at         DateTime?            @updatedAt
+  id                  String    @id @default(cuid())
+  user_id             String    @map("user_id")
+  type                String
+  provider            String
+  updated_at          DateTime? @updatedAt
   provider_account_id String    @map("provider_account_id")
-  refresh_token     String?   @db.Text
-  access_token      String?   @db.Text
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?   @db.Text
-  session_state     String?
-  created_at        DateTime  @default(now()) @db.Timestamp(6)
-  deleted_at        DateTime? @db.Timestamp(6)
-  archived_at       DateTime? @db.Timestamp(6)
-  user              User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  refresh_token       String?   @db.Text
+  access_token        String?   @db.Text
+  expires_at          Int?
+  token_type          String?
+  scope               String?
+  id_token            String?   @db.Text
+  session_state       String?
+  created_at          DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at          DateTime? @db.Timestamp(6)
+  archived_at         DateTime? @db.Timestamp(6)
+  user                User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([provider, provider_account_id])
   @@map("accounts")
 }
 
 model Session {
-  id           String    @id @default(cuid())
+  id            String    @id @default(cuid())
   session_token String    @unique @map("session_token")
   user_id       String    @map("user_id")
-  updated_at         DateTime?            @updatedAt
-  expires      DateTime
-  created_at   DateTime  @default(now()) @db.Timestamp(6)
-  deleted_at   DateTime? @db.Timestamp(6)
-  archived_at  DateTime? @db.Timestamp(6)
-  user         User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  updated_at    DateTime? @updatedAt
+  expires       DateTime
+  created_at    DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at    DateTime? @db.Timestamp(6)
+  archived_at   DateTime? @db.Timestamp(6)
+  user          User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@map("sessions")
 }
 
 model VerificationToken {
   id          String    @id @default(cuid())
-  identifier   String    @db.VarChar(50)
+  identifier  String    @db.VarChar(50)
   token       String    @unique @db.VarChar(200)
-  updated_at  DateTime?            @updatedAt
+  updated_at  DateTime? @updatedAt
   expires     DateTime  @db.Timestamp(6)
   created_at  DateTime  @default(now()) @db.Timestamp(6)
   deleted_at  DateTime? @db.Timestamp(6)
@@ -147,7 +147,7 @@ model DrivingInstructor {
   last_name             String                @db.VarChar(25)
   middle_name           String?               @db.VarChar(25)
   gender                String                @db.VarChar(15)
-  updated_at         DateTime?            @updatedAt
+  updated_at            DateTime?             @updatedAt
   birthday              String                @db.VarChar(10)
   email                 String                @unique @db.VarChar(50)
   telephone             String                @db.VarChar(20)
@@ -192,7 +192,7 @@ model Student {
   address             String                 @db.VarChar(80)
   city                String                 @db.VarChar(30)
   postcode            String                 @db.VarChar(10)
-  updated_at         DateTime?            @updatedAt
+  updated_at          DateTime?              @updatedAt
   registered_at       DateTime?              @default(now())
   salutation          String?                @db.VarChar(10)
   issue_type          String?                @db.VarChar(30)
@@ -249,7 +249,7 @@ model Availability {
   till_time     String            @db.VarChar(10)
   created_at    DateTime          @default(now()) @db.Timestamp(6)
   deleted_at    DateTime?         @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at    DateTime?         @updatedAt
   instructor_id String
   user_id       String?           @db.VarChar(191)
   is_available  Boolean           @default(true)
@@ -265,7 +265,7 @@ model TestPlanner {
   deleted_at       DateTime?             @db.Timestamp(6)
   archived_at      DateTime?             @db.Timestamp(6)
   notes            String?               @db.VarChar(500)
-  updated_at         DateTime?            @updatedAt
+  updated_at       DateTime?             @updatedAt
   date             String                @db.VarChar(40)
   seats_available  Int
   seats_booked     Int                   @default(0)
@@ -281,7 +281,7 @@ model PriceList {
   name        String          @db.VarChar(25)
   created_at  DateTime?       @default(now()) @db.Timestamp(6)
   deleted_at  DateTime?       @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at  DateTime?       @updatedAt
   archived_at DateTime?       @db.Timestamp(6)
   is_standard Boolean?        @default(false)
   id          String          @id @unique(map: "PriceList_new_id_key") @default(dbgenerated("gen_random_uuid()"))
@@ -293,7 +293,7 @@ model PriceListItem {
   id                     String             @id @default(dbgenerated("gen_random_uuid()"))
   description            String             @db.VarChar(200)
   main_class_price       Float
-  updated_at         DateTime?            @updatedAt
+  updated_at             DateTime?          @updatedAt
   additional_class_price Float?             @default(0.00)
   upgrade_price          Float?             @default(0.00)
   status                 String?            @default("Aktiv") @db.VarChar(15)
@@ -320,7 +320,7 @@ model TaxRate {
   description      String          @db.VarChar(255)
   applicable_rules String          @db.VarChar(255)
   is_active        Boolean         @default(true)
-  updated_at         DateTime?            @updatedAt
+  updated_at       DateTime?       @updatedAt
   created_at       DateTime        @default(now())
   archived_at      DateTime?       @db.Timestamp(6)
   deleted_at       DateTime?       @db.Timestamp(6)
@@ -333,7 +333,7 @@ model PriceListEntryType {
   description      String?         @db.VarChar(255)
   created_at       DateTime        @default(now())
   archived_at      DateTime?       @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at       DateTime?       @updatedAt
   deleted_at       DateTime?       @db.Timestamp(6)
   id               String          @id @unique(map: "PriceListEntryType_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   price_list_items PriceListItem[]
@@ -344,7 +344,7 @@ model Vehicle {
   name                String                @unique @db.VarChar(100)
   license_plate       String                @unique @db.VarChar(20)
   chassis_no          String                @db.VarChar(50)
-  updated_at         DateTime?            @updatedAt
+  updated_at          DateTime?             @updatedAt
   transmission        String                @db.VarChar(10)
   status              String                @db.VarChar(30)
   created_at          DateTime              @default(now()) @db.Timestamp(6)
@@ -359,7 +359,7 @@ model Branch {
   id          String              @id @default(uuid()) @db.VarChar(50)
   name        String              @unique @db.VarChar(100)
   address     String              @db.VarChar(80)
-  updated_at         DateTime?            @updatedAt
+  updated_at  DateTime?           @updatedAt
   city        String              @db.VarChar(30)
   postcode    String              @db.VarChar(10)
   country     String              @db.VarChar(30)
@@ -376,7 +376,7 @@ model Branch {
 model Image {
   file_name   String              @db.VarChar(255)
   file_type   String              @db.VarChar(55)
-  updated_at         DateTime?            @updatedAt
+  updated_at  DateTime?           @updatedAt
   file_size   Int
   created_at  DateTime            @default(now()) @db.Timestamp(6)
   deleted_at  DateTime?           @db.Timestamp(6)
@@ -394,7 +394,7 @@ model TrainingPayment {
   id                      String                 @id @default(uuid()) @db.VarChar(50)
   subject                 String                 @db.VarChar(25)
   price                   Decimal                @db.Decimal(65, 2)
-  updated_at         DateTime?            @updatedAt
+  updated_at              DateTime?              @updatedAt
   class_id                String?
   student_id              String
   created_at              DateTime               @default(now()) @db.Timestamp(6)
@@ -414,7 +414,7 @@ model CreditTransaction {
   amount            Decimal               @db.Decimal(65, 2) // Positive for top-up, negative for deduction
   type              CreditTransactionType // TOP_UP, DEDUCTION, ADJUSTMENT
   date              DateTime?             @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at        DateTime?             @updatedAt
   description       String?               @db.VarChar(200) // e.g., "Top-up via bank transfer"
   created_at        DateTime              @default(now()) @db.Timestamp(6)
   deleted_at        DateTime?             @db.Timestamp(6)
@@ -445,7 +445,7 @@ model TrainingAppointment {
   end                DateTime            @db.Timestamp(6)
   is_paid            Boolean             @default(false)
   start              DateTime            @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at         DateTime?           @updatedAt
   payment_type       PaymentType? // CREDIT, STANDARD // Indicates payment method used
   credit_transaction CreditTransaction[] // Link to credit deduction (if used)
   id                 String              @id @unique(map: "TrainingAppointment_new_id_key") @default(dbgenerated("gen_random_uuid()"))
@@ -490,7 +490,7 @@ model Tuv {
   name        String        @unique @db.VarChar(50)
   city        String        @db.VarChar(30)
   postcode    String        @db.VarChar(10)
-  updated_at         DateTime?            @updatedAt
+  updated_at  DateTime?     @updatedAt
   description String?       @db.VarChar(100)
   created_at  DateTime      @default(now()) @db.Timestamp(6)
   deleted_at  DateTime?     @db.Timestamp(6)
@@ -506,7 +506,7 @@ model Class {
   id                 String                @id @default(uuid()) @db.VarChar(50)
   name               String                @unique @db.VarChar(25)
   description        String?               @db.VarChar(100)
-  updated_at         DateTime?            @updatedAt
+  updated_at         DateTime?             @updatedAt
   created_at         DateTime              @default(now()) @db.Timestamp(6)
   deleted_at         DateTime?             @db.Timestamp(6)
   archived_at        DateTime?             @db.Timestamp(6)
@@ -530,7 +530,7 @@ model TrainingCourse {
   name             String    @db.VarChar(50)
   description      String?   @db.VarChar(2000)
   start_date       DateTime  @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at       DateTime? @updatedAt
   end_date         DateTime  @db.Timestamp(6)
   max_participants Int
   bookable_online  Boolean   @default(true)
@@ -597,7 +597,7 @@ model StudentPaymentMethod {
   id                  String              @id @default(uuid()) @db.VarChar(50)
   name                String              @unique @db.VarChar(25)
   description         String?             @db.VarChar(500)
-  updated_at         DateTime?            @updatedAt
+  updated_at          DateTime?           @updatedAt
   created_at          DateTime            @default(now()) @db.Timestamp(6)
   deleted_at          DateTime?           @db.Timestamp(6)
   archived_at         DateTime?           @db.Timestamp(6)
@@ -639,7 +639,7 @@ model Order {
   order_number  String            @unique @db.VarChar(10)
   total_price   Decimal           @db.Decimal(65, 2)
   order_date    DateTime          @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at    DateTime?         @updatedAt
   shipping_info String            @db.VarChar(100)
   payment_info  String            @db.VarChar(100)
   status        Boolean
@@ -657,7 +657,7 @@ model Ticket {
   valid          Boolean   @default(true)
   student_id     String
   units          Int
-  updated_at         DateTime?            @updatedAt
+  updated_at     DateTime? @updatedAt
   price          Decimal   @db.Decimal(65, 2)
   drive_type     String    @db.VarChar(20)
   comment        String?   @db.VarChar(200)
@@ -675,7 +675,7 @@ model TrainingInvoice {
   id                  String              @id @default(uuid())
   issue_date          DateTime            @db.Timestamp(6)
   due_date            DateTime            @db.Timestamp(6)
-  updated_at         DateTime?            @updatedAt
+  updated_at          DateTime?           @updatedAt
   student_id          String
   created_at          DateTime            @default(now()) @db.Timestamp(6)
   deleted_at          DateTime?           @db.Timestamp(6)
@@ -695,7 +695,7 @@ model Theme {
   color_scheme  String    @default("light") @db.VarChar(10)
   layout_style  String    @default("beryllium") @db.VarChar(10)
   color_palette String    @default("blue") @db.VarChar(10)
-  updated_at         DateTime?            @updatedAt
+  updated_at    DateTime? @updatedAt
   created_at    DateTime  @default(now()) @db.Timestamp(6)
   deleted_at    DateTime? @db.Timestamp(6)
   archived_at   DateTime? @db.Timestamp(6)
@@ -703,18 +703,16 @@ model Theme {
 }
 
 model AuditLog {
-  id          String    @id @default(uuid()) @db.VarChar(20)
-  entity      String
-  updated_at         DateTime?            @updatedAt
-  entity_id   String
-  action      Action
-  old_value   Json?
-  newValue    Json?
-  user_id     String?
-  timestamp   DateTime  @default(now()) @db.Timestamp(6)
-  deleted_at  DateTime? @db.Timestamp(6)
-  archived_at DateTime? @db.Timestamp(6)
-  user        User?     @relation(fields: [user_id], references: [id])
+  id         String   @id @default(cuid())
+  user_id     String   @db.VarChar(50)
+  user       User     @relation(fields: [user_id], references: [id])
+  action     String   @db.VarChar(50) // e.g., "CREATE", "UPDATE", "DELETE"
+  model      String   @db.VarChar(50) // e.g., "User", "Student"
+  record_id   String   @db.VarChar(50) // ID of the affected record
+  details    Json? // Changed fields, old/new values
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  @@map("audit_logs")
 }
 
 enum Day {
@@ -774,7 +772,6 @@ enum CreditTransactionType {
   DEDUCTION
   ADJUSTMENT
 }
-
 
 enum UserStatus {
   AKTIV

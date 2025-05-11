@@ -3,6 +3,7 @@ import { registerBenefactor, updateBenefactor, deleteBenefactor, getBenefactors,
 import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createBenefactorValidatorMiddleware, updateBenefactorValidatorMiddleware, deleteBenefactorValidatorMiddleware, } from "../../middleware/validators/fahrschule/benefactorValidationMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 const benefactorRoutes = express.Router();
 const createFields = [
     "name",
@@ -24,12 +25,12 @@ const updateFields = [
     "students",
     "status",
 ];
-benefactorRoutes.post("/", validateExactFields(createFields), createBenefactorValidatorMiddleware, protect, registerBenefactor);
+benefactorRoutes.post("/", validateExactFields(createFields), createBenefactorValidatorMiddleware, protect, auditLogMiddleware("Benefactor"), registerBenefactor);
 benefactorRoutes.get("/", protect, getBenefactors);
-benefactorRoutes.post("/delete", protect, deleteBenefactorValidatorMiddleware, deleteBenefactor);
+benefactorRoutes.delete("/", protect, deleteBenefactorValidatorMiddleware, auditLogMiddleware("Benefactor"), deleteBenefactor);
 benefactorRoutes
     .route("/:id")
     .get(protect, getBenefactor)
-    .patch(protect, validateExactFields(updateFields), updateBenefactorValidatorMiddleware, updateBenefactor);
+    .patch(protect, validateExactFields(updateFields), updateBenefactorValidatorMiddleware, auditLogMiddleware("Benefactor"), updateBenefactor);
 export default benefactorRoutes;
 //# sourceMappingURL=benefactorRoutes.js.map

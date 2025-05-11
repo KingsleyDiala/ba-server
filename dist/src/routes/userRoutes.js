@@ -4,6 +4,7 @@ import { protect } from "../middleware/authMiddleware.js";
 import { deleteValidatorMiddleware, updateValidatorMiddleware, } from "../middleware/validators/auth/reqValidatorMiddleware.js";
 import validateExactFields from "../../src/middleware/validators/fahrschule/validateExactFields.js";
 import { createUserValidatorMiddleware } from "../../src/middleware/validators/userMiddleware.js";
+import auditLogMiddleware from "../../src/middleware/auditLogMiddleware.js";
 const userRoutes = express.Router();
 const createRouteFields = [
     "first_name",
@@ -38,11 +39,11 @@ const updateRouteFields = [
 userRoutes
     .route("/:id")
     .get(protect, getUserController)
-    .patch(protect, validateExactFields(updateRouteFields), updateValidatorMiddleware, updateUserController);
+    .patch(protect, validateExactFields(updateRouteFields), updateValidatorMiddleware, auditLogMiddleware("User"), updateUserController);
 userRoutes
     .route("/")
     .get(protect, getUsersController)
-    .post(protect, validateExactFields(createRouteFields), createUserValidatorMiddleware, createUserController)
-    .delete(protect, validateExactFields(["ids"]), deleteValidatorMiddleware, deleteUserController);
+    .post(protect, validateExactFields(createRouteFields), createUserValidatorMiddleware, auditLogMiddleware("User"), createUserController)
+    .delete(protect, validateExactFields(["ids"]), deleteValidatorMiddleware, auditLogMiddleware("User"), deleteUserController);
 export default userRoutes;
 //# sourceMappingURL=userRoutes.js.map

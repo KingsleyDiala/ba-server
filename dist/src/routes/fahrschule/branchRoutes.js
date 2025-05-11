@@ -3,6 +3,7 @@ import { registerBranch, updateBranch, deleteBranch, getBranches, getBranch, } f
 import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createBranchValidatorMiddleware, updateBranchValidatorMiddleware, } from "../../middleware/validators/fahrschule/branchMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 const branchRoutes = express.Router();
 const createFields = [
     "name",
@@ -13,12 +14,12 @@ const createFields = [
     "country",
 ];
 const updateFields = [...createFields, "archived_at", "deleted_at"];
-branchRoutes.post("/", validateExactFields(createFields), createBranchValidatorMiddleware, protect, registerBranch);
+branchRoutes.post("/", validateExactFields(createFields), createBranchValidatorMiddleware, protect, auditLogMiddleware("Branch"), registerBranch);
 branchRoutes.get("/", protect, getBranches);
-branchRoutes.post("/delete", validateExactFields(["id"]), protect, deleteBranch);
+branchRoutes.delete("/", validateExactFields(["id"]), protect, auditLogMiddleware("Branch"), deleteBranch);
 branchRoutes
     .route("/:id")
     .get(protect, getBranch)
-    .patch(protect, validateExactFields(updateFields), updateBranchValidatorMiddleware, updateBranch);
+    .patch(protect, validateExactFields(updateFields), updateBranchValidatorMiddleware, auditLogMiddleware("Branch"), updateBranch);
 export default branchRoutes;
 //# sourceMappingURL=branchRoutes.js.map

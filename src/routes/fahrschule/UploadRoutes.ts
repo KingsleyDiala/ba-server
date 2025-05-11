@@ -12,6 +12,7 @@ import {
   deleteImageValidatorMiddleware,
 } from "../../middleware/validators/fahrschule/uploadMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const uploadRoutes = express.Router();
 
@@ -34,6 +35,7 @@ uploadRoutes
     protect,
     validateExactFields(allowedFields),
     createImageValidatorMiddleware,
+    auditLogMiddleware("Image"),
     registerImage
   );
 
@@ -45,6 +47,7 @@ uploadRoutes
     protect,
     validateExactFields(allowedEditFields),
     updateImageValidatorMiddleware,
+    auditLogMiddleware("Image"),
     updateImage
   );
 
@@ -55,6 +58,7 @@ uploadRoutes
     protect,
     validateExactFields(["ids", "urls"]),
     deleteImageValidatorMiddleware,
+    auditLogMiddleware("Image"),
     deleteImages
   );
 

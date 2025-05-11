@@ -63,11 +63,10 @@ async function createOrder(data: Order) {
 // Delete order
 async function deleteOrders(ids: string[]): Promise<boolean> {
   try {
-    for (const id of ids) {
-      await prisma.order.delete({
-        where: { id: id },
-      });
-    }
+    await prisma.order.updateMany({
+      where: { id: { in: ids } },
+      data: { deleted_at: new Date() },
+    });
     return true;
   } catch (error) {
     throw new Error(

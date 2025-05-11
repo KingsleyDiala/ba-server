@@ -13,6 +13,7 @@ import {
 } from "../middleware/validators/auth/reqValidatorMiddleware.js";
 import validateExactFields from "../../src/middleware/validators/fahrschule/validateExactFields.js";
 import { createUserValidatorMiddleware } from "../../src/middleware/validators/userMiddleware.js";
+import auditLogMiddleware from "../../src/middleware/auditLogMiddleware.js";
 
 const userRoutes = express.Router();
 
@@ -55,6 +56,7 @@ userRoutes
     protect,
     validateExactFields(updateRouteFields),
     updateValidatorMiddleware,
+    auditLogMiddleware("User"),
     updateUserController
   );
 
@@ -65,12 +67,14 @@ userRoutes
     protect,
     validateExactFields(createRouteFields),
     createUserValidatorMiddleware,
+    auditLogMiddleware("User"),
     createUserController
   )
   .delete(
     protect,
     validateExactFields(["ids"]),
     deleteValidatorMiddleware,
+    auditLogMiddleware("User"),
     deleteUserController
   );
 

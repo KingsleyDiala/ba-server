@@ -3,6 +3,7 @@ import { registerTestPlan, updateTestPlan, deleteTestPlan, getTestPlan, getTestP
 import { protect } from "../../middleware/authMiddleware.js";
 import { createTestPlannerValidatorMiddleware as validateCreateBody, updateTestPlannerValidatorMiddleware as validateUpdateBody, } from "../../middleware/validators/fahrschule/testPlannerMiddleware.js";
 import validateExactFields, { validateExactQueryFields, } from "../../middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 const testPlannerRoutes = express.Router();
 const availableTestPlansRoutes = express.Router();
 const allowedFields = [
@@ -20,13 +21,13 @@ const allowedFields = [
 ];
 testPlannerRoutes
     .route("/")
-    .delete(protect, deleteTestPlan)
+    .delete(protect, auditLogMiddleware("TestPlanner"), deleteTestPlan)
     .get(protect, getTestPlans)
-    .post(protect, validateExactFields(allowedFields), validateCreateBody, registerTestPlan);
+    .post(protect, validateExactFields(allowedFields), validateCreateBody, auditLogMiddleware("TestPlanner"), registerTestPlan);
 testPlannerRoutes
     .route("/:id")
     .get(protect, getTestPlan)
-    .patch(protect, validateExactFields(allowedFields), validateUpdateBody, updateTestPlan);
+    .patch(protect, validateExactFields(allowedFields), validateUpdateBody, auditLogMiddleware("TestPlanner"), updateTestPlan);
 const allowed = ["student_id", "type", "id"];
 availableTestPlansRoutes.get("/", protect, validateExactQueryFields(allowed), getAvailableTestPlans);
 export default testPlannerRoutes;

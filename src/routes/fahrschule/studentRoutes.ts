@@ -14,6 +14,7 @@ import {
   editStudentValidatorMiddleware as validateUpdateBody,
 } from "../../middleware/validators/fahrschule/studentValidationMiddleware.js";
 import { StudentCreateInput } from "src/services/db/fahrschule/students.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const allowedFields: (keyof StudentCreateInput)[] = [
   "id",
@@ -80,9 +81,10 @@ studentRoutes
     protect,
     validateExactFields(allowedFields),
     validateCreateBody,
+    auditLogMiddleware("Student"),
     registerStudent
   )
-  .delete(protect, deleteStudent)
+  .delete(protect, auditLogMiddleware("Student"), deleteStudent)
   .get(protect, getStudents);
 
 studentRoutes
@@ -91,6 +93,7 @@ studentRoutes
     protect,
     validateExactFields(allowedEditFields),
     validateUpdateBody,
+    auditLogMiddleware("Student"),
     updateStudent
   )
   .get(protect, getStudent);

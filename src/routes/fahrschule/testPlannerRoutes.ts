@@ -15,6 +15,7 @@ import {
 import validateExactFields, {
   validateExactQueryFields,
 } from "../../middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const testPlannerRoutes = express.Router();
 const availableTestPlansRoutes = express.Router();
@@ -35,12 +36,13 @@ const allowedFields = [
 
 testPlannerRoutes
   .route("/")
-  .delete(protect, deleteTestPlan)
+  .delete(protect, auditLogMiddleware("TestPlanner"), deleteTestPlan)
   .get(protect, getTestPlans)
   .post(
     protect,
     validateExactFields(allowedFields),
     validateCreateBody,
+    auditLogMiddleware("TestPlanner"),
     registerTestPlan
   );
 
@@ -51,6 +53,7 @@ testPlannerRoutes
     protect,
     validateExactFields(allowedFields),
     validateUpdateBody,
+    auditLogMiddleware("TestPlanner"),
     updateTestPlan
   );
 

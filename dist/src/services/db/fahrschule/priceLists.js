@@ -79,7 +79,10 @@ class PriceListService {
     async deleteByIds(ids) {
         try {
             await prisma.$transaction(async (prisma) => {
-                await prisma.priceList.deleteMany({ where: { id: { in: ids } } });
+                await prisma.priceList.updateMany({
+                    where: { id: { in: ids } },
+                    data: { deleted_at: new Date() },
+                });
             });
             return true;
         }

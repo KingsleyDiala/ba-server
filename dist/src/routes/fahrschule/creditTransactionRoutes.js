@@ -3,6 +3,7 @@ import { protect } from "../../middleware/authMiddleware.js";
 import { getCreditTransactions, getCreditTransaction, createCreditTransaction, updateCreditTransaction, deleteCreditTransactions, } from "../../../src/controllers/fahrschule/creditTransactionController.js";
 import validateExactFields from "../../../src/middleware/validators/fahrschule/validateExactFields.js";
 import { createCreditTransactionValidatorMiddleware, deleteCreditTransactionValidatorMiddleware, updateCreditTransactionValidatorMiddleware, } from "../../../src/middleware/validators/fahrschule/creditTransactionMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 const allowedCreateFields = [
     "student_id",
     "amount",
@@ -19,11 +20,11 @@ const creditTransactionRoutes = express.Router();
 creditTransactionRoutes
     .route("/")
     .get(protect, getCreditTransactions)
-    .post(protect, validateExactFields(allowedCreateFields), createCreditTransactionValidatorMiddleware, createCreditTransaction)
-    .delete(protect, validateExactFields(["ids"]), deleteCreditTransactionValidatorMiddleware, deleteCreditTransactions);
+    .post(protect, validateExactFields(allowedCreateFields), createCreditTransactionValidatorMiddleware, auditLogMiddleware("CreditTransaction"), createCreditTransaction)
+    .delete(protect, validateExactFields(["ids"]), deleteCreditTransactionValidatorMiddleware, auditLogMiddleware("CreditTransaction"), deleteCreditTransactions);
 creditTransactionRoutes
     .route("/:id")
     .get(protect, getCreditTransaction)
-    .patch(protect, validateExactFields(allowedEditFields), updateCreditTransactionValidatorMiddleware, updateCreditTransaction);
+    .patch(protect, validateExactFields(allowedEditFields), updateCreditTransactionValidatorMiddleware, auditLogMiddleware("CreditTransaction"), updateCreditTransaction);
 export default creditTransactionRoutes;
 //# sourceMappingURL=creditTransactionRoutes.js.map

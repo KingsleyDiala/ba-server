@@ -344,8 +344,9 @@ async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
   // Validate courses
   await checkCourseExist(ids);
 
-  const deletedCourses = await prisma.trainingCourse.deleteMany({
+  const deletedCourses = await prisma.trainingCourse.updateMany({
     where: { id: { in: ids } },
+    data: { deleted_at: new Date() },
   });
   return deletedCourses;
 }

@@ -121,8 +121,9 @@ async function deleteBenefactors(ids) {
             }
         }
     }
-    const benefactor = await prisma.benefactor.deleteMany({
+    const benefactor = await prisma.benefactor.updateMany({
         where: { id: { in: ids } },
+        data: { deleted_at: new Date() },
     });
     return benefactor;
 }
