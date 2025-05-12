@@ -2,7 +2,7 @@ import { parseISO, format, isValid } from "date-fns";
 import { de } from "date-fns/locale";
 import { areIntervalsOverlapping } from "date-fns";
 import prisma from "../../../src/prismaClient.js";
-import { BadRequestError, ConflictError, } from "../../../src/middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "../../../src/middleware/appError.js";
 export async function validateInstructorAvailability(lesson, existingLesson) {
     const instructorId = lesson.instructor_id || existingLesson?.instructor_id;
     if (!instructorId)
@@ -230,5 +230,35 @@ export function prepareCourseCreateData(courseId, payload) {
             ? { connect: payload.students.map((id) => ({ id })) }
             : undefined,
     };
+}
+// Validate Course
+export async function validateTrainingCourse(ids) {
+    if (!ids)
+        throw new BadRequestError("Provide a course id.");
+    if (Array.isArray(ids)) {
+        const records = await prisma.trainingCourse.findMany({
+            where: {
+                id: { in: ids },
+                deleted_at: null,
+            },
+            select: { id: true },
+        });
+        // Check that all ids are valid
+        if (records.length < ids.length) {
+            // Extract missing ids
+            const course = records.map((x) => x.id);
+            const invalidIds = ids.filter((id) => !course.includes(id));
+            if (invalidIds.length > 0) {
+                throw new NotFoundError(`Invalid course ids: ${invalidIds.join(", ")}`);
+            }
+        }
+    }
+    else {
+        const record = await prisma.trainingCourse.findUnique({
+            where: { id: ids },
+        });
+        if (!record)
+            throw new NotFoundError(`Invalid course id: ${record}`);
+    }
 }
 //# sourceMappingURL=course.js.map

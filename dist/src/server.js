@@ -29,6 +29,7 @@ import uploadRoutes from "./routes/fahrschule/UploadRoutes.js";
 import countriesRoute from "./routes/countries.js";
 import trainingDetailRoutes from "./routes/fahrschule/trainingDetailsRoutes.js";
 import creditTransactionRoutes from "./routes/fahrschule/creditTransactionRoutes.js";
+import lessonRoutes from "./routes/fahrschule/lessonRoutes.js";
 // Initialize module
 dotenv.config();
 const app = express();
@@ -67,6 +68,7 @@ app.use("/api/v1/fahrschule/classes", classRoutes);
 app.use("/api/v1/fahrschule/payment-methods", studentPaymentMethodRoutes);
 app.use("/api/v1/fahrschule/tuvs", tuvRoutes);
 app.use("/api/v1/fahrschule/courses", courseRoutes);
+app.use("/api/v1/fahrschule/lessons", lessonRoutes);
 app.use("/api/v1/fahrschule/benefactors", benefactorRoutes);
 app.use("/api/v1/fahrschule/vehicles", vehicleRoutes);
 app.use("/api/v1/fahrschule/test-plans", testPlannerRoutes);
