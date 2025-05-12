@@ -30,6 +30,7 @@ import countriesRoute from "./routes/countries.js";
 import trainingDetailRoutes from "./routes/fahrschule/trainingDetailsRoutes.js";
 import creditTransactionRoutes from "./routes/fahrschule/creditTransactionRoutes.js";
 import lessonRoutes from "./routes/fahrschule/lessonRoutes.js";
+import { globalLimiter, authLimiter, customLimiter, } from "./middleware/rateLimiterMiddlware.js";
 // Initialize module
 dotenv.config();
 const app = express();
@@ -51,36 +52,37 @@ app.use(helmet.hsts({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+app.use(globalLimiter);
 const port = process.env.PORT || 8000;
 // Authentication Routes
-app.use("/api/v1/auth", authRoutes);
-app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/auth", authLimiter, authRoutes);
+app.use("/api/v1/users", customLimiter, userRoutes);
 // App Theme Routes
 app.use("/api/v1/app-theme", appThemeRoutes);
 // Fetch all countries
 app.use("/api/v1/countries", countriesRoute);
 // Fahrschule Routes
-app.use("/api/v1/fahrschule/tickets", ticketRoutes);
-app.use("/api/v1/fahrschule/students", studentRoutes);
-app.use("/api/v1/fahrschule/instructors", instructorRoutes);
-app.use("/api/v1/fahrschule/branches", branchRoutes);
-app.use("/api/v1/fahrschule/classes", classRoutes);
-app.use("/api/v1/fahrschule/payment-methods", studentPaymentMethodRoutes);
-app.use("/api/v1/fahrschule/tuvs", tuvRoutes);
-app.use("/api/v1/fahrschule/courses", courseRoutes);
-app.use("/api/v1/fahrschule/lessons", lessonRoutes);
-app.use("/api/v1/fahrschule/benefactors", benefactorRoutes);
-app.use("/api/v1/fahrschule/vehicles", vehicleRoutes);
-app.use("/api/v1/fahrschule/test-plans", testPlannerRoutes);
-app.use("/api/v1/fahrschule/available-test-plans", availableTestPlansRoutes);
-app.use("/api/v1/fahrschule/appointments", trainingAppointmentsRoutes);
-app.use("/api/v1/fahrschule/price-lists", priceListRoutes);
-app.use("/api/v1/fahrschule/price-list-items", priceListItemsRoutes);
-app.use("/api/v1/fahrschule/tax-rates", taxRateRoutes);
-app.use("/api/v1/fahrschule/price-list-entry-types", priceListEntryTypeRoutes);
-app.use("/api/v1/fahrschule/upload/", uploadRoutes);
-app.use("/api/v1/fahrschule/training-details", trainingDetailRoutes);
-app.use("/api/v1/fahrschule/credit-transactions", creditTransactionRoutes);
+app.use("/api/v1/fahrschule/tickets", customLimiter, ticketRoutes);
+app.use("/api/v1/fahrschule/students", customLimiter, studentRoutes);
+app.use("/api/v1/fahrschule/instructors", customLimiter, instructorRoutes);
+app.use("/api/v1/fahrschule/branches", customLimiter, branchRoutes);
+app.use("/api/v1/fahrschule/classes", customLimiter, classRoutes);
+app.use("/api/v1/fahrschule/payment-methods", customLimiter, studentPaymentMethodRoutes);
+app.use("/api/v1/fahrschule/tuvs", customLimiter, tuvRoutes);
+app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
+app.use("/api/v1/fahrschule/lessons", customLimiter, lessonRoutes);
+app.use("/api/v1/fahrschule/benefactors", customLimiter, benefactorRoutes);
+app.use("/api/v1/fahrschule/vehicles", customLimiter, vehicleRoutes);
+app.use("/api/v1/fahrschule/test-plans", customLimiter, testPlannerRoutes);
+app.use("/api/v1/fahrschule/available-test-plans", customLimiter, availableTestPlansRoutes);
+app.use("/api/v1/fahrschule/appointments", customLimiter, trainingAppointmentsRoutes);
+app.use("/api/v1/fahrschule/price-lists", customLimiter, priceListRoutes);
+app.use("/api/v1/fahrschule/price-list-items", customLimiter, priceListItemsRoutes);
+app.use("/api/v1/fahrschule/tax-rates", customLimiter, taxRateRoutes);
+app.use("/api/v1/fahrschule/price-list-entry-types", customLimiter, priceListEntryTypeRoutes);
+app.use("/api/v1/fahrschule/upload/", customLimiter, uploadRoutes);
+app.use("/api/v1/fahrschule/training-details", customLimiter, trainingDetailRoutes);
+app.use("/api/v1/fahrschule/credit-transactions", customLimiter, creditTransactionRoutes);
 app.get("/", protect, (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });
 });
