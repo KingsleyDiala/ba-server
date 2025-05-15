@@ -1,6 +1,5 @@
-import cron from 'node-cron';
-import { PrismaClient } from '@prisma/client';
-const prisma = new PrismaClient();
+import cron from "node-cron";
+import prisma from "../../src/prismaClient.js";
 // Run every day at 00:00
 cron.schedule("0 0 * * *", async () => {
     const now = new Date();
