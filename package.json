@@ -56,7 +56,7 @@
     "@sendgrid/mail": "^8.1.0",
     "@types/faker": "^6.6.8",
     "axios": "^1.7.9",
-    "bcrypt": "^5.1.0",
+    "bcrypt": "^5.1.1",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
     "date-fns": "^4.1.0",
@@ -65,10 +65,13 @@
     "express-async-handler": "^1.2.0",
     "express-rate-limit": "^7.5.0",
     "express-validator": "^7.0.1",
+    "geoip-lite": "^1.4.10",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.0",
     "nanoid": "^4.0.2",
-    "node-cron": "^3.0.3"
+    "node-cron": "^3.0.3",
+    "request-ip": "^3.3.0",
+    "useragent": "^2.3.0"
   },
   "prisma": {
     "seed": "node --loader ts-node/esm prisma/seed.ts"

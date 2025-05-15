@@ -74,6 +74,7 @@ model User {
   archived_at         DateTime?           @db.Timestamp(6)
   updated_at          DateTime?           @updatedAt
   accounts            Account[]
+  login_logs          LoginLog[]
   sessions            Session[]
   audit_logs          AuditLog[]
   availability        Availability[]
@@ -713,6 +714,20 @@ model AuditLog {
   created_at DateTime @default(now()) @db.Timestamp(6)
 
   @@map("audit_logs")
+}
+
+model LoginLog {
+  id           String   @id @default(uuid())
+  user_id       String
+  ip_address    String
+  device       String?
+  browser      String?
+  os           String?
+  city         String?
+  country      String?
+  login_at      DateTime @default(now())
+  user         User     @relation(fields: [user_id], references: [id])
+  @@index([user_id, login_at])
 }
 
 enum Day {
