@@ -38,7 +38,7 @@ const loginLogMiddleware = asyncHandler(async (req, res, next) => {
         geo,
     });
     res.on("finish", async () => {
-        if (res.statusCode === 200 && req.user?.id) {
+        if (!isLocalhost && res.statusCode === 200 && req.user?.id) {
             const userId = req.user.id;
             const hashedIp = clientIp !== "unknown" ? await bcrypt.hash(clientIp, 10) : "unknown";
             await prisma.loginLog.create({

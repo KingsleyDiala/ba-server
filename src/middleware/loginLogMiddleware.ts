@@ -46,7 +46,7 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
     });
 
     res.on("finish", async () => {
-      if (res.statusCode === 200 && (req as any).user?.id) {
+      if (!isLocalhost && res.statusCode === 200 && (req as any).user?.id) {
         const userId = (req as any).user.id;
         const hashedIp =
           clientIp !== "unknown" ? await bcrypt.hash(clientIp, 10) : "unknown";
