@@ -45,6 +45,9 @@ import {
 dotenv.config();
 const app = express();
 
+// Trust Render's proxy (specific IPs or 'loopback' for safety)
+app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
+
 const corsOptions = {
   origin: process.env.CORS_ORIGINS.split(","),
   methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
