@@ -9,6 +9,7 @@ import { logger } from "../utils/logger.js";
 
 const loginLogMiddleware: RequestHandler = asyncHandler(
   async (req, res, next) => {
+    // Get client IP from X-Forwarded-For
     const forwardedFor = req.headers["x-forwarded-for"];
     const clientIp =
       (typeof forwardedFor === "string"
@@ -17,15 +18,20 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
       requestIp.getClientIp(req) ||
       "unknown";
     const isLocalhost = clientIp === "::1" || clientIp === "127.0.0.1";
+
+    // Parse User-Agent
     const userAgentHeader = req.headers["user-agent"] || "";
-    const isAxios = userAgentHeader.includes("axios");
+    const isAxios =
+      userAgentHeader.includes("axios") ||
+      userAgentHeader.includes("BA-Business-Manager");
     const agent = useragent.parse(userAgentHeader);
 
+    // Get geolocation with ip-api
     let geo: { city?: string; countryCode?: string } = {};
     if (!isLocalhost && clientIp !== "unknown") {
       try {
         const response = await axios.get(`http://ip-api.com/json/${clientIp}`, {
-          timeout: 2000, // Avoid delays
+          timeout: 2000,
         });
         geo = response.data;
       } catch (error) {
@@ -35,7 +41,7 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
 
     logger.debug("Login log data", {
       clientIp,
-      forwardedFor: req.headers["x-forwarded-for"],
+      forwardedFor,
       userAgent: userAgentHeader,
       isAxios,
       agent: {
@@ -47,7 +53,7 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
     });
 
     res.on("finish", async () => {
-      if (res.statusCode === 200 && (req as any).user?.id) {
+      if (!isLocalhost && res.statusCode === 200 && (req as any).user?.id) {
         const userId = (req as any).user.id;
         const hashedIp =
           clientIp !== "unknown" ? await bcrypt.hash(clientIp, 10) : "unknown";

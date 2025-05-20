@@ -6,6 +6,7 @@ import prisma from "../prismaClient.js";
 import bcrypt from "bcrypt";
 import { logger } from "../utils/logger.js";
 const loginLogMiddleware = asyncHandler(async (req, res, next) => {
+    // Get client IP from X-Forwarded-For
     const forwardedFor = req.headers["x-forwarded-for"];
     const clientIp = (typeof forwardedFor === "string"
         ? forwardedFor.split(",")[0]
@@ -13,14 +14,17 @@ const loginLogMiddleware = asyncHandler(async (req, res, next) => {
         requestIp.getClientIp(req) ||
         "unknown";
     const isLocalhost = clientIp === "::1" || clientIp === "127.0.0.1";
+    // Parse User-Agent
     const userAgentHeader = req.headers["user-agent"] || "";
-    const isAxios = userAgentHeader.includes("axios");
+    const isAxios = userAgentHeader.includes("axios") ||
+        userAgentHeader.includes("BA-Business-Manager");
     const agent = useragent.parse(userAgentHeader);
+    // Get geolocation with ip-api
     let geo = {};
     if (!isLocalhost && clientIp !== "unknown") {
         try {
             const response = await axios.get(`http://ip-api.com/json/${clientIp}`, {
-                timeout: 2000, // Avoid delays
+                timeout: 2000,
             });
             geo = response.data;
         }
@@ -30,7 +34,7 @@ const loginLogMiddleware = asyncHandler(async (req, res, next) => {
     }
     logger.debug("Login log data", {
         clientIp,
-        forwardedFor: req.headers["x-forwarded-for"],
+        forwardedFor,
         userAgent: userAgentHeader,
         isAxios,
         agent: {
@@ -41,7 +45,7 @@ const loginLogMiddleware = asyncHandler(async (req, res, next) => {
         geo,
     });
     res.on("finish", async () => {
-        if (res.statusCode === 200 && req.user?.id) {
+        if (!isLocalhost && res.statusCode === 200 && req.user?.id) {
             const userId = req.user.id;
             const hashedIp = clientIp !== "unknown" ? await bcrypt.hash(clientIp, 10) : "unknown";
             await prisma.loginLog.create({
