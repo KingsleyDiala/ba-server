@@ -42,6 +42,7 @@ const authUser = asyncHandler(async (req, res, next) => {
             // Remove password from user object
             const userWithoutPassword = (({ password, deleted_at, created_at, ...rest }) => rest)(user);
             const data = { ...userWithoutPassword, api_token: token };
+            req.user = user;
             res.status(200).json(convertKeysToCamelCase(data));
         }
         else {

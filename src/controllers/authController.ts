@@ -24,6 +24,7 @@ import {
   UnauthorizedError,
 } from "../../src/middleware/appError.js";
 import { isFuture } from "date-fns";
+import { GetUserAuthInfoRequest } from "src/middleware/authMiddleware.js";
 
 // types
 interface CustomRequest extends Request {
@@ -34,59 +35,63 @@ interface CustomRequest extends Request {
 // @desc        Auth user/set token
 // route        POST api/v1/auth/login
 // @access      Public
-const authUser: RequestHandler = asyncHandler(async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
+const authUser: RequestHandler = asyncHandler(
+  async (req: GetUserAuthInfoRequest, res, next) => {
+    try {
+      const { email, password } = req.body;
 
-    // Make sure there credentials are given
-    if (!email || !password) {
-      throw new BadRequestError("Missing credentials");
+      // Make sure there credentials are given
+      if (!email || !password) {
+        throw new BadRequestError("Missing credentials");
+      }
+
+      // check that user exist
+      const userExist = await checkUserExist({ email: email });
+
+      // Authentication forbidden if email doesn't exit
+      if (!userExist) {
+        throw new UnauthorizedError("Invalid email or password");
+      }
+
+      const user: User = await getUserService({ email: email });
+
+      // Check that user is not locked out
+      if (
+        isFuture(user.active_since) ||
+        user.archived_at ||
+        user.status === UserStatus.AUSSTEHEND ||
+        user.status === UserStatus.DEAKTIVIERT
+      ) {
+        throw new UnauthorizedError("Invalid email or password");
+      }
+
+      const comparePassword = user.temporary_password
+        ? bcrypt.compare(password, user.temporary_password)
+        : await bcrypt.compare(password, user.password);
+
+      // Generate token
+      if (comparePassword) {
+        const token: string = generateToken(res, user.id);
+        // Remove password from user object
+        const userWithoutPassword = (({
+          password,
+          deleted_at,
+          created_at,
+          ...rest
+        }) => rest)(user);
+        const data = { ...userWithoutPassword, api_token: token };
+
+        req.user = user;
+
+        res.status(200).json(convertKeysToCamelCase(data));
+      } else {
+        throw new UnauthorizedError("Invalid email or password");
+      }
+    } catch (error) {
+      next(error);
     }
-
-    // check that user exist
-    const userExist = await checkUserExist({ email: email });
-
-    // Authentication forbidden if email doesn't exit
-    if (!userExist) {
-      throw new UnauthorizedError("Invalid email or password");
-    }
-
-    const user: User = await getUserService({ email: email });
-
-    // Check that user is not locked out
-    if (
-      isFuture(user.active_since) ||
-      user.archived_at ||
-      user.status === UserStatus.AUSSTEHEND ||
-      user.status === UserStatus.DEAKTIVIERT
-    ) {
-      throw new UnauthorizedError("Invalid email or password");
-    }
-
-    const comparePassword = user.temporary_password
-      ? bcrypt.compare(password, user.temporary_password)
-      : await bcrypt.compare(password, user.password);
-
-    // Generate token
-    if (comparePassword) {
-      const token: string = generateToken(res, user.id);
-      // Remove password from user object
-      const userWithoutPassword = (({
-        password,
-        deleted_at,
-        created_at,
-        ...rest
-      }) => rest)(user);
-      const data = { ...userWithoutPassword, api_token: token };
-
-      res.status(200).json(convertKeysToCamelCase(data));
-    } else {
-      throw new UnauthorizedError("Invalid email or password");
-    }
-  } catch (error) {
-    next(error);
   }
-});
+);
 
 // @desc        Register user
 // route        POST api/v1/auth/register
