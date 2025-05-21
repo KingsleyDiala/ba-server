@@ -7,7 +7,8 @@ import bcrypt from "bcrypt";
 import { logger } from "../utils/logger.js";
 const loginLogMiddleware = asyncHandler(async (req, res, next) => {
     // Get client IP from X-Forwarded-For
-    const forwardedFor = req.headers["cf-connecting-ip"] ||
+    const forwardedFor = req.ip ||
+        req.headers["cf-connecting-ip"] ||
         req.headers["x-real-ip"] ||
         req.headers["x-forwarded-for"] ||
         req.socket.remoteAddress;
