@@ -11,6 +11,7 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
   async (req, res, next) => {
     // Get client IP from X-Forwarded-For
     const forwardedFor =
+      req.ip ||
       req.headers["cf-connecting-ip"] ||
       req.headers["x-real-ip"] ||
       req.headers["x-forwarded-for"] ||
