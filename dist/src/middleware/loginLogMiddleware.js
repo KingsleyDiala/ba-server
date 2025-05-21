@@ -12,6 +12,7 @@ const loginLogMiddleware = asyncHandler(async (req, res, next) => {
         req.headers["x-real-ip"] ||
         req.headers["x-forwarded-for"] ||
         req.socket.remoteAddress;
+    logger.debug("Ip address => ", req.ip);
     const clientIp = (typeof forwardedFor === "string"
         ? forwardedFor.split(",")[0]
         : forwardedFor?.[0]) ||
