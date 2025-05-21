@@ -1,30 +1,29 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
 import useragent from "useragent";
-import requestIp from "request-ip";
-import axios from "axios";
+import geoip from "geoip-lite";
 import prisma from "../prismaClient.js";
 import bcrypt from "bcrypt";
 import { logger } from "../utils/logger.js";
 
 const loginLogMiddleware: RequestHandler = asyncHandler(
   async (req, res, next) => {
-    // Get client IP from X-Forwarded-For
-    const forwardedFor =
-      req.ip ||
-      req.headers["cf-connecting-ip"] ||
-      req.headers["x-real-ip"] ||
-      req.headers["x-forwarded-for"] ||
-      req.socket.remoteAddress;
-
-    logger.debug("Ip address => ", req.ip);
-
-    const clientIp =
-      (typeof forwardedFor === "string"
-        ? forwardedFor.split(",")[0]
-        : forwardedFor?.[0]) ||
-      requestIp.getClientIp(req) ||
-      "unknown";
+    // Try X-Forwarded-For IPs, then req.ip
+    const forwardedFor = req.headers["x-forwarded-for"];
+    let clientIp = "unknown";
+    if (forwardedFor) {
+      const ipList =
+        typeof forwardedFor === "string"
+          ? forwardedFor.split(",")
+          : forwardedFor;
+      clientIp = ipList[0].trim(); // Try first IP
+      if (clientIp.startsWith("172.") || clientIp.startsWith("10.")) {
+        clientIp =
+          ipList.length > 1 ? ipList[ipList.length - 1].trim() : req.ip; // Fallback to last IP or req.ip
+      }
+    } else {
+      clientIp = req.ip || "unknown";
+    }
     const isLocalhost = clientIp === "::1" || clientIp === "127.0.0.1";
 
     // Parse User-Agent
@@ -34,22 +33,18 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
       userAgentHeader.includes("BA-Business-Manager");
     const agent = useragent.parse(userAgentHeader);
 
-    // Get geolocation with ip-api
-    let geo: { city?: string; countryCode?: string } = {};
-    if (!isLocalhost && clientIp !== "unknown") {
-      try {
-        const response = await axios.get(`http://ip-api.com/json/${clientIp}`, {
-          timeout: 2000,
-        });
-        geo = response.data;
-      } catch (error) {
-        logger.error("ip-api error", { error });
-      }
-    }
+    // Get geolocation
+    const geo = isLocalhost
+      ? null
+      : clientIp !== "unknown"
+      ? geoip.lookup(clientIp)
+      : null;
 
-    logger.debug("Login log data", {
+    logger.debug("Login log data => ", {
       clientIp,
       forwardedFor,
+      reqIp: req.ip,
+      allHeaders: req.headers,
       userAgent: userAgentHeader,
       isAxios,
       agent: {
@@ -75,8 +70,8 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
               : agent.device.toString() || "Unknown Device",
             browser: isAxios ? "Axios" : agent.toAgent() || "Unknown Browser",
             os: isAxios ? "Unknown OS" : agent.os.toString() || "Unknown OS",
-            city: geo.city || null,
-            country: geo.countryCode || null,
+            city: geo?.city || null,
+            country: geo?.country || null,
           },
         });
       }
