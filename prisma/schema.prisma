@@ -80,6 +80,7 @@ model User {
   availability        Availability[]
   theme               Theme?
   roles               UserRole[]
+  device_session      DeviceSession[]
   image_id            String?
   image               Image?              @relation(fields: [image_id], references: [id])
   verification_tokens VerificationToken[]
@@ -714,6 +715,21 @@ model AuditLog {
   created_at DateTime @default(now()) @db.Timestamp(6)
 
   @@map("audit_logs")
+}
+
+model DeviceSession {
+  id           String   @id @default(uuid())
+  user_id      String
+  device_id    String   // Unique identifier for device (e.g., hashed user-agent + IP)
+  device       String?  // Device type (e.g., iPhone, API Client)
+  browser      String?  // Browser (e.g., Chrome, Axios)
+  os           String?  // OS (e.g., Windows 10)
+  city         String?  // City from geo
+  country      String?  // Country from geo
+  last_login_at  DateTime @default(now())
+  user         User     @relation(fields: [user_id], references: [id])
+  @@unique([user_id, device_id])
+  @@index([user_id, last_login_at])
 }
 
 model LoginLog {
