@@ -4,7 +4,7 @@ import useragent from "useragent";
 import geoip from "geoip-lite";
 import prisma from "../prismaClient.js";
 import bcrypt from "bcrypt";
-import { logger } from "../utils/logger.js";
+// import { logger } from "../utils/logger.js";
 
 const loginLogMiddleware: RequestHandler = asyncHandler(
   async (req, res, next) => {
@@ -40,20 +40,20 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
       ? geoip.lookup(clientIp)
       : null;
 
-    logger.debug("Login log data => ", {
-      clientIp,
-      forwardedFor,
-      reqIp: req.ip,
-      allHeaders: req.headers,
-      userAgent: userAgentHeader,
-      isAxios,
-      agent: {
-        device: agent.device.toString(),
-        browser: agent.toAgent(),
-        os: agent.os.toString(),
-      },
-      geo,
-    });
+    // logger.debug("Login log data => ", {
+    //   clientIp,
+    //   forwardedFor,
+    //   reqIp: req.ip,
+    //   allHeaders: req.headers,
+    //   userAgent: userAgentHeader,
+    //   isAxios,
+    //   agent: {
+    //     device: agent.device.toString(),
+    //     browser: agent.toAgent(),
+    //     os: agent.os.toString(),
+    //   },
+    //   geo,
+    // });
 
     res.on("finish", async () => {
       if (!isLocalhost && res.statusCode === 200 && (req as any).user?.id) {
