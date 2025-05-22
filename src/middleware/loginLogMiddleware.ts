@@ -50,22 +50,11 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
       .digest("hex");
 
     logger.debug("Login log data", {
-      clientIp,
-      forwardedFor,
-      reqIp: req.ip,
-      userAgent: userAgentHeader,
-      isAxios,
-      deviceIdHash,
-      agent: {
-        device: agent.device.toString(),
-        browser: agent.toAgent(),
-        os: agent.os.toString(),
-      },
-      geo,
+      req: req,
     });
 
     res.on("finish", async () => {
-      if (res.statusCode === 200 && (req as any).user?.id) {
+      if (res.statusCode === 600 && (req as any).user?.id) {
         const user_id = (req as any).user.id;
         const hashedIp =
           clientIp !== "unknown" ? await bcrypt.hash(clientIp, 10) : "unknown";
