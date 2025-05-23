@@ -5,7 +5,6 @@ import geoip from "geoip-lite";
 import prisma from "../prismaClient.js";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
-import { logger } from "../utils/logger.js";
 
 const isPrivateIP = (ip: string) =>
   ip.startsWith("10.") ||
@@ -16,21 +15,17 @@ const isPrivateIP = (ip: string) =>
 
 const loginLogMiddleware: RequestHandler = asyncHandler(
   async (req, res, next) => {
-    // Try multiple IP headers
     const ipSources = {
+      cfConnectingIp: req.headers["cf-connecting-ip"]?.toString(),
       trueClientIp: req.headers["true-client-ip"]?.toString(),
       forwardedFor: req.headers["x-forwarded-for"],
-      cfConnectingIp: req.headers["cf-connecting-ip"]?.toString(),
       reqIp: req.ip,
     };
     let clientIp = "unknown";
-    if (ipSources.trueClientIp && !isPrivateIP(ipSources.trueClientIp)) {
-      clientIp = ipSources.trueClientIp;
-    } else if (
-      ipSources.cfConnectingIp &&
-      !isPrivateIP(ipSources.cfConnectingIp)
-    ) {
+    if (ipSources.cfConnectingIp && !isPrivateIP(ipSources.cfConnectingIp)) {
       clientIp = ipSources.cfConnectingIp;
+    } else if (ipSources.trueClientIp && !isPrivateIP(ipSources.trueClientIp)) {
+      clientIp = ipSources.trueClientIp;
     } else if (ipSources.forwardedFor) {
       const ipList =
         typeof ipSources.forwardedFor === "string"
@@ -44,7 +39,6 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
     }
     const isLocalhost = clientIp === "::1" || clientIp === "127.0.0.1";
 
-    // Use X-Client-User-Agent
     const userAgentHeader =
       req.headers["x-client-user-agent"] || req.headers["user-agent"] || "";
     const isAxios =
@@ -62,17 +56,6 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
       .createHash("sha256")
       .update(clientIp + userAgentHeader)
       .digest("hex");
-
-    logger.debug("Login log data", {
-      clientIp,
-      ipSources,
-      allHeaders: req.headers,
-      userAgent: userAgentHeader,
-      xClientUserAgent: req.headers["x-client-user-agent"],
-      isAxios,
-      deviceIdHash,
-      geo,
-    });
 
     res.on("finish", async () => {
       if (res.statusCode === 200 && (req as any).user?.id) {
@@ -106,9 +89,7 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
           create: {
             user_id: userId,
             device_id: deviceIdHash,
-            device: isAxios
-              ? "API Client"
-              : agent.device.toString() || "Unknown Device",
+            device: agent.device.toString() || "Unknown Device",
             browser: isAxios ? "Axios" : agent.toAgent() || "Unknown Browser",
             os: isAxios ? "Unknown OS" : agent.os.toString() || "Unknown OS",
             city: geo?.city || null,
