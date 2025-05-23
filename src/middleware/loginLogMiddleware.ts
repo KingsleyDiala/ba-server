@@ -4,8 +4,8 @@ import useragent from "useragent";
 import geoip from "geoip-lite";
 import prisma from "../prismaClient.js";
 import bcrypt from "bcrypt";
-import { logger } from "../utils/logger.js";
 import crypto from "crypto";
+import { logger } from "../utils/logger.js";
 
 const isPrivateIP = (ip: string) =>
   ip.startsWith("10.") ||
@@ -16,22 +16,37 @@ const isPrivateIP = (ip: string) =>
 
 const loginLogMiddleware: RequestHandler = asyncHandler(
   async (req, res, next) => {
-    const forwardedFor = req.headers["x-forwarded-for"];
+    // Try multiple IP headers
+    const ipSources = {
+      trueClientIp: req.headers["true-client-ip"]?.toString(),
+      forwardedFor: req.headers["x-forwarded-for"],
+      cfConnectingIp: req.headers["cf-connecting-ip"]?.toString(),
+      reqIp: req.ip,
+    };
     let clientIp = "unknown";
-    if (forwardedFor) {
+    if (ipSources.trueClientIp && !isPrivateIP(ipSources.trueClientIp)) {
+      clientIp = ipSources.trueClientIp;
+    } else if (
+      ipSources.cfConnectingIp &&
+      !isPrivateIP(ipSources.cfConnectingIp)
+    ) {
+      clientIp = ipSources.cfConnectingIp;
+    } else if (ipSources.forwardedFor) {
       const ipList =
-        typeof forwardedFor === "string"
-          ? forwardedFor.split(",")
-          : forwardedFor;
+        typeof ipSources.forwardedFor === "string"
+          ? ipSources.forwardedFor.split(",")
+          : ipSources.forwardedFor;
       clientIp =
         ipList.find((ip) => !isPrivateIP(ip.trim()))?.trim() ||
         ipList[0].trim();
-    } else {
-      clientIp = req.ip || "unknown";
+    } else if (ipSources.reqIp && !isPrivateIP(ipSources.reqIp)) {
+      clientIp = ipSources.reqIp;
     }
     const isLocalhost = clientIp === "::1" || clientIp === "127.0.0.1";
 
-    const userAgentHeader = req.headers["user-agent"] || "";
+    // Use X-Client-User-Agent
+    const userAgentHeader =
+      req.headers["x-client-user-agent"] || req.headers["user-agent"] || "";
     const isAxios =
       userAgentHeader.includes("axios") ||
       userAgentHeader.includes("BA-Business-Manager");
@@ -43,26 +58,31 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
       ? geoip.lookup(clientIp)
       : null;
 
-    // Generate unique device_id (hash of IP + User-Agent)
     const deviceIdHash = crypto
       .createHash("sha256")
       .update(clientIp + userAgentHeader)
       .digest("hex");
 
     logger.debug("Login log data", {
-      req: req,
+      clientIp,
+      ipSources,
+      allHeaders: req.headers,
+      userAgent: userAgentHeader,
+      xClientUserAgent: req.headers["x-client-user-agent"],
+      isAxios,
+      deviceIdHash,
+      geo,
     });
 
     res.on("finish", async () => {
-      if (res.statusCode === 600 && (req as any).user?.id) {
-        const user_id = (req as any).user.id;
+      if (res.statusCode === 200 && (req as any).user?.id) {
+        const userId = (req as any).user.id;
         const hashedIp =
           clientIp !== "unknown" ? await bcrypt.hash(clientIp, 10) : "unknown";
 
-        // Create LoginLog
         await prisma.loginLog.create({
           data: {
-            user_id,
+            user_id: userId,
             ip_address: isLocalhost ? "localhost" : hashedIp,
             device: isAxios
               ? "API Client"
@@ -74,16 +94,17 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
           },
         });
 
-        // Upsert DeviceSession
         await prisma.deviceSession.upsert({
-          where: { user_id_device_id: { user_id, device_id: deviceIdHash } },
+          where: {
+            user_id_device_id: { user_id: userId, device_id: deviceIdHash },
+          },
           update: {
             last_login_at: new Date(),
             city: geo?.city || null,
             country: geo?.country || null,
           },
           create: {
-            user_id,
+            user_id: userId,
             device_id: deviceIdHash,
             device: isAxios
               ? "API Client"
