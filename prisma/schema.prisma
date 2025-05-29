@@ -380,6 +380,7 @@ model Image {
   file_type   String              @db.VarChar(55)
   updated_at  DateTime?           @updatedAt
   file_size   Int
+  is_featured  Boolean?             @default(false)
   created_at  DateTime            @default(now()) @db.Timestamp(6)
   deleted_at  DateTime?           @db.Timestamp(6)
   archived_at DateTime?           @db.Timestamp(6)
