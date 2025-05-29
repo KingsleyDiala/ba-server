@@ -26,7 +26,7 @@ uploadRoutes
     .patch(protect, validateExactFields(allowedEditFields), updateImageValidatorMiddleware, auditLogMiddleware("Image"), updateImage);
 // Delete image data
 uploadRoutes
-    .route("/images/delete")
-    .post(protect, validateExactFields(["ids", "urls"]), deleteImageValidatorMiddleware, auditLogMiddleware("Image"), deleteImages);
+    .route("/images")
+    .delete(protect, validateExactFields(["ids", "urls"]), deleteImageValidatorMiddleware, auditLogMiddleware("Image"), deleteImages);
 export default uploadRoutes;
 //# sourceMappingURL=UploadRoutes.js.map

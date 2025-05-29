@@ -53,8 +53,8 @@ uploadRoutes
 
 // Delete image data
 uploadRoutes
-  .route("/images/delete")
-  .post(
+  .route("/images")
+  .delete(
     protect,
     validateExactFields(["ids", "urls"]),
     deleteImageValidatorMiddleware,
