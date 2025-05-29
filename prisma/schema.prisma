@@ -386,7 +386,7 @@ model Image {
   archived_at DateTime?           @db.Timestamp(6)
   url         String              @unique @db.VarChar(255)
   app_url     String?             @unique @db.VarChar(255)
-  file_hash   String?             @unique @db.VarChar(255)
+  file_hash   String?             @db.VarChar(255)
   id          String              @id @unique(map: "Image_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   instructors DrivingInstructor[]
   students    Student[]
