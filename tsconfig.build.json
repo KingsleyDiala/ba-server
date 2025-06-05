@@ -1,0 +1,5 @@
+// tsconfig.build.json (for production build)
+{
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts", "src/__tests__/**/*"]
+}

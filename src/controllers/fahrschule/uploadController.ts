@@ -1,8 +1,7 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
-import { PrismaClient } from "@prisma/client";
 
-const prisma = new PrismaClient();
+import prisma from "../../../src/prismaClient.js";
 
 // Request body interface for creating and updating a Price List
 interface ICreateImageBody {
@@ -28,6 +27,10 @@ const getImages: RequestHandler = asyncHandler(async (req, res) => {
     updated_at_to,
   } = req.query;
 
+  const createdAt: Record<string, Date> = {};
+  if (created_at_from) createdAt.gte = new Date(String(created_at_from));
+  if (created_at_to) createdAt.lte = new Date(String(created_at_to));
+
   const where = {
     deleted_at: null,
     ...(file_name && {
@@ -35,12 +38,7 @@ const getImages: RequestHandler = asyncHandler(async (req, res) => {
     }),
     ...(file_type && { file_type: String(file_type) }),
     ...(is_featured && { is_featured: is_featured === "true" }),
-    ...(created_at_from && {
-      created_at: { gte: new Date(String(created_at_from)) },
-    }),
-    ...(created_at_to && {
-      created_at: { lte: new Date(String(created_at_to)) },
-    }),
+    ...(Object.keys(createdAt).length && { created_at: createdAt }),
     ...(updated_at_from && {
       updated_at: { gte: new Date(String(updated_at_from)) },
     }),

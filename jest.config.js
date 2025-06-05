@@ -1,10 +1,25 @@
-module.exports = {
-  preset: "ts-jest",
+export default {
+  preset: "ts-jest/presets/default-esm",
   testEnvironment: "node",
-  testMatch: [
-    "<rootDir>/src/__tests__/integration/**/*.test.ts",
-    "<rootDir>/src/__tests__/unit/**/*.test.ts",
-    "<rootDir>/src/__tests__/feature/**/*.test.ts",
-  ],
+  testMatch: ["**/__tests__/**/*.test.[jt]s"],
+  extensionsToTreatAsEsm: [".ts"],
   moduleFileExtensions: ["ts", "js", "json", "node"],
+  moduleNameMapper: {
+    "^(\\.{1,2}/.*)\\.js$": "$1",
+  },
+  transformIgnorePatterns: [
+    "/node_modules/(?!@prisma/client)",
+    "/node_modules/",
+    "/dist/",
+  ],
+  verbose: true,
+  transform: {
+    "^.+\\.tsx?$": [
+      "ts-jest",
+      {
+        useESM: true,
+        tsconfig: "tsconfig.json",
+      },
+    ],
+  },
 };
