@@ -1,5 +1,6 @@
 import asyncHandler from "express-async-handler";
 import prisma from "../../../src/prismaClient.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "../../../src/middleware/appError.js";
 // @desc Get all images with optional filters
 // @route GET api/v1/fahrschule/upload/image
 // @access Private
@@ -64,8 +65,17 @@ const registerImage = asyncHandler(async (req, res, next) => {
 const updateImage = asyncHandler(async (req, res, next) => {
     try {
         const payload = req.body;
+        const { id } = req.params;
+        if (!payload)
+            throw new BadRequestError("Empty payload.");
+        const image = await prisma.image.findUnique({
+            where: { id, deleted_at: null },
+        });
+        if (!image) {
+            throw new NotFoundError(`Invalid image id: ${id}`);
+        }
         const Image = await prisma.image.update({
-            where: { id: payload.id },
+            where: { id },
             data: {
                 file_name: payload.file_name || undefined,
                 file_size: payload.file_size || undefined,
@@ -77,9 +87,13 @@ const updateImage = asyncHandler(async (req, res, next) => {
                 file_hash: payload.file_hash || undefined,
             },
         });
-        res.status(201).json(Image);
+        res.status(200).json(Image);
     }
     catch (error) {
+        if (error.code === "P2002") {
+            // Prisma unique constraint error
+            throw new ConflictError("Unique constraint failed on the fields: (`file_name`)");
+        }
         next(error);
     }
 });

@@ -1,7 +1,11 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
-
 import prisma from "../../../src/prismaClient.js";
+import {
+  BadRequestError,
+  ConflictError,
+  NotFoundError,
+} from "../../../src/middleware/appError.js";
 
 // Request body interface for creating and updating a Price List
 interface ICreateImageBody {
@@ -98,13 +102,24 @@ interface IUpdateImageBody {
 // @desc update image
 // @route Patch api/v1/fahrschule/upload/image
 // @access Public
-const updateImage: RequestHandler<{}, {}, IUpdateImageBody> = asyncHandler(
-  async (req, res, next) => {
+const updateImage: RequestHandler<{ id: string }, {}, IUpdateImageBody> =
+  asyncHandler(async (req, res, next) => {
     try {
       const payload = req.body;
+      const { id } = req.params;
+
+      if (!payload) throw new BadRequestError("Empty payload.");
+
+      const image = await prisma.image.findUnique({
+        where: { id, deleted_at: null },
+      });
+
+      if (!image) {
+        throw new NotFoundError(`Invalid image id: ${id}`);
+      }
 
       const Image = await prisma.image.update({
-        where: { id: payload.id },
+        where: { id },
         data: {
           file_name: payload.file_name || undefined,
           file_size: payload.file_size || undefined,
@@ -117,12 +132,17 @@ const updateImage: RequestHandler<{}, {}, IUpdateImageBody> = asyncHandler(
         },
       });
 
-      res.status(201).json(Image);
+      res.status(200).json(Image);
     } catch (error) {
+      if (error.code === "P2002") {
+        // Prisma unique constraint error
+        throw new ConflictError(
+          "Unique constraint failed on the fields: (`file_name`)"
+        );
+      }
       next(error);
     }
-  }
-);
+  });
 
 interface IDeleteImagesBody {
   ids: string[]; // Array of image IDs to delete

@@ -18,7 +18,16 @@ const updateImageSchema = createImageSchema
     deleted_at: z.string().optional(),
     archived_at: z.string().optional(),
   })
-  .partial(); // All fields optional for PATCH
+  .partial()
+  .refine(
+    (data) =>
+      Object.keys(data).length > 0 &&
+      Object.values(data).some((v) => v !== undefined),
+    {
+      message: "At least one field must be provided for update.",
+      path: [], // Applies to the whole object
+    }
+  );
 
 const deleteImageSchema = z.object({
   ids: z.array(z.number().int()).optional(),
