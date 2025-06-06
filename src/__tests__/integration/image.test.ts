@@ -20,11 +20,7 @@ jest.unstable_mockModule("../../middleware/auditLogMiddleware.js", () => ({
 // Define the mock with explicit Jest mock typing
 const mockPrisma = {
   image: {
-    findMany:
-      jest.fn<
-        (args: Prisma.ImageFindManyArgs) => Promise<Prisma.ImageCreateInput[]>
-      >(),
-
+    findMany: jest.fn<(args: Prisma.ImageFindManyArgs) => Promise<any[]>>(),
     create:
       jest.fn<
         (args: Prisma.ImageCreateArgs) => Promise<Prisma.ImageCreateInput>
@@ -38,6 +34,14 @@ const mockPrisma = {
         (
           args: Prisma.ImageFindUniqueArgs
         ) => Promise<Prisma.ImageFindUniqueArgs | null>
+      >(),
+    updateMany:
+      jest.fn<
+        (args: Prisma.ImageUpdateManyArgs) => Promise<{ count: number }>
+      >(),
+    deleteMany:
+      jest.fn<
+        (args: Prisma.ImageDeleteManyArgs) => Promise<{ count: number }>
       >(),
   },
 };
@@ -391,6 +395,108 @@ describe("POST /api/v1/fahrschule/upload/image (registerImage)", () => {
 
       expect(res.body).toHaveProperty("message");
       expect(mockPrisma.image.update).not.toHaveBeenCalled();
+    });
+  });
+
+  // =============================    UPDATE IMAGE ROUTE TEST ===================================
+  describe("DELETE /api/v1/fahrschule/upload/images (deleteImages)", () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+    });
+
+    it("should delete images by ids", async () => {
+      const payload = { ids: [1, 2, 3] };
+      mockPrisma.image.findMany.mockResolvedValue([
+        { id: "1" },
+        { id: "2" },
+        { id: "3" },
+      ]);
+      mockPrisma.image.deleteMany.mockResolvedValue({ count: 3 });
+
+      const res = await request(app)
+        .delete("/api/v1/fahrschule/upload/images")
+        .send(payload)
+        .expect(200);
+
+      expect(res.body).toHaveProperty("deleted");
+      expect(res.body).toHaveProperty("message");
+      expect(mockPrisma.image.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: payload.ids } },
+      });
+    });
+
+    it("should delete images by urls", async () => {
+      const payload = {
+        urls: ["https://example.com/1.jpg", "https://example.com/2.jpg"],
+      };
+
+      mockPrisma.image.findMany.mockResolvedValue([
+        { url: "https://example.com/1.jpg" },
+        { url: "https://example.com/2.jpg" },
+      ]);
+
+      mockPrisma.image.deleteMany.mockResolvedValue({ count: 2 });
+
+      const res = await request(app)
+        .delete("/api/v1/fahrschule/upload/images")
+        .send(payload)
+        .expect(200);
+
+      expect(res.body).toHaveProperty("deleted");
+      expect(res.body).toHaveProperty("message");
+      expect(mockPrisma.image.deleteMany).toHaveBeenCalledWith({
+        where: { url: { in: payload.urls } },
+      });
+    });
+
+    it("should return 400 if neither ids nor urls are provided", async () => {
+      const payload = {};
+
+      const res = await request(app)
+        .delete("/api/v1/fahrschule/upload/images")
+        .send(payload)
+        .expect(400);
+
+      expect(res.body).toHaveProperty("message");
+      expect(mockPrisma.image.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("should return 400 if ids is not an array of integers", async () => {
+      const payload = { ids: ["not-an-int", 2] };
+
+      const res = await request(app)
+        .delete("/api/v1/fahrschule/upload/images")
+        .send(payload)
+        .expect(400);
+
+      expect(res.body).toHaveProperty("message");
+      expect(mockPrisma.image.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("should return 400 if urls is not an array of strings", async () => {
+      const payload = { urls: [123, "https://example.com/2.jpg"] };
+
+      const res = await request(app)
+        .delete("/api/v1/fahrschule/upload/images")
+        .send(payload)
+        .expect(400);
+
+      expect(res.body).toHaveProperty("message");
+      expect(mockPrisma.image.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("should return 404 if no images were deleted", async () => {
+      const payload = { ids: [999] };
+
+      mockPrisma.image.deleteMany.mockResolvedValue({ count: 0 });
+
+      const res = await request(app)
+        .delete("/api/v1/fahrschule/upload/images")
+        .send(payload)
+        .expect(404);
+
+      expect(res.body).toHaveProperty("message");
+      expect(res.body.message).toMatch(/not found/i);
     });
   });
 });

@@ -127,10 +127,7 @@ const deleteImages = asyncHandler(async (req, res, next) => {
             const missingItems = column === "id"
                 ? values.filter((value) => !existingImages.some((image) => image.id === value))
                 : values.filter((value) => !existingImages.some((image) => image.url === value));
-            res.status(404).json({
-                message: `Some ${column === "id" ? "IDs" : "URLs"} were not found.`,
-                missingItems,
-            });
+            throw new NotFoundError(`Some ${column === "id" ? "IDs" : "URLs"} were not found.`, { missingItems });
         }
         await prisma.image.deleteMany({
             where: {
