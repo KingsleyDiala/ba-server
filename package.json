@@ -9,10 +9,10 @@
     "build": "tsc",
     "dev": "npm run server",
     "generate-dbml": "source .env && db2dbml postgres \"postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?schemas=$DB_SCHEMAS\" -o database.dbml",
-    "clean": "npm cache clean --force && rimraf node_modules dist build coverage .cache",
+    "clean": "npm cache clean && rimraf node_modules dist build coverage .cache && npm install",
     "clean:all": "npm cache clean --force && rimraf node_modules dist build coverage .cache && npm install",
     "seed": "node dist/prisma/seed.js",
-    "test": "jest",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
     "test:watch": "jest --watch"
   },
   "nodemonConfig": {
@@ -76,7 +76,8 @@
     "nanoid": "^4.0.2",
     "node-cron": "^3.0.3",
     "request-ip": "^3.3.0",
-    "useragent": "^2.3.0"
+    "useragent": "^2.3.0",
+    "zod": "^3.25.55"
   },
   "prisma": {
     "seed": "node --loader ts-node/esm prisma/seed.ts"

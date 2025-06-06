@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "jsx": "react",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "target": "ES2020",
@@ -10,14 +9,9 @@
     "noUnusedParameters": true,
     "baseUrl": "./",
     "resolveJsonModule": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "isolatedModules": true
   },
-  "include": [
-    "src/**/*",
-    "prisma/**/*.ts",
-    "dist/server.js",
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "src/**/*.jsx"
-  ]
+  "include": ["src/**/*", "prisma/**/*"],
+  "exclude": ["node_modules", "dist", "src/__tests__", "**/*.test.ts"]
 }

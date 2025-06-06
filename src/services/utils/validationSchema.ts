@@ -11,10 +11,13 @@ import { body } from "express-validator";
 
 const validationSchemas = {
   requiredString: (field: string, max: number = 100) =>
-    check(field, `${field} is required and must be a string`)
-      .notEmpty()
+    check(field)
       .isString()
-      .isLength({ max }),
+      .withMessage(`${field} must be a string`)
+      .isLength({ min: 1, max })
+      .withMessage(
+        `${field} is required and must be between 1 and ${max} characters`
+      ),
 
   optionalString: (field: string, max = 50) =>
     commonStringValidator(field, `${field} must be a string`, {
