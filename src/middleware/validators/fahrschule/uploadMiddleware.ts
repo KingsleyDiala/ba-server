@@ -1,79 +1,51 @@
+import { z } from "zod";
+import { Request, Response, NextFunction } from "express";
 import expressAsyncHandler from "express-async-handler";
-import { check, validationResult } from "express-validator";
-import { validationSchemas } from "../../../services/utils/validationSchema.js";
+import { BadRequestError } from "../../../../src/middleware/appError.js";
 
-const createImageValidationFields = [
-  validationSchemas.requiredString("file_name"),
-  validationSchemas.requiredString("file_type"),
-  validationSchemas.integerField("file_size", true),
-  validationSchemas.requiredString("url"),
-  validationSchemas.optionalUrl("app_url"),
-  validationSchemas.optionalString("file_hash"),
-];
+// Zod Schemas
+const createImageSchema = z.object({
+  file_name: z.string().min(1, "file_name is required"),
+  file_type: z.string().min(1, "file_type is required"),
+  file_size: z.number({ invalid_type_error: "file_size must be a number" }),
+  url: z.string().url("url must be a valid URL"),
+  app_url: z.string().url("app_url must be a valid URL").optional(),
+  file_hash: z.string().optional(),
+});
 
-const updateImageValidationFields = [
-  ...createImageValidationFields.map(validationSchemas.makeOptional),
-  ...[
-    validationSchemas.optionalString("deleted_at"),
-    validationSchemas.optionalString("archived_at"),
-  ].map(validationSchemas.makeOptional),
-];
+const updateImageSchema = createImageSchema
+  .extend({
+    deleted_at: z.string().optional(),
+    archived_at: z.string().optional(),
+  })
+  .partial(); // All fields optional for PATCH
 
-// Middleware to validate input for creating an image
-const createImageValidatorMiddleware = expressAsyncHandler(
-  async (req, res, next) => {
-    await Promise.all(
-      createImageValidationFields.map((field) => field.run(req))
-    );
+const deleteImageSchema = z.object({
+  ids: z.array(z.number().int()).optional(),
+  urls: z.array(z.string()).optional(),
+});
 
-    const result = validationResult(req);
-    if (!result.isEmpty()) {
-      res.status(400).json(result.array());
-      return;
+// Middleware generators
+function zodValidate(schema: z.ZodSchema<any>) {
+  return expressAsyncHandler(
+    (req: Request, _res: Response, next: NextFunction) => {
+      const parseResult = schema.safeParse(req.body);
+      if (!parseResult.success) {
+        throw new BadRequestError(
+          "Fields validation error.",
+          parseResult.error.errors
+        );
+      }
+      req.body = parseResult.data; // Optionally assign parsed data
+      next();
     }
-    next();
-  }
-);
+  );
+}
 
-// Middleware to validate input for updating an image
-const updateImageValidatorMiddleware = expressAsyncHandler(
-  async (req, res, next) => {
-    await Promise.all(
-      updateImageValidationFields.map((field) => field.run(req))
-    );
-
-    const result = validationResult(req);
-    if (!result.isEmpty()) {
-      res.status(400).json(result.array());
-      return;
-    }
-    next();
-  }
-);
-
-// Middleware to validate input for deleting images (IDs must be an array)
-const deleteImageValidatorMiddleware = expressAsyncHandler(
-  async (req, res, next) => {
-    check("ids", "IDs must be an array of valid integers")
-      .optional()
-      .isArray()
-      .custom((arr: any[]) => arr.every((item) => Number.isInteger(item)))
-      .run(req);
-
-    check("urls", "URLs must be an array of strings")
-      .optional()
-      .isArray()
-      .custom((arr: any[]) => arr.every((item) => typeof item === "string"))
-      .run(req);
-
-    const result = validationResult(req);
-    if (!result.isEmpty()) {
-      res.status(400).json(result.array());
-      return;
-    }
-    next();
-  }
-);
+// Exported middlewares
+const createImageValidatorMiddleware = zodValidate(createImageSchema);
+const updateImageValidatorMiddleware = zodValidate(updateImageSchema);
+const deleteImageValidatorMiddleware = zodValidate(deleteImageSchema);
 
 export {
   createImageValidatorMiddleware,

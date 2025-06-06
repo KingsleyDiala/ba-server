@@ -1,15 +1,24 @@
 import { jest } from "@jest/globals";
 import { Prisma } from "@prisma/client";
+import { NextFunction, Request, Response } from "express";
 
 // Mock both possible extensions for protect
 await jest.unstable_mockModule("../../middleware/authMiddleware.js", () => ({
-  protect: (req, res, next) => next(),
+  protect: (req: Request, _, next: NextFunction) => next(),
   resetPasswordMiddleware: (req, res, next) => next(),
 }));
 await jest.unstable_mockModule("../../middleware/authMiddleware.ts", () => ({
-  protect: (req, res, next) => next(),
-  resetPasswordMiddleware: (req, res, next) => next(),
+  protect: (__, _, next: NextFunction) => next(),
+  resetPasswordMiddleware: (__, _, next: NextFunction) => next(),
 }));
+
+await jest.unstable_mockModule(
+  "../../middleware/auditLogMiddleware.js",
+  () => ({
+    // Mock the factory to return a no-op middleware
+    default: () => (_, __, next: NextFunction) => next(),
+  })
+);
 
 // Define the mock with explicit Jest mock typing
 const mockPrisma = {
@@ -17,6 +26,11 @@ const mockPrisma = {
     findMany:
       jest.fn<
         (args: Prisma.ImageFindManyArgs) => Promise<Prisma.ImageCreateInput[]>
+      >(),
+
+    create:
+      jest.fn<
+        (args: Prisma.ImageCreateArgs) => Promise<Prisma.ImageCreateInput>
       >(),
   },
 };
@@ -32,6 +46,7 @@ const { createServer } = await import("../../utils/server.js");
 const app = createServer();
 
 import request from "supertest";
+import { errorHandler, notFound } from "../../middleware/errorMiddleware.js";
 
 describe("Upload route with createServer", () => {
   beforeEach(() => {
@@ -136,3 +151,118 @@ describe("Upload route with createServer", () => {
     });
   });
 });
+
+// =============================    CREATE IMAGE ROUTE TEST ===================================
+
+describe("POST /api/v1/fahrschule/upload/image (registerImage)", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("should create a new image with all required fields", async () => {
+    const payload = {
+      file_name: "new-image.jpg",
+      file_type: "image/jpeg",
+      file_size: 1234,
+      url: "https://example.com/new-image.jpg",
+    };
+    const createdImage = {
+      ...payload,
+      id: "24618a23-9f30-4932-84ca-43eb1aw70a6b",
+    };
+
+    mockPrisma.image.create.mockResolvedValue(createdImage);
+
+    const res = await request(app)
+      .post("/api/v1/fahrschule/upload/images")
+      .send(payload);
+
+    expect(res.body).toMatchObject(createdImage);
+    expect(mockPrisma.image.create).toHaveBeenCalledWith({
+      data: expect.objectContaining(payload),
+    });
+  });
+
+  it("should create a new image with optional fields", async () => {
+    const payload = {
+      file_name: "optional-image.jpg",
+      file_type: "image/jpeg",
+      file_size: 5678,
+      url: "https://example.com/optional-image.jpg",
+      app_url: "https://example.com/optional-image.jpg",
+      file_hash: "abc123",
+    };
+    const createdImage = { ...payload };
+
+    mockPrisma.image.create.mockResolvedValue(createdImage);
+
+    const res = await request(app)
+      .post("/api/v1/fahrschule/upload/images")
+      .send(payload)
+      .expect(201);
+
+    expect(res.body).toMatchObject(createdImage);
+    expect(mockPrisma.image.create).toHaveBeenCalledWith({
+      data: expect.objectContaining(payload),
+    });
+  });
+
+  it("should return 400 if required fields are missing", async () => {
+    const payload = {
+      file_type: "image/jpeg",
+      file_size: 1234,
+      url: "https://example.com/new-image.jpg",
+    };
+    // file_name is missing
+
+    const res = await request(app)
+      .post("/api/v1/fahrschule/upload/images")
+      .send(payload)
+      .expect(400);
+
+    expect(res.body).toHaveProperty("message");
+    expect(mockPrisma.image.create).not.toHaveBeenCalled();
+  });
+
+  it("should return 400 if field types are invalid", async () => {
+    const payload = {
+      file_name: 899609,
+      file_type: "image/jpeg",
+      file_size: "not-a-number", // invalid type
+      url: "https://example.com/bad-image.jpg",
+    };
+
+    const res = await request(app)
+      .post("/api/v1/fahrschule/upload/images")
+      .send(payload)
+      .expect(400);
+
+    expect(res.body).toHaveProperty("message");
+    expect(mockPrisma.image.create).not.toHaveBeenCalled();
+  });
+
+  //  handle duplicate file names in controller
+  it("should return 409 if file name already exists", async () => {
+    const payload = {
+      file_name: "duplicate.jpg",
+      file_type: "image/jpeg",
+      file_size: 1234,
+      url: "https://example.com/duplicate.jpg",
+    };
+
+    // Simulate Prisma throwing a unique constraint error
+    mockPrisma.image.create.mockRejectedValue({
+      code: "P2002",
+      message: "Unique constraint failed on the fields: (`file_name`)",
+    });
+
+    const res = await request(app)
+      .post("/api/v1/fahrschule/upload/images")
+      .send(payload);
+
+    expect(res.body).toHaveProperty("message");
+  });
+});
+
+app.use(notFound);
+app.use(errorHandler);

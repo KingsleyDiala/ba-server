@@ -28,7 +28,9 @@ import priceListEntryTypeRoutes from "../../src/routes/fahrschule/static-data/pr
 import trainingDetailRoutes from "../../src/routes/fahrschule/trainingDetailsRoutes.js";
 import creditTransactionRoutes from "../../src/routes/fahrschule/creditTransactionRoutes.js";
 import { errorHandler, notFound, } from "../../src/middleware/errorMiddleware.js";
+import * as dotenv from "dotenv";
 export function createServer() {
+    dotenv.config();
     const app = express();
     // Trust Render's proxy (specific IPs or 'loopback' for safety)
     app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);

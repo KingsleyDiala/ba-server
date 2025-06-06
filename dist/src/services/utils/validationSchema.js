@@ -3,10 +3,11 @@ import { commonArrayValidator, commonDateValidator, commonStringValidator, commo
 import { BadRequestError } from "../../middleware/appError.js";
 import { body } from "express-validator";
 const validationSchemas = {
-    requiredString: (field, max = 100) => check(field, `${field} is required and must be a string`)
-        .notEmpty()
+    requiredString: (field, max = 100) => check(field)
         .isString()
-        .isLength({ max }),
+        .withMessage(`${field} must be a string`)
+        .isLength({ min: 1, max })
+        .withMessage(`${field} is required and must be between 1 and ${max} characters`),
     optionalString: (field, max = 50) => commonStringValidator(field, `${field} must be a string`, {
         optional: true,
         max,
