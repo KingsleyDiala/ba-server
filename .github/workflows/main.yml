@@ -7,7 +7,10 @@ on:
     branches: [develop, main]
 
 jobs:
-  test:
+  # ID of the job
+  run-jest-tests:
+  # Name of the job as it will be displayed in GitHub
+    name: Jest Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -19,7 +22,7 @@ jobs:
           node-version: 20
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
-      - name: Run tests
+      - name: Run jest tests
         run: npm test
