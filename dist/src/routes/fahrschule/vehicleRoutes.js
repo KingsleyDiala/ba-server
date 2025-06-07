@@ -1,0 +1,15 @@
+import express from "express";
+import { registerVehicle, updateVehicle, deleteVehicle, getVehicles, getVehicle, checkVehicleAvailabilityController, } from "../../controllers/fahrschule/vehicleController.js";
+import { protect } from "../../middleware/authMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+const vehicleRoutes = express.Router();
+vehicleRoutes.post("/", protect, auditLogMiddleware("Vehicle"), registerVehicle);
+vehicleRoutes.get("/", protect, getVehicles);
+vehicleRoutes.get("/availability/:id", checkVehicleAvailabilityController);
+vehicleRoutes.post("/delete", protect, auditLogMiddleware("Vehicle"), deleteVehicle);
+vehicleRoutes
+    .route("/:id")
+    .get(protect, getVehicle)
+    .patch(protect, auditLogMiddleware("Vehicle"), updateVehicle);
+export default vehicleRoutes;
+//# sourceMappingURL=vehicleRoutes.js.map

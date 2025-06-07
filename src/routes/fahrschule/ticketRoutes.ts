@@ -12,17 +12,33 @@ import {
   deleteValidatorMiddleware,
   registerTicketValidatorMiddleware,
 } from "../../middleware/validators/auth/reqValidatorMiddleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const ticketRoutes = express.Router();
 
 ticketRoutes
   .route("/")
   .get(protect, getTickets)
-  .post(protect, registerTicketValidatorMiddleware, registerTicket);
+  .post(
+    protect,
+    registerTicketValidatorMiddleware,
+    auditLogMiddleware("Ticket"),
+    registerTicket
+  );
 ticketRoutes
   .route("/ticket")
   .get(protect, getTicket)
-  .patch(protect, updateValidatorMiddleware, updateTicket)
-  .delete(protect, deleteValidatorMiddleware, deleteTicket);
+  .patch(
+    protect,
+    updateValidatorMiddleware,
+    auditLogMiddleware("Ticket"),
+    updateTicket
+  )
+  .delete(
+    protect,
+    deleteValidatorMiddleware,
+    auditLogMiddleware("Ticket"),
+    deleteTicket
+  );
 
 export default ticketRoutes;

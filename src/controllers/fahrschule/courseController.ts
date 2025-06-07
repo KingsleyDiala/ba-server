@@ -6,120 +6,121 @@ import {
   createCourse,
   updateCourse as patchCourse,
   deleteCourses,
-  checkCourseExist,
-} from "../../helper/db/fahrschule/courses.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
-import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
-
-// Types
-import { TrainingCourse } from "@prisma/client";
+  LessonBody,
+  getLessonChaptersService,
+} from "../../services/db/fahrschule/courses.js";
+import { CreateCourseBody } from "../../../src/utils/fahrschule/course.js";
 
 // @desc        Get courses
 // route        GET api/v1/courses/
 // @access      Private
 // @ts-ignore
-const getCourses: RequestHandler = asyncHandler(async (req, res) => {
-  const record = await getAllCourses();
-  res.status(200).json(convertKeysToCamelCase(record));
+const getCourses: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const record = await getAllCourses();
+    res.status(200).json(record);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // @desc        Get course
 // route        GET api/v1/courses/course/id
 // @access      Private
-const getCourse: RequestHandler = asyncHandler(async (req, res) => {
-  const { id }: { id?: string } = req.params;
-
-  if (!id) {
-    res.status(400);
-    throw new Error("ID is required to get record!");
-  };
-
-  const record = await checkCourseExist({ id: id });
-
-  if (record) {
-    const record = await getSingleCourse({ id: id });
-    res.status(200).json(convertKeysToCamelCase(record[0]));
-  } else {
-    res.status(404).json({ message: "Record not found!" });
-  };
+const getCourse: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id }: { id?: string } = req.params;
+    const record = await getSingleCourse(id);
+    res.status(200).json(record);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // @desc        Register courses
 // route        POST api/courses
 // @access      Public
-const registerCourse: RequestHandler = asyncHandler(async (req, res) => {
-  // generate new id
-  let courseID: string;
-  let courseIdExists: boolean = true;
+const registerCourse: RequestHandler<{}, {}, CreateCourseBody> = asyncHandler(
+  async (req, res, next) => {
+    try {
+      // Create course with data
+      const newCourse = await createCourse({ payload: req.body });
 
-  // Generate new id if id already assigned to a user.
-  while (courseIdExists) {
-    courseID = generateUniqueNumericalID(10);
-    courseIdExists = await checkCourseExist({ id: courseID });
+      res.status(201).json(newCourse);
+    } catch (error) {
+      next(error);
+    }
   }
-
-  // Create new course object to be saved in database
-  const data: TrainingCourse = {
-    ...req.body,
-    id: courseID,
-  };
-
-  // Create course with data
-  const newCourse = await createCourse(data);
-
-  res.status(201).json(convertKeysToCamelCase(newCourse));
-});
+);
 
 // @desc        UPDATE courses profile
 // route        PATCH api/courses/course
 // @access      private
-const updateCourse: RequestHandler = asyncHandler(async (req, res) => {
-  const { id } = req.body;
+const updateCourse: RequestHandler<
+  { id: string },
+  {},
+  Partial<
+    CreateCourseBody & {
+      status: string;
+      archived_at: string;
+      deleted_at: string;
+      lesson: LessonBody;
+    }
+  >
+> = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
 
-  const recordExist = await checkCourseExist({ id: id });
+    // Patch course with new data
+    const updatedRecord = await patchCourse({ data: req.body, id: id });
 
-  // Trow error if course doesn't exist
-  if (!recordExist) {
-    res.status(404);
-    throw new Error(`Record not found! Cannot update record with id ${id}.`);
+    res.status(200).json(updatedRecord);
+  } catch (error) {
+    next(error);
   }
-
-  const data = { ...req.body };
-  // Patch course with new data
-  const updatedRecord = await patchCourse({ data: data, id: id });
-
-  res.status(200).json(convertKeysToCamelCase(updatedRecord));
 });
 
 // @desc        Delete courses/destroy token. Course/s id must be sent in array
 // route        DELETE api/courses/course
 // @access      Public
-const deleteCourse: RequestHandler = asyncHandler(async (req, res) => {
-  const idArray = req.body.id;
+const deleteCourse: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const idArray = req.body.id;
 
-  // Check if 'ids' is provided and is an array
-  if (!idArray || !Array.isArray(idArray) || idArray.length === 0) {
-    res.status(400);
-    throw new Error("Invalid or missing course IDs.");
+    // Delete Record
+    const deletedRecord = await deleteCourses(idArray);
+
+    res.status(200).json({
+      deleted: deletedRecord,
+      message: "Record/s deleted successfully!",
+      records: idArray,
+    });
+  } catch (error) {
+    next(error);
   }
-
-  for (const id of idArray) {
-    const recordExist = await checkCourseExist({ id: id });
-
-    // Return error if id doesn't exist
-    if (!recordExist) {
-      res.status(404);
-      throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
-    }
-  }
-  // Delete Record
-  const deletedRecord = await deleteCourses(idArray);
-
-  res.status(200).json({
-    deleted: deletedRecord,
-    message: "Record/s deleted successfully!",
-    records: idArray,
-  });
 });
 
-export { registerCourse, updateCourse, deleteCourse, getCourses, getCourse };
+const getLessonChapterController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const class_id: string[] = (req.query.class_id as string)?.split(",");
+      const duplicate: boolean = req.query.duplicate
+        ? JSON.parse(req.query.duplicate as string)
+        : false;
+
+      const record = await getLessonChaptersService({ class_id, duplicate });
+      res.status(200).json(record);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+export {
+  registerCourse,
+  updateCourse,
+  deleteCourse,
+  getCourses,
+  getCourse,
+  getLessonChapterController,
+};

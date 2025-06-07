@@ -1,5 +1,0 @@
--- AlterTable
-ALTER TABLE "Student" ADD COLUMN     "status" VARCHAR(20) DEFAULT 'active',
-ALTER COLUMN "balance" SET DEFAULT 0.00,
-ALTER COLUMN "paid" SET DEFAULT 0.00,
-ALTER COLUMN "total" SET DEFAULT 0.00;

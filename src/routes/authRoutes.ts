@@ -16,20 +16,41 @@ import {
   signupValidatorMiddleware,
   forgotPasswordValidatorMiddleware,
 } from "../middleware/validators/auth/reqValidatorMiddleware.js";
+import validateExactFields from "../../src/middleware/validators/fahrschule/validateExactFields.js";
+import loginLogMiddleware from "../../src/middleware/loginLogMiddleware.js";
 
 const authRoutes = express.Router();
 
-authRoutes.post("/login", loginValidatorMiddleware, authUser);
+authRoutes.post(
+  "/login",
+  validateExactFields(["email", "password"]),
+  loginValidatorMiddleware,
+  loginLogMiddleware,
+  authUser
+);
 authRoutes.post("/logout", protect, logoutUser);
 authRoutes
   .route("/register")
-  .post(protect, signupValidatorMiddleware, registerUser);
+  .post(
+    validateExactFields(["email", "password", "first_name", "last_name"]),
+    protect,
+    signupValidatorMiddleware,
+    registerUser
+  );
 authRoutes
   .route("/forgot-password")
-  .post(forgotPasswordValidatorMiddleware, forgotPassword);
+  .post(
+    validateExactFields(["email"]),
+    forgotPasswordValidatorMiddleware,
+    forgotPassword
+  );
 authRoutes
   .route("/reset-password")
-  .post(resetPasswordMiddleware, resetPassword);
+  .post(
+    validateExactFields(["current_password", "new_password"]),
+    resetPasswordMiddleware,
+    resetPassword
+  );
 authRoutes.route("/token/validate").post(validateToken);
 
 export default authRoutes;

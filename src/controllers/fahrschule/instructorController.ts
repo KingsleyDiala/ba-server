@@ -4,132 +4,190 @@ import {
   getAllInstructors,
   getInstructor as getSingleInstructor,
   createInstructor,
-  updateInstructor as patchInstructor,
+  updateInstructorService,
   deleteInstructors,
-  checkInstructorExist,
-} from "../../helper/db/fahrschule/instructors.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
-
-// Types
-import { DrivingInstructor } from "@prisma/client";
+  getAvailableVehiclesService,
+  getAvailabilityService,
+  getInstructorAvailabilityDaysService,
+  getInstructorAppointmentsService,
+} from "../../services/db/fahrschule/instructors.js";
 
 // @desc        Get instructors
 // route        GET api/v1/instructors/
 // @access      Private
 // @ts-ignore
-const getInstructors: RequestHandler = asyncHandler(async (req, res) => {
-  const record = await getAllInstructors();
-  res.status(200).json(record);
+const getInstructors: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const record = await getAllInstructors();
+    res.status(200).json(record);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // @desc        Get instructor
 // route        GET api/v1/instructors/instructor/id
 // @access      Private
-const getInstructor: RequestHandler = asyncHandler(async (req, res) => {
-  const { id, email }: { id?: string; email?: string } = req.query;
-
-  const user = await checkInstructorExist({ email: email, id: id });
-
-  if (user) {
-    const record = await getSingleInstructor({ id: id, email: email });
-    res.status(200).json(record[0]);
-  } else {
-    res.status(404).json({ message: "Record not found!" });
+const getInstructor: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id }: { id?: string } = req.params;
+    const record = await getSingleInstructor({ id: id });
+    res.status(200).json(record);
+  } catch (error) {
+    next(error);
   }
 });
 
 // @desc        Register instructors
 // route        POST api/instructors
 // @access      Public
-const registerInstructor: RequestHandler = asyncHandler(async (req, res) => {
-  const { email } = req.body;
+const registerInstructor: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const payload = req.body;
+      // Create instructor with data
+      const instructor = await createInstructor(payload);
 
-  // check that user doesn't exist in database
-  if (await checkInstructorExist({ email: email })) {
-    res.status(409);
-    throw new Error("A instructor with that email already exists in Database.");
+      res.status(201).json(instructor);
+    } catch (error) {
+      next(error);
+    }
   }
-
-  // generate new id
-  let userID: string;
-  let userExist: boolean = true;
-
-  // Generate new id if id already assigned to a user.
-  while (userExist) {
-    userID = generateUniqueNumericalID(10);
-    userExist = await checkInstructorExist({ id: userID });
-  }
-
-  const data: DrivingInstructor = {
-    ...req.body,
-    id: userID,
-    training_class: JSON.parse(req.body.training_class),
-  };
-
-  // Create instructor with data
-  const instructor = await createInstructor(data);
-
-  res.status(201).json(instructor);
-});
+);
 
 // @desc        UPDATE instructors profile
 // route        PATCH api/instructors/instructor
 // @access      private
-const updateInstructor: RequestHandler = asyncHandler(async (req, res) => {
-  const { id } = req.body;
+const updateInstructor: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const payload = req.body;
 
-  const recordExist = await checkInstructorExist({ id: id });
+      // Patch instructor with new data
+      const updatedRecord = await updateInstructorService({
+        id: id,
+        payload: payload,
+      });
 
-  // Trow error if instructor doesn't exist
-  if (!recordExist) {
-    res.status(404);
-    throw new Error(`Record not found! Cannot update record with id ${id}.`);
+      res.status(200).json(updatedRecord);
+    } catch (error) {
+      next(error);
+    }
   }
-
-  const data = { ...req.body };
-  // Patch instructor with new data
-  const updatedRecord = await patchInstructor({ data: data, id: id });
-
-  res.status(200).json(updatedRecord);
-});
+);
 
 // @desc        Delete instructors/destroy token. DrivingInstructor/s id must be sent in array
 // route        DELETE api/instructors
 // @access      Public
-const deleteInstructor: RequestHandler = asyncHandler(async (req, res) => {
-  const idsArray: string[] = JSON.parse(req.body.ids);
+const deleteInstructor: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const idsArray: string[] = JSON.parse(req.body.ids);
 
-  // Check if 'ids' is provided and is an array
-  if (!idsArray || !Array.isArray(idsArray) || idsArray.length === 0) {
-    res.status(400);
-    throw new Error("Invalid or missing instructor IDs.");
-  }
+      // Delete Record
+      const deletedRecord = await deleteInstructors(idsArray);
 
-  for (const id of idsArray) {
-    const recordExist = await checkInstructorExist({ id: id });
-
-    // Return error if id doesn't exist
-    if (!recordExist) {
-      res.status(404);
-      throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
+      res.status(200).json({
+        deleted: deletedRecord,
+        message:
+          idsArray.length > 1
+            ? "Records deleted successfully!"
+            : "Record deleted successfully!",
+      });
+    } catch (error) {
+      next(error);
     }
   }
-  // Delete Record
-  const deletedRecord = await deleteInstructors(idsArray);
+);
 
-  res.status(200).json({
-    deleted: deletedRecord,
-    message:
-      idsArray.length > 1
-        ? "Records deleted successfully!"
-        : "Record deleted successfully!",
-  });
-});
+// @desc        Get available vehicles
+// route        GET api/v1/vehicles/vehicle/id
+// @access      Private
+const getAvailableVehicleController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      // Start and end are of DateTime ISO type
+      const queries: { start: string; end: string } = req.query as any;
+      const { id }: { id?: string } = req.params;
+
+      const vehicles = await getAvailableVehiclesService({
+        instructor_id: id,
+        start_date: queries.start,
+        end_date: queries.end,
+      });
+
+      res.status(200).json(vehicles);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Get available times
+// route        GET api/v1/instructors/availability/times
+// @access      Private
+const getAvailabilityController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      // Date is of DateTime ISO type
+      const queries: { date: string } = req.query as any;
+      const { id }: { id?: string } = req.params;
+
+      const vehicles = await getAvailabilityService({
+        instructor_id: id,
+        date: queries.date,
+      });
+
+      res.status(200).json(vehicles);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Get instructor availability days
+// route        GET api/v1/instructors/availability/days
+// @access      Private
+const getInstructorAvailabilityDaysController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id }: { id?: string } = req.params;
+
+      const availabilityDays = await getInstructorAvailabilityDaysService(id);
+
+      res.status(200).json(availabilityDays);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Get instructor availability days
+// route        GET api/v1/instructors/appointments
+// @access      Private
+const getInstructorAppointmentsController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id }: { id?: string } = req.params;
+
+      const appointments = await getInstructorAppointmentsService(id);
+
+      res.status(200).json(appointments);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 export {
+  getAvailableVehicleController,
+  getInstructorAvailabilityDaysController,
   registerInstructor,
   updateInstructor,
   deleteInstructor,
   getInstructors,
   getInstructor,
+  getAvailabilityController,
+  getInstructorAppointmentsController,
 };

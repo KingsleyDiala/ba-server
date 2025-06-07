@@ -1,88 +1,114 @@
 import jwt from "jsonwebtoken";
 import expressAsyncHandler from "express-async-handler";
-import { getUser } from "../helper/db/auth/users.js";
+import { getUserService } from "../services/db/auth/userService.js";
 import { Request } from "express";
 import { User } from "@prisma/client";
-import { getTokenRecord } from "../helper/db/auth/index.js";
-import { PasswordResetToken } from "@prisma/client";
-
+import { getTokenRecord } from "../services/db/auth/index.js";
+import { UnauthorizedError } from "./appError.js";
 
 export interface GetUserAuthInfoRequest extends Request {
   user: User;
   token?: string;
 }
+
 const protect = expressAsyncHandler(
-  async (req: GetUserAuthInfoRequest, res, next) => {
-    let token: string;
+  async (req: GetUserAuthInfoRequest, _, next) => {
+    let token: string | undefined;
 
-    // token = req.cookies.jwt;
-    //token = req.headers.authorization.split(" ")[1];
-
-    if (req.cookies.jwt) {
+    // Extract token from cookies or Authorization header
+    if (req.cookies?.jwt) {
       token = req.cookies.jwt;
-    }
-    if (req.headers.authorization) {
+    } else if (
+      req.headers.authorization &&
+      req.headers.authorization.startsWith("Bearer ")
+    ) {
       token = req.headers.authorization.split(" ")[1];
     }
-    
-    const now = Date.now();
 
-    if (token) {
-      try {
-        const decoded: any = jwt.verify(token, process.env.JWT_SECRET);
+    if (!token) {
+      throw new UnauthorizedError("Not authorized. No Token.");
+    }
 
-        if (decoded.exp > now) {
-          res.status(401).json({ message: "Not authorized. Expired Token." });
-        }
+    try {
+      // Verify JWT
+      const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
 
-        const user = await getUser({ id: decoded.userId });
-
-        req.user = user[0];
-
-        next();
-      } catch (error) {
-        res.status(401).json({ message: "Not authorized. Invalid Token." });
+      // Check if token is expired
+      if (decoded.exp && decoded.exp * 1000 < Date.now()) {
+        throw new UnauthorizedError("Not authorized. Expired Token.");
       }
-    } else {
-      res.status(401).json({ message: "Not authorized. No Token." });
+
+      // Fetch user
+      const user = await getUserService({ id: decoded.userId });
+      if (!user) {
+        throw new UnauthorizedError("Not authorized. User not found.");
+      }
+
+      req.user = user;
+      next();
+    } catch (error) {
+      throw new UnauthorizedError("Not authorized. Invalid Token.");
     }
   }
 );
 
 const resetPasswordMiddleware = expressAsyncHandler(
-  async (req: GetUserAuthInfoRequest, res, next) => {
-    let token: string;
+  async (req: GetUserAuthInfoRequest, _, next) => {
+    let token: string | undefined;
 
-    // get the token from the token variable in header if present
-    token = req.headers.authorization.split(" ")[1];
+    // Extract token from Authorization header
+    if (
+      req.headers.authorization &&
+      req.headers.authorization.startsWith("Bearer ")
+    ) {
+      token = req.headers.authorization.split(" ")[1];
+    }
 
-    if (token) {
-      try {
-        // Check if token is valid
-        const decoded: PasswordResetToken = await getTokenRecord(token);
+    if (!token) {
+      throw new UnauthorizedError("Not authorized. No Token.");
+    }
 
-        if (!decoded) {
-          res.status(401).json({ message: "Token is invalid!" });
+    try {
+      // Fetch verification token
+      const tokenRecord = await getTokenRecord(token);
+      if (!tokenRecord) {
+        // If no token record is found, validate the token to see if valid
+        // Verify JWT
+        const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
+
+        // Check if token is expired
+        if (decoded.exp && decoded.exp * 1000 < Date.now()) {
+          throw new UnauthorizedError("Not authorized. Expired Token.");
         }
 
-        const tokenAgeInMinutes: number = (Date.now() - Number(decoded.created_at)) / (1000 * 60);
-
-        if (tokenAgeInMinutes > 5 || decoded.is_used) {
-          res.status(401).json({ message: "Not authorized. Expired Token. Request new password again." });
+        // Fetch user
+        const user = await getUserService({ id: decoded.userId });
+        if (!user) {
+          throw new UnauthorizedError("Not authorized. User not found.");
         }
 
-        const user = await getUser({ id: decoded.user_id });
-
-        req.user = user[0];
-        req.token = token;
-
-        next();
-      } catch (error) {
-        res.status(401).json({ message: "Not authorized. Invalid Token." });
-        console.log(error)
+        req.user = user;
+        return next();
       }
-    } else {
-      res.status(401).json({ message: "Not authorized. No Token." });
+
+      // Check if token is expired
+      if (tokenRecord.expires < new Date()) {
+        throw new UnauthorizedError(
+          "Not authorized. Expired Token. Request new password again."
+        );
+      }
+
+      // Fetch user
+      const user = await getUserService({ id: tokenRecord.user_id });
+      if (!user) {
+        throw new UnauthorizedError("Not authorized. User not found.");
+      }
+
+      req.user = user;
+      req.token = token;
+      next();
+    } catch (error) {
+      throw new UnauthorizedError("Not authorized. Invalid Token.");
     }
   }
 );

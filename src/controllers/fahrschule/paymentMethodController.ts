@@ -6,115 +6,97 @@ import {
   createPaymentMethod,
   updatePaymentMethod as patchPaymentMethod,
   deletePaymentMethods,
-  checkPaymentMethodExist,
-} from "../../helper/db/fahrschule/paymentMethods.js";
-import { generateUniqueNumericalID } from "../../helper/db/auxFunctions.js";
-import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
-
-// Types
-import { StudentPaymentMethod } from "@prisma/client";
+} from "../../services/db/fahrschule/paymentMethods.js";
 
 // @desc        Get payment methods
 // route        GET api/v1/payment methods/
 // @access      Private
 // @ts-ignore
-const getPaymentMethods: RequestHandler = asyncHandler(async (req, res) => {
-  const record = await getAllPaymentMethods();
-  res.status(200).json(record);
+const getPaymentMethods: RequestHandler = asyncHandler(async (_, res, next) => {
+  try {
+    const record = await getAllPaymentMethods();
+    res.status(200).json(record);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // @desc        Get paymentMethod
 // route        GET api/v1/payment methods/paymentMethod/id
 // @access      Private
-const getPaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
-  const { id }: { id?: string; } = req.query;
+const getPaymentMethod: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id }: { id?: string } = req.query;
 
-  const user = await checkPaymentMethodExist({ id: id });
-  
-  if (user) {
-    const record = await getSinglePaymentMethod({ id: id});
-    res.status(200).json(record);
-  } else {
-    res.status(200).json({ message: "Record not found!" });
+      const record = await getSinglePaymentMethod(id);
+      res.status(200).json(record);
+    } catch (error) {
+      next(error);
+    }
   }
-});
+);
 
 // @desc        Register payment methods
 // route        POST api/payment methods
 // @access      Public
-const registerPaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
-  // generate new id
-  let paymentMethodID: string;
-  let paymentMethodIdExists: boolean = true;
+const registerPaymentMethod: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      // Create paymentMethod with data
+      const paymentMethod = await createPaymentMethod(req.body);
 
-  // Generate new id if id already assigned to a user.
-  while (paymentMethodIdExists) {
-    paymentMethodID = generateUniqueNumericalID(30);
-    paymentMethodIdExists = await checkPaymentMethodExist({ id: paymentMethodID });
+      res.status(201).json(paymentMethod);
+    } catch (error) {
+      next(error);
+    }
   }
-
-  const data: StudentPaymentMethod = {
-    ...req.body,
-    id: paymentMethodID,
-    is_active: JSON.parse(req.body.is_active),
-  };
-
-  // Create paymentMethod with data
-  const paymentMethod = await createPaymentMethod(data);
-
-  res.status(201).json(convertKeysToCamelCase(paymentMethod));
-});
+);
 
 // @desc        UPDATE payment methods profile
 // route        PATCH api/payment-methods/payment-method
 // @access      private
-const updatePaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
-  const { id } = req.body;
+const updatePaymentMethod: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
 
-  const recordExist = await checkPaymentMethodExist({ id: id });
+      // Patch paymentMethod with new data
+      const updatedRecord = await patchPaymentMethod(id, req.body);
 
-  // Trow error if paymentMethod doesn't exist
-  if (!recordExist) {
-    res.status(404);
-    throw new Error(`Record not found! Cannot update record with id ${id}.`);
+      res.status(200).json(updatedRecord);
+    } catch (error) {
+      next(error);
+    }
   }
-
-  const data = { ...req.body};
-  // Patch paymentMethod with new data
-  const updatedRecord = await patchPaymentMethod({ data: data, id: id });
-
-  res.status(200).json(convertKeysToCamelCase(updatedRecord));
-});
+);
 
 // @desc        Delete payment methods/destroy token. PaymentMethod/s id must be sent in array
 // route        DELETE api/payment methods/paymentMethod
 // @access      Public
-const deletePaymentMethod: RequestHandler = asyncHandler(async (req, res) => {
-  const idArray = req.body.id;
+const deletePaymentMethod: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const idArray = req.body.id;
 
-  // Check if 'ids' is provided and is an array
-  if (!idArray || !Array.isArray(idArray) || idArray.length === 0) {
-    res.status(400);
-    throw new Error("Invalid or missing paymentMethod IDs.");
-  }
+      // Delete Record
+      const deletedRecord = await deletePaymentMethods(idArray);
 
-  for (const id of idArray) {
-    const recordExist = await checkPaymentMethodExist({ id: id });
-
-    // Return error if id doesn't exist
-    if (!recordExist) {
-      res.status(404);
-      throw new Error(`Record not found! Cannot delete record with ID ${id}.`);
+      res.status(200).json({
+        deleted: deletedRecord,
+        message: "Record/s deleted successfully!",
+        records: idArray,
+      });
+    } catch (error) {
+      next(error);
     }
   }
-  // Delete Record
-  const deletedRecord = await deletePaymentMethods(idArray);
+);
 
-  res.status(200).json({
-    deleted: deletedRecord,
-    message: "Record/s deleted successfully!",
-    records: idArray,
-  });
-});
-
-export { registerPaymentMethod, updatePaymentMethod, deletePaymentMethod, getPaymentMethods, getPaymentMethod };
+export {
+  registerPaymentMethod,
+  updatePaymentMethod,
+  deletePaymentMethod,
+  getPaymentMethods,
+  getPaymentMethod,
+};
