@@ -57,7 +57,17 @@ export async function validateInstructorAvailability(
   const payloadStart = parseISO(
     lesson.start || existingLesson!.start.toISOString()
   );
-  const payloadEnd = parseISO(lesson.end || existingLesson!.end.toISOString());
+  const payloadEnd = lesson.end
+    ? parseISO(lesson.end)
+    : existingLesson && existingLesson.end
+    ? existingLesson.end instanceof Date
+      ? existingLesson.end
+      : parseISO(existingLesson.end)
+    : undefined;
+
+  if (!payloadEnd) {
+    throw new BadRequestError("End date is required.");
+  }
 
   // Check day availability
   const slotDay = format(payloadStart, "EEEE", { locale: de });

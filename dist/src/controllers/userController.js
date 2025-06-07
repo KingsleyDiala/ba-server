@@ -15,7 +15,7 @@ const getUsersController = asyncHandler(async (_, res, next) => {
     }
 });
 // @desc        Get user
-// route        POST api/v1/users/profile
+// route        POST api/v1/users/:id
 // @access      Private
 const getUserController = asyncHandler(async (req, res, next) => {
     try {
@@ -29,7 +29,7 @@ const getUserController = asyncHandler(async (req, res, next) => {
     }
 });
 // @desc        UPDATE user profile
-// route        PUT api/v1/users/profile
+// route        PATCH api/v1/users
 // @access      private
 const updateUserController = asyncHandler(async (req, res, next) => {
     try {
@@ -62,7 +62,7 @@ const createUserController = asyncHandler(async (req, res, next) => {
     }
 });
 // @desc        Delete user
-// route        DELETE api/v1/users/profile
+// route        DELETE api/v1/users
 // @access      Private
 const deleteUserController = asyncHandler(async (req, res, next) => {
     try {

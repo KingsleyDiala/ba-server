@@ -34,7 +34,7 @@ const getUsersController: RequestHandler = asyncHandler(
 );
 
 // @desc        Get user
-// route        POST api/v1/users/profile
+// route        POST api/v1/users/:id
 // @access      Private
 const getUserController: RequestHandler = asyncHandler(
   async (req: CustomRequest, res, next) => {
@@ -52,7 +52,7 @@ const getUserController: RequestHandler = asyncHandler(
 );
 
 // @desc        UPDATE user profile
-// route        PUT api/v1/users/profile
+// route        PATCH api/v1/users
 // @access      private
 const updateUserController: RequestHandler = asyncHandler(
   async (req: CustomRequest, res, next) => {
@@ -96,7 +96,7 @@ const createUserController: RequestHandler = asyncHandler(
 );
 
 // @desc        Delete user
-// route        DELETE api/v1/users/profile
+// route        DELETE api/v1/users
 // @access      Private
 const deleteUserController: RequestHandler = asyncHandler(
   async (req, res, next) => {
