@@ -1,4 +1,4 @@
-import * as jwt from "jsonwebtoken";
+import jwt from "jsonwebtoken";
 import { Response } from "express";
 
 const generateToken = (res: Response, userId: string) => {
