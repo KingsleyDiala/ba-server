@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import * as jwt from "jsonwebtoken";
 const generateToken = (res, userId) => {
     try {
         const token = jwt.sign({ userId }, process.env.JWT_SECRET, {
@@ -13,7 +13,6 @@ const generateToken = (res, userId) => {
         return token;
     }
     catch (error) {
-        console.log('Error generating token');
         throw new Error(error.message);
     }
 };
