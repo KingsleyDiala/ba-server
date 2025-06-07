@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { InternalServerError } from "../../../../src/middleware/appError.js";
 const prisma = new PrismaClient();
 async function createTokenRecord(data) {
     try {
@@ -8,8 +9,7 @@ async function createTokenRecord(data) {
         return record;
     }
     catch (error) {
-        console.error("Error creating record:", error);
-        throw error;
+        throw new InternalServerError("Error creating token", error);
     }
 }
 // Get a single record from reset password token table
@@ -21,7 +21,7 @@ async function getTokenRecord(token) {
         return record;
     }
     catch (error) {
-        throw new Error("Error getting record: " + error);
+        throw new InternalServerError("Error getting record", error);
     }
 }
 // Update a single record from reset password token table
@@ -37,7 +37,7 @@ async function updateTokenRecord(data) {
         return record;
     }
     catch (error) {
-        throw new Error("Error updating record: " + error);
+        throw new InternalServerError("Error updating record", error);
     }
 }
 export { createTokenRecord, getTokenRecord, updateTokenRecord };

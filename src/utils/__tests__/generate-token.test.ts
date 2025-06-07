@@ -3,6 +3,10 @@ import { Response } from "express";
 
 // Use unstable_mockModule for ESM compatibility
 jest.unstable_mockModule("jsonwebtoken", () => ({
+  __esModule: true,
+  default: {
+    sign: jest.fn(),
+  },
   sign: jest.fn(),
 }));
 
@@ -18,7 +22,7 @@ describe("generateToken", () => {
 
   beforeAll(async () => {
     const jwtModule = await import("jsonwebtoken");
-    jwtSign = jwtModule.sign as jest.Mock;
+    jwtSign = (jwtModule.default as any).sign as jest.Mock;
     const mod = await import("../generateToken");
     generateToken = mod.default;
   });
