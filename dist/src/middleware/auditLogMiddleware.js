@@ -16,7 +16,9 @@ const auditLogMiddleware = (model) => expressAsyncHandler(async (req, res, next)
         const { id } = req.params;
         if (!id)
             return next(); // Skip if no ID (validation will fail later)
-        const original = await prisma[model.toLowerCase()].findUnique({
+        // Convert first letter of string to lower case
+        const tableName = model.charAt(0).toLowerCase() + model.slice(1);
+        const original = await prisma[tableName].findUnique({
             where: { id },
         });
         res.on("finish", async () => {
