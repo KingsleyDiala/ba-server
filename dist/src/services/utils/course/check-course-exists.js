@@ -19,15 +19,15 @@ export default async function checkCourseExist(id) {
     else {
         if (!id.length)
             throw new BadRequestError("No course id provided.");
-        const classes = (await prisma.class.findMany({
+        const courses = (await prisma.trainingCourse.findMany({
             where: { id: { in: id } },
             select: { id: true },
         })).map((x) => x.id);
-        if (classes.length < id.length) {
+        if (courses.length < id.length) {
             // Extract missing ids
-            const invalidIds = id.filter((id) => !classes.includes(id));
+            const invalidIds = id.filter((id) => !courses.includes(id));
             if (invalidIds.length) {
-                throw new NotFoundError(`Invalid class ids: ${invalidIds}.`);
+                throw new NotFoundError(`Invalid course ids: ${invalidIds}.`);
             }
         }
         return true;

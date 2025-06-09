@@ -5,6 +5,7 @@ jest.unstable_mockModule("../../../../prismaClient.js", () => ({
   default: {
     trainingCourse: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
     },
     class: {
       findMany: jest.fn(),
@@ -65,23 +66,25 @@ describe("checkCourseExist", () => {
 
   it("throws NotFoundError if any id in array is missing", async () => {
     // Only "a" exists, so "b" is missing
-    (prisma.class.findMany as jest.Mock).mockResolvedValue([
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue([
       { id: "a" },
     ] as never);
     await expect(checkCourseExist(["a", "b"])).rejects.toThrow(NotFoundError);
     await expect(checkCourseExist(["a", "b"])).rejects.toThrow(
-      "Invalid class ids: b."
+      "Invalid course ids: b."
     );
 
     // Neither "a" nor "b" exist
-    (prisma.class.findMany as jest.Mock).mockResolvedValue([] as never);
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue(
+      [] as never
+    );
     await expect(checkCourseExist(["a", "b"])).rejects.toThrow(
-      "Invalid class ids: a,b."
+      "Invalid course ids: a,b."
     );
   });
 
   it("returns true if all ids in array exist", async () => {
-    (prisma.class.findMany as jest.Mock).mockResolvedValue([
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue([
       { id: "a" },
       { id: "b" },
     ] as never);
