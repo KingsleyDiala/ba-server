@@ -3,6 +3,7 @@ import { de } from "date-fns/locale";
 import { areIntervalsOverlapping } from "date-fns";
 import prisma from "../../../src/prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError, } from "../../../src/middleware/appError.js";
+import { customAlphabet } from "nanoid";
 export async function validateInstructorAvailability(lesson, existingLesson) {
     const instructorId = lesson.instructor_id || existingLesson?.instructor_id;
     if (!instructorId)
@@ -190,11 +191,11 @@ export async function prepareCourseUpdateData(_, data) {
 }
 // Generate unique course ID
 export async function generateUniqueCourseId() {
-    const generateId = () => Math.random().toString(36).substring(2, 12); // 10-char alphanumeric
+    const nanoid = customAlphabet("0123456789", 10);
     let courseId;
     let exists = true;
     while (exists) {
-        courseId = generateId();
+        courseId = nanoid();
         const course = await prisma.trainingCourse.findUnique({
             where: { id: courseId },
         });
