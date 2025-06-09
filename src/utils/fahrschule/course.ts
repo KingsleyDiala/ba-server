@@ -9,6 +9,7 @@ import {
   NotFoundError,
 } from "../../../src/middleware/appError.js";
 import { UpdateCourseInput } from "../../../src/services/db/fahrschule/courses.js";
+import { customAlphabet } from "nanoid";
 
 // Types
 export interface LessonBody {
@@ -321,12 +322,12 @@ export async function prepareCourseUpdateData(
 
 // Generate unique course ID
 export async function generateUniqueCourseId(): Promise<string> {
-  const generateId = () => Math.random().toString(36).substring(2, 12); // 10-char alphanumeric
+  const nanoid = customAlphabet("0123456789", 10);
   let courseId: string;
   let exists = true;
 
   while (exists) {
-    courseId = generateId();
+    courseId = nanoid();
     const course = await prisma.trainingCourse.findUnique({
       where: { id: courseId },
     });
