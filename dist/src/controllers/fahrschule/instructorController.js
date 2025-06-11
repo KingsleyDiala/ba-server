@@ -133,7 +133,7 @@ const getInstructorAvailabilityDaysController = asyncHandler(async (req, res, ne
 const getInstructorAppointmentsController = asyncHandler(async (req, res, next) => {
     try {
         const { id } = req.params;
-        const appointments = await getInstructorAppointmentsService(id);
+        const appointments = await getInstructorAppointmentsService(id, req.query);
         res.status(200).json(appointments);
     }
     catch (error) {

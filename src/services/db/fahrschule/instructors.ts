@@ -584,7 +584,18 @@ async function getInstructorAvailabilityDaysService(instructor_id: string) {
   return recordExist.availability;
 }
 
-async function getInstructorAppointmentsService(instructor_id: string) {
+async function getInstructorAppointmentsService(
+  instructor_id: string,
+  query?: {
+    start?: string;
+    end?: string;
+    vehicle_id?: string;
+    student_id?: string;
+    class_id?: string;
+    [key: string]: any;
+    limit?: number;
+  }
+) {
   if (!instructor_id) {
     throw new BadRequestError("Instructor ID is required");
   }
@@ -595,12 +606,38 @@ async function getInstructorAppointmentsService(instructor_id: string) {
     throw new NotFoundError(`Instructor with ID ${instructor_id} not found`);
   }
 
+  // Build dynamic where clause for appointments
+  const appointmentWhere: any = {
+    deleted_at: null,
+    archived_at: null,
+  };
+
+  if (query?.start) {
+    appointmentWhere.start = { gte: query.start };
+  }
+  if (query?.end) {
+    appointmentWhere.end = { lte: query.end };
+  }
+  if (query?.vehicle_id) {
+    appointmentWhere.vehicle_id = query.vehicle_id;
+  }
+  if (query?.student_id) {
+    appointmentWhere.student_id = query.student_id;
+  }
+  if (query?.class_id) {
+    appointmentWhere.class_id = query.class_id;
+  }
+
+  const limit =
+    query?.limit && Number.isInteger(query.limit) ? query.limit : undefined;
+
   const appointments = await prisma.drivingInstructor.findUnique({
     where: { id: instructor_id },
     select: {
       training_appointments: {
-        where: { deleted_at: null, archived_at: null },
+        where: appointmentWhere,
         orderBy: { start: "asc" },
+        ...(limit ? { take: limit } : {}),
         include: {
           class: true,
           test_info: true,
@@ -612,7 +649,7 @@ async function getInstructorAppointmentsService(instructor_id: string) {
     },
   });
 
-  return appointments.training_appointments;
+  return appointments?.training_appointments ?? [];
 }
 
 // Validate Instructor

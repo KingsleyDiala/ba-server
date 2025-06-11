@@ -171,7 +171,10 @@ const getInstructorAppointmentsController: RequestHandler = asyncHandler(
     try {
       const { id }: { id?: string } = req.params;
 
-      const appointments = await getInstructorAppointmentsService(id);
+      const appointments = await getInstructorAppointmentsService(
+        id,
+        req.query
+      );
 
       res.status(200).json(appointments);
     } catch (error) {
