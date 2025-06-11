@@ -32,6 +32,7 @@ import * as dotenv from "dotenv";
 export function createServer() {
     dotenv.config();
     const app = express();
+    const isDev = process.env.NODE_ENV === "development";
     // Trust Render's proxy (specific IPs or 'loopback' for safety)
     app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
     const corsOptions = {
@@ -58,33 +59,33 @@ export function createServer() {
     // ...other middleware
     // Authentication Routes
     app.use("/api/v1/auth", authLimiter, authRoutes);
-    app.use("/api/v1/users", customLimiter, userRoutes);
+    app.use("/api/v1/users", !isDev && customLimiter, userRoutes);
     // App Theme Routes
     app.use("/api/v1/app-theme", appThemeRoutes);
     // Fetch all countries
     app.use("/api/v1/countries", countriesRoute);
     // Fahrschule Routes
-    app.use("/api/v1/fahrschule/tickets", customLimiter, ticketRoutes);
-    app.use("/api/v1/fahrschule/students", customLimiter, studentRoutes);
-    app.use("/api/v1/fahrschule/instructors", customLimiter, instructorRoutes);
-    app.use("/api/v1/fahrschule/branches", customLimiter, branchRoutes);
-    app.use("/api/v1/fahrschule/classes", customLimiter, classRoutes);
+    app.use("/api/v1/fahrschule/tickets", !isDev && customLimiter, ticketRoutes);
+    app.use("/api/v1/fahrschule/students", !isDev && customLimiter, studentRoutes);
+    app.use("/api/v1/fahrschule/instructors", !isDev && customLimiter, instructorRoutes);
+    app.use("/api/v1/fahrschule/branches", !isDev && customLimiter, branchRoutes);
+    app.use("/api/v1/fahrschule/classes", !isDev && customLimiter, classRoutes);
     app.use("/api/v1/fahrschule/payment-methods", customLimiter, studentPaymentMethodRoutes);
-    app.use("/api/v1/fahrschule/tuvs", customLimiter, tuvRoutes);
-    app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
-    app.use("/api/v1/fahrschule/lessons", customLimiter, lessonRoutes);
-    app.use("/api/v1/fahrschule/benefactors", customLimiter, benefactorRoutes);
-    app.use("/api/v1/fahrschule/vehicles", customLimiter, vehicleRoutes);
-    app.use("/api/v1/fahrschule/test-plans", customLimiter, testPlannerRoutes);
-    app.use("/api/v1/fahrschule/available-test-plans", customLimiter, availableTestPlansRoutes);
-    app.use("/api/v1/fahrschule/appointments", customLimiter, trainingAppointmentsRoutes);
-    app.use("/api/v1/fahrschule/price-lists", customLimiter, priceListRoutes);
+    app.use("/api/v1/fahrschule/tuvs", !isDev && customLimiter, tuvRoutes);
+    app.use("/api/v1/fahrschule/courses", !isDev && customLimiter, courseRoutes);
+    app.use("/api/v1/fahrschule/lessons", !isDev && customLimiter, lessonRoutes);
+    app.use("/api/v1/fahrschule/benefactors", !isDev && customLimiter, benefactorRoutes);
+    app.use("/api/v1/fahrschule/vehicles", !isDev && customLimiter, vehicleRoutes);
+    app.use("/api/v1/fahrschule/test-plans", !isDev && customLimiter, testPlannerRoutes);
+    app.use("/api/v1/fahrschule/available-test-plans", !isDev && customLimiter, availableTestPlansRoutes);
+    app.use("/api/v1/fahrschule/appointments", !isDev && customLimiter, trainingAppointmentsRoutes);
+    app.use("/api/v1/fahrschule/price-lists", !isDev && customLimiter, priceListRoutes);
     app.use("/api/v1/fahrschule/price-list-items", customLimiter, priceListItemsRoutes);
-    app.use("/api/v1/fahrschule/tax-rates", customLimiter, taxRateRoutes);
-    app.use("/api/v1/fahrschule/price-list-entry-types", customLimiter, priceListEntryTypeRoutes);
-    app.use("/api/v1/fahrschule/upload/", customLimiter, uploadRoutes);
-    app.use("/api/v1/fahrschule/training-details", customLimiter, trainingDetailRoutes);
-    app.use("/api/v1/fahrschule/credit-transactions", customLimiter, creditTransactionRoutes);
+    app.use("/api/v1/fahrschule/tax-rates", !isDev && customLimiter, taxRateRoutes);
+    app.use("/api/v1/fahrschule/price-list-entry-types", !isDev && customLimiter, priceListEntryTypeRoutes);
+    app.use("/api/v1/fahrschule/upload/", !isDev && customLimiter, uploadRoutes);
+    app.use("/api/v1/fahrschule/training-details", !isDev && customLimiter, trainingDetailRoutes);
+    app.use("/api/v1/fahrschule/credit-transactions", !isDev && customLimiter, creditTransactionRoutes);
     app.get("/", protect, (_, res) => {
         res.status(200).json({ message: "BA Business Manger API" });
     });

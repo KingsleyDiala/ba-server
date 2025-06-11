@@ -7,6 +7,7 @@ import {
   updateVehicle as patchVehicle,
   deleteVehicles,
   checkVehicleAvailabilityService,
+  getVehicleAppointmentsService,
 } from "../../services/db/fahrschule/vehicles.js";
 
 // @desc        Get vehicles
@@ -104,6 +105,23 @@ const checkVehicleAvailabilityController: RequestHandler = asyncHandler(
   }
 );
 
+// @desc        Get vehicle appointments days
+// route        GET api/v1/vehicles/id/appointments
+// @access      Private
+const getVehicleAppointmentsController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id }: { id?: string } = req.params;
+
+      const appointments = await getVehicleAppointmentsService(id, req.query);
+
+      res.status(200).json(appointments);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
   registerVehicle,
   checkVehicleAvailabilityController,
@@ -111,4 +129,5 @@ export {
   deleteVehicle,
   getVehicles,
   getVehicle,
+  getVehicleAppointmentsController,
 };

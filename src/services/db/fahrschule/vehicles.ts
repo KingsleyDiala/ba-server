@@ -355,6 +355,69 @@ async function checkVehicleAvailabilityService(props: {
   return !!vehicles;
 }
 
+async function getVehicleAppointmentsService(
+  vehicle_id: string,
+  query?: {
+    start?: string;
+    end?: string;
+    instructor_id?: string;
+    student_id?: string;
+    class_id?: string;
+    [key: string]: any;
+  }
+) {
+  if (!vehicle_id) {
+    throw new BadRequestError("Vehicle ID is required");
+  }
+
+  const vehicleExists = await checkVehicleExist({ id: vehicle_id });
+
+  if (!vehicleExists) {
+    throw new NotFoundError(`Vehicle with ID ${vehicle_id} not found`);
+  }
+
+  // Build dynamic where clause for appointments
+  const appointmentWhere: any = {
+    deleted_at: null,
+    archived_at: null,
+  };
+
+  if (query?.start) {
+    appointmentWhere.start = { gte: query.start };
+  }
+  if (query?.end) {
+    appointmentWhere.end = { lte: query.end };
+  }
+  if (query?.instructor_id) {
+    appointmentWhere.instructor_id = query.instructor_id;
+  }
+  if (query?.student_id) {
+    appointmentWhere.student_id = query.student_id;
+  }
+  if (query?.class_id) {
+    appointmentWhere.class_id = query.class_id;
+  }
+
+  const appointments = await prisma.vehicle.findUnique({
+    where: { id: vehicle_id },
+    select: {
+      appointments: {
+        where: appointmentWhere,
+        orderBy: { start: "asc" },
+        include: {
+          class: true,
+          test_info: true,
+          student: true,
+          vehicle: true,
+          instructor: true,
+        },
+      },
+    },
+  });
+
+  return appointments?.appointments ?? [];
+}
+
 export {
   getAllVehicles,
   getVehicle,
@@ -363,4 +426,5 @@ export {
   deleteVehicles,
   checkVehicleExist,
   checkVehicleAvailabilityService,
+  getVehicleAppointmentsService,
 };

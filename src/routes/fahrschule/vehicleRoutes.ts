@@ -6,6 +6,7 @@ import {
   getVehicles,
   getVehicle,
   checkVehicleAvailabilityController,
+  getVehicleAppointmentsController,
 } from "../../controllers/fahrschule/vehicleController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
@@ -25,6 +26,11 @@ vehicleRoutes.post(
   protect,
   auditLogMiddleware("Vehicle"),
   deleteVehicle
+);
+vehicleRoutes.get(
+  "/:id/appointments",
+  protect,
+  getVehicleAppointmentsController
 );
 vehicleRoutes
   .route("/:id")
