@@ -18,7 +18,7 @@ async function getAllTestPlans() {
       test_center: true,
       students: true,
       appointment_info: true,
-      class: true,
+      classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
     },
     orderBy: { date: "desc" },
   });
@@ -37,7 +37,7 @@ async function getTestPlan(id: string) {
       test_center: true,
       students: true,
       appointment_info: true,
-      class: true,
+      classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
     },
   });
   return record;
@@ -54,7 +54,7 @@ export interface UpdateTestPlanBody {
   notes?: string;
   students?: string[];
   appointment_info?: string[];
-  class: string;
+  classes: string[];
 }
 // Update test plan
 async function updateTestPlan(
@@ -76,8 +76,8 @@ async function updateTestPlan(
     );
   }
 
-  if (data.class) {
-    await checkClassExist(data.class);
+  if (data.classes?.length) {
+    await Promise.all(data.classes.map(checkClassExist));
   }
 
   if (data.test_center) {
@@ -144,15 +144,15 @@ async function updateTestPlan(
       ...(data.test_center && {
         test_center: { connect: { id: data.test_center } },
       }),
-      ...(data.class && {
-        class: { connect: { id: data.class } },
+      ...(data.classes?.length && {
+        classes: { set: data.classes.map((id) => ({ id })) },
       }),
     },
     include: {
       students: true,
       appointment_info: true,
       test_center: true,
-      class: true,
+      classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
     },
   });
 
@@ -163,7 +163,7 @@ export interface createTestPlanBody {
   type: TrainingTestType;
   test_center: string;
   date: string;
-  class: string;
+  classes: string[];
   seats_available: number;
   seats_booked?: number; // Optional
   notes?: string; // Optional
@@ -178,8 +178,8 @@ async function createTestPlan(data: createTestPlanBody): Promise<
     test_center: Tuv;
   }
 > {
-  if (data.class) {
-    await checkClassExist(data.class);
+  if (data.classes?.length) {
+    await Promise.all(data.classes.map(checkClassExist));
   }
 
   if (data.test_center) {
@@ -201,22 +201,22 @@ async function createTestPlan(data: createTestPlanBody): Promise<
     planExists = await checkTestPlanExist(planId);
   }
 
-  const record = prisma.testPlanner.create({
+  const record = await prisma.testPlanner.create({
     data: {
       ...data,
       id: planId,
       ...(data.test_center && {
         test_center: { connect: { id: data.test_center } },
       }),
-      ...(data.class && {
-        class: { connect: { id: data.class } },
+      ...(data.classes?.length && {
+        classes: { connect: data.classes.map((id) => ({ id })) },
       }),
     },
     include: {
       students: true,
       appointment_info: true,
       test_center: true,
-      class: true,
+      classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
     },
   });
 

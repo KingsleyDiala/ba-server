@@ -136,7 +136,7 @@ export type TrainingAppointmentBody = {
   end?: string;
   payments?: string[];
   email_invoice: boolean;
-  class?: string;
+  classes?: string[];
 };
 
 // Create new training appointment
@@ -155,7 +155,7 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
         students: true,
         seats_available: true,
         seats_booked: true,
-        class_id: true,
+        classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
       },
     });
     const instructor =
@@ -224,14 +224,18 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
 
     // Set default end time.
     const endTime = addMinutes(new Date(payload.start), 45).toISOString();
-    payload = { ...payload, end: endTime, class: test.class_id };
+    payload = {
+      ...payload,
+      end: endTime,
+      classes: test.classes.map((x) => x.id),
+    };
 
     // Prepare create data object
     const crateData: any = {
       start: payload.start,
       end: payload.end,
       type: payload.type,
-      class_id: payload.class,
+      class_id: payload.classes,
       test_info_id: payload.test_info,
       instructor_id: payload.instructor,
       notes: payload.notes,

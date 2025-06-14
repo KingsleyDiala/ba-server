@@ -31,7 +31,7 @@ const allowedFields = [
   "deleted_at",
   "archived_at",
   "status",
-  "class",
+  "classes",
 ];
 
 testPlannerRoutes
