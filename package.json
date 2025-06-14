@@ -13,7 +13,9 @@
     "seed": "node dist/prisma/seed.js",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
     "test:watch": "jest --watch",
-    "install:hoist": "npm install --shamefully-hoist"
+    "install:hoist": "npm install --shamefully-hoist",
+    "prepare": "husky install",
+    "typecheck": "tsc --noEmit"
   },
   "nodemonConfig": {
     "watch": [
@@ -43,6 +45,7 @@
     "@types/react": "^18.2.45",
     "@types/supertest": "^6.0.3",
     "concurrently": "^8.0.1",
+    "husky": "^9.1.7",
     "jest": "^29.7.0",
     "nodemon": "^3.1.0",
     "pg-pool": "^3.6.0",

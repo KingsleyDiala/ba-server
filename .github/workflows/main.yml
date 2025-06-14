@@ -2,14 +2,14 @@ name: Run Tests
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: ["*"]
   push:
-    branches: [develop, main]
+    branches: ["*"]
 
 jobs:
   # ID of the job
   run-jest-tests:
-  # Name of the job as it will be displayed in GitHub
+    # Name of the job as it will be displayed in GitHub
     name: Jest Tests
     runs-on: ubuntu-latest
     env:
@@ -37,6 +37,6 @@ jobs:
 
       - name: Install dependencies
         run: npm install
-        
+
       - name: Run jest tests
         run: npm test

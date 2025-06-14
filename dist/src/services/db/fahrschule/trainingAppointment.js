@@ -83,7 +83,7 @@ async function createTestAppointment(payload) {
                 students: true,
                 seats_available: true,
                 seats_booked: true,
-                class_id: true,
+                classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
             },
         });
         const instructor = payload.instructor &&
@@ -134,13 +134,17 @@ async function createTestAppointment(payload) {
         }
         // Set default end time.
         const endTime = addMinutes(new Date(payload.start), 45).toISOString();
-        payload = { ...payload, end: endTime, class: test.class_id };
+        payload = {
+            ...payload,
+            end: endTime,
+            classes: test.classes.map((x) => x.id),
+        };
         // Prepare create data object
         const crateData = {
             start: payload.start,
             end: payload.end,
             type: payload.type,
-            class_id: payload.class,
+            class_id: payload.classes,
             test_info_id: payload.test_info,
             instructor_id: payload.instructor,
             notes: payload.notes,
