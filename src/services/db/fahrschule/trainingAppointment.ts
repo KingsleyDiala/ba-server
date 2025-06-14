@@ -136,7 +136,7 @@ export type TrainingAppointmentBody = {
   end?: string;
   payments?: string[];
   email_invoice: boolean;
-  classes?: string[];
+  class?: string;
 };
 
 // Create new training appointment
@@ -227,7 +227,6 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
     payload = {
       ...payload,
       end: endTime,
-      classes: test.classes.map((x) => x.id),
     };
 
     // Prepare create data object
@@ -235,7 +234,7 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
       start: payload.start,
       end: payload.end,
       type: payload.type,
-      class_id: payload.classes[0], // Assign the first class ID
+      class_id: payload.class, // Assign the first class ID
       test_info_id: payload.test_info,
       instructor_id: payload.instructor,
       notes: payload.notes,
