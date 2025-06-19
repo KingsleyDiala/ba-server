@@ -339,8 +339,8 @@ async function validateTrainingAppointmentExist(
 }
 
 async function createDriveAppointment(payload: IRegisterDriveAppointment) {
-  return await prisma.$transaction(async (prisma) => {
-    const instructor = await prisma.drivingInstructor.findUnique({
+  return await prisma.$transaction(async (tx) => {
+    const instructor = await tx.drivingInstructor.findUnique({
       where: { id: payload.instructor, deleted_at: null },
       select: {
         training_appointments: {
