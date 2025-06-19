@@ -336,6 +336,7 @@ async function getAvailableVehiclesService(props) {
                 where: {
                     appointments: {
                         none: {
+                            deleted_at: null,
                             OR: [
                                 {
                                     start: {
@@ -482,6 +483,7 @@ async function getInstructorAppointmentsService(instructor_id, query) {
                 include: {
                     class: true,
                     test_info: true,
+                    product: true,
                     student: true,
                     vehicle: true,
                     instructor: true,

@@ -337,8 +337,11 @@ model PriceListEntryType {
   archived_at      DateTime?       @db.Timestamp(6)
   deleted_at       DateTime?       @db.Timestamp(6)
   id               String          @id @unique(map: "PriceListEntryType_new_id_key") @default(dbgenerated("gen_random_uuid()"))
+  appointments     TrainingAppointment[]
+  category         PriceListEntryCategory   @default(SONSTIGE)
   updated_at       DateTime?       @updatedAt
   price_list_items PriceListItem[]
+  
 }
 
 model Vehicle {
@@ -444,6 +447,7 @@ model TrainingAppointment {
   notes              String?             @db.VarChar(500)
   test_info_id       String?
   class_id           String
+  product_id         String?
   units              Int?
   end                DateTime            @db.Timestamp(6)
   is_paid            Boolean             @default(false)
@@ -453,6 +457,7 @@ model TrainingAppointment {
   payment_type       PaymentType?
   credit_transaction CreditTransaction[]
   class              Class               @relation(fields: [class_id], references: [id])
+  product            PriceListEntryType? @relation(fields: [product_id], references: [id])
   instructor         DrivingInstructor?  @relation(fields: [instructor_id], references: [id])
   student            Student             @relation(fields: [student_id], references: [id])
   test_info          TestPlanner?        @relation(fields: [test_info_id], references: [id])
@@ -631,6 +636,7 @@ model Benefactor {
   telephone_office   String?              @db.VarChar(20)
   status             String               @default("Aktiv") @db.VarChar(20)
   paid               Decimal?             @default(0.00) @db.Decimal(65, 2)
+  to_pay             Decimal?             @default(0.00) @db.Decimal(65, 2)
   total              Decimal?             @default(0.00) @db.Decimal(65, 2)
   updated_at         DateTime?            @updatedAt
   branch             Branch               @relation(fields: [branch_id], references: [id])
@@ -822,4 +828,15 @@ enum UserStatus {
   AKTIV
   DEAKTIVIERT
   AUSSTEHEND
+}
+
+enum PriceListEntryCategory {
+  THEORIE
+  PRAXIS
+  PRÜFUNG
+  SONDERFAHRT
+  GEBÜHR
+  VERMISST
+  MATERIAL
+  SONSTIGE
 }

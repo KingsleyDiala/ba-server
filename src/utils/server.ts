@@ -29,6 +29,7 @@ import testPlannerRoutes, {
 } from "../../src/routes/fahrschule/testPlannerRoutes.js";
 import trainingAppointmentsRoutes from "../../src/routes/fahrschule/trainingAppointmentsRoutes.js";
 import priceListRoutes, {
+  priceListEntryProductsRoutes,
   priceListItemsRoutes,
 } from "../../src/routes/fahrschule/priceListRoutes.js";
 import taxRateRoutes from "../../src/routes/fahrschule/static-data/taxRateRoutes.js";
@@ -127,6 +128,11 @@ export function createServer() {
     "/api/v1/fahrschule/price-list-entry-types",
     customLimiter,
     priceListEntryTypeRoutes
+  );
+  app.use(
+    "/api/v1/fahrschule/price-list-products",
+    customLimiter,
+    priceListEntryProductsRoutes
   );
   app.use("/api/v1/fahrschule/upload/", customLimiter, uploadRoutes);
   app.use(

@@ -1,5 +1,6 @@
 import {
   DrivingInstructor,
+  Prisma,
   Student,
   TestPlanner,
   TrainingAppointment,
@@ -12,7 +13,7 @@ import {
 import { messages } from "../../../config/messages.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudentService } from "./students.js";
-import { getClass } from "./classes.js";
+import { checkClassExist, getClass } from "./classes.js";
 import {
   DrivingAppointmentTypes,
   ExamStatus,
@@ -36,6 +37,7 @@ import { de } from "date-fns/locale";
 import prisma from "../../../prismaClient.js";
 import { getInstructor } from "./instructors.js";
 import { checkPaymentMethodExist } from "./paymentMethods.js";
+import { priceListEntryTypeService } from "./priceLists.js";
 
 // Return all training appointments
 async function getAllTrainingAppointments() {
@@ -46,6 +48,7 @@ async function getAllTrainingAppointments() {
       payments: true,
       instructor: true,
       student: true,
+      product: true,
       vehicle: true,
     },
   });
@@ -62,6 +65,7 @@ async function getTrainingAppointment(id: string) {
       test_info: true,
       payments: true,
       instructor: true,
+      product: true,
       student: true,
       vehicle: true,
     },
@@ -113,6 +117,7 @@ async function updateTestAppointment(
         student: true,
         payments: true,
         instructor: true,
+        product: true,
         test_info: true,
       },
     });
@@ -180,6 +185,9 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
     if (!student) {
       throw new NotFoundError(messages.notFound("Schüler"));
     }
+
+    // Validate class if exist
+    if (payload.class) await checkClassExist(payload.class);
 
     // Check that there's no unconcluded tests
     student.tests.forEach((test) => {
@@ -251,6 +259,7 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
       include: {
         student: true,
         payments: true,
+        product: true,
         test_info: true,
         instructor: true,
       },
@@ -330,131 +339,215 @@ async function validateTrainingAppointmentExist(
 }
 
 async function createDriveAppointment(payload: IRegisterDriveAppointment) {
-  const instructor = await prisma.drivingInstructor.findUnique({
-    where: { id: payload.instructor, deleted_at: null },
-    select: {
-      training_appointments: {
-        where: { deleted_at: null },
-      },
-      lessons: { where: { deleted_at: null } },
-      availability: true,
-      first_name: true,
-      last_name: true,
-    },
-  });
-  const vehicle = await getVehicle({ id: payload.vehicle });
-  const student = await getStudentService({ id: payload.student });
-  const classData = await getClass(payload.class);
-
-  // Throw error if a either dependency records doesn't exist
-  if (!instructor) {
-    throw new NotFoundError(messages.notFound("Fahrlehrer"));
-  }
-  if (!vehicle) {
-    throw new NotFoundError(messages.notFound("Fahrzeug"));
-  }
-  if (!student) {
-    throw new NotFoundError(messages.notFound("Schüler"));
-  }
-  if (!classData) {
-    throw new NotFoundError(messages.notFound("Klasse"));
-  }
-
-  // Check that the date doesn't fall on day of week where is_available is false
-  const slotDay = format(parseISO(payload.start), "EEEE", {
-    locale: de,
-  });
-  const isDayUnavailable = instructor.availability.some((e) => {
-    return e.day === slotDay && e.is_available === false;
-  });
-
-  if (isDayUnavailable) {
-    throw new ConflictError(
-      `${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`
-    );
-  }
-  // Check that time slot is available to be booked
-  // If unavailable return the overlapping appointment
-  const overlappingAppointment = instructor.training_appointments.find(
-    (appointment) => {
-      const appointmentStart = parseISO(appointment.start.toISOString());
-      const appointmentEnd = parseISO(appointment.end.toISOString());
-      const payloadStart = parseISO(payload.start);
-      const payloadEnd = parseISO(payload.end);
-
-      // Check for overlap
-      return areIntervalsOverlapping(
-        { start: payloadStart, end: payloadEnd },
-        { start: appointmentStart, end: appointmentEnd },
-        { inclusive: false } // Ensures that touching intervals are not considered overlapping
-      );
-    }
-  );
-
-  // If unavailable return the overlapping lesson appointment
-  const overlappingLessonAppointments = instructor.lessons.find(
-    (appointment) => {
-      const appointmentStart = parseISO(appointment.start.toISOString());
-      const appointmentEnd = parseISO(appointment.end.toISOString());
-      const payloadStart = parseISO(payload.start);
-      const payloadEnd = parseISO(payload.end);
-
-      // Check for overlap
-      return areIntervalsOverlapping(
-        { start: payloadStart, end: payloadEnd },
-        { start: appointmentStart, end: appointmentEnd },
-        { inclusive: false } // Ensures that touching intervals are not considered overlapping
-      );
-    }
-  );
-
-  // If there's an overlap, return the conflicting appointment; otherwise, return null
-  const isAvailable =
-    !overlappingAppointment && !overlappingLessonAppointments
-      ? true
-      : overlappingAppointment || overlappingLessonAppointments;
-
-  if (isAvailable === true) {
-    // Create plan with data
-    const updatedStudent = await prisma.student.update({
-      where: { id: payload.student },
-      data: {
-        appointments: {
-          create: {
-            type: payload.type,
-            end: payload.end,
-            start: payload.start,
-            class_id: payload.class,
-            instructor_id: payload.instructor,
-            units: payload.units,
-            vehicle_id: payload.vehicle,
-            notes: payload.notes,
-          },
-        },
-      },
+  return await prisma.$transaction(async (tx) => {
+    const instructor = await tx.drivingInstructor.findUnique({
+      where: { id: payload.instructor, deleted_at: null },
       select: {
-        appointments: {
-          where: {
-            start: payload.start,
-            end: payload.end,
-          },
-          take: 1,
-          include: {
-            test_info: true,
-            payments: true,
-            instructor: true,
-            student: true,
-            vehicle: true,
-          },
+        training_appointments: {
+          where: { deleted_at: null },
         },
+        lessons: { where: { deleted_at: null } },
+        availability: true,
+        first_name: true,
+        last_name: true,
       },
     });
+    const vehicle = await getVehicle({ id: payload.vehicle });
+    const student = await getStudentService({ id: payload.student });
+    const classData = await getClass(payload.class);
 
-    return { data: updatedStudent.appointments[0], isOverlapping: false };
-  } else {
-    // Return overlapping appointment
-    return { data: overlappingAppointment, isOverlapping: true };
-  }
+    // Throw error if a either dependency records doesn't exist
+    if (!instructor) {
+      throw new NotFoundError(messages.notFound("Fahrlehrer"));
+    }
+    if (!vehicle) {
+      throw new NotFoundError(messages.notFound("Fahrzeug"));
+    }
+    if (!student) {
+      throw new NotFoundError(messages.notFound("Schüler"));
+    }
+    if (!classData) {
+      throw new NotFoundError(messages.notFound("Klasse"));
+    }
+
+    // Validate product id
+    if (!(await priceListEntryTypeService.exists(payload.type))) {
+      throw new NotFoundError(
+        messages.notFound("Price list product/appointment type")
+      );
+    }
+
+    const product = await priceListEntryTypeService.getById(payload.type);
+
+    // Check that the date doesn't fall on day of week where is_available is false
+    const slotDay = format(parseISO(payload.start), "EEEE", {
+      locale: de,
+    });
+    const isDayUnavailable = instructor.availability.some((e) => {
+      return e.day === slotDay && e.is_available === false;
+    });
+
+    if (isDayUnavailable) {
+      throw new ConflictError(
+        `${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`
+      );
+    }
+    // Check that time slot is available to be booked
+    // If unavailable return the overlapping appointment
+    const overlappingAppointment = instructor.training_appointments.find(
+      (appointment) => {
+        const appointmentStart = parseISO(appointment.start.toISOString());
+        const appointmentEnd = parseISO(appointment.end.toISOString());
+        const payloadStart = parseISO(payload.start);
+        const payloadEnd = parseISO(payload.end);
+
+        // Check for overlap
+        return areIntervalsOverlapping(
+          { start: payloadStart, end: payloadEnd },
+          { start: appointmentStart, end: appointmentEnd },
+          { inclusive: false }
+        );
+      }
+    );
+
+    // If unavailable return the overlapping lesson appointment
+    const overlappingLessonAppointments = instructor.lessons.find(
+      (appointment) => {
+        const appointmentStart = parseISO(appointment.start.toISOString());
+        const appointmentEnd = parseISO(appointment.end.toISOString());
+        const payloadStart = parseISO(payload.start);
+        const payloadEnd = parseISO(payload.end);
+
+        // Check for overlap
+        return areIntervalsOverlapping(
+          { start: payloadStart, end: payloadEnd },
+          { start: appointmentStart, end: appointmentEnd },
+          { inclusive: false }
+        );
+      }
+    );
+
+    // If there's an overlap, return the conflicting appointment; otherwise, return null
+    const isAvailable =
+      !overlappingAppointment && !overlappingLessonAppointments
+        ? true
+        : overlappingAppointment || overlappingLessonAppointments;
+
+    if (isAvailable === true) {
+      // Create plan with data
+      const updatedStudent = await prisma.student.update({
+        where: { id: payload.student },
+        data: {
+          appointments: {
+            create: {
+              product_id: payload.type,
+              type: product.name,
+              end: payload.end,
+              start: payload.start,
+              class_id: payload.class,
+              instructor_id: payload.instructor,
+              units: payload.units,
+              vehicle_id: payload.vehicle,
+              notes: payload.notes,
+            },
+          },
+        },
+        select: {
+          appointments: {
+            where: {
+              start: payload.start,
+              end: payload.end,
+            },
+            take: 1,
+            include: {
+              test_info: true,
+              payments: true,
+              product: true,
+              instructor: true,
+              student: true,
+              vehicle: true,
+            },
+          },
+        },
+      });
+
+      // Payment booking
+      // Get price list item by class and type/product id
+      const priceListItem = await prisma.priceListItem.findFirst({
+        where: {
+          class_id: payload.class,
+          entry_type_id: payload.type,
+        },
+      });
+
+      // Return 400 if no price list item has been set for the class of the type
+      if (!priceListItem) {
+        throw new BadRequestError(
+          `Für die Ausbildungsklasse ${classData.name} wurde noch kein Preislisteneintrag für den Produkttyp "${product.name}" (ID: ${payload.type}) erstellt. Bitte lege zuerst einen Preislisteneintrag für diese Klasse und diesen Produkttyp an.`
+        );
+      }
+
+      // Book the sum accordingly
+      // Calculate how much to pay if balance is less than 0
+      const studentRecord = await prisma.student.findUnique({
+        where: { id: payload.student },
+        select: { balance: true },
+      });
+
+      const price = priceListItem.main_class_price;
+      let toPayIncrement = Prisma.Decimal(0.0);
+
+      if (!student.benefactors.length) {
+        // Ensure accurate decimal calculations using Prisma.Decimal
+        const balance = new Prisma.Decimal(studentRecord.balance);
+        const priceValue = new Prisma.Decimal(price);
+        const newBalance = balance.minus(priceValue);
+        toPayIncrement = newBalance.isNegative()
+          ? newBalance.abs()
+          : new Prisma.Decimal(0.0);
+
+        // Update student
+        await prisma.student.update({
+          where: { id: payload.student },
+          data: {
+            balance: {
+              decrement: price,
+            },
+            to_pay: {
+              increment: toPayIncrement,
+            },
+          },
+        });
+      } else {
+        const benefactor = student.benefactors[0];
+        // Ensure accurate decimal calculations using Prisma.Decimal
+        const balance = new Prisma.Decimal(benefactor.balance);
+        const priceValue = new Prisma.Decimal(price);
+        const newBalance = balance.minus(priceValue);
+        toPayIncrement = newBalance.isNegative()
+          ? newBalance.abs()
+          : new Prisma.Decimal(0.0);
+
+        // Update benefactor
+        await prisma.benefactor.update({
+          where: { id: benefactor.id },
+          data: {
+            balance: {
+              decrement: price,
+            },
+            to_pay: {
+              increment: toPayIncrement,
+            },
+          },
+        });
+      }
+
+      return { data: updatedStudent.appointments[0], isOverlapping: false };
+    } else {
+      // Return overlapping appointment
+      return { data: overlappingAppointment, isOverlapping: true };
+    }
+  });
 }
 
 async function updateDriveAppointment(
@@ -543,6 +636,7 @@ async function updateDriveAppointment(
     include: {
       test_info: true,
       payments: true,
+      product: true,
       instructor: true,
       student: true,
       vehicle: true,

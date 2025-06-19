@@ -10,6 +10,10 @@ import {
   getPriceListItem,
   getPriceListItems,
   deletePriceListItems,
+  getPriceListEntryTypes,
+  registerPriceListEntryType,
+  updatePriceListEntryType,
+  deletePriceListEntryType,
 } from "../../controllers/fahrschule/priceListController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import {
@@ -23,6 +27,7 @@ import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const priceListRoutes = express.Router();
 const priceListItemsRoutes = express.Router();
+const priceListEntryProductsRoutes = express.Router();
 
 // Define allowed fields for price list operations
 const allowedFields = [
@@ -98,6 +103,17 @@ priceListItemsRoutes
     updatePriceListItem
   ); // Update a specific price list item by ID
 
+// Define routes for price list entry types
+priceListEntryProductsRoutes
+  .route("/")
+  .get(protect, getPriceListEntryTypes)
+  .post(protect, registerPriceListEntryType);
+
+priceListEntryProductsRoutes
+  .route("/:id")
+  .patch(protect, updatePriceListEntryType)
+  .delete(protect, deletePriceListEntryType);
+
 export default priceListRoutes;
 
-export { priceListItemsRoutes };
+export { priceListItemsRoutes, priceListEntryProductsRoutes };

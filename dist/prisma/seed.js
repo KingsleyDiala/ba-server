@@ -67,13 +67,21 @@ async function PriceListTypes() {
             name: "Grundfahraufgabe",
             description: "Gebühr für die Grundfahraufgabe.",
         },
+        {
+            name: "Schaltstunde",
+            description: "Gebühr für eine Fahrstunde mit Schaltgetriebe.",
+        },
+        {
+            name: "Schaltkompetenz",
+            description: "Gebühr für die Feststellung der Schaltkompetenz (z.B. B197).",
+        },
         { name: "Übungsfahrt", description: "Gebühr für die Übungsfahrt." },
         { name: "Übungsfahrt Typ 1", description: "Gebühr für Übungsfahrt Typ 1." },
         { name: "Übungsfahrt Typ 2", description: "Gebühr für Übungsfahrt Typ 2." },
         { name: "Überlandfahrt", description: "Gebühr für die Überlandfahrt." },
         { name: "Autobahnfahrt", description: "Gebühr für die Autobahnfahrt." },
         {
-            name: "Beleuchtungsfahrt",
+            name: "Nachtfahrt/Beleuchtungsfahrt",
             description: "Gebühr für die Beleuchtungsfahrt.",
         },
         { name: "Prüfungsfahrt", description: "Gebühr für die Prüfungsfahrt." },
