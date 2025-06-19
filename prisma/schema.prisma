@@ -435,7 +435,7 @@ model CreditTransaction {
 }
 
 model TrainingAppointment {
-  type               String              @db.VarChar(25)
+  type               String              @db.VarChar(50)
   status             String              @default("ausstehend") @db.VarChar(10)
   price              Decimal?            @db.Decimal(65, 2)
   instructor_id      String?

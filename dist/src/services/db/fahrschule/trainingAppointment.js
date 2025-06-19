@@ -232,8 +232,8 @@ async function validateTrainingAppointmentExist(ids) {
     }
 }
 async function createDriveAppointment(payload) {
-    return await prisma.$transaction(async (prisma) => {
-        const instructor = await prisma.drivingInstructor.findUnique({
+    return await prisma.$transaction(async (tx) => {
+        const instructor = await tx.drivingInstructor.findUnique({
             where: { id: payload.instructor, deleted_at: null },
             select: {
                 training_appointments: {
@@ -266,6 +266,18 @@ async function createDriveAppointment(payload) {
             throw new NotFoundError(messages.notFound("Price list product/appointment type"));
         }
         const product = await priceListEntryTypeService.getById(payload.type);
+        // Payment booking
+        // Get price list item by class and type/product id
+        const priceListItem = await tx.priceListItem.findFirst({
+            where: {
+                class_id: payload.class,
+                entry_type_id: payload.type,
+            },
+        });
+        // Return 400 if no price list item has been set for the class of the type
+        if (!priceListItem) {
+            throw new BadRequestError(`Für die Ausbildungsklasse ${classData.name} wurde noch kein Preislisteneintrag für den Produkttyp "${product.name}" (ID: ${payload.type}) erstellt. Bitte lege zuerst einen Preislisteneintrag für diese Klasse und diesen Produkttyp an.`);
+        }
         // Check that the date doesn't fall on day of week where is_available is false
         const slotDay = format(parseISO(payload.start), "EEEE", {
             locale: de,
@@ -301,7 +313,7 @@ async function createDriveAppointment(payload) {
             : overlappingAppointment || overlappingLessonAppointments;
         if (isAvailable === true) {
             // Create plan with data
-            const updatedStudent = await prisma.student.update({
+            const updatedStudent = await tx.student.update({
                 where: { id: payload.student },
                 data: {
                     appointments: {
@@ -336,26 +348,14 @@ async function createDriveAppointment(payload) {
                     },
                 },
             });
-            // Payment booking
-            // Get price list item by class and type/product id
-            const priceListItem = await prisma.priceListItem.findFirst({
-                where: {
-                    class_id: payload.class,
-                    entry_type_id: payload.type,
-                },
-            });
-            // Return 400 if no price list item has been set for the class of the type
-            if (!priceListItem) {
-                throw new BadRequestError(`Für die Ausbildungsklasse ${classData.name} wurde noch kein Preislisteneintrag für den Produkttyp "${product.name}" (ID: ${payload.type}) erstellt. Bitte lege zuerst einen Preislisteneintrag für diese Klasse und diesen Produkttyp an.`);
-            }
             // Book the sum accordingly
             // Calculate how much to pay if balance is less than 0
-            const studentRecord = await prisma.student.findUnique({
+            const studentRecord = await tx.student.findUnique({
                 where: { id: payload.student },
                 select: { balance: true },
             });
             const price = priceListItem.main_class_price;
-            let toPayIncrement = Prisma.Decimal(0.0);
+            let toPayIncrement = new Prisma.Decimal(0.0);
             if (!student.benefactors.length) {
                 // Ensure accurate decimal calculations using Prisma.Decimal
                 const balance = new Prisma.Decimal(studentRecord.balance);
@@ -365,7 +365,7 @@ async function createDriveAppointment(payload) {
                     ? newBalance.abs()
                     : new Prisma.Decimal(0.0);
                 // Update student
-                await prisma.student.update({
+                await tx.student.update({
                     where: { id: payload.student },
                     data: {
                         balance: {
@@ -387,7 +387,7 @@ async function createDriveAppointment(payload) {
                     ? newBalance.abs()
                     : new Prisma.Decimal(0.0);
                 // Update benefactor
-                await prisma.benefactor.update({
+                await tx.benefactor.update({
                     where: { id: benefactor.id },
                     data: {
                         balance: {
