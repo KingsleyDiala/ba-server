@@ -1,148 +1,114 @@
 import expressAsyncHandler from "express-async-handler";
-import { check, validationResult } from "express-validator";
+import { z } from "zod";
 import { DrivingAppointmentTypes, TrainingTestAppointmentStatus, TrainingTestType, } from "../../../services/Types/index.js";
+// Zod schemas
+const createTrainingAppointmentSchema = z.object({
+    type: z.union([
+        z.nativeEnum(DrivingAppointmentTypes),
+        z.nativeEnum(TrainingTestType),
+        z.string(), // fallback for dynamic enums
+    ]),
+    start: z.string().refine((val) => !isNaN(Date.parse(val)), {
+        message: "start date is required and must be a valid date type",
+    }),
+    class: z.string({ required_error: "class ID is required" }),
+    student: z.string({ required_error: "student ID is required" }),
+    units: z.number({ required_error: "number of units is required" }),
+    status: z.nativeEnum(TrainingTestAppointmentStatus).optional(),
+    price: z
+        .string()
+        .optional()
+        .refine((val) => !val || !isNaN(Number(val)), {
+        message: "price must be a valid number",
+    }),
+    test_info: z.string().optional(),
+    instructor: z.string().optional(),
+    vehicle: z.string().optional(),
+    notes: z.string().optional(),
+    payments: z.array(z.string()).optional(),
+    email_invoice: z.boolean().optional(),
+});
+const updateTrainingAppointmentSchema = createTrainingAppointmentSchema
+    .partial()
+    .extend({
+    end: z
+        .string()
+        .optional()
+        .refine((val) => !val || !isNaN(Date.parse(val)), {
+        message: "end date must be a valid date type",
+    }),
+    minutes: z.string().optional(),
+    deleted_at: z
+        .string()
+        .optional()
+        .refine((val) => !val || !isNaN(Date.parse(val)), {
+        message: "deleted_at must be a valid date",
+    }),
+    archived_at: z
+        .string()
+        .optional()
+        .refine((val) => !val || !isNaN(Date.parse(val)), {
+        message: "archived_at must be a valid date",
+    }),
+});
+// Middleware
 const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
-    // Validate required fields
-    await check("type", "Appointment type is required")
-        .isIn([
-        ...Object.values(DrivingAppointmentTypes),
-        ...Object.values(TrainingTestType),
-    ])
-        .run(req);
-    await check("start", "start date is required and must be a valid date type")
-        .notEmpty()
-        .isISO8601()
-        .run(req);
-    await check("student", "student ID is required")
-        .notEmpty()
-        .isString()
-        .run(req);
-    await check("units", "number of units is required")
-        .notEmpty()
-        .isNumeric()
-        .run(req);
-    await check("status", "Invalid status")
-        .optional()
-        .isIn(Object.values(TrainingTestAppointmentStatus))
-        .run(req);
-    await check("price", "price must be a valid number")
-        .optional()
-        .isDecimal()
-        .run(req);
-    await check("test_info", "test_info must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("instructor", "instructor ID must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("vehicle", "vehicle ID must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("notes", "notes must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("payments", "payments must be an array of strings")
-        .optional()
-        .isArray()
-        .custom((arr) => arr.every((item) => typeof item === "string"))
-        .run(req);
-    await check("email_invoice", "email_invoice must be of type boolean")
-        .isBoolean()
-        .run(req);
-    // Return validation errors
-    const result = validationResult(req);
-    if (!result.isEmpty()) {
-        res.status(400).json(result.array());
-        return;
-    }
-    else {
+    try {
+        // Convert units and price to number if sent as string
+        if (req.body.units !== undefined)
+            req.body.units = Number(req.body.units);
+        if (req.body.price !== undefined)
+            req.body.price = String(req.body.price);
+        if (req.body.email_invoice !== undefined)
+            req.body.email_invoice =
+                req.body.email_invoice === "true" || req.body.email_invoice === true;
+        if (req.body.payments && typeof req.body.payments === "string") {
+            try {
+                req.body.payments = JSON.parse(req.body.payments);
+            }
+            catch {
+                // ignore, will fail validation
+            }
+        }
+        createTrainingAppointmentSchema.parse(req.body);
         next();
+    }
+    catch (err) {
+        if (err instanceof z.ZodError) {
+            res.status(400).json(err.errors);
+        }
+        else {
+            next(err);
+        }
     }
 });
 const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
-    // Validate optional fields (for update)
-    await check("email_invoice", "email_invoice must be of type boolean")
-        .isBoolean()
-        .optional()
-        .run(req);
-    await check("type", "Invalid appointment type")
-        .optional()
-        .isIn([
-        ...Object.values(DrivingAppointmentTypes),
-        ...Object.values(TrainingTestType),
-    ])
-        .run(req);
-    await check("start", "start date must be a valid Date type")
-        .optional()
-        .isISO8601()
-        .run(req);
-    await check("end", "end date must be a valid Date type")
-        .optional()
-        .isISO8601()
-        .run(req);
-    await check("units", "must be of numeric type")
-        .optional()
-        .isNumeric()
-        .run(req);
-    await check("student", "student ID must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("minutes", "minutes must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("status", "Invalid status")
-        .optional()
-        .isIn(Object.values(TrainingTestAppointmentStatus))
-        .run(req);
-    await check("price", "price must be a valid number")
-        .optional()
-        .isDecimal()
-        .run(req);
-    await check("test_info", "test_info must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("instructor", "instructor ID must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("vehicle", "vehicle ID must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("notes", "notes must be a string")
-        .optional()
-        .isString()
-        .run(req);
-    await check("payments", "payments must be an array of strings")
-        .optional()
-        .isArray()
-        .custom((arr) => arr.every((item) => typeof item === "string"))
-        .run(req);
-    // Validate 'deleted_at' (optional)
-    await check("deleted_at", "deleted_at must be a valid date")
-        .optional()
-        .isISO8601()
-        .run(req);
-    // Validate 'archived_at' (optional)
-    await check("archived_at", "archived_at must be a valid date")
-        .optional()
-        .isISO8601()
-        .run(req);
-    // Return validation errors
-    const result = validationResult(req);
-    if (!result.isEmpty()) {
-        res.status(400).json(result.array());
-        return;
-    }
-    else {
+    try {
+        if (req.body.units !== undefined)
+            req.body.units = Number(req.body.units);
+        if (req.body.price !== undefined)
+            req.body.price = String(req.body.price);
+        if (req.body.email_invoice !== undefined)
+            req.body.email_invoice =
+                req.body.email_invoice === "true" || req.body.email_invoice === true;
+        if (req.body.payments && typeof req.body.payments === "string") {
+            try {
+                req.body.payments = JSON.parse(req.body.payments);
+            }
+            catch {
+                // ignore, will fail validation
+            }
+        }
+        updateTrainingAppointmentSchema.parse(req.body);
         next();
+    }
+    catch (err) {
+        if (err instanceof z.ZodError) {
+            res.status(400).json(err.errors);
+        }
+        else {
+            next(err);
+        }
     }
 });
 export { createTrainingAppointmentValidatorMiddleware, updateTrainingAppointmentValidatorMiddleware, };

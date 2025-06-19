@@ -22,7 +22,7 @@ import benefactorRoutes from "../../src/routes/fahrschule/benefactorRoutes.js";
 import vehicleRoutes from "../../src/routes/fahrschule/vehicleRoutes.js";
 import testPlannerRoutes, { availableTestPlansRoutes, } from "../../src/routes/fahrschule/testPlannerRoutes.js";
 import trainingAppointmentsRoutes from "../../src/routes/fahrschule/trainingAppointmentsRoutes.js";
-import priceListRoutes, { priceListItemsRoutes, } from "../../src/routes/fahrschule/priceListRoutes.js";
+import priceListRoutes, { priceListEntryProductsRoutes, priceListItemsRoutes, } from "../../src/routes/fahrschule/priceListRoutes.js";
 import taxRateRoutes from "../../src/routes/fahrschule/static-data/taxRateRoutes.js";
 import priceListEntryTypeRoutes from "../../src/routes/fahrschule/static-data/priceListEntryTypesRoutes.js";
 import trainingDetailRoutes from "../../src/routes/fahrschule/trainingDetailsRoutes.js";
@@ -82,6 +82,7 @@ export function createServer() {
     app.use("/api/v1/fahrschule/price-list-items", customLimiter, priceListItemsRoutes);
     app.use("/api/v1/fahrschule/tax-rates", customLimiter, taxRateRoutes);
     app.use("/api/v1/fahrschule/price-list-entry-types", customLimiter, priceListEntryTypeRoutes);
+    app.use("/api/v1/fahrschule/price-list-products", customLimiter, priceListEntryProductsRoutes);
     app.use("/api/v1/fahrschule/upload/", customLimiter, uploadRoutes);
     app.use("/api/v1/fahrschule/training-details", customLimiter, trainingDetailRoutes);
     app.use("/api/v1/fahrschule/credit-transactions", customLimiter, creditTransactionRoutes);

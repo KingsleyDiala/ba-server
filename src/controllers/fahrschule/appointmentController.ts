@@ -79,7 +79,7 @@ const createTestAppointmentController: RequestHandler<
 // route        POST api/test_plan
 // @access      Public
 export interface IRegisterDriveAppointment {
-  type: DrivingAppointmentTypes; // Appointment type (e.g., DrivingAppointmentType enum)
+  type: string; // Type is an id of the price list product eg. Autobahnfahrt, etc.
   start: string; // Date in ISO format
   end: string; // Date in ISO format
   price?: number; // Optional: Price in decimal format
