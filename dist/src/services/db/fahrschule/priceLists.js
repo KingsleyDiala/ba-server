@@ -1,4 +1,5 @@
 import prisma from "../../../prismaClient.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "../../../../src/middleware/appError.js";
 class PriceListService {
     // Fetch all price lists with related data
     async getAll() {
@@ -100,6 +101,33 @@ class PriceListItemService {
     }
     // Update a price list item
     async update(data) {
+        if (!data.id) {
+            throw new BadRequestError("ID ist für die Aktualisierung erforderlich.");
+        }
+        // Fetch the existing record to get current entry_type_id, class_id, price_list_id if not provided in update
+        const existing = await prisma.priceListItem.findUnique({
+            where: { id: data.id, deleted_at: null },
+            include: { entry_type: true, class: true, price_list: true },
+        });
+        if (!existing) {
+            throw new NotFoundError(`Price list item with ID ${data.id} not found.`);
+        }
+        const entry_type_id = data.entry_type_id ?? existing.entry_type_id;
+        const class_id = data.class_id ?? existing.class_id;
+        const price_list_id = data.price_list_id ?? existing.price_list_id;
+        // Check for duplicates (excluding the current record)
+        const duplicate = await prisma.priceListItem.findFirst({
+            where: {
+                id: { not: data.id },
+                entry_type_id,
+                class_id,
+                price_list_id,
+                deleted_at: null,
+            },
+        });
+        if (duplicate) {
+            throw new ConflictError(`Der ${existing.entry_type.name} Preis wurde bereits für die Klasse ${existing.class.name} in dieser Preisliste (${existing.price_list.name}) erstellt`);
+        }
         // Create a new data object to handle conditional connections
         const updateData = {
             ...(data.class_id ? { class: { connect: { id: data.class_id } } } : {}),
@@ -135,6 +163,34 @@ class PriceListItemService {
     }
     // Create a new price list item
     async create(data) {
+        const { class_id, entry_type_id, price_list_id } = data;
+        const priceList = await prisma.priceList.findUnique({
+            where: { id: price_list_id, deleted_at: null },
+        });
+        if (!priceList) {
+            throw new NotFoundError(`Preisliste mit ID ${price_list_id} nicht gefunden.`);
+        }
+        if (priceList.archived_at) {
+            throw new BadRequestError(`Die Preisliste (${priceList.name}) ist archiviert und kann nicht bearbeitet werden.`);
+        }
+        // Check for duplicates before creating
+        const duplicate = await prisma.priceListItem.findFirst({
+            where: {
+                entry_type_id,
+                class_id,
+                price_list_id,
+                deleted_at: null,
+            },
+        });
+        if (duplicate) {
+            // Fetch related names for error message
+            const [entryType, classObj, priceList] = await Promise.all([
+                prisma.priceListEntryType.findUnique({ where: { id: entry_type_id } }),
+                prisma.class.findUnique({ where: { id: class_id } }),
+                prisma.priceList.findUnique({ where: { id: price_list_id } }),
+            ]);
+            throw new ConflictError(`Der ${entryType?.name ?? "Unbekannt"} Preis wurde bereits für die Klasse ${classObj?.name ?? "Unbekannt"} in dieser Preisliste (${priceList?.name ?? "Unbekannt"}) erstellt`);
+        }
         return await prisma.priceListItem.create({
             data: {
                 class: { connect: { id: data.class_id } },
