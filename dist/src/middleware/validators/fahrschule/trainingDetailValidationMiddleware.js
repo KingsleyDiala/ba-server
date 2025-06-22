@@ -1,35 +1,80 @@
 import expressAsyncHandler from "express-async-handler";
-import { validationResult } from "express-validator";
-import { validationSchemas } from "../../../services/utils/validationSchema.js";
-const instructorValidationFields = [
-    validationSchemas.requiredString("class_id"),
-    validationSchemas.integerField("mandatory_hours"),
-    validationSchemas.integerField("mins_per_hour"),
-    validationSchemas.optionalString("type", 50),
-    validationSchemas.booleanField("duplicate_class_details"),
-    validationSchemas.optionalString("duplicate_class_id"),
-];
-const updateTrainingDetailValidationFields = [
-    ...instructorValidationFields.map(validationSchemas.makeOptional),
-    ...[
-        validationSchemas.isoDate("deleted_at"),
-        validationSchemas.isoDate("archived_at", false),
-    ].map(validationSchemas.makeOptional),
-];
-const deleteTrainingDetailValidationFields = [
-    validationSchemas.arrayOfStrings("ids"),
-];
-const validateRequest = (fields) => expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        res.status(400).json({ errors: errors.array() });
-        return;
-    }
-    next();
+import { z } from "zod";
+// Zod schemas
+const createTrainingDetailSchema = z.object({
+    class_id: z.string(),
+    mandatory_hours: z.number().int(),
+    mins_per_hour: z.number().int(),
+    type: z.string().max(50).optional(),
+    duplicate_class_details: z.boolean(),
+    duplicate_class_id: z.string().optional(),
 });
-const createTrainingDetailValidatorMiddleware = validateRequest(instructorValidationFields);
-const updateTrainingDetailValidatorMiddleware = validateRequest(updateTrainingDetailValidationFields);
-const deleteTrainingDetailValidatorMiddleware = validateRequest(deleteTrainingDetailValidationFields);
+const updateTrainingDetailSchema = createTrainingDetailSchema.partial().extend({
+    deleted_at: z.string().datetime().optional(),
+    archived_at: z.string().datetime().nullable().optional(),
+});
+const deleteTrainingDetailSchema = z.object({
+    ids: z.array(z.string()),
+});
+// Middleware
+const createTrainingDetailValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+    try {
+        // Convert numeric and boolean fields if sent as string
+        if (req.body.mandatory_hours !== undefined)
+            req.body.mandatory_hours = Number(req.body.mandatory_hours);
+        if (req.body.mins_per_hour !== undefined)
+            req.body.mins_per_hour = Number(req.body.mins_per_hour);
+        if (req.body.duplicate_class_details !== undefined)
+            req.body.duplicate_class_details =
+                req.body.duplicate_class_details === "true" ||
+                    req.body.duplicate_class_details === true;
+        createTrainingDetailSchema.parse(req.body);
+        next();
+    }
+    catch (err) {
+        if (err instanceof z.ZodError) {
+            res.status(400).json({ errors: err.errors });
+        }
+        else {
+            next(err);
+        }
+    }
+});
+const updateTrainingDetailValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+    try {
+        if (req.body.mandatory_hours !== undefined)
+            req.body.mandatory_hours = Number(req.body.mandatory_hours);
+        if (req.body.mins_per_hour !== undefined)
+            req.body.mins_per_hour = Number(req.body.mins_per_hour);
+        if (req.body.duplicate_class_details !== undefined)
+            req.body.duplicate_class_details =
+                req.body.duplicate_class_details === "true" ||
+                    req.body.duplicate_class_details === true;
+        updateTrainingDetailSchema.parse(req.body);
+        next();
+    }
+    catch (err) {
+        if (err instanceof z.ZodError) {
+            res.status(400).json({ errors: err.errors });
+        }
+        else {
+            next(err);
+        }
+    }
+});
+const deleteTrainingDetailValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+    try {
+        deleteTrainingDetailSchema.parse(req.body);
+        next();
+    }
+    catch (err) {
+        if (err instanceof z.ZodError) {
+            res.status(400).json({ errors: err.errors });
+        }
+        else {
+            next(err);
+        }
+    }
+});
 export { createTrainingDetailValidatorMiddleware, updateTrainingDetailValidatorMiddleware, deleteTrainingDetailValidatorMiddleware, };
 //# sourceMappingURL=trainingDetailValidationMiddleware.js.map

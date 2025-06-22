@@ -29,6 +29,7 @@ import {
 import {
   addMinutes,
   areIntervalsOverlapping,
+  differenceInMinutes,
   format,
   isFuture,
   parseISO,
@@ -391,7 +392,36 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
     // Return 400 if no price list item has been set for the class of the type
     if (!priceListItem) {
       throw new BadRequestError(
-        `Für die Ausbildungsklasse ${classData.name} wurde noch kein Preislisteneintrag für den Produkttyp "${product.name}" (ID: ${payload.type}) erstellt. Bitte lege zuerst einen Preislisteneintrag für diese Klasse und diesen Produkttyp an.`
+        `Für die Ausbildungsklasse ${classData.name} wurde noch kein Preislisteneintrag 
+        für den Produkttyp "${product.name}" (ID: ${payload.type}) erstellt. 
+        Bitte lege zuerst einen Preislisteneintrag für diese Klasse und diesen Produkttyp an.`
+      );
+    }
+
+    // Validate training hours is configured
+    const trainingHour = await tx.trainingHours.findFirst({
+      where: {
+        class_id: payload.class,
+        product_id: payload.type,
+      },
+    });
+
+    if (!trainingHour) {
+      throw new BadRequestError(
+        `Für die Ausbildungsklasse ${classData.name} und den Produkttyp "${product.name}" (ID: ${payload.type}) wurden keine 
+        Ausbildungsstunden angelegt. Bitte lege zuerst die Ausbildungsstunden für diese Klasse und diesen Produkttyp an.`
+      );
+    }
+
+    // Ensure time interval is divisible by mins per hour without remainder
+    const start = parseISO(payload.start);
+    const end = parseISO(payload.end);
+    const diffMin = differenceInMinutes(end, start);
+
+    if (diffMin % trainingHour.mins_per_hour !== 0) {
+      throw new BadRequestError(
+        `Die gewählte Zeitspanne (${diffMin} Minuten) ist nicht durch die für diese Klasse und diesen 
+        Produkttyp festgelegte Ausbildungsstundenlänge (${trainingHour.mins_per_hour} Minuten) teilbar.`
       );
     }
 
@@ -497,10 +527,13 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
       const price = priceListItem.main_class_price;
       let toPayIncrement = new Prisma.Decimal(0.0);
 
+      // Calculate the number of hours based on the time interval and mins_per_hour
+      const hours = diffMin / trainingHour.mins_per_hour;
+
       if (!student.benefactors.length) {
         // Ensure accurate decimal calculations using Prisma.Decimal
         const balance = new Prisma.Decimal(studentRecord.balance);
-        const priceValue = new Prisma.Decimal(price);
+        const priceValue = new Prisma.Decimal(price).mul(hours);
         const newBalance = balance.minus(priceValue);
         toPayIncrement = newBalance.isNegative()
           ? newBalance.abs()
@@ -511,7 +544,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
           where: { id: payload.student },
           data: {
             balance: {
-              decrement: price,
+              decrement: priceValue,
             },
             to_pay: {
               increment: toPayIncrement,
@@ -522,7 +555,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
         const benefactor = student.benefactors[0];
         // Ensure accurate decimal calculations using Prisma.Decimal
         const balance = new Prisma.Decimal(benefactor.balance);
-        const priceValue = new Prisma.Decimal(price);
+        const priceValue = new Prisma.Decimal(price).mul(hours);
         const newBalance = balance.minus(priceValue);
         toPayIncrement = newBalance.isNegative()
           ? newBalance.abs()
@@ -533,7 +566,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
           where: { id: benefactor.id },
           data: {
             balance: {
-              decrement: price,
+              decrement: priceValue,
             },
             to_pay: {
               increment: toPayIncrement,
