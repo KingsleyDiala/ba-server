@@ -281,7 +281,6 @@ class PriceListItemService {
     return !!record;
   }
 }
-
 export { PriceListItemService };
 
 class PriceListEntryTypeService {

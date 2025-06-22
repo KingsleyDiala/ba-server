@@ -44,10 +44,7 @@ const updateTrainingDetailController = asyncHandler(async (req, res, next) => {
         const { id } = req.params;
         const payload = req.body;
         // Patch training detail with new data
-        const updatedRecord = await updateTrainingDetailsService({
-            id: id,
-            payload: payload,
-        });
+        const updatedRecord = await updateTrainingDetailsService(id, payload);
         res.status(200).json(updatedRecord);
     }
     catch (error) {

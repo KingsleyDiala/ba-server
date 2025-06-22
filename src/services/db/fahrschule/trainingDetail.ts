@@ -1,4 +1,4 @@
-import { TrainingHours } from "@prisma/client";
+import { Prisma, TrainingHours } from "@prisma/client";
 import {
   BadRequestError,
   ConflictError,
@@ -7,6 +7,7 @@ import {
 import { messages } from "../../../config/messages.js";
 import prisma from "../../../prismaClient.js";
 import { checkClassExist } from "./classes.js";
+import { priceListEntryTypeService } from "./priceLists.js";
 
 // Return all training details
 async function getAllTrainingDetailsService() {
@@ -14,6 +15,7 @@ async function getAllTrainingDetailsService() {
     where: { deleted_at: null },
     include: {
       class: true,
+      product: true,
     },
   });
   return record;
@@ -31,6 +33,7 @@ async function getSingleTrainingDetailService(id: string) {
     where: { id: id, deleted_at: null },
     include: {
       class: true,
+      product: true,
     },
   });
 
@@ -51,6 +54,11 @@ async function createTrainingDetailService(
 ): Promise<TrainingHours | TrainingHours[]> {
   if (!props.class_id) {
     throw new BadRequestError("Provide a valid class id.");
+  }
+
+  // Validate Price list entry type / product
+  if (!(await priceListEntryTypeService.exists(props.type))) {
+    throw new BadRequestError("Invalid or missing training type.");
   }
 
   if (props.duplicate_class_details && !props.duplicate_class_id) {
@@ -94,17 +102,36 @@ async function createTrainingDetailService(
     }
   }
 
+  const product = await priceListEntryTypeService.getById(props.type);
+
+  // Ensure that type which is Ausbildungsart and class_id are not existing simultaneously in a record
+  const existing = await prisma.trainingHours.findFirst({
+    where: {
+      class_id: props.class_id,
+      product_id: props.type,
+      deleted_at: null,
+    },
+  });
+  if (existing) {
+    throw new ConflictError(
+      `Die Klasse hat bereits der ${product.name}. Wähle eine andere Ausbildungsart.`,
+      { duplicate: existing }
+    );
+  }
+
   // Append additional fields and return
   if (!props.duplicate_class_details) {
     const record = await prisma.trainingHours.create({
       data: {
         class: { connect: { id: props.class_id } },
         mandatory_hours: props.mandatory_hours,
-        type: props.type,
+        type: product.name,
         mins_per_hour: props.mins_per_hour,
+        product: { connect: { id: props.type } },
       },
       include: {
         class: true,
+        product: true,
       },
     });
 
@@ -122,6 +149,7 @@ async function createTrainingDetailService(
           type: detail.type,
           class_id: props.class_id,
           mins_per_hour: detail.mins_per_hour,
+          product: { connect: { id: detail.product_id } },
         };
       }),
     });
@@ -135,54 +163,56 @@ async function createTrainingDetailService(
           gte: new Date(Date.now() - 2000), // Records created in the last second
         },
       },
+      include: {
+        class: true,
+        product: true,
+      },
     });
 
     return records;
   }
 }
 
-interface IUpdateTrainingDetailProps {
-  id: string;
+// Update training details
+async function updateTrainingDetailsService(
+  id: string,
   payload: {
     class_id?: string;
     mandatory_hours?: number;
     type?: string;
     mins_per_hour: number;
-  };
-}
-
-// Update training details
-async function updateTrainingDetailsService(
-  props: IUpdateTrainingDetailProps
+  }
 ): Promise<TrainingHours> {
   // Validate props
-  if (!props.id) {
+  if (!id) {
     throw new BadRequestError("Provide a valid class id.");
   }
 
   // Trow error if training details doesn't exist
-  if (!(await checkTrainingDetailExists(props.id))) {
-    throw new NotFoundError(messages.notFound(props.id));
+  if (!(await checkTrainingDetailExists(id))) {
+    throw new NotFoundError(messages.notFound(id));
+  }
+
+  // Validate Price list entry type / product
+  if (payload.type && !(await priceListEntryTypeService.exists(payload.type))) {
+    throw new BadRequestError("Invalid or missing training type.");
   }
 
   // check that class is valid
-  if (
-    props.payload.class_id &&
-    !(await checkClassExist(props.payload.class_id))
-  ) {
-    throw new NotFoundError(messages.notFound(props.payload.class_id));
+  if (payload.class_id && !(await checkClassExist(payload.class_id))) {
+    throw new NotFoundError(messages.notFound(payload.class_id));
   }
 
   // Get record to update
   const trainingToUpdate = await prisma.trainingHours.findUnique({
-    where: { id: props.id },
+    where: { id },
   });
 
   // Insure new class does not already have duplicate types
-  if (props.payload.class_id) {
+  if (payload.class_id) {
     const records = await prisma.trainingHours.findFirst({
       where: {
-        class_id: props.payload.class_id,
+        class_id: payload.class_id,
         type: trainingToUpdate.type,
         deleted_at: null,
       },
@@ -197,28 +227,66 @@ async function updateTrainingDetailsService(
   }
 
   // Insure new type does not a duplicate in the class category
-  if (props.payload.type) {
+  if (payload.type) {
     const records = await prisma.trainingHours.findFirst({
       where: {
         class_id: trainingToUpdate.class_id,
-        type: props.payload.type,
+        type: payload.type,
         deleted_at: null,
       },
       include: { class: true },
     });
     if (records) {
       throw new ConflictError(
-        `Die Klasse ${records.class.name} hat bereits der ${props.payload.type}. Wähle eine andere Ausbildungsart.`,
+        `Die Klasse ${records.class.name} hat bereits der ${payload.type}. Wähle eine andere Ausbildungsart.`,
         { duplicate: records }
       );
     }
   }
 
+  const product =
+    payload.type && (await priceListEntryTypeService.getById(payload.type));
+
+  // If payload.type or payload.class_id exist, ensure that it will not cause a duplicate
+  if ((payload.type || payload.class_id) && product) {
+    const newClassId = payload.class_id ?? trainingToUpdate.class_id;
+    const newType = payload.type ? payload.type : trainingToUpdate.product_id;
+
+    const duplicate = await prisma.trainingHours.findFirst({
+      where: {
+        id: { not: id },
+        class_id: newClassId,
+        type: newType,
+        deleted_at: null,
+      },
+    });
+
+    if (duplicate) {
+      throw new ConflictError(
+        `Die Klasse hat bereits der ${newType}. Wähle eine andere Ausbildungsart oder Klasse.`,
+        { duplicate }
+      );
+    }
+  }
+
+  const data: Prisma.TrainingHoursUpdateInput = { ...payload };
+  if (payload.class_id !== undefined)
+    data.class = { connect: { id: payload.class_id } };
+  if (payload.mandatory_hours !== undefined)
+    data.mandatory_hours = payload.mandatory_hours;
+  if (product !== undefined && payload.type) {
+    data.type = product.name;
+    data.product = { connect: { id: payload.type } };
+  }
+  if (payload.mins_per_hour !== undefined)
+    data.mins_per_hour = payload.mins_per_hour;
+
   const record = await prisma.trainingHours.update({
-    where: { id: props.id },
-    data: props.payload,
+    where: { id },
+    data,
     include: {
       class: true,
+      product: true,
     },
   });
 
