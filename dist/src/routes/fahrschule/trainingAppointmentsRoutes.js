@@ -28,7 +28,7 @@ trainingAppointmentsRoutes
 // Create test appointment (Prüfung)
 trainingAppointmentsRoutes.post("/tests", protect, validateExactFields(testFields), validateCreateBody, auditLogMiddleware("TrainingAppointment"), createTestAppointmentController);
 const driveFields = [
-    "type",
+    "product_id",
     "start",
     "end",
     "price",
@@ -40,6 +40,7 @@ const driveFields = [
     "class",
     "units",
     "email_invoice",
+    "archive_at",
 ];
 // Create drive appointments (Fahrtermin)
 trainingAppointmentsRoutes.post("/practical", protect, validateExactFields(driveFields), validateCreateBody, auditLogMiddleware("TrainingAppointment"), createDriveAppointmentController);

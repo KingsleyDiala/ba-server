@@ -56,7 +56,7 @@ trainingAppointmentsRoutes.post(
 );
 
 const driveFields: string[] = [
-  "type",
+  "product_id",
   "start",
   "end",
   "price",
@@ -68,6 +68,7 @@ const driveFields: string[] = [
   "class",
   "units",
   "email_invoice",
+  "archive_at",
 ];
 
 // Create drive appointments (Fahrtermin)
