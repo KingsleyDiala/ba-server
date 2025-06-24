@@ -242,6 +242,7 @@ model Student {
   tests               TestPlanner[]          @relation("StudentToTestPlanner")
   courses             TrainingCourse[]       @relation("StudentToTrainingCourse")
   tuvs                Tuv[]                  @relation("StudentToTuv")
+  payer_appointments  TrainingAppointment[]  @relation("PayerStudent")
 }
 
 model Availability {
@@ -452,6 +453,10 @@ model TrainingAppointment {
   start              DateTime            @db.Timestamp(6)
   updated_at         DateTime?           @updatedAt
   id                 String              @id @unique(map: "TrainingAppointment_new_id_key") @default(dbgenerated("gen_random_uuid()"))
+  payer_student_id   String?
+  payer_benefactor_id String?
+  payer_student      Student?    @relation("PayerStudent", fields: [payer_student_id], references: [id])
+  payer_benefactor   Benefactor? @relation("PayerBenefactor", fields: [payer_benefactor_id], references: [id])
   payment_type       PaymentType?
   product_id         String?
   credit_transaction CreditTransaction[]
@@ -616,7 +621,6 @@ model StudentPaymentMethod {
   payment_methods     TrainingPayment[]   @relation("StudentPaymentMethodToTrainingPayment")
   students            Student[]           @relation("StudentToStudentPaymentMethod")
 }
-
 model Benefactor {
   id                 String               @id @default(uuid()) @db.VarChar(50)
   address            String               @db.VarChar(80)
@@ -642,6 +646,7 @@ model Benefactor {
   branch             Branch               @relation(fields: [branch_id], references: [id])
   payment_method     StudentPaymentMethod @relation(fields: [payment_method_id], references: [id])
   students           Student[]            @relation("BenefactorToStudent")
+  payer_appointments TrainingAppointment[] @relation("PayerBenefactor")
 }
 
 model Order {
