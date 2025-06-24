@@ -1,18 +1,10 @@
 import expressAsyncHandler from "express-async-handler";
 import { z } from "zod";
-import {
-  DrivingAppointmentTypes,
-  TrainingTestAppointmentStatus,
-  TrainingTestType,
-} from "../../../services/Types/index.js";
+import { TrainingTestAppointmentStatus } from "../../../services/Types/index.js";
 
 // Zod schemas
 const createTrainingAppointmentSchema = z.object({
-  type: z.union([
-    z.nativeEnum(DrivingAppointmentTypes),
-    z.nativeEnum(TrainingTestType),
-    z.string(), // fallback for dynamic enums
-  ]),
+  product_id: z.string({ required_error: "Product_id is required" }),
   start: z.string().refine((val) => !isNaN(Date.parse(val)), {
     message: "start date is required and must be a valid date type",
   }),
