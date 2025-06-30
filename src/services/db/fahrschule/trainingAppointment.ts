@@ -441,6 +441,43 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
       end
     );
 
+    if (overlappingAppointment) {
+      const appointment = overlappingAppointment;
+      throw new ConflictError(
+        `Der Termin überschneidet sich mit einem anderen Termin: ${
+          appointment.type
+        } der für den ${format(
+          parseISO(appointment.start.toISOString()),
+          "d.MM.yyyy",
+          {
+            locale: de,
+          }
+        )} von ${format(parseISO(appointment.start.toISOString()), "HH:mm", {
+          locale: de,
+        })} bis ${format(parseISO(appointment.end.toISOString()), "HH:mm", {
+          locale: de,
+        })} Uhr angesetzt ist. Wähle einen anderen Termin.`
+      );
+    }
+    if (overlappingLessonAppointments) {
+      const appointment = overlappingLessonAppointments;
+      throw new ConflictError(
+        `Der Termin überschneidet sich mit einem anderen Termin: ${
+          appointment.type
+        } der für den ${format(
+          parseISO(appointment.start.toISOString()),
+          "d.MM.yyyy",
+          {
+            locale: de,
+          }
+        )} von ${format(parseISO(appointment.start.toISOString()), "HH:mm", {
+          locale: de,
+        })} bis ${format(parseISO(appointment.end.toISOString()), "HH:mm", {
+          locale: de,
+        })} Uhr angesetzt ist. Wähle einen anderen Termin.`
+      );
+    }
+
     const isAvailable =
       !overlappingAppointment && !overlappingLessonAppointments
         ? true
