@@ -318,7 +318,7 @@ async function deleteTrainingAppointments(ids: string[]): Promise<boolean> {
     // Soft delete the appointments
     await tx.trainingAppointment.updateMany({
       where: { id: { in: ids } },
-      data: { deleted_at: new Date().toISOString() },
+      data: { deleted_at: new Date() },
     });
   });
   return true;
