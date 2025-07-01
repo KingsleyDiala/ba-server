@@ -1,6 +1,6 @@
 import expressAsyncHandler from "express-async-handler";
 import { z } from "zod";
-import { TrainingTestAppointmentStatus } from "../../../services/Types/index.js";
+import { TrainingAppointmentStatus } from "@prisma/client";
 
 // Zod schemas
 const createTrainingAppointmentSchema = z.object({
@@ -11,7 +11,7 @@ const createTrainingAppointmentSchema = z.object({
   class: z.string({ required_error: "class ID is required" }),
   student: z.string({ required_error: "student ID is required" }),
   units: z.number({ required_error: "number of units is required" }),
-  status: z.nativeEnum(TrainingTestAppointmentStatus).optional(),
+  status: z.nativeEnum(TrainingAppointmentStatus).optional(),
   price: z
     .string()
     .optional()
@@ -36,6 +36,7 @@ const updateTrainingAppointmentSchema = createTrainingAppointmentSchema
         message: "end date must be a valid date type",
       }),
     minutes: z.string().optional(),
+    refund_customer: z.boolean().optional(),
     deleted_at: z
       .string()
       .optional()

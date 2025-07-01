@@ -1,4 +1,4 @@
-import { Prisma, } from "@prisma/client";
+import { Prisma, TrainingAppointmentStatus, } from "@prisma/client";
 import { messages } from "../../../config/messages.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudentService } from "./students.js";
@@ -184,12 +184,29 @@ async function createTestAppointment(payload) {
     });
     return result;
 }
-// Delete training appointment
 async function deleteTrainingAppointments(ids) {
-    validateTrainingAppointmentExist(ids);
-    await prisma.trainingAppointment.updateMany({
-        where: { id: { in: ids } },
-        data: { deleted_at: new Date().toISOString() },
+    await prisma.$transaction(async (tx) => {
+        await validateTrainingAppointmentExist(ids);
+        // Fetch all appointments to be deleted
+        const appointments = await tx.trainingAppointment.findMany({
+            where: { id: { in: ids }, deleted_at: null },
+            select: { id: true, price: true },
+        });
+        // Refund each appointment's price to the original payer
+        for (const appointment of appointments) {
+            if (appointment.price && !appointment.price.isZero()) {
+                await refundToOriginalPayer(tx, appointment.id, appointment.price);
+                await tx.trainingAppointment.updateMany({
+                    where: { id: appointment.id },
+                    data: { is_payment_refunded: true },
+                });
+            }
+        }
+        // Soft delete the appointments
+        await tx.trainingAppointment.updateMany({
+            where: { id: { in: ids } },
+            data: { deleted_at: new Date().toISOString() },
+        });
     });
     return true;
 }
@@ -329,6 +346,7 @@ async function createDriveAppointment(payload) {
                             notes: payload.notes,
                             payer_student_id,
                             payer_benefactor_id,
+                            price: new Prisma.Decimal(priceListItem.main_class_price),
                         },
                     },
                 },
@@ -373,6 +391,67 @@ async function updateDriveAppointment(id, data) {
         });
         if (!current)
             throw new NotFoundError("Appointment not found");
+        // --- Handle cancellation and refund ---
+        if (payload.status &&
+            payload.status === TrainingAppointmentStatus.CANCELLED) {
+            if (payload.refund_customer) {
+                // Refund the original payer for the full appointment
+                const prevPriceListItem = await tx.priceListItem.findFirst({
+                    where: {
+                        class_id: current.class_id,
+                        entry_type_id: current.product_id,
+                    },
+                });
+                const prevTrainingHour = await tx.trainingHours.findFirst({
+                    where: { class_id: current.class_id, product_id: current.product_id },
+                });
+                if (prevPriceListItem && prevTrainingHour) {
+                    const prevStartDate = parseISO(current.start.toISOString());
+                    const prevEndDate = parseISO(current.end.toISOString());
+                    const prevMinutes = differenceInMinutes(prevEndDate, prevStartDate);
+                    const refundHours = prevMinutes / prevTrainingHour.mins_per_hour;
+                    const refundValue = current.price ??
+                        new Prisma.Decimal(prevPriceListItem.main_class_price).mul(refundHours);
+                    await refundToOriginalPayer(tx, id, refundValue);
+                    // Perform the update with the cancelled status
+                    const updatedAppointment = await tx.trainingAppointment.update({
+                        where: { id },
+                        data: {
+                            status: payload.status,
+                            is_payment_refunded: true,
+                        },
+                        include: {
+                            test_info: true,
+                            payments: true,
+                            product: true,
+                            instructor: true,
+                            student: true,
+                            vehicle: true,
+                        },
+                    });
+                    return { data: updatedAppointment, isOverlapping: false };
+                }
+            }
+            else {
+                // Perform the update with the cancelled status
+                const updatedAppointment = await tx.trainingAppointment.update({
+                    where: { id },
+                    data: {
+                        status: payload.status,
+                        is_payment_refunded: false,
+                    },
+                    include: {
+                        test_info: true,
+                        payments: true,
+                        product: true,
+                        instructor: true,
+                        student: true,
+                        vehicle: true,
+                    },
+                });
+                return { data: updatedAppointment, isOverlapping: false };
+            }
+        }
         // Resolve all relevant values (old and new)
         const prevStudentId = current.student_id;
         const prevProductId = current.product_id;
@@ -495,12 +574,23 @@ async function updateDriveAppointment(id, data) {
                     const refundHours = refundMinutes / prevTrainingHour.mins_per_hour;
                     const refundValue = new Prisma.Decimal(prevPriceListItem.main_class_price).mul(refundHours);
                     await refundToOriginalPayer(tx, id, refundValue);
+                    // Update the appointment price to reflect the new total price (not the refund value)
+                    const newTotalHours = newMinutes / trainingHour.mins_per_hour;
+                    const newTotalPrice = new Prisma.Decimal(priceListItem.main_class_price).mul(newTotalHours);
+                    await tx.trainingAppointment.update({
+                        where: { id },
+                        data: { price: newTotalPrice },
+                    });
                 }
                 // Charge for time added
                 if (chargeMinutes > 0) {
                     const chargeHours = chargeMinutes / trainingHour.mins_per_hour;
                     const chargeValue = new Prisma.Decimal(priceListItem.main_class_price).mul(chargeHours);
                     await chargeStudentOrBenefactor(tx, newStudentId, chargeValue);
+                    await tx.trainingAppointment.update({
+                        where: { id },
+                        data: { price: chargeValue },
+                    });
                 }
             }
         }

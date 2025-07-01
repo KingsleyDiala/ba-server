@@ -436,8 +436,8 @@ model CreditTransaction {
 
 model TrainingAppointment {
   type               String              @db.VarChar(50)
-  status             String              @default("ausstehend") @db.VarChar(10)
   price              Decimal?            @db.Decimal(65, 2)
+  status             TrainingAppointmentStatus      @default(PLANNED)
   instructor_id      String?
   created_at         DateTime            @default(now()) @db.Timestamp(6)
   deleted_at         DateTime?           @db.Timestamp(6)
@@ -448,6 +448,7 @@ model TrainingAppointment {
   test_info_id       String?
   class_id           String
   units              Int?
+  is_payment_refunded        Boolean?
   end                DateTime            @db.Timestamp(6)
   is_paid            Boolean             @default(false)
   start              DateTime            @db.Timestamp(6)
@@ -779,17 +780,13 @@ enum InvoiceStatus {
   VOID
 }
 
-enum TestStatus {
-  GEPLANT
-  AUSSTEHEND
-  BESTANDEN
-  GESCHEITERT
-}
-
-enum DrivingTrainingStatus {
-  GEPLANT
-  ABGESCHLOSSEN
-  ABGESAGT
+enum TrainingAppointmentStatus {
+  PLANNED
+  COMPLETED
+  CANCELLED
+  PENDING
+  PASSED
+  FAILED
 }
 
 enum Action {

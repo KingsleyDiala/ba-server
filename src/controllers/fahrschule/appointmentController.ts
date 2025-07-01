@@ -12,10 +12,10 @@ import {
 } from "../../services/db/fahrschule/trainingAppointment.js";
 import {
   DrivingAppointmentTypes,
-  TrainingTestAppointmentStatus,
   TrainingTestType,
 } from "../../services/Types/index.js";
 import { messages } from "../../config/messages.js";
+import { TrainingAppointmentStatus } from "@prisma/client";
 
 // @desc        Get appointments
 // route        GET api/v1/test_plans
@@ -50,7 +50,7 @@ export interface ITrainingAppointment {
   type: DrivingAppointmentTypes | TrainingTestType; // Appointment type (e.g., DrivingAppointmentType enum)
   start: string; // Date in ISO format
   end: string; // Date in ISO format
-  status?: TrainingTestAppointmentStatus; // Status of the appointment, defaulting to "ausstehend" ("pending")
+  status?: TrainingAppointmentStatus; // Status of the appointment, defaulting to "ausstehend" ("pending")
   price?: number; // Optional: Price in decimal format
   test_info?: string; // Optional: Related test info ID (if any)
   instructor?: string; // Optional: Instructor ID
