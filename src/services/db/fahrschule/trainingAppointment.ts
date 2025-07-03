@@ -301,12 +301,16 @@ async function deleteTrainingAppointments(ids: string[]): Promise<boolean> {
     // Fetch all appointments to be deleted
     const appointments = await tx.trainingAppointment.findMany({
       where: { id: { in: ids }, deleted_at: null },
-      select: { id: true, price: true },
+      select: { id: true, price: true, is_payment_refunded: true },
     });
 
-    // Refund each appointment's price to the original payer
+    // Refund each appointment's price to the original payer if it hasn't been refunded
     for (const appointment of appointments) {
-      if (appointment.price && !appointment.price.isZero()) {
+      if (
+        appointment.price &&
+        !appointment.price.isZero() &&
+        !appointment.is_payment_refunded
+      ) {
         await refundToOriginalPayer(tx, appointment.id, appointment.price);
         await tx.trainingAppointment.updateMany({
           where: { id: appointment.id },
@@ -435,12 +439,14 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
     const slotDay = format(start, "EEEE", { locale: de });
     const hours = diffMin / trainingHour.mins_per_hour;
 
+    const price = new Prisma.Decimal(priceListItem.main_class_price).mul(hours);
+
     const { payer_student_id, payer_benefactor_id } =
       await chargeStudentOrBenefactorOnCreate(
         tx,
         student,
         student.benefactors,
-        new Prisma.Decimal(priceListItem.main_class_price),
+        price,
         hours
       );
 
@@ -520,7 +526,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
               notes: payload.notes,
               payer_student_id,
               payer_benefactor_id,
-              price: new Prisma.Decimal(priceListItem.main_class_price),
+              price,
             },
           },
         },

@@ -91,7 +91,7 @@ export async function chargeStudentOrBenefactor(
       where: { id: studentId },
       data: {
         balance: { decrement: chargeValue },
-        to_pay: { increment: toPayIncrement },
+        to_pay: toPayIncrement,
       },
     });
   } else if (student && student.benefactors.length) {
@@ -106,7 +106,7 @@ export async function chargeStudentOrBenefactor(
       where: { id: benefactor.id },
       data: {
         balance: { decrement: chargeValue },
-        to_pay: { increment: toPayIncrement },
+        to_pay: toPayIncrement,
       },
     });
   }
@@ -139,7 +139,7 @@ export async function chargeStudentOrBenefactorOnCreate(
       where: { id: student.id },
       data: {
         balance: { decrement: priceValue },
-        to_pay: { increment: toPayIncrement },
+        to_pay: toPayIncrement,
       },
     });
   } else {
@@ -155,7 +155,7 @@ export async function chargeStudentOrBenefactorOnCreate(
       where: { id: benefactor.id },
       data: {
         balance: { decrement: priceValue },
-        to_pay: { increment: toPayIncrement },
+        to_pay: toPayIncrement,
       },
     });
   }
@@ -181,35 +181,61 @@ export async function refundToOriginalPayer(
   });
 
   if (appointment.payer_benefactor_id) {
-    const benefactorExists = await tx.benefactor.findUnique({
+    const benefactor = await tx.benefactor.findUnique({
       where: { id: appointment.payer_benefactor_id },
-      select: { id: true },
+      select: { id: true, balance: true },
     });
-    if (benefactorExists) {
+    if (benefactor) {
+      const newBalance = new Prisma.Decimal(benefactor.balance).plus(
+        refundValue
+      );
       await tx.benefactor.update({
-        where: { id: appointment.payer_benefactor_id },
+        where: { id: benefactor.id },
         data: {
-          balance: { increment: refundValue },
-          to_pay: { decrement: refundValue },
+          balance: newBalance,
+          to_pay: newBalance.isNegative()
+            ? newBalance.abs()
+            : new Prisma.Decimal(0),
         },
       });
     } else {
-      await tx.student.update({
+      // Benefactor deleted, refund to student
+      const student = await tx.student.findUnique({
         where: { id: appointment.student_id },
+        select: { id: true, balance: true },
+      });
+      if (student) {
+        const newBalance = new Prisma.Decimal(student.balance).plus(
+          refundValue
+        );
+        await tx.student.update({
+          where: { id: student.id },
+          data: {
+            balance: newBalance,
+            to_pay: newBalance.isNegative()
+              ? newBalance.abs()
+              : new Prisma.Decimal(0),
+          },
+        });
+      }
+    }
+  } else if (appointment.payer_student_id) {
+    const student = await tx.student.findUnique({
+      where: { id: appointment.payer_student_id },
+      select: { id: true, balance: true },
+    });
+    if (student) {
+      const newBalance = new Prisma.Decimal(student.balance).plus(refundValue);
+      await tx.student.update({
+        where: { id: student.id },
         data: {
-          balance: { increment: refundValue },
-          to_pay: { decrement: refundValue },
+          balance: newBalance,
+          to_pay: newBalance.isNegative()
+            ? newBalance.abs()
+            : new Prisma.Decimal(0),
         },
       });
     }
-  } else {
-    await tx.student.update({
-      where: { id: appointment.payer_student_id },
-      data: {
-        balance: { increment: refundValue },
-        to_pay: { decrement: refundValue },
-      },
-    });
   }
 }
 
