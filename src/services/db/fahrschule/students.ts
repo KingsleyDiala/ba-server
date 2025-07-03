@@ -42,7 +42,15 @@ async function getAllStudentsService() {
       },
       appointments: {
         where: { deleted_at: null },
-        include: { instructor: true, class: true, test_info: true },
+        include: {
+          student: true,
+          payments: true,
+          product: true,
+          test_info: true,
+          instructor: true,
+          class: true,
+          vehicle: true,
+        },
         orderBy: { start: "desc" },
       },
       payments: {
@@ -102,7 +110,15 @@ async function getStudentService({
       },
       appointments: {
         where: { deleted_at: null },
-        include: { instructor: true, class: true, test_info: true },
+        include: {
+          student: true,
+          payments: true,
+          product: true,
+          test_info: true,
+          instructor: true,
+          class: true,
+          vehicle: true,
+        },
         orderBy: { start: "desc" },
       },
       payments: {
@@ -260,7 +276,15 @@ async function createStudentService({
       },
       appointments: {
         where: { deleted_at: null },
-        include: { instructor: true, class: true, test_info: true },
+        include: {
+          student: true,
+          payments: true,
+          product: true,
+          test_info: true,
+          instructor: true,
+          class: true,
+          vehicle: true,
+        },
         orderBy: { start: "desc" },
       },
       payments: {
@@ -476,7 +500,15 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
       },
       appointments: {
         where: { deleted_at: null },
-        include: { instructor: true, class: true, test_info: true },
+        include: {
+          student: true,
+          payments: true,
+          product: true,
+          test_info: true,
+          instructor: true,
+          class: true,
+          vehicle: true,
+        },
         orderBy: { start: "desc" },
       },
       payments: {

@@ -10,7 +10,7 @@ export const globalLimiter = isDev
   ? noop
   : rateLimit({
       windowMs: 15 * 60 * 1000, // 15 minutes
-      max: isDev ? 200 : 100, // Limit each IP to 100 requests per window
+      max: 1000, // Limit each IP to 100 requests per window
       standardHeaders: true, // Return rate limit info in headers
       legacyHeaders: false, // Disable X-RateLimit headers
       message: {
@@ -38,7 +38,7 @@ export const customLimiter = isDev
   ? noop
   : rateLimit({
       windowMs: 15 * 60 * 1000, // 15 minutes
-      max: isDev ? 200 : 50, // Limit each IP to 50 requests per window
+      max: 1000, // Limit each IP to 50 requests per window
       standardHeaders: true,
       legacyHeaders: false,
       message: {
