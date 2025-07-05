@@ -91,6 +91,20 @@ async function createCreditTransactionService(
   const isTopUp = data.type === "TOP_UP";
   const isDeduction = data.type === "DEDUCTION";
 
+  // Fetch current student balance
+  const student = await prisma.student.findUnique({
+    where: { id: data.student_id },
+    select: { balance: true },
+  });
+
+  // Calculate new balance after transaction
+  let newBalance = new Decimal(student.balance);
+  if (isTopUp) {
+    newBalance = newBalance.plus(amount);
+  } else if (isDeduction) {
+    newBalance = newBalance.minus(amount);
+  }
+
   const studentUpdate: Prisma.StudentUpdateInput = {
     total: {
       increment: isTopUp
@@ -99,13 +113,15 @@ async function createCreditTransactionService(
         ? amount.negated()
         : new Decimal(0),
     },
-    to_pay: { increment: isDeduction ? amount : new Decimal(0) },
     balance: {
       increment: isTopUp
         ? amount
         : isDeduction
         ? amount.negated()
         : new Decimal(0),
+    },
+    to_pay: {
+      set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
     },
   };
 
