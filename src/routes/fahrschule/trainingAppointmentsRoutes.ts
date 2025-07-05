@@ -26,6 +26,7 @@ const testFields = [
   "price",
   "test_info",
   "instructor",
+  "refund_customer",
   "student",
   "notes",
   "payments",
@@ -56,18 +57,21 @@ trainingAppointmentsRoutes.post(
 );
 
 const driveFields: string[] = [
-  "type",
+  "product_id",
   "start",
+  "status",
   "end",
   "price",
   "instructor",
   "vehicle",
   "student",
+  "refund_customer",
   "notes",
   "payments",
   "class",
   "units",
   "email_invoice",
+  "archive_at",
 ];
 
 // Create drive appointments (Fahrtermin)

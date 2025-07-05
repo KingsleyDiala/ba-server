@@ -1,49 +1,88 @@
 import expressAsyncHandler from "express-async-handler";
-import { ValidationChain, validationResult } from "express-validator";
-import { validationSchemas } from "../../../services/utils/validationSchema.js";
+import { z } from "zod";
 
-const instructorValidationFields = [
-  validationSchemas.requiredString("class_id"),
-  validationSchemas.integerField("mandatory_hours"),
-  validationSchemas.integerField("mins_per_hour"),
-  validationSchemas.optionalString("type", 50),
-  validationSchemas.booleanField("duplicate_class_details"),
-  validationSchemas.optionalString("duplicate_class_id"),
-];
+// Zod schemas
+const createTrainingDetailSchema = z.object({
+  class_id: z.string(),
+  mandatory_hours: z.number().int(),
+  mins_per_hour: z.number().int(),
+  type: z.string().max(50).optional(),
+  duplicate_class_details: z.boolean(),
+  duplicate_class_id: z.string().optional(),
+});
 
-const updateTrainingDetailValidationFields = [
-  ...instructorValidationFields.map(validationSchemas.makeOptional),
-  ...[
-    validationSchemas.isoDate("deleted_at"),
-    validationSchemas.isoDate("archived_at", false),
-  ].map(validationSchemas.makeOptional),
-];
+const updateTrainingDetailSchema = createTrainingDetailSchema.partial().extend({
+  deleted_at: z.string().datetime().optional(),
+  archived_at: z.string().datetime().nullable().optional(),
+});
 
-const deleteTrainingDetailValidationFields = [
-  validationSchemas.arrayOfStrings("ids"),
-];
+const deleteTrainingDetailSchema = z.object({
+  ids: z.array(z.string()),
+});
 
-const validateRequest = (fields: ValidationChain[]) =>
-  expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
+// Middleware
+const createTrainingDetailValidatorMiddleware = expressAsyncHandler(
+  async (req, res, next) => {
+    try {
+      // Convert numeric and boolean fields if sent as string
+      if (req.body.mandatory_hours !== undefined)
+        req.body.mandatory_hours = Number(req.body.mandatory_hours);
+      if (req.body.mins_per_hour !== undefined)
+        req.body.mins_per_hour = Number(req.body.mins_per_hour);
+      if (req.body.duplicate_class_details !== undefined)
+        req.body.duplicate_class_details =
+          req.body.duplicate_class_details === "true" ||
+          req.body.duplicate_class_details === true;
 
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      res.status(400).json({ errors: errors.array() });
-      return;
+      createTrainingDetailSchema.parse(req.body);
+      next();
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res.status(400).json({ errors: err.errors });
+      } else {
+        next(err);
+      }
     }
-    next();
-  });
-
-const createTrainingDetailValidatorMiddleware = validateRequest(
-  instructorValidationFields
-);
-const updateTrainingDetailValidatorMiddleware = validateRequest(
-  updateTrainingDetailValidationFields
+  }
 );
 
-const deleteTrainingDetailValidatorMiddleware = validateRequest(
-  deleteTrainingDetailValidationFields
+const updateTrainingDetailValidatorMiddleware = expressAsyncHandler(
+  async (req, res, next) => {
+    try {
+      if (req.body.mandatory_hours !== undefined)
+        req.body.mandatory_hours = Number(req.body.mandatory_hours);
+      if (req.body.mins_per_hour !== undefined)
+        req.body.mins_per_hour = Number(req.body.mins_per_hour);
+      if (req.body.duplicate_class_details !== undefined)
+        req.body.duplicate_class_details =
+          req.body.duplicate_class_details === "true" ||
+          req.body.duplicate_class_details === true;
+
+      updateTrainingDetailSchema.parse(req.body);
+      next();
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res.status(400).json({ errors: err.errors });
+      } else {
+        next(err);
+      }
+    }
+  }
+);
+
+const deleteTrainingDetailValidatorMiddleware = expressAsyncHandler(
+  async (req, res, next) => {
+    try {
+      deleteTrainingDetailSchema.parse(req.body);
+      next();
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res.status(400).json({ errors: err.errors });
+      } else {
+        next(err);
+      }
+    }
+  }
 );
 
 export {

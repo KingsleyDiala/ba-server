@@ -74,29 +74,33 @@ const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> =
         archived_at: null,
         status: { in: [ExamStatus.SCHEDULED, ExamStatus.POSTPONED] },
         seats_booked: { lt: prisma.testPlanner.fields.seats_available },
+        date: { gte: new Date().toISOString().split("T")[0] },
       };
-
-      // Add date filter (uncomment if needed)
-      const today = new Date().toISOString().split("T")[0];
-      whereClause.date = { gte: today };
 
       // Add student-specific filters if student exists
       if (student) {
-        whereClause.class_id = { in: student.classes.map((x) => x.id) };
+        // Filter TestPlanners that have at least one class in student's classes
+        whereClause.classes = {
+          some: {
+            id: { in: student.classes.map((x) => x.id) },
+          },
+        };
+        // Filter TestPlanners that have test_center_id in student's tuvs
         whereClause.test_center_id = { in: student.tuvs.map((x) => x.id) };
       }
 
       // Add optional filters
       if (type) {
-        whereClause.type = capitalize(type); // Ensure type matches your enum/casing
+        whereClause.type = capitalize(type);
       }
       if (id) {
         whereClause.id = id;
       }
 
-      // Fetch available tests
+      // Fetch available tests, including classes for further filtering if needed
       const availableTests = await prisma.testPlanner.findMany({
         where: whereClause,
+        include: { classes: true },
       });
 
       // Return only tests that are available for booking

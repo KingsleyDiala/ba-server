@@ -3,6 +3,7 @@ import { de } from "date-fns/locale";
 import { areIntervalsOverlapping } from "date-fns";
 import prisma from "../../../src/prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError, } from "../../../src/middleware/appError.js";
+import { customAlphabet } from "nanoid";
 export async function validateInstructorAvailability(lesson, existingLesson) {
     const instructorId = lesson.instructor_id || existingLesson?.instructor_id;
     if (!instructorId)
@@ -16,7 +17,16 @@ export async function validateInstructorAvailability(lesson, existingLesson) {
         },
     });
     const payloadStart = parseISO(lesson.start || existingLesson.start.toISOString());
-    const payloadEnd = parseISO(lesson.end || existingLesson.end.toISOString());
+    const payloadEnd = lesson.end
+        ? parseISO(lesson.end)
+        : existingLesson && existingLesson.end
+            ? existingLesson.end instanceof Date
+                ? existingLesson.end
+                : parseISO(existingLesson.end)
+            : undefined;
+    if (!payloadEnd) {
+        throw new BadRequestError("End date is required.");
+    }
     // Check day availability
     const slotDay = format(payloadStart, "EEEE", { locale: de });
     const isDayUnavailable = instructor.availability.some((e) => e.day === slotDay && !e.is_available);
@@ -181,11 +191,11 @@ export async function prepareCourseUpdateData(_, data) {
 }
 // Generate unique course ID
 export async function generateUniqueCourseId() {
-    const generateId = () => Math.random().toString(36).substring(2, 12); // 10-char alphanumeric
+    const nanoid = customAlphabet("0123456789", 10);
     let courseId;
     let exists = true;
     while (exists) {
-        courseId = generateId();
+        courseId = nanoid();
         const course = await prisma.trainingCourse.findUnique({
             where: { id: courseId },
         });

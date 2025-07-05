@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllVehicles, getVehicle as getSingleVehicle, createVehicle, updateVehicle as patchVehicle, deleteVehicles, checkVehicleAvailabilityService, } from "../../services/db/fahrschule/vehicles.js";
+import { getAllVehicles, getVehicle as getSingleVehicle, createVehicle, updateVehicle as patchVehicle, deleteVehicles, checkVehicleAvailabilityService, getVehicleAppointmentsService, } from "../../services/db/fahrschule/vehicles.js";
 // @desc        Get vehicles
 // route        GET api/v1/vehicles/
 // @access      Private
@@ -86,5 +86,18 @@ const checkVehicleAvailabilityController = asyncHandler(async (req, res, next) =
         next(error);
     }
 });
-export { registerVehicle, checkVehicleAvailabilityController, updateVehicle, deleteVehicle, getVehicles, getVehicle, };
+// @desc        Get vehicle appointments days
+// route        GET api/v1/vehicles/id/appointments
+// @access      Private
+const getVehicleAppointmentsController = asyncHandler(async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const appointments = await getVehicleAppointmentsService(id, req.query);
+        res.status(200).json(appointments);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+export { registerVehicle, checkVehicleAvailabilityController, updateVehicle, deleteVehicle, getVehicles, getVehicle, getVehicleAppointmentsController, };
 //# sourceMappingURL=vehicleController.js.map

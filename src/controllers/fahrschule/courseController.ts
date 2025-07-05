@@ -85,8 +85,7 @@ const updateCourse: RequestHandler<
 // @access      Public
 const deleteCourse: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const idArray = req.body.id;
-
+    const idArray = req.body.ids;
     // Delete Record
     const deletedRecord = await deleteCourses(idArray);
 

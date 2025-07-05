@@ -1,11 +1,12 @@
 import express from "express";
-import { registerPriceList as createPriceList, updatePriceList, getPriceList, getPriceLists, deletePriceList, registerPriceListItem, updatePriceListItem, getPriceListItem, getPriceListItems, deletePriceListItems, } from "../../controllers/fahrschule/priceListController.js";
+import { registerPriceList as createPriceList, updatePriceList, getPriceList, getPriceLists, deletePriceList, registerPriceListItem, updatePriceListItem, getPriceListItem, getPriceListItems, deletePriceListItems, getPriceListEntryTypes, registerPriceListEntryType, updatePriceListEntryType, deletePriceListEntryType, } from "../../controllers/fahrschule/priceListController.js";
 import { protect } from "../../middleware/authMiddleware.js";
 import { createPriceListValidatorMiddleware as validateCreateBody, updatePriceListValidatorMiddleware as validateUpdateBody, createPriceListItemValidatorMiddleware as validateCreateItemBody, updatePriceListItemValidatorMiddleware as validateUpdateItemBody, } from "../../middleware/validators/fahrschule/priceListMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 const priceListRoutes = express.Router();
 const priceListItemsRoutes = express.Router();
+const priceListEntryProductsRoutes = express.Router();
 // Define allowed fields for price list operations
 const allowedFields = [
     "id",
@@ -58,6 +59,15 @@ priceListItemsRoutes
     .route("/:id") // Route to handle specific price list items by ID
     .get(protect, getPriceListItem) // Get a specific price list item by ID
     .patch(protect, validateUpdateItem, auditLogMiddleware("PriceListItem"), updatePriceListItem); // Update a specific price list item by ID
+// Define routes for price list entry types
+priceListEntryProductsRoutes
+    .route("/")
+    .get(protect, getPriceListEntryTypes)
+    .post(protect, registerPriceListEntryType);
+priceListEntryProductsRoutes
+    .route("/:id")
+    .patch(protect, updatePriceListEntryType)
+    .delete(protect, deletePriceListEntryType);
 export default priceListRoutes;
-export { priceListItemsRoutes };
+export { priceListItemsRoutes, priceListEntryProductsRoutes };
 //# sourceMappingURL=priceListRoutes.js.map

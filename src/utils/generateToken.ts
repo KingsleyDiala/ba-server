@@ -1,5 +1,5 @@
-import jwt from 'jsonwebtoken';
-import { Response } from 'express';
+import jwt from "jsonwebtoken";
+import { Response } from "express";
 
 const generateToken = (res: Response, userId: string) => {
   try {
@@ -16,9 +16,8 @@ const generateToken = (res: Response, userId: string) => {
 
     return token;
   } catch (error) {
-    console.log('Error generating token');
     throw new Error(error.message);
   }
-}
+};
 
 export default generateToken;

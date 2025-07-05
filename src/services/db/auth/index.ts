@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { VerificationToken } from "@prisma/client";
+import { InternalServerError } from "../../../../src/middleware/appError.js";
 
 const prisma = new PrismaClient();
 
@@ -10,8 +11,7 @@ async function createTokenRecord(data: any): Promise<VerificationToken> {
     });
     return record;
   } catch (error) {
-    console.error("Error creating record:", error);
-    throw error;
+    throw new InternalServerError("Error creating token", error);
   }
 }
 
@@ -23,7 +23,7 @@ async function getTokenRecord(token: string): Promise<VerificationToken> {
     });
     return record;
   } catch (error) {
-    throw new Error("Error getting record: " + error);
+    throw new InternalServerError("Error getting record", error);
   }
 }
 
@@ -39,7 +39,7 @@ async function updateTokenRecord(data: any): Promise<VerificationToken> {
     });
     return record;
   } catch (error) {
-    throw new Error("Error updating record: " + error);
+    throw new InternalServerError("Error updating record", error);
   }
 }
 

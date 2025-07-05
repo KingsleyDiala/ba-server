@@ -3,6 +3,10 @@ import { BadRequestError, ConflictError, NotFoundError, } from "../../../middlew
 import { validateClasses } from "./classes.js";
 import { validateStudents } from "./students.js";
 import { generateUniqueCourseId, prepareCourseCreateData, prepareCourseUpdateData, validateCourseDates, validateInstructorAvailability, validateStudentAvailability, } from "../../../../src/utils/fahrschule/course.js";
+import checkCourseExist from "../../utils/course/check-course-exists.js";
+import getCurrentMaxParticipants from "../../utils/course/get-course-max-participant.js";
+import validateLesson from "../../../../src/services/utils/course/validate-lesson.js";
+import { validateCourseDateNoOverlap } from "../../../../src/services/utils/course/validate-course-date-no-overlap.js";
 // Return all courses
 async function getAllCourses() {
     const record = await prisma.trainingCourse.findMany({
@@ -123,6 +127,12 @@ async function createCourse({ payload }) {
             }
         }
     }
+    await validateCourseDateNoOverlap({
+        branch_id: payload.branch_id,
+        class_ids: payload.classes,
+        end_date: payload.end_date,
+        start_date: payload.start_date,
+    });
     // Generate unique course ID
     const courseId = await generateUniqueCourseId();
     // Prepare data for creation
@@ -202,6 +212,16 @@ async function updateCourse({ id, data }) {
         await validateInstructorAvailability(data.lesson, existingLesson);
         await validateStudentAvailability(data.lesson, existingLesson);
     }
+    // Validate no course overlapping
+    if (data.start_date || data.end_date) {
+        await validateCourseDateNoOverlap({
+            id,
+            branch_id: data.branch_id,
+            class_ids: data.classes,
+            end_date: data.end_date,
+            start_date: data.start_date,
+        });
+    }
     // Prepare update data
     const courseData = await prepareCourseUpdateData(id, data);
     // Update course
@@ -238,14 +258,6 @@ async function updateCourse({ id, data }) {
     });
     return record;
 }
-// Helper to fetch current max_participants
-async function getCurrentMaxParticipants(courseId) {
-    const course = await prisma.trainingCourse.findUnique({
-        where: { id: courseId },
-        select: { max_participants: true },
-    });
-    return course?.max_participants ?? 0;
-}
 // Delete course
 async function deleteCourses(ids) {
     // Check if 'ids' is provided and is an array
@@ -259,66 +271,6 @@ async function deleteCourses(ids) {
         data: { deleted_at: new Date() },
     });
     return deletedCourses;
-}
-// Check course exist
-async function checkCourseExist(id) {
-    if (typeof id === "string") {
-        if (!id) {
-            throw new Error("ID is required to check if course exists!");
-        }
-        const record = await prisma.trainingCourse.findUnique({
-            where: {
-                id: id,
-                deleted_at: null,
-            },
-        });
-        if (!record)
-            throw new NotFoundError(`Invalid class id: ${id}.`);
-        return true;
-    }
-    else {
-        if (!id.length)
-            throw new BadRequestError("No course id provided.");
-        const classes = (await prisma.class.findMany({
-            where: { id: { in: id } },
-            select: { id: true },
-        })).map((x) => x.id);
-        if (classes.length < id.length) {
-            // Extract missing ids
-            const invalidIds = id.filter((id) => !classes.includes(id));
-            if (invalidIds.length) {
-                throw new NotFoundError(`Invalid class ids: ${invalidIds}.`);
-            }
-        }
-        return true;
-    }
-}
-// Check lesson exists
-async function validateLesson(id) {
-    if (typeof id === "string") {
-        if (!id) {
-            throw new BadRequestError("ID is required to check if lesson exists!");
-        }
-        const record = await prisma.lesson.findUnique({
-            where: { id, deleted_at: null },
-        });
-        if (!record)
-            throw new NotFoundError(`Invalid lesson id: ${id}.`);
-        return true;
-    }
-    else {
-        if (!id.length)
-            throw new BadRequestError("No lesson IDs provided.");
-        const lessons = (await prisma.lesson.findMany({
-            where: { id: { in: id }, deleted_at: null },
-            select: { id: true },
-        })).map((x) => x.id);
-        if (lessons.length < id.length) {
-            const invalidIds = id.filter((id) => !lessons.includes(id));
-            throw new NotFoundError(`Invalid lesson IDs: ${invalidIds.join(", ")}.`);
-        }
-        return true;
-    }
 }
 // Return all courses
 async function getLessonChaptersService(props) {
@@ -366,5 +318,5 @@ async function getLessonChaptersService(props) {
     }
     return chapters;
 }
-export { getLessonChaptersService, validateLesson, getAllCourses, getCourse, createCourse, updateCourse, deleteCourses, checkCourseExist, };
+export { getLessonChaptersService, getAllCourses, getCourse, createCourse, updateCourse, deleteCourses, };
 //# sourceMappingURL=courses.js.map

@@ -11,7 +11,7 @@ async function getAllTestPlans() {
             test_center: true,
             students: true,
             appointment_info: true,
-            class: true,
+            classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
         },
         orderBy: { date: "desc" },
     });
@@ -28,7 +28,7 @@ async function getTestPlan(id) {
             test_center: true,
             students: true,
             appointment_info: true,
-            class: true,
+            classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
         },
     });
     return record;
@@ -40,8 +40,8 @@ async function updateTestPlan(id, data) {
     if (!recordExist) {
         throw new NotFoundError(`Test not found! Cannot update test with id ${id}.`);
     }
-    if (data.class) {
-        await checkClassExist(data.class);
+    if (data.classes?.length) {
+        await Promise.all(data.classes.map(checkClassExist));
     }
     if (data.test_center) {
         const testCenterExists = await checkTuvExist(data.test_center);
@@ -91,23 +91,23 @@ async function updateTestPlan(id, data) {
             ...(data.test_center && {
                 test_center: { connect: { id: data.test_center } },
             }),
-            ...(data.class && {
-                class: { connect: { id: data.class } },
+            ...(data.classes?.length && {
+                classes: { set: data.classes.map((id) => ({ id })) },
             }),
         },
         include: {
             students: true,
             appointment_info: true,
             test_center: true,
-            class: true,
+            classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
         },
     });
     return record;
 }
 // Create new test plan
 async function createTestPlan(data) {
-    if (data.class) {
-        await checkClassExist(data.class);
+    if (data.classes?.length) {
+        await Promise.all(data.classes.map(checkClassExist));
     }
     if (data.test_center) {
         const testCenterExists = await checkTuvExist(data.test_center);
@@ -123,22 +123,22 @@ async function createTestPlan(data) {
         planId = generateUniqueAlphanumericID(20);
         planExists = await checkTestPlanExist(planId);
     }
-    const record = prisma.testPlanner.create({
+    const record = await prisma.testPlanner.create({
         data: {
             ...data,
             id: planId,
             ...(data.test_center && {
                 test_center: { connect: { id: data.test_center } },
             }),
-            ...(data.class && {
-                class: { connect: { id: data.class } },
+            ...(data.classes?.length && {
+                classes: { connect: data.classes.map((id) => ({ id })) },
             }),
         },
         include: {
             students: true,
             appointment_info: true,
             test_center: true,
-            class: true,
+            classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
         },
     });
     return record;
