@@ -29,7 +29,7 @@ const getBenefactor: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { id }: { id?: string } = req.params;
     const record = await getSingleBenefactor({ id: id });
-    res.status(200).json(record[0]);
+    res.status(200).json(record);
   } catch (error) {
     next(error);
   }

@@ -47,8 +47,8 @@ const createCreditTransaction: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
       const payload: CreditTransactionCreateInput = req.body;
-      if (!payload.student_id || !payload.amount || !payload.type) {
-        throw new Error("Student ID, amount, and type are required");
+      if (!payload.amount || !payload.type) {
+        throw new Error("Amount and type are required");
       }
       const transaction = await createCreditTransactionService(payload);
       res.status(201).json(transaction);

@@ -36,8 +36,15 @@ async function getCreditTransactionService(id) {
 }
 // Create new credit transaction
 async function createCreditTransactionService(data) {
-    // Validate student
-    await validateStudents(data.student_id);
+    // Validate that exactly one of student_id or benefactor_id is present
+    if (!data.student_id && !data.benefactor_id) {
+        throw new BadRequestError("Either student_id or benefactor_id must be provided.");
+    }
+    if (data.student_id && data.benefactor_id) {
+        throw new BadRequestError("Only one of student_id or benefactor_id should be provided.");
+    }
+    if (data.student_id)
+        validateStudents(data.student_id);
     // Validate optional relations
     if (data.appointment_id)
         await validateTrainingAppointmentExist(data.appointment_id);
@@ -57,7 +64,10 @@ async function createCreditTransactionService(data) {
         amount: new Decimal(data.amount),
         type: data.type,
         description: data.description,
-        student: { connect: { id: data.student_id } },
+        ...(data.student_id && { student: { connect: { id: data.student_id } } }),
+        ...(data.benefactor_id && {
+            benefactor: { connect: { id: data.benefactor_id } },
+        }),
         ...(data.appointment_id && {
             appointment: { connect: { id: data.appointment_id } },
         }),
@@ -71,7 +81,12 @@ async function createCreditTransactionService(data) {
                 issue_date: data.date,
                 status: "PAID",
                 payment_type: PaymentType.CREDIT,
-                student: { connect: { id: data.student_id } },
+                ...(data.student_id && {
+                    student: { connect: { id: data.student_id } },
+                }),
+                ...(data.benefactor_id && {
+                    benefactor: { connect: { id: data.benefactor_id } },
+                }),
                 note: data.description,
             },
         },
@@ -80,53 +95,97 @@ async function createCreditTransactionService(data) {
     const amount = new Decimal(data.amount);
     const isTopUp = data.type === "TOP_UP";
     const isDeduction = data.type === "DEDUCTION";
-    // Fetch current student balance
-    const student = await prisma.student.findUnique({
-        where: { id: data.student_id },
-        select: { balance: true },
-    });
-    // Calculate new balance after transaction
-    let newBalance = new Decimal(student.balance);
-    if (isTopUp) {
-        newBalance = newBalance.plus(amount);
+    let balanceUpdate = {};
+    let entityUpdate = {};
+    let entityWhere = {};
+    let entityType;
+    if (data.student_id) {
+        // Fetch current student balance
+        const student = await prisma.student.findUnique({
+            where: { id: data.student_id },
+            select: { balance: true },
+        });
+        let newBalance = new Decimal(student.balance);
+        if (isTopUp) {
+            newBalance = newBalance.plus(amount);
+        }
+        else if (isDeduction) {
+            newBalance = newBalance.minus(amount);
+        }
+        balanceUpdate = {
+            total: {
+                increment: isTopUp
+                    ? amount
+                    : isDeduction
+                        ? amount.negated()
+                        : new Decimal(0),
+            },
+            balance: {
+                increment: isTopUp
+                    ? amount
+                    : isDeduction
+                        ? amount.negated()
+                        : new Decimal(0),
+            },
+            to_pay: {
+                set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
+            },
+        };
+        entityUpdate = balanceUpdate;
+        entityWhere = { id: data.student_id };
+        entityType = "student";
     }
-    else if (isDeduction) {
-        newBalance = newBalance.minus(amount);
+    else if (data.benefactor_id) {
+        // Fetch current benefactor balance
+        const benefactor = await prisma.benefactor.findUnique({
+            where: { id: data.benefactor_id },
+            select: { balance: true },
+        });
+        let newBalance = new Decimal(benefactor.balance);
+        if (isTopUp) {
+            newBalance = newBalance.plus(amount);
+        }
+        else if (isDeduction) {
+            newBalance = newBalance.minus(amount);
+        }
+        balanceUpdate = {
+            balance: {
+                increment: isTopUp
+                    ? amount
+                    : isDeduction
+                        ? amount.negated()
+                        : new Decimal(0),
+            },
+            total: {
+                increment: isTopUp
+                    ? amount
+                    : isDeduction
+                        ? amount.negated()
+                        : new Decimal(0),
+            },
+            to_pay: {
+                set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
+            },
+        };
+        entityUpdate = balanceUpdate;
+        entityWhere = { id: data.benefactor_id };
+        entityType = "benefactor";
     }
-    const studentUpdate = {
-        total: {
-            increment: isTopUp
-                ? amount
-                : isDeduction
-                    ? amount.negated()
-                    : new Decimal(0),
-        },
-        balance: {
-            increment: isTopUp
-                ? amount
-                : isDeduction
-                    ? amount.negated()
-                    : new Decimal(0),
-        },
-        to_pay: {
-            set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
-        },
-    };
-    // Create transaction and update student atomically
+    // Create transaction and update entity atomically
     const [transaction] = await prisma.$transaction([
         prisma.creditTransaction.create({
             data: transactionData,
             include: {
                 student: true,
+                benefactor: true,
                 appointment: true,
                 payment_method: true,
                 invoice: true,
             },
         }),
-        prisma.student.update({
-            where: { id: data.student_id },
-            data: studentUpdate,
-        }),
+        entityType === "student"
+            ? prisma.student.update({ where: entityWhere, data: entityUpdate })
+            : prisma.benefactor.update({ where: entityWhere, data: entityUpdate }),
     ]);
     return transaction;
 }
@@ -161,6 +220,16 @@ async function updateCreditTransactionService(id, data) {
             ? { connect: { id: data.payment_method_id } }
             : { disconnect: true };
     }
+    if (data.student_id !== undefined) {
+        transactionUpdateData.student = data.student_id
+            ? { connect: { id: data.student_id } }
+            : { disconnect: true };
+    }
+    if (data.benefactor_id !== undefined) {
+        transactionUpdateData.benefactor = data.benefactor_id
+            ? { connect: { id: data.benefactor_id } }
+            : { disconnect: true };
+    }
     // Prepare invoice update data, only including provided fields
     const invoiceUpdateData = {};
     if (data.date !== undefined) {
@@ -169,30 +238,54 @@ async function updateCreditTransactionService(id, data) {
     }
     if (data.description !== undefined)
         invoiceUpdateData.note = data.description;
-    // Prepare student update based on amount difference and transaction type
-    const studentUpdate = {};
+    // Prepare entity update based on amount difference and transaction type
+    let entityUpdate = {};
+    let entityWhere = {};
+    let entityType = null;
     if (!amountDifference.equals(0) && current) {
         const isTopUp = current.type === "TOP_UP";
         const isDeduction = current.type === "DEDUCTION";
-        studentUpdate.total = {
-            increment: isTopUp
-                ? amountDifference
-                : isDeduction
-                    ? amountDifference.negated()
-                    : new Decimal(0),
-        };
-        studentUpdate.to_pay = {
-            increment: isDeduction ? amountDifference : new Decimal(0),
-        };
-        studentUpdate.balance = {
-            increment: isTopUp
-                ? amountDifference
-                : isDeduction
-                    ? amountDifference.negated()
-                    : new Decimal(0),
-        };
+        if (current.student_id) {
+            entityUpdate = {
+                total: {
+                    increment: isTopUp
+                        ? amountDifference
+                        : isDeduction
+                            ? amountDifference.negated()
+                            : new Decimal(0),
+                },
+                to_pay: {
+                    increment: isDeduction ? amountDifference : new Decimal(0),
+                },
+                balance: {
+                    increment: isTopUp
+                        ? amountDifference
+                        : isDeduction
+                            ? amountDifference.negated()
+                            : new Decimal(0),
+                },
+            };
+            entityWhere = { id: current.student_id };
+            entityType = "student";
+        }
+        else if (current.benefactor_id) {
+            entityUpdate = {
+                balance: {
+                    increment: isTopUp
+                        ? amountDifference
+                        : isDeduction
+                            ? amountDifference.negated()
+                            : new Decimal(0),
+                },
+                to_pay: {
+                    increment: isDeduction ? amountDifference : new Decimal(0),
+                },
+            };
+            entityWhere = { id: current.benefactor_id };
+            entityType = "benefactor";
+        }
     }
-    // Update transaction, invoice, and student atomically
+    // Update transaction, invoice, and entity atomically
     const [updatedTransaction] = await prisma.$transaction([
         prisma.creditTransaction.update({
             where: { id },
@@ -204,16 +297,19 @@ async function updateCreditTransactionService(id, data) {
             },
             include: {
                 student: true,
+                benefactor: true,
                 payment_method: true,
                 invoice: true,
             },
         }),
-        ...(Object.keys(studentUpdate).length
+        ...(entityType && Object.keys(entityUpdate).length
             ? [
-                prisma.student.update({
-                    where: { id: current.student_id },
-                    data: studentUpdate,
-                }),
+                entityType === "student"
+                    ? prisma.student.update({ where: entityWhere, data: entityUpdate })
+                    : prisma.benefactor.update({
+                        where: entityWhere,
+                        data: entityUpdate,
+                    }),
             ]
             : []),
     ]);
@@ -229,7 +325,7 @@ async function deleteCreditTransactionsService(ids) {
         if (!exists)
             throw new NotFoundError(`Credit transaction with ID ${id} not found`);
     }
-    // Delete transactions and adjust student balances atomically
+    // Delete transactions and adjust balances atomically
     await prisma.$transaction(async (tx) => {
         for (const id of ids) {
             const transaction = await tx.creditTransaction.findUnique({
@@ -238,28 +334,62 @@ async function deleteCreditTransactionsService(ids) {
             await tx.creditTransaction.delete({ where: { id } });
             const isTopUp = transaction.type === "TOP_UP";
             const isDeduction = transaction.type === "DEDUCTION";
-            await tx.student.update({
-                where: { id: transaction.student_id },
-                data: {
-                    total: {
-                        decrement: isTopUp
-                            ? transaction.amount
-                            : isDeduction
-                                ? transaction.amount.negated()
-                                : new Decimal(0),
-                    },
-                    to_pay: {
-                        decrement: isDeduction ? transaction.amount : new Decimal(0),
-                    },
-                    balance: {
-                        decrement: isTopUp
-                            ? transaction.amount
-                            : isDeduction
-                                ? transaction.amount.negated()
-                                : new Decimal(0),
-                    },
+            const amount = transaction.amount;
+            const balanceUpdate = {
+                total: {
+                    decrement: isTopUp
+                        ? amount
+                        : isDeduction
+                            ? amount.negated()
+                            : new Decimal(0),
                 },
-            });
+                balance: {
+                    decrement: isTopUp
+                        ? amount
+                        : isDeduction
+                            ? amount.negated()
+                            : new Decimal(0),
+                },
+                to_pay: {
+                // recalculate to_pay after balance update
+                // will be set below
+                },
+            };
+            if (transaction.student_id) {
+                // Fetch new balance after decrement
+                const student = await tx.student.findUnique({
+                    where: { id: transaction.student_id },
+                    select: { balance: true },
+                });
+                const newBalance = new Decimal(student.balance).minus(isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0));
+                await tx.student.update({
+                    where: { id: transaction.student_id },
+                    data: {
+                        ...balanceUpdate,
+                        to_pay: {
+                            set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
+                        },
+                    },
+                });
+            }
+            else if (transaction.benefactor_id) {
+                // Fetch new balance after decrement
+                const benefactor = await tx.benefactor.findUnique({
+                    where: { id: transaction.benefactor_id },
+                    select: { balance: true },
+                });
+                const newBalance = new Decimal(benefactor.balance).minus(isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0));
+                await tx.benefactor.update({
+                    where: { id: transaction.benefactor_id },
+                    data: {
+                        balance: balanceUpdate.balance,
+                        total: balanceUpdate.total,
+                        to_pay: {
+                            set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
+                        },
+                    },
+                });
+            }
         }
     });
     return true;

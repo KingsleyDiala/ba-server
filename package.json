@@ -15,7 +15,8 @@
     "test:watch": "jest --watch",
     "install:hoist": "npm install --shamefully-hoist",
     "prepare": "husky install",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "watch": "npx tsc --watch"
   },
   "nodemonConfig": {
     "watch": [

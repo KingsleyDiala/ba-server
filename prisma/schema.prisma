@@ -646,6 +646,7 @@ model Benefactor {
   total              Decimal?             @default(0.00) @db.Decimal(65, 2)
   updated_at         DateTime?            @updatedAt
   to_pay             Decimal?             @default(0.00) @db.Decimal(65, 2)
+  invoice            TrainingInvoice[]
   branch             Branch               @relation(fields: [branch_id], references: [id])
   payment_method     StudentPaymentMethod @relation(fields: [payment_method_id], references: [id])
   students           Student[]            @relation("BenefactorToStudent")
@@ -694,7 +695,8 @@ model TrainingInvoice {
   id                  String              @id @default(uuid())
   issue_date          DateTime            @db.Timestamp(6)
   due_date            DateTime            @db.Timestamp(6)
-  student_id          String
+  student_id          String?
+  benefactor_id       String?
   created_at          DateTime            @default(now()) @db.Timestamp(6)
   deleted_at          DateTime?           @db.Timestamp(6)
   status              InvoiceStatus
@@ -704,7 +706,8 @@ model TrainingInvoice {
   invoice_number      Int                 @unique @default(autoincrement())
   updated_at          DateTime?           @updatedAt
   credit_transactions CreditTransaction[]
-  student             Student             @relation(fields: [student_id], references: [id])
+  student             Student?             @relation(fields: [student_id], references: [id])
+  benefactor          Benefactor?          @relation(fields: [benefactor_id], references: [id])
   orders              Order[]             @relation("InvoiceToOrder")
 }
 
