@@ -55,7 +55,7 @@ async function createCreditTransactionService(
     );
   }
 
-  if (data.student_id) validateStudents(data.student_id);
+  if (data.student_id) await validateStudents(data.student_id);
 
   // Validate optional relations
   if (data.appointment_id)
