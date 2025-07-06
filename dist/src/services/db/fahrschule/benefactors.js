@@ -2,11 +2,12 @@ import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { checkBranchExist } from "./branches.js";
+import { benefactorInclude } from "./include-objects.js";
 // Return all benefactors
 async function getAllBenefactors() {
     const record = await prisma.benefactor.findMany({
         where: { deleted_at: null },
-        include: { branch: true, students: true, payment_method: true },
+        include: benefactorInclude,
         orderBy: { name: "asc" },
     });
     return record;
@@ -22,7 +23,7 @@ async function getBenefactor({ id }) {
     }
     const record = await prisma.benefactor.findUnique({
         where: { id: id },
-        include: { branch: true, students: true, payment_method: true },
+        include: benefactorInclude,
     });
     return record;
 }
@@ -61,7 +62,7 @@ async function createBenefactor(data) {
                 })),
             },
         },
-        include: { branch: true, students: true, payment_method: true },
+        include: benefactorInclude,
     });
     return record;
 }
@@ -98,7 +99,7 @@ async function updateBenefactor(id, data) {
                 set: data?.students?.map((classId) => ({ id: classId })),
             },
         },
-        include: { branch: true, students: true, payment_method: true },
+        include: benefactorInclude,
     });
     return record;
 }

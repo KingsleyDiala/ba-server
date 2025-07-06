@@ -4,56 +4,12 @@ import { validateClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors } from "./instructors.js";
 import { compareArrays } from "../../../utils/compareArrays.js";
+import { studentInclude } from "./include-objects.js";
 // Return all students
 async function getAllStudentsService() {
     const record = await prisma.student.findMany({
         where: { deleted_at: null },
-        include: {
-            tuvs: true,
-            payment_methods: true,
-            benefactors: true,
-            driving_instructors: {
-                include: { image: true },
-                orderBy: { first_name: "asc" },
-            },
-            classes: true,
-            courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-            tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-            orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-            invoices: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
-            credit_transactions: {
-                where: { deleted_at: null },
-                include: { student: true },
-                orderBy: { created_at: "desc" },
-            },
-            trainings_progress: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            appointments: {
-                where: { deleted_at: null },
-                include: {
-                    student: true,
-                    payments: true,
-                    product: true,
-                    test_info: true,
-                    instructor: true,
-                    class: true,
-                    vehicle: true,
-                },
-                orderBy: { start: "desc" },
-            },
-            payments: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            branch: true,
-            image: true,
-        },
+        include: studentInclude,
         orderBy: { first_name: "asc" },
     });
     return record.map((student) => ({
@@ -68,52 +24,7 @@ async function getStudentService({ id, email, }) {
         throw new NotFoundError("Student not found");
     const record = await prisma.student.findFirst({
         where: { OR: [{ id: id }, { email: email }], deleted_at: null },
-        include: {
-            tuvs: true,
-            payment_methods: true,
-            benefactors: true,
-            driving_instructors: {
-                include: { image: true },
-                orderBy: { first_name: "asc" },
-            },
-            classes: true,
-            courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-            tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-            orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-            invoices: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
-            credit_transactions: {
-                where: { deleted_at: null },
-                include: { student: true },
-                orderBy: { created_at: "desc" },
-            },
-            trainings_progress: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            appointments: {
-                where: { deleted_at: null },
-                include: {
-                    student: true,
-                    payments: true,
-                    product: true,
-                    test_info: true,
-                    instructor: true,
-                    class: true,
-                    vehicle: true,
-                },
-                orderBy: { start: "desc" },
-            },
-            payments: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            branch: true,
-            image: true,
-        },
+        include: studentInclude,
     });
     return record;
 }
@@ -213,52 +124,7 @@ async function createStudentService({ branch_id, price_list_id, instructors, ...
     };
     const record = await prisma.student.create({
         data: studentData,
-        include: {
-            tuvs: true,
-            payment_methods: true,
-            benefactors: true,
-            driving_instructors: {
-                include: { image: true },
-                orderBy: { first_name: "asc" },
-            },
-            classes: true,
-            courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-            tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-            orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-            invoices: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
-            credit_transactions: {
-                where: { deleted_at: null },
-                include: { student: true },
-                orderBy: { created_at: "desc" },
-            },
-            trainings_progress: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            appointments: {
-                where: { deleted_at: null },
-                include: {
-                    student: true,
-                    payments: true,
-                    product: true,
-                    test_info: true,
-                    instructor: true,
-                    class: true,
-                    vehicle: true,
-                },
-                orderBy: { start: "desc" },
-            },
-            payments: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            branch: true,
-            image: true,
-        },
+        include: studentInclude,
     });
     return record;
 }
@@ -399,52 +265,7 @@ async function updateStudentService(id, data) {
     const record = await prisma.student.update({
         where: { id },
         data: studentData,
-        include: {
-            tuvs: true,
-            payment_methods: true,
-            benefactors: true,
-            driving_instructors: {
-                include: { image: true },
-                orderBy: { first_name: "asc" },
-            },
-            classes: true,
-            courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-            tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-            orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-            invoices: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
-            credit_transactions: {
-                where: { deleted_at: null },
-                include: { student: true },
-                orderBy: { created_at: "desc" },
-            },
-            trainings_progress: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            appointments: {
-                where: { deleted_at: null },
-                include: {
-                    student: true,
-                    payments: true,
-                    product: true,
-                    test_info: true,
-                    instructor: true,
-                    class: true,
-                    vehicle: true,
-                },
-                orderBy: { start: "desc" },
-            },
-            payments: {
-                where: { deleted_at: null },
-                orderBy: { created_at: "desc" },
-            },
-            branch: true,
-            image: true,
-        },
+        include: studentInclude,
     });
     return record;
 }
