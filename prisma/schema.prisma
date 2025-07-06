@@ -416,7 +416,8 @@ model TrainingPayment {
 
 model CreditTransaction {
   id                String                @id @default(uuid()) @db.VarChar(50)
-  student_id        String
+  student_id        String?
+  benefactor_id     String?
   amount            Decimal               @db.Decimal(65, 2)
   type              CreditTransactionType
   description       String?               @db.VarChar(200)
@@ -428,10 +429,11 @@ model CreditTransaction {
   invoice_id        String?
   date              DateTime?             @db.Timestamp(6)
   updated_at        DateTime?             @updatedAt
+  benefactor        Benefactor?           @relation(fields: [benefactor_id], references: [id])
   appointment       TrainingAppointment?  @relation(fields: [appointment_id], references: [id])
   invoice           TrainingInvoice?      @relation(fields: [invoice_id], references: [id])
   payment_method    StudentPaymentMethod? @relation(fields: [payment_method_id], references: [id])
-  student           Student               @relation(fields: [student_id], references: [id])
+  student           Student?              @relation(fields: [student_id], references: [id])
 }
 
 model TrainingAppointment {
@@ -648,6 +650,7 @@ model Benefactor {
   payment_method     StudentPaymentMethod @relation(fields: [payment_method_id], references: [id])
   students           Student[]            @relation("BenefactorToStudent")
   payer_appointments TrainingAppointment[] @relation("PayerBenefactor")
+  credit_transactions CreditTransaction[]
 }
 
 model Order {
