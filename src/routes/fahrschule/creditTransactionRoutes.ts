@@ -19,6 +19,7 @@ import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const allowedCreateFields = [
   "student_id",
+  "benefactor_id",
   "amount",
   "type",
   "description",
@@ -29,7 +30,7 @@ const allowedCreateFields = [
   "date",
 ];
 
-const allowedEditFields = [...allowedCreateFields, "deleted_at"];
+const allowedEditFields = [...allowedCreateFields, "deleted_at", "archived_at"];
 
 const creditTransactionRoutes = express.Router();
 

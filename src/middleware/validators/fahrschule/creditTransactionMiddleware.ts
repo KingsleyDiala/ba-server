@@ -4,7 +4,8 @@ import { validationSchemas } from "../../../services/utils/validationSchema.js";
 import { CreditTransactionType } from "@prisma/client";
 
 const creditTransactionValidationFields: ValidationChain[] = [
-  validationSchemas.requiredString("student_id"),
+  validationSchemas.optionalString("student_id"),
+  validationSchemas.optionalString("benefactor_id"),
   validationSchemas.decimalField("amount", true),
   validationSchemas.enumField("type", Object.values(CreditTransactionType)),
   validationSchemas.requiredString("description", 500),
