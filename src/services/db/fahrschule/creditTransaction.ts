@@ -270,6 +270,18 @@ async function updateCreditTransactionService(
     const isTopUp = current.type === "TOP_UP";
     const isDeduction = current.type === "DEDUCTION";
     if (current.student_id) {
+      // Fetch current student balance
+      const student = await prisma.student.findUnique({
+        where: { id: current.student_id },
+        select: { balance: true },
+      });
+      let newBalance = new Decimal(student.balance);
+      // Apply the amount difference based on transaction type
+      if (isTopUp) {
+        newBalance = newBalance.plus(amountDifference);
+      } else if (isDeduction) {
+        newBalance = newBalance.minus(amountDifference);
+      }
       entityUpdate = {
         total: {
           increment: isTopUp
@@ -278,9 +290,6 @@ async function updateCreditTransactionService(
             ? amountDifference.negated()
             : new Decimal(0),
         },
-        to_pay: {
-          increment: isDeduction ? amountDifference : new Decimal(0),
-        },
         balance: {
           increment: isTopUp
             ? amountDifference
@@ -288,10 +297,25 @@ async function updateCreditTransactionService(
             ? amountDifference.negated()
             : new Decimal(0),
         },
+        to_pay: {
+          set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
+        },
       };
       entityWhere = { id: current.student_id };
       entityType = "student";
     } else if (current.benefactor_id) {
+      // Fetch current benefactor balance
+      const benefactor = await prisma.benefactor.findUnique({
+        where: { id: current.benefactor_id },
+        select: { balance: true },
+      });
+      let newBalance = new Decimal(benefactor.balance);
+      // Apply the amount difference based on transaction type
+      if (isTopUp) {
+        newBalance = newBalance.plus(amountDifference);
+      } else if (isDeduction) {
+        newBalance = newBalance.minus(amountDifference);
+      }
       entityUpdate = {
         balance: {
           increment: isTopUp
@@ -300,8 +324,15 @@ async function updateCreditTransactionService(
             ? amountDifference.negated()
             : new Decimal(0),
         },
+        total: {
+          increment: isTopUp
+            ? amountDifference
+            : isDeduction
+            ? amountDifference.negated()
+            : new Decimal(0),
+        },
         to_pay: {
-          increment: isDeduction ? amountDifference : new Decimal(0),
+          set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
         },
       };
       entityWhere = { id: current.benefactor_id };

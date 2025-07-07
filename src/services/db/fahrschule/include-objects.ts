@@ -66,3 +66,13 @@ export const benefactorInclude: Prisma.BenefactorInclude = {
     orderBy: { created_at: "desc" },
   },
 };
+
+export const trainingAppointmentInclude: Prisma.TrainingAppointmentInclude = {
+  test_info: true,
+  payments: true,
+  instructor: true,
+  student: true,
+  class: true,
+  product: true,
+  vehicle: true,
+};

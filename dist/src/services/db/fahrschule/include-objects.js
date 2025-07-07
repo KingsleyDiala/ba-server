@@ -63,4 +63,13 @@ export const benefactorInclude = {
         orderBy: { created_at: "desc" },
     },
 };
+export const trainingAppointmentInclude = {
+    test_info: true,
+    payments: true,
+    instructor: true,
+    student: true,
+    class: true,
+    product: true,
+    vehicle: true,
+};
 //# sourceMappingURL=include-objects.js.map
