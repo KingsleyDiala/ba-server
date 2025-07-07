@@ -13,18 +13,12 @@ import { getInstructor } from "./instructors.js";
 import { checkPaymentMethodExist } from "./paymentMethods.js";
 import { priceListEntryTypeService } from "./priceLists.js";
 import { calculateOverlapMinutes, chargeStudentOrBenefactor, chargeStudentOrBenefactorOnCreate, findOverlappingAppointment, isInstructorUnavailable, refundToOriginalPayer, } from "../../../../src/services/utils/training-appointment/index.js";
+import { trainingAppointmentInclude } from "./include-objects.js";
 // Return all training appointments
 async function getAllTrainingAppointments() {
     const record = await prisma.trainingAppointment.findMany({
         where: { deleted_at: null },
-        include: {
-            test_info: true,
-            payments: true,
-            instructor: true,
-            student: true,
-            product: true,
-            vehicle: true,
-        },
+        include: trainingAppointmentInclude,
     });
     return record;
 }
@@ -33,14 +27,7 @@ async function getTrainingAppointment(id) {
     validateTrainingAppointmentExist(id);
     const record = await prisma.trainingAppointment.findUnique({
         where: { id: id, deleted_at: null },
-        include: {
-            test_info: true,
-            payments: true,
-            instructor: true,
-            product: true,
-            student: true,
-            vehicle: true,
-        },
+        include: trainingAppointmentInclude,
     });
     return record;
 }
@@ -68,13 +55,7 @@ async function updateTestAppointment(id, payload) {
         const updatedAppointment = await prisma.trainingAppointment.update({
             where: { id: id },
             data: cleanObject(data),
-            include: {
-                student: true,
-                payments: true,
-                instructor: true,
-                product: true,
-                test_info: true,
-            },
+            include: trainingAppointmentInclude,
         });
         return updatedAppointment;
     });
@@ -164,13 +145,7 @@ async function createTestAppointment(payload) {
         // Create plan with data
         const appointment = await prisma.trainingAppointment.create({
             data: crateData,
-            include: {
-                student: true,
-                payments: true,
-                product: true,
-                test_info: true,
-                instructor: true,
-            },
+            include: trainingAppointmentInclude,
         });
         // Update test plan with latest changes
         await prisma.testPlanner.update({
@@ -357,14 +332,7 @@ async function createDriveAppointment(payload) {
                     appointments: {
                         where: { start: payload.start, end: payload.end },
                         take: 1,
-                        include: {
-                            test_info: true,
-                            payments: true,
-                            product: true,
-                            instructor: true,
-                            student: true,
-                            vehicle: true,
-                        },
+                        include: trainingAppointmentInclude,
                     },
                 },
             });
@@ -423,14 +391,7 @@ async function updateDriveAppointment(id, data) {
                             status: payload.status,
                             is_payment_refunded: true,
                         },
-                        include: {
-                            test_info: true,
-                            payments: true,
-                            product: true,
-                            instructor: true,
-                            student: true,
-                            vehicle: true,
-                        },
+                        include: trainingAppointmentInclude,
                     });
                     return { data: updatedAppointment, isOverlapping: false };
                 }
@@ -443,14 +404,7 @@ async function updateDriveAppointment(id, data) {
                         status: payload.status,
                         is_payment_refunded: false,
                     },
-                    include: {
-                        test_info: true,
-                        payments: true,
-                        product: true,
-                        instructor: true,
-                        student: true,
-                        vehicle: true,
-                    },
+                    include: trainingAppointmentInclude,
                 });
                 return { data: updatedAppointment, isOverlapping: false };
             }
@@ -617,14 +571,7 @@ async function updateDriveAppointment(id, data) {
                 }),
                 ...(product_id && { product: { connect: { id: product_id } } }),
             },
-            include: {
-                test_info: true,
-                payments: true,
-                product: true,
-                instructor: true,
-                student: true,
-                vehicle: true,
-            },
+            include: trainingAppointmentInclude,
         });
         return { data: updatedAppointment, isOverlapping: false };
     });
