@@ -14,7 +14,7 @@ import asyncHandler from "express-async-handler";
 export const getAllInvoicesController: RequestHandler = asyncHandler(
   async (_, res, next) => {
     try {
-      const invoices = await getAllInvoicesService();
+      const invoices = await getAllInvoicesService({});
       res.json(invoices);
     } catch (error) {
       next(error);
@@ -47,7 +47,7 @@ export const getInvoicePdfController: RequestHandler = asyncHandler(
 export const getInvoiceController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
-      const invoice = await getInvoicePDFService(req.params.id);
+      const invoice = await getAllInvoicesService({ id: req.params.id });
       res.json(invoice);
     } catch (error) {
       next(error);

@@ -3,7 +3,7 @@ import asyncHandler from "express-async-handler";
 // GET /invoices
 export const getAllInvoicesController = asyncHandler(async (_, res, next) => {
     try {
-        const invoices = await getAllInvoicesService();
+        const invoices = await getAllInvoicesService({});
         res.json(invoices);
     }
     catch (error) {
@@ -30,7 +30,7 @@ export const getInvoicePdfController = asyncHandler(async (req, res, next) => {
 // GET /invoices/:id
 export const getInvoiceController = asyncHandler(async (req, res, next) => {
     try {
-        const invoice = await getInvoicePDFService(req.params.id);
+        const invoice = await getAllInvoicesService({ id: req.params.id });
         res.json(invoice);
     }
     catch (error) {

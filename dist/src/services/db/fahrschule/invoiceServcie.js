@@ -1,14 +1,13 @@
 import { transactionInvoiceFooterTemplate, transactionInvoiceBodyTemplate, } from "../../../../src/templates/invoice/credit-transaction.js";
 import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
-import puppeteer from "puppeteer";
 import ejs from "ejs";
-import { format } from "date-fns";
-import { de } from "date-fns/locale";
+import { getPuppeteerBrowser } from "../../../../src/utils/puppeteer-browser.js";
+import { formatDate } from "src/utils/format-date.js";
 // Return all invoices
-async function getAllInvoicesService() {
+async function getAllInvoicesService(props) {
     const record = await prisma.trainingInvoice.findMany({
-        where: { deleted_at: null },
+        where: { deleted_at: null, ...(props.id && { id: props.id }) },
     });
     return record;
 }
@@ -39,19 +38,17 @@ async function getInvoicePDFService(id) {
         invoice: {
             number: `BA-${invoice.invoice_number}`,
             date: invoice.issue_date
-                ? format(invoice.issue_date, "PPP", { locale: de })
+                ? formatDate(invoice.issue_date)
                 : "Keine Angabe",
-            dueDate: invoice.due_date
-                ? format(invoice.due_date, "PPP", { locale: de })
-                : "Keine Angabe",
+            dueDate: invoice.due_date ? formatDate(invoice.due_date) : "Keine Angabe",
             paymentTerms: "14",
         },
         items: invoice.credit_transactions.map((transaction) => {
             return {
                 description: transaction.description || invoice.note,
                 quantity: 1,
-                unitPrice: Number(invoice.credit_transactions[0].amount),
-                total: Number(invoice.credit_transactions[0].amount),
+                unitPrice: Number(transaction.amount),
+                total: Number(transaction.amount),
             };
         }),
     };
@@ -73,9 +70,10 @@ async function getInvoicePDFService(id) {
     const renderBody = ejs.render(transactionInvoiceBodyTemplate, data);
     const renderedFooter = ejs.render(transactionInvoiceFooterTemplate, data);
     // Launch Puppeteer to generate PDF
-    const browser = await puppeteer.launch({ headless: true });
+    const browser = await getPuppeteerBrowser();
     const page = await browser.newPage();
     await page.setContent(renderBody, { waitUntil: "networkidle0" });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     const pdfUint8Array = await page.pdf({
         footerTemplate: renderedFooter,
         format: "A4",
@@ -84,8 +82,8 @@ async function getInvoicePDFService(id) {
         printBackground: true,
         margin: { top: "20px", right: "20px", bottom: "20px", left: "20px" },
     });
+    await page.close();
     const pdfBuffer = Buffer.from(pdfUint8Array);
-    await browser.close();
     return pdfBuffer;
 }
 // Update invoice

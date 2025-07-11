@@ -9,15 +9,15 @@ import {
 } from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { TrainingInvoice } from "@prisma/client";
-import puppeteer, { Browser, Page } from "puppeteer";
+import { Browser, Page } from "puppeteer";
 import ejs from "ejs";
-import { format } from "date-fns";
-import { de } from "date-fns/locale";
+import { getPuppeteerBrowser } from "../../../../src/utils/puppeteer-browser.js";
+import { formatDate } from "src/utils/format-date.js";
 
 // Return all invoices
-async function getAllInvoicesService() {
+async function getAllInvoicesService(props: { id?: string }) {
   const record = await prisma.trainingInvoice.findMany({
-    where: { deleted_at: null },
+    where: { deleted_at: null, ...(props.id && { id: props.id }) },
   });
   return record;
 }
@@ -54,11 +54,9 @@ async function getInvoicePDFService(id: string) {
     invoice: {
       number: `BA-${invoice.invoice_number}`,
       date: invoice.issue_date
-        ? format(invoice.issue_date, "PPP", { locale: de })
+        ? formatDate(invoice.issue_date)
         : "Keine Angabe",
-      dueDate: invoice.due_date
-        ? format(invoice.due_date, "PPP", { locale: de })
-        : "Keine Angabe",
+      dueDate: invoice.due_date ? formatDate(invoice.due_date) : "Keine Angabe",
       paymentTerms: "14",
     },
     items: invoice.credit_transactions.map((transaction) => {
@@ -100,9 +98,10 @@ async function getInvoicePDFService(id: string) {
   );
 
   // Launch Puppeteer to generate PDF
-  const browser: Browser = await puppeteer.launch({ headless: true });
+  const browser: Browser = await getPuppeteerBrowser();
   const page: Page = await browser.newPage();
   await page.setContent(renderBody, { waitUntil: "networkidle0" });
+  await new Promise((resolve) => setTimeout(resolve, 1000));
   const pdfUint8Array: Uint8Array = await page.pdf({
     footerTemplate: renderedFooter,
     format: "A4",
@@ -111,8 +110,8 @@ async function getInvoicePDFService(id: string) {
     printBackground: true,
     margin: { top: "20px", right: "20px", bottom: "20px", left: "20px" },
   });
+  await page.close();
   const pdfBuffer: Buffer = Buffer.from(pdfUint8Array);
-  await browser.close();
 
   return pdfBuffer;
 }

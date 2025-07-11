@@ -53,7 +53,6 @@ const mainStyles = `
     th.description-col, td.description-col {
       width: 40%;
       min-width: 200px;
-      max-width: 0;
     }
     th {
       background-color: #2c3e50;
