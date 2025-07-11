@@ -12,7 +12,7 @@ import { TrainingInvoice } from "@prisma/client";
 import { Browser, Page } from "puppeteer";
 import ejs from "ejs";
 import { getPuppeteerBrowser } from "../../../../src/utils/puppeteer-browser.js";
-import { formatDate } from "src/utils/format-date.js";
+import { formatDate } from "../../../../src/utils/format-date.js";
 
 // Return all invoices
 async function getAllInvoicesService(props: { id?: string }) {

@@ -3,7 +3,7 @@ import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js
 import prisma from "../../../prismaClient.js";
 import ejs from "ejs";
 import { getPuppeteerBrowser } from "../../../../src/utils/puppeteer-browser.js";
-import { formatDate } from "src/utils/format-date.js";
+import { formatDate } from "../../../../src/utils/format-date.js";
 // Return all invoices
 async function getAllInvoicesService(props) {
     const record = await prisma.trainingInvoice.findMany({
