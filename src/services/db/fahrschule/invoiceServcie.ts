@@ -65,8 +65,8 @@ async function getInvoicePDFService(id: string) {
       return {
         description: transaction.description || invoice.note,
         quantity: 1,
-        unitPrice: Number(invoice.credit_transactions[0].amount),
-        total: Number(invoice.credit_transactions[0].amount),
+        unitPrice: Number(transaction.amount),
+        total: Number(transaction.amount),
       };
     }),
   };
