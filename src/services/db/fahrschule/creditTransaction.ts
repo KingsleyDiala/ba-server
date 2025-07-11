@@ -6,7 +6,7 @@ import {
 import prisma from "../../../prismaClient.js";
 import { PaymentType, Prisma } from "@prisma/client";
 import { validateStudents } from "./students.js";
-import { validateInvoice } from "./invoices.js";
+import { validateInvoice } from "./invoiceServcie.js";
 import { validateTrainingAppointmentExist } from "./trainingAppointment.js";
 
 // Get all credit transactions

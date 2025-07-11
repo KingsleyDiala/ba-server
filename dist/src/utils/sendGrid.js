@@ -1,5 +1,5 @@
 import sgMail from "@sendgrid/mail";
-import { resetPasswordEmail } from "../email/resetPassword.js";
+import { resetPasswordEmail } from "../templates/email/resetPassword.js";
 import { getUserService } from "../services/db/auth/userService.js";
 import { nanoid } from "nanoid";
 import { createTokenRecord } from "../services/db/auth/index.js";

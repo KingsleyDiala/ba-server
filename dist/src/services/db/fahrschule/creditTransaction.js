@@ -3,7 +3,7 @@ import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js
 import prisma from "../../../prismaClient.js";
 import { PaymentType } from "@prisma/client";
 import { validateStudents } from "./students.js";
-import { validateInvoice } from "./invoices.js";
+import { validateInvoice } from "./invoiceServcie.js";
 import { validateTrainingAppointmentExist } from "./trainingAppointment.js";
 // Get all credit transactions
 async function getAllCreditTransactionsService() {
