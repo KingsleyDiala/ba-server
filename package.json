@@ -7,7 +7,7 @@
   "scripts": {
     "start": "nodemon dist/src/server.js",
     "build": "tsc",
-    "dev": "npm run server",
+    "dev": "nodemon dist/src/server.js",
     "generate-dbml": "source .env && db2dbml postgres \"postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?schemas=$DB_SCHEMAS\" -o database.dbml",
     "clean": "rimraf node_modules dist build coverage .cache && npm install && && npx tsc npx prisma generate",
     "seed": "node dist/prisma/seed.js",
@@ -16,7 +16,8 @@
     "install:hoist": "npm install --shamefully-hoist",
     "prepare": "husky install",
     "typecheck": "tsc --noEmit",
-    "watch": "npx tsc --watch"
+    "watch": "npx tsc --watch",
+    "postinstall": "npx puppeteer browsers install chrome"
   },
   "nodemonConfig": {
     "watch": [
