@@ -21,7 +21,7 @@ jest.unstable_mockModule("../../services/db/auth/userService.js", () => ({
 jest.unstable_mockModule("../../services/db/auth/index.js", () => ({
   createTokenRecord: jest.fn(async () => ({})),
 }));
-jest.unstable_mockModule("../../email/resetPassword.js", () => ({
+jest.unstable_mockModule("../../templates/email/resetPassword.js", () => ({
   resetPasswordEmail: jest.fn(() => "<html>reset</html>"),
 }));
 
@@ -37,7 +37,7 @@ beforeAll(async () => {
     .getUserService;
   createTokenRecord = (await import("../../services/db/auth/index.js"))
     .createTokenRecord;
-  resetPasswordEmail = (await import("../../email/resetPassword.js"))
+  resetPasswordEmail = (await import("../../templates/email/resetPassword.js"))
     .resetPasswordEmail;
   sendResetPasswordEmail = (await import("../sendGrid")).sendResetPasswordEmail;
 });

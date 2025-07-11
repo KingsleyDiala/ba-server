@@ -29,6 +29,7 @@ import trainingDetailRoutes from "../../src/routes/fahrschule/trainingDetailsRou
 import creditTransactionRoutes from "../../src/routes/fahrschule/creditTransactionRoutes.js";
 import { errorHandler, notFound, } from "../../src/middleware/errorMiddleware.js";
 import * as dotenv from "dotenv";
+import invoiceRoutes from "../../src/routes/fahrschule/invoice-routes.js";
 export function createServer() {
     dotenv.config();
     const app = express();
@@ -71,6 +72,7 @@ export function createServer() {
     app.use("/api/v1/fahrschule/classes", customLimiter, classRoutes);
     app.use("/api/v1/fahrschule/payment-methods", customLimiter, studentPaymentMethodRoutes);
     app.use("/api/v1/fahrschule/tuvs", customLimiter, tuvRoutes);
+    app.use("/api/v1/fahrschule/invoices", customLimiter, invoiceRoutes);
     app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
     app.use("/api/v1/fahrschule/lessons", customLimiter, lessonRoutes);
     app.use("/api/v1/fahrschule/benefactors", customLimiter, benefactorRoutes);
