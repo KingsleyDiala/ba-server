@@ -73,7 +73,6 @@ async function getInvoicePDFService(id) {
     const browser = await getPuppeteerBrowser();
     const page = await browser.newPage();
     await page.setContent(renderBody, { waitUntil: "networkidle0" });
-    await new Promise((resolve) => setTimeout(resolve, 1000));
     const pdfUint8Array = await page.pdf({
         footerTemplate: renderedFooter,
         format: "A4",

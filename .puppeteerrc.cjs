@@ -1,6 +1,9 @@
+const { join } = require("path");
+
 /**
  * @type {import("puppeteer").Configuration}
  */
 module.exports = {
-  cacheDirectory: "/opt/render/.cache/puppeteer",
+  // Changes the cache location for Puppeteer.
+  cacheDirectory: join(__dirname, ".cache", "puppeteer"),
 };
