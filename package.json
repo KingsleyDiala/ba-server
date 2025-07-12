@@ -17,7 +17,7 @@
     "prepare": "husky install",
     "typecheck": "tsc --noEmit",
     "watch": "npx tsc --watch",
-    "postinstall": "npx puppeteer browsers install chrome@138.0.7204.92"
+    "postinstall": "npx puppeteer browsers install chrome"
   },
   "nodemonConfig": {
     "watch": [

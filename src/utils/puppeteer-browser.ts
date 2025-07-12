@@ -14,9 +14,6 @@ export async function getPuppeteerBrowser(): Promise<Browser> {
   const launchOptions = isProduction
     ? {
         headless: true,
-        executablePath:
-          process.env.PUPPETEER_EXECUTABLE_PATH ||
-          "/opt/render/.cache/puppeteer/chrome/linux-138.0.7204.92/chrome",
         args: [
           "--no-sandbox",
           "--disable-setuid-sandbox",
