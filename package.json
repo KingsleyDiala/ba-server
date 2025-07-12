@@ -9,7 +9,7 @@
     "build": "tsc",
     "dev": "nodemon dist/src/server.js",
     "generate-dbml": "source .env && db2dbml postgres \"postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?schemas=$DB_SCHEMAS\" -o database.dbml",
-    "clean": "rimraf node_modules dist build coverage .cache && npm install && && npx tsc npx prisma generate",
+    "clean": "rimraf node_modules dist build coverage .cache && npm install && npx tsc && npx prisma generate",
     "seed": "node dist/prisma/seed.js",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
     "test:watch": "jest --watch",
