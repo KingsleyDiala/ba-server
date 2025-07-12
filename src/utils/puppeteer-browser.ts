@@ -10,12 +10,19 @@ export async function getPuppeteerBrowser(): Promise<Browser> {
   ) {
     return _puppeteerBrowser;
   }
-  _puppeteerBrowser = await puppeteer.launch({
-    headless: true,
-    executablePath:
-      process.env.PUPPETEER_EXECUTABLE_PATH ||
-      "/opt/render/.cache/puppeteer/chrome/linux-138.0.7204.92/chrome",
-    args: ["--no-sandbox", "--disable-setuid-sandbox"], // Required for Render
-  });
+  const isProduction = process.env.NODE_ENV === "production";
+  const launchOptions = isProduction
+    ? {
+        headless: true,
+        executablePath:
+          process.env.PUPPETEER_EXECUTABLE_PATH ||
+          "/opt/render/.cache/puppeteer/chrome/linux-138.0.7204.92/chrome",
+        args: ["--no-sandbox", "--disable-setuid-sandbox"], // Required for Render
+      }
+    : {
+        headless: true,
+      };
+
+  _puppeteerBrowser = await puppeteer.launch(launchOptions);
   return _puppeteerBrowser;
 }
