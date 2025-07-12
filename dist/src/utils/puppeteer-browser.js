@@ -13,7 +13,12 @@ export async function getPuppeteerBrowser() {
             headless: true,
             executablePath: process.env.PUPPETEER_EXECUTABLE_PATH ||
                 "/opt/render/.cache/puppeteer/chrome/linux-138.0.7204.92/chrome",
-            args: ["--no-sandbox", "--disable-setuid-sandbox"], // Required for Render
+            args: [
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--single-process",
+                "--no-zygote",
+            ], // Required for Render.com
         }
         : {
             headless: true,
