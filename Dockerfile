@@ -8,6 +8,5 @@ COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npx prisma generate
-RUN mkdir -p /usr/src/app/dist && chmod -R 777 /usr/src/app/dist
 RUN npm run build
 CMD ["npm", "start"]
