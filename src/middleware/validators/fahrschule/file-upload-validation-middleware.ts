@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // Zod schemas
 const updateFileSchema = z.object({
-  fileId: z.string().min(1, "fileId is required"),
+  id: z.string().min(1, "id is required"),
 });
 
 // Validation middleware
