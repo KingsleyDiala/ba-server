@@ -711,6 +711,17 @@ model TrainingInvoice {
   orders              Order[]             @relation("InvoiceToOrder")
 }
 
+model File {
+  id           String   @id @default(uuid())
+  bucket       String
+  fileName     String
+  originalName String
+  size         Int
+  type         String
+  createdAt    DateTime @default(now())
+  updated_at          DateTime?           @updatedAt
+}
+
 model Theme {
   id            String    @id @default(uuid()) @db.VarChar(20)
   user_id       String    @unique

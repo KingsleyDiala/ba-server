@@ -42,6 +42,7 @@ import {
 } from "../../src/middleware/errorMiddleware.js";
 import * as dotenv from "dotenv";
 import invoiceRoutes from "../../src/routes/fahrschule/invoice-routes.js";
+import fileUploadRouter from "../../src/routes/fahrschule/file-upload-routes.js";
 
 export function createServer() {
   dotenv.config();
@@ -102,6 +103,7 @@ export function createServer() {
     customLimiter,
     studentPaymentMethodRoutes
   );
+  app.use("/api/v1/fahrschule/file-upload", customLimiter, fileUploadRouter);
   app.use("/api/v1/fahrschule/tuvs", customLimiter, tuvRoutes);
   app.use("/api/v1/fahrschule/invoices", customLimiter, invoiceRoutes);
   app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
