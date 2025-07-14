@@ -48,7 +48,7 @@ export async function uploadFileService({
       original_name: file.name,
       size: file.size,
       type: file.mimetype,
-      url: `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`,
+      url: getS3FileUrl(bucket, region, fileName),
     },
   });
 
