@@ -8,6 +8,7 @@ import {
   validateUpdateFile,
   validateUploadFile,
 } from "../../../src/middleware/validators/fahrschule/file-upload-validation-middleware.js";
+import { protect } from "../../../src/middleware/authMiddleware.js";
 
 const fileUploadRouter = Router();
 
@@ -15,11 +16,12 @@ const fileUploadRouter = Router();
 fileUploadRouter.use(fileUpload());
 
 // POST /api/fahrschule/upload-file
-fileUploadRouter.post("/", validateUploadFile, uploadFileController);
+fileUploadRouter.post("/", protect, validateUploadFile, uploadFileController);
 
 // PUT /api/fahrschule/update-file/:id
 fileUploadRouter.patch(
   "/update-file/:id",
+  protect,
   validateUpdateFile,
   updateFileController
 );

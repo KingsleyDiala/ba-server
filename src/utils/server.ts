@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import { protect } from "../../src/middleware/authMiddleware.js";
-import uploadRoutes from "../../src/routes/fahrschule/UploadRoutes.js";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import {
@@ -43,6 +42,7 @@ import {
 import * as dotenv from "dotenv";
 import invoiceRoutes from "../../src/routes/fahrschule/invoice-routes.js";
 import fileUploadRouter from "../../src/routes/fahrschule/file-upload-routes.js";
+import featuredImageRouter from "../../src/routes/fahrschule/featured-image-routes.js";
 
 export function createServer() {
   dotenv.config();
@@ -138,11 +138,15 @@ export function createServer() {
     customLimiter,
     priceListEntryProductsRoutes
   );
-  app.use("/api/v1/fahrschule/upload/", customLimiter, uploadRoutes);
   app.use(
     "/api/v1/fahrschule/training-details",
     customLimiter,
     trainingDetailRoutes
+  );
+  app.use(
+    "/api/v1/fahrschule/featured-images",
+    customLimiter,
+    featuredImageRouter
   );
   app.use(
     "/api/v1/fahrschule/credit-transactions",

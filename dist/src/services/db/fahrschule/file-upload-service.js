@@ -1,6 +1,7 @@
 import { S3Client, PutObjectCommand, ObjectCannedACL, } from "@aws-sdk/client-s3";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "../../../../src/middleware/appError.js";
+import { getS3FileUrl } from "../../../../src/utils/get-s3-file-url.js";
 const s3Client = new S3Client({
     region: process.env.AWS_REGION,
     credentials: {
@@ -24,14 +25,14 @@ export async function uploadFileService({ file, bucket = process.env.AWS_S3_BUCK
     const fileRecord = await prisma.file.create({
         data: {
             bucket,
-            fileName,
-            originalName: file.name,
+            file_name: fileName,
+            original_name: file.name,
             size: file.size,
             type: file.mimetype,
+            url: getS3FileUrl({ bucket, region, fileName }),
         },
     });
-    const fileUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`;
-    return { fileUrl, fileRecord };
+    return { fileRecord };
 }
 export async function updateFileService({ fileId, file, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, }) {
     if (!file) {
@@ -43,7 +44,7 @@ export async function updateFileService({ fileId, file, bucket = process.env.AWS
         throw new BadRequestError("File record not found");
     }
     // Use the same fileName or generate a new one
-    const fileName = existingFile.fileName || `${Date.now()}-${file.name}`;
+    const fileName = existingFile.file_name || `${Date.now()}-${file.name}`;
     const params = {
         Bucket: bucket,
         Key: fileName,
@@ -57,14 +58,14 @@ export async function updateFileService({ fileId, file, bucket = process.env.AWS
         where: { id: fileId },
         data: {
             bucket,
-            fileName,
-            originalName: file.name,
+            file_name: fileName,
+            original_name: file.name,
             size: file.size,
             type: file.mimetype,
+            url: getS3FileUrl({ bucket, region, fileName }),
         },
     });
-    const fileUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`;
-    return { fileUrl, fileRecord: updatedFileRecord };
+    return { fileRecord: updatedFileRecord };
 }
 export async function uploadMultipleFilesService({ files, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, }) {
     if (!files || files.length === 0) {
@@ -83,14 +84,14 @@ export async function uploadMultipleFilesService({ files, bucket = process.env.A
         const fileRecord = await prisma.file.create({
             data: {
                 bucket,
-                fileName,
-                originalName: file.name,
+                file_name: fileName,
+                original_name: file.name,
                 size: file.size,
                 type: file.mimetype,
+                url: getS3FileUrl({ bucket, region, fileName }),
             },
         });
-        const fileUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`;
-        results.push({ fileUrl, fileRecord });
+        results.push({ fileRecord });
     }
     return results;
 }
