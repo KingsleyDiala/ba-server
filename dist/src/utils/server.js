@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import { protect } from "../../src/middleware/authMiddleware.js";
-import uploadRoutes from "../../src/routes/fahrschule/UploadRoutes.js";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { authLimiter, customLimiter, globalLimiter, } from "../../src/middleware/rateLimiterMiddlware.js";
@@ -31,6 +30,7 @@ import { errorHandler, notFound, } from "../../src/middleware/errorMiddleware.js
 import * as dotenv from "dotenv";
 import invoiceRoutes from "../../src/routes/fahrschule/invoice-routes.js";
 import fileUploadRouter from "../../src/routes/fahrschule/file-upload-routes.js";
+import featuredImageRouter from "../../src/routes/fahrschule/featured-image-routes.js";
 export function createServer() {
     dotenv.config();
     const app = express();
@@ -87,8 +87,8 @@ export function createServer() {
     app.use("/api/v1/fahrschule/tax-rates", customLimiter, taxRateRoutes);
     app.use("/api/v1/fahrschule/price-list-entry-types", customLimiter, priceListEntryTypeRoutes);
     app.use("/api/v1/fahrschule/price-list-products", customLimiter, priceListEntryProductsRoutes);
-    app.use("/api/v1/fahrschule/upload/", customLimiter, uploadRoutes);
     app.use("/api/v1/fahrschule/training-details", customLimiter, trainingDetailRoutes);
+    app.use("/api/v1/fahrschule/featured-images", customLimiter, featuredImageRouter);
     app.use("/api/v1/fahrschule/credit-transactions", customLimiter, creditTransactionRoutes);
     app.get("/", protect, (_, res) => {
         res.status(200).json({ message: "BA Business Manger API" });

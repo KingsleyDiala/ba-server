@@ -44,15 +44,15 @@ export async function uploadFileService({
   const fileRecord = await prisma.file.create({
     data: {
       bucket,
-      fileName,
-      originalName: file.name,
+      file_name: fileName,
+      original_name: file.name,
       size: file.size,
       type: file.mimetype,
+      url: `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`,
     },
   });
 
-  const fileUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`;
-  return { fileUrl, fileRecord };
+  return { fileRecord };
 }
 
 export async function updateFileService({
@@ -80,7 +80,7 @@ export async function updateFileService({
     throw new BadRequestError("File record not found");
   }
   // Use the same fileName or generate a new one
-  const fileName = existingFile.fileName || `${Date.now()}-${file.name}`;
+  const fileName = existingFile.file_name || `${Date.now()}-${file.name}`;
   const params = {
     Bucket: bucket,
     Key: fileName,
@@ -95,15 +95,15 @@ export async function updateFileService({
     where: { id: fileId },
     data: {
       bucket,
-      fileName,
-      originalName: file.name,
+      file_name: fileName,
+      original_name: file.name,
       size: file.size,
       type: file.mimetype,
+      url: `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`,
     },
   });
 
-  const fileUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`;
-  return { fileUrl, fileRecord: updatedFileRecord };
+  return { fileRecord: updatedFileRecord };
 }
 
 export async function uploadMultipleFilesService({
@@ -138,14 +138,14 @@ export async function uploadMultipleFilesService({
     const fileRecord = await prisma.file.create({
       data: {
         bucket,
-        fileName,
-        originalName: file.name,
+        file_name: fileName,
+        original_name: file.name,
         size: file.size,
         type: file.mimetype,
+        url: `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`,
       },
     });
-    const fileUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`;
-    results.push({ fileUrl, fileRecord });
+    results.push({ fileRecord });
   }
   return results;
 }

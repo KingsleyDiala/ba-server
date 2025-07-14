@@ -20,7 +20,7 @@ export const uploadFileController = asyncHandler(async (req, res, next) => {
         }
         else {
             // Single file
-            const { fileUrl, fileRecord } = await uploadFileService({
+            const { fileRecord } = await uploadFileService({
                 file: {
                     name: file.name,
                     data: file.data,
@@ -28,7 +28,7 @@ export const uploadFileController = asyncHandler(async (req, res, next) => {
                     size: file.size,
                 },
             });
-            res.json({ fileUrl, fileRecord });
+            res.json({ fileRecord });
         }
     }
     catch (error) {
@@ -43,7 +43,7 @@ export const updateFileController = asyncHandler(async (req, res, next) => {
             res.status(400).json({ error: "No file uploaded" });
             return;
         }
-        const { fileUrl, fileRecord } = await updateFileService({
+        const { fileRecord } = await updateFileService({
             fileId,
             file: {
                 name: file.name,
@@ -52,7 +52,7 @@ export const updateFileController = asyncHandler(async (req, res, next) => {
                 size: file.size,
             },
         });
-        res.json({ fileUrl, fileRecord });
+        res.json({ fileRecord });
     }
     catch (error) {
         next(error);
