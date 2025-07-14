@@ -5,6 +5,7 @@ import {
 } from "@aws-sdk/client-s3";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "../../../../src/middleware/appError.js";
+import { getS3FileUrl } from "../../../../src/utils/get-s3-file-url.js";
 
 const s3Client = new S3Client({
   region: process.env.AWS_REGION,
@@ -48,7 +49,7 @@ export async function uploadFileService({
       original_name: file.name,
       size: file.size,
       type: file.mimetype,
-      url: getS3FileUrl(bucket, region, fileName),
+      url: getS3FileUrl({ bucket, region, fileName }),
     },
   });
 
@@ -99,7 +100,7 @@ export async function updateFileService({
       original_name: file.name,
       size: file.size,
       type: file.mimetype,
-      url: `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`,
+      url: getS3FileUrl({ bucket, region, fileName }),
     },
   });
 
@@ -142,7 +143,7 @@ export async function uploadMultipleFilesService({
         original_name: file.name,
         size: file.size,
         type: file.mimetype,
-        url: `https://${bucket}.s3.${region}.amazonaws.com/${fileName}`,
+        url: getS3FileUrl({ bucket, region, fileName }),
       },
     });
     results.push({ fileRecord });

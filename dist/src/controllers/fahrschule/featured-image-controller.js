@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
 import { createFeaturedImageService, getFeaturedImageService, listFeaturedImagesService, updateFeaturedImageService, deleteFeaturedImageService, } from "../../services/db/fahrschule/featured-image-service.js";
-import { BadRequestError } from "../../../src/middleware/appError.js";
+import { NotFoundError } from "../../../src/middleware/appError.js";
 export const createFeaturedImageController = asyncHandler(async (req, res, next) => {
     try {
         const { file_id } = req.body;
@@ -16,7 +16,7 @@ export const getFeaturedImageController = asyncHandler(async (req, res, next) =>
         const { id } = req.params;
         const featuredImage = await getFeaturedImageService(id);
         if (!featuredImage)
-            throw new BadRequestError("Not found");
+            throw new NotFoundError("Featured image not found");
         res.status(200).json(featuredImage);
     }
     catch (err) {
