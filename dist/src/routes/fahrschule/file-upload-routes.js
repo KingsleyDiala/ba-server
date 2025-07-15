@@ -7,16 +7,16 @@ const fileUploadRouter = Router();
 // Enable file upload middleware
 fileUploadRouter.use(fileUpload());
 // POST /api/fahrschule/upload-file
-fileUploadRouter.post("/", protect, validateUploadFile, uploadFileController);
+fileUploadRouter.post("/file/", protect, validateUploadFile, uploadFileController);
 // PUT /api/fahrschule/update-file/:id
-fileUploadRouter.patch("/:id", protect, validateUpdateFile, updateFileController);
+fileUploadRouter.patch("/file/:id", protect, validateUpdateFile, updateFileController);
 // GET /api/fahrschule/files
-fileUploadRouter.get("/", protect, listFilesController);
+fileUploadRouter.get("/file/", protect, listFilesController);
 // GET /api/fahrschule/files/:fileId
-fileUploadRouter.get("/:fileId", protect, getFileController);
+fileUploadRouter.get("/file/:fileId", protect, getFileController);
 // DELETE /api/fahrschule/files
-fileUploadRouter.delete("/", protect, validateDeleteFiles, deleteFileController); // For multiple deletions via body or query
+fileUploadRouter.delete("/file/", protect, validateDeleteFiles, deleteFileController); // For multiple deletions via body or query
 // DELETE /api/fahrschule/files/:fileId
-fileUploadRouter.delete("/:fileId", protect, validateDeleteFiles, deleteFileController); // For single deletion
+fileUploadRouter.delete("/file/:fileId", protect, validateDeleteFiles, deleteFileController); // For single deletion
 export default fileUploadRouter;
 //# sourceMappingURL=file-upload-routes.js.map

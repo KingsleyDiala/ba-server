@@ -9,6 +9,11 @@ const s3Client = new S3Client({
         secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
     },
 });
+const include = {
+    students: { include: { image: true }, where: { deleted_at: null } },
+    instructors: { include: { image: true }, where: { deleted_at: null } },
+    users: { include: { image: true }, where: { deleted_at: null } },
+};
 export async function uploadFileService({ file, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, }) {
     if (!file) {
         throw new BadRequestError("No file provided");
@@ -31,6 +36,7 @@ export async function uploadFileService({ file, bucket = process.env.AWS_S3_BUCK
             type: file.mimetype,
             url: getS3FileUrl({ bucket, region, fileName }),
         },
+        include,
     });
     return { fileRecord };
 }
@@ -64,6 +70,7 @@ export async function updateFileService({ fileId, file, bucket = process.env.AWS
             type: file.mimetype,
             url: getS3FileUrl({ bucket, region, fileName }),
         },
+        include,
     });
     return { fileRecord: updatedFileRecord };
 }
@@ -90,6 +97,7 @@ export async function uploadMultipleFilesService({ files, bucket = process.env.A
                 type: file.mimetype,
                 url: getS3FileUrl({ bucket, region, fileName }),
             },
+            include,
         });
         results.push({ fileRecord });
     }
@@ -98,7 +106,10 @@ export async function uploadMultipleFilesService({ files, bucket = process.env.A
 export async function getFileService(fileId) {
     if (!fileId)
         throw new BadRequestError("No file id provided");
-    const fileRecord = await prisma.file.findUnique({ where: { id: fileId } });
+    const fileRecord = await prisma.file.findUnique({
+        where: { id: fileId },
+        include,
+    });
     if (!fileRecord)
         throw new BadRequestError("File not found");
     return { fileRecord };
@@ -132,6 +143,10 @@ export async function listFilesService(query = {}) {
     const files = await prisma.file.findMany({
         where,
         take: query.limit || undefined,
+        include,
+        orderBy: {
+            created_at: "desc",
+        },
     });
     return files;
 }
