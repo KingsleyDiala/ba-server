@@ -92,6 +92,8 @@ export function createServer() {
   // Fetch all countries
   app.use("/api/v1/countries", countriesRoute);
 
+  app.use("/api/v1/upload", customLimiter, fileUploadRouter);
+
   // Fahrschule Routes
   app.use("/api/v1/fahrschule/tickets", customLimiter, ticketRoutes);
   app.use("/api/v1/fahrschule/students", customLimiter, studentRoutes);
@@ -103,7 +105,6 @@ export function createServer() {
     customLimiter,
     studentPaymentMethodRoutes
   );
-  app.use("/api/v1/fahrschule/file-upload", customLimiter, fileUploadRouter);
   app.use("/api/v1/fahrschule/tuvs", customLimiter, tuvRoutes);
   app.use("/api/v1/fahrschule/invoices", customLimiter, invoiceRoutes);
   app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
