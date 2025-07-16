@@ -12,6 +12,7 @@ import {
   validateFeaturedImageIdParam,
   validateUpdateFeaturedImage,
 } from "../../../src/middleware/validators/fahrschule/featured-image-validation-middleware.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 
 const featuredImageRouter = Router();
 
@@ -19,6 +20,7 @@ featuredImageRouter.post(
   "/",
   protect,
   validateCreateFeaturedImage,
+  auditLogMiddleware("FeaturedImage"),
   createFeaturedImageController
 );
 featuredImageRouter.get("/", protect, listFeaturedImagesController);
@@ -33,12 +35,14 @@ featuredImageRouter.patch(
   protect,
   validateFeaturedImageIdParam,
   validateUpdateFeaturedImage,
+  auditLogMiddleware("FeaturedImage"),
   updateFeaturedImageController
 );
 featuredImageRouter.delete(
   "/:id",
   protect,
   validateFeaturedImageIdParam,
+  auditLogMiddleware("FeaturedImage"),
   deleteFeaturedImageController
 );
 

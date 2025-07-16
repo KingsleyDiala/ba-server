@@ -21,6 +21,7 @@ const include: Prisma.FileInclude = {
   students: { include: { image: true }, where: { deleted_at: null } },
   instructors: { include: { image: true }, where: { deleted_at: null } },
   users: { include: { image: true }, where: { deleted_at: null } },
+  feat_images: true,
 };
 
 export async function uploadFileService({

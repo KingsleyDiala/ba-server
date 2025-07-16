@@ -13,6 +13,7 @@ const include = {
     students: { include: { image: true }, where: { deleted_at: null } },
     instructors: { include: { image: true }, where: { deleted_at: null } },
     users: { include: { image: true }, where: { deleted_at: null } },
+    feat_images: true,
 };
 export async function uploadFileService({ file, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, }) {
     if (!file) {
