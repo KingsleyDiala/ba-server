@@ -4,21 +4,22 @@ import { uploadFileController, updateFileController, getFileController, listFile
 import { validateUpdateFile, validateUploadFile, validateDeleteFiles, } from "../../../src/middleware/validators/fahrschule/file-upload-validation-middleware.js";
 import { protect } from "../../../src/middleware/authMiddleware.js";
 import { getFileAnalyticsController } from "../../controllers/fahrschule/file-analytics-controller.js";
+import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
 const fileUploadRouter = Router();
 // Enable file upload middleware
 fileUploadRouter.use(fileUpload());
 // POST /api/fahrschule/upload-file
-fileUploadRouter.post("/file", protect, validateUploadFile, uploadFileController);
+fileUploadRouter.post("/file", protect, validateUploadFile, auditLogMiddleware("File"), uploadFileController);
 // PUT /api/fahrschule/update-file/:id
-fileUploadRouter.patch("/file/:id", protect, validateUpdateFile, updateFileController);
+fileUploadRouter.patch("/file/:id", protect, validateUpdateFile, auditLogMiddleware("FeaturedImage"), updateFileController);
 // GET /api/fahrschule/files
 fileUploadRouter.get("/file", protect, listFilesController);
 // GET /api/fahrschule/files/:fileId
 fileUploadRouter.get("/file/:fileId", protect, getFileController);
 // DELETE /api/fahrschule/files
-fileUploadRouter.delete("/file", protect, validateDeleteFiles, deleteFileController); // For multiple deletions via body or query
+fileUploadRouter.delete("/file", protect, validateDeleteFiles, auditLogMiddleware("FeaturedImage"), deleteFileController); // For multiple deletions via body or query
 // DELETE /api/fahrschule/files/:fileId
-fileUploadRouter.delete("/file/:fileId", protect, validateDeleteFiles, deleteFileController); // For single deletion
+fileUploadRouter.delete("/file/:fileId", protect, validateDeleteFiles, auditLogMiddleware("FeaturedImage"), deleteFileController); // For single deletion
 // GET /api/fahrschule/analytics
 fileUploadRouter.get("/analytics", protect, getFileAnalyticsController);
 export default fileUploadRouter;
