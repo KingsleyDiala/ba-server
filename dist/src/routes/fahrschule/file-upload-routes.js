@@ -3,20 +3,23 @@ import fileUpload from "express-fileupload";
 import { uploadFileController, updateFileController, getFileController, listFilesController, deleteFileController, } from "../../controllers/fahrschule/file-upload-controller.js";
 import { validateUpdateFile, validateUploadFile, validateDeleteFiles, } from "../../../src/middleware/validators/fahrschule/file-upload-validation-middleware.js";
 import { protect } from "../../../src/middleware/authMiddleware.js";
+import { getFileAnalyticsController } from "../../controllers/fahrschule/file-analytics-controller.js";
 const fileUploadRouter = Router();
 // Enable file upload middleware
 fileUploadRouter.use(fileUpload());
 // POST /api/fahrschule/upload-file
-fileUploadRouter.post("/file/", protect, validateUploadFile, uploadFileController);
+fileUploadRouter.post("/file", protect, validateUploadFile, uploadFileController);
 // PUT /api/fahrschule/update-file/:id
 fileUploadRouter.patch("/file/:id", protect, validateUpdateFile, updateFileController);
 // GET /api/fahrschule/files
-fileUploadRouter.get("/file/", protect, listFilesController);
+fileUploadRouter.get("/file", protect, listFilesController);
 // GET /api/fahrschule/files/:fileId
 fileUploadRouter.get("/file/:fileId", protect, getFileController);
 // DELETE /api/fahrschule/files
-fileUploadRouter.delete("/file/", protect, validateDeleteFiles, deleteFileController); // For multiple deletions via body or query
+fileUploadRouter.delete("/file", protect, validateDeleteFiles, deleteFileController); // For multiple deletions via body or query
 // DELETE /api/fahrschule/files/:fileId
 fileUploadRouter.delete("/file/:fileId", protect, validateDeleteFiles, deleteFileController); // For single deletion
+// GET /api/fahrschule/analytics
+fileUploadRouter.get("/analytics", protect, getFileAnalyticsController);
 export default fileUploadRouter;
 //# sourceMappingURL=file-upload-routes.js.map
