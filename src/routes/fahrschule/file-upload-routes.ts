@@ -13,6 +13,7 @@ import {
   validateDeleteFiles,
 } from "../../../src/middleware/validators/fahrschule/file-upload-validation-middleware.js";
 import { protect } from "../../../src/middleware/authMiddleware.js";
+import { getFileAnalyticsController } from "../../controllers/fahrschule/file-analytics-controller.js";
 
 const fileUploadRouter = Router();
 
@@ -21,7 +22,7 @@ fileUploadRouter.use(fileUpload());
 
 // POST /api/fahrschule/upload-file
 fileUploadRouter.post(
-  "/file/",
+  "/file",
   protect,
   validateUploadFile,
   uploadFileController
@@ -36,14 +37,14 @@ fileUploadRouter.patch(
 );
 
 // GET /api/fahrschule/files
-fileUploadRouter.get("/file/", protect, listFilesController);
+fileUploadRouter.get("/file", protect, listFilesController);
 
 // GET /api/fahrschule/files/:fileId
 fileUploadRouter.get("/file/:fileId", protect, getFileController);
 
 // DELETE /api/fahrschule/files
 fileUploadRouter.delete(
-  "/file/",
+  "/file",
   protect,
   validateDeleteFiles,
   deleteFileController
@@ -55,5 +56,8 @@ fileUploadRouter.delete(
   validateDeleteFiles,
   deleteFileController
 ); // For single deletion
+
+// GET /api/fahrschule/analytics
+fileUploadRouter.get("/analytics", protect, getFileAnalyticsController);
 
 export default fileUploadRouter;
