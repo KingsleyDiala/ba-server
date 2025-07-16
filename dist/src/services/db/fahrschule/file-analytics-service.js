@@ -10,18 +10,27 @@ const s3Client = new S3Client({
 export async function getBucketAnalyticsService() {
     const bucket = process.env.AWS_S3_BUCKET_NAME;
     // Fetch all files metadata from DB for analytics
-    const files = await prisma.file.findMany();
     // Calculate total storage used
-    const totalStorage = files.reduce((sum, file) => sum + file.size, 0);
-    // Calculate storage by file type
-    const storageByType = {};
-    files.forEach((file) => {
-        storageByType[file.type] = (storageByType[file.type] || 0) + file.size;
+    const totalStorage = await prisma.file.aggregate({
+        _sum: {
+            size: true,
+        },
+    }).then(result => result._sum.size || 0);
+    // Calculate storage by file type and count files by type
+    const storageAndCountByType = await prisma.file.groupBy({
+        by: ['type'],
+        _sum: {
+            size: true,
+        },
+        _count: {
+            type: true,
+        },
     });
-    // Count files by type
+    const storageByType = {};
     const countByType = {};
-    files.forEach((file) => {
-        countByType[file.type] = (countByType[file.type] || 0) + 1;
+    storageAndCountByType.forEach((entry) => {
+        storageByType[entry.type] = entry._sum.size || 0;
+        countByType[entry.type] = entry._count.type || 0;
     });
     // Optionally, fetch S3 bucket object count and size for cross-check
     let s3TotalSize = 0;
