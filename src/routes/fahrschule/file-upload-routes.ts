@@ -35,7 +35,7 @@ fileUploadRouter.patch(
   "/file/:id",
   protect,
   validateUpdateFile,
-  auditLogMiddleware("FeaturedImage"),
+  auditLogMiddleware("File"),
   updateFileController
 );
 
