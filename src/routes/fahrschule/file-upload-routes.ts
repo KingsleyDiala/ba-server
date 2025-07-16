@@ -50,7 +50,7 @@ fileUploadRouter.delete(
   "/file",
   protect,
   validateDeleteFiles,
-  auditLogMiddleware("FeaturedImage"),
+  auditLogMiddleware("File"),
   deleteFileController
 ); // For multiple deletions via body or query
 // DELETE /api/fahrschule/files/:fileId
