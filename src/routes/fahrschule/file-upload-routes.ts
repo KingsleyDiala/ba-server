@@ -58,7 +58,7 @@ fileUploadRouter.delete(
   "/file/:fileId",
   protect,
   validateDeleteFiles,
-  auditLogMiddleware("FeaturedImage"),
+  auditLogMiddleware("File"),
   deleteFileController
 ); // For single deletion
 
