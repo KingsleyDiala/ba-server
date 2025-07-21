@@ -5,6 +5,7 @@ import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors } from "./instructors.js";
 import { compareArrays } from "../../../utils/compareArrays.js";
 import { studentInclude } from "./include-objects.js";
+import { uploadFileService } from "./file-upload-service.js";
 // Return all students
 async function getAllStudentsService() {
     const record = await prisma.student.findMany({
@@ -29,7 +30,7 @@ async function getStudentService({ id, email, }) {
     return record;
 }
 // Create new student
-async function createStudentService({ branch_id, price_list_id, instructors, ...data }) {
+async function createStudentService({ new_image, branch_id, price_list_id, instructors, ...data }) {
     // check that user doesn't exist in database
     if (await checkStudentExist({ email: data.email })) {
         throw new ConflictError("Ein Schüler mit dieser E-Mail-Adresse ist bereits in der Datenbank vorhanden.");
@@ -47,6 +48,18 @@ async function createStudentService({ branch_id, price_list_id, instructors, ...
     await validateClasses(data.classes);
     // Validate instructor
     await validateTrainingInstructors(instructors);
+    // Handle new_image upload
+    if (new_image) {
+        const { fileRecord } = await uploadFileService({
+            file: {
+                name: new_image.name,
+                data: new_image.data,
+                mimetype: new_image.mimetype,
+                size: new_image.size,
+            },
+        });
+        data.image_id = fileRecord.id;
+    }
     // Prepare data object
     const studentData = {
         ...data,
@@ -128,7 +141,7 @@ async function createStudentService({ branch_id, price_list_id, instructors, ...
     });
     return record;
 }
-async function updateStudentService(id, data) {
+async function updateStudentService(id, { new_image, ...data }) {
     // Check if the student exists
     const recordExists = await checkStudentExist({ id });
     if (!recordExists) {
@@ -141,6 +154,18 @@ async function updateStudentService(id, data) {
     // Validate instructors
     if (data.driving_instructors) {
         await validateTrainingInstructors(data.driving_instructors);
+    }
+    // Handle new_image upload
+    if (new_image) {
+        const { fileRecord } = await uploadFileService({
+            file: {
+                name: new_image.name,
+                data: new_image.data,
+                mimetype: new_image.mimetype,
+                size: new_image.size,
+            },
+        });
+        data.image_id = fileRecord.id;
     }
     // Helper function to map IDs to Prisma format; returns [] for empty array to remove all connections
     const mapIds = (ids) => ids?.map((id) => ({ id })) || [];

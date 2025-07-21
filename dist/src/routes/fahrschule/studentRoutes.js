@@ -4,6 +4,7 @@ import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createStudentValidatorMiddleware as validateCreateBody, editStudentValidatorMiddleware as validateUpdateBody, } from "../../middleware/validators/fahrschule/studentValidationMiddleware.js";
 import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+import fileUpload from "express-fileupload";
 const allowedFields = [
     "id",
     "first_name",
@@ -46,6 +47,7 @@ const allowedFields = [
     "instructors",
     "payment_methods",
     "courses",
+    "new_image",
     "tuvs",
 ];
 const allowedEditFields = [
@@ -60,6 +62,8 @@ const allowedEditFields = [
     "status",
 ];
 const studentRoutes = express.Router();
+// Enable file upload middleware
+studentRoutes.use(fileUpload());
 studentRoutes
     .route("/")
     .post(protect, validateExactFields(allowedFields), validateCreateBody, auditLogMiddleware("Student"), registerStudent)

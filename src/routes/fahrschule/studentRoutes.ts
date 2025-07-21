@@ -15,6 +15,7 @@ import {
 } from "../../middleware/validators/fahrschule/studentValidationMiddleware.js";
 import { StudentCreateInput } from "src/services/db/fahrschule/students.js";
 import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+import fileUpload from "express-fileupload";
 
 const allowedFields: (keyof StudentCreateInput)[] = [
   "id",
@@ -58,6 +59,7 @@ const allowedFields: (keyof StudentCreateInput)[] = [
   "instructors",
   "payment_methods",
   "courses",
+  "new_image",
   "tuvs",
 ];
 
@@ -74,6 +76,9 @@ const allowedEditFields = [
 ];
 
 const studentRoutes = express.Router();
+
+// Enable file upload middleware
+studentRoutes.use(fileUpload());
 
 studentRoutes
   .route("/")

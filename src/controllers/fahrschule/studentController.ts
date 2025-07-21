@@ -8,6 +8,7 @@ import {
   deleteStudentsService,
   getStudentInstructorsService,
 } from "../../services/db/fahrschule/students.js";
+import { UploadedFile } from "express-fileupload";
 
 // @desc        Get students
 // route        GET api/v1/students/
@@ -42,8 +43,9 @@ const getStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 // @access      Public
 const registerStudent: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const new_image = req.files?.new_image as UploadedFile | undefined;
     // Create student with data
-    const student = await createStudentService(req.body);
+    const student = await createStudentService({ ...req.body, new_image });
 
     res.status(201).json(student);
   } catch (error) {
@@ -56,9 +58,9 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 // @access      private
 const updateStudent: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const data = { ...req.body };
+    const new_image = req.files?.new_image as UploadedFile | undefined;
+    const data = { ...req.body, ...(new_image && { new_image }) };
     const { id } = req.params;
-
     // Patch student with new data
     const updatedRecord = await updateStudentService(id, data);
 

@@ -1,73 +1,95 @@
-import expressAsyncHandler from "express-async-handler";
-import { check, validationResult } from "express-validator";
-import { validationSchemas } from "../../../services/utils/validationSchema.js";
-const studentValidationFields = [
-    validationSchemas.requiredString("first_name", 50),
-    validationSchemas.requiredString("last_name", 50),
-    validationSchemas.optionalString("middle_name", 50),
-    validationSchemas.requiredString("gender", 10),
-    validationSchemas.isoDate("birthday"), // Could use isoDate if it’s a date string
-    check("email", "Email is required and must be valid")
-        .notEmpty()
-        .isEmail()
-        .isLength({ max: 50 }),
-    validationSchemas.requiredString("telephone", 20),
-    validationSchemas.requiredString("address", 80),
-    validationSchemas.requiredString("city", 30),
-    validationSchemas.requiredString("postcode", 10),
-    validationSchemas.isoDate("registered_at"), // Assuming ISO date string
-    validationSchemas.optionalString("salutation", 10),
-    validationSchemas.optionalString("issue_type", 30),
-    validationSchemas.optionalString("language", 50),
-    validationSchemas.optionalString("citizenship", 50),
-    validationSchemas.booleanField("visual_aid"),
-    validationSchemas.isoDate("application_date"), // Using isoDate below
-    validationSchemas.optionalString("extra_personal_info", 500),
-    validationSchemas.optionalString("extra_training_info", 500),
-    validationSchemas.optionalString("place_of_birth", 50),
-    validationSchemas.optionalString("return_number", 20),
-    validationSchemas.optionalString("test_center", 50),
-    validationSchemas.optionalString("title", 20),
-    validationSchemas.optionalString("country", 50),
-    validationSchemas.isoDate("expiration_date"),
-    validationSchemas.isoDate("application_date"),
-    validationSchemas.isoDate("registration_date"),
-    validationSchemas.integerField("balance", false), // Could validate as number|string
-    validationSchemas.integerField("paid", false), // Could validate as number|string
-    validationSchemas.integerField("total", false), // Could validate as number|string
-    validationSchemas.optionalString("status", 50),
-    validationSchemas.optionalString("branch_id", 36), // Assuming UUID length
-    validationSchemas.optionalString("image_id", 36), // Assuming UUID length
-    validationSchemas.optionalString("price_list_id", 36), // Assuming UUID length
-    validationSchemas.arrayOfStrings("benefactors"),
-    validationSchemas.arrayOfStrings("classes"),
-    validationSchemas.arrayOfStrings("instructors"),
-    validationSchemas.arrayOfStrings("payment_methods"),
-    validationSchemas.arrayOfStrings("courses"),
-    validationSchemas.arrayOfStrings("tuvs"),
-];
-const updateStudentValidationFields = [
-    ...studentValidationFields.map(validationSchemas.makeOptional),
-    ...[
-        validationSchemas.isoDate("deleted_at"),
-        validationSchemas.isoDate("archived_at"),
-        validationSchemas.arrayOfStrings("tests"),
-        validationSchemas.arrayOfStrings("trainings"),
-        validationSchemas.arrayOfStrings("appointments"),
-        validationSchemas.arrayOfStrings("tickets"),
-        validationSchemas.arrayOfStrings("orders"),
-    ].map(validationSchemas.makeOptional),
-];
-const validateRequest = (fields) => expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        res.status(400).json({ errors: errors.array() });
-        return;
+import { z } from "zod";
+const studentSchema = z
+    .object({
+    first_name: z.string().max(50),
+    last_name: z.string().max(50),
+    middle_name: z.string().max(50).optional(),
+    gender: z.string().max(10),
+    birthday: z.string().max(30),
+    email: z.string().email().max(50),
+    telephone: z.string().max(20),
+    address: z.string().max(80),
+    city: z.string().max(30),
+    postcode: z.string().max(10),
+    registered_at: z.string().optional(),
+    salutation: z.string().max(10).optional(),
+    issue_type: z.string().max(30).optional(),
+    language: z.string().max(50).optional(),
+    citizenship: z.string().max(50).optional(),
+    visual_aid: z.boolean().optional(),
+    application_date: z.string().optional(),
+    extra_personal_info: z.string().max(500).optional(),
+    extra_training_info: z.string().max(500).optional(),
+    place_of_birth: z.string().max(50).optional(),
+    return_number: z.string().max(20).optional(),
+    test_center: z.string().max(50).optional(),
+    title: z.string().max(20).optional(),
+    country: z.string().max(50).optional(),
+    expiration_date: z.string().optional(),
+    balance: z.union([z.number(), z.string()]).optional(),
+    paid: z.union([z.number(), z.string()]).optional(),
+    total: z.union([z.number(), z.string()]).optional(),
+    status: z.string().max(50).optional(),
+    branch_id: z.string().max(36).optional(),
+    image_id: z.string().max(36).nullable().optional(),
+    price_list_id: z.string().max(36).optional(),
+    benefactors: z.array(z.string()).optional(),
+    classes: z.array(z.string()).optional(),
+    instructors: z.array(z.string()).optional(),
+    payment_methods: z.array(z.string()).optional(),
+    courses: z.array(z.string()).optional(),
+    tuvs: z.array(z.string()).optional(),
+})
+    .passthrough();
+const updateStudentSchema = studentSchema
+    .partial()
+    .extend({
+    deleted_at: z.string().optional(),
+    archived_at: z.string().optional(),
+    tests: z.array(z.string()).optional(),
+    trainings: z.array(z.string()).optional(),
+    appointments: z.array(z.string()).optional(),
+    tickets: z.array(z.string()).optional(),
+    orders: z.array(z.string()).optional(),
+})
+    .passthrough();
+function zodValidate(schema) {
+    return (req, res, next) => {
+        const result = schema.safeParse(req.body);
+        if (!result.success) {
+            return res.status(400).json({ errors: result.error.errors });
+        }
+        next();
+    };
+}
+// Add a custom middleware to allow new_image as an optional file
+function allowNewImageFile(req, res, next) {
+    if (req.files && req.files.new_image) {
+        // Optionally, validate file type/size here
+        // e.g. only allow images, max size 5MB
+        const file = req.files.new_image;
+        const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+        if (Array.isArray(file)) {
+            return res
+                .status(400)
+                .json({ error: "Only one image file allowed for new_image" });
+        }
+        if (!allowedTypes.includes(file.mimetype)) {
+            return res.status(400).json({ error: "Invalid image file type" });
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            return res.status(400).json({ error: "Image file too large (max 5MB)" });
+        }
     }
     next();
-});
-const createStudentValidatorMiddleware = validateRequest(studentValidationFields);
-const editStudentValidatorMiddleware = validateRequest(updateStudentValidationFields);
-export { createStudentValidatorMiddleware, editStudentValidatorMiddleware };
+}
+const createStudentValidatorMiddleware = [
+    zodValidate(studentSchema),
+    allowNewImageFile,
+];
+const editStudentValidatorMiddleware = [
+    zodValidate(updateStudentSchema),
+    allowNewImageFile,
+];
+export { createStudentValidatorMiddleware, editStudentValidatorMiddleware, allowNewImageFile, };
 //# sourceMappingURL=studentValidationMiddleware.js.map

@@ -10,6 +10,8 @@ import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors } from "./instructors.js";
 import { compareArrays } from "../../../utils/compareArrays.js";
 import { studentInclude } from "./include-objects.js";
+import { UploadedFile } from "express-fileupload";
+import { uploadFileService } from "./file-upload-service.js";
 
 // Return all students
 async function getAllStudentsService() {
@@ -45,11 +47,12 @@ async function getStudentService({
 
 // Create new student
 async function createStudentService({
+  new_image,
   branch_id,
   price_list_id,
   instructors,
   ...data
-}: StudentCreateInput) {
+}: StudentCreateInput & { new_image?: UploadedFile }) {
   // check that user doesn't exist in database
   if (await checkStudentExist({ email: data.email })) {
     throw new ConflictError(
@@ -74,6 +77,19 @@ async function createStudentService({
 
   // Validate instructor
   await validateTrainingInstructors(instructors);
+
+  // Handle new_image upload
+  if (new_image) {
+    const { fileRecord } = await uploadFileService({
+      file: {
+        name: new_image.name,
+        data: new_image.data,
+        mimetype: new_image.mimetype,
+        size: new_image.size,
+      },
+    });
+    data.image_id = fileRecord.id;
+  }
 
   // Prepare data object
   const studentData: Prisma.StudentCreateInput = {
@@ -166,6 +182,7 @@ async function createStudentService({
 }
 
 interface StudentUpdateData extends Partial<Omit<Student, "image_id" | "id">> {
+  image_id?: string;
   // Arrays of IDs to set the relation; an empty array ([]) removes all prior connections
   tuvs?: string[];
   payment_methods?: string[];
@@ -179,9 +196,13 @@ interface StudentUpdateData extends Partial<Omit<Student, "image_id" | "id">> {
   trainings_progress?: string[];
   appointments?: string[];
   payments?: string[];
+  new_image?: import("express-fileupload").UploadedFile;
 }
 
-async function updateStudentService(id: string, data: StudentUpdateData) {
+async function updateStudentService(
+  id: string,
+  { new_image, ...data }: StudentUpdateData
+) {
   // Check if the student exists
   const recordExists = await checkStudentExist({ id });
   if (!recordExists) {
@@ -198,6 +219,19 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
   // Validate instructors
   if (data.driving_instructors) {
     await validateTrainingInstructors(data.driving_instructors);
+  }
+
+  // Handle new_image upload
+  if (new_image) {
+    const { fileRecord } = await uploadFileService({
+      file: {
+        name: new_image.name,
+        data: new_image.data,
+        mimetype: new_image.mimetype,
+        size: new_image.size,
+      },
+    });
+    data.image_id = fileRecord.id;
   }
 
   // Helper function to map IDs to Prisma format; returns [] for empty array to remove all connections
@@ -520,4 +554,5 @@ export type StudentCreateInput = {
   payment_methods?: string[];
   courses?: string[];
   tuvs?: string[];
+  new_image?: UploadedFile;
 };
