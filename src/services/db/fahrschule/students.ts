@@ -554,5 +554,5 @@ export type StudentCreateInput = {
   payment_methods?: string[];
   courses?: string[];
   tuvs?: string[];
-  new_image?: File;
+  new_image?: UploadedFile;
 };
