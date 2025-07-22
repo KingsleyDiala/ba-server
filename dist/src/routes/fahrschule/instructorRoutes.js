@@ -4,6 +4,7 @@ import { protect } from "../../middleware/authMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createInstructorValidatorMiddleware, updateInstructorValidatorMiddleware, deleteInstructorValidatorMiddleware, } from "../../middleware/validators/fahrschule/instructorValidationMiddleware.js";
 import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+import fileUpload from "express-fileupload";
 const allowedCreateFields = [
     "first_name",
     "last_name",
@@ -32,6 +33,8 @@ const allowedEditFieldsFields = [
     "status",
 ];
 const instructorRoutes = express.Router();
+// Enable file upload middleware
+instructorRoutes.use(fileUpload());
 instructorRoutes
     .route("/")
     .delete(protect, deleteInstructorValidatorMiddleware, auditLogMiddleware("DrivingInstructor"), deleteInstructor)

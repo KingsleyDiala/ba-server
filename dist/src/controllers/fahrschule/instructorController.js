@@ -31,8 +31,8 @@ const getInstructor = asyncHandler(async (req, res, next) => {
 // @access      Public
 const registerInstructor = asyncHandler(async (req, res, next) => {
     try {
-        const payload = req.body;
-        // Create instructor with data
+        const new_image = req.files?.new_image;
+        const payload = { ...req.body, ...(new_image && { new_image }) };
         const instructor = await createInstructor(payload);
         res.status(201).json(instructor);
     }
@@ -45,13 +45,10 @@ const registerInstructor = asyncHandler(async (req, res, next) => {
 // @access      private
 const updateInstructor = asyncHandler(async (req, res, next) => {
     try {
+        const new_image = req.files?.new_image;
+        const payload = { ...req.body, ...(new_image && { new_image }) };
         const { id } = req.params;
-        const payload = req.body;
-        // Patch instructor with new data
-        const updatedRecord = await updateInstructorService({
-            id: id,
-            payload: payload,
-        });
+        const updatedRecord = await updateInstructorService(id, payload);
         res.status(200).json(updatedRecord);
     }
     catch (error) {

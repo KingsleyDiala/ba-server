@@ -18,6 +18,7 @@ import {
   deleteInstructorValidatorMiddleware,
 } from "../../middleware/validators/fahrschule/instructorValidationMiddleware.js";
 import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+import fileUpload from "express-fileupload";
 
 const allowedCreateFields = [
   "first_name",
@@ -49,6 +50,9 @@ const allowedEditFieldsFields = [
 ];
 
 const instructorRoutes = express.Router();
+
+// Enable file upload middleware
+instructorRoutes.use(fileUpload());
 
 instructorRoutes
   .route("/")
