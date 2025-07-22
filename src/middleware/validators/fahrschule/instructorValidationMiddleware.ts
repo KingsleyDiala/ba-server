@@ -1,71 +1,82 @@
-import expressAsyncHandler from "express-async-handler";
-import { ValidationChain, validationResult } from "express-validator";
-import { validationSchemas } from "../../../services/utils/validationSchema.js";
+import { z } from "zod";
+import { Request, Response, NextFunction } from "express";
 
-const instructorValidationFields = [
-  validationSchemas.requiredString("first_name", 50),
-  validationSchemas.requiredString("last_name", 50),
-  validationSchemas.optionalString("middle_name", 50),
-  validationSchemas.requiredString("gender", 10),
-  validationSchemas.requiredString("birthday", 50),
-  validationSchemas.requiredEmail("email"),
-  validationSchemas.requiredString("telephone", 20),
-  validationSchemas.requiredString("address", 80),
-  validationSchemas.requiredString("city", 30),
-  validationSchemas.requiredString("postcode", 10),
-  validationSchemas.optionalString("salutation", 10),
-  validationSchemas.requiredString("issue_type", 30),
-  validationSchemas.optionalString("language", 50),
-  validationSchemas.optionalString("additional_info", 500),
-  validationSchemas.requiredString("country", 50),
-  validationSchemas.integerField("image_id"),
-  validationSchemas.optionalString("branch_id"),
-  validationSchemas.arrayOfStrings("classes"),
-  validationSchemas.arrayOfStrings("vehicles"),
-];
+const instructorSchema = z.object({
+  first_name: z.string().max(50),
+  last_name: z.string().max(50),
+  middle_name: z.string().max(50).optional(),
+  gender: z.string().max(10),
+  birthday: z.string().max(50),
+  email: z.string().email().max(50),
+  telephone: z.string().max(20),
+  address: z.string().max(80),
+  city: z.string().max(30),
+  postcode: z.string().max(10),
+  salutation: z.string().max(10).optional(),
+  issue_type: z.string().max(30),
+  language: z.string().max(50).optional(),
+  additional_info: z.string().max(500).optional(),
+  country: z.string().max(50),
+  image_id: z.string().max(36).optional(),
+  branch_id: z.string().optional(),
+  classes: z.array(z.string()).optional(),
+  vehicles: z.array(z.string()).optional(),
+});
 
-const availabilityValidator: ValidationChain[] = [
-  validationSchemas.integerField("id", true),
-  validationSchemas.optionalString("from_time"),
-  validationSchemas.optionalString("till_time"),
-  validationSchemas.booleanField("is_available"),
-];
+const updateInstructorSchema = instructorSchema.partial().extend({
+  deleted_at: z.string().optional(),
+  archived_at: z.string().optional(),
+  availability: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        from_time: z.string().optional(),
+        till_time: z.string().optional(),
+        is_available: z.boolean().optional(),
+      })
+    )
+    .optional(),
+});
 
-const updateInstructorValidationFields = [
-  ...instructorValidationFields.map(validationSchemas.makeOptional),
-  ...[
-    validationSchemas.isoDate("deleted_at"),
-    validationSchemas.isoDate("archived_at", true),
-    validationSchemas.arrayOfType("availability", availabilityValidator),
-  ].map(validationSchemas.makeOptional),
-];
-
-const deleteInstructorValidationFields = [
-  validationSchemas.arrayOfStrings("ids"),
-];
-
-const validateRequest = (fields: ValidationChain[]) =>
-  expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
-
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      res.status(400).json({ errors: errors.array() });
-      return;
+function zodValidate(schema: z.ZodTypeAny) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ errors: result.error.errors });
     }
     next();
-  });
+  };
+}
 
-const createInstructorValidatorMiddleware = validateRequest(
-  instructorValidationFields
-);
-const updateInstructorValidatorMiddleware = validateRequest(
-  updateInstructorValidationFields
-);
+function allowNewImageFile(req: Request, res: Response, next: NextFunction) {
+  if (req.files && req.files.new_image) {
+    const file = req.files.new_image;
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (Array.isArray(file)) {
+      return res
+        .status(400)
+        .json({ error: "Only one image file allowed for new_image" });
+    }
+    if (!allowedTypes.includes(file.mimetype)) {
+      return res.status(400).json({ error: "Invalid image file type" });
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return res.status(400).json({ error: "Image file too large (max 5MB)" });
+    }
+  }
+  next();
+}
 
-const deleteInstructorValidatorMiddleware = validateRequest(
-  deleteInstructorValidationFields
-);
+const createInstructorValidatorMiddleware = [
+  zodValidate(instructorSchema),
+  allowNewImageFile,
+];
+const updateInstructorValidatorMiddleware = [
+  zodValidate(updateInstructorSchema),
+  allowNewImageFile,
+];
+
+const deleteInstructorValidatorMiddleware = [];
 
 export {
   createInstructorValidatorMiddleware,

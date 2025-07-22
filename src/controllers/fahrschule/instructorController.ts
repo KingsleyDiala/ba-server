@@ -11,6 +11,7 @@ import {
   getInstructorAvailabilityDaysService,
   getInstructorAppointmentsService,
 } from "../../services/db/fahrschule/instructors.js";
+import { UploadedFile } from "express-fileupload";
 
 // @desc        Get instructors
 // route        GET api/v1/instructors/
@@ -44,10 +45,9 @@ const getInstructor: RequestHandler = asyncHandler(async (req, res, next) => {
 const registerInstructor: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
-      const payload = req.body;
-      // Create instructor with data
+      const new_image = req.files?.new_image as UploadedFile | undefined;
+      const payload = { ...req.body, ...(new_image && { new_image }) };
       const instructor = await createInstructor(payload);
-
       res.status(201).json(instructor);
     } catch (error) {
       next(error);
@@ -61,15 +61,10 @@ const registerInstructor: RequestHandler = asyncHandler(
 const updateInstructor: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
+      const new_image = req.files?.new_image as UploadedFile | undefined;
+      const payload = { ...req.body, ...(new_image && { new_image }) };
       const { id } = req.params;
-      const payload = req.body;
-
-      // Patch instructor with new data
-      const updatedRecord = await updateInstructorService({
-        id: id,
-        payload: payload,
-      });
-
+      const updatedRecord = await updateInstructorService(id, payload);
       res.status(200).json(updatedRecord);
     } catch (error) {
       next(error);

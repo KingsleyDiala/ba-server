@@ -4,6 +4,7 @@ import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
 import { generateUniqueNumericalID, getFormattedDate, } from "../auxFunctions.js";
 import prisma from "../../../prismaClient.js";
+import { uploadFileService } from "./file-upload-service.js";
 // Return all instructors
 async function getAllInstructors() {
     const record = await prisma.drivingInstructor.findMany({
@@ -46,36 +47,36 @@ async function getInstructor(props) {
     return record;
 }
 // Update drivingInstructor
-async function updateInstructorService(props) {
-    const recordExist = await checkInstructorExist({ id: props.id });
+async function updateInstructorService(id, { new_image, ...payload }) {
+    const recordExist = await checkInstructorExist({ id });
     // Trow error if instructor doesn't exist
     if (!recordExist) {
-        throw new NotFoundError(messages.notFound(props.id));
+        throw new NotFoundError(messages.notFound(id));
     }
     // Check that classes exist
-    const classes = props.payload.classes &&
+    const classes = payload.classes &&
         (await prisma.class.findMany({
             where: {
-                id: { in: props.payload.classes },
+                id: { in: payload.classes },
                 deleted_at: null,
             },
             select: { id: true, name: true },
         }));
-    if (props.payload.classes && classes) {
+    if (payload.classes && classes) {
         // Extract ids
         const classIds = classes.map((x) => x.id);
         // Identify missing ids
-        const unavailableClasses = props.payload.classes.filter((x) => !classIds.includes(x));
+        const unavailableClasses = payload.classes.filter((x) => !classIds.includes(x));
         // Throw error if a class is found unavailable
         if (unavailableClasses.length) {
             throw new BadRequestError(`Bereitgestellte Klassen: ${unavailableClasses.join(", ")} sind ungültig oder gelöscht`);
         }
     }
     // Validate vehicles
-    if (props.payload.vehicles && props.payload.vehicles.length > 0) {
+    if (payload.vehicles && payload.vehicles.length > 0) {
         const vehicles = await prisma.vehicle.findMany({
             where: {
-                id: { in: props.payload.vehicles },
+                id: { in: payload.vehicles },
                 deleted_at: null,
             },
             select: { id: true },
@@ -83,26 +84,37 @@ async function updateInstructorService(props) {
         // Extract vehicles
         const vehicleIds = vehicles.map((x) => x.id);
         // Identify false ids
-        const unavailableVehicles = props.payload.vehicles.filter((x) => !vehicleIds.includes(x));
+        const unavailableVehicles = payload.vehicles.filter((x) => !vehicleIds.includes(x));
         // throw error if an id is false
         if (unavailableVehicles.length) {
             throw new BadRequestError(`Bereitgestellte Fahrzeuge: ${unavailableVehicles.join(", ")} sind ungültig oder gelöscht`);
         }
     }
     const data = {
-        ...props.payload,
-        ...(props.payload.salutation && {
-            gender: props.payload.salutation === "Herr" ||
-                props.payload.salutation === "Mr."
+        ...payload,
+        ...(payload.salutation && {
+            gender: payload.salutation === "Herr" || payload.salutation === "Mr."
                 ? "Männlich"
                 : "Weiblich",
         }),
-        ...(props.payload.birthday && {
-            birthday: getFormattedDate(props.payload.birthday),
+        ...(payload.birthday && {
+            birthday: getFormattedDate(payload.birthday),
         }),
     };
+    // Handle new_image upload
+    if (new_image) {
+        const { fileRecord } = await uploadFileService({
+            file: {
+                name: new_image.name,
+                data: new_image.data,
+                mimetype: new_image.mimetype,
+                size: new_image.size,
+            },
+        });
+        data.image_id = fileRecord.id;
+    }
     const record = await prisma.drivingInstructor.update({
-        where: { id: props.id },
+        where: { id },
         data: {
             ...data,
             ...(data.classes && {
@@ -146,7 +158,7 @@ async function updateInstructorService(props) {
     return record;
 }
 // Create new drivingInstructor
-async function createInstructor(data) {
+async function createInstructor({ new_image, ...data }) {
     // check that user doesn't exist in database
     if (await checkInstructorExist({ email: data.email })) {
         throw new ConflictError("Ein Dozent mit dieser E-Mail-Adresse ist bereits in der Datenbank vorhanden.");
@@ -200,6 +212,18 @@ async function createInstructor(data) {
         birthday: getFormattedDate(data.birthday),
         status: "Aktiv",
     };
+    // Handle new_image upload
+    if (new_image) {
+        const { fileRecord } = await uploadFileService({
+            file: {
+                name: new_image.name,
+                data: new_image.data,
+                mimetype: new_image.mimetype,
+                size: new_image.size,
+            },
+        });
+        updatedData.image_id = fileRecord.id;
+    }
     const record = await prisma.drivingInstructor.create({
         data: {
             ...updatedData,
