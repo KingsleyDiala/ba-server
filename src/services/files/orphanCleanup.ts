@@ -66,7 +66,8 @@ export async function findDbOrphans() {
           MaxKeys: 1,
         })
       );
-    } catch {
+    } catch (error) {
+      console.error(`[OrphanCleanup] Error checking S3 for file: ${file.file_name}`, error);
       missing.push(file);
     }
   }
