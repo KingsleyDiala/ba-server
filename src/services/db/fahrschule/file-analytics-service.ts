@@ -1,4 +1,5 @@
 import { S3Client, ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 
 const s3Client = new S3Client({
@@ -9,19 +10,22 @@ const s3Client = new S3Client({
   },
 });
 
-export async function getBucketAnalyticsService() {
+export async function getBucketAnalyticsService(tx?: Prisma.TransactionClient) {
   const bucket = process.env.AWS_S3_BUCKET_NAME!;
+  const client = tx || prisma;
   // Fetch all files metadata from DB for analytics
   // Calculate total storage used
-  const totalStorage = await prisma.file.aggregate({
-    _sum: {
-      size: true,
-    },
-  }).then(result => result._sum.size || 0);
+  const totalStorage = await client.file
+    .aggregate({
+      _sum: {
+        size: true,
+      },
+    })
+    .then((result) => result._sum.size || 0);
 
   // Calculate storage by file type and count files by type
-  const storageAndCountByType = await prisma.file.groupBy({
-    by: ['type'],
+  const storageAndCountByType = await client.file.groupBy({
+    by: ["type"],
     _sum: {
       size: true,
     },

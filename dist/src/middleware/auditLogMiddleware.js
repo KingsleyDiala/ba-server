@@ -1,11 +1,31 @@
 import expressAsyncHandler from "express-async-handler";
 import prisma from "../../src/prismaClient.js";
+// Utility to strip file/buffer/function fields from an object (shallow)
+function stripFiles(obj) {
+    if (!obj || typeof obj !== "object")
+        return obj;
+    const result = {};
+    for (const key in obj) {
+        if (obj[key] &&
+            (typeof obj[key] === "function" ||
+                Buffer.isBuffer(obj[key]) ||
+                (typeof obj[key] === "object" &&
+                    (obj[key].data || obj[key].mimetype || obj[key].size)))) {
+            // skip file-like or function fields
+            continue;
+        }
+        result[key] = obj[key];
+    }
+    return result;
+}
 const auditLogMiddleware = (model) => expressAsyncHandler(async (req, res, next) => {
     const userId = req.user?.id;
     if (!userId) {
         throw new Error("Unauthorized: No user found");
     }
+    // Use safeData for logging
     const data = req.body;
+    const safeData = stripFiles(data);
     const originalJson = res.json;
     // Capture created ID for POST
     res.json = function (body) {
@@ -29,7 +49,7 @@ const auditLogMiddleware = (model) => expressAsyncHandler(async (req, res, next)
                         action: "UPDATE",
                         model,
                         record_id: id,
-                        details: compareChanges(original, data),
+                        details: compareChanges(original, safeData),
                     },
                 });
             }
@@ -46,7 +66,7 @@ const auditLogMiddleware = (model) => expressAsyncHandler(async (req, res, next)
                             action: "CREATE",
                             model,
                             record_id: recordId,
-                            details: { newData: data },
+                            details: { newData: safeData },
                         },
                     });
                 }

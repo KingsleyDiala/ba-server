@@ -1,10 +1,11 @@
 import prisma from "../../../prismaClient.js";
-import { Theme } from "@prisma/client";
+import { Prisma, Theme } from "@prisma/client";
 
 // Return all students
-async function getAllThemes() {
+async function getAllThemes(tx?: Prisma.TransactionClient) {
   try {
-    const record = await prisma.theme.findMany({
+    const client = tx || prisma;
+    const record = await client.theme.findMany({
       where: { deleted_at: null },
     });
     return record;
@@ -16,9 +17,10 @@ async function getAllThemes() {
 }
 
 // Return single theme
-async function getTheme(id: string) {
+async function getTheme(id: string, tx?: Prisma.TransactionClient) {
   try {
-    const record = await prisma.theme.findUnique({
+    const client = tx || prisma;
+    const record = await client.theme.findUnique({
       where: { id: id, deleted_at: null },
     });
     return record;
@@ -30,9 +32,13 @@ async function getTheme(id: string) {
 }
 
 // Update theme
-async function updateTheme({ id, data }: { id: string; data: Theme }) {
+async function updateTheme(
+  { id, data }: { id: string; data: Theme },
+  tx?: Prisma.TransactionClient
+) {
   try {
-    const record = await prisma.theme.update({
+    const client = tx || prisma;
+    const record = await client.theme.update({
       where: { id: id },
       data: data,
     });
@@ -46,9 +52,10 @@ async function updateTheme({ id, data }: { id: string; data: Theme }) {
 }
 
 // Create new theme
-async function createTheme(data: Theme) {
+async function createTheme(data: Theme, tx?: Prisma.TransactionClient) {
   try {
-    const record = prisma.theme.create({
+    const client = tx || prisma;
+    const record = client.theme.create({
       data: data,
     });
 
@@ -61,9 +68,13 @@ async function createTheme(data: Theme) {
 }
 
 // Delete theme
-async function deleteThemes(ids: string[]): Promise<boolean> {
+async function deleteThemes(
+  ids: string[],
+  tx?: Prisma.TransactionClient
+): Promise<boolean> {
   try {
-    await prisma.theme.deleteMany({
+    const client = tx || prisma;
+    await client.theme.deleteMany({
       where: { id: { in: ids } },
     });
     return true;

@@ -24,13 +24,14 @@ async function getAllInstructors() {
     return record;
 }
 // Return single drivingInstructor
-async function getInstructor(props) {
+async function getInstructor(props, tx) {
     if (!props.id)
         throw new BadRequestError("Email or Id is required");
-    const user = await checkInstructorExist({ email: props.id, id: props.id });
+    const client = tx || prisma;
+    const user = await checkInstructorExist({ email: props.id, id: props.id }, client);
     if (!user)
         throw new NotFoundError(messages.notFound(props.id));
-    const record = await prisma.drivingInstructor.findFirst({
+    const record = await client.drivingInstructor.findFirst({
         where: { OR: [{ id: props.id }, { email: props.id }], deleted_at: null },
         include: {
             classes: { where: { deleted_at: null } },
@@ -320,9 +321,10 @@ async function deleteInstructors(ids) {
     return true;
 }
 // Check drivingInstructor exist
-async function checkInstructorExist({ id, email, }) {
+async function checkInstructorExist({ id, email, }, tx) {
     try {
-        const record = await prisma.drivingInstructor.findMany({
+        const client = tx || prisma;
+        const record = await client.drivingInstructor.findMany({
             where: {
                 OR: [{ id: id }, { email: email }],
             },

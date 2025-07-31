@@ -27,18 +27,20 @@ async function getAllStudentsService() {
 }
 
 // Return single student
-async function getStudentService({
-  id,
-  email,
-}: {
-  id?: string;
-  email?: string;
-}) {
-  const user = await checkStudentExist({ email: email, id: id });
-
+async function getStudentService(
+  {
+    id,
+    email,
+  }: {
+    id?: string;
+    email?: string;
+  },
+  tx?: Prisma.TransactionClient
+) {
+  const client = tx || prisma;
+  const user = await checkStudentExist({ email: email, id: id }, client);
   if (!user) throw new NotFoundError("Student not found");
-
-  const record = await prisma.student.findFirst({
+  const record = await client.student.findFirst({
     where: { OR: [{ id: id }, { email: email }], deleted_at: null },
     include: studentInclude,
   });
@@ -404,14 +406,18 @@ async function deleteStudentsService(ids: string[]): Promise<boolean> {
 }
 
 // Check student exist
-async function checkStudentExist({
-  id,
-  email,
-}: {
-  id?: string;
-  email?: string;
-}): Promise<boolean> {
-  const record = await prisma.student.findMany({
+async function checkStudentExist(
+  {
+    id,
+    email,
+  }: {
+    id?: string;
+    email?: string;
+  },
+  tx?: Prisma.TransactionClient
+): Promise<boolean> {
+  const client = tx || prisma;
+  const record = await client.student.findMany({
     where: {
       OR: [{ id: id }, { email: email }],
     },

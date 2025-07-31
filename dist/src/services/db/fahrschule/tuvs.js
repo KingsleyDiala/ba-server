@@ -2,70 +2,76 @@ import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";
 // Return all tuvs
-async function getAllTuvs() {
-    const record = await prisma.tuv.findMany({
+async function getAllTuvs(tx) {
+    const client = tx || prisma;
+    const record = await client.tuv.findMany({
         where: { deleted_at: null },
     });
     return record;
 }
 // Return single tuv
-async function getTuv(id) {
+async function getTuv(id, tx) {
     if (!id) {
         throw new BadRequestError("No id provided!");
     }
-    await checkTuvExist(id);
-    const record = await prisma.tuv.findUnique({
+    await checkTuvExist(id, tx);
+    const client = tx || prisma;
+    const record = await client.tuv.findUnique({
         where: { id: id, deleted_at: null },
     });
     return record;
 }
 // Create new tuv
-async function createTuv(data) {
+async function createTuv(data, tx) {
     // generate new id
     let tuvID;
     let tuvIdExists = true;
+    const client = tx || prisma;
     // Generate new id if id already assigned to a user.
     while (tuvIdExists) {
         tuvID = generateUniqueAlphanumericID(20);
-        tuvIdExists = !!(await prisma.tuv.findUnique({ where: { id: tuvID } }));
+        tuvIdExists = !!(await client.tuv.findUnique({ where: { id: tuvID } }));
     }
     const updatedData = {
         ...data,
         id: tuvID,
     };
-    const record = prisma.tuv.create({
+    const record = client.tuv.create({
         data: updatedData,
     });
     return record;
 }
 // Update tuv
-async function updateTuv(id, data) {
+async function updateTuv(id, data, tx) {
     if (!id)
         throw new BadRequestError("No id to related record provided.");
-    await checkTuvExist(id);
-    const record = await prisma.tuv.update({
+    await checkTuvExist(id, tx);
+    const client = tx || prisma;
+    const record = await client.tuv.update({
         where: { id: id },
         data: data,
     });
     return record;
 }
 // Delete tuv
-async function deleteTuvs(ids) {
+async function deleteTuvs(ids, tx) {
     // Check if 'ids' is provided and is an array
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
         throw new BadRequestError("Missing tuv IDs.");
     }
-    await checkTuvExist(ids);
-    const res = await prisma.tuv.updateMany({
+    await checkTuvExist(ids, tx);
+    const client = tx || prisma;
+    const res = await client.tuv.updateMany({
         where: { id: { in: ids } },
         data: { deleted_at: new Date() },
     });
     return res;
 }
 // Check tuv exist
-async function checkTuvExist(id) {
+async function checkTuvExist(id, tx) {
+    const client = tx || prisma;
     if (typeof id === "string") {
-        const record = await prisma.tuv.findUnique({
+        const record = await client.tuv.findUnique({
             where: {
                 id: id,
             },
@@ -78,7 +84,7 @@ async function checkTuvExist(id) {
         }
     }
     else {
-        const record = (await prisma.tuv.findMany({ where: { id: { in: id } } })).map((x) => x.id);
+        const record = (await client.tuv.findMany({ where: { id: { in: id } } })).map((x) => x.id);
         if (record.length < id.length) {
             // Extract missing ids
             const invalidIds = id.filter((x) => !record.includes(x));

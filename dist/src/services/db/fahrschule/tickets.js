@@ -1,8 +1,9 @@
 import prisma from "../../../prismaClient.js";
 // Return all Tickets
-async function getAllTickets() {
+async function getAllTickets(tx) {
     try {
-        const record = await prisma.ticket.findMany({
+        const client = tx || prisma;
+        const record = await client.ticket.findMany({
             where: { deleted_at: null },
         });
         return record;
@@ -12,9 +13,10 @@ async function getAllTickets() {
     }
 }
 // Return single ticket
-async function getTicket(id) {
+async function getTicket(id, tx) {
     try {
-        const record = await prisma.ticket.findMany({
+        const client = tx || prisma;
+        const record = await client.ticket.findMany({
             where: { OR: [{ id: id }], deleted_at: null },
         });
         return record;
@@ -24,10 +26,11 @@ async function getTicket(id) {
     }
 }
 // Update ticket
-async function updateTicket(data) {
+async function updateTicket(data, tx) {
     const { id } = data;
     try {
-        const record = await prisma.ticket.update({
+        const client = tx || prisma;
+        const record = await client.ticket.update({
             where: { id: id },
             data: data,
         });
@@ -38,9 +41,10 @@ async function updateTicket(data) {
     }
 }
 // Create new ticket
-async function createTicket(data) {
+async function createTicket(data, tx) {
     try {
-        const record = prisma.ticket.create({
+        const client = tx || prisma;
+        const record = client.ticket.create({
             data: data,
         });
         return record;
@@ -50,9 +54,10 @@ async function createTicket(data) {
     }
 }
 // Delete ticket
-async function deleteTickets(ids) {
+async function deleteTickets(ids, tx) {
     try {
-        await prisma.ticket.updateMany({
+        const client = tx || prisma;
+        await client.ticket.updateMany({
             where: { id: { in: ids } },
             data: { deleted_at: new Date() },
         });
@@ -63,9 +68,10 @@ async function deleteTickets(ids) {
     }
 }
 // Check ticket exist
-async function checkTicketExist(id) {
+async function checkTicketExist(id, tx) {
     try {
-        const record = await prisma.ticket.findUnique({
+        const client = tx || prisma;
+        const record = await client.ticket.findUnique({
             where: { id: id },
         });
         return record ? true : false;

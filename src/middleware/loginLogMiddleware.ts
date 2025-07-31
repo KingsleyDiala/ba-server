@@ -84,7 +84,7 @@ const loginLogMiddleware: RequestHandler = asyncHandler(
           });
         }
 
-        if (!isLocalhost) {
+        if (!isLocalhost && device.device.brand) {
           await prisma.deviceSession.upsert({
             where: {
               user_id_device_id: { user_id: userId, device_id: deviceIdHash },

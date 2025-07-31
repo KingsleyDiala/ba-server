@@ -392,6 +392,7 @@ model File {
   instructors   DrivingInstructor[]
   students      Student[]
   users         User[]
+  training_appointments TrainingAppointment[]
 }
 
 model FeaturedImage {
@@ -455,6 +456,10 @@ model TrainingAppointment {
   test_info_id        String?
   class_id            String
   units               Int?
+  instructor_notes     String?
+  vehicle_mileage     String?                   @db.VarChar(10)
+  signature_id        String?
+  signature           File?                     @relation(fields: [signature_id], references: [id])
   end                 DateTime                  @db.Timestamp(6)
   is_paid             Boolean                   @default(false)
   start               DateTime                  @db.Timestamp(6)

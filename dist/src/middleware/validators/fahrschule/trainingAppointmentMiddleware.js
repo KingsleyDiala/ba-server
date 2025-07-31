@@ -47,6 +47,34 @@ const updateTrainingAppointmentSchema = createTrainingAppointmentSchema
         .refine((val) => !val || !isNaN(Date.parse(val)), {
         message: "archived_at must be a valid date",
     }),
+    signature: z.any().optional(),
+    vehicle_mileage: z.string().optional(),
+    instructor_notes: z.string().optional(),
+})
+    .superRefine((data, ctx) => {
+    if (data.status === TrainingAppointmentStatus.COMPLETED) {
+        if (!data.signature) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Signature (PNG file) is required when marking the appointment as completed.",
+                path: ["signature"],
+            });
+        }
+        else if (data.signature.mimetype !== "image/png") {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Signature must be a PNG file.",
+                path: ["signature"],
+            });
+        }
+        if (!data.vehicle_mileage) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Vehicle mileage is required when marking the appointment as completed.",
+                path: ["vehicle_mileage"],
+            });
+        }
+    }
 });
 // Middleware
 const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
@@ -80,6 +108,7 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
     }
 });
 const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+    let signatureFromFiles;
     try {
         if (req.body.units !== undefined)
             req.body.units = Number(req.body.units);
@@ -96,10 +125,25 @@ const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(async (
                 // ignore, will fail validation
             }
         }
+        // Temporarily attach signature from req.files to req.body for validation
+        if (req.files && req.files.signature) {
+            signatureFromFiles = Array.isArray(req.files.signature)
+                ? req.files.signature[0]
+                : req.files.signature;
+            req.body.signature = signatureFromFiles;
+        }
         updateTrainingAppointmentSchema.parse(req.body);
+        // Remove signature from req.body after validation
+        if (signatureFromFiles) {
+            delete req.body.signature;
+        }
         next();
     }
     catch (err) {
+        // Remove signature from req.body if validation fails
+        if (signatureFromFiles) {
+            delete req.body.signature;
+        }
         if (err instanceof z.ZodError) {
             res.status(400).json(err.errors);
         }

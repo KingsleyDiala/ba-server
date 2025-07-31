@@ -1,8 +1,9 @@
 import prisma from "../../../prismaClient.js";
 // Return all students
-async function getAllThemes() {
+async function getAllThemes(tx) {
     try {
-        const record = await prisma.theme.findMany({
+        const client = tx || prisma;
+        const record = await client.theme.findMany({
             where: { deleted_at: null },
         });
         return record;
@@ -12,9 +13,10 @@ async function getAllThemes() {
     }
 }
 // Return single theme
-async function getTheme(id) {
+async function getTheme(id, tx) {
     try {
-        const record = await prisma.theme.findUnique({
+        const client = tx || prisma;
+        const record = await client.theme.findUnique({
             where: { id: id, deleted_at: null },
         });
         return record;
@@ -24,9 +26,10 @@ async function getTheme(id) {
     }
 }
 // Update theme
-async function updateTheme({ id, data }) {
+async function updateTheme({ id, data }, tx) {
     try {
-        const record = await prisma.theme.update({
+        const client = tx || prisma;
+        const record = await client.theme.update({
             where: { id: id },
             data: data,
         });
@@ -37,9 +40,10 @@ async function updateTheme({ id, data }) {
     }
 }
 // Create new theme
-async function createTheme(data) {
+async function createTheme(data, tx) {
     try {
-        const record = prisma.theme.create({
+        const client = tx || prisma;
+        const record = client.theme.create({
             data: data,
         });
         return record;
@@ -49,9 +53,10 @@ async function createTheme(data) {
     }
 }
 // Delete theme
-async function deleteThemes(ids) {
+async function deleteThemes(ids, tx) {
     try {
-        await prisma.theme.deleteMany({
+        const client = tx || prisma;
+        await client.theme.deleteMany({
             where: { id: { in: ids } },
         });
         return true;

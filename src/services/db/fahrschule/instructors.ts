@@ -15,6 +15,7 @@ import {
 import prisma from "../../../prismaClient.js";
 import { UploadedFile } from "express-fileupload";
 import { uploadFileService } from "./file-upload-service.js";
+import { Prisma } from "@prisma/client";
 
 // Return all instructors
 async function getAllInstructors() {
@@ -36,13 +37,20 @@ async function getAllInstructors() {
 }
 
 // Return single drivingInstructor
-async function getInstructor(props: { id?: string }) {
+async function getInstructor(
+  props: { id?: string },
+  tx?: Prisma.TransactionClient
+) {
   if (!props.id) throw new BadRequestError("Email or Id is required");
 
-  const user = await checkInstructorExist({ email: props.id, id: props.id });
+  const client = tx || prisma;
+  const user = await checkInstructorExist(
+    { email: props.id, id: props.id },
+    client
+  );
   if (!user) throw new NotFoundError(messages.notFound(props.id));
 
-  const record = await prisma.drivingInstructor.findFirst({
+  const record = await client.drivingInstructor.findFirst({
     where: { OR: [{ id: props.id }, { email: props.id }], deleted_at: null },
     include: {
       classes: { where: { deleted_at: null } },
@@ -424,20 +432,23 @@ async function deleteInstructors(ids: string[]): Promise<boolean> {
 }
 
 // Check drivingInstructor exist
-async function checkInstructorExist({
-  id,
-  email,
-}: {
-  id?: string;
-  email?: string;
-}): Promise<boolean> {
+async function checkInstructorExist(
+  {
+    id,
+    email,
+  }: {
+    id?: string;
+    email?: string;
+  },
+  tx?: Prisma.TransactionClient
+): Promise<boolean> {
   try {
-    const record = await prisma.drivingInstructor.findMany({
+    const client = tx || prisma;
+    const record = await client.drivingInstructor.findMany({
       where: {
         OR: [{ id: id }, { email: email }],
       },
     });
-
     return record.length > 0 ? true : false;
   } catch (error) {
     throw new Error("Prisma encountered a problem checking if user exists!");
