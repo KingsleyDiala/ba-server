@@ -550,7 +550,7 @@ async function updateDriveAppointment(
           student: { include: { benefactors: true } },
         },
       });
-      if (!current) throw new NotFoundError("Termin nicht gefunden");
+      if (!current) throw new NotFoundError("Appointment not found");
 
       // --- Handle cancellation and refund ---
       if (
