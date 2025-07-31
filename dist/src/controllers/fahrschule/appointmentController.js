@@ -100,34 +100,21 @@ const updateDriveAppointmentController = asyncHandler(async (req, res, next) => 
             ? req.files.signature[0]
             : req.files.signature;
     }
+    let signatureId;
+    let payload = { ...req.body };
     try {
-        let signatureId;
-        let payload = { ...req.body };
         if (signature) {
-            // Use modular uploadWithCleanup for robust file upload and cleanup
-            await uploadWithCleanup(signature, async (fileId) => {
-                signatureId = fileId;
-                payload = { ...payload, signatureId };
-                // Call the DB update with the fileId
-                const updatedAppointment = await updateDriveAppointment(id, payload);
-                if (updatedAppointment.isOverlapping) {
-                    res.status(409).json(updatedAppointment.data);
-                }
-                else {
-                    res.status(200).json(updatedAppointment.data);
-                }
-                return updatedAppointment;
-            });
+            // Upload the file and get the fileId, cleanup on error
+            signatureId = await uploadWithCleanup(signature);
+            payload = { ...payload, signatureId };
+        }
+        // Now perform the DB update
+        const updatedAppointment = await updateDriveAppointment(id, payload);
+        if (updatedAppointment.isOverlapping) {
+            res.status(409).json(updatedAppointment.data);
         }
         else {
-            // No signature, just update
-            const updatedAppointment = await updateDriveAppointment(id, payload);
-            if (updatedAppointment.isOverlapping) {
-                res.status(409).json(updatedAppointment.data);
-            }
-            else {
-                res.status(200).json(updatedAppointment.data);
-            }
+            res.status(200).json(updatedAppointment.data);
         }
     }
     catch (error) {

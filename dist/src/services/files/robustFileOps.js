@@ -2,16 +2,15 @@ import { uploadFileService, deleteFileService, } from "../db/fahrschule/file-upl
 /**
  * Upload a file and ensure cleanup if the DB operation fails.
  * @param file - The file object to upload
- * @param dbOperation - An async function that receives the uploaded fileId and performs the DB operation
  * @param uploadOptions - Optional params for uploadFileService (e.g., bucket, region)
+ * @returns The uploaded fileId
  */
-export async function uploadWithCleanup(file, dbOperation, uploadOptions) {
+export async function uploadWithCleanup(file, uploadOptions) {
     let fileId;
     try {
         const { fileRecord } = await uploadFileService({ file, ...uploadOptions });
         fileId = fileRecord.id;
-        const result = await dbOperation(fileId);
-        return result;
+        return fileId;
     }
     catch (err) {
         if (fileId) {

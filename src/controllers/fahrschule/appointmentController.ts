@@ -17,7 +17,6 @@ import {
 import { messages } from "../../config/messages.js";
 import { TrainingAppointmentStatus } from "@prisma/client";
 import { uploadWithCleanup } from "../../services/files/robustFileOps.js";
-import { UploadedFile } from "express-fileupload";
 
 // @desc        Get appointments
 // route        GET api/v1/test_plans
@@ -171,40 +170,29 @@ interface UpdateDriveAppointmentPayload
 const updateDriveAppointmentController: RequestHandler<
   { id: string },
   {},
-  UpdateDriveAppointmentPayload & { signature?: any }
+  UpdateDriveAppointmentPayload & { signature?: any; bucket?: string }
 > = asyncHandler(async (req, res, next) => {
   const id = req.params.id;
-  let signature: UploadedFile | undefined;
+  let signature;
   if (req.files && req.files.signature) {
     signature = Array.isArray(req.files.signature)
       ? req.files.signature[0]
       : req.files.signature;
   }
+  let signatureId: string | undefined;
+  let payload: UpdateDriveAppointmentPayload = { ...req.body };
   try {
-    let signatureId: string | undefined;
-    let payload: UpdateDriveAppointmentPayload = { ...req.body };
     if (signature) {
-      // Use modular uploadWithCleanup for robust file upload and cleanup
-      await uploadWithCleanup(signature, async (fileId) => {
-        signatureId = fileId;
-        payload = { ...payload, signatureId };
-        // Call the DB update with the fileId
-        const updatedAppointment = await updateDriveAppointment(id, payload);
-        if (updatedAppointment.isOverlapping) {
-          res.status(409).json(updatedAppointment.data);
-        } else {
-          res.status(200).json(updatedAppointment.data);
-        }
-        return updatedAppointment;
-      });
+      // Upload the file and get the fileId, cleanup on error
+      signatureId = await uploadWithCleanup(signature);
+      payload = { ...payload, signatureId };
+    }
+    // Now perform the DB update
+    const updatedAppointment = await updateDriveAppointment(id, payload);
+    if (updatedAppointment.isOverlapping) {
+      res.status(409).json(updatedAppointment.data);
     } else {
-      // No signature, just update
-      const updatedAppointment = await updateDriveAppointment(id, payload);
-      if (updatedAppointment.isOverlapping) {
-        res.status(409).json(updatedAppointment.data);
-      } else {
-        res.status(200).json(updatedAppointment.data);
-      }
+      res.status(200).json(updatedAppointment.data);
     }
   } catch (error) {
     next(error);
