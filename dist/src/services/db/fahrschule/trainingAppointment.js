@@ -361,7 +361,7 @@ async function updateDriveAppointment(id, data) {
             },
         });
         if (!current)
-            throw new NotFoundError("Termin nicht gefunden");
+            throw new NotFoundError("Appointment not found");
         // --- Handle cancellation and refund ---
         if (payload.status &&
             payload.status === TrainingAppointmentStatus.CANCELLED) {

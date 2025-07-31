@@ -11,15 +11,13 @@ import {
   TrainingAppointmentBody,
 } from "../../services/db/fahrschule/trainingAppointment.js";
 import {
-  uploadFileService,
-  deleteFileService,
-} from "../../services/db/fahrschule/file-upload-service.js";
-import {
   DrivingAppointmentTypes,
   TrainingTestType,
 } from "../../services/Types/index.js";
 import { messages } from "../../config/messages.js";
 import { TrainingAppointmentStatus } from "@prisma/client";
+import { uploadWithCleanup } from "../../services/files/robustFileOps.js";
+import { UploadedFile } from "express-fileupload";
 
 // @desc        Get appointments
 // route        GET api/v1/test_plans
@@ -161,56 +159,54 @@ const deleteAppointmentController: RequestHandler = asyncHandler(
   }
 );
 
+// Extend the payload type to allow signatureId
+interface UpdateDriveAppointmentPayload
+  extends Partial<IRegisterDriveAppointment> {
+  signatureId?: string;
+}
+
 // @desc        UPDATE test plan
 // route        PATCH api/test_plans/test_plan
 // @access      private
 const updateDriveAppointmentController: RequestHandler<
   { id: string },
   {},
-  Partial<IRegisterDriveAppointment> & { signature?: any }
+  UpdateDriveAppointmentPayload & { signature?: any }
 > = asyncHandler(async (req, res, next) => {
   const id = req.params.id;
-  let signatureId: string | undefined;
-  let uploadedFile = false;
+  let signature: UploadedFile | undefined;
+  if (req.files && req.files.signature) {
+    signature = Array.isArray(req.files.signature)
+      ? req.files.signature[0]
+      : req.files.signature;
+  }
   try {
-    // Get signature from req.files, not req.body
-    let signature;
-    if (req.files && req.files.signature) {
-      signature = Array.isArray(req.files.signature)
-        ? req.files.signature[0]
-        : req.files.signature;
-    }
-    // Do not destructure signature from req.body
-    const rest = { ...req.body };
+    let signatureId: string | undefined;
+    let payload: UpdateDriveAppointmentPayload = { ...req.body };
     if (signature) {
-      // Upload the signature file before DB transaction
-      const { fileRecord } = await uploadFileService({
-        file: {
-          name: signature.name,
-          data: signature.data,
-          mimetype: signature.mimetype,
-          size: signature.size,
-        },
+      // Use modular uploadWithCleanup for robust file upload and cleanup
+      await uploadWithCleanup(signature, async (fileId) => {
+        signatureId = fileId;
+        payload = { ...payload, signatureId };
+        // Call the DB update with the fileId
+        const updatedAppointment = await updateDriveAppointment(id, payload);
+        if (updatedAppointment.isOverlapping) {
+          res.status(409).json(updatedAppointment.data);
+        } else {
+          res.status(200).json(updatedAppointment.data);
+        }
+        return updatedAppointment;
       });
-      signatureId = fileRecord.id;
-      uploadedFile = true;
-    }
-    // Pass signatureId in the payload, do NOT pass signature
-    const payload = { ...rest, signatureId };
-    const updatedAppointment = await updateDriveAppointment(id, payload);
-    if (updatedAppointment.isOverlapping) {
-      res.status(409).json(updatedAppointment.data);
     } else {
-      res.status(200).json(updatedAppointment.data);
-    }
-  } catch (error) {
-    if (uploadedFile && signatureId) {
-      try {
-        await deleteFileService(signatureId);
-      } catch (deleteErr) {
-        // Optionally log or handle delete error
+      // No signature, just update
+      const updatedAppointment = await updateDriveAppointment(id, payload);
+      if (updatedAppointment.isOverlapping) {
+        res.status(409).json(updatedAppointment.data);
+      } else {
+        res.status(200).json(updatedAppointment.data);
       }
     }
+  } catch (error) {
     next(error);
   }
 });
