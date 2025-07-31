@@ -5,6 +5,26 @@ import prisma from "../../src/prismaClient.js";
 import { GetUserAuthInfoRequest } from "./authMiddleware.js";
 import { Prisma } from "@prisma/client";
 
+// Utility to strip file/buffer/function fields from an object (shallow)
+function stripFiles(obj: any) {
+  if (!obj || typeof obj !== "object") return obj;
+  const result: any = {};
+  for (const key in obj) {
+    if (
+      obj[key] &&
+      (typeof obj[key] === "function" ||
+        Buffer.isBuffer(obj[key]) ||
+        (typeof obj[key] === "object" &&
+          (obj[key] instanceof File || obj[key] instanceof Blob || Buffer.isBuffer(obj[key]))))
+    ) {
+      // skip file-like or function fields
+      continue;
+    }
+    result[key] = obj[key];
+  }
+  return result;
+}
+
 const auditLogMiddleware = (model: Prisma.ModelName) =>
   expressAsyncHandler(
     async (req: GetUserAuthInfoRequest, res: Response, next) => {
@@ -13,7 +33,9 @@ const auditLogMiddleware = (model: Prisma.ModelName) =>
         throw new Error("Unauthorized: No user found");
       }
 
+      // Use safeData for logging
       const data = req.body;
+      const safeData = stripFiles(data);
       const originalJson = res.json;
 
       // Capture created ID for POST
@@ -41,7 +63,7 @@ const auditLogMiddleware = (model: Prisma.ModelName) =>
                 action: "UPDATE",
                 model,
                 record_id: id,
-                details: compareChanges(original, data),
+                details: compareChanges(original, safeData),
               },
             });
           }
@@ -57,7 +79,7 @@ const auditLogMiddleware = (model: Prisma.ModelName) =>
                   action: "CREATE",
                   model,
                   record_id: recordId,
-                  details: { newData: data },
+                  details: { newData: safeData },
                 },
               });
             }

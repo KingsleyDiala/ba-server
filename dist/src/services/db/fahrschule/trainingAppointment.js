@@ -344,7 +344,7 @@ async function createDriveAppointment(payload) {
     });
 }
 async function updateDriveAppointment(id, data) {
-    const { product_id, ...payload } = data;
+    const { product_id, signatureId, ...payload } = data;
     return await prisma.$transaction(async (tx) => {
         // Fetch the current appointment from DB
         const current = await tx.trainingAppointment.findUnique({
@@ -361,7 +361,7 @@ async function updateDriveAppointment(id, data) {
             },
         });
         if (!current)
-            throw new NotFoundError("Appointment not found");
+            throw new NotFoundError("Termin nicht gefunden");
         // --- Handle cancellation and refund ---
         if (payload.status &&
             payload.status === TrainingAppointmentStatus.CANCELLED) {
@@ -374,7 +374,10 @@ async function updateDriveAppointment(id, data) {
                     },
                 });
                 const prevTrainingHour = await tx.trainingHours.findFirst({
-                    where: { class_id: current.class_id, product_id: current.product_id },
+                    where: {
+                        class_id: current.class_id,
+                        product_id: current.product_id,
+                    },
                 });
                 if (prevPriceListItem && prevTrainingHour) {
                     const prevStartDate = parseISO(current.start.toISOString());
@@ -424,14 +427,14 @@ async function updateDriveAppointment(id, data) {
         const instructorId = payload.instructor ?? current.instructor_id;
         if (!instructorId)
             throw new BadRequestError("Instructor ID is mandatory");
-        const instructor = await getInstructor({ id: instructorId });
+        const instructor = await getInstructor({ id: instructorId }, tx);
         // Validate vehicle
         const vehicleId = payload.vehicle ?? current.vehicle_id;
         if (vehicleId)
             await getVehicle({ id: vehicleId });
         // Validate student
         if (newStudentId)
-            await getStudentService({ id: newStudentId });
+            await getStudentService({ id: newStudentId }, tx);
         // Validate class
         if (newClassId)
             await getClass(newClassId);
@@ -551,11 +554,22 @@ async function updateDriveAppointment(id, data) {
                 }
             }
         }
+        // --- Handle completion logic ---
+        if (payload.status &&
+            payload.status === TrainingAppointmentStatus.COMPLETED) {
+            if (!signatureId) {
+                throw new BadRequestError("Unterschrift (PNG-Datei) ist erforderlich, um den Termin als abgeschlossen zu markieren.");
+            }
+            if (!payload.vehicle_mileage) {
+                throw new BadRequestError("Fahrzeugkilometerstand ist erforderlich, um den Termin als abgeschlossen zu markieren.");
+            }
+        }
         // Update appointment
         const updatedAppointment = await tx.trainingAppointment.update({
             where: { id },
             data: {
                 ...payload,
+                ...(signatureId && { signature: { connect: { id: signatureId } } }),
                 ...(payload.instructor && {
                     instructor: { connect: { id: payload.instructor } },
                 }),
@@ -574,6 +588,9 @@ async function updateDriveAppointment(id, data) {
             include: trainingAppointmentInclude,
         });
         return { data: updatedAppointment, isOverlapping: false };
+    }, {
+        maxWait: 10000, // how long to wait for a connection (ms)
+        timeout: 10000, // total transaction timeout (ms)
     });
 }
 export { getAllTrainingAppointments, createDriveAppointment, getTrainingAppointment, createTestAppointment, updateDriveAppointment, updateTestAppointment, deleteTrainingAppointments, checkTrainingAppointmentExist, validateTrainingAppointmentExist, };

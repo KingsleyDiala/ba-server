@@ -11,6 +11,10 @@ import {
   TrainingAppointmentBody,
 } from "../../services/db/fahrschule/trainingAppointment.js";
 import {
+  uploadFileService,
+  deleteFileService,
+} from "../../services/db/fahrschule/file-upload-service.js";
+import {
   DrivingAppointmentTypes,
   TrainingTestType,
 } from "../../services/Types/index.js";
@@ -163,21 +167,50 @@ const deleteAppointmentController: RequestHandler = asyncHandler(
 const updateDriveAppointmentController: RequestHandler<
   { id: string },
   {},
-  Partial<IRegisterDriveAppointment>
+  Partial<IRegisterDriveAppointment> & { signature?: any }
 > = asyncHandler(async (req, res, next) => {
+  const id = req.params.id;
+  let signatureId: string | undefined;
+  let uploadedFile = false;
   try {
-    const payload = req.body;
-    const id = req.params.id;
-
+    // Get signature from req.files, not req.body
+    let signature;
+    if (req.files && req.files.signature) {
+      signature = Array.isArray(req.files.signature)
+        ? req.files.signature[0]
+        : req.files.signature;
+    }
+    // Do not destructure signature from req.body
+    const rest = { ...req.body };
+    if (signature) {
+      // Upload the signature file before DB transaction
+      const { fileRecord } = await uploadFileService({
+        file: {
+          name: signature.name,
+          data: signature.data,
+          mimetype: signature.mimetype,
+          size: signature.size,
+        },
+      });
+      signatureId = fileRecord.id;
+      uploadedFile = true;
+    }
+    // Pass signatureId in the payload, do NOT pass signature
+    const payload = { ...rest, signatureId };
     const updatedAppointment = await updateDriveAppointment(id, payload);
-
-    // Send a success response with appropriate status code and response
     if (updatedAppointment.isOverlapping) {
       res.status(409).json(updatedAppointment.data);
     } else {
       res.status(200).json(updatedAppointment.data);
     }
   } catch (error) {
+    if (uploadedFile && signatureId) {
+      try {
+        await deleteFileService(signatureId);
+      } catch (deleteErr) {
+        // Optionally log or handle delete error
+      }
+    }
     next(error);
   }
 });

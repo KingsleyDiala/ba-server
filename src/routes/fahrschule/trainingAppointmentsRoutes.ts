@@ -15,8 +15,12 @@ import {
 } from "../../middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+import fileUpload from "express-fileupload";
 
 const trainingAppointmentsRoutes = express.Router();
+
+// Enable file upload middleware
+trainingAppointmentsRoutes.use(fileUpload());
 
 const testFields = [
   "type",
@@ -56,29 +60,10 @@ trainingAppointmentsRoutes.post(
   createTestAppointmentController
 );
 
-const driveFields: string[] = [
-  "product_id",
-  "start",
-  "status",
-  "end",
-  "price",
-  "instructor",
-  "vehicle",
-  "student",
-  "refund_customer",
-  "notes",
-  "payments",
-  "class",
-  "units",
-  "email_invoice",
-  "archive_at",
-];
-
 // Create drive appointments (Fahrtermin)
 trainingAppointmentsRoutes.post(
   "/practical",
   protect,
-  validateExactFields(driveFields),
   validateCreateBody,
   auditLogMiddleware("TrainingAppointment"),
   createDriveAppointmentController
@@ -98,7 +83,6 @@ trainingAppointmentsRoutes
 trainingAppointmentsRoutes.post(
   "/practical/:id",
   protect,
-  validateExactFields(driveFields),
   validateUpdateBody,
   auditLogMiddleware("TrainingAppointment"),
   updateDriveAppointmentController
