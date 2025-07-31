@@ -351,6 +351,7 @@ model Vehicle {
   chassis_no          String                @db.VarChar(50)
   transmission        String                @db.VarChar(10)
   status              String                @db.VarChar(30)
+  current_millage     String?               @db.VarChar(10)
   created_at          DateTime              @default(now()) @db.Timestamp(6)
   deleted_at          DateTime?             @db.Timestamp(6)
   archived_at         DateTime?             @db.Timestamp(6)
@@ -458,6 +459,7 @@ model TrainingAppointment {
   units               Int?
   instructor_notes     String?
   vehicle_mileage     String?                   @db.VarChar(10)
+  signed_at           DateTime?
   signature_id        String?
   signature           File?                     @relation(fields: [signature_id], references: [id])
   end                 DateTime                  @db.Timestamp(6)

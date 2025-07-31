@@ -361,7 +361,7 @@ async function updateDriveAppointment(id, data) {
             },
         });
         if (!current)
-            throw new NotFoundError("Termin nicht gefunden");
+            throw new NotFoundError("Appointment not found");
         // --- Handle cancellation and refund ---
         if (payload.status &&
             payload.status === TrainingAppointmentStatus.CANCELLED) {
@@ -563,13 +563,24 @@ async function updateDriveAppointment(id, data) {
             if (!payload.vehicle_mileage) {
                 throw new BadRequestError("Fahrzeugkilometerstand ist erforderlich, um den Termin als abgeschlossen zu markieren.");
             }
+            // If appointment has a vehicle, update its mileage
+            const vehicleId = payload.vehicle ?? current.vehicle_id;
+            if (vehicleId && payload.vehicle_mileage) {
+                await tx.vehicle.update({
+                    where: { id: vehicleId },
+                    data: { current_millage: payload.vehicle_mileage },
+                });
+            }
         }
         // Update appointment
         const updatedAppointment = await tx.trainingAppointment.update({
             where: { id },
             data: {
                 ...payload,
-                ...(signatureId && { signature: { connect: { id: signatureId } } }),
+                ...(signatureId && {
+                    signature: { connect: { id: signatureId } },
+                    signed_at: new Date(),
+                }),
                 ...(payload.instructor && {
                     instructor: { connect: { id: payload.instructor } },
                 }),
