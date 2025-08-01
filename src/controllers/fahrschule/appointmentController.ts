@@ -177,7 +177,7 @@ const updateDriveAppointmentController: RequestHandler<
   UpdateDriveAppointmentPayload & { signature?: any; bucket?: string }
 > = asyncHandler(async (req, res, next) => {
   const id = req.params.id;
-  let signature: UploadedFile;
+  let signature: UploadedFile | undefined;
   if (req.files && req.files.signature) {
     signature = Array.isArray(req.files.signature)
       ? req.files.signature[0]
