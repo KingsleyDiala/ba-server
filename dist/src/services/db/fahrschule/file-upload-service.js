@@ -1,7 +1,7 @@
 import { S3Client, PutObjectCommand, ObjectCannedACL, DeleteObjectCommand, } from "@aws-sdk/client-s3";
 import prisma from "../../../prismaClient.js";
-import { BadRequestError } from "../../../../src/middleware/appError.js";
-import { getS3FileUrl } from "../../../../src/utils/get-s3-file-url.js";
+import { BadRequestError } from "../../../middleware/appError.js";
+import { getS3FileUrl } from "../../../utils/get-s3-file-url.js";
 const s3Client = new S3Client({
     region: process.env.AWS_REGION,
     credentials: {
@@ -9,6 +9,7 @@ const s3Client = new S3Client({
         secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
     },
 });
+const AWS_S3_BUCKET_NAME = process.env.AWS_S3_BUCKET_NAME;
 const include = {
     students: { include: { image: true }, where: { deleted_at: null } },
     instructors: { include: { image: true }, where: { deleted_at: null } },
@@ -112,7 +113,7 @@ export async function getFileService(fileId, tx) {
         throw new BadRequestError("No file id provided");
     const client = tx || prisma;
     const fileRecord = await client.file.findUnique({
-        where: { id: fileId },
+        where: { id: fileId, bucket: { equals: AWS_S3_BUCKET_NAME } },
         include,
     });
     if (!fileRecord)
@@ -120,7 +121,9 @@ export async function getFileService(fileId, tx) {
     return { fileRecord };
 }
 export async function listFilesService(query = {}, tx) {
-    const where = {};
+    const where = {
+        bucket: { equals: AWS_S3_BUCKET_NAME },
+    };
     if (query.id)
         where.id = query.id;
     if (query.bucket)

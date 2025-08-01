@@ -5,6 +5,7 @@ import { validateUpdateFile, validateUploadFile, validateDeleteFiles, } from "..
 import { protect } from "../../../src/middleware/authMiddleware.js";
 import { getFileAnalyticsController } from "../../controllers/fahrschule/file-analytics-controller.js";
 import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+import { getSignedFileUrlController } from "../../controllers/fahrschule/file-upload-controller.js";
 const fileUploadRouter = Router();
 // Enable file upload middleware
 fileUploadRouter.use(fileUpload());
@@ -22,5 +23,7 @@ fileUploadRouter.delete("/file", protect, validateDeleteFiles, auditLogMiddlewar
 fileUploadRouter.delete("/file/:fileId", protect, validateDeleteFiles, auditLogMiddleware("File"), deleteFileController); // For single deletion
 // GET /api/fahrschule/analytics
 fileUploadRouter.get("/analytics", protect, getFileAnalyticsController);
+// Route to get a signed URL for a private file
+fileUploadRouter.get("/signed-url/:fileId", protect, getSignedFileUrlController);
 export default fileUploadRouter;
 //# sourceMappingURL=file-upload-routes.js.map

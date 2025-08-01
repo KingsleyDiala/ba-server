@@ -16,7 +16,11 @@ import {
 } from "../../services/Types/index.js";
 import { messages } from "../../config/messages.js";
 import { TrainingAppointmentStatus } from "@prisma/client";
-import { uploadWithCleanup } from "../../services/files/robustFileOps.js";
+import {
+  uploadWithCleanup,
+  robustDeleteFile,
+} from "../../services/files/robustFileOps.js";
+import { UploadedFile } from "express-fileupload";
 
 // @desc        Get appointments
 // route        GET api/v1/test_plans
@@ -173,7 +177,7 @@ const updateDriveAppointmentController: RequestHandler<
   UpdateDriveAppointmentPayload & { signature?: any; bucket?: string }
 > = asyncHandler(async (req, res, next) => {
   const id = req.params.id;
-  let signature;
+  let signature: UploadedFile;
   if (req.files && req.files.signature) {
     signature = Array.isArray(req.files.signature)
       ? req.files.signature[0]
@@ -183,8 +187,12 @@ const updateDriveAppointmentController: RequestHandler<
   let payload: UpdateDriveAppointmentPayload = { ...req.body };
   try {
     if (signature) {
-      // Upload the file and get the fileId, cleanup on error
-      signatureId = await uploadWithCleanup(signature);
+      // Always use the private bucket for signatures
+      const privateBucket = process.env.AWS_S3_PRIVATE_BUCKET_NAME;
+      signatureId = await uploadWithCleanup(
+        signature,
+        privateBucket ? { bucket: privateBucket } : undefined
+      );
       payload = { ...payload, signatureId };
     }
     // Now perform the DB update
@@ -195,6 +203,18 @@ const updateDriveAppointmentController: RequestHandler<
       res.status(200).json(updatedAppointment.data);
     }
   } catch (error) {
+    // If upload succeeded but DB update failed, clean up the uploaded file
+    if (signatureId) {
+      try {
+        await robustDeleteFile(signatureId);
+      } catch (cleanupErr) {
+        // Optionally log cleanup error
+        console.error(
+          "Error during cleanup of uploaded signature file:",
+          cleanupErr
+        );
+      }
+    }
     next(error);
   }
 });

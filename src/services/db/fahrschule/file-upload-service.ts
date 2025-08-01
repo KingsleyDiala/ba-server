@@ -5,8 +5,8 @@ import {
   DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import prisma from "../../../prismaClient.js";
-import { BadRequestError } from "../../../../src/middleware/appError.js";
-import { getS3FileUrl } from "../../../../src/utils/get-s3-file-url.js";
+import { BadRequestError } from "../../../middleware/appError.js";
+import { getS3FileUrl } from "../../../utils/get-s3-file-url.js";
 import { Prisma } from "@prisma/client";
 
 const s3Client = new S3Client({
@@ -16,6 +16,8 @@ const s3Client = new S3Client({
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
   },
 });
+
+const AWS_S3_BUCKET_NAME = process.env.AWS_S3_BUCKET_NAME;
 
 const include: Prisma.FileInclude = {
   students: { include: { image: true }, where: { deleted_at: null } },
@@ -179,7 +181,7 @@ export async function getFileService(
   if (!fileId) throw new BadRequestError("No file id provided");
   const client = tx || prisma;
   const fileRecord = await client.file.findUnique({
-    where: { id: fileId },
+    where: { id: fileId, bucket: { equals: AWS_S3_BUCKET_NAME } },
     include,
   });
   if (!fileRecord) throw new BadRequestError("File not found");
@@ -203,7 +205,9 @@ export async function listFilesService(
   query: FileQuery = {},
   tx?: Prisma.TransactionClient
 ) {
-  const where: Prisma.FileWhereInput = {};
+  const where: Prisma.FileWhereInput = {
+    bucket: { equals: AWS_S3_BUCKET_NAME },
+  };
   if (query.id) where.id = query.id;
   if (query.bucket) where.bucket = query.bucket;
   if (query.file_name) where.file_name = query.file_name;
