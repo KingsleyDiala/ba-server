@@ -1,6 +1,19 @@
 import asyncHandler from "express-async-handler";
 import { uploadFileService, updateFileService, uploadMultipleFilesService, getFileService, listFilesService, deleteFileService, } from "../../services/db/fahrschule/file-upload-service.js";
 import { BadRequestError } from "../../../src/middleware/appError.js";
+import { getFileSignedUrl } from "../../services/files/signedUrlService.js";
+// Example endpoint to get a signed URL for a file
+export const getSignedFileUrlController = asyncHandler(async (req, res, next) => {
+    try {
+        const { fileId } = req.params;
+        // Optionally: check user permissions here
+        const url = await getFileSignedUrl(fileId, 60); // 60 seconds expiry
+        res.status(200).json({ url });
+    }
+    catch (error) {
+        next(error);
+    }
+});
 export const uploadFileController = asyncHandler(async (req, res, next) => {
     try {
         const file = req.files?.file;

@@ -1,7 +1,7 @@
 import asyncHandler from "express-async-handler";
 import { getAllTrainingAppointments, getTrainingAppointment, createTestAppointment, deleteTrainingAppointments, createDriveAppointment, updateTestAppointment, updateDriveAppointment, } from "../../services/db/fahrschule/trainingAppointment.js";
 import { messages } from "../../config/messages.js";
-import { uploadWithCleanup } from "../../services/files/robustFileOps.js";
+import { uploadWithCleanup, robustDeleteFile, } from "../../services/files/robustFileOps.js";
 // @desc        Get appointments
 // route        GET api/v1/test_plans
 // @access      Private
@@ -104,8 +104,9 @@ const updateDriveAppointmentController = asyncHandler(async (req, res, next) => 
     let payload = { ...req.body };
     try {
         if (signature) {
-            // Upload the file and get the fileId, cleanup on error
-            signatureId = await uploadWithCleanup(signature);
+            // Always use the private bucket for signatures
+            const privateBucket = process.env.AWS_S3_PRIVATE_BUCKET_NAME;
+            signatureId = await uploadWithCleanup(signature, privateBucket ? { bucket: privateBucket } : undefined);
             payload = { ...payload, signatureId };
         }
         // Now perform the DB update
@@ -118,6 +119,16 @@ const updateDriveAppointmentController = asyncHandler(async (req, res, next) => 
         }
     }
     catch (error) {
+        // If upload succeeded but DB update failed, clean up the uploaded file
+        if (signatureId) {
+            try {
+                await robustDeleteFile(signatureId);
+            }
+            catch (cleanupErr) {
+                // Optionally log cleanup error
+                console.error("Error during cleanup of uploaded signature file:", cleanupErr);
+            }
+        }
         next(error);
     }
 });
