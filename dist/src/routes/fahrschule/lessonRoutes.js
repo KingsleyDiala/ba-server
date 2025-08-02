@@ -1,9 +1,9 @@
 import express from "express";
-import { getLessonsController, getLessonController, registerLesson, updateLessonController, deleteLessonController, } from "../../controllers/fahrschule/lessonController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
-import { createLessonValidatorMiddleware, deleteLessonValidatorMiddleware, editLessonValidatorMiddleware, } from "../../../src/middleware/validators/fahrschule/lessonValidationMiddleware.js";
+import { getLessonsController, getLessonController, registerLesson, updateLessonController, deleteLessonController, } from "@/controllers/fahrschule/lessonController.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import { createLessonValidatorMiddleware, deleteLessonValidatorMiddleware, editLessonValidatorMiddleware, } from "@/middleware/validators/fahrschule/lessonValidationMiddleware.js";
 const lessonRoutes = express.Router();
 const allowedCreateFields = [
     "training_course_id",

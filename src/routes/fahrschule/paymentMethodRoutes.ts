@@ -5,9 +5,9 @@ import {
   deletePaymentMethod,
   getPaymentMethods,
   getPaymentMethod,
-} from "../../controllers/fahrschule/paymentMethodController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/controllers/fahrschule/paymentMethodController.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const studentPaymentMethodRoutes = express.Router();
 

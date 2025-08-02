@@ -3,16 +3,13 @@ import {
   transactionInvoiceBodyTemplate,
   TTrainingInvoiceData,
 } from "../../../../src/templates/invoice/credit-transaction.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { TrainingInvoice } from "@prisma/client";
 import { Browser, Page } from "puppeteer";
 import ejs from "ejs";
-import { getPuppeteerBrowser } from "../../../../src/utils/puppeteer-browser.js";
-import { formatDate } from "../../../../src/utils/format-date.js";
+import { getPuppeteerBrowser } from "@/utils/puppeteer-browser.js";
+import { formatDate } from "@/utils/format-date.js";
 
 // Return all invoices
 async function getAllInvoicesService(props: { id?: string }) {

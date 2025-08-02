@@ -6,7 +6,7 @@ import {
   createTuv,
   updateTuv as patchTuv,
   deleteTuvs,
-} from "../../services/db/fahrschule/tuvs.js";
+} from "@/services/db/fahrschule/tuvs.js";
 
 // @desc        Get tuvs
 // route        GET api/v1/tuvs/

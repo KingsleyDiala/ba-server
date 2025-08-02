@@ -14,16 +14,16 @@ import {
   registerPriceListEntryType,
   updatePriceListEntryType,
   deletePriceListEntryType,
-} from "../../controllers/fahrschule/priceListController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+} from "@/controllers/fahrschule/priceListController.js";
+import { protect } from "@/middleware/authMiddleware.js";
 import {
   createPriceListValidatorMiddleware as validateCreateBody,
   updatePriceListValidatorMiddleware as validateUpdateBody,
   createPriceListItemValidatorMiddleware as validateCreateItemBody,
   updatePriceListItemValidatorMiddleware as validateUpdateItemBody,
-} from "../../middleware/validators/fahrschule/priceListMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/priceListMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const priceListRoutes = express.Router();
 const priceListItemsRoutes = express.Router();

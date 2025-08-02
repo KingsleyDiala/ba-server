@@ -1,11 +1,11 @@
 import { Router } from "express";
 import fileUpload from "express-fileupload";
-import { uploadFileController, updateFileController, getFileController, listFilesController, deleteFileController, } from "../../controllers/fahrschule/file-upload-controller.js";
-import { validateUpdateFile, validateUploadFile, validateDeleteFiles, } from "../../../src/middleware/validators/fahrschule/file-upload-validation-middleware.js";
-import { protect } from "../../../src/middleware/authMiddleware.js";
-import { getFileAnalyticsController } from "../../controllers/fahrschule/file-analytics-controller.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
-import { getSignedFileUrlController } from "../../controllers/fahrschule/file-upload-controller.js";
+import { uploadFileController, updateFileController, getFileController, listFilesController, deleteFileController, } from "@/controllers/fahrschule/file-upload-controller.js";
+import { validateUpdateFile, validateUploadFile, validateDeleteFiles, } from "@/middleware/validators/fahrschule/file-upload-validation-middleware.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import { getFileAnalyticsController } from "@/controllers/fahrschule/file-analytics-controller.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import { getSignedFileUrlController } from "@/controllers/fahrschule/file-upload-controller.js";
 const fileUploadRouter = Router();
 // Enable file upload middleware
 fileUploadRouter.use(fileUpload());

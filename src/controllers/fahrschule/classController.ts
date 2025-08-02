@@ -6,7 +6,7 @@ import {
   createClass,
   updateClass as patchClass,
   deleteClasses,
-} from "../../services/db/fahrschule/classes.js";
+} from "@/services/db/fahrschule/classes.js";
 
 // @desc        Get classes
 // route        GET api/v1/classes/

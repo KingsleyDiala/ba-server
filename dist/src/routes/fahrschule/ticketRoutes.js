@@ -1,8 +1,8 @@
 import express from "express";
-import { registerTicket, updateTicket, deleteTicket, getTickets, getTicket, } from "../../controllers/fahrschule/ticketController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import { updateValidatorMiddleware, deleteValidatorMiddleware, registerTicketValidatorMiddleware, } from "../../middleware/validators/auth/reqValidatorMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+import { registerTicket, updateTicket, deleteTicket, getTickets, getTicket, } from "@/controllers/fahrschule/ticketController.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import { updateValidatorMiddleware, deleteValidatorMiddleware, registerTicketValidatorMiddleware, } from "@/middleware/validators/auth/reqValidatorMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 const ticketRoutes = express.Router();
 ticketRoutes
     .route("/")

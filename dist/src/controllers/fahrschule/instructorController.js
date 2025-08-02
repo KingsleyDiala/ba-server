@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructorService, deleteInstructors, getAvailableVehiclesService, getAvailabilityService, getInstructorAvailabilityDaysService, getInstructorAppointmentsService, } from "../../services/db/fahrschule/instructors.js";
+import { getAllInstructors, getInstructor as getSingleInstructor, createInstructor, updateInstructorService, deleteInstructors, getAvailableVehiclesService, getAvailabilityService, getInstructorAvailabilityDaysService, getInstructorAppointmentsService, } from "@/services/db/fahrschule/instructors.js";
 // @desc        Get instructors
 // route        GET api/v1/instructors/
 // @access      Private

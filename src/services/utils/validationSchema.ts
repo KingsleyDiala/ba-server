@@ -5,8 +5,8 @@ import {
   commonStringValidator,
   commonUrlValidator,
   commonIntValidator,
-} from "../../utils/validation.js";
-import { BadRequestError } from "../../middleware/appError.js";
+} from "@/utils/validation.js";
+import { BadRequestError } from "@/middleware/appError.js";
 import { body } from "express-validator";
 
 const validationSchemas = {

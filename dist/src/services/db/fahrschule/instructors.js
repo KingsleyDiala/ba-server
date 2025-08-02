@@ -1,5 +1,5 @@
-import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
-import { messages } from "../../../config/messages.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "@/middleware/appError.js";
+import { messages } from "@/config/messages.js";
 import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
 import { generateUniqueNumericalID, getFormattedDate, } from "../auxFunctions.js";

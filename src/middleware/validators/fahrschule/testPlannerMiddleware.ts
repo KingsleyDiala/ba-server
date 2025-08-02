@@ -1,6 +1,6 @@
 import expressAsyncHandler from "express-async-handler";
 import { z } from "zod";
-import { ExamStatus, TrainingTestType } from "../../../services/Types/index.js";
+import { ExamStatus, TrainingTestType } from "@/services/Types/index.js";
 
 // Zod schemas
 const createTestPlannerSchema = z.object({

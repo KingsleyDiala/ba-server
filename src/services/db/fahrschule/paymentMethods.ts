@@ -1,7 +1,4 @@
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { Prisma, StudentPaymentMethod } from "@prisma/client";
 import { generateUniqueNumericalID } from "../auxFunctions.js";

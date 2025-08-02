@@ -12,7 +12,7 @@ jest.unstable_mockModule("../../../prismaClient.js", () => ({
   },
 }));
 
-jest.unstable_mockModule("../../../middleware/appError.js", () => ({
+jest.unstable_mockModule("@/middleware/appError.js", () => ({
   ConflictError: class ConflictError extends Error {
     constructor(message: string, meta?: any) {
       super(message);
@@ -39,8 +39,7 @@ let ConflictError: any;
 
 beforeAll(async () => {
   prisma = (await import("../../../prismaClient.js")).default;
-  ConflictError = (await import("../../../middleware/appError.js"))
-    .ConflictError;
+  ConflictError = (await import("@/middleware/appError.js")).ConflictError;
   validateInstructorAvailability = (await import("../../fahrschule/course.js"))
     .validateInstructorAvailability;
 });
@@ -158,8 +157,7 @@ describe("validateStudentAvailability", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
-    ConflictError = (await import("../../../middleware/appError.js"))
-      .ConflictError;
+    ConflictError = (await import("@/middleware/appError.js")).ConflictError;
     validateStudentAvailability = (await import("../../fahrschule/course.js"))
       .validateStudentAvailability;
   });
@@ -408,7 +406,7 @@ describe("validateCourseDates", () => {
   beforeAll(async () => {
     validateCourseDates = (await import("../../fahrschule/course.js"))
       .validateCourseDates;
-    BadRequestError = (await import("../../../middleware/appError.js"))
+    BadRequestError = (await import("@/middleware/appError.js"))
       .BadRequestError;
   });
 
@@ -529,10 +527,9 @@ describe("validateTrainingCourse", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
-    BadRequestError = (await import("../../../middleware/appError.js"))
+    BadRequestError = (await import("@/middleware/appError.js"))
       .BadRequestError;
-    NotFoundError = (await import("../../../middleware/appError.js"))
-      .NotFoundError;
+    NotFoundError = (await import("@/middleware/appError.js")).NotFoundError;
     validateTrainingCourse = (await import("../../fahrschule/course.js"))
       .validateTrainingCourse;
   });

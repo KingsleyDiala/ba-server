@@ -6,7 +6,7 @@ import {
   getAllInvoicesService,
   getInvoicePDFService,
   updateInvoiceService,
-} from "../../../src/services/db/fahrschule/invoiceServcie.js";
+} from "@/services/db/fahrschule/invoiceServcie.js";
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
 

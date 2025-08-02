@@ -1,10 +1,7 @@
 import prisma from "../../../prismaClient.js";
 import { Prisma, Vehicle } from "@prisma/client";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
-import { messages } from "../../../config/messages.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { messages } from "@/config/messages.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 
 // Return all vehicles

@@ -1,9 +1,9 @@
-import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { validateClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors } from "./instructors.js";
-import { compareArrays } from "../../../utils/compareArrays.js";
+import { compareArrays } from "@/utils/compareArrays.js";
 import { studentInclude } from "./include-objects.js";
 import { uploadFileService } from "./file-upload-service.js";
 // Return all students

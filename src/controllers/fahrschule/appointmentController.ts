@@ -9,18 +9,18 @@ import {
   updateTestAppointment,
   updateDriveAppointment,
   TrainingAppointmentBody,
-} from "../../services/db/fahrschule/trainingAppointment.js";
+} from "@/services/db/fahrschule/trainingAppointment.js";
 import {
   DrivingAppointmentTypes,
   TrainingTestType,
-} from "../../services/Types/index.js";
-import { messages } from "../../config/messages.js";
+} from "@/services/Types/index.js";
 import { TrainingAppointmentStatus } from "@prisma/client";
 import {
   uploadWithCleanup,
   robustDeleteFile,
-} from "../../services/files/robustFileOps.js";
+} from "@/services/files/robustFileOps.js";
 import { UploadedFile } from "express-fileupload";
+import { messages } from "@/config/messages.js";
 
 // @desc        Get appointments
 // route        GET api/v1/test_plans

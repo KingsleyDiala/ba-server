@@ -1,7 +1,7 @@
 import express from "express";
-import { registerClass, updateClass, deleteClass, getClasses, getClass, } from "../../controllers/fahrschule/classController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+import { registerClass, updateClass, deleteClass, getClasses, getClass, } from "@/controllers/fahrschule/classController.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 const classRoutes = express.Router();
 classRoutes.post("/", protect, auditLogMiddleware("Class"), registerClass);
 classRoutes.get("/", protect, getClasses);

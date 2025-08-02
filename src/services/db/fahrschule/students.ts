@@ -2,13 +2,13 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from "../../../middleware/appError.js";
+} from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { Prisma, Student } from "@prisma/client";
 import { validateClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors } from "./instructors.js";
-import { compareArrays } from "../../../utils/compareArrays.js";
+import { compareArrays } from "@/utils/compareArrays.js";
 import { studentInclude } from "./include-objects.js";
 import { UploadedFile } from "express-fileupload";
 import { uploadFileService } from "./file-upload-service.js";

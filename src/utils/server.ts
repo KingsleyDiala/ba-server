@@ -1,48 +1,45 @@
 import express from "express";
 import cors from "cors";
-import { protect } from "../../src/middleware/authMiddleware.js";
+import { protect } from "@/middleware/authMiddleware.js";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import {
   authLimiter,
   customLimiter,
   globalLimiter,
-} from "../../src/middleware/rateLimiterMiddlware.js";
-import authRoutes from "../../src/routes/authRoutes.js";
-import userRoutes from "../../src/routes/userRoutes.js";
-import appThemeRoutes from "../../src/routes/appTheme.js";
-import countriesRoute from "../../src/routes/countries.js";
-import ticketRoutes from "../../src/routes/fahrschule/ticketRoutes.js";
-import studentRoutes from "../../src/routes/fahrschule/studentRoutes.js";
-import instructorRoutes from "../../src/routes/fahrschule/instructorRoutes.js";
-import branchRoutes from "../../src/routes/fahrschule/branchRoutes.js";
-import classRoutes from "../../src/routes/fahrschule/classRoutes.js";
-import studentPaymentMethodRoutes from "../../src/routes/fahrschule/paymentMethodRoutes.js";
-import tuvRoutes from "../../src/routes/fahrschule/tuvRoutes.js";
-import courseRoutes from "../../src/routes/fahrschule/courseRoutes.js";
-import lessonRoutes from "../../src/routes/fahrschule/lessonRoutes.js";
-import benefactorRoutes from "../../src/routes/fahrschule/benefactorRoutes.js";
-import vehicleRoutes from "../../src/routes/fahrschule/vehicleRoutes.js";
+} from "@/middleware/rateLimiterMiddlware.js";
+import authRoutes from "@/routes/authRoutes.js";
+import userRoutes from "@/routes/userRoutes.js";
+import appThemeRoutes from "@/routes/appTheme.js";
+import countriesRoute from "@/routes/countries.js";
+import ticketRoutes from "@/routes/fahrschule/ticketRoutes.js";
+import studentRoutes from "@/routes/fahrschule/studentRoutes.js";
+import instructorRoutes from "@/routes/fahrschule/instructorRoutes.js";
+import branchRoutes from "@/routes/fahrschule/branchRoutes.js";
+import classRoutes from "@/routes/fahrschule/classRoutes.js";
+import studentPaymentMethodRoutes from "@/routes/fahrschule/paymentMethodRoutes.js";
+import tuvRoutes from "@/routes/fahrschule/tuvRoutes.js";
+import courseRoutes from "@/routes/fahrschule/courseRoutes.js";
+import lessonRoutes from "@/routes/fahrschule/lessonRoutes.js";
+import benefactorRoutes from "@/routes/fahrschule/benefactorRoutes.js";
+import vehicleRoutes from "@/routes/fahrschule/vehicleRoutes.js";
 import testPlannerRoutes, {
   availableTestPlansRoutes,
-} from "../../src/routes/fahrschule/testPlannerRoutes.js";
-import trainingAppointmentsRoutes from "../../src/routes/fahrschule/trainingAppointmentsRoutes.js";
+} from "@/routes/fahrschule/testPlannerRoutes.js";
+import trainingAppointmentsRoutes from "@/routes/fahrschule/trainingAppointmentsRoutes.js";
 import priceListRoutes, {
   priceListEntryProductsRoutes,
   priceListItemsRoutes,
-} from "../../src/routes/fahrschule/priceListRoutes.js";
-import taxRateRoutes from "../../src/routes/fahrschule/static-data/taxRateRoutes.js";
-import priceListEntryTypeRoutes from "../../src/routes/fahrschule/static-data/priceListEntryTypesRoutes.js";
-import trainingDetailRoutes from "../../src/routes/fahrschule/trainingDetailsRoutes.js";
-import creditTransactionRoutes from "../../src/routes/fahrschule/creditTransactionRoutes.js";
-import {
-  errorHandler,
-  notFound,
-} from "../../src/middleware/errorMiddleware.js";
+} from "@/routes/fahrschule/priceListRoutes.js";
+import taxRateRoutes from "@/routes/fahrschule/static-data/taxRateRoutes.js";
+import priceListEntryTypeRoutes from "@/routes/fahrschule/static-data/priceListEntryTypesRoutes.js";
+import trainingDetailRoutes from "@/routes/fahrschule/trainingDetailsRoutes.js";
+import creditTransactionRoutes from "@/routes/fahrschule/creditTransactionRoutes.js";
+import { errorHandler, notFound } from "@/middleware/errorMiddleware.js";
 import * as dotenv from "dotenv";
-import invoiceRoutes from "../../src/routes/fahrschule/invoice-routes.js";
-import fileUploadRouter from "../../src/routes/fahrschule/file-upload-routes.js";
-import featuredImageRouter from "../../src/routes/fahrschule/featured-image-routes.js";
+import invoiceRoutes from "@/routes/fahrschule/invoice-routes.js";
+import fileUploadRouter from "@/routes/fahrschule/file-upload-routes.js";
+import featuredImageRouter from "@/routes/fahrschule/featured-image-routes.js";
 
 export function createServer() {
   dotenv.config();

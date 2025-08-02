@@ -6,18 +6,18 @@ import {
   forgotPassword,
   resetPassword,
   validateToken,
-} from "../controllers/authController.js";
+} from "@/controllers/authController.js";
 import {
   protect,
   resetPasswordMiddleware,
-} from "../middleware/authMiddleware.js";
+} from "@/middleware/authMiddleware.js";
 import {
   loginValidatorMiddleware,
   signupValidatorMiddleware,
   forgotPasswordValidatorMiddleware,
-} from "../middleware/validators/auth/reqValidatorMiddleware.js";
-import validateExactFields from "../../src/middleware/validators/fahrschule/validateExactFields.js";
-import loginLogMiddleware from "../../src/middleware/loginLogMiddleware.js";
+} from "@/middleware/validators/auth/reqValidatorMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
+import loginLogMiddleware from "@/middleware/loginLogMiddleware.js";
 
 const authRoutes = express.Router();
 

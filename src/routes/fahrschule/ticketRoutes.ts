@@ -5,14 +5,14 @@ import {
   deleteTicket,
   getTickets,
   getTicket,
-} from "../../controllers/fahrschule/ticketController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+} from "@/controllers/fahrschule/ticketController.js";
+import { protect } from "@/middleware/authMiddleware.js";
 import {
   updateValidatorMiddleware,
   deleteValidatorMiddleware,
   registerTicketValidatorMiddleware,
-} from "../../middleware/validators/auth/reqValidatorMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/auth/reqValidatorMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const ticketRoutes = express.Router();
 

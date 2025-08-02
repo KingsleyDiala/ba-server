@@ -1,13 +1,13 @@
 import asyncHandler from "express-async-handler";
 import bcrypt from "bcrypt";
-import { getUserService, createUserService, checkUserExist, updateUserService, } from "../services/db/auth/userService.js";
+import { getUserService, createUserService, checkUserExist, updateUserService, } from "@/services/db/auth/userService.js";
 import { UserStatus } from "@prisma/client";
-import { generateUniqueNumericalID } from "../services/db/auxFunctions.js";
-import generateToken from "../utils/generateToken.js";
-import { sendResetPasswordEmail } from "../utils/sendGrid.js";
-import { updateTokenRecord, getTokenRecord, } from "../services/db/auth/index.js";
-import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
-import { BadRequestError, ConflictError, InternalServerError, UnauthorizedError, } from "../../src/middleware/appError.js";
+import { generateUniqueNumericalID } from "@/services/db/auxFunctions.js";
+import generateToken from "@/utils/generateToken.js";
+import { sendResetPasswordEmail } from "@/utils/sendGrid.js";
+import { updateTokenRecord, getTokenRecord } from "@/services/db/auth/index.js";
+import { convertKeysToCamelCase } from "@/utils/convertKeysToCamelCase.js";
+import { BadRequestError, ConflictError, InternalServerError, UnauthorizedError, } from "@/middleware/appError.js";
 import { isFuture } from "date-fns";
 // @desc        Auth user/set token
 // route        POST api/v1/auth/login

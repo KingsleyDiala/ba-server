@@ -6,12 +6,12 @@ import {
   updateUserService,
   deleteUsersService,
   createUserService,
-} from "../services/db/auth/userService.js";
+} from "@/services/db/auth/userService.js";
 import { Request } from "express";
 
 // Types
 import { User } from "@prisma/client";
-import { BadRequestError } from "../../src/middleware/appError.js";
+import { BadRequestError } from "@/middleware/appError.js";
 
 interface CustomRequest extends Request {
   user?: User;

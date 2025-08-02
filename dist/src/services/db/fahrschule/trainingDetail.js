@@ -1,5 +1,5 @@
-import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
-import { messages } from "../../../config/messages.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "@/middleware/appError.js";
+import { messages } from "@/config/messages.js";
 import prisma from "../../../prismaClient.js";
 import { checkClassExist } from "./classes.js";
 import { priceListEntryTypeService } from "./priceLists.js";

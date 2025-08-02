@@ -5,8 +5,8 @@ import {
   DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import prisma from "../../../prismaClient.js";
-import { BadRequestError } from "../../../middleware/appError.js";
-import { getS3FileUrl } from "../../../utils/get-s3-file-url.js";
+import { BadRequestError } from "@/middleware/appError.js";
+import { getS3FileUrl } from "@/utils/get-s3-file-url.js";
 import { Prisma } from "@prisma/client";
 
 const s3Client = new S3Client({

@@ -7,7 +7,15 @@
     "outDir": "dist",
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "baseUrl": "./",
+    "baseUrl": "src",
+    "paths": {
+      "@/*": ["*"],
+      "@/services/*": ["services/*"],
+      "@/middleware/*": ["middleware/*"],
+      "@/utils/*": ["utils/*"],
+      "@/config/*": ["config/*"],
+      "@/routes/*": ["routes/*"]
+    },
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "isolatedModules": true

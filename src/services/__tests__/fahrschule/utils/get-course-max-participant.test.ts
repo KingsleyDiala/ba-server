@@ -11,12 +11,12 @@ jest.unstable_mockModule("../../../../prismaClient.js", () => ({
 
 describe("getCurrentMaxParticipants", () => {
   let prisma: any;
-  let getCurrentMaxParticipants: typeof import("../../../utils/course/get-course-max-participant.js").default;
+  let getCurrentMaxParticipants: typeof import("@/utils/course/get-course-max-participant.js").default;
 
   beforeAll(async () => {
     prisma = (await import("../../../../prismaClient.js")).default;
     getCurrentMaxParticipants = (
-      await import("../../../utils/course/get-course-max-participant.js")
+      await import("@/utils/course/get-course-max-participant.js")
     ).default;
   });
 

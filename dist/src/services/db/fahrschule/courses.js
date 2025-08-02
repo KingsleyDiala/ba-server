@@ -1,12 +1,12 @@
 import prisma from "../../../prismaClient.js";
-import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "@/middleware/appError.js";
 import { validateClasses } from "./classes.js";
 import { validateStudents } from "./students.js";
-import { generateUniqueCourseId, prepareCourseCreateData, prepareCourseUpdateData, validateCourseDates, validateInstructorAvailability, validateStudentAvailability, } from "../../../../src/utils/fahrschule/course.js";
-import checkCourseExist from "../../utils/course/check-course-exists.js";
-import getCurrentMaxParticipants from "../../utils/course/get-course-max-participant.js";
-import validateLesson from "../../../../src/services/utils/course/validate-lesson.js";
-import { validateCourseDateNoOverlap } from "../../../../src/services/utils/course/validate-course-date-no-overlap.js";
+import { generateUniqueCourseId, prepareCourseCreateData, prepareCourseUpdateData, validateCourseDates, validateInstructorAvailability, validateStudentAvailability, } from "@/utils/fahrschule/course.js";
+import validateLesson from "@/services/utils/course/validate-lesson.js";
+import { validateCourseDateNoOverlap } from "@/services/utils/course/validate-course-date-no-overlap.js";
+import checkCourseExist from "@/services/utils/course/check-course-exists.js";
+import getCurrentMaxParticipants from "@/services/utils/course/get-course-max-participant.js";
 // Return all courses
 async function getAllCourses() {
     const record = await prisma.trainingCourse.findMany({

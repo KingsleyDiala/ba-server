@@ -1,6 +1,6 @@
 import expressAsyncHandler from "express-async-handler";
 import { ValidationChain, validationResult } from "express-validator";
-import { validationSchemas } from "../../../services/utils/validationSchema.js";
+import { validationSchemas } from "@/services/utils/validationSchema.js";
 import { CreditTransactionType } from "@prisma/client";
 
 const creditTransactionValidationFields: ValidationChain[] = [

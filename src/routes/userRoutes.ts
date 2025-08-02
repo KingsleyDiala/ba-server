@@ -5,15 +5,15 @@ import {
   getUserController,
   getUsersController,
   createUserController,
-} from "../controllers/userController.js";
-import { protect } from "../middleware/authMiddleware.js";
+} from "@/controllers/userController.js";
+import { protect } from "@/middleware/authMiddleware.js";
 import {
   deleteValidatorMiddleware,
   updateValidatorMiddleware,
-} from "../middleware/validators/auth/reqValidatorMiddleware.js";
-import validateExactFields from "../../src/middleware/validators/fahrschule/validateExactFields.js";
-import { createUserValidatorMiddleware } from "../../src/middleware/validators/userMiddleware.js";
-import auditLogMiddleware from "../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/auth/reqValidatorMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
+import { createUserValidatorMiddleware } from "@/middleware/validators/userMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const userRoutes = express.Router();
 

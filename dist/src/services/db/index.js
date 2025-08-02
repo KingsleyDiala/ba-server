@@ -1,5 +1,5 @@
 // Import modules
-import pool from "../../config/db.js";
+import pool from "@/config/db.js";
 async function checkRecordExists({ argument, tableName, columnName, }) {
     const record = await pool.query(`SELECT * FROM ${tableName} WHERE ${columnName} = '${argument}'`);
     return record.rowCount > 0 ? true : false;

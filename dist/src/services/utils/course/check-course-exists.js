@@ -1,4 +1,4 @@
-import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 // Check course exist
 export default async function checkCourseExist(id) {

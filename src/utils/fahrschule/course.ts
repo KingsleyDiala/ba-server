@@ -7,8 +7,8 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from "../../../src/middleware/appError.js";
-import { UpdateCourseInput } from "../../../src/services/db/fahrschule/courses.js";
+} from "@/middleware/appError.js";
+import { UpdateCourseInput } from "@/services/db/fahrschule/courses.js";
 import { customAlphabet } from "nanoid";
 
 // Types

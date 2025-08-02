@@ -1,18 +1,18 @@
 import { Prisma, TrainingAppointmentStatus, } from "@prisma/client";
-import { messages } from "../../../config/messages.js";
+import { messages } from "@/config/messages.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudentService } from "./students.js";
 import { checkClassExist, getClass } from "./classes.js";
 import { ExamStatus, TrainingTestType, } from "../../Types/index.js";
-import { cleanObject } from "../../../utils/cleanObjects.js";
-import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
+import { cleanObject } from "@/utils/cleanObjects.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "@/middleware/appError.js";
 import { addMinutes, areIntervalsOverlapping, differenceInMinutes, format, isFuture, parseISO, } from "date-fns";
 import { de } from "date-fns/locale";
 import prisma from "../../../prismaClient.js";
 import { getInstructor } from "./instructors.js";
 import { checkPaymentMethodExist } from "./paymentMethods.js";
 import { priceListEntryTypeService } from "./priceLists.js";
-import { calculateOverlapMinutes, chargeStudentOrBenefactor, chargeStudentOrBenefactorOnCreate, findOverlappingAppointment, isInstructorUnavailable, refundToOriginalPayer, } from "../../../../src/services/utils/training-appointment/index.js";
+import { calculateOverlapMinutes, chargeStudentOrBenefactor, chargeStudentOrBenefactorOnCreate, findOverlappingAppointment, isInstructorUnavailable, refundToOriginalPayer, } from "@/services/utils/training-appointment/index.js";
 import { trainingAppointmentInclude } from "./include-objects.js";
 // Return all training appointments
 async function getAllTrainingAppointments() {

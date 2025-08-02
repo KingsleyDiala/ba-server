@@ -8,10 +8,9 @@ describe("validateTrainingCourse", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../prismaClient.js")).default;
-    BadRequestError = (await import("../../middleware/appError.js"))
+    BadRequestError = (await import("@/middleware/appError.js"))
       .BadRequestError;
-    NotFoundError = (await import("../../middleware/appError.js"))
-      .NotFoundError;
+    NotFoundError = (await import("@/middleware/appError.js")).NotFoundError;
     validateTrainingCourse = (await import("../fahrschule/course.js"))
       .validateTrainingCourse;
   });

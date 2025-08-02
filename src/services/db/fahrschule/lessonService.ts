@@ -1,15 +1,12 @@
 import { Lesson, Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import {
   LessonBody,
   validateInstructorAvailability,
   validateStudentAvailability,
   validateTrainingCourse,
-} from "../../../../src/utils/fahrschule/course.js";
+} from "@/utils/fahrschule/course.js";
 import { validateStudents } from "./students.js";
 
 // Return all lessons

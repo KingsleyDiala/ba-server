@@ -25,7 +25,7 @@ jest.unstable_mockModule("../../../prismaClient.js", () => ({
 }));
 
 // Mock course utility functions
-jest.unstable_mockModule("../../../utils/fahrschule/course.js", () => ({
+jest.unstable_mockModule("@/utils/fahrschule/course.js", () => ({
   generateUniqueCourseId: jest.fn(),
   prepareCourseCreateData: jest.fn(),
   validateCourseDates: jest.fn(),
@@ -35,7 +35,7 @@ jest.unstable_mockModule("../../../utils/fahrschule/course.js", () => ({
 }));
 
 // Mock only checkCourseExist
-jest.unstable_mockModule("../../utils/course/check-course-exists.js", () => ({
+jest.unstable_mockModule("@/utils/course/check-course-exists.js", () => ({
   default: jest.fn(),
 }));
 
@@ -47,13 +47,13 @@ jest.unstable_mockModule("../../db/fahrschule/students.js", () => ({
   validateStudents: jest.fn(),
 }));
 jest.unstable_mockModule(
-  "../../utils/course/get-course-max-participant.js",
+  "@/utils/course/get-course-max-participant.js",
   () => ({
     default: jest.fn(),
   })
 );
 
-jest.unstable_mockModule("../../utils/course/validate-lesson.js", () => ({
+jest.unstable_mockModule("@/utils/course/validate-lesson.js", () => ({
   default: jest.fn(),
 }));
 
@@ -114,7 +114,7 @@ describe("getCourse", () => {
 
   it("throws NotFoundError if course does not exist", async () => {
     checkCourseExist.mockImplementation(async () => {
-      throw new (await import("../../../middleware/appError.js")).NotFoundError(
+      throw new (await import("../../../middleware/appError")).NotFoundError(
         "Invalid class id: fakeid."
       );
     });
@@ -151,7 +151,9 @@ describe("createCourse", () => {
     prisma = (await import("../../../prismaClient.js")).default;
     createCourse = (await import("../../db/fahrschule/courses.js"))
       .createCourse;
-    const utils = await import("../../../utils/fahrschule/course.js");
+    // Use absolute path alias with .js extension for ESM and Jest compatibility
+    // Use absolute path alias with .js extension for ESM and Jest compatibility
+    const utils = await import("@/utils/fahrschule/course.js");
     generateUniqueCourseId = utils.generateUniqueCourseId as jest.Mock;
     prepareCourseCreateData = utils.prepareCourseCreateData as jest.Mock;
     validateCourseDates = utils.validateCourseDates as jest.Mock;
@@ -436,13 +438,13 @@ describe("updateCourse", () => {
     validateLesson = (await import("../../utils/course/validate-lesson.js"))
       .default as jest.Mock;
     prepareCourseUpdateData = (
-      await import("../../../../src/utils/fahrschule/course.js")
+      await import("../../../utils/fahrschule/course.js")
     ).prepareCourseUpdateData as jest.Mock;
     validateInstructorAvailability = (
-      await import("../../../../src/utils/fahrschule/course.js")
+      await import("../../../utils/fahrschule/course.js")
     ).validateInstructorAvailability as jest.Mock;
     validateStudentAvailability = (
-      await import("../../../../src/utils/fahrschule/course.js")
+      await import("../../../utils/fahrschule/course.js")
     ).validateStudentAvailability as jest.Mock;
     getCurrentMaxParticipants = (
       await import("../../utils/course/get-course-max-participant.js")

@@ -5,14 +5,14 @@ import {
   listFeaturedImagesController,
   updateFeaturedImageController,
   deleteFeaturedImageController,
-} from "../../controllers/fahrschule/featured-image-controller.js";
-import { protect } from "../../../src/middleware/authMiddleware.js";
+} from "@/controllers/fahrschule/featured-image-controller.js";
+import { protect } from "@/middleware/authMiddleware.js";
 import {
   validateCreateFeaturedImage,
   validateFeaturedImageIdParam,
   validateUpdateFeaturedImage,
-} from "../../../src/middleware/validators/fahrschule/featured-image-validation-middleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/featured-image-validation-middleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const featuredImageRouter = Router();
 
