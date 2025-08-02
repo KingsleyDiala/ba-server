@@ -8,9 +8,9 @@ import {
   getFileService,
   listFilesService,
   deleteFileService,
-} from "@/services/db/fahrschule/file-upload-service.js";
-import { BadRequestError } from "@/middleware/appError.js";
-import { getFileSignedUrl } from "@/services/files/signedUrlService.js";
+} from "../../services/db/fahrschule/file-upload-service.js";
+import { BadRequestError } from "../../../src/middleware/appError.js";
+import { getFileSignedUrl } from "../../services/files/signedUrlService.js";
 
 // Example endpoint to get a signed URL for a file
 export const getSignedFileUrlController = asyncHandler(

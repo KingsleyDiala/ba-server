@@ -394,6 +394,7 @@ model File {
   students      Student[]
   users         User[]
   training_appointments TrainingAppointment[]
+  training_invoices    TrainingInvoice[]
 }
 
 model FeaturedImage {
@@ -727,6 +728,8 @@ model TrainingInvoice {
   benefactor          Benefactor?         @relation(fields: [benefactor_id], references: [id])
   student             Student?            @relation(fields: [student_id], references: [id])
   orders              Order[]             @relation("InvoiceToOrder")
+  file_id             String?
+  file                File?              @relation(fields: [file_id], references: [id])
 }
 
 model Theme {

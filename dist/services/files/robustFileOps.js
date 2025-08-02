@@ -1,4 +1,4 @@
-import { uploadFileService, deleteFileService, } from "../db/fahrschule/file-upload-service.js";
+import { uploadFileService, deleteFileService, } from "../db/fahrschule/files-service.js";
 /**
  * Upload a file and ensure cleanup if the DB operation fails.
  * @param file - The file object to upload

@@ -1,0 +1,179 @@
+import { S3Client, PutObjectCommand, ObjectCannedACL, DeleteObjectCommand, } from "@aws-sdk/client-s3";
+import prisma from "../../../prismaClient.js";
+import { BadRequestError } from "../../../middleware/appError.js";
+import { getS3FileUrl } from "../../../utils/get-s3-file-url.js";
+const s3Client = new S3Client({
+    region: process.env.AWS_REGION,
+    credentials: {
+        accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+    },
+});
+const AWS_S3_BUCKET_NAME = process.env.AWS_S3_BUCKET_NAME;
+const include = {
+    students: { include: { image: true }, where: { deleted_at: null } },
+    instructors: { include: { image: true }, where: { deleted_at: null } },
+    users: { include: { image: true }, where: { deleted_at: null } },
+    feat_images: true,
+};
+export async function uploadFileService({ file, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, tx, }) {
+    if (!file) {
+        throw new BadRequestError("No file provided");
+    }
+    const fileName = `${Date.now()}-${file.name}`;
+    const params = {
+        Bucket: bucket,
+        Key: fileName,
+        Body: file.data,
+        ContentType: file.mimetype,
+        // ACL: ObjectCannedACL.public_read,
+    };
+    await s3Client.send(new PutObjectCommand(params));
+    const client = tx || prisma;
+    const fileRecord = await client.file.create({
+        data: {
+            bucket,
+            file_name: fileName,
+            original_name: file.name,
+            size: file.size,
+            type: file.mimetype,
+            url: getS3FileUrl({ bucket, region, fileName }),
+        },
+        include,
+    });
+    return { fileRecord };
+}
+export async function updateFileService({ fileId, file, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, tx, }) {
+    if (!file) {
+        throw new BadRequestError("No file provided");
+    }
+    const client = tx || prisma;
+    // Find the existing file record
+    const existingFile = await client.file.findUnique({ where: { id: fileId } });
+    if (!existingFile) {
+        throw new BadRequestError("File record not found");
+    }
+    // Use the same fileName or generate a new one
+    const fileName = existingFile.file_name || `${Date.now()}-${file.name}`;
+    const params = {
+        Bucket: bucket,
+        Key: fileName,
+        Body: file.data,
+        ContentType: file.mimetype,
+        ACL: ObjectCannedACL.public_read,
+    };
+    await s3Client.send(new PutObjectCommand(params));
+    // Update the file record in the database
+    const updatedFileRecord = await client.file.update({
+        where: { id: fileId },
+        data: {
+            bucket,
+            file_name: fileName,
+            original_name: file.name,
+            size: file.size,
+            type: file.mimetype,
+            url: getS3FileUrl({ bucket, region, fileName }),
+        },
+        include,
+    });
+    return { fileRecord: updatedFileRecord };
+}
+export async function uploadMultipleFilesService({ files, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, tx, }) {
+    if (!files || files.length === 0) {
+        throw new BadRequestError("No files provided");
+    }
+    const client = tx || prisma;
+    const results = [];
+    for (const file of files) {
+        const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${file.name}`;
+        const params = {
+            Bucket: bucket,
+            Key: fileName,
+            Body: file.data,
+            ContentType: file.mimetype,
+        };
+        await s3Client.send(new PutObjectCommand(params));
+        const fileRecord = await client.file.create({
+            data: {
+                bucket,
+                file_name: fileName,
+                original_name: file.name,
+                size: file.size,
+                type: file.mimetype,
+                url: getS3FileUrl({ bucket, region, fileName }),
+            },
+            include,
+        });
+        results.push({ fileRecord });
+    }
+    return results;
+}
+export async function getFileService(fileId, tx) {
+    if (!fileId)
+        throw new BadRequestError("No file id provided");
+    const client = tx || prisma;
+    const fileRecord = await client.file.findUnique({
+        where: { id: fileId, bucket: { equals: AWS_S3_BUCKET_NAME } },
+        include,
+    });
+    if (!fileRecord)
+        throw new BadRequestError("File not found");
+    return { fileRecord };
+}
+export async function listFilesService(query = {}, tx) {
+    const where = {
+        bucket: { equals: AWS_S3_BUCKET_NAME },
+    };
+    if (query.id)
+        where.id = query.id;
+    if (query.bucket)
+        where.bucket = query.bucket;
+    if (query.file_name)
+        where.file_name = query.file_name;
+    if (query.original_name)
+        where.original_name = query.original_name;
+    if (query.type)
+        where.type = query.type;
+    if (query.created_at_from || query.created_at_to) {
+        where.created_at = {};
+        if (query.created_at_from)
+            where.created_at.gte = query.created_at_from;
+        if (query.created_at_to)
+            where.created_at.lte = query.created_at_to;
+    }
+    if (query.size_min || query.size_max) {
+        where.size = {};
+        if (query.size_min)
+            where.size.gte = query.size_min;
+        if (query.size_max)
+            where.size.lte = query.size_max;
+    }
+    const client = tx || prisma;
+    const files = await client.file.findMany({
+        where,
+        take: query.limit || undefined,
+        include,
+        orderBy: {
+            created_at: "desc",
+        },
+    });
+    return files;
+}
+export async function deleteFileService(fileId, tx) {
+    if (!fileId)
+        throw new BadRequestError("No file id provided");
+    const client = tx || prisma;
+    // Find the file record first
+    const fileRecord = await client.file.findUnique({ where: { id: fileId } });
+    if (!fileRecord)
+        throw new BadRequestError("File not found");
+    // Delete from S3
+    await s3Client.send(new DeleteObjectCommand({
+        Bucket: fileRecord.bucket,
+        Key: fileRecord.file_name,
+    }));
+    // Delete from DB
+    await client.file.delete({ where: { id: fileId } });
+    return { fileRecord };
+}
+//# sourceMappingURL=files-service.js.map

@@ -11,7 +11,7 @@ import { validateTrainingInstructors } from "./instructors.js";
 import { compareArrays } from "@/utils/compareArrays.js";
 import { studentInclude } from "./include-objects.js";
 import { UploadedFile } from "express-fileupload";
-import { uploadFileService } from "./file-upload-service.js";
+import { uploadFileService } from "./files-service.js";
 
 // Return all students
 async function getAllStudentsService() {
