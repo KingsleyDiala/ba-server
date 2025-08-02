@@ -393,7 +393,9 @@ export function prepareCourseCreateData(
 export async function validateTrainingCourse(
   ids: string | string[]
 ): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide a course id.");
+  if (!ids || (Array.isArray(ids) && ids.length === 0)) {
+    throw new BadRequestError("Provide a course id.");
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.trainingCourse.findMany({

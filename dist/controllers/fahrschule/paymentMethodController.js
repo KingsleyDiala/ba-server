@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllPaymentMethods, getPaymentMethod as getSinglePaymentMethod, createPaymentMethod, updatePaymentMethod as patchPaymentMethod, deletePaymentMethods, } from "@/services/db/fahrschule/paymentMethods.js";
+import { getAllPaymentMethods, getPaymentMethod as getSinglePaymentMethod, createPaymentMethod, updatePaymentMethod as patchPaymentMethod, deletePaymentMethods, } from "../../services/db/fahrschule/paymentMethods.js";
 // @desc        Get payment methods
 // route        GET api/v1/payment methods/
 // @access      Private

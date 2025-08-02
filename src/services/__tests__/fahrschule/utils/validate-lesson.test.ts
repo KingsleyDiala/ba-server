@@ -1,5 +1,8 @@
 import { jest } from "@jest/globals";
-import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import {
+  BadRequestError,
+  NotFoundError,
+} from "../../../../middleware/appError.js";
 
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   __esModule: true,
@@ -13,11 +16,11 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
 
 describe("validateLesson", () => {
   let prisma: any;
-  let validateLesson: typeof import("@/utils/course/validate-lesson.js").default;
+  let validateLesson: typeof import("../../../utils/course/validate-lesson.js").default;
 
   beforeAll(async () => {
     prisma = (await import("../../../../../src/prismaClient.js")).default;
-    validateLesson = (await import("@/utils/course/validate-lesson.js"))
+    validateLesson = (await import("../../../utils/course/validate-lesson.js"))
       .default;
   });
 

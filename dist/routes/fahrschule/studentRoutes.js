@@ -1,8 +1,8 @@
 import express from "express";
-import { registerStudent, updateStudent, deleteStudent, getStudents, getStudent, getStudentsInstructorsController, } from "@/controllers/fahrschule/studentController.js";
-import { protect } from "@/middleware/authMiddleware.js";
-import { createStudentValidatorMiddleware as validateCreateBody, editStudentValidatorMiddleware as validateUpdateBody, } from "@/middleware/validators/fahrschule/studentValidationMiddleware.js";
-import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import { registerStudent, updateStudent, deleteStudent, getStudents, getStudent, getStudentsInstructorsController, } from "../../controllers/fahrschule/studentController.js";
+import { protect } from "../../middleware/authMiddleware.js";
+import { createStudentValidatorMiddleware as validateCreateBody, editStudentValidatorMiddleware as validateUpdateBody, } from "../../middleware/validators/fahrschule/studentValidationMiddleware.js";
+import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
 const studentRoutes = express.Router();
 // Enable file upload middleware

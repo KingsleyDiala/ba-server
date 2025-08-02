@@ -1,8 +1,8 @@
 import { parseISO, format, isValid } from "date-fns";
 import { de } from "date-fns/locale";
 import { areIntervalsOverlapping } from "date-fns";
-import prisma from "@/prismaClient.js";
-import { BadRequestError, ConflictError, NotFoundError, } from "@/middleware/appError.js";
+import prisma from "../../prismaClient.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "../../middleware/appError.js";
 import { customAlphabet } from "nanoid";
 export async function validateInstructorAvailability(lesson, existingLesson) {
     const instructorId = lesson.instructor_id || existingLesson?.instructor_id;
@@ -243,8 +243,9 @@ export function prepareCourseCreateData(courseId, payload) {
 }
 // Validate Course
 export async function validateTrainingCourse(ids) {
-    if (!ids)
+    if (!ids || (Array.isArray(ids) && ids.length === 0)) {
         throw new BadRequestError("Provide a course id.");
+    }
     if (Array.isArray(ids)) {
         const records = await prisma.trainingCourse.findMany({
             where: {

@@ -1,9 +1,9 @@
-import { transactionInvoiceFooterTemplate, transactionInvoiceBodyTemplate, } from "@/templates/invoice/credit-transaction.js";
-import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { transactionInvoiceFooterTemplate, transactionInvoiceBodyTemplate, } from "../../../templates/invoice/credit-transaction.js";
+import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import ejs from "ejs";
-import { getPuppeteerBrowser } from "@/utils/puppeteer-browser.js";
-import { formatDate } from "@/utils/format-date.js";
+import { getPuppeteerBrowser } from "../../../utils/puppeteer-browser.js";
+import { formatDate } from "../../../utils/format-date.js";
 // Return all invoices
 async function getAllInvoicesService(props) {
     const record = await prisma.trainingInvoice.findMany({

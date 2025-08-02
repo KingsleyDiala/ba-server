@@ -13,12 +13,15 @@ jest.unstable_mockModule("../../../../prismaClient.js", () => ({
   },
 }));
 
-import checkCourseExist from "@/utils/course/check-course-exists.js";
-import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { validateTrainingCourse } from "../../../../utils/fahrschule/course.js";
+import {
+  BadRequestError,
+  NotFoundError,
+} from "../../../../middleware/appError.js";
 
-describe("checkCourseExist", () => {
+describe("validateTrainingCourse", () => {
   let prisma: any;
-  let checkCourseExist: typeof import("@/utils/course/check-course-exists.js").default;
+  let validateTrainingCourseFn: typeof import("../../../../utils/fahrschule/course.js").validateTrainingCourse;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -26,13 +29,14 @@ describe("checkCourseExist", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../../prismaClient.js")).default;
-    checkCourseExist = (await import("@/utils/course/check-course-exists.js"))
-      .default;
+    validateTrainingCourseFn = (
+      await import("../../../../utils/fahrschule/course.js")
+    ).validateTrainingCourse;
   });
 
   it("throws if id is an empty string", async () => {
-    await expect(checkCourseExist("")).rejects.toThrow(
-      "ID is required to check if course exists!"
+    await expect(validateTrainingCourseFn("")).rejects.toThrow(
+      "Provide a course id."
     );
   });
 
@@ -40,9 +44,11 @@ describe("checkCourseExist", () => {
     (prisma.trainingCourse.findUnique as jest.Mock).mockResolvedValue(
       null as never
     );
-    await expect(checkCourseExist("course1")).rejects.toThrow(NotFoundError);
-    await expect(checkCourseExist("course1")).rejects.toThrow(
-      "Invalid course id: course1."
+    await expect(validateTrainingCourseFn("course1")).rejects.toThrow(
+      NotFoundError
+    );
+    await expect(validateTrainingCourseFn("course1")).rejects.toThrow(
+      "Invalid course id: null"
     );
   });
 
@@ -50,13 +56,13 @@ describe("checkCourseExist", () => {
     (prisma.trainingCourse.findUnique as jest.Mock).mockResolvedValue({
       id: "course1",
     } as never);
-    await expect(checkCourseExist("course1")).resolves.toBe(true);
+    await expect(validateTrainingCourseFn("course1")).resolves.toBeUndefined();
   });
 
   it("throws BadRequestError if id array is empty", async () => {
-    await expect(checkCourseExist([])).rejects.toThrow(BadRequestError);
-    await expect(checkCourseExist([])).rejects.toThrow(
-      "No course id provided."
+    await expect(validateTrainingCourseFn([])).rejects.toThrow(BadRequestError);
+    await expect(validateTrainingCourseFn([])).rejects.toThrow(
+      "Provide a course id."
     );
   });
 
@@ -65,17 +71,19 @@ describe("checkCourseExist", () => {
     (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue([
       { id: "a" },
     ] as never);
-    await expect(checkCourseExist(["a", "b"])).rejects.toThrow(NotFoundError);
-    await expect(checkCourseExist(["a", "b"])).rejects.toThrow(
-      "Invalid course ids: b."
+    await expect(validateTrainingCourseFn(["a", "b"])).rejects.toThrow(
+      NotFoundError
+    );
+    await expect(validateTrainingCourseFn(["a", "b"])).rejects.toThrow(
+      "Invalid course ids: b"
     );
 
     // Neither "a" nor "b" exist
     (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue(
       [] as never
     );
-    await expect(checkCourseExist(["a", "b"])).rejects.toThrow(
-      "Invalid course ids: a,b."
+    await expect(validateTrainingCourseFn(["a", "b"])).rejects.toThrow(
+      "Invalid course ids: a, b"
     );
   });
 
@@ -84,6 +92,6 @@ describe("checkCourseExist", () => {
       { id: "a" },
       { id: "b" },
     ] as never);
-    await expect(checkCourseExist(["a", "b"])).resolves.toBe(true);
+    await expect(validateTrainingCourseFn(["a", "b"])).resolves.toBeUndefined();
   });
 });

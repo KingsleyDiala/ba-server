@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BadRequestError } from "@/middleware/appError.js";
+import { BadRequestError } from "../../../middleware/appError.js";
 const createFeaturedImageSchema = z.object({
     file_id: z.string().uuid({ message: "file_id must be a valid UUID" }),
 });

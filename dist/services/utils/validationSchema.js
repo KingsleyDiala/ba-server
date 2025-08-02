@@ -1,6 +1,6 @@
 import { check } from "express-validator";
-import { commonArrayValidator, commonDateValidator, commonStringValidator, commonUrlValidator, commonIntValidator, } from "@/utils/validation.js";
-import { BadRequestError } from "@/middleware/appError.js";
+import { commonArrayValidator, commonDateValidator, commonStringValidator, commonUrlValidator, commonIntValidator, } from "../../utils/validation.js";
+import { BadRequestError } from "../../middleware/appError.js";
 import { body } from "express-validator";
 const validationSchemas = {
     requiredString: (field, max = 100) => check(field)

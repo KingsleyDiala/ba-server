@@ -1,6 +1,6 @@
 import expressAsyncHandler from "express-async-handler";
 import { validationResult } from "express-validator";
-import { validationSchemas } from "@/services/utils/validationSchema.js";
+import { validationSchemas } from "../../../services/utils/validationSchema.js";
 const benefactorValidationFields = [
     validationSchemas.requiredString("name", 50),
     validationSchemas.requiredEmail("email"),

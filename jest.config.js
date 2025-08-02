@@ -1,21 +1,15 @@
-module.exports = {
+export default {
   preset: "ts-jest",
   testEnvironment: "node",
   testMatch: ["**/__tests__/**/*.test.[jt]s"],
   extensionsToTreatAsEsm: [".ts"],
   moduleFileExtensions: ["ts", "js", "json", "node"],
   moduleNameMapper: {
-    // Map @/ imports with .js extension to .ts source files for Jest
-    // Map deep utility paths for services/utils/course
-    "^@/utils/course/(.*)\\.js$": "<rootDir>/src/services/utils/course/$1.ts",
-    // Map fahrschule utility
-    "^@/utils/fahrschule/(.*)\\.js$": "<rootDir>/src/utils/fahrschule/$1.ts",
-    // Map controllers/email
-    "^@/controllers/email/(.*)\\.js$": "<rootDir>/src/controllers/email/$1.ts",
-    // Fallback for other @/ imports
+    // Map @/alias/some/path.js to src/some/path.ts for ESM dynamic imports in tests
     "^@/(.*)\\.js$": "<rootDir>/src/$1.ts",
-    // Map @/ imports without extension to source
+    // Map @/alias/some/path to src/some/path (for static imports)
     "^@/(.*)$": "<rootDir>/src/$1",
+    // Also map relative imports ending in .js
     "^(\\.{1,2}/.*)\\.js$": "$1",
   },
   transformIgnorePatterns: [
