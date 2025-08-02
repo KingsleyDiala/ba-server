@@ -833,6 +833,51 @@ async function updateDriveAppointment(
             data: { current_millage: payload.vehicle_mileage },
           });
         }
+
+        // --- Update student's training progress ---
+        const studentId = payload.student ?? current.student_id;
+        const classId = payload.class ?? current.class_id;
+        // Find the relevant training hour for this appointment
+        const trainingHour = await tx.trainingHours.findFirst({
+          where: { class_id: classId, product_id: current.product_id },
+        });
+        if (studentId && classId && trainingHour) {
+          // Find the student's training progress record
+          const trainingProgress = await tx.trainingProgress.findFirst({
+            where: {
+              student_id: studentId,
+              class_id: classId,
+              training_hour_id: trainingHour.id,
+            },
+          });
+          // Calculate units if not present
+          let units = payload.units ?? current.units;
+          if (
+            !units &&
+            current.start &&
+            current.end &&
+            trainingHour.mins_per_hour
+          ) {
+            const start =
+              typeof current.start === "string"
+                ? parseISO(current.start)
+                : current.start;
+            const end =
+              typeof current.end === "string"
+                ? parseISO(current.end)
+                : current.end;
+            const diffMin = differenceInMinutes(end, start);
+            units = diffMin / trainingHour.mins_per_hour;
+          }
+          if (trainingProgress && units) {
+            await tx.trainingProgress.update({
+              where: { id: trainingProgress.id },
+              data: {
+                completed_hours: { increment: units },
+              },
+            });
+          }
+        }
       }
 
       // Update appointment

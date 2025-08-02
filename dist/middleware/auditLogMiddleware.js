@@ -1,5 +1,5 @@
 import expressAsyncHandler from "express-async-handler";
-import prisma from "../prismaClient.js";
+import prisma from "@/prismaClient.js";
 // Utility to strip file/buffer/function fields from an object (shallow)
 function stripFiles(obj) {
     if (!obj || typeof obj !== "object")

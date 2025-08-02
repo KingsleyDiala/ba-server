@@ -1,5 +1,5 @@
 import prisma from "../../../prismaClient.js";
-import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError, } from "@/middleware/appError.js";
 // Return all users
 async function getAllUsersService() {
     return prisma.user.findMany({

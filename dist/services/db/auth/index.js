@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { InternalServerError } from "../../../middleware/appError.js";
+import { InternalServerError } from "@/middleware/appError.js";
 const prisma = new PrismaClient();
 async function createTokenRecord(data) {
     try {

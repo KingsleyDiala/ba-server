@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllTuvs, getTuv as getSingleTuv, createTuv, updateTuv as patchTuv, deleteTuvs, } from "../../services/db/fahrschule/tuvs.js";
+import { getAllTuvs, getTuv as getSingleTuv, createTuv, updateTuv as patchTuv, deleteTuvs, } from "@/services/db/fahrschule/tuvs.js";
 // @desc        Get tuvs
 // route        GET api/v1/tuvs/
 // @access      Private

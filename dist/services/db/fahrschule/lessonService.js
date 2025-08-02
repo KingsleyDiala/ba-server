@@ -1,6 +1,6 @@
 import prisma from "../../../prismaClient.js";
-import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
-import { validateInstructorAvailability, validateStudentAvailability, validateTrainingCourse, } from "../../../utils/fahrschule/course.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { validateInstructorAvailability, validateStudentAvailability, validateTrainingCourse, } from "@/utils/fahrschule/course.js";
 import { validateStudents } from "./students.js";
 // Return all lessons
 async function getAllLessonsService() {

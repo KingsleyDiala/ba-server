@@ -1,7 +1,7 @@
 import { S3Client, PutObjectCommand, ObjectCannedACL, DeleteObjectCommand, } from "@aws-sdk/client-s3";
 import prisma from "../../../prismaClient.js";
-import { BadRequestError } from "../../../middleware/appError.js";
-import { getS3FileUrl } from "../../../utils/get-s3-file-url.js";
+import { BadRequestError } from "@/middleware/appError.js";
+import { getS3FileUrl } from "@/utils/get-s3-file-url.js";
 const s3Client = new S3Client({
     region: process.env.AWS_REGION,
     credentials: {

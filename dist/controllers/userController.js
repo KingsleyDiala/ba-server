@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { getAllUsersService, getUserService, updateUserService, deleteUsersService, createUserService, } from "../services/db/auth/userService.js";
-import { BadRequestError } from "../middleware/appError.js";
+import { getAllUsersService, getUserService, updateUserService, deleteUsersService, createUserService, } from "@/services/db/auth/userService.js";
+import { BadRequestError } from "@/middleware/appError.js";
 // @desc        Get users
 // route        POST api/v1/users/
 // @access      Private

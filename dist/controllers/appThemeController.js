@@ -1,6 +1,6 @@
 import asyncHandler from "express-async-handler";
-import { checkRecordExists, getRecord } from "../services/db/index.js";
-import pool from "../config/db.js";
+import { checkRecordExists, getRecord } from "@/services/db/index.js";
+import pool from "@/config/db.js";
 // @desc        Get app theme
 // route        GET api/appTheme
 // @access      Private
