@@ -1,9 +1,9 @@
-import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { validateClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors } from "./instructors.js";
-import { compareArrays } from "../../../utils/compareArrays.js";
+import { compareArrays } from "@/utils/compareArrays.js";
 import { studentInclude } from "./include-objects.js";
 import { uploadFileService } from "./file-upload-service.js";
 // Return all students
@@ -133,6 +133,7 @@ async function createStudentService({ new_image, branch_id, price_list_id, instr
                 completed_hours: 0,
                 mandatory_hours: x.mandatory_hours,
                 type: x.type,
+                training_hour_id: x.id,
             })),
         },
     };
@@ -269,6 +270,7 @@ async function updateStudentService(id, { new_image, ...data }) {
                             completed_hours: 0,
                             mandatory_hours: x.mandatory_hours,
                             type: x.type,
+                            training_hour_id: x.id,
                         })),
                     },
                 };

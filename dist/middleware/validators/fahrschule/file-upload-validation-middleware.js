@@ -1,4 +1,4 @@
-import { BadRequestError } from "../../../middleware/appError.js";
+import { BadRequestError } from "@/middleware/appError.js";
 import { z } from "zod";
 // Zod schemas
 const updateFileSchema = z.object({

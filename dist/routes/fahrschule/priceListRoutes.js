@@ -1,9 +1,9 @@
 import express from "express";
-import { registerPriceList as createPriceList, updatePriceList, getPriceList, getPriceLists, deletePriceList, registerPriceListItem, updatePriceListItem, getPriceListItem, getPriceListItems, deletePriceListItems, getPriceListEntryTypes, registerPriceListEntryType, updatePriceListEntryType, deletePriceListEntryType, } from "../../controllers/fahrschule/priceListController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import { createPriceListValidatorMiddleware as validateCreateBody, updatePriceListValidatorMiddleware as validateUpdateBody, createPriceListItemValidatorMiddleware as validateCreateItemBody, updatePriceListItemValidatorMiddleware as validateUpdateItemBody, } from "../../middleware/validators/fahrschule/priceListMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
-import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";
+import { registerPriceList as createPriceList, updatePriceList, getPriceList, getPriceLists, deletePriceList, registerPriceListItem, updatePriceListItem, getPriceListItem, getPriceListItems, deletePriceListItems, getPriceListEntryTypes, registerPriceListEntryType, updatePriceListEntryType, deletePriceListEntryType, } from "@/controllers/fahrschule/priceListController.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import { createPriceListValidatorMiddleware as validateCreateBody, updatePriceListValidatorMiddleware as validateUpdateBody, createPriceListItemValidatorMiddleware as validateCreateItemBody, updatePriceListItemValidatorMiddleware as validateUpdateItemBody, } from "@/middleware/validators/fahrschule/priceListMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 const priceListRoutes = express.Router();
 const priceListItemsRoutes = express.Router();
 const priceListEntryProductsRoutes = express.Router();

@@ -1,18 +1,18 @@
 import { Prisma, TrainingAppointmentStatus, } from "@prisma/client";
-import { messages } from "../../../config/messages.js";
+import { messages } from "@/config/messages.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudentService } from "./students.js";
 import { checkClassExist, getClass } from "./classes.js";
 import { ExamStatus, TrainingTestType, } from "../../Types/index.js";
-import { cleanObject } from "../../../utils/cleanObjects.js";
-import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
+import { cleanObject } from "@/utils/cleanObjects.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "@/middleware/appError.js";
 import { addMinutes, areIntervalsOverlapping, differenceInMinutes, format, isFuture, parseISO, } from "date-fns";
 import { de } from "date-fns/locale";
 import prisma from "../../../prismaClient.js";
 import { getInstructor } from "./instructors.js";
 import { checkPaymentMethodExist } from "./paymentMethods.js";
 import { priceListEntryTypeService } from "./priceLists.js";
-import { calculateOverlapMinutes, chargeStudentOrBenefactor, chargeStudentOrBenefactorOnCreate, findOverlappingAppointment, isInstructorUnavailable, refundToOriginalPayer, } from "../../../services/utils/training-appointment/index.js";
+import { calculateOverlapMinutes, chargeStudentOrBenefactor, chargeStudentOrBenefactorOnCreate, findOverlappingAppointment, isInstructorUnavailable, refundToOriginalPayer, } from "@/services/utils/training-appointment/index.js";
 import { trainingAppointmentInclude } from "./include-objects.js";
 // Return all training appointments
 async function getAllTrainingAppointments() {
@@ -570,6 +570,46 @@ async function updateDriveAppointment(id, data) {
                     where: { id: vehicleId },
                     data: { current_millage: payload.vehicle_mileage },
                 });
+            }
+            // --- Update student's training progress ---
+            const studentId = payload.student ?? current.student_id;
+            const classId = payload.class ?? current.class_id;
+            // Find the relevant training hour for this appointment
+            const trainingHour = await tx.trainingHours.findFirst({
+                where: { class_id: classId, product_id: current.product_id },
+            });
+            if (studentId && classId && trainingHour) {
+                // Find the student's training progress record
+                const trainingProgress = await tx.trainingProgress.findFirst({
+                    where: {
+                        student_id: studentId,
+                        class_id: classId,
+                        training_hour_id: trainingHour.id,
+                    },
+                });
+                // Calculate units if not present
+                let units = payload.units ?? current.units;
+                if (!units &&
+                    current.start &&
+                    current.end &&
+                    trainingHour.mins_per_hour) {
+                    const start = typeof current.start === "string"
+                        ? parseISO(current.start)
+                        : current.start;
+                    const end = typeof current.end === "string"
+                        ? parseISO(current.end)
+                        : current.end;
+                    const diffMin = differenceInMinutes(end, start);
+                    units = diffMin / trainingHour.mins_per_hour;
+                }
+                if (trainingProgress && units) {
+                    await tx.trainingProgress.update({
+                        where: { id: trainingProgress.id },
+                        data: {
+                            completed_hours: { increment: units },
+                        },
+                    });
+                }
             }
         }
         // Update appointment

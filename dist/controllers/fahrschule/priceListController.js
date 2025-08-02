@@ -1,7 +1,7 @@
 import asyncHandler from "express-async-handler";
-import PriceListService, { priceListEntryTypeService, PriceListItemService as PriceListItem, } from "../../services/db/fahrschule/priceLists.js";
+import PriceListService, { priceListEntryTypeService, PriceListItemService as PriceListItem, } from "@/services/db/fahrschule/priceLists.js";
 import { PrismaClient } from "@prisma/client";
-import { NotFoundError } from "../../middleware/appError.js";
+import { NotFoundError } from "@/middleware/appError.js";
 const PriceListItemService = new PriceListItem();
 const prisma = new PrismaClient();
 // @desc Get all price lists

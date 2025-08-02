@@ -1,5 +1,5 @@
 import prisma from "../../../prismaClient.js";
-import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { checkClassExist } from "./classes.js";
 import { checkTuvExist } from "./tuvs.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";

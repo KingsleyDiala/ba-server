@@ -1,9 +1,9 @@
 import express from "express";
-import { authUser, logoutUser, registerUser, forgotPassword, resetPassword, validateToken, } from "../controllers/authController.js";
-import { protect, resetPasswordMiddleware, } from "../middleware/authMiddleware.js";
-import { loginValidatorMiddleware, signupValidatorMiddleware, forgotPasswordValidatorMiddleware, } from "../middleware/validators/auth/reqValidatorMiddleware.js";
-import validateExactFields from "../middleware/validators/fahrschule/validateExactFields.js";
-import loginLogMiddleware from "../middleware/loginLogMiddleware.js";
+import { authUser, logoutUser, registerUser, forgotPassword, resetPassword, validateToken, } from "@/controllers/authController.js";
+import { protect, resetPasswordMiddleware, } from "@/middleware/authMiddleware.js";
+import { loginValidatorMiddleware, signupValidatorMiddleware, forgotPasswordValidatorMiddleware, } from "@/middleware/validators/auth/reqValidatorMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
+import loginLogMiddleware from "@/middleware/loginLogMiddleware.js";
 const authRoutes = express.Router();
 authRoutes.post("/login", validateExactFields(["email", "password"]), loginValidatorMiddleware, loginLogMiddleware, authUser);
 authRoutes.post("/logout", protect, logoutUser);

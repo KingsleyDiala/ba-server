@@ -171,6 +171,7 @@ async function createStudentService({
         completed_hours: 0,
         mandatory_hours: x.mandatory_hours,
         type: x.type,
+        training_hour_id: x.id,
       })),
     },
   };
@@ -350,6 +351,7 @@ async function updateStudentService(
               completed_hours: 0,
               mandatory_hours: x.mandatory_hours,
               type: x.type,
+              training_hour_id: x.id,
             })),
           },
         };

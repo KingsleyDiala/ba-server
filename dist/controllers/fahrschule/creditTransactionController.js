@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllCreditTransactionsService, getCreditTransactionService, createCreditTransactionService, updateCreditTransactionService, deleteCreditTransactionsService, } from "../../services/db/fahrschule/creditTransaction.js";
+import { getAllCreditTransactionsService, getCreditTransactionService, createCreditTransactionService, updateCreditTransactionService, deleteCreditTransactionsService, } from "@/services/db/fahrschule/creditTransaction.js";
 // @desc    Get all credit transactions
 // @route   GET /api/v1/credit-transactions
 // @access  Private

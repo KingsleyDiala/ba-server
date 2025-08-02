@@ -496,6 +496,7 @@ model TrainingHours {
   archived_at     DateTime?           @db.Timestamp(6)
   mins_per_hour   Int                 @default(0)
   product_id      String?
+  training_progress TrainingProgress[]
   class           Class               @relation(fields: [class_id], references: [id])
   product         PriceListEntryType? @relation(fields: [product_id], references: [id])
 }
@@ -510,6 +511,8 @@ model TrainingProgress {
   class_id        String
   archived_at     DateTime? @db.Timestamp(6)
   updated_at      DateTime  @updatedAt
+  training_hour_id  String?
+  training_hour   TrainingHours?    @relation(fields: [training_hour_id], references: [id])
   type            String    @db.VarChar(25)
   class           Class     @relation(fields: [class_id], references: [id])
   student         Student   @relation(fields: [student_id], references: [id])

@@ -1,5 +1,5 @@
 import prisma from "../../../prismaClient.js";
-import { BadRequestError } from "../../../middleware/appError.js";
+import { BadRequestError } from "@/middleware/appError.js";
 export async function createFeaturedImageService({ file_id }, tx) {
     if (!file_id)
         throw new BadRequestError("file_id is required");

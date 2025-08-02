@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import expressAsyncHandler from "express-async-handler";
-import { getUserService } from "../services/db/auth/userService.js";
-import { getTokenRecord } from "../services/db/auth/index.js";
+import { getUserService } from "@/services/db/auth/userService.js";
+import { getTokenRecord } from "@/services/db/auth/index.js";
 import { UnauthorizedError } from "./appError.js";
 const protect = expressAsyncHandler(async (req, _, next) => {
     let token;
