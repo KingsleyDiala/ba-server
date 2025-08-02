@@ -7,14 +7,14 @@ import {
   createDriveAppointmentController,
   deleteAppointmentController,
   updateDriveAppointmentController,
-} from "../../controllers/fahrschule/appointmentController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+} from "@/controllers/fahrschule/appointmentController.js";
+import { protect } from "@/middleware/authMiddleware.js";
 import {
   createTrainingAppointmentValidatorMiddleware as validateCreateBody,
   updateTrainingAppointmentValidatorMiddleware as validateUpdateBody,
-} from "../../middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
 
 const trainingAppointmentsRoutes = express.Router();

@@ -13,15 +13,12 @@ jest.unstable_mockModule("../../../../prismaClient.js", () => ({
   },
 }));
 
-import checkCourseExist from "../../../utils/course/check-course-exists.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../../middleware/appError.js";
+import checkCourseExist from "@/utils/course/check-course-exists.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 
 describe("checkCourseExist", () => {
   let prisma: any;
-  let checkCourseExist: typeof import("../../../utils/course/check-course-exists.js").default;
+  let checkCourseExist: typeof import("@/utils/course/check-course-exists.js").default;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -29,9 +26,8 @@ describe("checkCourseExist", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../../prismaClient.js")).default;
-    checkCourseExist = (
-      await import("../../../utils/course/check-course-exists.js")
-    ).default;
+    checkCourseExist = (await import("@/utils/course/check-course-exists.js"))
+      .default;
   });
 
   it("throws if id is an empty string", async () => {

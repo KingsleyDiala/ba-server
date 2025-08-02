@@ -5,14 +5,14 @@ import {
   deleteBranch,
   getBranches,
   getBranch,
-} from "../../controllers/fahrschule/branchController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+} from "@/controllers/fahrschule/branchController.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createBranchValidatorMiddleware,
   updateBranchValidatorMiddleware,
-} from "../../middleware/validators/fahrschule/branchMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/branchMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const branchRoutes = express.Router();
 

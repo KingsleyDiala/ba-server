@@ -10,7 +10,7 @@ import {
   getAvailabilityService,
   getInstructorAvailabilityDaysService,
   getInstructorAppointmentsService,
-} from "../../services/db/fahrschule/instructors.js";
+} from "@/services/db/fahrschule/instructors.js";
 import { UploadedFile } from "express-fileupload";
 
 // @desc        Get instructors

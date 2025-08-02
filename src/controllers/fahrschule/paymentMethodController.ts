@@ -6,7 +6,7 @@ import {
   createPaymentMethod,
   updatePaymentMethod as patchPaymentMethod,
   deletePaymentMethods,
-} from "../../services/db/fahrschule/paymentMethods.js";
+} from "@/services/db/fahrschule/paymentMethods.js";
 
 // @desc        Get payment methods
 // route        GET api/v1/payment methods/

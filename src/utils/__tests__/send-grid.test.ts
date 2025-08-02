@@ -11,17 +11,17 @@ jest.unstable_mockModule("@sendgrid/mail", () => ({
 jest.unstable_mockModule("nanoid", () => ({
   nanoid: jest.fn(() => "mocked-token"),
 }));
-jest.unstable_mockModule("../../services/db/auth/userService.js", () => ({
+jest.unstable_mockModule("@/services/db/auth/userService.js", () => ({
   getUserService: jest.fn(async () => ({
     id: "user-id",
     first_name: "Test",
     email: "test@example.com",
   })),
 }));
-jest.unstable_mockModule("../../services/db/auth/index.js", () => ({
+jest.unstable_mockModule("@/services/db/auth/index.js", () => ({
   createTokenRecord: jest.fn(async () => ({})),
 }));
-jest.unstable_mockModule("../../templates/email/resetPassword.js", () => ({
+jest.unstable_mockModule("@/templates/email/resetPassword.js", () => ({
   resetPasswordEmail: jest.fn(() => "<html>reset</html>"),
 }));
 
@@ -33,11 +33,11 @@ let resetPasswordEmail: any;
 
 beforeAll(async () => {
   sgMail = (await import("@sendgrid/mail")).default;
-  getUserService = (await import("../../services/db/auth/userService.js"))
+  getUserService = (await import("@/services/db/auth/userService.js"))
     .getUserService;
-  createTokenRecord = (await import("../../services/db/auth/index.js"))
+  createTokenRecord = (await import("@/services/db/auth/index.js"))
     .createTokenRecord;
-  resetPasswordEmail = (await import("../../templates/email/resetPassword.js"))
+  resetPasswordEmail = (await import("@/templates/email/resetPassword.js"))
     .resetPasswordEmail;
   sendResetPasswordEmail = (await import("../sendGrid")).sendResetPasswordEmail;
 });

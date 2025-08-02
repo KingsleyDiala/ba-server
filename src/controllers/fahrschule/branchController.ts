@@ -7,7 +7,7 @@ import {
   updateBranch as patchBranch,
   deleteBranches,
   CreateBranchType,
-} from "../../services/db/fahrschule/branches.js";
+} from "@/services/db/fahrschule/branches.js";
 
 // @desc        Get branches
 // route        GET api/v1/branches/

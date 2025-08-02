@@ -1,9 +1,9 @@
 import jwt from "jsonwebtoken";
 import expressAsyncHandler from "express-async-handler";
-import { getUserService } from "../services/db/auth/userService.js";
+import { getUserService } from "@/services/db/auth/userService.js";
 import { Request } from "express";
 import { User } from "@prisma/client";
-import { getTokenRecord } from "../services/db/auth/index.js";
+import { getTokenRecord } from "@/services/db/auth/index.js";
 import { UnauthorizedError } from "./appError.js";
 
 export interface GetUserAuthInfoRequest extends Request {

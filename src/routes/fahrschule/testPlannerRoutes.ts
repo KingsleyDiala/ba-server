@@ -6,16 +6,16 @@ import {
   getTestPlan,
   getTestPlans,
   getAvailableTestPlans,
-} from "../../controllers/fahrschule/testPlanController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+} from "@/controllers/fahrschule/testPlanController.js";
+import { protect } from "@/middleware/authMiddleware.js";
 import {
   createTestPlannerValidatorMiddleware as validateCreateBody,
   updateTestPlannerValidatorMiddleware as validateUpdateBody,
-} from "../../middleware/validators/fahrschule/testPlannerMiddleware.js";
+} from "@/middleware/validators/fahrschule/testPlannerMiddleware.js";
 import validateExactFields, {
   validateExactQueryFields,
-} from "../../middleware/validators/fahrschule/validateExactFields.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const testPlannerRoutes = express.Router();
 const availableTestPlansRoutes = express.Router();

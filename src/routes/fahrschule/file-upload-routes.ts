@@ -6,16 +6,16 @@ import {
   getFileController,
   listFilesController,
   deleteFileController,
-} from "../../controllers/fahrschule/file-upload-controller.js";
+} from "@/controllers/fahrschule/file-upload-controller.js";
 import {
   validateUpdateFile,
   validateUploadFile,
   validateDeleteFiles,
-} from "../../../src/middleware/validators/fahrschule/file-upload-validation-middleware.js";
-import { protect } from "../../../src/middleware/authMiddleware.js";
-import { getFileAnalyticsController } from "../../controllers/fahrschule/file-analytics-controller.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
-import { getSignedFileUrlController } from "../../controllers/fahrschule/file-upload-controller.js";
+} from "@/middleware/validators/fahrschule/file-upload-validation-middleware.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import { getFileAnalyticsController } from "@/controllers/fahrschule/file-analytics-controller.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import { getSignedFileUrlController } from "@/controllers/fahrschule/file-upload-controller.js";
 
 const fileUploadRouter = Router();
 

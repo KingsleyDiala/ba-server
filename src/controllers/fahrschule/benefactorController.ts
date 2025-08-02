@@ -7,7 +7,7 @@ import {
   updateBenefactor as patchBenefactor,
   deleteBenefactors,
   CreateUpdateRequestBody,
-} from "../../services/db/fahrschule/benefactors.js";
+} from "@/services/db/fahrschule/benefactors.js";
 
 // @desc        Get benefactors
 // route        GET api/v1/benefactors/

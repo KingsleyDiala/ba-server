@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import { BadRequestError } from "../../../middleware/appError.js";
+import { BadRequestError } from "@/middleware/appError.js";
 
 export async function createFeaturedImageService(
   { file_id }: { file_id: string },

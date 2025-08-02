@@ -4,7 +4,7 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from "../../../middleware/appError.js";
+} from "@/middleware/appError.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { checkBranchExist } from "./branches.js";
 import { benefactorInclude } from "./include-objects.js";

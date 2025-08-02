@@ -1,9 +1,6 @@
 import { Class, Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";
 
 // Return all classes

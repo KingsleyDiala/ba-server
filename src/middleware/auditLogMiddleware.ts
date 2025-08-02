@@ -1,7 +1,7 @@
 import expressAsyncHandler from "express-async-handler";
 
 import { Response } from "express";
-import prisma from "../../src/prismaClient.js";
+import prisma from "@/prismaClient.js";
 import { GetUserAuthInfoRequest } from "./authMiddleware.js";
 import { Prisma } from "@prisma/client";
 
@@ -15,7 +15,9 @@ function stripFiles(obj: any) {
       (typeof obj[key] === "function" ||
         Buffer.isBuffer(obj[key]) ||
         (typeof obj[key] === "object" &&
-          (obj[key] instanceof File || obj[key] instanceof Blob || Buffer.isBuffer(obj[key]))))
+          (obj[key] instanceof File ||
+            obj[key] instanceof Blob ||
+            Buffer.isBuffer(obj[key]))))
     ) {
       // skip file-like or function fields
       continue;

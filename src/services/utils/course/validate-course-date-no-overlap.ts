@@ -3,7 +3,7 @@ import {
   ConflictError,
   BadRequestError,
   NotFoundError,
-} from "../../../middleware/appError.js";
+} from "@/middleware/appError.js";
 
 /**
  * Checks for overlapping courses at the same branch and with at least one class in common.

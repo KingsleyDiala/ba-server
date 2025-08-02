@@ -1,6 +1,6 @@
 import expressAsyncHandler from "express-async-handler";
 import { check, ValidationChain, validationResult } from "express-validator";
-import { validationSchemas } from "../../../src/services/utils/validationSchema.js";
+import { validationSchemas } from "@/services/utils/validationSchema.js";
 
 const userValidationFields: ValidationChain[] = [
   validationSchemas.requiredString("first_name", 25),

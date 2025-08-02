@@ -8,7 +8,7 @@ import {
   deleteVehicles,
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
-} from "../../services/db/fahrschule/vehicles.js";
+} from "@/services/db/fahrschule/vehicles.js";
 
 // @desc        Get vehicles
 // route        GET api/v1/vehicles/

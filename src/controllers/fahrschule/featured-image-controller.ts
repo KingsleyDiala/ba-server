@@ -5,8 +5,8 @@ import {
   listFeaturedImagesService,
   updateFeaturedImageService,
   deleteFeaturedImageService,
-} from "../../services/db/fahrschule/featured-image-service.js";
-import { NotFoundError } from "../../../src/middleware/appError.js";
+} from "@/services/db/fahrschule/featured-image-service.js";
+import { NotFoundError } from "@/middleware/appError.js";
 
 export const createFeaturedImageController = asyncHandler(
   async (req, res, next) => {

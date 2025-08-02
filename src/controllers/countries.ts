@@ -1,6 +1,6 @@
 import { RequestHandler } from "express";
 import expressAsyncHandler from "express-async-handler";
-import { getAllCountriesService } from "../services/db/countries.js";
+import { getAllCountriesService } from "@/services/db/countries.js";
 
 // @desc        Get all countries
 // route        GET api/v1/countries

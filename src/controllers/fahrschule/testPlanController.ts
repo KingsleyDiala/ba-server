@@ -8,12 +8,12 @@ import {
   deleteTestPlans,
   UpdateTestPlanBody,
   createTestPlanBody,
-} from "../../services/db/fahrschule/testPlanner.js";
+} from "@/services/db/fahrschule/testPlanner.js";
 import { Prisma, PrismaClient, TestPlanner } from "@prisma/client";
-import { ExamStatus } from "../../services/Types/index.js";
-import { capitalize } from "../../utils/capitalize.js";
-import { checkStudentExist } from "../../services/db/fahrschule/students.js";
-import { NotFoundError } from "../../middleware/appError.js";
+import { ExamStatus } from "@/services/Types/index.js";
+import { capitalize } from "@/utils/capitalize.js";
+import { checkStudentExist } from "@/services/db/fahrschule/students.js";
+import { NotFoundError } from "@/middleware/appError.js";
 
 const prisma = new PrismaClient();
 

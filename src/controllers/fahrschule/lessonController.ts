@@ -1,13 +1,13 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
-import { LessonBody } from "../../../src/utils/fahrschule/course.js";
 import {
   getAllLessonsService,
   getLessonService,
   createLessonService,
   updateLessonService,
   deleteLessonsService,
-} from "../../../src/services/db/fahrschule/lessonService.js";
+} from "@/services/db/fahrschule/lessonService.js";
+import { LessonBody } from "@/services/db/fahrschule/courses.js";
 
 // @desc    Get all lessons
 // @route   GET /api/v1/lessons

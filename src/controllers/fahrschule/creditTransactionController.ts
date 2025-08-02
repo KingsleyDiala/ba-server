@@ -8,7 +8,7 @@ import {
   deleteCreditTransactionsService,
   CreditTransactionCreateInput,
   CreditTransactionUpdateInput,
-} from "../../../src/services/db/fahrschule/creditTransaction.js";
+} from "@/services/db/fahrschule/creditTransaction.js";
 
 // @desc    Get all credit transactions
 // @route   GET /api/v1/credit-transactions

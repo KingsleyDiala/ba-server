@@ -5,15 +5,15 @@ import {
   registerLesson,
   updateLessonController,
   deleteLessonController,
-} from "../../controllers/fahrschule/lessonController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/controllers/fahrschule/lessonController.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 import {
   createLessonValidatorMiddleware,
   deleteLessonValidatorMiddleware,
   editLessonValidatorMiddleware,
-} from "../../../src/middleware/validators/fahrschule/lessonValidationMiddleware.js";
+} from "@/middleware/validators/fahrschule/lessonValidationMiddleware.js";
 
 const lessonRoutes = express.Router();
 

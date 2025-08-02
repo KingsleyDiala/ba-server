@@ -2,13 +2,13 @@ import { LessonStatus, Prisma } from "@prisma/client";
 import { parseISO, format, isValid } from "date-fns";
 import { de } from "date-fns/locale";
 import { areIntervalsOverlapping } from "date-fns";
-import prisma from "../../../src/prismaClient.js";
+import prisma from "@/prismaClient.js";
 import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from "../../../src/middleware/appError.js";
-import { UpdateCourseInput } from "../../../src/services/db/fahrschule/courses.js";
+} from "@/middleware/appError.js";
+import { UpdateCourseInput } from "@/services/db/fahrschule/courses.js";
 import { customAlphabet } from "nanoid";
 
 // Types

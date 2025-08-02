@@ -7,12 +7,12 @@ import {
   createTicket,
   updateTicket as patchTicket,
   deleteTickets,
-} from "../../services/db/fahrschule/tickets.js";
-import { convertKeysToCamelCase } from "../../utils/convertKeysToCamelCase.js";
+} from "@/services/db/fahrschule/tickets.js";
+import { convertKeysToCamelCase } from "@/utils/convertKeysToCamelCase.js";
 
 // Types
 import { Ticket } from "@prisma/client";
-import { generateUniqueNumericalID } from "../../services/db/auxFunctions.js";
+import { generateUniqueNumericalID } from "@/services/db/auxFunctions.js";
 
 // @desc        Get tickets
 // route        POST api/v1/fahrschule/tickets

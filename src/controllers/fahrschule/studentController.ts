@@ -7,7 +7,7 @@ import {
   updateStudentService,
   deleteStudentsService,
   getStudentInstructorsService,
-} from "../../services/db/fahrschule/students.js";
+} from "@/services/db/fahrschule/students.js";
 import { UploadedFile } from "express-fileupload";
 
 // @desc        Get students

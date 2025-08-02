@@ -2,10 +2,7 @@ import { Prisma, Student, TrainingAppointment, Tuv } from "@prisma/client";
 import { TestPlanner } from "@prisma/client/edge";
 import { DrivingTestPlanStatus, TrainingTestType } from "../../Types/index.js";
 import prisma from "../../../prismaClient.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { checkClassExist } from "./classes.js";
 import { checkTuvExist } from "./tuvs.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";

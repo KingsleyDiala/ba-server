@@ -1,6 +1,6 @@
 import express from "express";
 
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect } from "@/middleware/authMiddleware.js";
 
 import {
   getCreditTransactions,
@@ -8,14 +8,14 @@ import {
   createCreditTransaction,
   updateCreditTransaction,
   deleteCreditTransactions,
-} from "../../../src/controllers/fahrschule/creditTransactionController.js";
-import validateExactFields from "../../../src/middleware/validators/fahrschule/validateExactFields.js";
+} from "@/controllers/fahrschule/creditTransactionController.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createCreditTransactionValidatorMiddleware,
   deleteCreditTransactionValidatorMiddleware,
   updateCreditTransactionValidatorMiddleware,
-} from "../../../src/middleware/validators/fahrschule/creditTransactionMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/creditTransactionMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const allowedCreateFields = [
   "student_id",

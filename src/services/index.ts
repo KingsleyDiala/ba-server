@@ -1,4 +1,4 @@
-import prisma from "../../src/prismaClient.js";
+import prisma from "@/prismaClient.js";
 
 // DELETE LOGS OLDER THAN 90 DAYS
 import { schedule } from "node-cron";

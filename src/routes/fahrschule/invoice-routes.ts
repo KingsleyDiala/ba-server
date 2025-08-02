@@ -7,14 +7,14 @@ import {
   updateInvoiceController,
   deleteInvoicesController,
   checkInvoiceExistController,
-} from "../../../src/controllers/fahrschule/invoice-controller.js";
-import { protect } from "../../../src/middleware/authMiddleware.js";
+} from "@/controllers/fahrschule/invoice-controller.js";
+import { protect } from "@/middleware/authMiddleware.js";
 import {
   createInvoiceValidatorMiddleware,
   updateInvoiceValidatorMiddleware,
   deleteInvoiceValidatorMiddleware,
-} from "../../../src/middleware/validators/fahrschule/invoice-validation-middleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/invoice-validation-middleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const invoiceRoutes = Router();
 

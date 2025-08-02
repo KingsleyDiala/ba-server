@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import { BadRequestError } from "../../../../src/middleware/appError.js";
+import { BadRequestError } from "@/middleware/appError.js";
 import { z } from "zod";
 
 // Zod schemas

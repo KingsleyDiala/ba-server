@@ -4,15 +4,15 @@ import {
   updateTrainingDetailController,
   deleteTrainingDetailController,
   getTrainingDetailsController,
-} from "../../controllers/fahrschule/trainingDetailController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+} from "@/controllers/fahrschule/trainingDetailController.js";
+import { protect } from "@/middleware/authMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createTrainingDetailValidatorMiddleware,
   updateTrainingDetailValidatorMiddleware,
   deleteTrainingDetailValidatorMiddleware,
-} from "../../middleware/validators/fahrschule/trainingDetailValidationMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/trainingDetailValidationMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const allowedCreateFields = [
   "class_id",

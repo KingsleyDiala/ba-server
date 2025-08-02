@@ -6,25 +6,22 @@ import {
   createUserService,
   checkUserExist,
   updateUserService,
-} from "../services/db/auth/userService.js";
+} from "@/services/db/auth/userService.js";
 import { Request } from "express";
 import { User, UserStatus } from "@prisma/client";
-import { generateUniqueNumericalID } from "../services/db/auxFunctions.js";
-import generateToken from "../utils/generateToken.js";
-import { sendResetPasswordEmail } from "../utils/sendGrid.js";
-import {
-  updateTokenRecord,
-  getTokenRecord,
-} from "../services/db/auth/index.js";
-import { convertKeysToCamelCase } from "../utils/convertKeysToCamelCase.js";
+import { generateUniqueNumericalID } from "@/services/db/auxFunctions.js";
+import generateToken from "@/utils/generateToken.js";
+import { sendResetPasswordEmail } from "@/utils/sendGrid.js";
+import { updateTokenRecord, getTokenRecord } from "@/services/db/auth/index.js";
+import { convertKeysToCamelCase } from "@/utils/convertKeysToCamelCase.js";
 import {
   BadRequestError,
   ConflictError,
   InternalServerError,
   UnauthorizedError,
-} from "../../src/middleware/appError.js";
+} from "@/middleware/appError.js";
 import { isFuture } from "date-fns";
-import { GetUserAuthInfoRequest } from "src/middleware/authMiddleware.js";
+import { GetUserAuthInfoRequest } from "@/middleware/authMiddleware.js";
 
 // types
 interface CustomRequest extends Request {

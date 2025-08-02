@@ -9,16 +9,16 @@ jest.unstable_mockModule("../../../../prismaClient.js", () => ({
   },
 }));
 
-import { ConflictError } from "../../../../middleware/appError.js";
+import { ConflictError } from "@/middleware/appError.js";
 
 describe("validateCourseDateNoOverlap", () => {
   let prisma: any;
-  let validateCourseDateNoOverlap: typeof import("../../../utils/course/validate-course-date-no-overlap.js").validateCourseDateNoOverlap;
+  let validateCourseDateNoOverlap: typeof import("@/utils/course/validate-course-date-no-overlap.js").validateCourseDateNoOverlap;
 
   beforeAll(async () => {
     prisma = (await import("../../../../prismaClient.js")).default;
     validateCourseDateNoOverlap = (
-      await import("../../../utils/course/validate-course-date-no-overlap.js")
+      await import("@/utils/course/validate-course-date-no-overlap.js")
     ).validateCourseDateNoOverlap;
   });
 

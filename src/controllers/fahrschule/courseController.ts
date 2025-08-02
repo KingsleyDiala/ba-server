@@ -8,8 +8,8 @@ import {
   deleteCourses,
   LessonBody,
   getLessonChaptersService,
-} from "../../services/db/fahrschule/courses.js";
-import { CreateCourseBody } from "../../../src/utils/fahrschule/course.js";
+} from "@/services/db/fahrschule/courses.js";
+import { CreateCourseBody } from "@/utils/fahrschule/course.js";
 
 // @desc        Get courses
 // route        GET api/v1/courses/

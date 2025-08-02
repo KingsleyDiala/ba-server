@@ -14,8 +14,8 @@ import {
 import {
   IRegisterDriveAppointment,
   ITrainingAppointment,
-} from "../../../controllers/fahrschule/appointmentController.js";
-import { messages } from "../../../config/messages.js";
+} from "@/controllers/fahrschule/appointmentController.js";
+import { messages } from "@/config/messages.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudentService } from "./students.js";
 import { checkClassExist, getClass } from "./classes.js";
@@ -25,12 +25,12 @@ import {
   TrainingTestAppointmentStatus,
   TrainingTestType,
 } from "../../Types/index.js";
-import { cleanObject } from "../../../utils/cleanObjects.js";
+import { cleanObject } from "@/utils/cleanObjects.js";
 import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from "../../../middleware/appError.js";
+} from "@/middleware/appError.js";
 import {
   addMinutes,
   areIntervalsOverlapping,
@@ -51,7 +51,7 @@ import {
   findOverlappingAppointment,
   isInstructorUnavailable,
   refundToOriginalPayer,
-} from "../../../../src/services/utils/training-appointment/index.js";
+} from "@/services/utils/training-appointment/index.js";
 import { trainingAppointmentInclude } from "./include-objects.js";
 
 // Return all training appointments
