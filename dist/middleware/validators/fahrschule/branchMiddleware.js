@@ -1,6 +1,6 @@
 import expressAsyncHandler from "express-async-handler";
 import { validationResult } from "express-validator";
-import { validationSchemas } from "@/services/utils/validationSchema.js";
+import { validationSchemas } from "../../../services/utils/validationSchema.js";
 const branchValidationFields = [
     validationSchemas.requiredString("name", 100),
     validationSchemas.requiredString("address", 80),

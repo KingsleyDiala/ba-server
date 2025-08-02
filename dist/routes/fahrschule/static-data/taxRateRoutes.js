@@ -1,6 +1,6 @@
 import express from "express";
-import { getTaxRate, getTaxRates, } from "@/controllers/fahrschule/static-data/taxRateController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { getTaxRate, getTaxRates, } from "../../../controllers/fahrschule/static-data/taxRateController.js";
+import { protect } from "../../../middleware/authMiddleware.js";
 const taxRateRoutes = express.Router();
 // Route to retrieve all tax rates
 taxRateRoutes.get("/", protect, getTaxRates);

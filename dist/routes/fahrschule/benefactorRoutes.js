@@ -1,9 +1,9 @@
 import express from "express";
-import { registerBenefactor, updateBenefactor, deleteBenefactor, getBenefactors, getBenefactor, } from "@/controllers/fahrschule/benefactorController.js";
-import { protect } from "@/middleware/authMiddleware.js";
-import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
-import { createBenefactorValidatorMiddleware, updateBenefactorValidatorMiddleware, deleteBenefactorValidatorMiddleware, } from "@/middleware/validators/fahrschule/benefactorValidationMiddleware.js";
-import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import { registerBenefactor, updateBenefactor, deleteBenefactor, getBenefactors, getBenefactor, } from "../../controllers/fahrschule/benefactorController.js";
+import { protect } from "../../middleware/authMiddleware.js";
+import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+import { createBenefactorValidatorMiddleware, updateBenefactorValidatorMiddleware, deleteBenefactorValidatorMiddleware, } from "../../middleware/validators/fahrschule/benefactorValidationMiddleware.js";
+import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";
 const benefactorRoutes = express.Router();
 const createFields = [
     "name",

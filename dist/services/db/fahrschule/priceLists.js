@@ -1,5 +1,5 @@
 import prisma from "../../../prismaClient.js";
-import { BadRequestError, ConflictError, NotFoundError, } from "@/middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError, } from "../../../middleware/appError.js";
 class PriceListService {
     // Fetch all price lists with related data
     async getAll() {

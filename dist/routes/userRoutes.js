@@ -1,10 +1,10 @@
 import express from "express";
-import { updateUserController, deleteUserController, getUserController, getUsersController, createUserController, } from "@/controllers/userController.js";
-import { protect } from "@/middleware/authMiddleware.js";
-import { deleteValidatorMiddleware, updateValidatorMiddleware, } from "@/middleware/validators/auth/reqValidatorMiddleware.js";
-import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
-import { createUserValidatorMiddleware } from "@/middleware/validators/userMiddleware.js";
-import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import { updateUserController, deleteUserController, getUserController, getUsersController, createUserController, } from "../controllers/userController.js";
+import { protect } from "../middleware/authMiddleware.js";
+import { deleteValidatorMiddleware, updateValidatorMiddleware, } from "../middleware/validators/auth/reqValidatorMiddleware.js";
+import validateExactFields from "../middleware/validators/fahrschule/validateExactFields.js";
+import { createUserValidatorMiddleware } from "../middleware/validators/userMiddleware.js";
+import auditLogMiddleware from "../middleware/auditLogMiddleware.js";
 const userRoutes = express.Router();
 const createRouteFields = [
     "first_name",

@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllBenefactors, getBenefactor as getSingleBenefactor, createBenefactor, updateBenefactor as patchBenefactor, deleteBenefactors, } from "@/services/db/fahrschule/benefactors.js";
+import { getAllBenefactors, getBenefactor as getSingleBenefactor, createBenefactor, updateBenefactor as patchBenefactor, deleteBenefactors, } from "../../services/db/fahrschule/benefactors.js";
 // @desc        Get benefactors
 // route        GET api/v1/benefactors/
 // @access      Private

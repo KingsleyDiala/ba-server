@@ -1,8 +1,8 @@
 import sgMail from "@sendgrid/mail";
-import { resetPasswordEmail } from "@/templates/email/resetPassword.js";
-import { getUserService } from "@/services/db/auth/userService.js";
+import { resetPasswordEmail } from "../templates/email/resetPassword.js";
+import { getUserService } from "../services/db/auth/userService.js";
 import { nanoid } from "nanoid";
-import { createTokenRecord } from "@/services/db/auth/index.js";
+import { createTokenRecord } from "../services/db/auth/index.js";
 export const sendResetPasswordEmail = async (options) => {
     sgMail.setApiKey(process.env.SENDGRID_API_KEY);
     const token = nanoid(180);

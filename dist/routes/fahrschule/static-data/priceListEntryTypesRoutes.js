@@ -1,6 +1,6 @@
 import express from "express";
-import { getPriceListEntryTypes, getPriceListEntryType, } from "@/controllers/fahrschule/static-data/priceListEntryTypes.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { getPriceListEntryTypes, getPriceListEntryType, } from "../../../controllers/fahrschule/static-data/priceListEntryTypes.js";
+import { protect } from "../../../middleware/authMiddleware.js";
 const priceListEntryTypeRoutes = express.Router();
 // Route to retrieve all price list entry types
 priceListEntryTypeRoutes.get("/", protect, getPriceListEntryTypes);

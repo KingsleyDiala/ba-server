@@ -1,6 +1,6 @@
 import { z } from "zod";
 import expressAsyncHandler from "express-async-handler";
-import { BadRequestError } from "@/middleware/appError.js";
+import { BadRequestError } from "../../../middleware/appError.js";
 // Zod Schemas
 const createImageSchema = z.object({
     file_name: z.string().min(1, "file_name is required"),

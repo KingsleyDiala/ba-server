@@ -1,4 +1,4 @@
-import { checkInvoiceExist, createInvoiceService, deleteInvoicesService, getAllInvoicesService, getInvoicePDFService, updateInvoiceService, } from "@/services/db/fahrschule/invoiceServcie.js";
+import { checkInvoiceExist, createInvoiceService, deleteInvoicesService, getAllInvoicesService, getInvoicePDFService, updateInvoiceService, } from "../../services/db/fahrschule/invoiceServcie.js";
 import asyncHandler from "express-async-handler";
 // GET /invoices
 export const getAllInvoicesController = asyncHandler(async (_, res, next) => {

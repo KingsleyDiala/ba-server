@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllVehicles, getVehicle as getSingleVehicle, createVehicle, updateVehicle as patchVehicle, deleteVehicles, checkVehicleAvailabilityService, getVehicleAppointmentsService, } from "@/services/db/fahrschule/vehicles.js";
+import { getAllVehicles, getVehicle as getSingleVehicle, createVehicle, updateVehicle as patchVehicle, deleteVehicles, checkVehicleAvailabilityService, getVehicleAppointmentsService, } from "../../services/db/fahrschule/vehicles.js";
 // @desc        Get vehicles
 // route        GET api/v1/vehicles/
 // @access      Private

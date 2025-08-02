@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllBranches, getBranch as getSingleBranch, createBranch, updateBranch as patchBranch, deleteBranches, } from "@/services/db/fahrschule/branches.js";
+import { getAllBranches, getBranch as getSingleBranch, createBranch, updateBranch as patchBranch, deleteBranches, } from "../../services/db/fahrschule/branches.js";
 // @desc        Get branches
 // route        GET api/v1/branches/
 // @access      Private

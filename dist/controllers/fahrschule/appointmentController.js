@@ -1,7 +1,7 @@
 import asyncHandler from "express-async-handler";
-import { getAllTrainingAppointments, getTrainingAppointment, createTestAppointment, deleteTrainingAppointments, createDriveAppointment, updateTestAppointment, updateDriveAppointment, } from "@/services/db/fahrschule/trainingAppointment.js";
-import { uploadWithCleanup, robustDeleteFile, } from "@/services/files/robustFileOps.js";
-import { messages } from "@/config/messages.js";
+import { getAllTrainingAppointments, getTrainingAppointment, createTestAppointment, deleteTrainingAppointments, createDriveAppointment, updateTestAppointment, updateDriveAppointment, } from "../../services/db/fahrschule/trainingAppointment.js";
+import { uploadWithCleanup, robustDeleteFile, } from "../../services/files/robustFileOps.js";
+import { messages } from "../../config/messages.js";
 // @desc        Get appointments
 // route        GET api/v1/test_plans
 // @access      Private

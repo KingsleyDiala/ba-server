@@ -1,5 +1,5 @@
-import prisma from "@/prismaClient.js";
-import { BadRequestError, NotFoundError, } from "@/middleware/appError.js";
+import prisma from "../../../prismaClient.js";
+import { BadRequestError, NotFoundError, } from "../../../middleware/appError.js";
 // Check lesson exists
 export default async function validateLesson(id) {
     if (typeof id === "string") {

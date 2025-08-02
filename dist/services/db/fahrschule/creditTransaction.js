@@ -1,5 +1,5 @@
 import { Decimal } from "@prisma/client/runtime/library";
-import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { PaymentType } from "@prisma/client";
 import { validateStudents } from "./students.js";

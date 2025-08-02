@@ -1,5 +1,5 @@
 import asyncHandler from "express-async-handler";
-import { getAllCourses, getCourse as getSingleCourse, createCourse, updateCourse as patchCourse, deleteCourses, getLessonChaptersService, } from "@/services/db/fahrschule/courses.js";
+import { getAllCourses, getCourse as getSingleCourse, createCourse, updateCourse as patchCourse, deleteCourses, getLessonChaptersService, } from "../../services/db/fahrschule/courses.js";
 // @desc        Get courses
 // route        GET api/v1/courses/
 // @access      Private
