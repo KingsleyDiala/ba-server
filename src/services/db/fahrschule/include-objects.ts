@@ -26,7 +26,7 @@ export const studentInclude: Prisma.StudentInclude = {
   tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
   credit_transactions: {
     where: { deleted_at: null },
-    include: { student: true },
+    include: { student: true, invoice: true },
     orderBy: { created_at: "desc" },
   },
   trainings_progress: {

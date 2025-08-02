@@ -38,7 +38,7 @@ import creditTransactionRoutes from "@/routes/fahrschule/creditTransactionRoutes
 import { errorHandler, notFound } from "@/middleware/errorMiddleware.js";
 import * as dotenv from "dotenv";
 import invoiceRoutes from "@/routes/fahrschule/invoice-routes.js";
-import fileUploadRouter from "@/routes/fahrschule/file-upload-routes.js";
+import fileUploadRouter from "@/routes/fahrschule/files-routes.js";
 import featuredImageRouter from "@/routes/fahrschule/featured-image-routes.js";
 
 export function createServer() {
@@ -89,7 +89,7 @@ export function createServer() {
   // Fetch all countries
   app.use("/api/v1/countries", countriesRoute);
 
-  app.use("/api/v1/upload", customLimiter, fileUploadRouter);
+  app.use("/api/v1/files", customLimiter, fileUploadRouter);
 
   // Fahrschule Routes
   app.use("/api/v1/fahrschule/tickets", customLimiter, ticketRoutes);

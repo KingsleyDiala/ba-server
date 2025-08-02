@@ -4,7 +4,7 @@ import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
 import { generateUniqueNumericalID, getFormattedDate, } from "../auxFunctions.js";
 import prisma from "../../../prismaClient.js";
-import { uploadFileService } from "./file-upload-service.js";
+import { uploadFileService } from "./files-service.js";
 // Return all instructors
 async function getAllInstructors() {
     const record = await prisma.drivingInstructor.findMany({

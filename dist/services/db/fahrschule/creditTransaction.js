@@ -2,6 +2,18 @@ import { Decimal } from "@prisma/client/runtime/library";
 import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { PaymentType } from "@prisma/client";
+import { getInvoicePDFService } from "./invoiceServcie.js";
+import { uploadFileService, updateFileService, deleteFileService, } from "./files-service.js";
+import dotenv from "dotenv";
+// Centralized include object for credit transaction queries
+const creditTransactionInclude = {
+    student: true,
+    benefactor: true,
+    appointment: { include: { class: true, instructor: true } },
+    payment_method: true,
+    invoice: true,
+};
+dotenv.config();
 import { validateStudents } from "./students.js";
 import { validateInvoice } from "./invoiceServcie.js";
 import { validateTrainingAppointmentExist } from "./trainingAppointment.js";
@@ -9,12 +21,7 @@ import { validateTrainingAppointmentExist } from "./trainingAppointment.js";
 async function getAllCreditTransactionsService() {
     const records = await prisma.creditTransaction.findMany({
         where: { deleted_at: null },
-        include: {
-            student: true,
-            appointment: { include: { class: true, instructor: true } },
-            payment_method: true,
-            invoice: true,
-        },
+        include: creditTransactionInclude,
         orderBy: { created_at: "desc" },
     });
     return records;
@@ -23,12 +30,7 @@ async function getAllCreditTransactionsService() {
 async function getCreditTransactionService(id) {
     const record = await prisma.creditTransaction.findUnique({
         where: { id, deleted_at: null },
-        include: {
-            student: true,
-            appointment: { include: { class: true, instructor: true } },
-            payment_method: true,
-            invoice: true,
-        },
+        include: creditTransactionInclude,
     });
     if (!record)
         throw new NotFoundError("Credit transaction not found");
@@ -175,18 +177,32 @@ async function createCreditTransactionService(data) {
     const [transaction] = await prisma.$transaction([
         prisma.creditTransaction.create({
             data: transactionData,
-            include: {
-                student: true,
-                benefactor: true,
-                appointment: true,
-                payment_method: true,
-                invoice: true,
-            },
+            include: creditTransactionInclude,
         }),
         entityType === "student"
             ? prisma.student.update({ where: entityWhere, data: entityUpdate })
             : prisma.benefactor.update({ where: entityWhere, data: entityUpdate }),
     ]);
+    // Generate PDF and upload to S3, then save file metadata and connect to invoice
+    if (transaction.invoice?.id) {
+        const pdfBuffer = await getInvoicePDFService(transaction.invoice.id);
+        const fileName = `Rechnung-${transaction.invoice.id}.pdf`;
+        const file = {
+            name: fileName,
+            data: pdfBuffer,
+            mimetype: "application/pdf",
+            size: pdfBuffer.length,
+        };
+        const { fileRecord } = await uploadFileService({
+            file,
+            bucket: process.env.AWS_PRIVATE_BUCKET,
+        });
+        // Connect file to invoice
+        await prisma.trainingInvoice.update({
+            where: { id: transaction.invoice.id },
+            data: { file: { connect: { id: fileRecord.id } } },
+        });
+    }
     return transaction;
 }
 // Update credit transaction
@@ -328,12 +344,7 @@ async function updateCreditTransactionService(id, data) {
                     ? { update: invoiceUpdateData }
                     : undefined,
             },
-            include: {
-                student: true,
-                benefactor: true,
-                payment_method: true,
-                invoice: true,
-            },
+            include: creditTransactionInclude,
         }),
         ...(entityType && Object.keys(entityUpdate).length
             ? [
@@ -346,6 +357,42 @@ async function updateCreditTransactionService(id, data) {
             ]
             : []),
     ]);
+    // Regenerate PDF and upload to S3, then update file metadata and connect to invoice
+    if (updatedTransaction.invoice?.id) {
+        const pdfBuffer = await getInvoicePDFService(updatedTransaction.invoice.id);
+        const fileName = `Rechnung-${updatedTransaction.invoice.id}.pdf`;
+        const file = {
+            name: fileName,
+            data: pdfBuffer,
+            mimetype: "application/pdf",
+            size: pdfBuffer.length,
+        };
+        // Find the invoice to get the file_id
+        const invoice = await prisma.trainingInvoice.findUnique({
+            where: { id: updatedTransaction.invoice.id },
+            select: { file_id: true },
+        });
+        let fileRecord;
+        if (invoice?.file_id) {
+            // Update the existing file on S3 and DB
+            ({ fileRecord } = await updateFileService({
+                fileId: invoice.file_id,
+                file,
+                bucket: process.env.AWS_PRIVATE_BUCKET,
+            }));
+        }
+        else {
+            // No file yet, upload new file and connect
+            ({ fileRecord } = await uploadFileService({
+                file,
+                bucket: process.env.AWS_PRIVATE_BUCKET,
+            }));
+            await prisma.trainingInvoice.update({
+                where: { id: updatedTransaction.invoice.id },
+                data: { file: { connect: { id: fileRecord.id } } },
+            });
+        }
+    }
     return updatedTransaction;
 }
 // Delete credit transactions
@@ -363,7 +410,12 @@ async function deleteCreditTransactionsService(ids) {
         for (const id of ids) {
             const transaction = await tx.creditTransaction.findUnique({
                 where: { id },
+                include: { invoice: { include: { file: true } } },
             });
+            // Delete associated file if exists (before transaction is deleted)
+            if (transaction?.invoice?.file) {
+                await deleteFileService(transaction.invoice.file.id, tx);
+            }
             await tx.creditTransaction.delete({ where: { id } });
             const isTopUp = transaction.type === "TOP_UP";
             const isDeduction = transaction.type === "DEDUCTION";

@@ -14,7 +14,7 @@ import {
 } from "../auxFunctions.js";
 import prisma from "../../../prismaClient.js";
 import { UploadedFile } from "express-fileupload";
-import { uploadFileService } from "./file-upload-service.js";
+import { uploadFileService } from "./files-service.js";
 import { Prisma } from "@prisma/client";
 
 // Return all instructors
