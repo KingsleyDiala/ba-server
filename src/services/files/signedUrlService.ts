@@ -1,7 +1,7 @@
-import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import prisma from '../../prismaClient.js';
-import { NotFoundError } from '../../../src/middleware/appError.js';
+import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import prisma from "../../prismaClient.js";
+import { NotFoundError } from "@/middleware/appError.js";
 
 const s3Client = new S3Client({
   region: process.env.AWS_REGION,
@@ -14,10 +14,12 @@ const s3Client = new S3Client({
 export async function getFileSignedUrl(fileId: string, expiresInSeconds = 60) {
   // Get file record from DB
   const fileRecord = await prisma.file.findUnique({ where: { id: fileId } });
-  if (!fileRecord) throw new NotFoundError('File not found');
+  if (!fileRecord) throw new NotFoundError("File not found");
   const bucket = fileRecord.bucket;
   const key = fileRecord.file_name;
   const command = new GetObjectCommand({ Bucket: bucket, Key: key });
-  const url = await getSignedUrl(s3Client, command, { expiresIn: expiresInSeconds });
+  const url = await getSignedUrl(s3Client, command, {
+    expiresIn: expiresInSeconds,
+  });
   return url;
 }

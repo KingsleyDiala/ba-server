@@ -7,8 +7,8 @@
   "scripts": {
     "init": "ts-patch install -s",
     "dev": "nodemon --watch src --ext ts,js,json --exec tsx src/server.ts",
-    "build": "tsc && tsc-alias",
-    "start": "node dist/src/server.js",
+    "build": "tsc && pnpm exec tsc-alias -p tsconfig.json",
+    "start": "node dist/server.js",
     "generate-dbml": "source .env && db2dbml postgres \"postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?schemas=$DB_SCHEMAS\" -o database.dbml",
     "clean": "rimraf node_modules dist build coverage .cache && npm install && npx tsc && npx prisma generate",
     "seed": "ts-node -r tsconfig-paths/register prisma/seed.ts",

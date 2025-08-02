@@ -2,7 +2,7 @@ import {
   transactionInvoiceFooterTemplate,
   transactionInvoiceBodyTemplate,
   TTrainingInvoiceData,
-} from "../../../../src/templates/invoice/credit-transaction.js";
+} from "@/templates/invoice/credit-transaction.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { TrainingInvoice } from "@prisma/client";

@@ -3,7 +3,7 @@ import prisma from "../../../prismaClient.js";
 import {
   BadRequestError,
   NotFoundError,
-} from "../../../../src/middleware/appError.js";
+} from "@/middleware/appError.js";
 
 // Return all users
 async function getAllUsersService(): Promise<User[]> {

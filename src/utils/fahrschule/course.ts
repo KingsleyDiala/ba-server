@@ -2,7 +2,7 @@ import { LessonStatus, Prisma } from "@prisma/client";
 import { parseISO, format, isValid } from "date-fns";
 import { de } from "date-fns/locale";
 import { areIntervalsOverlapping } from "date-fns";
-import prisma from "../../../src/prismaClient.js";
+import prisma from "@/prismaClient.js";
 import {
   BadRequestError,
   ConflictError,

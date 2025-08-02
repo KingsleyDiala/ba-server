@@ -5,7 +5,7 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from "../../../../src/middleware/appError.js";
+} from "@/middleware/appError.js";
 
 class PriceListService {
   // Fetch all price lists with related data
