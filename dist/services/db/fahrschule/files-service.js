@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, ObjectCannedACL, DeleteObjectCommand, } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand, } from "@aws-sdk/client-s3";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "../../../middleware/appError.js";
 import { getS3FileUrl } from "../../../utils/get-s3-file-url.js";
@@ -60,7 +60,7 @@ export async function updateFileService({ fileId, file, bucket = process.env.AWS
         Key: fileName,
         Body: file.data,
         ContentType: file.mimetype,
-        ACL: ObjectCannedACL.public_read,
+        // ACL removed: bucket does not allow ACLs
     };
     await s3Client.send(new PutObjectCommand(params));
     // Update the file record in the database

@@ -1,7 +1,6 @@
 import {
   S3Client,
   PutObjectCommand,
-  ObjectCannedACL,
   DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import prisma from "../../../prismaClient.js";
@@ -105,7 +104,7 @@ export async function updateFileService({
     Key: fileName,
     Body: file.data,
     ContentType: file.mimetype,
-    ACL: ObjectCannedACL.public_read,
+    // ACL removed: bucket does not allow ACLs
   };
   await s3Client.send(new PutObjectCommand(params));
 
