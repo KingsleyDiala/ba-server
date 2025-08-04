@@ -212,7 +212,7 @@ async function createCreditTransactionService(
     };
     const { fileRecord } = await uploadFileService({
       file,
-      bucket: process.env.AWS_PRIVATE_BUCKET,
+      bucket: process.env.AWS_S3_PRIVATE_BUCKET_NAME,
     });
     // Connect file to invoice
     await prisma.trainingInvoice.update({
@@ -404,13 +404,13 @@ async function updateCreditTransactionService(
       ({ fileRecord } = await updateFileService({
         fileId: invoice.file_id,
         file,
-        bucket: process.env.AWS_PRIVATE_BUCKET,
+        bucket: process.env.AWS_S3_PRIVATE_BUCKET_NAME,
       }));
     } else {
       // No file yet, upload new file and connect
       ({ fileRecord } = await uploadFileService({
         file,
-        bucket: process.env.AWS_PRIVATE_BUCKET,
+        bucket: process.env.AWS_S3_PRIVATE_BUCKET_NAME,
       }));
       await prisma.trainingInvoice.update({
         where: { id: updatedTransaction.invoice.id },
