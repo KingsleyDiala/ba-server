@@ -40,6 +40,7 @@ import * as dotenv from "dotenv";
 import invoiceRoutes from "@/routes/fahrschule/invoice-routes.js";
 import fileUploadRouter from "@/routes/fahrschule/files-routes.js";
 import featuredImageRouter from "@/routes/fahrschule/featured-image-routes.js";
+import { env } from "@/config/env.js";
 
 export function createServer() {
   dotenv.config();
@@ -49,7 +50,7 @@ export function createServer() {
   app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
 
   const corsOptions = {
-    origin: process.env.CORS_ORIGINS.split(","),
+    origin: env.CORS_ORIGINS.split(","),
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
     credentials: true,
     optionSuccessStatus: 200,

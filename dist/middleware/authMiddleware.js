@@ -3,6 +3,7 @@ import expressAsyncHandler from "express-async-handler";
 import { getUserService } from "../services/db/auth/userService.js";
 import { getTokenRecord } from "../services/db/auth/index.js";
 import { UnauthorizedError } from "./appError.js";
+import { env } from "../config/env.js";
 const protect = expressAsyncHandler(async (req, _, next) => {
     let token;
     // Extract token from cookies or Authorization header
@@ -18,7 +19,7 @@ const protect = expressAsyncHandler(async (req, _, next) => {
     }
     try {
         // Verify JWT
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, env.JWT_SECRET);
         // Check if token is expired
         if (decoded.exp && decoded.exp * 1000 < Date.now()) {
             throw new UnauthorizedError("Not authorized. Expired Token.");
@@ -51,7 +52,7 @@ const resetPasswordMiddleware = expressAsyncHandler(async (req, _, next) => {
         if (!tokenRecord) {
             // If no token record is found, validate the token to see if valid
             // Verify JWT
-            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            const decoded = jwt.verify(token, env.JWT_SECRET);
             // Check if token is expired
             if (decoded.exp && decoded.exp * 1000 < Date.now()) {
                 throw new UnauthorizedError("Not authorized. Expired Token.");

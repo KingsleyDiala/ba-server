@@ -7,16 +7,17 @@ import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "@/middleware/appError.js";
 import { getS3FileUrl } from "@/utils/get-s3-file-url.js";
 import { Prisma } from "@prisma/client";
+import { env } from "@/config/env.js";
 
 const s3Client = new S3Client({
-  region: process.env.AWS_REGION,
+  region: env.AWS_REGION,
   credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
+    accessKeyId: env.AWS_ACCESS_KEY_ID!,
+    secretAccessKey: env.AWS_SECRET_ACCESS_KEY!,
   },
 });
 
-const AWS_S3_BUCKET_NAME = process.env.AWS_S3_BUCKET_NAME;
+const AWS_S3_BUCKET_NAME = env.AWS_S3_BUCKET_NAME;
 
 const include: Prisma.FileInclude = {
   students: { include: { image: true }, where: { deleted_at: null } },
@@ -27,8 +28,8 @@ const include: Prisma.FileInclude = {
 
 export async function uploadFileService({
   file,
-  bucket = process.env.AWS_S3_BUCKET_NAME!,
-  region = process.env.AWS_REGION!,
+  bucket = env.AWS_S3_BUCKET_NAME!,
+  region = env.AWS_REGION!,
   tx,
 }: {
   file: {
@@ -73,8 +74,8 @@ export async function uploadFileService({
 export async function updateFileService({
   fileId,
   file,
-  bucket = process.env.AWS_S3_BUCKET_NAME!,
-  region = process.env.AWS_REGION!,
+  bucket = env.AWS_S3_BUCKET_NAME!,
+  region = env.AWS_REGION!,
   tx,
 }: {
   fileId: string;
@@ -127,8 +128,8 @@ export async function updateFileService({
 
 export async function uploadMultipleFilesService({
   files,
-  bucket = process.env.AWS_S3_BUCKET_NAME!,
-  region = process.env.AWS_REGION!,
+  bucket = env.AWS_S3_BUCKET_NAME!,
+  region = env.AWS_REGION!,
   tx,
 }: {
   files: Array<{

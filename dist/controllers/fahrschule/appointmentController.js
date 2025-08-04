@@ -2,6 +2,7 @@ import asyncHandler from "express-async-handler";
 import { getAllTrainingAppointments, getTrainingAppointment, createTestAppointment, deleteTrainingAppointments, createDriveAppointment, updateTestAppointment, updateDriveAppointment, } from "../../services/db/fahrschule/trainingAppointment.js";
 import { uploadWithCleanup, robustDeleteFile, } from "../../services/files/robustFileOps.js";
 import { messages } from "../../config/messages.js";
+import { env } from "../../config/env.js";
 // @desc        Get appointments
 // route        GET api/v1/test_plans
 // @access      Private
@@ -105,7 +106,7 @@ const updateDriveAppointmentController = asyncHandler(async (req, res, next) => 
     try {
         if (signature) {
             // Always use the private bucket for signatures
-            const privateBucket = process.env.AWS_S3_PRIVATE_BUCKET_NAME;
+            const privateBucket = env.AWS_S3_PRIVATE_BUCKET_NAME;
             signatureId = await uploadWithCleanup(signature, privateBucket ? { bucket: privateBucket } : undefined);
             payload = { ...payload, signatureId };
         }

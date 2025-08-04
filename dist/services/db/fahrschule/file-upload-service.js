@@ -2,21 +2,22 @@ import { S3Client, PutObjectCommand, ObjectCannedACL, DeleteObjectCommand, } fro
 import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "../../../middleware/appError.js";
 import { getS3FileUrl } from "../../../utils/get-s3-file-url.js";
+import { env } from "../../../config/env.js";
 const s3Client = new S3Client({
-    region: process.env.AWS_REGION,
+    region: env.AWS_REGION,
     credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+        accessKeyId: env.AWS_ACCESS_KEY_ID,
+        secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
     },
 });
-const AWS_S3_BUCKET_NAME = process.env.AWS_S3_BUCKET_NAME;
+const AWS_S3_BUCKET_NAME = env.AWS_S3_BUCKET_NAME;
 const include = {
     students: { include: { image: true }, where: { deleted_at: null } },
     instructors: { include: { image: true }, where: { deleted_at: null } },
     users: { include: { image: true }, where: { deleted_at: null } },
     feat_images: true,
 };
-export async function uploadFileService({ file, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, tx, }) {
+export async function uploadFileService({ file, bucket = env.AWS_S3_BUCKET_NAME, region = env.AWS_REGION, tx, }) {
     if (!file) {
         throw new BadRequestError("No file provided");
     }
@@ -43,7 +44,7 @@ export async function uploadFileService({ file, bucket = process.env.AWS_S3_BUCK
     });
     return { fileRecord };
 }
-export async function updateFileService({ fileId, file, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, tx, }) {
+export async function updateFileService({ fileId, file, bucket = env.AWS_S3_BUCKET_NAME, region = env.AWS_REGION, tx, }) {
     if (!file) {
         throw new BadRequestError("No file provided");
     }
@@ -78,7 +79,7 @@ export async function updateFileService({ fileId, file, bucket = process.env.AWS
     });
     return { fileRecord: updatedFileRecord };
 }
-export async function uploadMultipleFilesService({ files, bucket = process.env.AWS_S3_BUCKET_NAME, region = process.env.AWS_REGION, tx, }) {
+export async function uploadMultipleFilesService({ files, bucket = env.AWS_S3_BUCKET_NAME, region = env.AWS_REGION, tx, }) {
     if (!files || files.length === 0) {
         throw new BadRequestError("No files provided");
     }

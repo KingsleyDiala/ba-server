@@ -5,6 +5,7 @@ import { Request } from "express";
 import { User } from "@prisma/client";
 import { getTokenRecord } from "@/services/db/auth/index.js";
 import { UnauthorizedError } from "./appError.js";
+import { env } from "@/config/env.js";
 
 export interface GetUserAuthInfoRequest extends Request {
   user: User;
@@ -31,7 +32,7 @@ const protect = expressAsyncHandler(
 
     try {
       // Verify JWT
-      const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
+      const decoded = jwt.verify(token, env.JWT_SECRET!) as any;
 
       // Check if token is expired
       if (decoded.exp && decoded.exp * 1000 < Date.now()) {
@@ -74,7 +75,7 @@ const resetPasswordMiddleware = expressAsyncHandler(
       if (!tokenRecord) {
         // If no token record is found, validate the token to see if valid
         // Verify JWT
-        const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
+        const decoded = jwt.verify(token, env.JWT_SECRET!) as any;
 
         // Check if token is expired
         if (decoded.exp && decoded.exp * 1000 < Date.now()) {

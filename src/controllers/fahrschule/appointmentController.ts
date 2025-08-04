@@ -21,6 +21,7 @@ import {
 } from "@/services/files/robustFileOps.js";
 import { UploadedFile } from "express-fileupload";
 import { messages } from "@/config/messages.js";
+import { env } from "@/config/env.js";
 
 // @desc        Get appointments
 // route        GET api/v1/test_plans
@@ -188,7 +189,7 @@ const updateDriveAppointmentController: RequestHandler<
   try {
     if (signature) {
       // Always use the private bucket for signatures
-      const privateBucket = process.env.AWS_S3_PRIVATE_BUCKET_NAME;
+      const privateBucket = env.AWS_S3_PRIVATE_BUCKET_NAME;
       signatureId = await uploadWithCleanup(
         signature,
         privateBucket ? { bucket: privateBucket } : undefined

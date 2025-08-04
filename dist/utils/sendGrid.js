@@ -3,10 +3,11 @@ import { resetPasswordEmail } from "../templates/email/resetPassword.js";
 import { getUserService } from "../services/db/auth/userService.js";
 import { nanoid } from "nanoid";
 import { createTokenRecord } from "../services/db/auth/index.js";
+import { env } from "../config/env.js";
 export const sendResetPasswordEmail = async (options) => {
-    sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+    sgMail.setApiKey(env.SENDGRID_API_KEY);
     const token = nanoid(180);
-    const url = `${process.env.CLIENT_URL}/auth/reset-password?token=${token}`;
+    const url = `${env.CLIENT_URL}/auth/reset-password?token=${token}`;
     const recordId = nanoid(20);
     try {
         // Get user by email

@@ -37,7 +37,7 @@ describe("generateToken", () => {
 
   it("should generate a JWT token and set it as a cookie", () => {
     const userId = "user123";
-    const jwtSecret = "secret";
+    const jwtSecret = "test_jwt_secret";
     process.env.JWT_SECRET = jwtSecret;
     process.env.NODE_ENV = "production";
 

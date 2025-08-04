@@ -1,16 +1,14 @@
 import prisma from "../../prismaClient.js";
 import { S3Client, ListObjectsV2Command, DeleteObjectCommand, } from "@aws-sdk/client-s3";
+import { env } from "../../config/env.js";
 const s3Client = new S3Client({
-    region: process.env.AWS_REGION,
+    region: env.AWS_REGION,
     credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+        accessKeyId: env.AWS_ACCESS_KEY_ID,
+        secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
     },
 });
-const BUCKETS = [
-    process.env.AWS_S3_BUCKET_NAME,
-    process.env.AWS_S3_PRIVATE_BUCKET_NAME,
-];
+const BUCKETS = [env.AWS_S3_BUCKET_NAME, env.AWS_S3_PRIVATE_BUCKET_NAME];
 /**
  * Find and delete orphaned S3 files (files in S3 but not in DB) for all buckets
  */

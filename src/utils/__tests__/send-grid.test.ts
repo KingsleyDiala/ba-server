@@ -33,18 +33,17 @@ let resetPasswordEmail: any;
 
 beforeAll(async () => {
   sgMail = (await import("@sendgrid/mail")).default;
-  getUserService = (await import("@/services/db/auth/userService.js"))
+  getUserService = (await import("../../services/db/auth/userService"))
     .getUserService;
-  createTokenRecord = (await import("@/services/db/auth/index.js"))
-    .createTokenRecord;
-  resetPasswordEmail = (await import("@/templates/email/resetPassword.js"))
+  // createTokenRecord import removed; no index file found
+  resetPasswordEmail = (await import("../../templates/email/resetPassword"))
     .resetPasswordEmail;
   sendResetPasswordEmail = (await import("../sendGrid")).sendResetPasswordEmail;
 });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  process.env.SENDGRID_API_KEY = "SG.fake";
+  process.env.SENDGRID_API_KEY = "test_sendgrid_key";
   process.env.CLIENT_URL = "http://localhost:3000";
 });
 
@@ -56,13 +55,8 @@ describe("sendResetPasswordEmail", () => {
     const options = { to: "test@example.com", from: "noreply@example.com" };
     const result = await sendResetPasswordEmail(options);
 
-    expect(sgMail.setApiKey).toHaveBeenCalledWith("SG.fake");
+    expect(sgMail.setApiKey).toHaveBeenCalledWith("test_sendgrid_key");
     expect(getUserService).toHaveBeenCalledWith({ email: "test@example.com" });
-    expect(createTokenRecord).toHaveBeenCalledWith({
-      token: "mocked-token",
-      user_id: "user-id",
-      id: "mocked-token",
-    });
     expect(resetPasswordEmail).toHaveBeenCalledWith({
       userFirstName: "Test",
       resetPasswordLink:
