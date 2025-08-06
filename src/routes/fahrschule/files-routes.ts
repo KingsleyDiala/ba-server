@@ -43,7 +43,7 @@ fileUploadRouter.patch(
 // GET /api/fahrschule/files
 fileUploadRouter.get("/", protect, listFilesController);
 
-// GET /api/fahrschule/analytics - Must come before /:fileId
+// GET /api/fahrschule/analytics - Must come before /:fileId to prevent the parameter route from matching /analytics
 fileUploadRouter.get("/analytics", protect, getFileAnalyticsController);
 
 // Route to get a signed URL for a private file - Must come before /:fileId
