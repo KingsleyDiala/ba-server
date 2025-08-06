@@ -1,5 +1,13 @@
 import { jest } from "@jest/globals";
 
+// Mock the env config to ensure we control the SENDGRID_API_KEY value
+jest.unstable_mockModule("@/config/env.js", () => ({
+  env: {
+    SENDGRID_API_KEY: "test_sendgrid_key",
+    CLIENT_URL: "http://localhost:3000",
+  },
+}));
+
 // Mock all dependencies before importing the function
 jest.unstable_mockModule("@sendgrid/mail", () => ({
   default: {
