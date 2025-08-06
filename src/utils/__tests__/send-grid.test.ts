@@ -43,8 +43,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  process.env.SENDGRID_API_KEY = "test_sendgrid_key";
-  process.env.CLIENT_URL = "http://localhost:3000";
+  // Environment variables are now set globally in jest.env.setup.ts
+  // But we can still override them for specific tests if needed
 });
 
 describe("sendResetPasswordEmail", () => {
