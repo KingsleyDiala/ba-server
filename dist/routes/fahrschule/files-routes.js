@@ -15,15 +15,15 @@ fileUploadRouter.post("/upload", protect, validateUploadFile, auditLogMiddleware
 fileUploadRouter.patch("/upload/:id", protect, validateUpdateFile, auditLogMiddleware("File"), updateFileController);
 // GET /api/fahrschule/files
 fileUploadRouter.get("/", protect, listFilesController);
-// GET /api/fahrschule/files/:fileId
+// GET /api/fahrschule/analytics - Must come before /:fileId to prevent the parameter route from matching /analytics
+fileUploadRouter.get("/analytics", protect, getFileAnalyticsController);
+// Route to get a signed URL for a private file - Must come before /:fileId to prevent the parameter route from matching /signed-url paths
+fileUploadRouter.get("/signed-url/:fileId", protect, getSignedFileUrlController);
+// GET /api/fahrschule/files/:fileId - Parameterized routes should come last
 fileUploadRouter.get("/:fileId", protect, getFileController);
 // DELETE /api/fahrschule/files
 fileUploadRouter.delete("/", protect, validateDeleteFiles, auditLogMiddleware("File"), deleteFileController); // For multiple deletions via body or query
-// DELETE /api/fahrschule/files/:fileId
+// DELETE /api/fahrschule/files/:fileId - Parameterized routes should come last
 fileUploadRouter.delete("/:fileId", protect, validateDeleteFiles, auditLogMiddleware("File"), deleteFileController); // For single deletion
-// GET /api/fahrschule/analytics
-fileUploadRouter.get("/analytics", protect, getFileAnalyticsController);
-// Route to get a signed URL for a private file
-fileUploadRouter.get("/signed-url/:fileId", protect, getSignedFileUrlController);
 export default fileUploadRouter;
 //# sourceMappingURL=files-routes.js.map

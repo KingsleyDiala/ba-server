@@ -1,8 +1,12 @@
 import { z } from "zod";
 import dotenv from "dotenv";
 import path from "path";
+// Load environment variables based on NODE_ENV
 if (process.env.NODE_ENV === "test") {
     dotenv.config({ path: path.resolve(process.cwd(), ".env.test") });
+}
+else {
+    dotenv.config();
 }
 const envSchema = z.object({
     PORT: z.string().default("8000"),
@@ -24,5 +28,18 @@ const envSchema = z.object({
     AWS_S3_BUCKET_NAME: z.string(),
     AWS_S3_PRIVATE_BUCKET_NAME: z.string(),
 });
-export const env = envSchema.parse(process.env);
+// Parse environment variables with better error handling for tests
+export const env = (() => {
+    try {
+        return envSchema.parse(process.env);
+    }
+    catch (error) {
+        if (process.env.NODE_ENV === "test") {
+            // In test environment, provide more helpful error messages
+            console.error("Environment validation failed in test environment:", error);
+            console.error("Make sure jest.setup.ts is configured properly and .env.test exists");
+        }
+        throw error;
+    }
+})();
 //# sourceMappingURL=env.js.map

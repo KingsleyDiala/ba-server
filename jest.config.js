@@ -2,6 +2,8 @@ export default {
   preset: "ts-jest",
   testEnvironment: "node",
   testMatch: ["**/__tests__/**/*.test.[jt]s"],
+  setupFiles: ["<rootDir>/jest.env.setup.ts"],
+  setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
   extensionsToTreatAsEsm: [".ts"],
   moduleFileExtensions: ["ts", "js", "json", "node"],
   moduleNameMapper: {
