@@ -76,7 +76,9 @@ export const authenticateAccount = expressAsyncHandler(
             entity_id: decoded.entity_id || decoded.sub || decoded.id,
           };
           req.token = nextAuthToken;
-          console.log("✅ NextAuth.js token verified for user:", decoded.email);
+          if (process.env.NODE_ENV === "development") {
+            console.log("✅ NextAuth.js token verified for a user.");
+          }
           return next();
         }
       } catch (error) {
