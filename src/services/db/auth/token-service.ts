@@ -345,7 +345,7 @@ export function clearTokenCookies(res: Response, domain?: string): void {
 /**
  * Extract tokens from request (cookies or headers)
  */
-export function extractTokensFromRequest(req: any): {
+export function extractTokensFromRequest(req: Request): {
   accessToken?: string;
   refreshToken?: string;
 } {
