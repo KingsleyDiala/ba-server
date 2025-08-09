@@ -1,0 +1,395 @@
+import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import { Response } from "express";
+import prisma from "../../../prismaClient.js";
+import { env } from "@/config/env.js";
+import { UnauthorizedError, NotFoundError } from "@/middleware/appError.js";
+
+// Token payload interfaces
+interface AccessTokenPayload {
+  account_id: string;
+  entity_type: string;
+  entity_id: string;
+  email: string;
+  session_id: string;
+  type: "access";
+  iat?: number;
+  exp?: number;
+}
+
+interface RefreshTokenPayload {
+  account_id: string;
+  session_id: string;
+  token_family: string; // To invalidate token families on security breach
+  type: "refresh";
+  iat?: number;
+  exp?: number;
+}
+
+// Token pair interface
+export interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+  accessTokenExpiresAt: Date;
+  refreshTokenExpiresAt: Date;
+}
+
+// Token verification result
+interface TokenVerificationResult {
+  payload: AccessTokenPayload;
+  session: any;
+  account: any;
+}
+
+// Configuration constants
+const ACCESS_TOKEN_EXPIRY = "15m"; // 15 minutes
+const REFRESH_TOKEN_EXPIRY = "7d"; // 7 days
+const ACCESS_TOKEN_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes in milliseconds
+const REFRESH_TOKEN_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds
+
+// Generate JWT secret for refresh tokens (can be different from access token secret)
+const REFRESH_TOKEN_SECRET = env.JWT_SECRET + "_REFRESH";
+
+/**
+ * Generate a new token family ID for refresh token rotation
+ */
+function generateTokenFamily(): string {
+  return crypto.randomUUID();
+}
+
+/**
+ * Generate access and refresh token pair
+ */
+export async function generateTokenPair(
+  account_id: string,
+  session_id: string,
+  tokenFamily?: string
+): Promise<TokenPair> {
+  // Get account details
+  const account = await prisma.account.findFirst({
+    where: { id: account_id, deleted_at: null, is_active: true },
+  });
+
+  if (!account) {
+    throw new NotFoundError("Account not found or inactive");
+  }
+
+  // Generate new token family if not provided (for new login)
+  const token_family = tokenFamily || generateTokenFamily();
+
+  // Access token payload
+  const accessPayload: AccessTokenPayload = {
+    account_id,
+    entity_type: account.entity_type,
+    entity_id: account.entity_id,
+    email: account.email,
+    session_id,
+    type: "access",
+  };
+
+  // Refresh token payload
+  const refreshPayload: RefreshTokenPayload = {
+    account_id,
+    session_id,
+    token_family,
+    type: "refresh",
+  };
+
+  // Generate tokens
+  const accessToken = jwt.sign(accessPayload, env.JWT_SECRET, {
+    expiresIn: ACCESS_TOKEN_EXPIRY,
+  });
+
+  const refreshToken = jwt.sign(refreshPayload, REFRESH_TOKEN_SECRET, {
+    expiresIn: REFRESH_TOKEN_EXPIRY,
+  });
+
+  // Calculate expiration dates
+  const now = new Date();
+  const accessTokenExpiresAt = new Date(now.getTime() + ACCESS_TOKEN_EXPIRY_MS);
+  const refreshTokenExpiresAt = new Date(
+    now.getTime() + REFRESH_TOKEN_EXPIRY_MS
+  );
+
+  // Store refresh token in database
+  await prisma.refreshToken.create({
+    data: {
+      token: refreshToken,
+      account_id,
+      session_id,
+      token_family,
+      expires_at: refreshTokenExpiresAt,
+      is_revoked: false,
+    },
+  });
+
+  return {
+    accessToken,
+    refreshToken,
+    accessTokenExpiresAt,
+    refreshTokenExpiresAt,
+  };
+}
+
+/**
+ * Verify access token
+ */
+export async function verifyAccessToken(
+  token: string
+): Promise<TokenVerificationResult> {
+  try {
+    // Verify JWT
+    const payload = jwt.verify(token, env.JWT_SECRET) as AccessTokenPayload;
+
+    // Validate token type
+    if (payload.type !== "access") {
+      throw new UnauthorizedError("Invalid token type");
+    }
+
+    // Get session
+    const session = await prisma.session.findFirst({
+      where: {
+        id: payload.session_id,
+        account_id: payload.account_id,
+        is_revoked: false,
+        expires_at: { gt: new Date() },
+      },
+    });
+
+    if (!session) {
+      throw new UnauthorizedError("Session not found or expired");
+    }
+
+    // Get account
+    const account = await prisma.account.findFirst({
+      where: {
+        id: payload.account_id,
+        deleted_at: null,
+        is_active: true,
+      },
+    });
+
+    if (!account) {
+      throw new UnauthorizedError("Account not found or inactive");
+    }
+
+    return { payload, session, account };
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      throw new UnauthorizedError("Invalid access token");
+    }
+    if (error instanceof jwt.TokenExpiredError) {
+      throw new UnauthorizedError("Access token expired");
+    }
+    throw error;
+  }
+}
+
+/**
+ * Verify refresh token and generate new token pair
+ */
+export async function refreshTokens(
+  refreshTokenString: string
+): Promise<TokenPair> {
+  try {
+    // Verify refresh token
+    const payload = jwt.verify(
+      refreshTokenString,
+      REFRESH_TOKEN_SECRET
+    ) as RefreshTokenPayload;
+
+    // Validate token type
+    if (payload.type !== "refresh") {
+      throw new UnauthorizedError("Invalid token type");
+    }
+
+    // Get refresh token from database
+    const refreshTokenRecord = await prisma.refreshToken.findFirst({
+      where: {
+        token: refreshTokenString,
+        account_id: payload.account_id,
+        session_id: payload.session_id,
+        token_family: payload.token_family,
+        is_revoked: false,
+        expires_at: { gt: new Date() },
+      },
+    });
+
+    if (!refreshTokenRecord) {
+      // If refresh token is not found, it might be reused - revoke all tokens in family
+      await revokeTokenFamily(payload.token_family);
+      throw new UnauthorizedError("Refresh token not found or expired");
+    }
+
+    // Check if session is still valid
+    const session = await prisma.session.findFirst({
+      where: {
+        id: payload.session_id,
+        account_id: payload.account_id,
+        is_revoked: false,
+        expires_at: { gt: new Date() },
+      },
+    });
+
+    if (!session) {
+      // Revoke all tokens in family and throw error
+      await revokeTokenFamily(payload.token_family);
+      throw new UnauthorizedError("Session not found or expired");
+    }
+
+    // Revoke current refresh token (rotation)
+    await prisma.refreshToken.update({
+      where: { id: refreshTokenRecord.id },
+      data: { is_revoked: true },
+    });
+
+    // Generate new token pair with same token family
+    return await generateTokenPair(
+      payload.account_id,
+      payload.session_id,
+      payload.token_family
+    );
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      throw new UnauthorizedError("Invalid refresh token");
+    }
+    if (error instanceof jwt.TokenExpiredError) {
+      throw new UnauthorizedError("Refresh token expired");
+    }
+    throw error;
+  }
+}
+
+/**
+ * Revoke all tokens in a token family (security breach detection)
+ */
+export async function revokeTokenFamily(tokenFamily: string): Promise<void> {
+  await prisma.refreshToken.updateMany({
+    where: { token_family: tokenFamily },
+    data: { is_revoked: true },
+  });
+}
+
+/**
+ * Revoke all refresh tokens for a session
+ */
+export async function revokeSessionTokens(sessionId: string): Promise<void> {
+  await prisma.refreshToken.updateMany({
+    where: { session_id: sessionId },
+    data: { is_revoked: true },
+  });
+}
+
+/**
+ * Revoke all refresh tokens for an account
+ */
+export async function revokeAccountTokens(accountId: string): Promise<void> {
+  await prisma.refreshToken.updateMany({
+    where: { account_id: accountId },
+    data: { is_revoked: true },
+  });
+}
+
+/**
+ * Set HTTP-only cookies for tokens
+ */
+export function setTokenCookies(
+  res: Response,
+  tokens: TokenPair,
+  domain?: string
+): void {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  // Set access token cookie
+  res.cookie("accessToken", tokens.accessToken, {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: "strict",
+    maxAge: ACCESS_TOKEN_EXPIRY_MS,
+    path: "/",
+    ...(domain && { domain }),
+  });
+
+  // Set refresh token cookie
+  res.cookie("refreshToken", tokens.refreshToken, {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: "strict",
+    maxAge: REFRESH_TOKEN_EXPIRY_MS,
+    path: "/api/v1/accounts/refresh", // Only send refresh token to refresh endpoint
+    ...(domain && { domain }),
+  });
+}
+
+/**
+ * Clear token cookies
+ */
+export function clearTokenCookies(res: Response, domain?: string): void {
+  res.clearCookie("accessToken", {
+    path: "/",
+    ...(domain && { domain }),
+  });
+
+  res.clearCookie("refreshToken", {
+    path: "/api/v1/accounts/refresh",
+    ...(domain && { domain }),
+  });
+
+  // Also clear legacy jwt cookie if it exists
+  res.clearCookie("jwt", {
+    path: "/",
+    ...(domain && { domain }),
+  });
+}
+
+/**
+ * Extract tokens from request (cookies or headers)
+ */
+export function extractTokensFromRequest(req: any): {
+  accessToken?: string;
+  refreshToken?: string;
+} {
+  const accessToken =
+    req.cookies?.accessToken ||
+    (req.headers.authorization?.startsWith("Bearer ")
+      ? req.headers.authorization.split(" ")[1]
+      : undefined);
+
+  const refreshToken = req.cookies?.refreshToken;
+
+  return { accessToken, refreshToken };
+}
+
+/**
+ * Get active refresh tokens for an account (for security monitoring)
+ */
+export async function getActiveRefreshTokens(accountId: string) {
+  return prisma.refreshToken.findMany({
+    where: {
+      account_id: accountId,
+      is_revoked: false,
+      expires_at: { gt: new Date() },
+    },
+    select: {
+      id: true,
+      token_family: true,
+      created_at: true,
+      expires_at: true,
+      session_id: true,
+    },
+    orderBy: { created_at: "desc" },
+  });
+}
+
+/**
+ * Clean up expired refresh tokens (run as periodic job)
+ */
+export async function cleanupExpiredTokens(): Promise<number> {
+  const result = await prisma.refreshToken.deleteMany({
+    where: {
+      OR: [{ expires_at: { lt: new Date() } }, { is_revoked: true }],
+    },
+  });
+
+  return result.count;
+}

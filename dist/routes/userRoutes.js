@@ -1,7 +1,7 @@
 import express from "express";
 import { updateUserController, deleteUserController, getUserController, getUsersController, createUserController, } from "../controllers/userController.js";
-import { protect } from "../middleware/authMiddleware.js";
-import { deleteValidatorMiddleware, updateValidatorMiddleware, } from "../middleware/validators/auth/reqValidatorMiddleware.js";
+import { authenticateAccount, authorizeAccountPermissions, } from "../middleware/account-auth-middleware.js";
+import { deleteValidatorMiddleware, updateValidatorMiddleware, } from "../middleware/validators/generic-validators.js";
 import validateExactFields from "../middleware/validators/fahrschule/validateExactFields.js";
 import { createUserValidatorMiddleware } from "../middleware/validators/userMiddleware.js";
 import auditLogMiddleware from "../middleware/auditLogMiddleware.js";
@@ -38,12 +38,12 @@ const updateRouteFields = [
 ];
 userRoutes
     .route("/:id")
-    .get(protect, getUserController)
-    .patch(protect, validateExactFields(updateRouteFields), updateValidatorMiddleware, auditLogMiddleware("User"), updateUserController);
+    .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getUserController)
+    .patch(authenticateAccount, authorizeAccountPermissions("WRITE_USERS"), validateExactFields(updateRouteFields), updateValidatorMiddleware, auditLogMiddleware("User"), updateUserController);
 userRoutes
     .route("/")
-    .get(protect, getUsersController)
-    .post(protect, validateExactFields(createRouteFields), createUserValidatorMiddleware, auditLogMiddleware("User"), createUserController)
-    .delete(protect, validateExactFields(["ids"]), deleteValidatorMiddleware, auditLogMiddleware("User"), deleteUserController);
+    .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getUsersController)
+    .post(authenticateAccount, authorizeAccountPermissions("WRITE_USERS"), validateExactFields(createRouteFields), createUserValidatorMiddleware, auditLogMiddleware("User"), createUserController)
+    .delete(authenticateAccount, authorizeAccountPermissions("DELETE_USERS"), validateExactFields(["ids"]), deleteValidatorMiddleware, auditLogMiddleware("User"), deleteUserController);
 export default userRoutes;
 //# sourceMappingURL=userRoutes.js.map

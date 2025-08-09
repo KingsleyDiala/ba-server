@@ -6,7 +6,7 @@ import {
   updateFeaturedImageController,
   deleteFeaturedImageController,
 } from "@/controllers/fahrschule/featured-image-controller.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import {
   validateCreateFeaturedImage,
   validateFeaturedImageIdParam,

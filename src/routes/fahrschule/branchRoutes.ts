@@ -6,7 +6,7 @@ import {
   getBranches,
   getBranch,
 } from "@/controllers/fahrschule/branchController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createBranchValidatorMiddleware,

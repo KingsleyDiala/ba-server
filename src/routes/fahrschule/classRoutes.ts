@@ -6,7 +6,7 @@ import {
   getClasses,
   getClass,
 } from "@/controllers/fahrschule/classController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const classRoutes = express.Router();

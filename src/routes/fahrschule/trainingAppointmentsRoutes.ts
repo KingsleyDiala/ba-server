@@ -8,7 +8,7 @@ import {
   deleteAppointmentController,
   updateDriveAppointmentController,
 } from "@/controllers/fahrschule/appointmentController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import {
   createTrainingAppointmentValidatorMiddleware as validateCreateBody,
   updateTrainingAppointmentValidatorMiddleware as validateUpdateBody,

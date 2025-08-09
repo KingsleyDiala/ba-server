@@ -1,6 +1,6 @@
 import express from "express";
 import { getLessonsController, getLessonController, registerLesson, updateLessonController, deleteLessonController, } from "../../controllers/fahrschule/lessonController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { authenticateAccount, authorizeAccountPermissions, } from "../../middleware/account-auth-middleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";
 import { createLessonValidatorMiddleware, deleteLessonValidatorMiddleware, editLessonValidatorMiddleware, } from "../../middleware/validators/fahrschule/lessonValidationMiddleware.js";
@@ -20,12 +20,12 @@ const allowedUpdateFields = [
     "archived_at",
     "deleted_at",
 ];
-lessonRoutes.post("/", protect, validateExactFields(allowedCreateFields), createLessonValidatorMiddleware, auditLogMiddleware("Lesson"), registerLesson);
-lessonRoutes.get("/", protect, getLessonsController);
-lessonRoutes.delete("/", protect, validateExactFields(["ids"]), deleteLessonValidatorMiddleware, auditLogMiddleware("Lesson"), deleteLessonController);
+lessonRoutes.post("/", authenticateAccount, authorizeAccountPermissions("BOOK_LESSONS", "TEACH_LESSONS"), validateExactFields(allowedCreateFields), createLessonValidatorMiddleware, auditLogMiddleware("Lesson"), registerLesson);
+lessonRoutes.get("/", authenticateAccount, authorizeAccountPermissions("READ_USERS", "TEACH_LESSONS", "BOOK_LESSONS"), getLessonsController);
+lessonRoutes.delete("/", authenticateAccount, authorizeAccountPermissions("TEACH_LESSONS", "DELETE_USERS"), validateExactFields(["ids"]), deleteLessonValidatorMiddleware, auditLogMiddleware("Lesson"), deleteLessonController);
 lessonRoutes
     .route("/:id")
-    .get(protect, getLessonController)
-    .patch(protect, validateExactFields(allowedUpdateFields), editLessonValidatorMiddleware, auditLogMiddleware("Lesson"), updateLessonController);
+    .get(authenticateAccount, authorizeAccountPermissions("READ_USERS", "TEACH_LESSONS", "BOOK_LESSONS"), getLessonController)
+    .patch(authenticateAccount, authorizeAccountPermissions("TEACH_LESSONS", "WRITE_USERS"), validateExactFields(allowedUpdateFields), editLessonValidatorMiddleware, auditLogMiddleware("Lesson"), updateLessonController);
 export default lessonRoutes;
 //# sourceMappingURL=lessonRoutes.js.map

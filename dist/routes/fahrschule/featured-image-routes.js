@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createFeaturedImageController, getFeaturedImageController, listFeaturedImagesController, updateFeaturedImageController, deleteFeaturedImageController, } from "../../controllers/fahrschule/featured-image-controller.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect } from "../../middleware/account-auth-middleware.js";
 import { validateCreateFeaturedImage, validateFeaturedImageIdParam, validateUpdateFeaturedImage, } from "../../middleware/validators/fahrschule/featured-image-validation-middleware.js";
 import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";
 const featuredImageRouter = Router();

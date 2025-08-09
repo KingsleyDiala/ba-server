@@ -1,6 +1,6 @@
 import express from "express";
 import { registerBranch, updateBranch, deleteBranch, getBranches, getBranch, } from "../../controllers/fahrschule/branchController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect } from "../../middleware/account-auth-middleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createBranchValidatorMiddleware, updateBranchValidatorMiddleware, } from "../../middleware/validators/fahrschule/branchMiddleware.js";
 import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";

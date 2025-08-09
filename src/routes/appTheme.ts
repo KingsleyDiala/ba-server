@@ -3,13 +3,10 @@ import {
   getAppTheme,
   updateAppTheme,
 } from "@/controllers/appThemeController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 
-const appThemeRoutes = express.Router();
+const appThemeRoute = express.Router();
 
-appThemeRoutes
-  .route("/")
-  .get(protect, getAppTheme)
-  .put(protect, updateAppTheme);
+appThemeRoute.route("/").get(protect, getAppTheme).put(protect, updateAppTheme);
 
-export default appThemeRoutes;
+export default appThemeRoute;

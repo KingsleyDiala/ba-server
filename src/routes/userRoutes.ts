@@ -6,11 +6,14 @@ import {
   getUsersController,
   createUserController,
 } from "@/controllers/userController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import {
+  authenticateAccount,
+  authorizeAccountPermissions,
+} from "@/middleware/account-auth-middleware.js";
 import {
   deleteValidatorMiddleware,
   updateValidatorMiddleware,
-} from "@/middleware/validators/auth/reqValidatorMiddleware.js";
+} from "@/middleware/validators/generic-validators.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import { createUserValidatorMiddleware } from "@/middleware/validators/userMiddleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
@@ -51,9 +54,14 @@ const updateRouteFields = [
 
 userRoutes
   .route("/:id")
-  .get(protect, getUserController)
+  .get(
+    authenticateAccount,
+    authorizeAccountPermissions("READ_USERS"),
+    getUserController
+  )
   .patch(
-    protect,
+    authenticateAccount,
+    authorizeAccountPermissions("WRITE_USERS"),
     validateExactFields(updateRouteFields),
     updateValidatorMiddleware,
     auditLogMiddleware("User"),
@@ -62,16 +70,22 @@ userRoutes
 
 userRoutes
   .route("/")
-  .get(protect, getUsersController)
+  .get(
+    authenticateAccount,
+    authorizeAccountPermissions("READ_USERS"),
+    getUsersController
+  )
   .post(
-    protect,
+    authenticateAccount,
+    authorizeAccountPermissions("WRITE_USERS"),
     validateExactFields(createRouteFields),
     createUserValidatorMiddleware,
     auditLogMiddleware("User"),
     createUserController
   )
   .delete(
-    protect,
+    authenticateAccount,
+    authorizeAccountPermissions("DELETE_USERS"),
     validateExactFields(["ids"]),
     deleteValidatorMiddleware,
     auditLogMiddleware("User"),

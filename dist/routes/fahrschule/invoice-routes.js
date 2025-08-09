@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { getAllInvoicesController, getInvoicePdfController, getInvoiceController, createInvoiceController, updateInvoiceController, deleteInvoicesController, checkInvoiceExistController, } from "../../controllers/fahrschule/invoice-controller.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect } from "../../middleware/account-auth-middleware.js";
 import { createInvoiceValidatorMiddleware, updateInvoiceValidatorMiddleware, deleteInvoiceValidatorMiddleware, } from "../../middleware/validators/fahrschule/invoice-validation-middleware.js";
 import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";
 const invoiceRoutes = Router();

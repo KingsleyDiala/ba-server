@@ -1,6 +1,6 @@
 import express from "express";
 import { registerInstructor, updateInstructor, deleteInstructor, getInstructors, getInstructor, getAvailableVehicleController, getAvailabilityController, getInstructorAvailabilityDaysController, getInstructorAppointmentsController, } from "../../controllers/fahrschule/instructorController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect } from "../../middleware/account-auth-middleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createInstructorValidatorMiddleware, updateInstructorValidatorMiddleware, deleteInstructorValidatorMiddleware, } from "../../middleware/validators/fahrschule/instructorValidationMiddleware.js";
 import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";

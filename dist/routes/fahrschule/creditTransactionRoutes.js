@@ -1,5 +1,5 @@
 import express from "express";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect } from "../../middleware/account-auth-middleware.js";
 import { getCreditTransactions, getCreditTransaction, createCreditTransaction, updateCreditTransaction, deleteCreditTransactions, } from "../../controllers/fahrschule/creditTransactionController.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createCreditTransactionValidatorMiddleware, deleteCreditTransactionValidatorMiddleware, updateCreditTransactionValidatorMiddleware, } from "../../middleware/validators/fahrschule/creditTransactionMiddleware.js";

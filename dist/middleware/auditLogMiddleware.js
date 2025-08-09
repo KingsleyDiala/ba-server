@@ -20,7 +20,7 @@ function stripFiles(obj) {
     }
     return result;
 }
-const auditLogMiddleware = (model) => expressAsyncHandler(async (req, res, next) => {
+const auditLogMiddleware = (entity) => expressAsyncHandler(async (req, res, next) => {
     const userId = req.user?.id;
     if (!userId) {
         throw new Error("Unauthorized: No user found");
@@ -39,7 +39,7 @@ const auditLogMiddleware = (model) => expressAsyncHandler(async (req, res, next)
         if (!id)
             return next(); // Skip if no ID (validation will fail later)
         // Convert first letter of string to lower case
-        const tableName = model.charAt(0).toLowerCase() + model.slice(1);
+        const tableName = entity.charAt(0).toLowerCase() + entity.slice(1);
         const original = await prisma[tableName].findUnique({
             where: { id },
         });
@@ -47,11 +47,11 @@ const auditLogMiddleware = (model) => expressAsyncHandler(async (req, res, next)
             if (res.statusCode === 200) {
                 await prisma.auditLog.create({
                     data: {
-                        user_id: userId,
+                        account_id: userId,
                         action: "UPDATE",
-                        model,
-                        record_id: id,
-                        details: compareChanges(original, safeData),
+                        entity: entity,
+                        entity_id: id,
+                        new_values: compareChanges(original, safeData),
                     },
                 });
             }
@@ -64,11 +64,11 @@ const auditLogMiddleware = (model) => expressAsyncHandler(async (req, res, next)
                 if (recordId) {
                     await prisma.auditLog.create({
                         data: {
-                            user_id: userId,
+                            account_id: userId,
                             action: "CREATE",
-                            model,
-                            record_id: recordId,
-                            details: { newData: safeData },
+                            entity: entity,
+                            entity_id: recordId,
+                            new_values: { newData: safeData },
                         },
                     });
                 }
@@ -83,11 +83,11 @@ const auditLogMiddleware = (model) => expressAsyncHandler(async (req, res, next)
             if (res.statusCode === 200) {
                 await prisma.auditLog.createMany({
                     data: ids.map((id) => ({
-                        user_id: userId,
+                        account_id: userId,
                         action: "DELETE",
-                        model,
-                        record_id: id,
-                        details: {},
+                        entity: entity,
+                        entity_id: id,
+                        new_values: {},
                     })),
                 });
             }

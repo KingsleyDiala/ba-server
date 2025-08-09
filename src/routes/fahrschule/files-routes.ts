@@ -12,7 +12,7 @@ import {
   validateUploadFile,
   validateDeleteFiles,
 } from "@/middleware/validators/fahrschule/file-upload-validation-middleware.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import { getFileAnalyticsController } from "@/controllers/fahrschule/file-analytics-controller.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 import { getSignedFileUrlController } from "@/controllers/fahrschule/files-controller.js";

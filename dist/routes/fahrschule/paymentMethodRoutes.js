@@ -1,6 +1,6 @@
 import express from "express";
 import { registerPaymentMethod, updatePaymentMethod, deletePaymentMethod, getPaymentMethods, getPaymentMethod, } from "../../controllers/fahrschule/paymentMethodController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect } from "../../middleware/account-auth-middleware.js";
 import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";
 const studentPaymentMethodRoutes = express.Router();
 studentPaymentMethodRoutes.post("/", protect, auditLogMiddleware("StudentPaymentMethod"), registerPaymentMethod);

@@ -8,7 +8,7 @@ import {
   checkVehicleAvailabilityController,
   getVehicleAppointmentsController,
 } from "@/controllers/fahrschule/vehicleController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const vehicleRoutes = express.Router();

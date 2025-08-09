@@ -6,7 +6,10 @@ import {
   updateLessonController,
   deleteLessonController,
 } from "@/controllers/fahrschule/lessonController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import {
+  authenticateAccount,
+  authorizeAccountPermissions,
+} from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 import {
@@ -36,16 +39,23 @@ const allowedUpdateFields = [
 
 lessonRoutes.post(
   "/",
-  protect,
+  authenticateAccount,
+  authorizeAccountPermissions("BOOK_LESSONS", "TEACH_LESSONS"),
   validateExactFields(allowedCreateFields),
   createLessonValidatorMiddleware,
   auditLogMiddleware("Lesson"),
   registerLesson
 );
-lessonRoutes.get("/", protect, getLessonsController);
+lessonRoutes.get(
+  "/",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_USERS", "TEACH_LESSONS", "BOOK_LESSONS"),
+  getLessonsController
+);
 lessonRoutes.delete(
   "/",
-  protect,
+  authenticateAccount,
+  authorizeAccountPermissions("TEACH_LESSONS", "DELETE_USERS"),
   validateExactFields(["ids"]),
   deleteLessonValidatorMiddleware,
   auditLogMiddleware("Lesson"),
@@ -53,9 +63,14 @@ lessonRoutes.delete(
 );
 lessonRoutes
   .route("/:id")
-  .get(protect, getLessonController)
+  .get(
+    authenticateAccount,
+    authorizeAccountPermissions("READ_USERS", "TEACH_LESSONS", "BOOK_LESSONS"),
+    getLessonController
+  )
   .patch(
-    protect,
+    authenticateAccount,
+    authorizeAccountPermissions("TEACH_LESSONS", "WRITE_USERS"),
     validateExactFields(allowedUpdateFields),
     editLessonValidatorMiddleware,
     auditLogMiddleware("Lesson"),

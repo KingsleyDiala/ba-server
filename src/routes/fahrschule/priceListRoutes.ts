@@ -15,7 +15,7 @@ import {
   updatePriceListEntryType,
   deletePriceListEntryType,
 } from "@/controllers/fahrschule/priceListController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import {
   createPriceListValidatorMiddleware as validateCreateBody,
   updatePriceListValidatorMiddleware as validateUpdateBody,

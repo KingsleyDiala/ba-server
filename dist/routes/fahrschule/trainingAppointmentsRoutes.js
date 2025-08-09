@@ -1,6 +1,6 @@
 import express from "express";
 import { getAppointment, getAppointments, updateTestAppointmentController, createTestAppointmentController, createDriveAppointmentController, deleteAppointmentController, updateDriveAppointmentController, } from "../../controllers/fahrschule/appointmentController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect } from "../../middleware/account-auth-middleware.js";
 import { createTrainingAppointmentValidatorMiddleware as validateCreateBody, updateTrainingAppointmentValidatorMiddleware as validateUpdateBody, } from "../../middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";

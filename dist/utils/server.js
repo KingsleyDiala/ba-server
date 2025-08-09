@@ -1,11 +1,11 @@
 import express from "express";
 import cors from "cors";
-import { protect } from "../middleware/authMiddleware.js";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import { authLimiter, customLimiter, globalLimiter, } from "../middleware/rateLimiterMiddlware.js";
-import authRoutes from "../routes/authRoutes.js";
+import { customLimiter, globalLimiter, } from "../middleware/rateLimiterMiddlware.js";
+import accountRoutes from "../routes/account-routes.js";
 import userRoutes from "../routes/userRoutes.js";
+import roleRoutes from "../routes/role-routes.js";
 import appThemeRoutes from "../routes/appTheme.js";
 import countriesRoute from "../routes/countries.js";
 import ticketRoutes from "../routes/fahrschule/ticketRoutes.js";
@@ -59,9 +59,10 @@ export function createServer() {
     // Apply middleware
     app.use(express.json());
     // ...other middleware
-    // Authentication Routes
-    app.use("/api/v1/auth", authLimiter, authRoutes);
+    // Authentication Routes (Account-based only)
+    app.use("/api/v1/accounts", accountRoutes);
     app.use("/api/v1/users", customLimiter, userRoutes);
+    app.use("/api/v1/roles", customLimiter, roleRoutes);
     // App Theme Routes
     app.use("/api/v1/app-theme", appThemeRoutes);
     // Fetch all countries
@@ -91,7 +92,7 @@ export function createServer() {
     app.use("/api/v1/fahrschule/training-details", customLimiter, trainingDetailRoutes);
     app.use("/api/v1/fahrschule/featured-images", customLimiter, featuredImageRouter);
     app.use("/api/v1/fahrschule/credit-transactions", customLimiter, creditTransactionRoutes);
-    app.get("/", protect, (_, res) => {
+    app.get("/", (_, res) => {
         res.status(200).json({ message: "BA Business Manger API" });
     });
     app.use(notFound);

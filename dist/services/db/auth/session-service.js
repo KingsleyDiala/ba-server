@@ -1,0 +1,274 @@
+import prisma from "../../../prismaClient.js";
+import { NotFoundError, UnauthorizedError } from "../../../middleware/appError.js";
+import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import { generateTokenPair, revokeSessionTokens, } from "./token-service.js";
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
+// @ts-ignore - ua-parser-js module resolution
+const UAParser = require("ua-parser-js");
+const geoip = require("geoip-lite");
+// Create new session
+async function createSessionService(data) {
+    const { account_id, device_id, ip_address, user_agent, expires_in = 24 * 60 * 60 * 1000, } = data;
+    // Validate account exists
+    const account = await prisma.account.findFirst({
+        where: { id: account_id, deleted_at: null, is_active: true },
+    });
+    if (!account) {
+        throw new NotFoundError("Account not found or inactive.");
+    }
+    // Generate session token
+    const sessionToken = crypto.randomBytes(64).toString("hex");
+    const expiresAt = new Date(Date.now() + expires_in);
+    return prisma.session.create({
+        data: {
+            account_id,
+            token: sessionToken,
+            expires_at: expiresAt,
+            device_id,
+            ip_address,
+            user_agent,
+        },
+    });
+}
+// Generate JWT token for session
+async function generateJWTTokenService({ account_id, session_id, }) {
+    // Get account details
+    const account = await prisma.account.findFirst({
+        where: { id: account_id, deleted_at: null, is_active: true },
+    });
+    if (!account) {
+        throw new NotFoundError("Account not found or inactive.");
+    }
+    const payload = {
+        account_id,
+        entity_type: account.entity_type,
+        entity_id: account.entity_id,
+        email: account.email,
+        session_id,
+    };
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+        throw new Error("JWT_SECRET environment variable is not set.");
+    }
+    return jwt.sign(payload, secret, {
+        expiresIn: "24h",
+    });
+}
+// Verify JWT token and get session
+async function verifyJWTTokenService(token) {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+        throw new Error("JWT_SECRET environment variable is not set.");
+    }
+    let payload;
+    try {
+        payload = jwt.verify(token, secret);
+    }
+    catch (error) {
+        throw new UnauthorizedError("Invalid or expired token.");
+    }
+    // Verify session exists and is valid
+    const session = await prisma.session.findFirst({
+        where: {
+            id: payload.session_id,
+            account_id: payload.account_id,
+            expires_at: { gt: new Date() },
+        },
+    });
+    if (!session) {
+        throw new UnauthorizedError("Session not found or expired.");
+    }
+    // Get account details
+    const account = await prisma.account.findFirst({
+        where: {
+            id: payload.account_id,
+            deleted_at: null,
+            is_active: true,
+        },
+        include: {
+            roles: true,
+        },
+    });
+    if (!account) {
+        throw new UnauthorizedError("Account not found or inactive.");
+    }
+    return { payload, session, account };
+}
+// Get active sessions for account
+async function getActiveSessionsService(account_id) {
+    return prisma.session.findMany({
+        where: {
+            account_id,
+            expires_at: { gt: new Date() },
+        },
+        orderBy: { created_at: "desc" },
+    });
+}
+// Revoke session
+async function revokeSessionService(session_id, account_id) {
+    const whereClause = { id: session_id };
+    if (account_id) {
+        whereClause.account_id = account_id;
+    }
+    // First revoke all refresh tokens for this session
+    await revokeSessionTokens(session_id);
+    // Then revoke the session itself
+    const result = await prisma.session.updateMany({
+        where: whereClause,
+        data: { is_revoked: true },
+    });
+    return result.count > 0;
+}
+// Revoke all sessions for account
+async function revokeAllSessionsService(account_id) {
+    const result = await prisma.session.deleteMany({
+        where: { account_id },
+    });
+    return result.count;
+}
+// Clean up expired sessions
+async function cleanupExpiredSessionsService() {
+    const result = await prisma.session.deleteMany({
+        where: {
+            expires_at: { lt: new Date() },
+        },
+    });
+    return result.count;
+}
+// Create or update device session
+async function createOrUpdateDeviceSessionService(data) {
+    const { account_id, device_id, ...sessionData } = data;
+    // Check if device session already exists
+    const existingSession = await prisma.deviceSession.findFirst({
+        where: { account_id, device_id },
+    });
+    if (existingSession) {
+        // Update existing session
+        return prisma.deviceSession.update({
+            where: { id: existingSession.id },
+            data: {
+                ...sessionData,
+                last_login_at: new Date(),
+            },
+        });
+    }
+    else {
+        // Create new device session
+        return prisma.deviceSession.create({
+            data: {
+                account_id,
+                device_id,
+                ...sessionData,
+            },
+        });
+    }
+}
+// Get device sessions for account
+async function getDeviceSessionsService(account_id) {
+    return prisma.deviceSession.findMany({
+        where: { account_id },
+        orderBy: { last_login_at: "desc" },
+    });
+}
+// Create login log
+async function createLoginLogService(data) {
+    return prisma.loginLog.create({
+        data,
+    });
+}
+// Get login logs for account
+async function getLoginLogsService(account_id, limit = 50) {
+    return prisma.loginLog.findMany({
+        where: { account_id },
+        orderBy: { login_at: "desc" },
+        take: limit,
+    });
+}
+// Create audit log
+async function createAuditLogService(data) {
+    return prisma.auditLog.create({
+        data: {
+            ...data,
+            old_values: data.old_values
+                ? JSON.parse(JSON.stringify(data.old_values))
+                : null,
+            new_values: data.new_values
+                ? JSON.parse(JSON.stringify(data.new_values))
+                : null,
+        },
+    });
+}
+// Get audit logs for account
+async function getAuditLogsService(account_id, limit = 100) {
+    return prisma.auditLog.findMany({
+        where: { account_id },
+        orderBy: { created_at: "desc" },
+        take: limit,
+    });
+}
+// Helper function to extract device info from user agent
+function extractDeviceInfo(userAgent) {
+    const parser = new UAParser();
+    parser.setUA(userAgent);
+    const result = parser.getResult();
+    return {
+        device: result.device.model || result.device.type || undefined,
+        browser: result.browser.name
+            ? `${result.browser.name} ${result.browser.version}`
+            : undefined,
+        os: result.os.name ? `${result.os.name} ${result.os.version}` : undefined,
+    };
+}
+// Helper function to extract location from IP
+function extractLocationInfo(ip) {
+    const geo = geoip.lookup(ip);
+    return {
+        city: geo?.city || undefined,
+        country: geo?.country || undefined,
+    };
+}
+// Complete login flow - creates session, device session, and login log
+async function completeLoginFlowService(req, account_id) {
+    const ip_address = req.ip || req.connection.remoteAddress || "unknown";
+    const user_agent = req.get("User-Agent") || "unknown";
+    const device_id = crypto
+        .createHash("md5")
+        .update(`${user_agent}-${ip_address}`)
+        .digest("hex");
+    // Extract device and location info
+    const deviceInfo = extractDeviceInfo(user_agent);
+    const locationInfo = extractLocationInfo(ip_address);
+    // Create session
+    const session = await createSessionService({
+        account_id,
+        device_id,
+        ip_address,
+        user_agent,
+    });
+    // Generate token pair (access + refresh tokens)
+    const tokens = await generateTokenPair(account_id, session.id);
+    // Create or update device session
+    const device_session = await createOrUpdateDeviceSessionService({
+        account_id,
+        device_id,
+        ...deviceInfo,
+        ...locationInfo,
+    });
+    // Create login log
+    const login_log = await createLoginLogService({
+        account_id,
+        ip_address,
+        ...deviceInfo,
+        ...locationInfo,
+    });
+    return {
+        session,
+        tokens,
+        device_session,
+        login_log,
+    };
+}
+export { createSessionService, generateJWTTokenService, verifyJWTTokenService, getActiveSessionsService, revokeSessionService, revokeAllSessionsService, cleanupExpiredSessionsService, createOrUpdateDeviceSessionService, getDeviceSessionsService, createLoginLogService, getLoginLogsService, createAuditLogService, getAuditLogsService, extractDeviceInfo, extractLocationInfo, completeLoginFlowService, };
+//# sourceMappingURL=session-service.js.map

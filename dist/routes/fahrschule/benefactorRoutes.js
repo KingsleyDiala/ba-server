@@ -1,6 +1,6 @@
 import express from "express";
 import { registerBenefactor, updateBenefactor, deleteBenefactor, getBenefactors, getBenefactor, } from "../../controllers/fahrschule/benefactorController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect } from "../../middleware/account-auth-middleware.js";
 import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
 import { createBenefactorValidatorMiddleware, updateBenefactorValidatorMiddleware, deleteBenefactorValidatorMiddleware, } from "../../middleware/validators/fahrschule/benefactorValidationMiddleware.js";
 import auditLogMiddleware from "../../middleware/auditLogMiddleware.js";

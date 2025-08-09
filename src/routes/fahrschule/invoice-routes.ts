@@ -8,7 +8,7 @@ import {
   deleteInvoicesController,
   checkInvoiceExistController,
 } from "@/controllers/fahrschule/invoice-controller.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import {
   createInvoiceValidatorMiddleware,
   updateInvoiceValidatorMiddleware,

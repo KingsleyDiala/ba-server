@@ -5,7 +5,7 @@ import {
   deleteTrainingDetailController,
   getTrainingDetailsController,
 } from "@/controllers/fahrschule/trainingDetailController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createTrainingDetailValidatorMiddleware,
