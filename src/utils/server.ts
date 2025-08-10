@@ -7,6 +7,7 @@ import {
   globalLimiter,
 } from "@/middleware/rateLimiterMiddlware.js";
 import accountRoutes from "@/routes/account-routes.js";
+import adminRoutes from "@/routes/admin-routes.js";
 import userRoutes from "@/routes/userRoutes.js";
 import roleRoutes from "@/routes/role-routes.js";
 import appThemeRoutes from "@/routes/appTheme.js";
@@ -81,6 +82,7 @@ export function createServer() {
 
   // Authentication Routes (Account-based only)
   app.use("/api/v1/accounts", accountRoutes);
+  app.use("/api/v1/admin", customLimiter, adminRoutes);
   app.use("/api/v1/users", customLimiter, userRoutes);
   app.use("/api/v1/roles", customLimiter, roleRoutes);
 

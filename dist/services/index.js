@@ -1,11 +1,10 @@
-import prisma from "../prismaClient.js";
-// DELETE LOGS OLDER THAN 90 DAYS
-import { schedule } from "node-cron";
-schedule("0 0 * * *", async () => {
-    await prisma.loginLog.deleteMany({
-        where: {
-            login_at: { lt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) },
-        },
-    });
-});
+// This file has been refactored!
+// Login log cleanup has been moved to the jobs system: /src/jobs/login-log-cleanup.ts
+// The new system provides:
+// - Environment-based job control (disabled in development)
+// - Configurable retention period via LOGIN_LOG_RETENTION_DAYS
+// - Proper audit logging and error handling
+// - Admin dashboard integration
+// - Default 12-month retention (365 days) instead of 3 months (90 days)
+export {};
 //# sourceMappingURL=index.js.map

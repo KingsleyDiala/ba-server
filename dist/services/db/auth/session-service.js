@@ -5,7 +5,6 @@ import crypto from "crypto";
 import { generateTokenPair, revokeSessionTokens, } from "./token-service.js";
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
-// @ts-ignore - ua-parser-js module resolution
 const UAParser = require("ua-parser-js");
 const geoip = require("geoip-lite");
 // Create new session
@@ -101,6 +100,7 @@ async function getActiveSessionsService(account_id) {
     return prisma.session.findMany({
         where: {
             account_id,
+            is_revoked: false,
             expires_at: { gt: new Date() },
         },
         orderBy: { created_at: "desc" },
@@ -121,21 +121,120 @@ async function revokeSessionService(session_id, account_id) {
     });
     return result.count > 0;
 }
+// Revoke session by device_id and account_id
+async function revokeSessionByDeviceService(account_id, device_id) {
+    // Find the session by account_id and device_id
+    const session = await prisma.session.findFirst({
+        where: {
+            account_id,
+            device_id,
+            is_revoked: false,
+        },
+    });
+    if (!session) {
+        return false;
+    }
+    // Revoke the session using the existing function
+    return revokeSessionService(session.id, account_id);
+}
 // Revoke all sessions for account
 async function revokeAllSessionsService(account_id) {
-    const result = await prisma.session.deleteMany({
-        where: { account_id },
+    // First revoke all refresh tokens for all sessions
+    const sessions = await prisma.session.findMany({
+        where: { account_id, is_revoked: false },
+        select: { id: true },
+    });
+    // Revoke refresh tokens for each session
+    for (const session of sessions) {
+        await revokeSessionTokens(session.id);
+    }
+    // Then mark all sessions as revoked (soft delete)
+    const result = await prisma.session.updateMany({
+        where: { account_id, is_revoked: false },
+        data: { is_revoked: true },
     });
     return result.count;
 }
-// Clean up expired sessions
+// Clean up expired sessions (mark as revoked, don't delete)
 async function cleanupExpiredSessionsService() {
-    const result = await prisma.session.deleteMany({
+    // First revoke refresh tokens for expired sessions
+    const expiredSessions = await prisma.session.findMany({
         where: {
             expires_at: { lt: new Date() },
+            is_revoked: false,
+        },
+        select: { id: true },
+    });
+    // Revoke refresh tokens for each expired session
+    for (const session of expiredSessions) {
+        await revokeSessionTokens(session.id);
+    }
+    // Mark expired sessions as revoked
+    const result = await prisma.session.updateMany({
+        where: {
+            expires_at: { lt: new Date() },
+            is_revoked: false,
+        },
+        data: { is_revoked: true },
+    });
+    return result.count;
+}
+// Hard delete old revoked sessions (for data retention compliance)
+async function deleteOldSessionsService(olderThanDays = 90) {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - olderThanDays);
+    // First delete associated refresh tokens
+    await prisma.refreshToken.deleteMany({
+        where: {
+            session: {
+                OR: [{ is_revoked: true }, { expires_at: { lt: cutoffDate } }],
+            },
+        },
+    });
+    // Then delete the sessions
+    const result = await prisma.session.deleteMany({
+        where: {
+            OR: [
+                {
+                    is_revoked: true,
+                    updated_at: { lt: cutoffDate },
+                },
+                { expires_at: { lt: cutoffDate } },
+            ],
         },
     });
     return result.count;
+}
+// Get session statistics for monitoring
+async function getSessionStatsService(account_id) {
+    const whereClause = account_id ? { account_id } : {};
+    const now = new Date();
+    const [active, revoked, expired, total] = await Promise.all([
+        prisma.session.count({
+            where: {
+                ...whereClause,
+                is_revoked: false,
+                expires_at: { gt: now },
+            },
+        }),
+        prisma.session.count({
+            where: {
+                ...whereClause,
+                is_revoked: true,
+            },
+        }),
+        prisma.session.count({
+            where: {
+                ...whereClause,
+                is_revoked: false,
+                expires_at: { lte: now },
+            },
+        }),
+        prisma.session.count({
+            where: whereClause,
+        }),
+    ]);
+    return { active, revoked, expired, total };
 }
 // Create or update device session
 async function createOrUpdateDeviceSessionService(data) {
@@ -270,5 +369,5 @@ async function completeLoginFlowService(req, account_id) {
         login_log,
     };
 }
-export { createSessionService, generateJWTTokenService, verifyJWTTokenService, getActiveSessionsService, revokeSessionService, revokeAllSessionsService, cleanupExpiredSessionsService, createOrUpdateDeviceSessionService, getDeviceSessionsService, createLoginLogService, getLoginLogsService, createAuditLogService, getAuditLogsService, extractDeviceInfo, extractLocationInfo, completeLoginFlowService, };
+export { createSessionService, generateJWTTokenService, verifyJWTTokenService, getActiveSessionsService, revokeSessionService, revokeSessionByDeviceService, revokeAllSessionsService, cleanupExpiredSessionsService, deleteOldSessionsService, getSessionStatsService, createOrUpdateDeviceSessionService, getDeviceSessionsService, createLoginLogService, getLoginLogsService, createAuditLogService, getAuditLogsService, extractDeviceInfo, extractLocationInfo, completeLoginFlowService, };
 //# sourceMappingURL=session-service.js.map

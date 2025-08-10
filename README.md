@@ -39,7 +39,7 @@ pnpm dev
 
 ## 🏗️ Architecture Overview
 
-```
+```shell
 ┌─────────────────────────────────────────────────────────────┐
 │                    BA Server Architecture                   │
 ├─────────────────────────────────────────────────────────────┤
@@ -85,7 +85,7 @@ pnpm dev
 
 ## 📁 Project Structure
 
-```
+```shell
 ba-server/
 ├── 📄 API Documentation
 │   ├── documentation/
@@ -98,22 +98,22 @@ ba-server/
 │   │   ├── controllers/authController.ts     # 🎮 Authentication logic
 │   │   ├── services/db/account-service.ts    # 💼 Account business logic
 │   │   ├── middleware/authMiddleware.ts      # 🛡️ Security middleware
-│   │   ├── routes/authRoutes.ts             # 🛣️ API route definitions
-│   │   └── utils/validation.ts              # ✅ Input validation
+│   │   ├── routes/authRoutes.ts              # 🛣️ API route definitions
+│   │   └── utils/validation.ts               # ✅ Input validation
 │
 ├── 🗄️ Database Layer
 │   ├── prisma/
-│   │   ├── schema.prisma                    # 📋 Database schema
-│   │   └── seed.ts                          # 🌱 Database seeding
+│   │   ├── schema.prisma                     # 📋 Database schema
+│   │   └── seed.ts                           # 🌱 Database seeding
 │
 ├── ⚙️ Configuration
-│   ├── jest.config.js                       # 🧪 Testing configuration
-│   ├── tsconfig.json                        # 📘 TypeScript config
-│   └── package.json                         # 📦 Dependencies
+│   ├── jest.config.js                        # 🧪 Testing configuration
+│   ├── tsconfig.json                         # 📘 TypeScript config
+│   └── package.json                          # 📦 Dependencies
 │
 └── 🔧 Scripts & Tools
-    ├── render-build.sh                      # 🚀 Production build
-    └── orphan-cleanup.js                    # 🧹 Database maintenance
+    ├── render-build.sh                       # 🚀 Production build
+    └── orphan-cleanup.js                     # 🧹 Database maintenance
 ```
 
 ## 🚀 API Quick Reference

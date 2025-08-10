@@ -6,6 +6,7 @@ import {
   DeviceSession,
   LoginLog,
   AuditLog,
+  Prisma,
 } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import {
@@ -14,7 +15,6 @@ import {
   ConflictError,
   UnauthorizedError,
 } from "@/middleware/appError.js";
-//@ts-ignore
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
@@ -77,7 +77,7 @@ async function getAccountService({
     );
   }
 
-  const whereConditions = [];
+  const whereConditions: Prisma.AccountWhereInput[] = [];
 
   if (id) whereConditions.push({ id });
   if (email) whereConditions.push({ email });

@@ -1,6 +1,7 @@
 import expressAsyncHandler from "express-async-handler";
+import { EntityType } from "@prisma/client";
 import { getAllAccountsService, getAccountService, createAccountService, updateAccountService, deleteAccountsService, authenticateAccountService, generatePasswordResetTokenService, resetPasswordService, verifyEmailService, getAccountByEntityService, createAccountForEntityService, } from "../services/db/auth/account-service.js";
-import { completeLoginFlowService, getActiveSessionsService, revokeSessionService, revokeAllSessionsService, createAuditLogService, } from "../services/db/auth/session-service.js";
+import { completeLoginFlowService, getActiveSessionsService, revokeSessionByDeviceService, revokeAllSessionsService, createAuditLogService, } from "../services/db/auth/session-service.js";
 import { BadRequestError } from "../middleware/appError.js";
 import { refreshTokens as refreshTokensService } from "../services/db/auth/token-service.js";
 // Register new account
@@ -89,7 +90,7 @@ const logoutAccount = expressAsyncHandler(async (req, res) => {
         throw new BadRequestError("Device ID is required");
     }
     // Revoke current session
-    await revokeSessionService(account.id, deviceId);
+    await revokeSessionByDeviceService(account.id, deviceId);
     // Log logout
     await createAuditLogService({
         account_id: account.id,
@@ -173,7 +174,7 @@ const logoutAllDevices = expressAsyncHandler(async (req, res) => {
 // Get account profile
 const getAccountProfile = expressAsyncHandler(async (req, res) => {
     const account = req.account;
-    const profile = await getAccountService(account.id);
+    const profile = await getAccountService({ id: account.id });
     res.status(200).json({
         success: true,
         message: "Account profile retrieved successfully",
@@ -266,6 +267,10 @@ const createAccountForEntity = expressAsyncHandler(async (req, res) => {
 // Get account by entity
 const getAccountByEntity = expressAsyncHandler(async (req, res) => {
     const { entity_type, entity_id } = req.params;
+    // Validate entity_type
+    if (!Object.values(EntityType).includes(entity_type)) {
+        throw new BadRequestError(`Invalid entity_type: ${entity_type}`);
+    }
     const account = await getAccountByEntityService(entity_type, entity_id);
     res.status(200).json({
         success: true,

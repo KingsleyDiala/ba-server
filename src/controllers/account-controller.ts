@@ -1,4 +1,5 @@
 import expressAsyncHandler from "express-async-handler";
+import { EntityType } from "@prisma/client";
 import {
   getAllAccountsService,
   getAccountService,
@@ -15,7 +16,7 @@ import {
 import {
   completeLoginFlowService,
   getActiveSessionsService,
-  revokeSessionService,
+  revokeSessionByDeviceService,
   revokeAllSessionsService,
   createAuditLogService,
 } from "../services/db/auth/session-service.js";
@@ -23,9 +24,58 @@ import { BadRequestError } from "../middleware/appError.js";
 import { refreshTokens as refreshTokensService } from "../services/db/auth/token-service.js";
 import { Request, Response } from "express";
 
+// Extend Request interface to include authenticated account
+interface AuthenticatedRequest extends Request {
+  account: {
+    id: string;
+    email: string;
+    entity_type: string;
+    entity_id: string;
+    is_active: boolean;
+    email_verified: boolean;
+  };
+}
+
+// Request body interfaces
+interface RegisterAccountBody {
+  email: string;
+  password: string;
+  entity_type: EntityType;
+  entity_id: string;
+}
+
+interface LoginAccountBody {
+  email: string;
+  password: string;
+}
+
+interface ResetPasswordBody {
+  token: string;
+  new_password: string;
+}
+
+interface VerifyEmailBody {
+  token: string;
+}
+
+interface RequestPasswordResetBody {
+  email: string;
+}
+
+interface CreateAccountForEntityBody {
+  entity_type: EntityType;
+  entity_id: string;
+  email: string;
+  password: string;
+}
+
+interface DeleteAccountsBody {
+  account_ids: string[];
+}
+
 // Register new account
 const registerAccount = expressAsyncHandler(
-  async (req: Request, res: Response) => {
+  async (req: Request<{}, {}, RegisterAccountBody>, res: Response) => {
     const { email, password, entity_type, entity_id } = req.body;
 
     const account = await createAccountService({
@@ -64,7 +114,7 @@ const registerAccount = expressAsyncHandler(
 
 // Login with account credentials
 const loginAccount = expressAsyncHandler(
-  async (req: Request, res: Response) => {
+  async (req: Request<{}, {}, LoginAccountBody>, res: Response) => {
     const { email, password } = req.body;
 
     // Authenticate account
@@ -118,8 +168,8 @@ const loginAccount = expressAsyncHandler(
 
 // Logout from current device
 const logoutAccount = expressAsyncHandler(
-  async (req: Request, res: Response) => {
-    const account = (req as any).account;
+  async (req: AuthenticatedRequest, res: Response) => {
+    const account = req.account;
     const deviceId = req.headers["x-device-id"] as string;
 
     if (!deviceId) {
@@ -127,7 +177,7 @@ const logoutAccount = expressAsyncHandler(
     }
 
     // Revoke current session
-    await revokeSessionService(account.id, deviceId);
+    await revokeSessionByDeviceService(account.id, deviceId);
 
     // Log logout
     await createAuditLogService({
@@ -201,8 +251,8 @@ const refreshTokens = expressAsyncHandler(
 
 // Logout from all devices
 const logoutAllDevices = expressAsyncHandler(
-  async (req: Request, res: Response) => {
-    const account = (req as any).account;
+  async (req: AuthenticatedRequest, res: Response) => {
+    const account = req.account;
 
     // Revoke all sessions
     await revokeAllSessionsService(account.id);
@@ -230,10 +280,10 @@ const logoutAllDevices = expressAsyncHandler(
 
 // Get account profile
 const getAccountProfile = expressAsyncHandler(
-  async (req: Request, res: Response) => {
-    const account = (req as any).account;
+  async (req: AuthenticatedRequest, res: Response) => {
+    const account = req.account;
 
-    const profile = await getAccountService(account.id);
+    const profile = await getAccountService({ id: account.id });
 
     res.status(200).json({
       success: true,
@@ -245,8 +295,8 @@ const getAccountProfile = expressAsyncHandler(
 
 // Update account profile
 const updateAccountProfile = expressAsyncHandler(
-  async (req: Request, res: Response) => {
-    const account = (req as any).account;
+  async (req: AuthenticatedRequest, res: Response) => {
+    const account = req.account;
     const updateData = req.body;
 
     const updatedAccount = await updateAccountService(account.id, updateData);
@@ -272,7 +322,7 @@ const updateAccountProfile = expressAsyncHandler(
 
 // Request password reset
 const requestPasswordReset = expressAsyncHandler(
-  async (req: Request, res: Response) => {
+  async (req: Request<{}, {}, RequestPasswordResetBody>, res: Response) => {
     const { email } = req.body;
 
     await generatePasswordResetTokenService(email);
@@ -287,7 +337,7 @@ const requestPasswordReset = expressAsyncHandler(
 
 // Reset password
 const resetPassword = expressAsyncHandler(
-  async (req: Request, res: Response) => {
+  async (req: Request<{}, {}, ResetPasswordBody>, res: Response) => {
     const { token, new_password } = req.body;
 
     await resetPasswordService({ token, newPassword: new_password });
@@ -300,21 +350,23 @@ const resetPassword = expressAsyncHandler(
 );
 
 // Verify email
-const verifyEmail = expressAsyncHandler(async (req: Request, res: Response) => {
-  const { token } = req.body;
+const verifyEmail = expressAsyncHandler(
+  async (req: Request<{}, {}, VerifyEmailBody>, res: Response) => {
+    const { token } = req.body;
 
-  await verifyEmailService(token);
+    await verifyEmailService(token);
 
-  res.status(200).json({
-    success: true,
-    message: "Email verified successfully",
-  });
-});
+    res.status(200).json({
+      success: true,
+      message: "Email verified successfully",
+    });
+  }
+);
 
 // Get active sessions
 const getActiveSessions = expressAsyncHandler(
-  async (req: Request, res: Response) => {
-    const account = (req as any).account;
+  async (req: AuthenticatedRequest, res: Response) => {
+    const account = req.account;
 
     const sessions = await getActiveSessionsService(account.id);
 
@@ -328,7 +380,7 @@ const getActiveSessions = expressAsyncHandler(
 
 // Create account for entity
 const createAccountForEntity = expressAsyncHandler(
-  async (req: Request, res: Response) => {
+  async (req: Request<{}, {}, CreateAccountForEntityBody>, res: Response) => {
     const { entity_type, entity_id, email, password } = req.body;
 
     const account = await createAccountForEntityService({
@@ -362,8 +414,13 @@ const getAccountByEntity = expressAsyncHandler(
   async (req: Request, res: Response) => {
     const { entity_type, entity_id } = req.params;
 
+    // Validate entity_type
+    if (!Object.values(EntityType).includes(entity_type as EntityType)) {
+      throw new BadRequestError(`Invalid entity_type: ${entity_type}`);
+    }
+
     const account = await getAccountByEntityService(
-      entity_type as any,
+      entity_type as EntityType,
       entity_id
     );
 
@@ -390,9 +447,12 @@ const getAllAccounts = expressAsyncHandler(
 
 // Delete accounts (admin only)
 const deleteAccounts = expressAsyncHandler(
-  async (req: Request, res: Response) => {
+  async (
+    req: Request<{}, {}, DeleteAccountsBody> & AuthenticatedRequest,
+    res: Response
+  ) => {
     const { account_ids } = req.body;
-    const adminAccount = (req as any).account;
+    const adminAccount = req.account;
 
     await deleteAccountsService(account_ids);
 

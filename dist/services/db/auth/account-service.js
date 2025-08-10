@@ -1,6 +1,5 @@
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError, ConflictError, UnauthorizedError, } from "../../../middleware/appError.js";
-//@ts-ignore
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 // Return all accounts
