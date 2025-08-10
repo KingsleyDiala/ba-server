@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import { customLimiter, globalLimiter } from "@/middleware/rateLimiterMiddlware.js";
+import { customLimiter, globalLimiter, authLimiter } from "@/middleware/rateLimiterMiddlware.js";
 import accountRoutes from "@/routes/account-routes.js";
 import adminRoutes from "@/routes/admin-routes.js";
 import userRoutes from "@/routes/userRoutes.js";
@@ -77,8 +77,8 @@ export function createServer() {
   app.use(express.json());
   // ...other middleware
 
-  // Authentication Routes (Account-based only)
-  app.use("/api/v1/accounts", accountRoutes);
+  // Authentication Routes (Account-based only) - Apply auth limiter for security
+  app.use("/api/v1/accounts", authLimiter, accountRoutes);
   app.use("/api/v1/admin", customLimiter, adminRoutes);
   app.use("/api/v1/users", customLimiter, userRoutes);
   app.use("/api/v1/roles", customLimiter, roleRoutes);

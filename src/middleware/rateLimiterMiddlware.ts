@@ -12,10 +12,10 @@ const noop = (_: any, __: any, next: any) => {
   next();
 };
 
-// Helper function to create custom error response
-const createErrorResponse = (message: string) => ({
+// Helper function to create custom error response for frontend compatibility
+const createErrorResponse = (message: string, errorCode: string) => ({
   success: false,
-  error: "Rate Limit Exceeded",
+  error: errorCode,
   message,
   timestamp: new Date().toISOString(),
 });
@@ -29,7 +29,8 @@ export const globalLimiter = isDev
       standardHeaders: true, // Return rate limit info in headers
       legacyHeaders: false, // Disable X-RateLimit headers
       message: createErrorResponse(
-        "Too many requests from this IP, please try again after 15 minutes."
+        "Too many requests from this IP, please try again after 15 minutes.",
+        "RATE_LIMITED"
       ),
       // Skip successful requests in rate limiting
       skipSuccessfulRequests: false,
@@ -46,7 +47,8 @@ export const authLimiter = isDev
       standardHeaders: true,
       legacyHeaders: false,
       message: createErrorResponse(
-        "Too many authentication attempts, please try again after 15 minutes."
+        "Too many authentication attempts, please try again after 15 minutes.",
+        "RATE_LIMITED"
       ),
       // Skip successful requests so failed logins don't count against successful ones
       skipSuccessfulRequests: true,
@@ -65,7 +67,10 @@ export const customLimiter = isDev
       max: 100, // Limit each IP to 100 requests per window (reduced from 500 for better control)
       standardHeaders: true,
       legacyHeaders: false,
-      message: createErrorResponse("Too many requests, please try again after 15 minutes."),
+      message: createErrorResponse(
+        "Too many requests, please try again after 15 minutes.",
+        "RATE_LIMITED"
+      ),
       skipSuccessfulRequests: false,
       skipFailedRequests: false,
     });
@@ -79,7 +84,8 @@ export const passwordResetLimiter = isDev
       standardHeaders: true,
       legacyHeaders: false,
       message: createErrorResponse(
-        "Too many password reset attempts, please try again after 1 hour."
+        "Too many password reset attempts, please try again after 1 hour.",
+        "RATE_LIMITED"
       ),
       skipSuccessfulRequests: false,
       skipFailedRequests: false,

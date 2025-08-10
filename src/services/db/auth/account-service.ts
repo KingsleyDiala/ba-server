@@ -266,12 +266,11 @@ async function authenticateAccountService({
     throw new BadRequestError("Email and password are required.");
   }
 
-  // Find account by email
+  // Find account by email (including inactive ones to provide specific error messages)
   const account = await prisma.account.findFirst({
     where: {
       email,
       deleted_at: null,
-      is_active: true,
     },
     include: {
       roles: true,
@@ -283,7 +282,12 @@ async function authenticateAccountService({
   });
 
   if (!account) {
-    throw new UnauthorizedError("Invalid email or password.");
+    throw new UnauthorizedError("Account not found");
+  }
+
+  // Check if account is active
+  if (!account.is_active) {
+    throw new UnauthorizedError("Account deactivated");
   }
 
   if (!account.password) {
@@ -293,7 +297,7 @@ async function authenticateAccountService({
   // Verify password
   const isPasswordValid = await bcrypt.compare(password, account.password);
   if (!isPasswordValid) {
-    throw new UnauthorizedError("Invalid email or password.");
+    throw new UnauthorizedError("Invalid email or password");
   }
 
   // Update last login

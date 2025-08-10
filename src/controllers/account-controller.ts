@@ -117,52 +117,85 @@ const loginAccount = expressAsyncHandler(
   async (req: Request<{}, {}, LoginAccountBody>, res: Response) => {
     const { email, password } = req.body;
 
-    // Authenticate account
-    const account = await authenticateAccountService({ email, password });
+    try {
+      // Authenticate account
+      const account = await authenticateAccountService({ email, password });
 
-    // Complete login flow (create session, device session, login log, generate tokens)
-    const loginData = await completeLoginFlowService(req, account.id);
+      // Complete login flow (create session, device session, login log, generate tokens)
+      const loginData = await completeLoginFlowService(req, account.id);
 
-    // Log successful login
-    await createAuditLogService({
-      account_id: account.id,
-      action: "LOGIN_SUCCESS",
-      entity: "Account",
-      entity_id: account.id,
-      ip_address: req.ip,
-      user_agent: req.get("User-Agent"),
-    });
+      // Log successful login
+      await createAuditLogService({
+        account_id: account.id,
+        action: "LOGIN_SUCCESS",
+        entity: "Account",
+        entity_id: account.id,
+        ip_address: req.ip,
+        user_agent: req.get("User-Agent"),
+      });
 
-    // Set tokens as HTTP-only cookies
-    res.cookie("accessToken", loginData.tokens.accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 15 * 60 * 1000, // 15 minutes
-    });
+      // Set tokens as HTTP-only cookies
+      res.cookie("accessToken", loginData.tokens.accessToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        maxAge: 15 * 60 * 1000, // 15 minutes
+      });
 
-    res.cookie("refreshToken", loginData.tokens.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
+      res.cookie("refreshToken", loginData.tokens.refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      });
 
-    res.status(200).json({
-      success: true,
-      message: "Login successful",
-      data: {
-        account: {
-          id: account.id,
-          email: account.email,
-          entity_type: account.entity_type,
-          entity_id: account.entity_id,
-          is_active: account.is_active,
-          email_verified: account.email_verified,
+      res.status(200).json({
+        success: true,
+        message: "Login successful",
+        data: {
+          account: {
+            id: account.id,
+            email: account.email,
+            entity_type: account.entity_type,
+            entity_id: account.entity_id,
+            is_active: account.is_active,
+            email_verified: account.email_verified,
+          },
+          permissions: [],
         },
-        permissions: [],
-      },
-    });
+      });
+    } catch (error: any) {
+      // Handle specific authentication errors with proper error codes
+      if (error.message?.includes("Account not found")) {
+        res.status(400).json({
+          success: false,
+          error: "ACCOUNT_NOT_FOUND",
+          message: "No account found with this email address",
+        });
+        return;
+      }
+
+      if (error.message?.includes("Account deactivated")) {
+        res.status(400).json({
+          success: false,
+          error: "ACCOUNT_DEACTIVATED",
+          message: "Account has been deactivated. Please contact administrator.",
+        });
+        return;
+      }
+
+      if (error.message?.includes("Invalid email or password")) {
+        res.status(400).json({
+          success: false,
+          error: "INVALID_CREDENTIALS",
+          message: "Invalid email or password",
+        });
+        return;
+      }
+
+      // Re-throw other errors to be handled by global error handler
+      throw error;
+    }
   }
 );
 
