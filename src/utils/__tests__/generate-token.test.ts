@@ -14,7 +14,7 @@ jest.unstable_mockModule("jsonwebtoken", () => ({
 const mockResponse = () =>
   ({
     cookie: jest.fn(),
-  } as unknown as Response);
+  }) as unknown as Response;
 
 describe("generateToken", () => {
   let generateToken: typeof import("../generateToken").default;

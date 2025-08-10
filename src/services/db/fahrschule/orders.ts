@@ -9,9 +9,7 @@ async function getAllOrders() {
     });
     return record;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting records from database!"
-    );
+    throw new Error("Prisma encountered a problem while getting records from database!");
   }
 }
 
@@ -23,9 +21,7 @@ async function getOrder(id: string) {
     });
     return record;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting record from database!"
-    );
+    throw new Error("Prisma encountered a problem while getting record from database!");
   }
 }
 
@@ -39,9 +35,7 @@ async function updateOrder({ id, data }: { id: string; data: Order }) {
 
     return record;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while updating record in database!"
-    );
+    throw new Error("Prisma encountered a problem while updating record in database!");
   }
 }
 
@@ -54,9 +48,7 @@ async function createOrder(data: Order) {
 
     return record;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem creating new record on database!"
-    );
+    throw new Error("Prisma encountered a problem creating new record on database!");
   }
 }
 
@@ -69,9 +61,7 @@ async function deleteOrders(ids: string[]): Promise<boolean> {
     });
     return true;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem deleting record/s from database"
-    );
+    throw new Error("Prisma encountered a problem deleting record/s from database");
   }
 }
 
@@ -88,11 +78,4 @@ async function checkOrderExist(id: string): Promise<boolean> {
   }
 }
 
-export {
-  getAllOrders,
-  getOrder,
-  createOrder,
-  updateOrder,
-  deleteOrders,
-  checkOrderExist,
-};
+export { getAllOrders, getOrder, createOrder, updateOrder, deleteOrders, checkOrderExist };

@@ -7,8 +7,12 @@ var dotenv = require("dotenv");
 dotenv.config();
 var app = (0, express_1.default)();
 var port = process.env.PORT || 8000;
-app.get('/', function (req, res) { return res.send('Hello World!'); });
-app.listen(port, function () { return console.log("Server running and listening on port ".concat(port, "!")); });
+app.get("/", function (req, res) {
+  return res.send("Hello World!");
+});
+app.listen(port, function () {
+  return console.log("Server running and listening on port ".concat(port, "!"));
+});
 // Routes ** USERS **
 // ** GET /api/users/profile ** - Get user profile
 // ** POST /api/users ** - Register a user

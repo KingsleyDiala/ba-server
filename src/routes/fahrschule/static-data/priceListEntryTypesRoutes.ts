@@ -3,7 +3,7 @@ import {
   getPriceListEntryTypes,
   getPriceListEntryType,
 } from "@/controllers/fahrschule/static-data/priceListEntryTypes.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 
 const priceListEntryTypeRoutes = express.Router();
 

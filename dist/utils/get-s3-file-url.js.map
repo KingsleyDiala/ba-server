@@ -1,1 +1,0 @@
-{"version":3,"file":"get-s3-file-url.js","sourceRoot":"","sources":["../../src/utils/get-s3-file-url.ts"],"names":[],"mappings":"AAAA,MAAM,UAAU,YAAY,CAAC,MAI5B;IACC,OAAO,WAAW,MAAM,CAAC,MAAM,OAAO,MAAM,CAAC,MAAM,kBAAkB,MAAM,CAAC,QAAQ,EAAE,CAAC;AACzF,CAAC"}

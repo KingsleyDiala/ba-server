@@ -10,15 +10,9 @@ import {
   updateDriveAppointment,
   TrainingAppointmentBody,
 } from "@/services/db/fahrschule/trainingAppointment.js";
-import {
-  DrivingAppointmentTypes,
-  TrainingTestType,
-} from "@/services/Types/index.js";
+import { DrivingAppointmentTypes, TrainingTestType } from "@/services/Types/index.js";
 import { TrainingAppointmentStatus } from "@prisma/client";
-import {
-  uploadWithCleanup,
-  robustDeleteFile,
-} from "@/services/files/robustFileOps.js";
+import { uploadWithCleanup, robustDeleteFile } from "@/services/files/robustFileOps.js";
 import { UploadedFile } from "express-fileupload";
 import { messages } from "@/config/messages.js";
 import { env } from "@/config/env.js";
@@ -67,19 +61,16 @@ export interface ITrainingAppointment {
   class: string;
 }
 
-const createTestAppointmentController: RequestHandler<
-  {},
-  {},
-  TrainingAppointmentBody
-> = asyncHandler(async (req, res, next) => {
-  try {
-    const payload = req.body;
-    const result = await createTestAppointment(payload);
-    res.status(201).json(result);
-  } catch (error) {
-    next(error);
-  }
-});
+const createTestAppointmentController: RequestHandler<{}, {}, TrainingAppointmentBody> =
+  asyncHandler(async (req, res, next) => {
+    try {
+      const payload = req.body;
+      const result = await createTestAppointment(payload);
+      res.status(201).json(result);
+    } catch (error) {
+      next(error);
+    }
+  });
 
 // @desc        create appointment
 // route        POST api/test_plan
@@ -99,25 +90,22 @@ export interface IRegisterDriveAppointment {
   email_invoice: boolean;
 }
 
-const createDriveAppointmentController: RequestHandler<
-  {},
-  {},
-  IRegisterDriveAppointment
-> = asyncHandler(async (req, res, next) => {
-  try {
-    const payload = req.body;
-    // Create appointment
-    const appointment = await createDriveAppointment(payload);
+const createDriveAppointmentController: RequestHandler<{}, {}, IRegisterDriveAppointment> =
+  asyncHandler(async (req, res, next) => {
+    try {
+      const payload = req.body;
+      // Create appointment
+      const appointment = await createDriveAppointment(payload);
 
-    if (appointment.isOverlapping) {
-      res.status(409).json(appointment.data);
-    } else {
-      res.status(201).json(appointment.data);
+      if (appointment.isOverlapping) {
+        res.status(409).json(appointment.data);
+      } else {
+        res.status(201).json(appointment.data);
+      }
+    } catch (error) {
+      next(error);
     }
-  } catch (error) {
-    next(error);
-  }
-});
+  });
 
 // @desc        UPDATE test plan
 // route        PATCH api/test_plans/test_plan
@@ -142,30 +130,24 @@ const updateTestAppointmentController: RequestHandler<
 // @desc        Delete plan/s. Ids must be sent in array
 // route        DELETE api/test_plans
 // @access      Public
-const deleteAppointmentController: RequestHandler = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const idsArray: string[] = req.body.ids;
+const deleteAppointmentController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const idsArray: string[] = req.body.ids;
 
-      // Delete Record
-      await deleteTrainingAppointments(idsArray);
+    // Delete Record
+    await deleteTrainingAppointments(idsArray);
 
-      res.status(200).json({
-        deleted: idsArray,
-        message:
-          idsArray.length > 1
-            ? messages.deleted({ isMultiple: true })
-            : messages.deleted(),
-      });
-    } catch (error) {
-      next(error);
-    }
+    res.status(200).json({
+      deleted: idsArray,
+      message: idsArray.length > 1 ? messages.deleted({ isMultiple: true }) : messages.deleted(),
+    });
+  } catch (error) {
+    next(error);
   }
-);
+});
 
 // Extend the payload type to allow signatureId
-interface UpdateDriveAppointmentPayload
-  extends Partial<IRegisterDriveAppointment> {
+interface UpdateDriveAppointmentPayload extends Partial<IRegisterDriveAppointment> {
   signatureId?: string;
 }
 
@@ -180,9 +162,7 @@ const updateDriveAppointmentController: RequestHandler<
   const id = req.params.id;
   let signature: UploadedFile | undefined;
   if (req.files && req.files.signature) {
-    signature = Array.isArray(req.files.signature)
-      ? req.files.signature[0]
-      : req.files.signature;
+    signature = Array.isArray(req.files.signature) ? req.files.signature[0] : req.files.signature;
   }
   let signatureId: string | undefined;
   let payload: UpdateDriveAppointmentPayload = { ...req.body };
@@ -210,10 +190,7 @@ const updateDriveAppointmentController: RequestHandler<
         await robustDeleteFile(signatureId);
       } catch (cleanupErr) {
         // Optionally log cleanup error
-        console.error(
-          "Error during cleanup of uploaded signature file:",
-          cleanupErr
-        );
+        console.error("Error during cleanup of uploaded signature file:", cleanupErr);
       }
     }
     next(error);

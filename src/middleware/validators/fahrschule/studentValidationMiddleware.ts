@@ -75,9 +75,7 @@ function allowNewImageFile(req: Request, res: Response, next: NextFunction) {
     const file = req.files.new_image;
     const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
     if (Array.isArray(file)) {
-      return res
-        .status(400)
-        .json({ error: "Only one image file allowed for new_image" });
+      return res.status(400).json({ error: "Only one image file allowed for new_image" });
     }
     if (!allowedTypes.includes(file.mimetype)) {
       return res.status(400).json({ error: "Invalid image file type" });
@@ -89,17 +87,7 @@ function allowNewImageFile(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-const createStudentValidatorMiddleware = [
-  zodValidate(studentSchema),
-  allowNewImageFile,
-];
-const editStudentValidatorMiddleware = [
-  zodValidate(updateStudentSchema),
-  allowNewImageFile,
-];
+const createStudentValidatorMiddleware = [zodValidate(studentSchema), allowNewImageFile];
+const editStudentValidatorMiddleware = [zodValidate(updateStudentSchema), allowNewImageFile];
 
-export {
-  createStudentValidatorMiddleware,
-  editStudentValidatorMiddleware,
-  allowNewImageFile,
-};
+export { createStudentValidatorMiddleware, editStudentValidatorMiddleware, allowNewImageFile };

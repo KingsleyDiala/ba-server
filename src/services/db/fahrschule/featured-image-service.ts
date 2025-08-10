@@ -11,10 +11,7 @@ export async function createFeaturedImageService(
   return client.featuredImage.create({ data: { file_id } });
 }
 
-export async function getFeaturedImageService(
-  id: string,
-  tx?: Prisma.TransactionClient
-) {
+export async function getFeaturedImageService(id: string, tx?: Prisma.TransactionClient) {
   const client = tx || prisma;
   return client.featuredImage.findUnique({
     where: { id },
@@ -36,10 +33,7 @@ export async function updateFeaturedImageService(
   return client.featuredImage.update({ where: { id }, data: { file_id } });
 }
 
-export async function deleteFeaturedImageService(
-  id: string,
-  tx?: Prisma.TransactionClient
-) {
+export async function deleteFeaturedImageService(id: string, tx?: Prisma.TransactionClient) {
   const client = tx || prisma;
   return client.featuredImage.delete({ where: { id } });
 }

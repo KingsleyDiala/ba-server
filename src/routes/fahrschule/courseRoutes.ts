@@ -7,7 +7,7 @@ import {
   getCourse,
   getLessonChapterController,
 } from "@/controllers/fahrschule/courseController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createCourseValidatorMiddleware,

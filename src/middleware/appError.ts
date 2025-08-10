@@ -30,10 +30,7 @@ export class AppError extends Error {
   toJSON(): ErrorResponse {
     return {
       status: this.statusCode,
-      error:
-        this.statusCode >= 400 && this.statusCode < 500
-          ? "Client Error"
-          : "Server Error",
+      error: this.statusCode >= 400 && this.statusCode < 500 ? "Client Error" : "Server Error",
       message: this.message,
       ...(this.details && { details: this.details }),
     };

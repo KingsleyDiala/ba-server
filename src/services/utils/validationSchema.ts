@@ -15,9 +15,7 @@ const validationSchemas = {
       .isString()
       .withMessage(`${field} must be a string`)
       .isLength({ min: 1, max })
-      .withMessage(
-        `${field} is required and must be between 1 and ${max} characters`
-      ),
+      .withMessage(`${field} is required and must be between 1 and ${max} characters`),
 
   optionalString: (field: string, max = 50) =>
     commonStringValidator(field, `${field} must be a string`, {
@@ -28,24 +26,19 @@ const validationSchemas = {
   integerField: (field: string, required = false) =>
     check(field, `${field} must be a valid integer`)
       .if((_, { req }) => required || req.body[field] !== undefined) // Only run the validator if required or field exists
-      .custom((value) => value === null || Number.isInteger(value)) // Allow null or valid integers
+      .custom(value => value === null || Number.isInteger(value)) // Allow null or valid integers
       .withMessage(`${field} must be null or a valid integer`),
 
   decimalField: (field: string, required = false) =>
     check(field, `${field} must be a valid decimal`)
       .if((_, { req }) => required || req.body[field] !== undefined) // Only run if required or field exists
-      .custom((value) => value === null || !isNaN(parseFloat(value))) // Allow null or valid decimals
+      .custom(value => value === null || !isNaN(parseFloat(value))) // Allow null or valid decimals
       .withMessage(`${field} must be null or a valid decimal number`),
 
-  optionalUrl: (field: string) =>
-    commonUrlValidator(field, `${field} must be a valid URL`),
+  optionalUrl: (field: string) => commonUrlValidator(field, `${field} must be a valid URL`),
 
   isoDate: (field: string, nullable?: boolean) =>
-    commonDateValidator(
-      field,
-      `${field} must be a valid ISO8601 date`,
-      nullable
-    ),
+    commonDateValidator(field, `${field} must be a valid ISO8601 date`, nullable),
 
   enumField: (field: string, allowedValues: string[]) =>
     body(field)
@@ -57,16 +50,13 @@ const validationSchemas = {
   arrayOfStrings: (field: string) =>
     commonArrayValidator(field, `${field} must be an array of strings`),
 
-  arrayOfInt: (field: string) =>
-    commonIntValidator(field, `${field} must be an array of integers`),
+  arrayOfInt: (field: string) => commonIntValidator(field, `${field} must be an array of integers`),
 
   booleanField: (field: string) =>
     check(field, `${field} must be a boolean`).optional().isBoolean(),
 
   requiredEmail: (field: string) =>
-    check(field, `${field} is required and must be a valid email`)
-      .notEmpty()
-      .isEmail(),
+    check(field, `${field} is required and must be a valid email`).notEmpty().isEmail(),
 
   optionalEmail: (field: string) =>
     check(field, `${field} must be a valid email`).optional().isEmail(),
@@ -75,7 +65,7 @@ const validationSchemas = {
     check(field, `${field} must be an array of valid items`)
       .isArray()
       .withMessage(`${field} must be an array`)
-      .custom(async (array) => {
+      .custom(async array => {
         if (!Array.isArray(array)) {
           throw new BadRequestError(`${field} must be an array`);
         }
@@ -90,14 +80,11 @@ const validationSchemas = {
         }
         return true;
       }),
-  objectOfType: (
-    field: string,
-    fieldValidators: Record<string, ValidationChain>
-  ) =>
+  objectOfType: (field: string, fieldValidators: Record<string, ValidationChain>) =>
     check(field, `${field} must be an object with valid fields`)
       .isObject()
       .withMessage(`${field} must be an object`)
-      .custom(async (obj) => {
+      .custom(async obj => {
         if (typeof obj !== "object" || obj === null) {
           throw new BadRequestError(`${field} must be an object`);
         }

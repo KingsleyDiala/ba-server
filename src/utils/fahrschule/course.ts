@@ -3,11 +3,7 @@ import { parseISO, format, isValid } from "date-fns";
 import { de } from "date-fns/locale";
 import { areIntervalsOverlapping } from "date-fns";
 import prisma from "@/prismaClient.js";
-import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from "@/middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { UpdateCourseInput } from "@/services/db/fahrschule/courses.js";
 import { customAlphabet } from "nanoid";
 
@@ -55,16 +51,14 @@ export async function validateInstructorAvailability(
     },
   });
 
-  const payloadStart = parseISO(
-    lesson.start || existingLesson!.start.toISOString()
-  );
+  const payloadStart = parseISO(lesson.start || existingLesson!.start.toISOString());
   const payloadEnd = lesson.end
     ? parseISO(lesson.end)
     : existingLesson && existingLesson.end
-    ? existingLesson.end instanceof Date
-      ? existingLesson.end
-      : parseISO(existingLesson.end)
-    : undefined;
+      ? existingLesson.end instanceof Date
+        ? existingLesson.end
+        : parseISO(existingLesson.end)
+      : undefined;
 
   if (!payloadEnd) {
     throw new BadRequestError("End date is required.");
@@ -72,9 +66,7 @@ export async function validateInstructorAvailability(
 
   // Check day availability
   const slotDay = format(payloadStart, "EEEE", { locale: de });
-  const isDayUnavailable = instructor.availability.some(
-    (e) => e.day === slotDay && !e.is_available
-  );
+  const isDayUnavailable = instructor.availability.some(e => e.day === slotDay && !e.is_available);
   if (isDayUnavailable) {
     throw new ConflictError(
       `${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`,
@@ -83,17 +75,15 @@ export async function validateInstructorAvailability(
   }
 
   // Check overlapping training appointments
-  const overlappingAppointment = instructor.training_appointments.find(
-    (appt) => {
-      const apptStart = parseISO(appt.start.toISOString());
-      const apptEnd = parseISO(appt.end.toISOString());
-      return areIntervalsOverlapping(
-        { start: payloadStart, end: payloadEnd },
-        { start: apptStart, end: apptEnd },
-        { inclusive: false }
-      );
-    }
-  );
+  const overlappingAppointment = instructor.training_appointments.find(appt => {
+    const apptStart = parseISO(appt.start.toISOString());
+    const apptEnd = parseISO(appt.end.toISOString());
+    return areIntervalsOverlapping(
+      { start: payloadStart, end: payloadEnd },
+      { start: apptStart, end: apptEnd },
+      { inclusive: false }
+    );
+  });
 
   if (overlappingAppointment) {
     throw new ConflictError(
@@ -102,10 +92,7 @@ export async function validateInstructorAvailability(
       } ${instructor.last_name} ist am ${format(
         overlappingAppointment.start,
         "dd. MMM yyyy 'von' HH:mm"
-      )} bis ${format(
-        overlappingAppointment.end,
-        "HH:mm 'Uhr.'"
-      )} nicht verfügbar.`,
+      )} bis ${format(overlappingAppointment.end, "HH:mm 'Uhr.'")} nicht verfügbar.`,
       {
         data: overlappingAppointment,
         isOverlapping: true,
@@ -116,8 +103,8 @@ export async function validateInstructorAvailability(
 
   // Check overlapping lessons
   const overlappingLesson = instructor.lessons
-    .filter((l) => l.id !== lesson.id)
-    .find((l) => {
+    .filter(l => l.id !== lesson.id)
+    .find(l => {
       const lessonStart = parseISO(l.start.toISOString());
       const lessonEnd = parseISO(l.end.toISOString());
       return areIntervalsOverlapping(
@@ -148,13 +135,10 @@ export async function validateStudentAvailability(
   lesson: LessonBody,
   existingLesson?: { start: Date; end: Date; students: { id: string }[] } | null
 ): Promise<void> {
-  const studentsId =
-    lesson.students_id || existingLesson?.students.map((s) => s.id);
+  const studentsId = lesson.students_id || existingLesson?.students.map(s => s.id);
   if (!studentsId?.length) return;
 
-  const payloadStart = parseISO(
-    lesson.start || existingLesson!.start.toISOString()
-  );
+  const payloadStart = parseISO(lesson.start || existingLesson!.start.toISOString());
   const payloadEnd = parseISO(lesson.end || existingLesson!.end.toISOString());
 
   for (const studentId of studentsId) {
@@ -167,7 +151,7 @@ export async function validateStudentAvailability(
     });
 
     // Check overlapping appointments
-    const overlappingAppointment = student.appointments.find((appt) => {
+    const overlappingAppointment = student.appointments.find(appt => {
       const apptStart = parseISO(appt.start.toISOString());
       const apptEnd = parseISO(appt.end.toISOString());
       return areIntervalsOverlapping(
@@ -197,8 +181,8 @@ export async function validateStudentAvailability(
 
     // Check overlapping lessons
     const overlappingLesson = student.lessons
-      .filter((l) => l.id !== lesson.id)
-      .find((l) => {
+      .filter(l => l.id !== lesson.id)
+      .find(l => {
         const lessonStart = parseISO(l.start.toISOString());
         const lessonEnd = parseISO(l.end.toISOString());
         return areIntervalsOverlapping(
@@ -212,15 +196,10 @@ export async function validateStudentAvailability(
       throw new ConflictError(
         `Der Unterrichtstermin überschneidet sich mit einem bereits bestehenden Termin. ${
           student.first_name
-        } ${student.middle_name ?? ""} ${
-          student.last_name
-        }: Theorieunterricht am ${format(
+        } ${student.middle_name ?? ""} ${student.last_name}: Theorieunterricht am ${format(
           overlappingLesson.start,
           "dd. MMM yyyy 'um' HH:mm 'Uhr'"
-        )} und endet am ${format(
-          overlappingLesson.end,
-          "dd. MMM yyyy 'um' HH:mm 'Uhr.'"
-        )}`,
+        )} und endet am ${format(overlappingLesson.end, "dd. MMM yyyy 'um' HH:mm 'Uhr.'")}`,
         {
           data: overlappingLesson,
           isOverlapping: true,
@@ -239,11 +218,9 @@ export async function prepareCourseUpdateData(
   const courseData: Prisma.TrainingCourseUpdateInput = {
     ...data,
     classes: data.classes?.length
-      ? { connect: data.classes.map((classId) => ({ id: classId })) }
+      ? { connect: data.classes.map(classId => ({ id: classId })) }
       : undefined,
-    students: data.students?.length
-      ? { connect: data.students.map((id) => ({ id })) }
-      : undefined,
+    students: data.students?.length ? { connect: data.students.map(id => ({ id })) } : undefined,
   };
 
   if (data.lesson) {
@@ -259,11 +236,11 @@ export async function prepareCourseUpdateData(
               instructor: { connect: { id: data.lesson.instructor_id } },
             }),
             ...(data.lesson.chapter_id && {
-              chapters: { set: data.lesson.chapter_id.map((id) => ({ id })) },
+              chapters: { set: data.lesson.chapter_id.map(id => ({ id })) },
             }),
             ...(data.lesson.students_id && {
               students: {
-                set: data.lesson.students_id.map((id) => ({ id })),
+                set: data.lesson.students_id.map(id => ({ id })),
               },
             }),
             ...(data.lesson.description && {
@@ -299,11 +276,11 @@ export async function prepareCourseUpdateData(
           end: data.lesson.end!,
           start: data.lesson.start!,
           chapters: {
-            connect: data.lesson.chapter_id!.map((id) => ({ id })),
+            connect: data.lesson.chapter_id!.map(id => ({ id })),
           },
           ...(data.lesson.students_id && {
             students: {
-              connect: data.lesson.students_id.map((id) => ({ id })),
+              connect: data.lesson.students_id.map(id => ({ id })),
             },
           }),
           ...(data.lesson.description && {
@@ -344,24 +321,18 @@ export function validateCourseDates(startDate: string, endDate: string): void {
 
   // Check valid ISO format
   if (!isValid(parsedStart) || !isValid(parsedEnd)) {
-    throw new BadRequestError(
-      "start_date and end_date must be valid ISO date strings"
-    );
+    throw new BadRequestError("start_date and end_date must be valid ISO date strings");
   }
 
   // Ensure start_date <= end_date
   if (parsedStart > parsedEnd) {
-    throw new BadRequestError(
-      "start_date must be less than or equal to end_date"
-    );
+    throw new BadRequestError("start_date must be less than or equal to end_date");
   }
 
   // Ensure dates are not in the past
   const now = new Date();
   if (parsedStart < now || parsedEnd < now) {
-    throw new BadRequestError(
-      "start_date and end_date must not be in the past"
-    );
+    throw new BadRequestError("start_date and end_date must not be in the past");
   }
 }
 
@@ -380,19 +351,15 @@ export function prepareCourseCreateData(
     overbooking: payload.overbooking ?? false,
     bookable_online: payload.bookable_online ?? false,
     branch: { connect: { id: payload.branch_id } },
-    classes: payload.classes?.length
-      ? { connect: payload.classes.map((id) => ({ id })) }
-      : undefined,
+    classes: payload.classes?.length ? { connect: payload.classes.map(id => ({ id })) } : undefined,
     students: payload.students?.length
-      ? { connect: payload.students.map((id) => ({ id })) }
+      ? { connect: payload.students.map(id => ({ id })) }
       : undefined,
   };
 }
 
 // Validate Course
-export async function validateTrainingCourse(
-  ids: string | string[]
-): Promise<void> {
+export async function validateTrainingCourse(ids: string | string[]): Promise<void> {
   if (!ids || (Array.isArray(ids) && ids.length === 0)) {
     throw new BadRequestError("Provide a course id.");
   }
@@ -409,8 +376,8 @@ export async function validateTrainingCourse(
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const course = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !course.includes(id));
+      const course = records.map(x => x.id);
+      const invalidIds = ids.filter(id => !course.includes(id));
 
       if (invalidIds.length > 0) {
         throw new NotFoundError(`Invalid course ids: ${invalidIds.join(", ")}`);

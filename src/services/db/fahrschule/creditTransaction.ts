@@ -3,11 +3,7 @@ import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { File, PaymentType, Prisma } from "@prisma/client";
 import { getInvoicePDFService } from "./invoiceServcie.js";
-import {
-  uploadFileService,
-  updateFileService,
-  deleteFileService,
-} from "./files-service.js";
+import { uploadFileService, updateFileService, deleteFileService } from "./files-service.js";
 import dotenv from "dotenv";
 import { env } from "@/config/env.js";
 
@@ -46,28 +42,20 @@ async function getCreditTransactionService(id: string) {
 }
 
 // Create new credit transaction
-async function createCreditTransactionService(
-  data: CreditTransactionCreateInput
-) {
+async function createCreditTransactionService(data: CreditTransactionCreateInput) {
   // Validate that exactly one of student_id or benefactor_id is present
   if (!data.student_id && !data.benefactor_id) {
-    throw new BadRequestError(
-      "Either student_id or benefactor_id must be provided."
-    );
+    throw new BadRequestError("Either student_id or benefactor_id must be provided.");
   }
   if (data.student_id && data.benefactor_id) {
-    throw new BadRequestError(
-      "Only one of student_id or benefactor_id should be provided."
-    );
+    throw new BadRequestError("Only one of student_id or benefactor_id should be provided.");
   }
 
   if (data.student_id) await validateStudents(data.student_id);
 
   // Validate optional relations
-  if (data.appointment_id)
-    await validateTrainingAppointmentExist(data.appointment_id);
-  if (data.payment_method_id)
-    await validatePaymentMethod(data.payment_method_id);
+  if (data.appointment_id) await validateTrainingAppointmentExist(data.appointment_id);
+  if (data.payment_method_id) await validatePaymentMethod(data.payment_method_id);
   if (data.invoice_id) await validateInvoice(data.invoice_id);
 
   // Validate amount and type
@@ -135,18 +123,10 @@ async function createCreditTransactionService(
     }
     balanceUpdate = {
       total: {
-        increment: isTopUp
-          ? amount
-          : isDeduction
-          ? amount.negated()
-          : new Decimal(0),
+        increment: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
       },
       balance: {
-        increment: isTopUp
-          ? amount
-          : isDeduction
-          ? amount.negated()
-          : new Decimal(0),
+        increment: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
       },
       to_pay: {
         set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
@@ -169,18 +149,10 @@ async function createCreditTransactionService(
     }
     balanceUpdate = {
       balance: {
-        increment: isTopUp
-          ? amount
-          : isDeduction
-          ? amount.negated()
-          : new Decimal(0),
+        increment: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
       },
       total: {
-        increment: isTopUp
-          ? amount
-          : isDeduction
-          ? amount.negated()
-          : new Decimal(0),
+        increment: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
       },
       to_pay: {
         set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
@@ -227,18 +199,13 @@ async function createCreditTransactionService(
 }
 
 // Update credit transaction
-async function updateCreditTransactionService(
-  id: string,
-  data: CreditTransactionUpdateInput
-) {
+async function updateCreditTransactionService(id: string, data: CreditTransactionUpdateInput) {
   // Check if transaction exists
   const exists = await checkCreditTransactionExist(id);
-  if (!exists)
-    throw new NotFoundError(`Credit transaction with ID ${id} not found`);
+  if (!exists) throw new NotFoundError(`Credit transaction with ID ${id} not found`);
 
   // Validate optional relations
-  if (data.payment_method_id)
-    await validatePaymentMethod(data.payment_method_id);
+  if (data.payment_method_id) await validatePaymentMethod(data.payment_method_id);
 
   // Validate amount if provided
   if (data.amount !== undefined && new Decimal(data.amount).equals(0)) {
@@ -254,10 +221,8 @@ async function updateCreditTransactionService(
 
   // Prepare transaction update data, only including provided fields
   const transactionUpdateData: Prisma.CreditTransactionUpdateInput = {};
-  if (data.amount !== undefined)
-    transactionUpdateData.amount = new Decimal(data.amount);
-  if (data.description !== undefined)
-    transactionUpdateData.description = data.description;
+  if (data.amount !== undefined) transactionUpdateData.amount = new Decimal(data.amount);
+  if (data.description !== undefined) transactionUpdateData.description = data.description;
   if (data.date !== undefined) transactionUpdateData.date = data.date;
   if (data.payment_method_id !== undefined) {
     transactionUpdateData.payment_method = data.payment_method_id
@@ -308,15 +273,15 @@ async function updateCreditTransactionService(
           increment: isTopUp
             ? amountDifference
             : isDeduction
-            ? amountDifference.negated()
-            : new Decimal(0),
+              ? amountDifference.negated()
+              : new Decimal(0),
         },
         balance: {
           increment: isTopUp
             ? amountDifference
             : isDeduction
-            ? amountDifference.negated()
-            : new Decimal(0),
+              ? amountDifference.negated()
+              : new Decimal(0),
         },
         to_pay: {
           set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
@@ -342,15 +307,15 @@ async function updateCreditTransactionService(
           increment: isTopUp
             ? amountDifference
             : isDeduction
-            ? amountDifference.negated()
-            : new Decimal(0),
+              ? amountDifference.negated()
+              : new Decimal(0),
         },
         total: {
           increment: isTopUp
             ? amountDifference
             : isDeduction
-            ? amountDifference.negated()
-            : new Decimal(0),
+              ? amountDifference.negated()
+              : new Decimal(0),
         },
         to_pay: {
           set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
@@ -367,9 +332,7 @@ async function updateCreditTransactionService(
       where: { id },
       data: {
         ...transactionUpdateData,
-        invoice: Object.keys(invoiceUpdateData).length
-          ? { update: invoiceUpdateData }
-          : undefined,
+        invoice: Object.keys(invoiceUpdateData).length ? { update: invoiceUpdateData } : undefined,
       },
       include: creditTransactionInclude,
     }),
@@ -425,21 +388,17 @@ async function updateCreditTransactionService(
 }
 
 // Delete credit transactions
-async function deleteCreditTransactionsService(
-  ids: string[]
-): Promise<boolean> {
-  if (!ids?.length)
-    throw new BadRequestError("Invalid or missing transaction IDs.");
+async function deleteCreditTransactionsService(ids: string[]): Promise<boolean> {
+  if (!ids?.length) throw new BadRequestError("Invalid or missing transaction IDs.");
 
   // Validate all IDs
   for (const id of ids) {
     const exists = await checkCreditTransactionExist(id);
-    if (!exists)
-      throw new NotFoundError(`Credit transaction with ID ${id} not found`);
+    if (!exists) throw new NotFoundError(`Credit transaction with ID ${id} not found`);
   }
 
   // Delete transactions and adjust balances atomically
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async tx => {
     for (const id of ids) {
       const transaction = await tx.creditTransaction.findUnique({
         where: { id },
@@ -455,18 +414,10 @@ async function deleteCreditTransactionsService(
       const amount = transaction.amount;
       const balanceUpdate = {
         total: {
-          decrement: isTopUp
-            ? amount
-            : isDeduction
-            ? amount.negated()
-            : new Decimal(0),
+          decrement: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
         },
         balance: {
-          decrement: isTopUp
-            ? amount
-            : isDeduction
-            ? amount.negated()
-            : new Decimal(0),
+          decrement: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
         },
         to_pay: {
           // recalculate to_pay after balance update
@@ -525,9 +476,7 @@ async function checkCreditTransactionExist(id: string): Promise<boolean> {
   return !!record;
 }
 
-async function validateCreditTransaction(
-  ids: string | string[]
-): Promise<void> {
+async function validateCreditTransaction(ids: string | string[]): Promise<void> {
   if (!ids) throw new BadRequestError("Provide a transaction id.");
 
   if (Array.isArray(ids)) {
@@ -542,13 +491,11 @@ async function validateCreditTransaction(
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const transaction = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !transaction.includes(id));
+      const transaction = records.map(x => x.id);
+      const invalidIds = ids.filter(id => !transaction.includes(id));
 
       if (invalidIds.length > 0) {
-        throw new NotFoundError(
-          `Invalid credit transaction ids: ${invalidIds.join(", ")}`
-        );
+        throw new NotFoundError(`Invalid credit transaction ids: ${invalidIds.join(", ")}`);
       }
     }
   } else {
@@ -556,8 +503,7 @@ async function validateCreditTransaction(
       where: { id: ids },
     });
 
-    if (!record)
-      throw new NotFoundError(`Invalid credit transaction id: ${ids}`);
+    if (!record) throw new NotFoundError(`Invalid credit transaction id: ${ids}`);
   }
 }
 
@@ -566,8 +512,7 @@ async function validatePaymentMethod(id: string): Promise<void> {
   const record = await prisma.studentPaymentMethod.findUnique({
     where: { id, deleted_at: null },
   });
-  if (!record)
-    throw new NotFoundError(`Payment method with ID ${id} not found`);
+  if (!record) throw new NotFoundError(`Payment method with ID ${id} not found`);
 }
 
 export {

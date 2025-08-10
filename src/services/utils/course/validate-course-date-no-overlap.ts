@@ -1,9 +1,5 @@
 import prisma from "../../../prismaClient.js";
-import {
-  ConflictError,
-  BadRequestError,
-  NotFoundError,
-} from "@/middleware/appError.js";
+import { ConflictError, BadRequestError, NotFoundError } from "@/middleware/appError.js";
 
 /**
  * Checks for overlapping courses at the same branch and with at least one class in common.
@@ -43,9 +39,7 @@ export async function validateCourseDateNoOverlap({
   }
 
   if (!finalStart || !finalEnd) {
-    throw new BadRequestError(
-      "Both start_date and end_date are required for overlap validation."
-    );
+    throw new BadRequestError("Both start_date and end_date are required for overlap validation.");
   }
 
   const overlappingCourses = await prisma.trainingCourse.findMany({

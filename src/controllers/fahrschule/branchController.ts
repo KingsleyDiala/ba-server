@@ -56,23 +56,21 @@ const registerBranch: RequestHandler<{}, {}, CreateBranchType> = asyncHandler(
 // @desc        UPDATE branches profile
 // route        PATCH api/branches/branchId
 // @access      private
-const updateBranch: RequestHandler<
-  { id: string },
-  {},
-  Partial<CreateBranchType>
-> = asyncHandler(async (req, res, next) => {
-  try {
-    const { id } = req.params;
+const updateBranch: RequestHandler<{ id: string }, {}, Partial<CreateBranchType>> = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
 
-    const data = { ...req.body };
-    // Patch branch with new data
-    const updatedRecord = await patchBranch(id, data);
+      const data = { ...req.body };
+      // Patch branch with new data
+      const updatedRecord = await patchBranch(id, data);
 
-    res.status(200).json(updatedRecord);
-  } catch (error) {
-    next(error);
+      res.status(200).json(updatedRecord);
+    } catch (error) {
+      next(error);
+    }
   }
-});
+);
 
 // @desc        Delete branches/destroy token. Branch/s id must be sent in array
 // route        DELETE api/branches/branch

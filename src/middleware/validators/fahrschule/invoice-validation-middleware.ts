@@ -47,50 +47,44 @@ const deleteInvoiceSchema = z
   .strict();
 
 // Middleware
-const createInvoiceValidatorMiddleware = expressAsyncHandler(
-  async (req, res, next) => {
-    try {
-      createInvoiceSchema.parse(req.body);
-      next();
-    } catch (err) {
-      if (err instanceof z.ZodError) {
-        res.status(400).json({ errors: err.errors });
-      } else {
-        next(err);
-      }
+const createInvoiceValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  try {
+    createInvoiceSchema.parse(req.body);
+    next();
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ errors: err.errors });
+    } else {
+      next(err);
     }
   }
-);
+});
 
-const updateInvoiceValidatorMiddleware = expressAsyncHandler(
-  async (req, res, next) => {
-    try {
-      updateInvoiceSchema.parse(req.body);
-      next();
-    } catch (err) {
-      if (err instanceof z.ZodError) {
-        res.status(400).json({ errors: err.errors });
-      } else {
-        next(err);
-      }
+const updateInvoiceValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  try {
+    updateInvoiceSchema.parse(req.body);
+    next();
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ errors: err.errors });
+    } else {
+      next(err);
     }
   }
-);
+});
 
-const deleteInvoiceValidatorMiddleware = expressAsyncHandler(
-  async (req, res, next) => {
-    try {
-      deleteInvoiceSchema.parse(req.body);
-      next();
-    } catch (err) {
-      if (err instanceof z.ZodError) {
-        res.status(400).json({ errors: err.errors });
-      } else {
-        next(err);
-      }
+const deleteInvoiceValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  try {
+    deleteInvoiceSchema.parse(req.body);
+    next();
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ errors: err.errors });
+    } else {
+      next(err);
     }
   }
-);
+});
 
 export {
   createInvoiceValidatorMiddleware,

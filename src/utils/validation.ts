@@ -19,11 +19,7 @@ type TOptions = {
  * @param {TOptions} options - Additional validation options.
  * @returns {ValidationChain} - The validation chain for the field.
  */
-const commonStringValidator = (
-  field: string,
-  message: string,
-  options: TOptions
-) =>
+const commonStringValidator = (field: string, message: string, options: TOptions) =>
   check(field, message)
     .optional(options.optional || false)
     .isString()
@@ -40,7 +36,7 @@ const commonArrayValidator = (field: string, message: string) =>
   check(field, message)
     .optional()
     .isArray()
-    .custom((arr) => arr.every((item: any) => typeof item === "string"));
+    .custom(arr => arr.every((item: any) => typeof item === "string"));
 
 /**
  * Validates an array field with common rules and required option.
@@ -50,16 +46,12 @@ const commonArrayValidator = (field: string, message: string) =>
  * @param {boolean} [required=false] - Indicates if the field is required.
  * @returns {ValidationChain} - The validation chain for the field.
  */
-const requiredArrayValidator = (
-  field: string,
-  message: string,
-  required = false
-) =>
+const requiredArrayValidator = (field: string, message: string, required = false) =>
   check(field, message)
     .if((_, { req }) => required || req.body[field] !== undefined) // Only run the validator if required or field exists
     .isArray()
     .withMessage(`${field} must be an array`)
-    .custom((arr) => arr.every((item: any) => typeof item === "string"));
+    .custom(arr => arr.every((item: any) => typeof item === "string"));
 /**
  * Validates an integer field with common rules.
  *
@@ -92,11 +84,7 @@ const commonUrlValidator = (field: string, message: string) =>
  * @param {boolean} nullable - If field should accept a null value.
  * @returns {ValidationChain} - The validation chain for the field.
  */
-const commonDateValidator = (
-  field: string,
-  message: string,
-  nullable: boolean = true
-) =>
+const commonDateValidator = (field: string, message: string, nullable: boolean = true) =>
   check(field, message)
     .if((_, { req }) => nullable || req.body[field] !== null)
     .isISO8601()

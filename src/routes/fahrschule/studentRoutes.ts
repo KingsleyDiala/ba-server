@@ -7,7 +7,10 @@ import {
   getStudent,
   getStudentsInstructorsController,
 } from "@/controllers/fahrschule/studentController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import {
+  authenticateAccount,
+  authorizeAccountPermissions,
+} from "@/middleware/account-auth-middleware.js";
 import {
   createStudentValidatorMiddleware as validateCreateBody,
   editStudentValidatorMiddleware as validateUpdateBody,
@@ -23,27 +26,35 @@ studentRoutes.use(fileUpload());
 studentRoutes
   .route("/")
   .post(
-    protect,
+    authenticateAccount,
+    authorizeAccountPermissions("WRITE_USERS"),
     validateCreateBody,
     auditLogMiddleware("Student"),
     registerStudent
   )
-  .delete(protect, auditLogMiddleware("Student"), deleteStudent)
-  .get(protect, getStudents);
+  .delete(
+    authenticateAccount,
+    authorizeAccountPermissions("DELETE_USERS"),
+    auditLogMiddleware("Student"),
+    deleteStudent
+  )
+  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getStudents);
 
 studentRoutes
   .route("/:id")
   .patch(
-    protect,
+    authenticateAccount,
+    authorizeAccountPermissions("WRITE_USERS"),
     validateUpdateBody,
     auditLogMiddleware("Student"),
     updateStudent
   )
-  .get(protect, getStudent);
+  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getStudent);
 
 studentRoutes.get(
   "/:id/instructors",
-  protect,
+  authenticateAccount,
+  authorizeAccountPermissions("READ_USERS"),
   getStudentsInstructorsController
 );
 

@@ -1,9 +1,6 @@
 import { User } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "@/middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 
 // Return all users
 async function getAllUsersService(): Promise<User[]> {
@@ -29,9 +26,7 @@ async function getUserService({
   const recordExist = await checkUserExist({ id, email });
 
   if (!recordExist) {
-    throw new NotFoundError(
-      `Record not found! Cannot update record with id ${id}.`
-    );
+    throw new NotFoundError(`Record not found! Cannot update record with id ${id}.`);
   }
   return prisma.user.findFirst({
     where: {
@@ -43,10 +38,7 @@ async function getUserService({
 }
 
 // Update user
-async function updateUserService(
-  id: string,
-  data: Partial<User>
-): Promise<User> {
+async function updateUserService(id: string, data: Partial<User>): Promise<User> {
   if (!id) {
     throw new BadRequestError("User ID is required");
   }
@@ -54,9 +46,7 @@ async function updateUserService(
   const recordExist = await checkUserExist({ id: id });
 
   if (!recordExist) {
-    throw new NotFoundError(
-      `Record not found! Cannot update record with id ${id}.`
-    );
+    throw new NotFoundError(`Record not found! Cannot update record with id ${id}.`);
   }
 
   return prisma.user.update({
@@ -87,9 +77,7 @@ async function deleteUsersService(ids: string[]): Promise<boolean> {
 
     // Return error if id doesn't exist
     if (!recordExist) {
-      throw new NotFoundError(
-        `Record not found! Cannot delete record with ID ${id}.`
-      );
+      throw new NotFoundError(`Record not found! Cannot delete record with ID ${id}.`);
     }
   }
 
@@ -101,13 +89,7 @@ async function deleteUsersService(ids: string[]): Promise<boolean> {
 }
 
 // Check user exists
-async function checkUserExist({
-  email,
-  id,
-}: {
-  email?: string;
-  id?: string;
-}): Promise<boolean> {
+async function checkUserExist({ email, id }: { email?: string; id?: string }): Promise<boolean> {
   if (!id && !email) {
     return false;
   }

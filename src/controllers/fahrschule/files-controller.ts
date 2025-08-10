@@ -13,18 +13,16 @@ import { BadRequestError } from "@/middleware/appError.js";
 import { getFileSignedUrl } from "@/services/files/signedUrlService.js";
 
 // Example endpoint to get a signed URL for a file
-export const getSignedFileUrlController = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const { fileId } = req.params;
-      // Optionally: check user permissions here
-      const url = await getFileSignedUrl(fileId, 60); // 60 seconds expiry
-      res.status(200).json({ url });
-    } catch (error) {
-      next(error);
-    }
+export const getSignedFileUrlController = asyncHandler(async (req, res, next) => {
+  try {
+    const { fileId } = req.params;
+    // Optionally: check user permissions here
+    const url = await getFileSignedUrl(fileId, 60); // 60 seconds expiry
+    res.status(200).json({ url });
+  } catch (error) {
+    next(error);
   }
-);
+});
 
 export const uploadFileController = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -36,7 +34,7 @@ export const uploadFileController = asyncHandler(
       }
       // Handle multiple files
       if (Array.isArray(file)) {
-        const files = file.map((f) => ({
+        const files = file.map(f => ({
           name: f.name,
           data: f.data,
           mimetype: f.mimetype,
@@ -128,8 +126,7 @@ export const deleteFileController = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       // Support both single and multiple deletions
-      const fileIds: string[] =
-        req.body.fileIds || (req.params.fileId ? [req.params.fileId] : []);
+      const fileIds: string[] = req.body.fileIds || (req.params.fileId ? [req.params.fileId] : []);
       if (!fileIds.length) {
         throw new BadRequestError("No file id(s) provided");
       }

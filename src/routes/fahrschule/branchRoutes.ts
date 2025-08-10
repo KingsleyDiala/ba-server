@@ -6,7 +6,7 @@ import {
   getBranches,
   getBranch,
 } from "@/controllers/fahrschule/branchController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createBranchValidatorMiddleware,
@@ -16,14 +16,7 @@ import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const branchRoutes = express.Router();
 
-const createFields = [
-  "name",
-  "address",
-  "postcode",
-  "city",
-  "is_active",
-  "country",
-];
+const createFields = ["name", "address", "postcode", "city", "is_active", "country"];
 
 const updateFields = [...createFields, "archived_at", "deleted_at"];
 

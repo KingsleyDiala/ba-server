@@ -37,13 +37,8 @@ export const env = (() => {
   } catch (error) {
     if (process.env.NODE_ENV === "test") {
       // In test environment, provide more helpful error messages
-      console.error(
-        "Environment validation failed in test environment:",
-        error
-      );
-      console.error(
-        "Make sure jest.setup.ts is configured properly and .env.test exists"
-      );
+      console.error("Environment validation failed in test environment:", error);
+      console.error("Make sure jest.setup.ts is configured properly and .env.test exists");
     }
     throw error;
   }

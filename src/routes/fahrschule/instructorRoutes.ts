@@ -10,7 +10,7 @@ import {
   getInstructorAvailabilityDaysController,
   getInstructorAppointmentsController,
 } from "@/controllers/fahrschule/instructorController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createInstructorValidatorMiddleware,
@@ -71,22 +71,10 @@ instructorRoutes
     registerInstructor
   );
 
-instructorRoutes.get(
-  "/availability/times/:id",
-  protect,
-  getAvailabilityController
-);
-instructorRoutes.get(
-  "/availability/days/:id",
-  protect,
-  getInstructorAvailabilityDaysController
-);
+instructorRoutes.get("/availability/times/:id", protect, getAvailabilityController);
+instructorRoutes.get("/availability/days/:id", protect, getInstructorAvailabilityDaysController);
 
-instructorRoutes.get(
-  "/vehicles/availability/:id",
-  protect,
-  getAvailableVehicleController
-);
+instructorRoutes.get("/vehicles/availability/:id", protect, getAvailableVehicleController);
 
 instructorRoutes
   .route("/:id")
@@ -99,10 +87,6 @@ instructorRoutes
     updateInstructor
   );
 
-instructorRoutes.get(
-  "/appointments/:id",
-  protect,
-  getInstructorAppointmentsController
-);
+instructorRoutes.get("/appointments/:id", protect, getInstructorAppointmentsController);
 
 export default instructorRoutes;

@@ -149,9 +149,7 @@ export async function uploadMultipleFilesService({
   const client = tx || prisma;
   const results = [];
   for (const file of files) {
-    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${
-      file.name
-    }`;
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${file.name}`;
     const params = {
       Bucket: bucket,
       Key: fileName,
@@ -175,10 +173,7 @@ export async function uploadMultipleFilesService({
   return results;
 }
 
-export async function getFileService(
-  fileId: string,
-  tx?: Prisma.TransactionClient
-) {
+export async function getFileService(fileId: string, tx?: Prisma.TransactionClient) {
   if (!fileId) throw new BadRequestError("No file id provided");
   const client = tx || prisma;
   const fileRecord = await client.file.findUnique({
@@ -202,10 +197,7 @@ export type FileQuery = {
   limit?: number;
 };
 
-export async function listFilesService(
-  query: FileQuery = {},
-  tx?: Prisma.TransactionClient
-) {
+export async function listFilesService(query: FileQuery = {}, tx?: Prisma.TransactionClient) {
   const where: Prisma.FileWhereInput = {
     bucket: { equals: AWS_S3_BUCKET_NAME },
   };
@@ -236,10 +228,7 @@ export async function listFilesService(
   return files;
 }
 
-export async function deleteFileService(
-  fileId: string,
-  tx?: Prisma.TransactionClient
-) {
+export async function deleteFileService(fileId: string, tx?: Prisma.TransactionClient) {
   if (!fileId) throw new BadRequestError("No file id provided");
   const client = tx || prisma;
   // Find the file record first

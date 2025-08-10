@@ -1,0 +1,549 @@
+import {
+  Session,
+  DeviceSession,
+  LoginLog,
+  AuditLog,
+  Prisma,
+  Account,
+  AccountRole,
+} from "@prisma/client";
+import prisma from "../../../prismaClient.js";
+import { NotFoundError, UnauthorizedError } from "@/middleware/appError.js";
+import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import { Request } from "express";
+import { generateTokenPair, revokeSessionTokens, TokenPair } from "./token-service.js";
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
+const UAParser = require("ua-parser-js");
+const geoip = require("geoip-lite");
+
+// Extended Account type with relations
+type AccountWithRoles = Account & {
+  roles: AccountRole[];
+};
+
+// Session creation data type
+type CreateSessionData = {
+  account_id: string;
+  device_id?: string;
+  ip_address?: string;
+  user_agent?: string;
+  expires_in?: number; // in milliseconds, default 24 hours
+};
+
+// Device session data type
+type CreateDeviceSessionData = {
+  account_id: string;
+  device_id: string;
+  device?: string;
+  browser?: string;
+  os?: string;
+  city?: string;
+  country?: string;
+};
+
+// Login log data type
+type CreateLoginLogData = {
+  account_id: string;
+  ip_address: string;
+  device?: string;
+  browser?: string;
+  os?: string;
+  city?: string;
+  country?: string;
+};
+
+// Audit log data type
+type CreateAuditLogData = {
+  account_id: string;
+  action: string;
+  entity?: string;
+  entity_id?: string;
+  old_values?: Record<string, unknown>;
+  new_values?: Record<string, unknown>;
+  ip_address?: string;
+  user_agent?: string;
+};
+
+// JWT Payload type
+type JWTPayload = {
+  account_id: string;
+  entity_type: string;
+  entity_id: string;
+  email: string;
+  session_id: string;
+  iat?: number;
+  exp?: number;
+};
+
+// Create new session
+async function createSessionService(data: CreateSessionData): Promise<Session> {
+  const { account_id, device_id, ip_address, user_agent, expires_in = 24 * 60 * 60 * 1000 } = data;
+
+  // Validate account exists
+  const account = await prisma.account.findFirst({
+    where: { id: account_id, deleted_at: null, is_active: true },
+  });
+
+  if (!account) {
+    throw new NotFoundError("Account not found or inactive.");
+  }
+
+  // Generate session token
+  const sessionToken = crypto.randomBytes(64).toString("hex");
+  const expiresAt = new Date(Date.now() + expires_in);
+
+  return prisma.session.create({
+    data: {
+      account_id,
+      token: sessionToken,
+      expires_at: expiresAt,
+      device_id,
+      ip_address,
+      user_agent,
+    },
+  });
+}
+
+// Generate JWT token for session
+async function generateJWTTokenService({
+  account_id,
+  session_id,
+}: {
+  account_id: string;
+  session_id: string;
+}): Promise<string> {
+  // Get account details
+  const account = await prisma.account.findFirst({
+    where: { id: account_id, deleted_at: null, is_active: true },
+  });
+
+  if (!account) {
+    throw new NotFoundError("Account not found or inactive.");
+  }
+
+  const payload: JWTPayload = {
+    account_id,
+    entity_type: account.entity_type,
+    entity_id: account.entity_id,
+    email: account.email,
+    session_id,
+  };
+
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET environment variable is not set.");
+  }
+
+  return jwt.sign(payload, secret, {
+    expiresIn: "24h",
+  });
+}
+
+// Verify JWT token and get session
+async function verifyJWTTokenService(token: string): Promise<{
+  payload: JWTPayload;
+  session: Session;
+  account: AccountWithRoles;
+}> {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET environment variable is not set.");
+  }
+
+  let payload: JWTPayload;
+  try {
+    payload = jwt.verify(token, secret) as JWTPayload;
+  } catch (error) {
+    throw new UnauthorizedError("Invalid or expired token.");
+  }
+
+  // Verify session exists and is valid
+  const session = await prisma.session.findFirst({
+    where: {
+      id: payload.session_id,
+      account_id: payload.account_id,
+      expires_at: { gt: new Date() },
+    },
+  });
+
+  if (!session) {
+    throw new UnauthorizedError("Session not found or expired.");
+  }
+
+  // Get account details
+  const account = await prisma.account.findFirst({
+    where: {
+      id: payload.account_id,
+      deleted_at: null,
+      is_active: true,
+    },
+    include: {
+      roles: true,
+    },
+  });
+
+  if (!account) {
+    throw new UnauthorizedError("Account not found or inactive.");
+  }
+
+  return { payload, session, account };
+}
+
+// Get active sessions for account
+async function getActiveSessionsService(account_id: string): Promise<Session[]> {
+  return prisma.session.findMany({
+    where: {
+      account_id,
+      is_revoked: false,
+      expires_at: { gt: new Date() },
+    },
+    orderBy: { created_at: "desc" },
+  });
+}
+
+// Revoke session
+async function revokeSessionService(session_id: string, account_id?: string): Promise<boolean> {
+  const whereClause: Prisma.SessionWhereInput = { id: session_id };
+  if (account_id) {
+    whereClause.account_id = account_id;
+  }
+
+  // First revoke all refresh tokens for this session
+  await revokeSessionTokens(session_id);
+
+  // Then revoke the session itself
+  const result = await prisma.session.updateMany({
+    where: whereClause,
+    data: { is_revoked: true },
+  });
+
+  return result.count > 0;
+}
+
+// Revoke session by device_id and account_id
+async function revokeSessionByDeviceService(
+  account_id: string,
+  device_id: string
+): Promise<boolean> {
+  // Find the session by account_id and device_id
+  const session = await prisma.session.findFirst({
+    where: {
+      account_id,
+      device_id,
+      is_revoked: false,
+    },
+  });
+
+  if (!session) {
+    return false;
+  }
+
+  // Revoke the session using the existing function
+  return revokeSessionService(session.id, account_id);
+}
+
+// Revoke all sessions for account
+async function revokeAllSessionsService(account_id: string): Promise<number> {
+  // First revoke all refresh tokens for all sessions
+  const sessions = await prisma.session.findMany({
+    where: { account_id, is_revoked: false },
+    select: { id: true },
+  });
+
+  // Revoke refresh tokens for each session
+  for (const session of sessions) {
+    await revokeSessionTokens(session.id);
+  }
+
+  // Then mark all sessions as revoked (soft delete)
+  const result = await prisma.session.updateMany({
+    where: { account_id, is_revoked: false },
+    data: { is_revoked: true },
+  });
+
+  return result.count;
+}
+
+// Clean up expired sessions (mark as revoked, don't delete)
+async function cleanupExpiredSessionsService(): Promise<number> {
+  // First revoke refresh tokens for expired sessions
+  const expiredSessions = await prisma.session.findMany({
+    where: {
+      expires_at: { lt: new Date() },
+      is_revoked: false,
+    },
+    select: { id: true },
+  });
+
+  // Revoke refresh tokens for each expired session
+  for (const session of expiredSessions) {
+    await revokeSessionTokens(session.id);
+  }
+
+  // Mark expired sessions as revoked
+  const result = await prisma.session.updateMany({
+    where: {
+      expires_at: { lt: new Date() },
+      is_revoked: false,
+    },
+    data: { is_revoked: true },
+  });
+
+  return result.count;
+}
+
+// Hard delete old revoked sessions (for data retention compliance)
+async function deleteOldSessionsService(olderThanDays: number = 90): Promise<number> {
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - olderThanDays);
+
+  // First delete associated refresh tokens
+  await prisma.refreshToken.deleteMany({
+    where: {
+      session: {
+        OR: [{ is_revoked: true }, { expires_at: { lt: cutoffDate } }],
+      },
+    },
+  });
+
+  // Then delete the sessions
+  const result = await prisma.session.deleteMany({
+    where: {
+      OR: [
+        {
+          is_revoked: true,
+          updated_at: { lt: cutoffDate },
+        },
+        { expires_at: { lt: cutoffDate } },
+      ],
+    },
+  });
+
+  return result.count;
+}
+
+// Get session statistics for monitoring
+async function getSessionStatsService(account_id?: string): Promise<{
+  active: number;
+  revoked: number;
+  expired: number;
+  total: number;
+}> {
+  const whereClause = account_id ? { account_id } : {};
+  const now = new Date();
+
+  const [active, revoked, expired, total] = await Promise.all([
+    prisma.session.count({
+      where: {
+        ...whereClause,
+        is_revoked: false,
+        expires_at: { gt: now },
+      },
+    }),
+    prisma.session.count({
+      where: {
+        ...whereClause,
+        is_revoked: true,
+      },
+    }),
+    prisma.session.count({
+      where: {
+        ...whereClause,
+        is_revoked: false,
+        expires_at: { lte: now },
+      },
+    }),
+    prisma.session.count({
+      where: whereClause,
+    }),
+  ]);
+
+  return { active, revoked, expired, total };
+}
+
+// Create or update device session
+async function createOrUpdateDeviceSessionService(
+  data: CreateDeviceSessionData
+): Promise<DeviceSession> {
+  const { account_id, device_id, ...sessionData } = data;
+
+  // Check if device session already exists
+  const existingSession = await prisma.deviceSession.findFirst({
+    where: { account_id, device_id },
+  });
+
+  if (existingSession) {
+    // Update existing session
+    return prisma.deviceSession.update({
+      where: { id: existingSession.id },
+      data: {
+        ...sessionData,
+        last_login_at: new Date(),
+      },
+    });
+  } else {
+    // Create new device session
+    return prisma.deviceSession.create({
+      data: {
+        account_id,
+        device_id,
+        ...sessionData,
+      },
+    });
+  }
+}
+
+// Get device sessions for account
+async function getDeviceSessionsService(account_id: string): Promise<DeviceSession[]> {
+  return prisma.deviceSession.findMany({
+    where: { account_id },
+    orderBy: { last_login_at: "desc" },
+  });
+}
+
+// Create login log
+async function createLoginLogService(data: CreateLoginLogData): Promise<LoginLog> {
+  return prisma.loginLog.create({
+    data,
+  });
+}
+
+// Get login logs for account
+async function getLoginLogsService(account_id: string, limit: number = 50): Promise<LoginLog[]> {
+  return prisma.loginLog.findMany({
+    where: { account_id },
+    orderBy: { login_at: "desc" },
+    take: limit,
+  });
+}
+
+// Create audit log
+async function createAuditLogService(data: CreateAuditLogData): Promise<AuditLog> {
+  return prisma.auditLog.create({
+    data: {
+      ...data,
+      old_values: data.old_values ? JSON.parse(JSON.stringify(data.old_values)) : null,
+      new_values: data.new_values ? JSON.parse(JSON.stringify(data.new_values)) : null,
+    },
+  });
+}
+
+// Get audit logs for account
+async function getAuditLogsService(account_id: string, limit: number = 100): Promise<AuditLog[]> {
+  return prisma.auditLog.findMany({
+    where: { account_id },
+    orderBy: { created_at: "desc" },
+    take: limit,
+  });
+}
+
+// Helper function to extract device info from user agent
+function extractDeviceInfo(userAgent: string): {
+  device?: string;
+  browser?: string;
+  os?: string;
+} {
+  const parser = new UAParser();
+  parser.setUA(userAgent);
+  const result = parser.getResult();
+
+  return {
+    device: result.device.model || result.device.type || undefined,
+    browser: result.browser.name ? `${result.browser.name} ${result.browser.version}` : undefined,
+    os: result.os.name ? `${result.os.name} ${result.os.version}` : undefined,
+  };
+}
+
+// Helper function to extract location from IP
+function extractLocationInfo(ip: string): {
+  city?: string;
+  country?: string;
+} {
+  const geo = geoip.lookup(ip);
+  return {
+    city: geo?.city || undefined,
+    country: geo?.country || undefined,
+  };
+}
+
+// Complete login flow - creates session, device session, and login log
+async function completeLoginFlowService(
+  req: Request,
+  account_id: string
+): Promise<{
+  session: Session;
+  tokens: TokenPair;
+  device_session: DeviceSession;
+  login_log: LoginLog;
+}> {
+  const ip_address = req.ip || req.connection.remoteAddress || "unknown";
+  const user_agent = req.get("User-Agent") || "unknown";
+  const device_id = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
+
+  // Extract device and location info
+  const deviceInfo = extractDeviceInfo(user_agent);
+  const locationInfo = extractLocationInfo(ip_address);
+
+  // Create session
+  const session = await createSessionService({
+    account_id,
+    device_id,
+    ip_address,
+    user_agent,
+  });
+
+  // Generate token pair (access + refresh tokens)
+  const tokens = await generateTokenPair(account_id, session.id);
+
+  // Create or update device session
+  const device_session = await createOrUpdateDeviceSessionService({
+    account_id,
+    device_id,
+    ...deviceInfo,
+    ...locationInfo,
+  });
+
+  // Create login log
+  const login_log = await createLoginLogService({
+    account_id,
+    ip_address,
+    ...deviceInfo,
+    ...locationInfo,
+  });
+
+  return {
+    session,
+    tokens,
+    device_session,
+    login_log,
+  };
+}
+
+export {
+  createSessionService,
+  generateJWTTokenService,
+  verifyJWTTokenService,
+  getActiveSessionsService,
+  revokeSessionService,
+  revokeSessionByDeviceService,
+  revokeAllSessionsService,
+  cleanupExpiredSessionsService,
+  deleteOldSessionsService,
+  getSessionStatsService,
+  createOrUpdateDeviceSessionService,
+  getDeviceSessionsService,
+  createLoginLogService,
+  getLoginLogsService,
+  createAuditLogService,
+  getAuditLogsService,
+  extractDeviceInfo,
+  extractLocationInfo,
+  completeLoginFlowService,
+  type CreateSessionData,
+  type CreateDeviceSessionData,
+  type CreateLoginLogData,
+  type CreateAuditLogData,
+  type JWTPayload,
+};

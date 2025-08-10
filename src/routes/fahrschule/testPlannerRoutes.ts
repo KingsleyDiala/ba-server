@@ -7,7 +7,7 @@ import {
   getTestPlans,
   getAvailableTestPlans,
 } from "@/controllers/fahrschule/testPlanController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import {
   createTestPlannerValidatorMiddleware as validateCreateBody,
   updateTestPlannerValidatorMiddleware as validateUpdateBody,

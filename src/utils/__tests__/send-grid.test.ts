@@ -41,11 +41,9 @@ let resetPasswordEmail: any;
 
 beforeAll(async () => {
   sgMail = (await import("@sendgrid/mail")).default;
-  getUserService = (await import("../../services/db/auth/userService"))
-    .getUserService;
+  getUserService = (await import("../../services/db/auth/userService")).getUserService;
   // createTokenRecord import removed; no index file found
-  resetPasswordEmail = (await import("../../templates/email/resetPassword"))
-    .resetPasswordEmail;
+  resetPasswordEmail = (await import("../../templates/email/resetPassword")).resetPasswordEmail;
   sendResetPasswordEmail = (await import("../sendGrid")).sendResetPasswordEmail;
 });
 
@@ -67,8 +65,7 @@ describe("sendResetPasswordEmail", () => {
     expect(getUserService).toHaveBeenCalledWith({ email: "test@example.com" });
     expect(resetPasswordEmail).toHaveBeenCalledWith({
       userFirstName: "Test",
-      resetPasswordLink:
-        "http://localhost:3000/auth/reset-password?token=mocked-token",
+      resetPasswordLink: "http://localhost:3000/auth/reset-password?token=mocked-token",
     });
     expect(sgMail.send).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -82,8 +79,6 @@ describe("sendResetPasswordEmail", () => {
 
   it("should throw an error if something fails", async () => {
     sgMail.send.mockRejectedValue(new Error("Send failed"));
-    await expect(
-      sendResetPasswordEmail({ to: "fail@example.com" })
-    ).rejects.toThrow("Send failed");
+    await expect(sendResetPasswordEmail({ to: "fail@example.com" })).rejects.toThrow("Send failed");
   });
 });

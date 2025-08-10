@@ -50,13 +50,11 @@ async function getInvoicePDFService(id: string) {
     },
     invoice: {
       number: `BA-${invoice.invoice_number}`,
-      date: invoice.issue_date
-        ? formatDate(invoice.issue_date)
-        : "Keine Angabe",
+      date: invoice.issue_date ? formatDate(invoice.issue_date) : "Keine Angabe",
       dueDate: invoice.due_date ? formatDate(invoice.due_date) : "Keine Angabe",
       paymentTerms: "14",
     },
-    items: invoice.credit_transactions.map((transaction) => {
+    items: invoice.credit_transactions.map(transaction => {
       return {
         description: transaction.description || invoice.note,
         quantity: 1,
@@ -72,27 +70,20 @@ async function getInvoicePDFService(id: string) {
         invoice.student.middle_name ?? ""
       } ${invoice.student?.last_name ?? ""}`.trim(),
       address: `${invoice.student?.address ?? ""}`,
-      cityStateZip: `${invoice.student?.postcode ?? ""} ${
-        invoice.student?.city ?? ""
-      }`.trim(),
+      cityStateZip: `${invoice.student?.postcode ?? ""} ${invoice.student?.city ?? ""}`.trim(),
       salutation: invoice.student?.gender === "Männlich" ? "Herrn" : "Frau",
     };
   } else {
     data.client = {
       name: invoice.benefactor.name ?? "",
       address: `${invoice.benefactor.address ?? ""},`,
-      cityStateZip: `${invoice.benefactor.postcode ?? ""} ${
-        invoice.benefactor.city ?? ""
-      }`.trim(),
+      cityStateZip: `${invoice.benefactor.postcode ?? ""} ${invoice.benefactor.city ?? ""}`.trim(),
     };
   }
 
   const renderBody: string = ejs.render(transactionInvoiceBodyTemplate, data);
 
-  const renderedFooter: string = ejs.render(
-    transactionInvoiceFooterTemplate,
-    data
-  );
+  const renderedFooter: string = ejs.render(transactionInvoiceFooterTemplate, data);
 
   // Launch Puppeteer to generate PDF
   const browser: Browser = await getPuppeteerBrowser();
@@ -113,13 +104,7 @@ async function getInvoicePDFService(id: string) {
 }
 
 // Update invoice
-async function updateInvoiceService({
-  id,
-  data,
-}: {
-  id: string;
-  data: TrainingInvoice;
-}) {
+async function updateInvoiceService({ id, data }: { id: string; data: TrainingInvoice }) {
   const record = await prisma.trainingInvoice.update({
     where: { id: id },
     data: data,
@@ -171,13 +156,11 @@ async function validateInvoice(ids: string | string[]): Promise<void> {
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const invoice = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !invoice.includes(id));
+      const invoice = records.map(x => x.id);
+      const invalidIds = ids.filter(id => !invoice.includes(id));
 
       if (invalidIds.length > 0) {
-        throw new NotFoundError(
-          `Invalid invoices ids: ${invalidIds.join(", ")}`
-        );
+        throw new NotFoundError(`Invalid invoices ids: ${invalidIds.join(", ")}`);
       }
     }
   } else {

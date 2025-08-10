@@ -150,9 +150,7 @@ async function updateLessonService({ id, data }: UpdateLessonInput) {
 }
 
 // Delete lessons
-async function deleteLessonsService(
-  ids: string[]
-): Promise<Prisma.BatchPayload> {
+async function deleteLessonsService(ids: string[]): Promise<Prisma.BatchPayload> {
   if (!ids || !Array.isArray(ids) || !ids.length) {
     throw new BadRequestError("Invalid or missing lesson IDs.");
   }
@@ -168,8 +166,7 @@ async function deleteLessonsService(
 // Check lesson exists
 async function checkLessonExist(id: string | string[]): Promise<boolean> {
   if (typeof id === "string") {
-    if (!id)
-      throw new BadRequestError("ID is required to check if lesson exists!");
+    if (!id) throw new BadRequestError("ID is required to check if lesson exists!");
     const record = await prisma.lesson.findUnique({
       where: { id, deleted_at: null },
     });
@@ -181,9 +178,9 @@ async function checkLessonExist(id: string | string[]): Promise<boolean> {
       where: { id: { in: id }, deleted_at: null },
       select: { id: true },
     });
-    const foundIds = lessons.map((x) => x.id);
+    const foundIds = lessons.map(x => x.id);
     if (foundIds.length < id.length) {
-      const invalidIds = id.filter((id) => !foundIds.includes(id));
+      const invalidIds = id.filter(id => !foundIds.includes(id));
       throw new NotFoundError(`Invalid lesson IDs: ${invalidIds.join(", ")}.`);
     }
     return true;

@@ -1,17 +1,10 @@
 import { Availability, Class, Vehicle } from "@prisma/client";
 import { DrivingInstructor } from "@prisma/client";
-import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from "@/middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
 import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
-import {
-  generateUniqueNumericalID,
-  getFormattedDate,
-} from "../auxFunctions.js";
+import { generateUniqueNumericalID, getFormattedDate } from "../auxFunctions.js";
 import prisma from "../../../prismaClient.js";
 import { UploadedFile } from "express-fileupload";
 import { uploadFileService } from "./files-service.js";
@@ -37,17 +30,11 @@ async function getAllInstructors() {
 }
 
 // Return single drivingInstructor
-async function getInstructor(
-  props: { id?: string },
-  tx?: Prisma.TransactionClient
-) {
+async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClient) {
   if (!props.id) throw new BadRequestError("Email or Id is required");
 
   const client = tx || prisma;
-  const user = await checkInstructorExist(
-    { email: props.id, id: props.id },
-    client
-  );
+  const user = await checkInstructorExist({ email: props.id, id: props.id }, client);
   if (!user) throw new NotFoundError(messages.notFound(props.id));
 
   const record = await client.drivingInstructor.findFirst({
@@ -77,10 +64,7 @@ interface IUpdateInstructorService extends Partial<DrivingInstructor> {
 // Update drivingInstructor
 async function updateInstructorService(
   id: string,
-  {
-    new_image,
-    ...payload
-  }: IUpdateInstructorService & { new_image?: UploadedFile }
+  { new_image, ...payload }: IUpdateInstructorService & { new_image?: UploadedFile }
 ): Promise<DrivingInstructor & { classes: Class[]; vehicles: Vehicle[] }> {
   const recordExist = await checkInstructorExist({ id });
 
@@ -102,19 +86,15 @@ async function updateInstructorService(
 
   if (payload.classes && classes) {
     // Extract ids
-    const classIds = classes.map((x) => x.id);
+    const classIds = classes.map(x => x.id);
 
     // Identify missing ids
-    const unavailableClasses = payload.classes.filter(
-      (x) => !classIds.includes(x)
-    );
+    const unavailableClasses = payload.classes.filter(x => !classIds.includes(x));
 
     // Throw error if a class is found unavailable
     if (unavailableClasses.length) {
       throw new BadRequestError(
-        `Bereitgestellte Klassen: ${unavailableClasses.join(
-          ", "
-        )} sind ungültig oder gelöscht`
+        `Bereitgestellte Klassen: ${unavailableClasses.join(", ")} sind ungültig oder gelöscht`
       );
     }
   }
@@ -130,19 +110,15 @@ async function updateInstructorService(
     });
 
     // Extract vehicles
-    const vehicleIds = vehicles.map((x) => x.id);
+    const vehicleIds = vehicles.map(x => x.id);
 
     // Identify false ids
-    const unavailableVehicles = payload.vehicles.filter(
-      (x) => !vehicleIds.includes(x)
-    );
+    const unavailableVehicles = payload.vehicles.filter(x => !vehicleIds.includes(x));
 
     // throw error if an id is false
     if (unavailableVehicles.length) {
       throw new BadRequestError(
-        `Bereitgestellte Fahrzeuge: ${unavailableVehicles.join(
-          ", "
-        )} sind ungültig oder gelöscht`
+        `Bereitgestellte Fahrzeuge: ${unavailableVehicles.join(", ")} sind ungültig oder gelöscht`
       );
     }
   }
@@ -151,9 +127,7 @@ async function updateInstructorService(
     ...payload,
     ...(payload.salutation && {
       gender:
-        payload.salutation === "Herr" || payload.salutation === "Mr."
-          ? "Männlich"
-          : "Weiblich",
+        payload.salutation === "Herr" || payload.salutation === "Mr." ? "Männlich" : "Weiblich",
     }),
     ...(payload.birthday && {
       birthday: getFormattedDate(payload.birthday),
@@ -183,7 +157,7 @@ async function updateInstructorService(
         },
       }),
       ...(data.classes && {
-        training_classes: classes.map((x) => x.name),
+        training_classes: classes.map(x => x.name),
       }),
       ...(data.vehicles && {
         vehicles: {
@@ -192,16 +166,14 @@ async function updateInstructorService(
       }),
       ...(data.availability && {
         availability: {
-          updateMany: data.availability.map(
-            (availabilityUpdate: Availability) => ({
-              where: { id: availabilityUpdate.id },
-              data: {
-                is_available: availabilityUpdate.is_available,
-                from_time: availabilityUpdate.from_time,
-                till_time: availabilityUpdate.till_time,
-              },
-            })
-          ),
+          updateMany: data.availability.map((availabilityUpdate: Availability) => ({
+            where: { id: availabilityUpdate.id },
+            data: {
+              is_available: availabilityUpdate.is_available,
+              from_time: availabilityUpdate.from_time,
+              till_time: availabilityUpdate.till_time,
+            },
+          })),
         },
       }),
     },
@@ -247,17 +219,15 @@ async function createInstructor({
   });
 
   // Extract ids
-  const classIds = classes.map((x) => x.id);
+  const classIds = classes.map(x => x.id);
 
   // Identify missing ids
-  const unavailableClasses = data.classes.filter((x) => !classIds.includes(x));
+  const unavailableClasses = data.classes.filter(x => !classIds.includes(x));
 
   // Throw error if a class is found unavailable
   if (unavailableClasses.length) {
     throw new BadRequestError(
-      `Bereitgestellte Klassen: ${unavailableClasses.join(
-        ", "
-      )} sind ungültig oder gelöscht`
+      `Bereitgestellte Klassen: ${unavailableClasses.join(", ")} sind ungültig oder gelöscht`
     );
   }
 
@@ -272,19 +242,15 @@ async function createInstructor({
     });
 
     // Extract vehicles
-    const vehicleIds = vehicles.map((x) => x.id);
+    const vehicleIds = vehicles.map(x => x.id);
 
     // Identify false ids
-    const unavailableVehicles = data.vehicles.filter(
-      (x) => !vehicleIds.includes(x)
-    );
+    const unavailableVehicles = data.vehicles.filter(x => !vehicleIds.includes(x));
 
     // throw error if an id is false
     if (unavailableVehicles.length) {
       throw new BadRequestError(
-        `Bereitgestellte Fahrzeuge: ${unavailableVehicles.join(
-          ", "
-        )} sind ungültig oder gelöscht`
+        `Bereitgestellte Fahrzeuge: ${unavailableVehicles.join(", ")} sind ungültig oder gelöscht`
       );
     }
   }
@@ -328,12 +294,12 @@ async function createInstructor({
       ...updatedData,
       ...(updatedData.classes && {
         classes: {
-          connect: updatedData.classes.map((x) => ({ id: x })),
+          connect: updatedData.classes.map(x => ({ id: x })),
         },
-        training_classes: classes.map((x) => x.name),
+        training_classes: classes.map(x => x.name),
       }),
       ...(updatedData.vehicles && {
-        vehicles: { connect: updatedData.vehicles.map((x) => ({ id: x })) },
+        vehicles: { connect: updatedData.vehicles.map(x => ({ id: x })) },
       }),
       availability: {
         createMany: {
@@ -409,17 +375,15 @@ async function deleteInstructors(ids: string[]): Promise<boolean> {
   });
 
   // Extract the IDs of the existing instructors
-  const existingIds = existingInstructors.map((instructor) => instructor.id);
+  const existingIds = existingInstructors.map(instructor => instructor.id);
 
   // Identify any missing IDs
-  const missingIds = ids.filter((id) => !existingIds.includes(id));
+  const missingIds = ids.filter(id => !existingIds.includes(id));
 
   // Throw an error if any IDs are missing
   if (missingIds.length > 0) {
     throw new NotFoundError(
-      `Record not found! Cannot delete record with IDs: ${missingIds.join(
-        ", "
-      )}.`
+      `Record not found! Cannot delete record with IDs: ${missingIds.join(", ")}.`
     );
   }
 
@@ -476,8 +440,7 @@ async function getAvailableVehiclesService(props: {
   }
 
   const recordExist = await checkInstructorExist({ id: props.instructor_id });
-  if (!recordExist)
-    throw new NotFoundError(messages.notFound(props.instructor_id));
+  if (!recordExist) throw new NotFoundError(messages.notFound(props.instructor_id));
 
   const vehicles = await prisma.drivingInstructor.findUnique({
     where: {
@@ -520,10 +483,7 @@ async function getAvailableVehiclesService(props: {
   return vehicles?.vehicles;
 }
 
-async function getAvailabilityService(props: {
-  instructor_id: string;
-  date: string;
-}) {
+async function getAvailabilityService(props: { instructor_id: string; date: string }) {
   if (!props.instructor_id) {
     throw new BadRequestError("Instructor ID is required");
   }
@@ -550,15 +510,13 @@ async function getAvailabilityService(props: {
   });
 
   if (!recordExist) {
-    throw new NotFoundError(
-      `Instructor with ID ${props.instructor_id} not found`
-    );
+    throw new NotFoundError(`Instructor with ID ${props.instructor_id} not found`);
   }
 
   const { availability, training_appointments } = recordExist;
 
   // Filter availability for the specific day
-  const dayAvailability = availability.filter((slot) => {
+  const dayAvailability = availability.filter(slot => {
     const slotDay = format(parseISO(props.date), "EEEE", {
       locale: de,
     });
@@ -571,7 +529,7 @@ async function getAvailabilityService(props: {
 
   const availableTimes = [];
 
-  dayAvailability.forEach((slot) => {
+  dayAvailability.forEach(slot => {
     const datePart = props.date.split("T")[0];
     let currentTime = parseISO(`${datePart}T${slot.from_time}`);
     const endTime = parseISO(`${datePart}T${slot.till_time}`);
@@ -580,7 +538,7 @@ async function getAvailabilityService(props: {
       const nextTime = addMinutes(currentTime, 15);
       const currentTimePlus45 = addMinutes(currentTime, 45);
 
-      const isBooked = training_appointments.some((appointment) => {
+      const isBooked = training_appointments.some(appointment => {
         const appointmentStart = new Date(appointment.start);
         const appointmentEnd = new Date(appointment.end);
 
@@ -671,8 +629,7 @@ async function getInstructorAppointmentsService(
     appointmentWhere.class_id = query.class_id;
   }
 
-  const limit =
-    query?.limit && Number.isInteger(query.limit) ? query.limit : undefined;
+  const limit = query?.limit && Number.isInteger(query.limit) ? query.limit : undefined;
 
   const appointments = await prisma.drivingInstructor.findUnique({
     where: { id: instructor_id },
@@ -697,9 +654,7 @@ async function getInstructorAppointmentsService(
 }
 
 // Validate Instructor
-async function validateTrainingInstructors(
-  ids: string | string[]
-): Promise<void> {
+async function validateTrainingInstructors(ids: string | string[]): Promise<void> {
   if (!ids) throw new BadRequestError("Provide an instructor's id.");
 
   if (Array.isArray(ids)) {
@@ -714,13 +669,11 @@ async function validateTrainingInstructors(
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const instructor = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !instructor.includes(id));
+      const instructor = records.map(x => x.id);
+      const invalidIds = ids.filter(id => !instructor.includes(id));
 
       if (invalidIds.length > 0) {
-        throw new NotFoundError(
-          `Invalid instructor ids: ${invalidIds.join(", ")}`
-        );
+        throw new NotFoundError(`Invalid instructor ids: ${invalidIds.join(", ")}`);
       }
     }
   } else {

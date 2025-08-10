@@ -38,8 +38,8 @@ const getBenefactor: RequestHandler = asyncHandler(async (req, res, next) => {
 // @desc        Register benefactors
 // route        POST api/benefactors
 // @access      Public
-const registerBenefactor: RequestHandler<{}, {}, CreateUpdateRequestBody> =
-  asyncHandler(async (req, res, next) => {
+const registerBenefactor: RequestHandler<{}, {}, CreateUpdateRequestBody> = asyncHandler(
+  async (req, res, next) => {
     try {
       // Create benefactor with data
       const benefactor = await createBenefactor(req.body);
@@ -48,7 +48,8 @@ const registerBenefactor: RequestHandler<{}, {}, CreateUpdateRequestBody> =
     } catch (error) {
       next(error);
     }
-  });
+  }
+);
 
 // @desc        UPDATE benefactors profile
 // route        PATCH api/benefactors/benefactor
@@ -74,8 +75,8 @@ const updateBenefactor: RequestHandler<
 // @desc        Delete benefactors/destroy token. Benefactor/s id must be sent in array
 // route        DELETE api/benefactors/benefactor
 // @access      Public
-const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> =
-  asyncHandler(async (req, res, next) => {
+const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> = asyncHandler(
+  async (req, res, next) => {
     try {
       const idArray = req.body.id;
 
@@ -90,12 +91,7 @@ const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> =
     } catch (error) {
       next(error);
     }
-  });
+  }
+);
 
-export {
-  registerBenefactor,
-  updateBenefactor,
-  deleteBenefactor,
-  getBenefactors,
-  getBenefactor,
-};
+export { registerBenefactor, updateBenefactor, deleteBenefactor, getBenefactors, getBenefactor };

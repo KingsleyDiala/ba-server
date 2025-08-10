@@ -22,10 +22,7 @@ async function getPaymentMethod(id: string) {
 }
 
 // Update payment method
-async function updatePaymentMethod(
-  id: string,
-  data: Partial<StudentPaymentMethod>
-) {
+async function updatePaymentMethod(id: string, data: Partial<StudentPaymentMethod>) {
   if (!id) throw new BadRequestError("No resource id provided");
 
   await checkPaymentMethodExist(id);
@@ -60,9 +57,7 @@ async function createPaymentMethod(data: StudentPaymentMethod) {
 }
 
 // Delete payment method
-async function deletePaymentMethods(
-  ids: string[]
-): Promise<Prisma.BatchPayload> {
+async function deletePaymentMethods(ids: string[]): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
     throw new BadRequestError("Missing paymentMethod IDs.");
@@ -79,9 +74,7 @@ async function deletePaymentMethods(
 }
 
 // Check payment method exist
-async function checkPaymentMethodExist(
-  id: string | string[]
-): Promise<boolean> {
+async function checkPaymentMethodExist(id: string | string[]): Promise<boolean> {
   if (typeof id === "string") {
     const record = await prisma.studentPaymentMethod.findUnique({
       where: {
@@ -95,12 +88,12 @@ async function checkPaymentMethodExist(
 
     return record ? true : false;
   } else {
-    const record = (
-      await prisma.studentPaymentMethod.findMany({ where: { id: { in: id } } })
-    ).map((x) => x.id);
+    const record = (await prisma.studentPaymentMethod.findMany({ where: { id: { in: id } } })).map(
+      x => x.id
+    );
     if (record.length < id.length) {
       // Extract missing ids
-      const invalidIds = id.filter((x) => !record.includes(x));
+      const invalidIds = id.filter(x => !record.includes(x));
 
       if (invalidIds.length) {
         throw new NotFoundError(`Records not found! ${invalidIds.join(", ")}.`);

@@ -50,8 +50,8 @@ interface IQuery {
 // @desc        Get available test that can be booked.
 // route        GET api/v1/test-plans/available-plans
 // @access      Private
-const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> =
-  asyncHandler(async (req, res, next) => {
+const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> = asyncHandler(
+  async (req, res, next) => {
     try {
       const { student_id, type, id } = req.query;
 
@@ -82,11 +82,11 @@ const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> =
         // Filter TestPlanners that have at least one class in student's classes
         whereClause.classes = {
           some: {
-            id: { in: student.classes.map((x) => x.id) },
+            id: { in: student.classes.map(x => x.id) },
           },
         };
         // Filter TestPlanners that have test_center_id in student's tuvs
-        whereClause.test_center_id = { in: student.tuvs.map((x) => x.id) };
+        whereClause.test_center_id = { in: student.tuvs.map(x => x.id) };
       }
 
       // Add optional filters
@@ -104,22 +104,21 @@ const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> =
       });
 
       // Return only tests that are available for booking
-      const filteredTests = availableTests.filter(
-        (x) => x.seats_available > x.seats_booked
-      );
+      const filteredTests = availableTests.filter(x => x.seats_available > x.seats_booked);
 
       res.status(200).json(filteredTests);
     } catch (error) {
       next(error);
     }
-  });
+  }
+);
 
 // @desc        create Plan
 // route        POST api/test_plan
 // @access      Public
 
-const registerTestPlan: RequestHandler<{ id: string }, {}, createTestPlanBody> =
-  asyncHandler(async (req, res, next) => {
+const registerTestPlan: RequestHandler<{ id: string }, {}, createTestPlanBody> = asyncHandler(
+  async (req, res, next) => {
     try {
       const payload = req.body;
 
@@ -130,13 +129,14 @@ const registerTestPlan: RequestHandler<{ id: string }, {}, createTestPlanBody> =
     } catch (error) {
       next(error);
     }
-  });
+  }
+);
 
 // @desc        UPDATE test plan
 // route        PATCH api/test_plans/test_plan
 // @access      private
-const updateTestPlan: RequestHandler<{ id: string }, {}, UpdateTestPlanBody> =
-  asyncHandler(async (req, res, next) => {
+const updateTestPlan: RequestHandler<{ id: string }, {}, UpdateTestPlanBody> = asyncHandler(
+  async (req, res, next) => {
     try {
       const id = req.params.id;
 
@@ -146,7 +146,8 @@ const updateTestPlan: RequestHandler<{ id: string }, {}, UpdateTestPlanBody> =
     } catch (error) {
       next(error);
     }
-  });
+  }
+);
 
 // @desc        Delete plan/s. Ids must be sent in array
 // route        DELETE api/test_plans
@@ -161,9 +162,7 @@ const deleteTestPlan: RequestHandler = asyncHandler(async (req, res, next) => {
     res.status(200).json({
       deleted: deletedRecord,
       message:
-        idsArray.length > 1
-          ? "Records deleted successfully!"
-          : "Record deleted successfully!",
+        idsArray.length > 1 ? "Records deleted successfully!" : "Record deleted successfully!",
     });
   } catch (error) {
     next(error);

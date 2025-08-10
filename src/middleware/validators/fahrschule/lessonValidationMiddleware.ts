@@ -13,14 +13,15 @@ const createLessonValidationFields: ValidationChain[] = [
   validationSchemas.optionalString("status", 50),
 ];
 
-const editLessonValidationFields: ValidationChain[] =
-  createLessonValidationFields.map(validationSchemas.makeOptional);
+const editLessonValidationFields: ValidationChain[] = createLessonValidationFields.map(
+  validationSchemas.makeOptional
+);
 
 const deleteLessonValidationFields = [validationSchemas.arrayOfStrings("ids")];
 
 const validateRequest = (fields: ValidationChain[]) =>
   expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
+    await Promise.all(fields.map(field => field.run(req)));
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       res.status(400).json({ errors: errors.array() });
@@ -29,13 +30,7 @@ const validateRequest = (fields: ValidationChain[]) =>
     next();
   });
 
-export const createLessonValidatorMiddleware = validateRequest(
-  createLessonValidationFields
-);
-export const editLessonValidatorMiddleware = validateRequest(
-  editLessonValidationFields
-);
+export const createLessonValidatorMiddleware = validateRequest(createLessonValidationFields);
+export const editLessonValidatorMiddleware = validateRequest(editLessonValidationFields);
 
-export const deleteLessonValidatorMiddleware = validateRequest(
-  deleteLessonValidationFields
-);
+export const deleteLessonValidatorMiddleware = validateRequest(deleteLessonValidationFields);

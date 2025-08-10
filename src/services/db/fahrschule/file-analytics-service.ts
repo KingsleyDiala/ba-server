@@ -22,7 +22,7 @@ export async function getBucketAnalyticsService(tx?: Prisma.TransactionClient) {
         size: true,
       },
     })
-    .then((result) => result._sum.size || 0);
+    .then(result => result._sum.size || 0);
 
   // Calculate storage by file type and count files by type
   const storageAndCountByType = await client.file.groupBy({
@@ -37,7 +37,7 @@ export async function getBucketAnalyticsService(tx?: Prisma.TransactionClient) {
 
   const storageByType: Record<string, number> = {};
   const countByType: Record<string, number> = {};
-  storageAndCountByType.forEach((entry) => {
+  storageAndCountByType.forEach(entry => {
     storageByType[entry.type] = entry._sum.size || 0;
     countByType[entry.type] = entry._count.type || 0;
   });
@@ -52,10 +52,7 @@ export async function getBucketAnalyticsService(tx?: Prisma.TransactionClient) {
     );
     if (resp.Contents) {
       s3ObjectCount += resp.Contents.length;
-      s3TotalSize += resp.Contents.reduce(
-        (sum, obj) => sum + (obj.Size || 0),
-        0
-      );
+      s3TotalSize += resp.Contents.reduce((sum, obj) => sum + (obj.Size || 0), 0);
     }
     ContinuationToken = resp.NextContinuationToken;
   } while (ContinuationToken);

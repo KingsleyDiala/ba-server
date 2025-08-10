@@ -6,7 +6,7 @@ import {
   updateFeaturedImageController,
   deleteFeaturedImageController,
 } from "@/controllers/fahrschule/featured-image-controller.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import {
   validateCreateFeaturedImage,
   validateFeaturedImageIdParam,
@@ -24,12 +24,7 @@ featuredImageRouter.post(
   createFeaturedImageController
 );
 featuredImageRouter.get("/", protect, listFeaturedImagesController);
-featuredImageRouter.get(
-  "/:id",
-  protect,
-  validateFeaturedImageIdParam,
-  getFeaturedImageController
-);
+featuredImageRouter.get("/:id", protect, validateFeaturedImageIdParam, getFeaturedImageController);
 featuredImageRouter.patch(
   "/:id",
   protect,

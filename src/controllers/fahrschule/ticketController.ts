@@ -88,9 +88,7 @@ const updateTicket: RequestHandler = asyncHandler(async (req, res) => {
   // Trow error if student doesn't exist
   if (!recordExist) {
     res.status(404);
-    throw new Error(
-      `Record not found! Cannot update record with the id: ${id}.`
-    );
+    throw new Error(`Record not found! Cannot update record with the id: ${id}.`);
   }
 
   // Parse the data
@@ -128,9 +126,7 @@ const deleteTicket: RequestHandler = asyncHandler(async (req, res) => {
     // Return error if id doesn't exist
     if (!recordExist) {
       res.status(404);
-      throw new Error(
-        `Record not found! Cannot delete record with the ID: ${id}.`
-      );
+      throw new Error(`Record not found! Cannot delete record with the ID: ${id}.`);
     }
   }
   // Delete Record

@@ -26,13 +26,11 @@ const updateBenefactorValidationFields = [
   ].map(validationSchemas.makeOptional),
 ];
 
-const deleteBenefactorValidationFields = [
-  validationSchemas.arrayOfStrings("ids"),
-];
+const deleteBenefactorValidationFields = [validationSchemas.arrayOfStrings("ids")];
 
 const validateRequest = (fields: ValidationChain[]) =>
   expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
+    await Promise.all(fields.map(field => field.run(req)));
 
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -42,16 +40,10 @@ const validateRequest = (fields: ValidationChain[]) =>
     next();
   });
 
-const createBenefactorValidatorMiddleware = validateRequest(
-  benefactorValidationFields
-);
-const updateBenefactorValidatorMiddleware = validateRequest(
-  updateBenefactorValidationFields
-);
+const createBenefactorValidatorMiddleware = validateRequest(benefactorValidationFields);
+const updateBenefactorValidatorMiddleware = validateRequest(updateBenefactorValidationFields);
 
-const deleteBenefactorValidatorMiddleware = validateRequest(
-  deleteBenefactorValidationFields
-);
+const deleteBenefactorValidatorMiddleware = validateRequest(deleteBenefactorValidationFields);
 
 export {
   createBenefactorValidatorMiddleware,

@@ -14,11 +14,7 @@ const idParamSchema = z.object({
   id: z.string().uuid({ message: "id must be a valid UUID" }),
 });
 
-export function validateCreateFeaturedImage(
-  req: Request,
-  _: Response,
-  next: NextFunction
-) {
+export function validateCreateFeaturedImage(req: Request, _: Response, next: NextFunction) {
   try {
     createFeaturedImageSchema.parse(req.body);
     next();
@@ -27,11 +23,7 @@ export function validateCreateFeaturedImage(
   }
 }
 
-export function validateUpdateFeaturedImage(
-  req: Request,
-  _: Response,
-  next: NextFunction
-) {
+export function validateUpdateFeaturedImage(req: Request, _: Response, next: NextFunction) {
   try {
     updateFeaturedImageSchema.parse(req.body);
     next();
@@ -40,11 +32,7 @@ export function validateUpdateFeaturedImage(
   }
 }
 
-export function validateFeaturedImageIdParam(
-  req: Request,
-  _: Response,
-  next: NextFunction
-) {
+export function validateFeaturedImageIdParam(req: Request, _: Response, next: NextFunction) {
   try {
     idParamSchema.parse(req.params);
     next();

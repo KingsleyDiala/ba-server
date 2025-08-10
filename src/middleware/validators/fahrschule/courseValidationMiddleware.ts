@@ -39,7 +39,7 @@ const deleteCourseValidationFields = [validationSchemas.arrayOfStrings("ids")];
 
 const validateRequest = (fields: ValidationChain[]) =>
   expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
+    await Promise.all(fields.map(field => field.run(req)));
 
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -50,13 +50,9 @@ const validateRequest = (fields: ValidationChain[]) =>
   });
 
 const createCourseValidatorMiddleware = validateRequest(courseValidationFields);
-const updateCourseValidatorMiddleware = validateRequest(
-  updateCourseValidationFields
-);
+const updateCourseValidatorMiddleware = validateRequest(updateCourseValidationFields);
 
-const deleteCourseValidatorMiddleware = validateRequest(
-  deleteCourseValidationFields
-);
+const deleteCourseValidatorMiddleware = validateRequest(deleteCourseValidationFields);
 
 export {
   createCourseValidatorMiddleware,

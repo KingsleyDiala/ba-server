@@ -6,7 +6,7 @@ import {
   getPaymentMethods,
   getPaymentMethod,
 } from "@/controllers/fahrschule/paymentMethodController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const studentPaymentMethodRoutes = express.Router();
@@ -27,10 +27,6 @@ studentPaymentMethodRoutes.delete(
 studentPaymentMethodRoutes
   .route("/:id")
   .get(protect, getPaymentMethod)
-  .patch(
-    protect,
-    auditLogMiddleware("StudentPaymentMethod"),
-    updatePaymentMethod
-  );
+  .patch(protect, auditLogMiddleware("StudentPaymentMethod"), updatePaymentMethod);
 
 export default studentPaymentMethodRoutes;

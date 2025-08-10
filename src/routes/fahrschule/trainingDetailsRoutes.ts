@@ -5,7 +5,7 @@ import {
   deleteTrainingDetailController,
   getTrainingDetailsController,
 } from "@/controllers/fahrschule/trainingDetailController.js";
-import { protect } from "@/middleware/authMiddleware.js";
+import { protect } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createTrainingDetailValidatorMiddleware,
@@ -23,11 +23,7 @@ const allowedCreateFields = [
   "mins_per_hour",
 ];
 
-const allowedEditFieldsFields = [
-  ...allowedCreateFields,
-  "archived_at",
-  "deleted_at",
-];
+const allowedEditFieldsFields = [...allowedCreateFields, "archived_at", "deleted_at"];
 
 const trainingDetailRoutes = express.Router();
 

@@ -1,13 +1,8 @@
 import prisma from "@/prismaClient.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "@/middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 
 // Check lesson exists
-export default async function validateLesson(
-  id: string | string[]
-): Promise<boolean> {
+export default async function validateLesson(id: string | string[]): Promise<boolean> {
   if (typeof id === "string") {
     if (!id) {
       throw new BadRequestError("ID is required to check if lesson exists!");
@@ -27,10 +22,10 @@ export default async function validateLesson(
         where: { id: { in: id }, deleted_at: null },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
 
     if (lessons.length < id.length) {
-      const invalidIds = id.filter((id) => !lessons.includes(id));
+      const invalidIds = id.filter(id => !lessons.includes(id));
       throw new NotFoundError(`Invalid lesson IDs: ${invalidIds.join(", ")}.`);
     }
 
