@@ -75,7 +75,7 @@ export async function executeLoginLogCleanup() {
                     cutoff_date: cutoffDate.toISOString(),
                     deleted_count: deleteResult.count,
                     execution_time: new Date().toISOString(),
-                    sample_deleted_logs: logsToDelete.slice(0, 5).map(log => ({
+                    sample_deleted_logs: logsToDelete.slice(0, 5).map((log) => ({
                         id: log.id,
                         account_id: log.account_id,
                         login_at: log.login_at,
@@ -92,7 +92,7 @@ export async function executeLoginLogCleanup() {
         return {
             success: true,
             deletedCount: deleteResult.count,
-            retentionDays
+            retentionDays,
         };
     }
     catch (error) {
@@ -120,7 +120,7 @@ export async function executeLoginLogCleanup() {
             success: false,
             deletedCount: 0,
             retentionDays: getRetentionDays(),
-            error: errorMessage
+            error: errorMessage,
         };
     }
 }
@@ -177,7 +177,7 @@ export function getLoginLogCleanupJobStatus() {
     }
     return {
         isRunning: false,
-        retentionDays
+        retentionDays,
     };
 }
 /**

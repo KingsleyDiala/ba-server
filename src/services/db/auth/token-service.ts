@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
-import { Response } from "express";
+import { Request, Response } from "express";
 import prisma from "../../../prismaClient.js";
 import { env } from "@/config/env.js";
 import { UnauthorizedError, NotFoundError } from "@/middleware/appError.js";
@@ -349,11 +349,10 @@ export function extractTokensFromRequest(req: Request): {
   accessToken?: string;
   refreshToken?: string;
 } {
+  const authHeader = req.headers.authorization as string | undefined;
   const accessToken =
     req.cookies?.accessToken ||
-    (req.headers.authorization?.startsWith("Bearer ")
-      ? req.headers.authorization.split(" ")[1]
-      : undefined);
+    (authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined);
 
   const refreshToken = req.cookies?.refreshToken;
 

@@ -252,9 +252,10 @@ export function clearTokenCookies(res, domain) {
  * Extract tokens from request (cookies or headers)
  */
 export function extractTokensFromRequest(req) {
+    const authHeader = req.headers.authorization;
     const accessToken = req.cookies?.accessToken ||
-        (req.headers.authorization?.startsWith("Bearer ")
-            ? req.headers.authorization.split(" ")[1]
+        (authHeader?.startsWith("Bearer ")
+            ? authHeader.split(" ")[1]
             : undefined);
     const refreshToken = req.cookies?.refreshToken;
     return { accessToken, refreshToken };
