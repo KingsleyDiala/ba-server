@@ -24,12 +24,7 @@ featuredImageRouter.post(
   createFeaturedImageController
 );
 featuredImageRouter.get("/", protect, listFeaturedImagesController);
-featuredImageRouter.get(
-  "/:id",
-  protect,
-  validateFeaturedImageIdParam,
-  getFeaturedImageController
-);
+featuredImageRouter.get("/:id", protect, validateFeaturedImageIdParam, getFeaturedImageController);
 featuredImageRouter.patch(
   "/:id",
   protect,

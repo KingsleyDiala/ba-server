@@ -1,9 +1,5 @@
 import prisma from "../../prismaClient.js";
-import {
-  S3Client,
-  ListObjectsV2Command,
-  DeleteObjectCommand,
-} from "@aws-sdk/client-s3";
+import { S3Client, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "@/config/env.js";
 
 const s3Client = new S3Client({
@@ -22,7 +18,7 @@ const BUCKETS = [env.AWS_S3_BUCKET_NAME!, env.AWS_S3_PRIVATE_BUCKET_NAME!];
 export async function cleanupOrphanedS3Files() {
   // 1. Get all file records from DB
   const dbFiles = await prisma.file.findMany({ select: { file_name: true } });
-  const dbFileNames = new Set(dbFiles.map((f) => f.file_name));
+  const dbFileNames = new Set(dbFiles.map(f => f.file_name));
 
   let totalOrphanCount = 0;
   for (const BUCKET of BUCKETS) {
@@ -35,19 +31,13 @@ export async function cleanupOrphanedS3Files() {
       for (const s3File of s3Files) {
         if (s3File.Key && !dbFileNames.has(s3File.Key)) {
           // Orphaned file: delete from S3
-          await s3Client.send(
-            new DeleteObjectCommand({ Bucket: BUCKET, Key: s3File.Key })
-          );
+          await s3Client.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: s3File.Key }));
           orphanCount++;
           totalOrphanCount++;
-          console.log(
-            `[OrphanCleanup] Deleted orphaned S3 file from ${BUCKET}: ${s3File.Key}`
-          );
+          console.log(`[OrphanCleanup] Deleted orphaned S3 file from ${BUCKET}: ${s3File.Key}`);
         }
       }
-      ContinuationToken = listRes.IsTruncated
-        ? listRes.NextContinuationToken
-        : undefined;
+      ContinuationToken = listRes.IsTruncated ? listRes.NextContinuationToken : undefined;
     } while (ContinuationToken);
     console.log(
       `[OrphanCleanup] Cleanup complete for bucket ${BUCKET}. Deleted ${orphanCount} orphaned S3 files.`
@@ -89,17 +79,12 @@ export async function findDbOrphans() {
       }
     }
     if (!found) {
-      console.error(
-        `[OrphanCleanup] File missing in all buckets: ${file.file_name}`
-      );
+      console.error(`[OrphanCleanup] File missing in all buckets: ${file.file_name}`);
       missing.push(file);
     }
   }
   if (missing.length) {
-    console.warn(
-      `[OrphanCleanup] DB records with missing S3 files in all buckets:`,
-      missing
-    );
+    console.warn(`[OrphanCleanup] DB records with missing S3 files in all buckets:`, missing);
   }
   return missing;
 }

@@ -54,11 +54,7 @@ const updateRouteFields = [
 
 userRoutes
   .route("/:id")
-  .get(
-    authenticateAccount,
-    authorizeAccountPermissions("READ_USERS"),
-    getUserController
-  )
+  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getUserController)
   .patch(
     authenticateAccount,
     authorizeAccountPermissions("WRITE_USERS"),
@@ -70,11 +66,7 @@ userRoutes
 
 userRoutes
   .route("/")
-  .get(
-    authenticateAccount,
-    authorizeAccountPermissions("READ_USERS"),
-    getUsersController
-  )
+  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getUsersController)
   .post(
     authenticateAccount,
     authorizeAccountPermissions("WRITE_USERS"),

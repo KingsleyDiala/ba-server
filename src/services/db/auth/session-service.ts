@@ -12,11 +12,7 @@ import { NotFoundError, UnauthorizedError } from "@/middleware/appError.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { Request } from "express";
-import {
-  generateTokenPair,
-  revokeSessionTokens,
-  TokenPair,
-} from "./token-service.js";
+import { generateTokenPair, revokeSessionTokens, TokenPair } from "./token-service.js";
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 const UAParser = require("ua-parser-js");
@@ -83,13 +79,7 @@ type JWTPayload = {
 
 // Create new session
 async function createSessionService(data: CreateSessionData): Promise<Session> {
-  const {
-    account_id,
-    device_id,
-    ip_address,
-    user_agent,
-    expires_in = 24 * 60 * 60 * 1000,
-  } = data;
+  const { account_id, device_id, ip_address, user_agent, expires_in = 24 * 60 * 60 * 1000 } = data;
 
   // Validate account exists
   const account = await prisma.account.findFirst({
@@ -202,9 +192,7 @@ async function verifyJWTTokenService(token: string): Promise<{
 }
 
 // Get active sessions for account
-async function getActiveSessionsService(
-  account_id: string
-): Promise<Session[]> {
+async function getActiveSessionsService(account_id: string): Promise<Session[]> {
   return prisma.session.findMany({
     where: {
       account_id,
@@ -216,10 +204,7 @@ async function getActiveSessionsService(
 }
 
 // Revoke session
-async function revokeSessionService(
-  session_id: string,
-  account_id?: string
-): Promise<boolean> {
+async function revokeSessionService(session_id: string, account_id?: string): Promise<boolean> {
   const whereClause: Prisma.SessionWhereInput = { id: session_id };
   if (account_id) {
     whereClause.account_id = account_id;
@@ -310,9 +295,7 @@ async function cleanupExpiredSessionsService(): Promise<number> {
 }
 
 // Hard delete old revoked sessions (for data retention compliance)
-async function deleteOldSessionsService(
-  olderThanDays: number = 90
-): Promise<number> {
+async function deleteOldSessionsService(olderThanDays: number = 90): Promise<number> {
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - olderThanDays);
 
@@ -413,9 +396,7 @@ async function createOrUpdateDeviceSessionService(
 }
 
 // Get device sessions for account
-async function getDeviceSessionsService(
-  account_id: string
-): Promise<DeviceSession[]> {
+async function getDeviceSessionsService(account_id: string): Promise<DeviceSession[]> {
   return prisma.deviceSession.findMany({
     where: { account_id },
     orderBy: { last_login_at: "desc" },
@@ -423,19 +404,14 @@ async function getDeviceSessionsService(
 }
 
 // Create login log
-async function createLoginLogService(
-  data: CreateLoginLogData
-): Promise<LoginLog> {
+async function createLoginLogService(data: CreateLoginLogData): Promise<LoginLog> {
   return prisma.loginLog.create({
     data,
   });
 }
 
 // Get login logs for account
-async function getLoginLogsService(
-  account_id: string,
-  limit: number = 50
-): Promise<LoginLog[]> {
+async function getLoginLogsService(account_id: string, limit: number = 50): Promise<LoginLog[]> {
   return prisma.loginLog.findMany({
     where: { account_id },
     orderBy: { login_at: "desc" },
@@ -444,27 +420,18 @@ async function getLoginLogsService(
 }
 
 // Create audit log
-async function createAuditLogService(
-  data: CreateAuditLogData
-): Promise<AuditLog> {
+async function createAuditLogService(data: CreateAuditLogData): Promise<AuditLog> {
   return prisma.auditLog.create({
     data: {
       ...data,
-      old_values: data.old_values
-        ? JSON.parse(JSON.stringify(data.old_values))
-        : null,
-      new_values: data.new_values
-        ? JSON.parse(JSON.stringify(data.new_values))
-        : null,
+      old_values: data.old_values ? JSON.parse(JSON.stringify(data.old_values)) : null,
+      new_values: data.new_values ? JSON.parse(JSON.stringify(data.new_values)) : null,
     },
   });
 }
 
 // Get audit logs for account
-async function getAuditLogsService(
-  account_id: string,
-  limit: number = 100
-): Promise<AuditLog[]> {
+async function getAuditLogsService(account_id: string, limit: number = 100): Promise<AuditLog[]> {
   return prisma.auditLog.findMany({
     where: { account_id },
     orderBy: { created_at: "desc" },
@@ -484,9 +451,7 @@ function extractDeviceInfo(userAgent: string): {
 
   return {
     device: result.device.model || result.device.type || undefined,
-    browser: result.browser.name
-      ? `${result.browser.name} ${result.browser.version}`
-      : undefined,
+    browser: result.browser.name ? `${result.browser.name} ${result.browser.version}` : undefined,
     os: result.os.name ? `${result.os.name} ${result.os.version}` : undefined,
   };
 }
@@ -515,10 +480,7 @@ async function completeLoginFlowService(
 }> {
   const ip_address = req.ip || req.connection.remoteAddress || "unknown";
   const user_agent = req.get("User-Agent") || "unknown";
-  const device_id = crypto
-    .createHash("md5")
-    .update(`${user_agent}-${ip_address}`)
-    .digest("hex");
+  const device_id = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
 
   // Extract device and location info
   const deviceInfo = extractDeviceInfo(user_agent);

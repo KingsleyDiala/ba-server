@@ -3,10 +3,7 @@ import expressAsyncHandler from "express-async-handler";
 import { Request, Response, NextFunction } from "express";
 import { Account } from "@prisma/client";
 import { verifyAccessToken } from "../services/db/auth/token-service.js";
-import {
-  hasAccountRoles,
-  hasAccountPermissions,
-} from "../services/db/auth/role-service.js";
+import { hasAccountRoles, hasAccountPermissions } from "../services/db/auth/role-service.js";
 import { UnauthorizedError } from "./appError.js";
 import { env } from "../config/env.js";
 
@@ -55,10 +52,7 @@ export const authenticateAccount = expressAsyncHandler(
     // Extract access token from cookies or Authorization header
     if (req.cookies?.accessToken) {
       token = req.cookies.accessToken;
-    } else if (
-      req.headers.authorization &&
-      req.headers.authorization.startsWith("Bearer ")
-    ) {
+    } else if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
       token = req.headers.authorization.split(" ")[1];
     } else if (req.cookies?.["next-auth.session-token"]) {
       // Handle NextAuth.js session tokens
@@ -123,10 +117,7 @@ export const protect = expressAsyncHandler(
     // Extract token from cookies or Authorization header
     if (req.cookies?.jwt) {
       token = req.cookies.jwt;
-    } else if (
-      req.headers.authorization &&
-      req.headers.authorization.startsWith("Bearer ")
-    ) {
+    } else if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
       token = req.headers.authorization.split(" ")[1];
     }
 
@@ -166,9 +157,7 @@ export const protect = expressAsyncHandler(
         }
       } else {
         // Legacy user-based token
-        const { getUserService } = await import(
-          "../services/db/auth/userService.js"
-        );
+        const { getUserService } = await import("../services/db/auth/userService.js");
         const user = await getUserService({ id: decoded.userId });
 
         if (!user) {
@@ -211,9 +200,7 @@ export const requireRoles = (...args: any[]) => {
       const hasRoles = await hasAccountRoles(account.id, roles);
 
       if (!hasRoles) {
-        throw new UnauthorizedError(
-          `Access denied. Required roles: ${roles.join(", ")}`
-        );
+        throw new UnauthorizedError(`Access denied. Required roles: ${roles.join(", ")}`);
       }
 
       next();
@@ -244,10 +231,7 @@ export const requirePermissions = (...args: any[]) => {
         throw new UnauthorizedError("Account not found in request");
       }
 
-      const hasPermissions = await hasAccountPermissions(
-        account.id,
-        permissions
-      );
+      const hasPermissions = await hasAccountPermissions(account.id, permissions);
 
       if (!hasPermissions) {
         throw new UnauthorizedError(
@@ -270,10 +254,7 @@ export const requireAdmin = requireRoles(["ADMIN"]);
 export const requireSuperAdmin = requireRoles(["SUPER_ADMIN"]);
 
 // Check if user can manage fahrschule
-export const requireFahrschuleAccess = requirePermissions([
-  "MANAGE_FAHRSCHULE",
-  "VIEW_FAHRSCHULE",
-]);
+export const requireFahrschuleAccess = requirePermissions(["MANAGE_FAHRSCHULE", "VIEW_FAHRSCHULE"]);
 
 // Helper middleware to add device ID to request if not present
 export const ensureDeviceId = expressAsyncHandler(
@@ -284,10 +265,7 @@ export const ensureDeviceId = expressAsyncHandler(
       const ip = req.ip || "unknown";
       const crypto = await import("crypto");
 
-      const deviceId = crypto
-        .createHash("md5")
-        .update(`${userAgent}-${ip}`)
-        .digest("hex");
+      const deviceId = crypto.createHash("md5").update(`${userAgent}-${ip}`).digest("hex");
 
       req.headers["x-device-id"] = deviceId;
     }

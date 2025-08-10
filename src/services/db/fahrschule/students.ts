@@ -1,8 +1,4 @@
-import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from "@/middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { Prisma, Student } from "@prisma/client";
 import { validateClasses } from "./classes.js";
@@ -20,7 +16,7 @@ async function getAllStudentsService() {
     include: studentInclude,
     orderBy: { first_name: "asc" },
   });
-  return record.map((student) => ({
+  return record.map(student => ({
     ...student,
     class: student.classes[0].name,
   }));
@@ -166,7 +162,7 @@ async function createStudentService({
   // Append to student object
   studentData.trainings_progress = {
     createMany: {
-      data: records.map((x) => ({
+      data: records.map(x => ({
         class_id: x.class_id,
         completed_hours: 0,
         mandatory_hours: x.mandatory_hours,
@@ -202,10 +198,7 @@ interface StudentUpdateData extends Partial<Omit<Student, "image_id" | "id">> {
   new_image?: import("express-fileupload").UploadedFile;
 }
 
-async function updateStudentService(
-  id: string,
-  { new_image, ...data }: StudentUpdateData
-) {
+async function updateStudentService(id: string, { new_image, ...data }: StudentUpdateData) {
   // Check if the student exists
   const recordExists = await checkStudentExist({ id });
   if (!recordExists) {
@@ -238,7 +231,7 @@ async function updateStudentService(
   }
 
   // Helper function to map IDs to Prisma format; returns [] for empty array to remove all connections
-  const mapIds = (ids?: string[]) => ids?.map((id) => ({ id })) || [];
+  const mapIds = (ids?: string[]) => ids?.map(id => ({ id })) || [];
 
   // Prepare the update data
   const studentData: Prisma.StudentUpdateInput = {
@@ -284,7 +277,7 @@ async function updateStudentService(
         where: { id: id },
         select: { classes: true },
       })
-    ).classes.map((x) => x.id);
+    ).classes.map(x => x.id);
 
     // Compare both arrays
     const { added, removed } = compareArrays(currentClasses, data.classes);
@@ -297,9 +290,9 @@ async function updateStudentService(
           where: { id },
           select: { trainings_progress: true },
         })
-      ).trainings_progress.map((x) => x.class_id);
+      ).trainings_progress.map(x => x.class_id);
 
-      if (added.some((x) => trainingProgressClassId.includes(x as string))) {
+      if (added.some(x => trainingProgressClassId.includes(x as string))) {
         await prisma.student.update({
           where: { id },
           data: {
@@ -346,7 +339,7 @@ async function updateStudentService(
         // Append to student object
         studentData.trainings_progress = {
           createMany: {
-            data: records.map((x) => ({
+            data: records.map(x => ({
               class_id: x.class_id,
               completed_hours: 0,
               mandatory_hours: x.mandatory_hours,
@@ -442,13 +435,11 @@ async function validateStudents(ids: string | string[]): Promise<void> {
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const student = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !student.includes(id));
+      const student = records.map(x => x.id);
+      const invalidIds = ids.filter(id => !student.includes(id));
 
       if (invalidIds.length > 0) {
-        throw new NotFoundError(
-          `Invalid student ids: ${invalidIds.join(", ")}`
-        );
+        throw new NotFoundError(`Invalid student ids: ${invalidIds.join(", ")}`);
       }
     }
   } else {
@@ -460,10 +451,7 @@ async function validateStudents(ids: string | string[]): Promise<void> {
   }
 }
 
-async function getStudentInstructorsService(
-  id: string,
-  options: { start?: string; end?: string }
-) {
+async function getStudentInstructorsService(id: string, options: { start?: string; end?: string }) {
   // Validate student id
   validateStudents(id);
 

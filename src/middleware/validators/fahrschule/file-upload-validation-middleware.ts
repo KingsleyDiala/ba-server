@@ -11,11 +11,7 @@ const deleteFilesSchema = z.object({
 });
 
 // Validation middleware
-export function validateUploadFile(
-  req: Request,
-  _: Response,
-  next: NextFunction
-) {
+export function validateUploadFile(req: Request, _: Response, next: NextFunction) {
   // Only check for file presence, as file is in req.files
   if (!req.files || !req.files.file) {
     throw new BadRequestError("No file uploaded");
@@ -23,11 +19,7 @@ export function validateUploadFile(
   next();
 }
 
-export function validateUpdateFile(
-  req: Request,
-  _: Response,
-  next: NextFunction
-) {
+export function validateUpdateFile(req: Request, _: Response, next: NextFunction) {
   const result = updateFileSchema.safeParse(req.params);
   if (!result.success) {
     throw new BadRequestError(result.error.message);
@@ -38,11 +30,7 @@ export function validateUpdateFile(
   next();
 }
 
-export function validateDeleteFiles(
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
+export function validateDeleteFiles(req: Request, res: Response, next: NextFunction) {
   // For multiple deletions via body
   if (Array.isArray(req.body.fileIds)) {
     const result = deleteFilesSchema.safeParse({ fileIds: req.body.fileIds });

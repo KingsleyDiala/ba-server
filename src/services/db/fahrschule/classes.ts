@@ -104,11 +104,11 @@ async function checkClassExist(id: string | string[]): Promise<boolean> {
         where: { id: { in: id } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
 
     if (classes.length < id.length) {
       // Extract missing ids
-      const invalidIds = id.filter((id) => !classes.includes(id));
+      const invalidIds = id.filter(id => !classes.includes(id));
       if (invalidIds.length) {
         throw new NotFoundError(`Invalid class ids: ${invalidIds}.`);
       }
@@ -133,8 +133,8 @@ async function validateClasses(ids: string | string[]): Promise<void> {
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const classId = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !classId.includes(id));
+      const classId = records.map(x => x.id);
+      const invalidIds = ids.filter(id => !classId.includes(id));
 
       if (invalidIds.length > 0) {
         throw new NotFoundError(`Invalid class ids: ${invalidIds.join(", ")}`);

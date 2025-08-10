@@ -19,26 +19,11 @@ const ticketRoutes = express.Router();
 ticketRoutes
   .route("/")
   .get(protect, getTickets)
-  .post(
-    protect,
-    registerTicketValidatorMiddleware,
-    auditLogMiddleware("Ticket"),
-    registerTicket
-  );
+  .post(protect, registerTicketValidatorMiddleware, auditLogMiddleware("Ticket"), registerTicket);
 ticketRoutes
   .route("/ticket")
   .get(protect, getTicket)
-  .patch(
-    protect,
-    updateValidatorMiddleware,
-    auditLogMiddleware("Ticket"),
-    updateTicket
-  )
-  .delete(
-    protect,
-    deleteValidatorMiddleware,
-    auditLogMiddleware("Ticket"),
-    deleteTicket
-  );
+  .patch(protect, updateValidatorMiddleware, auditLogMiddleware("Ticket"), updateTicket)
+  .delete(protect, deleteValidatorMiddleware, auditLogMiddleware("Ticket"), deleteTicket);
 
 export default ticketRoutes;

@@ -20,9 +20,7 @@ export async function executeCourseStatusUpdate(): Promise<{
   error?: string;
 }> {
   try {
-    console.log(
-      `[${new Date().toISOString()}] Starting course status update job...`
-    );
+    console.log(`[${new Date().toISOString()}] Starting course status update job...`);
 
     const now = new Date();
 
@@ -50,14 +48,10 @@ export async function executeCourseStatusUpdate(): Promise<{
       return { success: true, updatedCount: 0 };
     }
 
-    console.log(
-      `[${new Date().toISOString()}] Found ${
-        expiredCourses.length
-      } courses to update`
-    );
+    console.log(`[${new Date().toISOString()}] Found ${expiredCourses.length} courses to update`);
 
     // Update courses to completed status
-    const updatePromises = expiredCourses.map((course) =>
+    const updatePromises = expiredCourses.map(course =>
       prisma.trainingCourse.update({
         where: { id: course.id },
         data: {
@@ -78,7 +72,7 @@ export async function executeCourseStatusUpdate(): Promise<{
         entity_id: "bulk-update",
         new_values: {
           job_type: "course_status_update",
-          updated_courses: expiredCourses.map((c) => ({
+          updated_courses: expiredCourses.map(c => ({
             id: c.id,
             name: c.name,
             previous_status: c.status,
@@ -90,10 +84,7 @@ export async function executeCourseStatusUpdate(): Promise<{
         },
       });
     } catch (auditError) {
-      console.error(
-        `[${new Date().toISOString()}] Failed to create audit log:`,
-        auditError
-      );
+      console.error(`[${new Date().toISOString()}] Failed to create audit log:`, auditError);
       // Don't fail the main operation if audit logging fails
     }
 
@@ -105,12 +96,8 @@ export async function executeCourseStatusUpdate(): Promise<{
 
     return { success: true, updatedCount: expiredCourses.length };
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error";
-    console.error(
-      `[${new Date().toISOString()}] Course status update job failed:`,
-      error
-    );
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    console.error(`[${new Date().toISOString()}] Course status update job failed:`, error);
 
     // Create error audit log
     try {
@@ -126,10 +113,7 @@ export async function executeCourseStatusUpdate(): Promise<{
         },
       });
     } catch (auditError) {
-      console.error(
-        `[${new Date().toISOString()}] Failed to create error audit log:`,
-        auditError
-      );
+      console.error(`[${new Date().toISOString()}] Failed to create error audit log:`, auditError);
     }
 
     return { success: false, updatedCount: 0, error: errorMessage };
@@ -142,9 +126,7 @@ export async function executeCourseStatusUpdate(): Promise<{
  */
 export function startCourseStatusUpdateJob(): void {
   if (courseStatusUpdateTask) {
-    console.log(
-      `[${new Date().toISOString()}] Course status update job is already running`
-    );
+    console.log(`[${new Date().toISOString()}] Course status update job is already running`);
     return;
   }
 
@@ -166,10 +148,7 @@ export function startCourseStatusUpdateJob(): void {
       `[${new Date().toISOString()}] Course status update job scheduled successfully (daily at 00:00 UTC)`
     );
   } catch (error) {
-    console.error(
-      `[${new Date().toISOString()}] Failed to start course status update job:`,
-      error
-    );
+    console.error(`[${new Date().toISOString()}] Failed to start course status update job:`, error);
   }
 }
 
@@ -181,13 +160,9 @@ export function stopCourseStatusUpdateJob(): void {
   if (task) {
     task.stop();
     courseStatusUpdateTask = null;
-    console.log(
-      `[${new Date().toISOString()}] Course status update job stopped`
-    );
+    console.log(`[${new Date().toISOString()}] Course status update job stopped`);
   } else {
-    console.log(
-      `[${new Date().toISOString()}] Course status update job is not running`
-    );
+    console.log(`[${new Date().toISOString()}] Course status update job is not running`);
   }
 }
 
@@ -216,8 +191,6 @@ export async function triggerCourseStatusUpdate(): Promise<{
   updatedCount: number;
   error?: string;
 }> {
-  console.log(
-    `[${new Date().toISOString()}] Manual course status update triggered`
-  );
+  console.log(`[${new Date().toISOString()}] Manual course status update triggered`);
   return await executeCourseStatusUpdate();
 }

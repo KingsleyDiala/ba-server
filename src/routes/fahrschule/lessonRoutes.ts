@@ -31,11 +31,7 @@ const allowedCreateFields = [
   "status",
 ];
 
-const allowedUpdateFields = [
-  ...allowedCreateFields,
-  "archived_at",
-  "deleted_at",
-];
+const allowedUpdateFields = [...allowedCreateFields, "archived_at", "deleted_at"];
 
 lessonRoutes.post(
   "/",

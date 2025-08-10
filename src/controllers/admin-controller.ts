@@ -8,10 +8,7 @@ import {
   getCourseStatusUpdateJobStatus,
   triggerCourseStatusUpdate,
 } from "../jobs/course-status-update.js";
-import {
-  getLoginLogCleanupJobStatus,
-  triggerLoginLogCleanup,
-} from "../jobs/login-log-cleanup.js";
+import { getLoginLogCleanupJobStatus, triggerLoginLogCleanup } from "../jobs/login-log-cleanup.js";
 import { getJobsEnvironmentInfo } from "../jobs/index.js";
 import { getSessionStatsService } from "../services/db/auth/session-service.js";
 
@@ -28,42 +25,36 @@ interface AuthenticatedRequest extends Request {
 }
 
 // Get cron job status
-const getCronJobsStatus = expressAsyncHandler(
-  async (_req: AuthenticatedRequest, res: Response) => {
-    const sessionCleanupStatus = getSessionCleanupJobStatus();
-    const courseStatusUpdateStatus = getCourseStatusUpdateJobStatus();
-    const loginLogCleanupStatus = getLoginLogCleanupJobStatus();
-    const environmentInfo = getJobsEnvironmentInfo();
+const getCronJobsStatus = expressAsyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
+  const sessionCleanupStatus = getSessionCleanupJobStatus();
+  const courseStatusUpdateStatus = getCourseStatusUpdateJobStatus();
+  const loginLogCleanupStatus = getLoginLogCleanupJobStatus();
+  const environmentInfo = getJobsEnvironmentInfo();
 
-    res.status(200).json({
-      success: true,
-      message: "Cron jobs status retrieved successfully",
-      data: {
-        environment: environmentInfo,
-        sessionCleanup: sessionCleanupStatus,
-        courseStatusUpdate: courseStatusUpdateStatus,
-        loginLogCleanup: loginLogCleanupStatus,
-      },
-    });
-  }
-);
+  res.status(200).json({
+    success: true,
+    message: "Cron jobs status retrieved successfully",
+    data: {
+      environment: environmentInfo,
+      sessionCleanup: sessionCleanupStatus,
+      courseStatusUpdate: courseStatusUpdateStatus,
+      loginLogCleanup: loginLogCleanupStatus,
+    },
+  });
+});
 
 // Get session statistics
-const getSessionStats = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const { account_id } = req.query;
+const getSessionStats = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { account_id } = req.query;
 
-    const stats = await getSessionStatsService(
-      account_id ? String(account_id) : undefined
-    );
+  const stats = await getSessionStatsService(account_id ? String(account_id) : undefined);
 
-    res.status(200).json({
-      success: true,
-      message: "Session statistics retrieved successfully",
-      data: stats,
-    });
-  }
-);
+  res.status(200).json({
+    success: true,
+    message: "Session statistics retrieved successfully",
+    data: stats,
+  });
+});
 
 // Manually trigger session cleanup
 const triggerSessionCleanup = expressAsyncHandler(
@@ -89,60 +80,58 @@ const triggerSessionCleanup = expressAsyncHandler(
 );
 
 // Test session cleanup (dry run - just get what would be deleted)
-const testSessionCleanup = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const { days = 90 } = req.query;
-    const cleanupDays = Number(days);
+const testSessionCleanup = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { days = 90 } = req.query;
+  const cleanupDays = Number(days);
 
-    if (isNaN(cleanupDays) || cleanupDays < 1) {
-      res.status(400).json({
-        success: false,
-        message: "Invalid days parameter. Must be a positive number.",
-      });
-      return;
-    }
-
-    // Calculate what would be deleted (dry run)
-    const cutoffDate = new Date();
-    cutoffDate.setDate(cutoffDate.getDate() - cleanupDays);
-
-    // Import prisma here to avoid circular dependencies
-    const { default: prisma } = await import("../prismaClient.js");
-
-    const sessionsToDelete = await prisma.session.count({
-      where: {
-        OR: [
-          {
-            is_revoked: true,
-            updated_at: { lt: cutoffDate },
-          },
-          { expires_at: { lt: cutoffDate } },
-        ],
-      },
+  if (isNaN(cleanupDays) || cleanupDays < 1) {
+    res.status(400).json({
+      success: false,
+      message: "Invalid days parameter. Must be a positive number.",
     });
-
-    const refreshTokensToDelete = await prisma.refreshToken.count({
-      where: {
-        session: {
-          OR: [{ is_revoked: true }, { expires_at: { lt: cutoffDate } }],
-        },
-      },
-    });
-
-    res.status(200).json({
-      success: true,
-      message: "Cleanup test completed",
-      data: {
-        dryRun: true,
-        cleanupDays,
-        cutoffDate,
-        sessionsToDelete,
-        refreshTokensToDelete,
-        warning: "This is a dry run. No data was actually deleted.",
-      },
-    });
+    return;
   }
-);
+
+  // Calculate what would be deleted (dry run)
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - cleanupDays);
+
+  // Import prisma here to avoid circular dependencies
+  const { default: prisma } = await import("../prismaClient.js");
+
+  const sessionsToDelete = await prisma.session.count({
+    where: {
+      OR: [
+        {
+          is_revoked: true,
+          updated_at: { lt: cutoffDate },
+        },
+        { expires_at: { lt: cutoffDate } },
+      ],
+    },
+  });
+
+  const refreshTokensToDelete = await prisma.refreshToken.count({
+    where: {
+      session: {
+        OR: [{ is_revoked: true }, { expires_at: { lt: cutoffDate } }],
+      },
+    },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Cleanup test completed",
+    data: {
+      dryRun: true,
+      cleanupDays,
+      cutoffDate,
+      sessionsToDelete,
+      refreshTokensToDelete,
+      warning: "This is a dry run. No data was actually deleted.",
+    },
+  });
+});
 
 // Get detailed session information for admin dashboard
 const getDetailedSessionInfo = expressAsyncHandler(

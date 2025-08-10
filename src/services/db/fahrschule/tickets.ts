@@ -10,9 +10,7 @@ async function getAllTickets(tx?: Prisma.TransactionClient) {
     });
     return record;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting records from database!"
-    );
+    throw new Error("Prisma encountered a problem while getting records from database!");
   }
 }
 
@@ -25,9 +23,7 @@ async function getTicket(id: string, tx?: Prisma.TransactionClient) {
     });
     return record;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting record from database!"
-    );
+    throw new Error("Prisma encountered a problem while getting record from database!");
   }
 }
 
@@ -43,9 +39,7 @@ async function updateTicket(data: Ticket, tx?: Prisma.TransactionClient) {
 
     return record;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while updating record in database!"
-    );
+    throw new Error("Prisma encountered a problem while updating record in database!");
   }
 }
 
@@ -59,17 +53,12 @@ async function createTicket(data: Ticket, tx?: Prisma.TransactionClient) {
 
     return record;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem creating new record on database!"
-    );
+    throw new Error("Prisma encountered a problem creating new record on database!");
   }
 }
 
 // Delete ticket
-async function deleteTickets(
-  ids: string[],
-  tx?: Prisma.TransactionClient
-): Promise<boolean> {
+async function deleteTickets(ids: string[], tx?: Prisma.TransactionClient): Promise<boolean> {
   try {
     const client = tx || prisma;
     await client.ticket.updateMany({
@@ -78,17 +67,12 @@ async function deleteTickets(
     });
     return true;
   } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem deleting record/s from database"
-    );
+    throw new Error("Prisma encountered a problem deleting record/s from database");
   }
 }
 
 // Check ticket exist
-async function checkTicketExist(
-  id: string,
-  tx?: Prisma.TransactionClient
-): Promise<boolean> {
+async function checkTicketExist(id: string, tx?: Prisma.TransactionClient): Promise<boolean> {
   try {
     const client = tx || prisma;
     const record = await client.ticket.findUnique({
@@ -101,11 +85,4 @@ async function checkTicketExist(
   }
 }
 
-export {
-  getAllTickets,
-  getTicket,
-  createTicket,
-  updateTicket,
-  deleteTickets,
-  checkTicketExist,
-};
+export { getAllTickets, getTicket, createTicket, updateTicket, deleteTickets, checkTicketExist };

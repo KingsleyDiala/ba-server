@@ -47,11 +47,7 @@ fileUploadRouter.get("/", protect, listFilesController);
 fileUploadRouter.get("/analytics", protect, getFileAnalyticsController);
 
 // Route to get a signed URL for a private file - Must come before /:fileId to prevent the parameter route from matching /signed-url paths
-fileUploadRouter.get(
-  "/signed-url/:fileId",
-  protect,
-  getSignedFileUrlController
-);
+fileUploadRouter.get("/signed-url/:fileId", protect, getSignedFileUrlController);
 
 // GET /api/fahrschule/files/:fileId - Parameterized routes should come last
 fileUploadRouter.get("/:fileId", protect, getFileController);

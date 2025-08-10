@@ -107,9 +107,7 @@ export async function generateTokenPair(
   // Calculate expiration dates
   const now = new Date();
   const accessTokenExpiresAt = new Date(now.getTime() + ACCESS_TOKEN_EXPIRY_MS);
-  const refreshTokenExpiresAt = new Date(
-    now.getTime() + REFRESH_TOKEN_EXPIRY_MS
-  );
+  const refreshTokenExpiresAt = new Date(now.getTime() + REFRESH_TOKEN_EXPIRY_MS);
 
   // Store refresh token in database
   await prisma.refreshToken.create({
@@ -134,9 +132,7 @@ export async function generateTokenPair(
 /**
  * Verify access token
  */
-export async function verifyAccessToken(
-  token: string
-): Promise<TokenVerificationResult> {
+export async function verifyAccessToken(token: string): Promise<TokenVerificationResult> {
   try {
     // Verify JWT
     const payload = jwt.verify(token, env.JWT_SECRET) as AccessTokenPayload;
@@ -188,15 +184,10 @@ export async function verifyAccessToken(
 /**
  * Verify refresh token and generate new token pair
  */
-export async function refreshTokens(
-  refreshTokenString: string
-): Promise<TokenPair> {
+export async function refreshTokens(refreshTokenString: string): Promise<TokenPair> {
   try {
     // Verify refresh token
-    const payload = jwt.verify(
-      refreshTokenString,
-      REFRESH_TOKEN_SECRET
-    ) as RefreshTokenPayload;
+    const payload = jwt.verify(refreshTokenString, REFRESH_TOKEN_SECRET) as RefreshTokenPayload;
 
     // Validate token type
     if (payload.type !== "refresh") {
@@ -244,11 +235,7 @@ export async function refreshTokens(
     });
 
     // Generate new token pair with same token family
-    return await generateTokenPair(
-      payload.account_id,
-      payload.session_id,
-      payload.token_family
-    );
+    return await generateTokenPair(payload.account_id, payload.session_id, payload.token_family);
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {
       throw new UnauthorizedError("Invalid refresh token");
@@ -293,11 +280,7 @@ export async function revokeAccountTokens(accountId: string): Promise<void> {
 /**
  * Set HTTP-only cookies for tokens
  */
-export function setTokenCookies(
-  res: Response,
-  tokens: TokenPair,
-  domain?: string
-): void {
+export function setTokenCookies(res: Response, tokens: TokenPair, domain?: string): void {
   const isProduction = process.env.NODE_ENV === "production";
 
   // Set access token cookie

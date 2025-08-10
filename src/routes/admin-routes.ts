@@ -8,10 +8,7 @@ import {
   triggerCourseStatusUpdateJob,
   triggerLoginLogCleanupJob,
 } from "@/controllers/admin-controller.js";
-import {
-  authenticateAccount,
-  requireAdmin,
-} from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requireAdmin } from "@/middleware/account-auth-middleware.js";
 
 const router = express.Router();
 

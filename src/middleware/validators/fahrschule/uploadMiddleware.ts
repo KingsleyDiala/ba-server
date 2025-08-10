@@ -19,15 +19,10 @@ const updateImageSchema = createImageSchema
     archived_at: z.string().optional(),
   })
   .partial()
-  .refine(
-    (data) =>
-      Object.keys(data).length > 0 &&
-      Object.values(data).some((v) => v !== undefined),
-    {
-      message: "At least one field must be provided for update.",
-      path: [], // Applies to the whole object
-    }
-  );
+  .refine(data => Object.keys(data).length > 0 && Object.values(data).some(v => v !== undefined), {
+    message: "At least one field must be provided for update.",
+    path: [], // Applies to the whole object
+  });
 
 const deleteImageSchema = z.object({
   ids: z.array(z.number().int()).optional(),
@@ -36,19 +31,14 @@ const deleteImageSchema = z.object({
 
 // Middleware generators
 function zodValidate(schema: z.ZodSchema<any>) {
-  return expressAsyncHandler(
-    (req: Request, _res: Response, next: NextFunction) => {
-      const parseResult = schema.safeParse(req.body);
-      if (!parseResult.success) {
-        throw new BadRequestError(
-          "Fields validation error.",
-          parseResult.error.errors
-        );
-      }
-      req.body = parseResult.data; // Optionally assign parsed data
-      next();
+  return expressAsyncHandler((req: Request, _res: Response, next: NextFunction) => {
+    const parseResult = schema.safeParse(req.body);
+    if (!parseResult.success) {
+      throw new BadRequestError("Fields validation error.", parseResult.error.errors);
     }
-  );
+    req.body = parseResult.data; // Optionally assign parsed data
+    next();
+  });
 }
 
 // Exported middlewares

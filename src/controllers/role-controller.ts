@@ -115,16 +115,14 @@ const removeRole = expressAsyncHandler(
 );
 
 // Get all available roles
-const getRoles = expressAsyncHandler(
-  async (_req: Request, res: Response): Promise<void> => {
-    const roles = await getAllRoles();
+const getRoles = expressAsyncHandler(async (_req: Request, res: Response): Promise<void> => {
+  const roles = await getAllRoles();
 
-    res.status(200).json({
-      success: true,
-      data: roles,
-    });
-  }
-);
+  res.status(200).json({
+    success: true,
+    data: roles,
+  });
+});
 
 // Create new role (admin only)
 const createNewRole = expressAsyncHandler(

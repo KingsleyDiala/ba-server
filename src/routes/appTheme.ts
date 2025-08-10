@@ -1,8 +1,5 @@
 import express from "express";
-import {
-  getAppTheme,
-  updateAppTheme,
-} from "@/controllers/appThemeController.js";
+import { getAppTheme, updateAppTheme } from "@/controllers/appThemeController.js";
 import { protect } from "@/middleware/account-auth-middleware.js";
 
 const appThemeRoute = express.Router();

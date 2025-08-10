@@ -13,17 +13,16 @@ const branchValidationFields = [
 
 const updateBranchValidationFields = [
   ...branchValidationFields.map(validationSchemas.makeOptional),
-  ...[
-    validationSchemas.isoDate("deleted_at"),
-    validationSchemas.isoDate("archived_at", false),
-  ].map(validationSchemas.makeOptional),
+  ...[validationSchemas.isoDate("deleted_at"), validationSchemas.isoDate("archived_at", false)].map(
+    validationSchemas.makeOptional
+  ),
 ];
 
 const deleteBranchValidationFields = [validationSchemas.arrayOfStrings("ids")];
 
 const validateRequest = (fields: ValidationChain[]) =>
   expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
+    await Promise.all(fields.map(field => field.run(req)));
 
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -34,12 +33,8 @@ const validateRequest = (fields: ValidationChain[]) =>
   });
 
 const createBranchValidatorMiddleware = validateRequest(branchValidationFields);
-const updateBranchValidatorMiddleware = validateRequest(
-  updateBranchValidationFields
-);
-const deleteBranchValidatorMiddleware = validateRequest(
-  deleteBranchValidationFields
-);
+const updateBranchValidatorMiddleware = validateRequest(updateBranchValidationFields);
+const deleteBranchValidatorMiddleware = validateRequest(deleteBranchValidationFields);
 
 export {
   createBranchValidatorMiddleware,

@@ -8,11 +8,9 @@ describe("validateTrainingCourse", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../prismaClient.js")).default;
-    BadRequestError = (await import("@/middleware/appError.js"))
-      .BadRequestError;
+    BadRequestError = (await import("@/middleware/appError.js")).BadRequestError;
     NotFoundError = (await import("@/middleware/appError.js")).NotFoundError;
-    validateTrainingCourse = (await import("../fahrschule/course.js"))
-      .validateTrainingCourse;
+    validateTrainingCourse = (await import("../fahrschule/course.js")).validateTrainingCourse;
   });
 
   beforeEach(() => {
@@ -35,16 +33,12 @@ describe("validateTrainingCourse", () => {
     prisma.trainingCourse = {
       findUnique: jest.fn().mockResolvedValue(null as never),
     };
-    await expect(validateTrainingCourse("invalid")).rejects.toThrow(
-      NotFoundError
-    );
+    await expect(validateTrainingCourse("invalid")).rejects.toThrow(NotFoundError);
   });
 
   it("resolves if all ids in array are valid", async () => {
     prisma.trainingCourse = {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([{ id: "a" }, { id: "b" }] as never),
+      findMany: jest.fn().mockResolvedValue([{ id: "a" }, { id: "b" }] as never),
     };
     await expect(validateTrainingCourse(["a", "b"])).resolves.toBeUndefined();
   });
@@ -53,9 +47,7 @@ describe("validateTrainingCourse", () => {
     prisma.trainingCourse = {
       findMany: jest.fn().mockResolvedValue([{ id: "a" }] as never),
     };
-    await expect(validateTrainingCourse(["a", "b"])).rejects.toThrow(
-      NotFoundError
-    );
+    await expect(validateTrainingCourse(["a", "b"])).rejects.toThrow(NotFoundError);
     await expect(validateTrainingCourse(["a", "b"])).rejects.toThrow(/b/);
   });
 });

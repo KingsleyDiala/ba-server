@@ -2,9 +2,7 @@ import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 
 // Check course exist
-export default async function checkCourseExist(
-  id: string | string[]
-): Promise<boolean> {
+export default async function checkCourseExist(id: string | string[]): Promise<boolean> {
   if (!id) {
     throw new BadRequestError("ID is required to check if course exists!");
   }
@@ -27,11 +25,11 @@ export default async function checkCourseExist(
         where: { id: { in: id } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
 
     if (courses.length < id.length) {
       // Extract missing ids
-      const invalidIds = id.filter((id) => !courses.includes(id));
+      const invalidIds = id.filter(id => !courses.includes(id));
       if (invalidIds.length) {
         throw new NotFoundError(`Invalid course ids: ${invalidIds}.`);
       }

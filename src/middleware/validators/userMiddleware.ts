@@ -6,10 +6,7 @@ const userValidationFields: ValidationChain[] = [
   validationSchemas.requiredString("first_name", 25),
   validationSchemas.requiredString("last_name", 25),
   validationSchemas.optionalString("middle_name", 25),
-  check("email", "Email must be valid")
-    .optional()
-    .isEmail()
-    .isLength({ max: 50 }),
+  check("email", "Email must be valid").optional().isEmail().isLength({ max: 50 }),
   validationSchemas.optionalString("phone", 20),
   validationSchemas.optionalString("password", 200),
   validationSchemas.optionalString("temporary_password", 200),
@@ -36,15 +33,12 @@ const updateUserValidationFields: ValidationChain[] = [
   validationSchemas.isoDate("updated_at"),
   validationSchemas.isoDate("email_verified"),
   validationSchemas.optionalString("alt_phone", 20),
-  check("alt_email", "Alternative email must be valid")
-    .optional()
-    .isEmail()
-    .isLength({ max: 50 }),
+  check("alt_email", "Alternative email must be valid").optional().isEmail().isLength({ max: 50 }),
 ];
 
 const validateRequest = (fields: ValidationChain[]) =>
   expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
+    await Promise.all(fields.map(field => field.run(req)));
 
     const errors = validationResult(req);
     if (!errors.isEmpty()) {

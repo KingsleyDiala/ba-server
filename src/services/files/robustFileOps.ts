@@ -1,8 +1,5 @@
 import { UploadedFile } from "express-fileupload";
-import {
-  uploadFileService,
-  deleteFileService,
-} from "../db/fahrschule/files-service.js";
+import { uploadFileService, deleteFileService } from "../db/fahrschule/files-service.js";
 
 /**
  * Upload a file and ensure cleanup if the DB operation fails.

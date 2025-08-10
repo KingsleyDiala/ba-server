@@ -23,11 +23,7 @@ const allowedCreateFields = [
   "mins_per_hour",
 ];
 
-const allowedEditFieldsFields = [
-  ...allowedCreateFields,
-  "archived_at",
-  "deleted_at",
-];
+const allowedEditFieldsFields = [...allowedCreateFields, "archived_at", "deleted_at"];
 
 const trainingDetailRoutes = express.Router();
 

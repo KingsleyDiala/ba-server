@@ -1,10 +1,6 @@
 import { LessonStatus, Prisma, TrainingCourse } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from "@/middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { validateClasses } from "./classes.js";
 import { validateStudents } from "./students.js";
 import {
@@ -102,15 +98,8 @@ interface CreateCourseInput {
 
 async function createCourse({ payload }: CreateCourseInput) {
   // Validate required fields
-  if (
-    !payload.name ||
-    !payload.start_date ||
-    !payload.end_date ||
-    !payload.branch_id
-  ) {
-    throw new BadRequestError(
-      "Name, start_date, end_date, and branch_id are required"
-    );
+  if (!payload.name || !payload.start_date || !payload.end_date || !payload.branch_id) {
+    throw new BadRequestError("Name, start_date, end_date, and branch_id are required");
   }
 
   // Validate dates
@@ -121,11 +110,7 @@ async function createCourse({ payload }: CreateCourseInput) {
   if (payload.students?.length) await validateStudents(payload.students);
 
   // Validate participant limits
-  if (
-    !payload.overbooking &&
-    payload.students?.length &&
-    payload.max_participants
-  ) {
+  if (!payload.overbooking && payload.students?.length && payload.max_participants) {
     if (payload.students.length > payload.max_participants) {
       throw new ConflictError(
         "Der ausgewählten Teilnehmer darf die maximale Teilnehmerzahl nicht überschreiten.",
@@ -146,19 +131,13 @@ async function createCourse({ payload }: CreateCourseInput) {
         throw new NotFoundError(`Student with ID ${studentId} not found.`);
       }
 
-      const studentClassIds = student.classes.map((cls) => cls.id);
+      const studentClassIds = student.classes.map(cls => cls.id);
       const courseClassIds = payload.classes || [];
 
-      const hasValidClass = studentClassIds.some((classId) =>
-        courseClassIds.includes(classId)
-      );
+      const hasValidClass = studentClassIds.some(classId => courseClassIds.includes(classId));
 
       if (!hasValidClass) {
-        const studentFullName = [
-          student.first_name,
-          student.middle_name,
-          student.last_name,
-        ]
+        const studentFullName = [student.first_name, student.middle_name, student.last_name]
           .filter(Boolean)
           .join(" ");
 
@@ -268,8 +247,7 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
 
   // Validate participant limits
   if (!data.overbooking && data.students) {
-    const maxParticipants =
-      data.max_participants ?? (await getCurrentMaxParticipants(id));
+    const maxParticipants = data.max_participants ?? (await getCurrentMaxParticipants(id));
     if (data.students.length > maxParticipants) {
       throw new ConflictError(
         "Der ausgewählten Teilnehmer darf die maximale Teilnehmerzahl nicht überschreiten.",
@@ -281,10 +259,7 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
   // Validate lesson availability
   if (
     data.lesson &&
-    (data.lesson.start ||
-      !data.lesson.end ||
-      data.lesson.instructor_id ||
-      data.lesson.students_id)
+    (data.lesson.start || !data.lesson.end || data.lesson.instructor_id || data.lesson.students_id)
   ) {
     const existingLesson = data.lesson.id
       ? await prisma.lesson.findUnique({
@@ -365,10 +340,7 @@ async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
 }
 
 // Return all courses
-async function getLessonChaptersService(props: {
-  class_id: string[];
-  duplicate: boolean;
-}) {
+async function getLessonChaptersService(props: { class_id: string[]; duplicate: boolean }) {
   // Prepare where clause
   let whereClause: Prisma.ChapterWhereInput = {
     deleted_at: null,
@@ -395,19 +367,14 @@ async function getLessonChaptersService(props: {
 
   // Return unique chapters with aggregated class names if duplicate is false
   if (!props.duplicate) {
-    const uniqueMap = new Map<
-      string,
-      { chapter: (typeof chapters)[0]; classNames: Set<string> }
-    >();
+    const uniqueMap = new Map<string, { chapter: (typeof chapters)[0]; classNames: Set<string> }>();
     for (const chapter of chapters) {
       const key = `${chapter.name}_${chapter.description || ""}`;
       const existing = uniqueMap.get(key);
       if (!existing || chapter.updated_at > existing.chapter.updated_at) {
         uniqueMap.set(key, {
           chapter,
-          classNames: new Set(existing?.classNames || []).add(
-            chapter.class.name
-          ),
+          classNames: new Set(existing?.classNames || []).add(chapter.class.name),
         });
       } else {
         existing.classNames.add(chapter.class.name);

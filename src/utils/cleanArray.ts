@@ -1,3 +1,3 @@
 export function cleanArray(arr: string[]): string[] {
-  return arr.filter((str) => str.trim() !== "");
+  return arr.filter(str => str.trim() !== "");
 }

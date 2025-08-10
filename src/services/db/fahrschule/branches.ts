@@ -36,10 +36,7 @@ export type CreateBranchType = {
 };
 
 // Create new branch
-async function createBranch(
-  data: CreateBranchType,
-  tx?: Prisma.TransactionClient
-) {
+async function createBranch(data: CreateBranchType, tx?: Prisma.TransactionClient) {
   // generate new id
   let branchID: string;
   let branchIdExists: boolean = true;
@@ -116,36 +113,23 @@ async function checkBranchExist(
     });
 
     if (record === null) {
-      throw new NotFoundError(
-        `Record not found! Cannot update branch with id ${id}.`
-      );
+      throw new NotFoundError(`Record not found! Cannot update branch with id ${id}.`);
     }
 
     return record ? true : false;
   } else {
-    const record = (
-      await client.branch.findMany({ where: { id: { in: id } } })
-    ).map((x) => x.id);
+    const record = (await client.branch.findMany({ where: { id: { in: id } } })).map(x => x.id);
     if (record.length < id.length) {
       // Extract missing ids
-      const invalidIds = id.filter((x) => !record.includes(x));
+      const invalidIds = id.filter(x => !record.includes(x));
 
       if (invalidIds.length) {
         throw new NotFoundError(
-          `Record not found! Cannot update branch with id ${invalidIds.join(
-            ", "
-          )}.`
+          `Record not found! Cannot update branch with id ${invalidIds.join(", ")}.`
         );
       }
     } else return true;
   }
 }
 
-export {
-  getAllBranches,
-  getBranch,
-  createBranch,
-  updateBranch,
-  deleteBranches,
-  checkBranchExist,
-};
+export { getAllBranches, getBranch, createBranch, updateBranch, deleteBranches, checkBranchExist };

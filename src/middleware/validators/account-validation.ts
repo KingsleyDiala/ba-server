@@ -51,14 +51,11 @@ export const updateAccountProfileSchema = z.object({
   body: z
     .object({
       email: emailSchema.optional(),
-      current_password: z
-        .string()
-        .min(1, "Current password is required")
-        .optional(),
+      current_password: z.string().min(1, "Current password is required").optional(),
       new_password: passwordSchema.optional(),
     })
     .refine(
-      (data) => {
+      data => {
         // If new_password is provided, current_password must be provided
         if (data.new_password && !data.current_password) {
           return false;
@@ -135,30 +132,27 @@ export const getAllAccountsQuerySchema = z.object({
     page: z
       .string()
       .optional()
-      .refine((val) => !val || !isNaN(Number(val)), "Page must be a number")
-      .transform((val) => (val ? Number(val) : 1)),
+      .refine(val => !val || !isNaN(Number(val)), "Page must be a number")
+      .transform(val => (val ? Number(val) : 1)),
     limit: z
       .string()
       .optional()
-      .refine((val) => !val || !isNaN(Number(val)), "Limit must be a number")
-      .transform((val) => (val ? Math.min(Number(val), 100) : 10)),
+      .refine(val => !val || !isNaN(Number(val)), "Limit must be a number")
+      .transform(val => (val ? Math.min(Number(val), 100) : 10)),
     entity_type: entityTypeSchema.optional(),
     is_active: z
       .string()
       .optional()
-      .refine(
-        (val) => !val || val === "true" || val === "false",
-        "is_active must be true or false"
-      )
-      .transform((val) => (val ? val === "true" : undefined)),
+      .refine(val => !val || val === "true" || val === "false", "is_active must be true or false")
+      .transform(val => (val ? val === "true" : undefined)),
     email_verified: z
       .string()
       .optional()
       .refine(
-        (val) => !val || val === "true" || val === "false",
+        val => !val || val === "true" || val === "false",
         "email_verified must be true or false"
       )
-      .transform((val) => (val ? val === "true" : undefined)),
+      .transform(val => (val ? val === "true" : undefined)),
     search: z.string().optional(),
   }),
 });
@@ -173,19 +167,11 @@ export const getActiveSessionsSchema = z.object({
 // Types derived from schemas
 export type RegisterAccountRequest = z.infer<typeof registerAccountSchema>;
 export type LoginAccountRequest = z.infer<typeof loginAccountSchema>;
-export type UpdateAccountProfileRequest = z.infer<
-  typeof updateAccountProfileSchema
->;
-export type RequestPasswordResetRequest = z.infer<
-  typeof requestPasswordResetSchema
->;
+export type UpdateAccountProfileRequest = z.infer<typeof updateAccountProfileSchema>;
+export type RequestPasswordResetRequest = z.infer<typeof requestPasswordResetSchema>;
 export type ResetPasswordRequest = z.infer<typeof resetPasswordSchema>;
-export type CreateAccountForEntityRequest = z.infer<
-  typeof createAccountForEntitySchema
->;
-export type GetAccountByEntityRequest = z.infer<
-  typeof getAccountByEntitySchema
->;
+export type CreateAccountForEntityRequest = z.infer<typeof createAccountForEntitySchema>;
+export type GetAccountByEntityRequest = z.infer<typeof getAccountByEntitySchema>;
 export type DeleteAccountsRequest = z.infer<typeof deleteAccountsSchema>;
 export type GetAccountByIdRequest = z.infer<typeof getAccountByIdSchema>;
 export type VerifyEmailRequest = z.infer<typeof verifyEmailSchema>;

@@ -7,9 +7,7 @@ describe("toISODateFormat", () => {
   });
 
   it("formats an ISO date string to ISO format", () => {
-    expect(toISODateFormat("2023-05-15T10:30:00Z")).toBe(
-      "2023-05-15T10:30:00.000Z"
-    );
+    expect(toISODateFormat("2023-05-15T10:30:00Z")).toBe("2023-05-15T10:30:00.000Z");
   });
 
   it("throws if input is missing", () => {

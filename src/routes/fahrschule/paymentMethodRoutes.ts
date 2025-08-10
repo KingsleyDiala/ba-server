@@ -27,10 +27,6 @@ studentPaymentMethodRoutes.delete(
 studentPaymentMethodRoutes
   .route("/:id")
   .get(protect, getPaymentMethod)
-  .patch(
-    protect,
-    auditLogMiddleware("StudentPaymentMethod"),
-    updatePaymentMethod
-  );
+  .patch(protect, auditLogMiddleware("StudentPaymentMethod"), updatePaymentMethod);
 
 export default studentPaymentMethodRoutes;

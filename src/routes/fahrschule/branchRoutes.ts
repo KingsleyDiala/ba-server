@@ -16,14 +16,7 @@ import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const branchRoutes = express.Router();
 
-const createFields = [
-  "name",
-  "address",
-  "postcode",
-  "city",
-  "is_active",
-  "country",
-];
+const createFields = ["name", "address", "postcode", "city", "is_active", "country"];
 
 const updateFields = [...createFields, "archived_at", "deleted_at"];
 

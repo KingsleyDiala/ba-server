@@ -22,16 +22,14 @@ export const validateZod = (schema: ZodSchema) => {
     } catch (error) {
       if (error instanceof ZodError) {
         // Format Zod errors into a user-friendly format
-        const formattedErrors = error.errors.map((err) => ({
+        const formattedErrors = error.errors.map(err => ({
           field: err.path.join("."),
           message: err.message,
           code: err.code,
         }));
 
         // Create detailed error message
-        const errorMessage = formattedErrors
-          .map((err) => `${err.field}: ${err.message}`)
-          .join(", ");
+        const errorMessage = formattedErrors.map(err => `${err.field}: ${err.message}`).join(", ");
 
         throw new BadRequestError(`Validation failed: ${errorMessage}`, {
           errors: formattedErrors,
@@ -53,15 +51,13 @@ export const validateBody = (schema: ZodSchema) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const formattedErrors = error.errors.map((err) => ({
+        const formattedErrors = error.errors.map(err => ({
           field: err.path.join("."),
           message: err.message,
           code: err.code,
         }));
 
-        const errorMessage = formattedErrors
-          .map((err) => `${err.field}: ${err.message}`)
-          .join(", ");
+        const errorMessage = formattedErrors.map(err => `${err.field}: ${err.message}`).join(", ");
 
         throw new BadRequestError(`Body validation failed: ${errorMessage}`, {
           errors: formattedErrors,
@@ -80,15 +76,13 @@ export const validateParams = (schema: ZodSchema) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const formattedErrors = error.errors.map((err) => ({
+        const formattedErrors = error.errors.map(err => ({
           field: err.path.join("."),
           message: err.message,
           code: err.code,
         }));
 
-        const errorMessage = formattedErrors
-          .map((err) => `${err.field}: ${err.message}`)
-          .join(", ");
+        const errorMessage = formattedErrors.map(err => `${err.field}: ${err.message}`).join(", ");
 
         throw new BadRequestError(`Params validation failed: ${errorMessage}`, {
           errors: formattedErrors,
@@ -107,15 +101,13 @@ export const validateQuery = (schema: ZodSchema) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const formattedErrors = error.errors.map((err) => ({
+        const formattedErrors = error.errors.map(err => ({
           field: err.path.join("."),
           message: err.message,
           code: err.code,
         }));
 
-        const errorMessage = formattedErrors
-          .map((err) => `${err.field}: ${err.message}`)
-          .join(", ");
+        const errorMessage = formattedErrors.map(err => `${err.field}: ${err.message}`).join(", ");
 
         throw new BadRequestError(`Query validation failed: ${errorMessage}`, {
           errors: formattedErrors,
@@ -135,7 +127,7 @@ export const formatZodError = (error: ZodError) => {
   return {
     success: false,
     message: "Validation failed",
-    errors: error.errors.map((err) => ({
+    errors: error.errors.map(err => ({
       field: err.path.join("."),
       message: err.message,
       code: err.code,

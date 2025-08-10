@@ -99,9 +99,7 @@ describe("validateInstructorAvailability", () => {
     };
     await expect(validateInstructorAvailability(lesson)).rejects.toMatchObject({
       name: "ConflictError",
-      message: expect.stringContaining(
-        "überschneidet sich mit einem bereits bestehenden Termin"
-      ),
+      message: expect.stringContaining("überschneidet sich mit einem bereits bestehenden Termin"),
     });
   });
 
@@ -125,9 +123,7 @@ describe("validateInstructorAvailability", () => {
     };
     await expect(validateInstructorAvailability(lesson)).rejects.toMatchObject({
       name: "ConflictError",
-      message: expect.stringContaining(
-        "überschneidet sich mit einem bereits bestehenden Termin"
-      ),
+      message: expect.stringContaining("überschneidet sich mit einem bereits bestehenden Termin"),
     });
   });
 
@@ -143,9 +139,7 @@ describe("validateInstructorAvailability", () => {
       start: "2023-06-10T10:00:00Z",
       end: "2023-06-10T11:00:00Z",
     };
-    await expect(
-      validateInstructorAvailability(lesson)
-    ).resolves.toBeUndefined();
+    await expect(validateInstructorAvailability(lesson)).resolves.toBeUndefined();
   });
 });
 
@@ -199,9 +193,7 @@ describe("validateStudentAvailability", () => {
     };
     await expect(validateStudentAvailability(lesson)).rejects.toMatchObject({
       name: "ConflictError",
-      message: expect.stringContaining(
-        "überschneidet sich mit einem bereits bestehenden Termin"
-      ),
+      message: expect.stringContaining("überschneidet sich mit einem bereits bestehenden Termin"),
     });
   });
 
@@ -225,9 +217,7 @@ describe("validateStudentAvailability", () => {
     };
     await expect(validateStudentAvailability(lesson)).rejects.toMatchObject({
       name: "ConflictError",
-      message: expect.stringContaining(
-        "überschneidet sich mit einem bereits bestehenden Termin"
-      ),
+      message: expect.stringContaining("überschneidet sich mit einem bereits bestehenden Termin"),
     });
   });
 
@@ -253,8 +243,7 @@ describe("prepareCourseUpdateData", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
-    prepareCourseUpdateData = (await import("../../fahrschule/course.js"))
-      .prepareCourseUpdateData;
+    prepareCourseUpdateData = (await import("../../fahrschule/course.js")).prepareCourseUpdateData;
   });
 
   beforeEach(() => {
@@ -362,8 +351,7 @@ describe("generateUniqueCourseId", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
-    generateUniqueCourseId = (await import("../../fahrschule/course.js"))
-      .generateUniqueCourseId;
+    generateUniqueCourseId = (await import("../../fahrschule/course.js")).generateUniqueCourseId;
   });
 
   beforeEach(() => {
@@ -404,51 +392,43 @@ describe("validateCourseDates", () => {
   let BadRequestError: any;
 
   beforeAll(async () => {
-    validateCourseDates = (await import("../../fahrschule/course.js"))
-      .validateCourseDates;
-    BadRequestError = (await import("@/middleware/appError.js"))
-      .BadRequestError;
+    validateCourseDates = (await import("../../fahrschule/course.js")).validateCourseDates;
+    BadRequestError = (await import("@/middleware/appError.js")).BadRequestError;
   });
 
   it("throws if start_date is not a valid ISO string", () => {
-    expect(() =>
-      validateCourseDates("invalid-date", "2023-06-10T10:00:00Z")
-    ).toThrow(BadRequestError);
+    expect(() => validateCourseDates("invalid-date", "2023-06-10T10:00:00Z")).toThrow(
+      BadRequestError
+    );
   });
 
   it("throws if end_date is not a valid ISO string", () => {
-    expect(() =>
-      validateCourseDates("2023-06-10T10:00:00Z", "invalid-date")
-    ).toThrow(BadRequestError);
+    expect(() => validateCourseDates("2023-06-10T10:00:00Z", "invalid-date")).toThrow(
+      BadRequestError
+    );
   });
 
   it("throws if start_date is after end_date", () => {
-    expect(() =>
-      validateCourseDates("2023-06-12T10:00:00Z", "2023-06-10T10:00:00Z")
-    ).toThrow(BadRequestError);
+    expect(() => validateCourseDates("2023-06-12T10:00:00Z", "2023-06-10T10:00:00Z")).toThrow(
+      BadRequestError
+    );
   });
 
   it("throws if start_date is in the past", () => {
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    expect(() => validateCourseDates(yesterday, tomorrow)).toThrow(
-      BadRequestError
-    );
+    expect(() => validateCourseDates(yesterday, tomorrow)).toThrow(BadRequestError);
   });
 
   it("throws if end_date is in the past", () => {
     const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    expect(() => validateCourseDates(tomorrow, yesterday)).toThrow(
-      BadRequestError
-    );
+    expect(() => validateCourseDates(tomorrow, yesterday)).toThrow(BadRequestError);
   });
 
   it("does not throw for valid future dates", () => {
     const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const inTwoDays = new Date(
-      Date.now() + 2 * 24 * 60 * 60 * 1000
-    ).toISOString();
+    const inTwoDays = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
     expect(() => validateCourseDates(tomorrow, inTwoDays)).not.toThrow();
   });
 });
@@ -458,8 +438,7 @@ describe("prepareCourseCreateData", () => {
   let prepareCourseCreateData: typeof import("../../fahrschule/course.js").prepareCourseCreateData;
 
   beforeAll(async () => {
-    prepareCourseCreateData = (await import("../../fahrschule/course.js"))
-      .prepareCourseCreateData;
+    prepareCourseCreateData = (await import("../../fahrschule/course.js")).prepareCourseCreateData;
   });
 
   it("prepares create data for a course with all fields", async () => {
@@ -527,11 +506,9 @@ describe("validateTrainingCourse", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
-    BadRequestError = (await import("@/middleware/appError.js"))
-      .BadRequestError;
+    BadRequestError = (await import("@/middleware/appError.js")).BadRequestError;
     NotFoundError = (await import("@/middleware/appError.js")).NotFoundError;
-    validateTrainingCourse = (await import("../../fahrschule/course.js"))
-      .validateTrainingCourse;
+    validateTrainingCourse = (await import("../../fahrschule/course.js")).validateTrainingCourse;
   });
 
   beforeEach(() => {
@@ -554,16 +531,12 @@ describe("validateTrainingCourse", () => {
     prisma.trainingCourse = {
       findUnique: jest.fn().mockResolvedValue(null as never),
     };
-    await expect(validateTrainingCourse("invalid")).rejects.toThrow(
-      NotFoundError
-    );
+    await expect(validateTrainingCourse("invalid")).rejects.toThrow(NotFoundError);
   });
 
   it("resolves if all ids in array are valid", async () => {
     prisma.trainingCourse = {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([{ id: "a" }, { id: "b" }] as never),
+      findMany: jest.fn().mockResolvedValue([{ id: "a" }, { id: "b" }] as never),
     };
     await expect(validateTrainingCourse(["a", "b"])).resolves.toBeUndefined();
   });
@@ -572,9 +545,7 @@ describe("validateTrainingCourse", () => {
     prisma.trainingCourse = {
       findMany: jest.fn().mockResolvedValue([{ id: "a" }] as never),
     };
-    await expect(validateTrainingCourse(["a", "b"])).rejects.toThrow(
-      NotFoundError
-    );
+    await expect(validateTrainingCourse(["a", "b"])).rejects.toThrow(NotFoundError);
     await expect(validateTrainingCourse(["a", "b"])).rejects.toThrow(/b/);
   });
 });

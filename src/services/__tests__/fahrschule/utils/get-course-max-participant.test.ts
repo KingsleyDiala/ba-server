@@ -37,17 +37,13 @@ describe("getCurrentMaxParticipants", () => {
   });
 
   it("returns 0 if course does not exist", async () => {
-    (prisma.trainingCourse.findUnique as jest.Mock).mockResolvedValue(
-      null as never
-    );
+    (prisma.trainingCourse.findUnique as jest.Mock).mockResolvedValue(null as never);
     const result = await getCurrentMaxParticipants("course2");
     expect(result).toBe(0);
   });
 
   it("returns 0 if max_participants is undefined", async () => {
-    (prisma.trainingCourse.findUnique as jest.Mock).mockResolvedValue(
-      {} as never
-    );
+    (prisma.trainingCourse.findUnique as jest.Mock).mockResolvedValue({} as never);
     const result = await getCurrentMaxParticipants("course3");
     expect(result).toBe(0);
   });

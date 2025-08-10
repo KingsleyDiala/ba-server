@@ -14,9 +14,6 @@ const tuvRoutes = express.Router();
 tuvRoutes.post("/", protect, auditLogMiddleware("Tuv"), registerTuv);
 tuvRoutes.get("/", protect, getTuvs);
 tuvRoutes.post("/delete", protect, auditLogMiddleware("Tuv"), deleteTuv);
-tuvRoutes
-  .route("/tuv")
-  .get(protect, getTuv)
-  .patch(protect, auditLogMiddleware("Tuv"), updateTuv);
+tuvRoutes.route("/tuv").get(protect, getTuv).patch(protect, auditLogMiddleware("Tuv"), updateTuv);
 
 export default tuvRoutes;

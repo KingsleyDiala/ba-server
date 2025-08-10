@@ -7,7 +7,7 @@ const createTestPlannerSchema = z.object({
   type: z.nativeEnum(TrainingTestType),
   status: z.nativeEnum(ExamStatus).optional(),
   test_center: z.string().min(6),
-  date: z.string().refine((val) => !isNaN(Date.parse(val)), {
+  date: z.string().refine(val => !isNaN(Date.parse(val)), {
     message: "A valid date is required (format YYYY-MM-DD)",
   }),
   seats_available: z.number().int().nonnegative(),
@@ -21,56 +21,47 @@ const updateTestPlannerSchema = createTestPlannerSchema.partial().extend({
   deleted_at: z
     .string()
     .optional()
-    .refine((val) => !val || !isNaN(Date.parse(val)), {
+    .refine(val => !val || !isNaN(Date.parse(val)), {
       message: "deleted_at must be a valid ISO8601 date",
     }),
   archived_at: z
     .string()
     .optional()
-    .refine((val) => !val || !isNaN(Date.parse(val)), {
+    .refine(val => !val || !isNaN(Date.parse(val)), {
       message: "archived_at must be a valid ISO8601 date",
     }),
 });
 
 // Middleware
-const createTestPlannerValidatorMiddleware = expressAsyncHandler(
-  async (req, res, next) => {
-    try {
+const createTestPlannerValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  try {
+    req.body.seats_available = Number(req.body.seats_available);
+    if (req.body.seats_booked !== undefined) req.body.seats_booked = Number(req.body.seats_booked);
+    createTestPlannerSchema.parse(req.body);
+    next();
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json(err.errors);
+    } else {
+      next(err);
+    }
+  }
+});
+
+const updateTestPlannerValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  try {
+    if (req.body.seats_available !== undefined)
       req.body.seats_available = Number(req.body.seats_available);
-      if (req.body.seats_booked !== undefined)
-        req.body.seats_booked = Number(req.body.seats_booked);
-      createTestPlannerSchema.parse(req.body);
-      next();
-    } catch (err) {
-      if (err instanceof z.ZodError) {
-        res.status(400).json(err.errors);
-      } else {
-        next(err);
-      }
+    if (req.body.seats_booked !== undefined) req.body.seats_booked = Number(req.body.seats_booked);
+    updateTestPlannerSchema.parse(req.body);
+    next();
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json(err.errors);
+    } else {
+      next(err);
     }
   }
-);
+});
 
-const updateTestPlannerValidatorMiddleware = expressAsyncHandler(
-  async (req, res, next) => {
-    try {
-      if (req.body.seats_available !== undefined)
-        req.body.seats_available = Number(req.body.seats_available);
-      if (req.body.seats_booked !== undefined)
-        req.body.seats_booked = Number(req.body.seats_booked);
-      updateTestPlannerSchema.parse(req.body);
-      next();
-    } catch (err) {
-      if (err instanceof z.ZodError) {
-        res.status(400).json(err.errors);
-      } else {
-        next(err);
-      }
-    }
-  }
-);
-
-export {
-  createTestPlannerValidatorMiddleware,
-  updateTestPlannerValidatorMiddleware,
-};
+export { createTestPlannerValidatorMiddleware, updateTestPlannerValidatorMiddleware };

@@ -40,9 +40,7 @@ type CreateAccountData = {
 };
 
 // Account update data type
-type UpdateAccountData = Partial<
-  Omit<Account, "id" | "created_at" | "entity_type" | "entity_id">
->;
+type UpdateAccountData = Partial<Omit<Account, "id" | "created_at" | "entity_type" | "entity_id">>;
 
 // Return all accounts
 async function getAllAccountsService(): Promise<AccountWithRelations[]> {
@@ -114,23 +112,12 @@ async function getAccountService({
 }
 
 // Create new account
-async function createAccountService(
-  data: CreateAccountData
-): Promise<AccountWithRelations> {
-  const {
-    email,
-    password,
-    entity_type,
-    entity_id,
-    provider = "local",
-    ...rest
-  } = data;
+async function createAccountService(data: CreateAccountData): Promise<AccountWithRelations> {
+  const { email, password, entity_type, entity_id, provider = "local", ...rest } = data;
 
   // Validate required fields
   if (!email || !entity_type || !entity_id) {
-    throw new BadRequestError(
-      "Email, entity_type, and entity_id are required."
-    );
+    throw new BadRequestError("Email, entity_type, and entity_id are required.");
   }
 
   // Check if account with email already exists
@@ -145,9 +132,7 @@ async function createAccountService(
     entity_id,
   });
   if (existingEntityAccount) {
-    throw new ConflictError(
-      `Account for ${entity_type} with ID ${entity_id} already exists.`
-    );
+    throw new ConflictError(`Account for ${entity_type} with ID ${entity_id} already exists.`);
   }
 
   // Validate the entity exists
@@ -190,9 +175,7 @@ async function updateAccountService(
   const recordExist = await checkAccountExist({ id });
 
   if (!recordExist) {
-    throw new NotFoundError(
-      `Account not found! Cannot update account with id ${id}.`
-    );
+    throw new NotFoundError(`Account not found! Cannot update account with id ${id}.`);
   }
 
   // Hash password if being updated
@@ -220,9 +203,7 @@ async function deleteAccountsService(ids: string[]): Promise<boolean> {
     const recordExist = await checkAccountExist({ id });
 
     if (!recordExist) {
-      throw new NotFoundError(
-        `Account not found! Cannot delete account with ID ${id}.`
-      );
+      throw new NotFoundError(`Account not found! Cannot delete account with ID ${id}.`);
     }
   }
 
@@ -325,9 +306,7 @@ async function authenticateAccountService({
 }
 
 // Generate password reset token
-async function generatePasswordResetTokenService(
-  email: string
-): Promise<string> {
+async function generatePasswordResetTokenService(email: string): Promise<string> {
   const account = await prisma.account.findFirst({
     where: {
       email,
@@ -417,10 +396,7 @@ async function verifyEmailService(accountId: string): Promise<boolean> {
 }
 
 // Validate that the entity (User/Student/Instructor) exists
-async function validateEntity(
-  entity_type: EntityType,
-  entity_id: string
-): Promise<void> {
+async function validateEntity(entity_type: EntityType, entity_id: string): Promise<void> {
   let exists = false;
 
   switch (entity_type) {

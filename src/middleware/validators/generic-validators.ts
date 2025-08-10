@@ -24,7 +24,7 @@ const ticketValidationFields: ValidationChain[] = [
 
 const validateRequest = (fields: ValidationChain[]) =>
   expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
+    await Promise.all(fields.map(field => field.run(req)));
 
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -39,12 +39,6 @@ const validateRequest = (fields: ValidationChain[]) =>
     next();
   });
 
-export const updateValidatorMiddleware = validateRequest(
-  updateValidationFields
-);
-export const deleteValidatorMiddleware = validateRequest(
-  deleteValidationFields
-);
-export const registerTicketValidatorMiddleware = validateRequest(
-  ticketValidationFields
-);
+export const updateValidatorMiddleware = validateRequest(updateValidationFields);
+export const deleteValidatorMiddleware = validateRequest(deleteValidationFields);
+export const registerTicketValidatorMiddleware = validateRequest(ticketValidationFields);

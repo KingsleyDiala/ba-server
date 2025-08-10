@@ -17,9 +17,7 @@ function toISODateFormat(input: string | Date) {
       date = parseISO(input);
     }
   } else {
-    throw new Error(
-      "Invalid date input. Must be a Date object or ISO date string."
-    );
+    throw new Error("Invalid date input. Must be a Date object or ISO date string.");
   }
 
   if (!isValid(date)) {

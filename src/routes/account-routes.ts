@@ -16,10 +16,7 @@ import {
   getAllAccounts,
   deleteAccounts,
 } from "../controllers/account-controller.js";
-import {
-  authenticate,
-  authenticateAccount,
-} from "../middleware/account-auth-middleware.js";
+import { authenticate, authenticateAccount } from "../middleware/account-auth-middleware.js";
 import { passwordResetLimiter } from "../middleware/rateLimiterMiddlware.js";
 import { validateZod } from "../middleware/validators/zod-validation.js";
 import {
@@ -55,28 +52,13 @@ router.post(
 
 // Protected routes (authentication required)
 // Additional rate limiting can be applied here if needed
-router.post(
-  "/register",
-  authenticateAccount,
-  validateZod(registerAccountSchema),
-  registerAccount
-);
+router.post("/register", authenticateAccount, validateZod(registerAccountSchema), registerAccount);
 router.post("/logout", authenticateAccount, logoutAccount);
 router.post("/logout-all", authenticateAccount, logoutAllDevices);
 router.post("/refresh-token", refreshTokens); // No auth required, uses refresh token from cookie
 router.get("/profile", authenticate, getAccountProfile);
-router.put(
-  "/profile",
-  authenticate,
-  validateZod(updateAccountProfileSchema),
-  updateAccountProfile
-);
-router.post(
-  "/verify-email",
-  authenticate,
-  validateZod(verifyEmailSchema),
-  verifyEmail
-);
+router.put("/profile", authenticate, validateZod(updateAccountProfileSchema), updateAccountProfile);
+router.post("/verify-email", authenticate, validateZod(verifyEmailSchema), verifyEmail);
 router.get("/sessions", authenticate, getActiveSessions);
 
 // Entity-related routes
@@ -94,18 +76,8 @@ router.get(
 );
 
 // Admin routes (additional authorization middleware would be needed)
-router.get(
-  "/admin/accounts",
-  authenticate,
-  validateZod(getAllAccountsQuerySchema),
-  getAllAccounts
-);
-router.delete(
-  "/admin/accounts",
-  authenticate,
-  validateZod(deleteAccountsSchema),
-  deleteAccounts
-);
+router.get("/admin/accounts", authenticate, validateZod(getAllAccountsQuerySchema), getAllAccounts);
+router.delete("/admin/accounts", authenticate, validateZod(deleteAccountsSchema), deleteAccounts);
 
 // Health check
 router.get("/health", (_req, res) => {

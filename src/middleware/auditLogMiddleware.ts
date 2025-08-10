@@ -15,9 +15,7 @@ function stripFiles(obj: any) {
       (typeof obj[key] === "function" ||
         Buffer.isBuffer(obj[key]) ||
         (typeof obj[key] === "object" &&
-          (obj[key] instanceof File ||
-            obj[key] instanceof Blob ||
-            Buffer.isBuffer(obj[key]))))
+          (obj[key] instanceof File || obj[key] instanceof Blob || Buffer.isBuffer(obj[key]))))
     ) {
       // skip file-like or function fields
       continue;

@@ -39,16 +39,15 @@ export async function getAccountRolesService(accountId: string) {
   }
 
   // Extract role names and permissions
-  const roles = account.roles.map((accountRole) => ({
+  const roles = account.roles.map(accountRole => ({
     id: accountRole.role?.id,
     name: accountRole.role?.name,
-    permissions:
-      accountRole.role?.permissions.map((rp) => rp.permission.name) || [],
+    permissions: accountRole.role?.permissions.map(rp => rp.permission.name) || [],
   }));
 
   return {
     accountId: account.id,
-    roles: roles.filter((role) => role.name), // Filter out any null roles
+    roles: roles.filter(role => role.name), // Filter out any null roles
   };
 }
 
@@ -60,10 +59,10 @@ export async function hasAccountRoles(
   requiredRoles: string[]
 ): Promise<boolean> {
   const accountRoles = await getAccountRolesService(accountId);
-  const accountRoleNames = accountRoles.roles.map((role) => role.name);
+  const accountRoleNames = accountRoles.roles.map(role => role.name);
 
   // Check if account has any of the required roles
-  return requiredRoles.some((role) => accountRoleNames.includes(role));
+  return requiredRoles.some(role => accountRoleNames.includes(role));
 }
 
 /**
@@ -77,13 +76,11 @@ export async function hasAccountPermissions(
 
   // Get all permissions from all roles
   const accountPermissions = accountRoles.roles
-    .flatMap((role) => role.permissions)
+    .flatMap(role => role.permissions)
     .filter((permission, index, array) => array.indexOf(permission) === index); // Remove duplicates
 
   // Check if account has any of the required permissions
-  return requiredPermissions.some((permission) =>
-    accountPermissions.includes(permission)
-  );
+  return requiredPermissions.some(permission => accountPermissions.includes(permission));
 }
 
 /**
@@ -181,7 +178,7 @@ export async function createRole(name: string, permissionIds?: string[]) {
   // Assign permissions if provided
   if (permissionIds && permissionIds.length > 0) {
     await Promise.all(
-      permissionIds.map((permissionId) =>
+      permissionIds.map(permissionId =>
         prisma.rolePermission.create({
           data: {
             role_id: role.id,

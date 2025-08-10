@@ -28,7 +28,7 @@ const deleteCreditTransactionValidationFields: ValidationChain[] = [
 
 const validateRequest = (fields: ValidationChain[]) =>
   expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
+    await Promise.all(fields.map(field => field.run(req)));
 
     const errors = validationResult(req);
     if (!errors.isEmpty()) {

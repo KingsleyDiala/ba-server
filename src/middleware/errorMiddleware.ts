@@ -8,12 +8,7 @@ const notFound = (req: Request, _: Response, next: NextFunction) => {
 };
 
 // Middleware to handle all errors
-const errorHandler = (
-  err: AppError,
-  _: Request,
-  res: Response,
-  __: NextFunction
-) => {
+const errorHandler = (err: AppError, _: Request, res: Response, __: NextFunction) => {
   const statusCode = err.statusCode || 500;
   const message = err.message || "Internal Server Error";
   const details = err.details || {};

@@ -18,9 +18,7 @@ export async function ensureSystemAccount(): Promise<void> {
     });
 
     if (existingAccount) {
-      console.log(
-        `[${new Date().toISOString()}] System account already exists`
-      );
+      console.log(`[${new Date().toISOString()}] System account already exists`);
       return;
     }
 
@@ -43,10 +41,7 @@ export async function ensureSystemAccount(): Promise<void> {
       email: systemAccount.email,
     });
   } catch (error) {
-    console.error(
-      `[${new Date().toISOString()}] Failed to create system account:`,
-      error
-    );
+    console.error(`[${new Date().toISOString()}] Failed to create system account:`, error);
     // Don't throw - system account creation failure shouldn't stop the server
   }
 }
@@ -65,14 +60,9 @@ export async function initializeSystemData(): Promise<void> {
     // await ensureSystemRoles();
     // await ensureDefaultSettings();
 
-    console.log(
-      `[${new Date().toISOString()}] System data initialization completed`
-    );
+    console.log(`[${new Date().toISOString()}] System data initialization completed`);
   } catch (error) {
-    console.error(
-      `[${new Date().toISOString()}] System data initialization failed:`,
-      error
-    );
+    console.error(`[${new Date().toISOString()}] System data initialization failed:`, error);
     throw error;
   }
 }

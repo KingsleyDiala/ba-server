@@ -33,9 +33,7 @@ describe("validateCourseDateNoOverlap", () => {
   };
 
   it("does not throw if there are no overlapping courses", async () => {
-    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue(
-      [] as never
-    );
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue([] as never);
     await expect(validateCourseDateNoOverlap(params)).resolves.toBeUndefined();
   });
 
@@ -48,24 +46,16 @@ describe("validateCourseDateNoOverlap", () => {
         end_date: "2024-06-12",
       },
     ];
-    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue(
-      overlap as never
-    );
-    await expect(validateCourseDateNoOverlap(params)).rejects.toThrow(
-      ConflictError
-    );
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue(overlap as never);
+    await expect(validateCourseDateNoOverlap(params)).rejects.toThrow(ConflictError);
     await expect(validateCourseDateNoOverlap(params)).rejects.toThrow(
       "Die Kurstermine überschneiden sich mit einem anderen Kurs in dieser Filiale und Klasse."
     );
   });
 
   it("excludes the current course id when updating", async () => {
-    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue(
-      [] as never
-    );
-    await expect(
-      validateCourseDateNoOverlap({ ...params, id: "c1" })
-    ).resolves.toBeUndefined();
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue([] as never);
+    await expect(validateCourseDateNoOverlap({ ...params, id: "c1" })).resolves.toBeUndefined();
     expect(prisma.trainingCourse.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -76,19 +66,14 @@ describe("validateCourseDateNoOverlap", () => {
   });
 
   it("passes correct query to prisma", async () => {
-    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue(
-      [] as never
-    );
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue([] as never);
     await validateCourseDateNoOverlap(params);
     expect(prisma.trainingCourse.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           branch_id: params.branch_id,
           classes: expect.any(Object),
-          AND: [
-            { start_date: { lt: params.end_date } },
-            { end_date: { gt: params.start_date } },
-          ],
+          AND: [{ start_date: { lt: params.end_date } }, { end_date: { gt: params.start_date } }],
         }),
       })
     );

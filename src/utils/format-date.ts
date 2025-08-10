@@ -6,15 +6,9 @@ type FormatDateOptions = {
   locale?: Locale;
 };
 
-export function formatDate(
-  date: Date | string | number,
-  options?: FormatDateOptions
-): string {
+export function formatDate(date: Date | string | number, options?: FormatDateOptions): string {
   if (!date) return "";
   const { formatStr = "dd.MM.yyyy", locale = de } = options || {};
-  const dateObj =
-    typeof date === "string" || typeof date === "number"
-      ? new Date(date)
-      : date;
+  const dateObj = typeof date === "string" || typeof date === "number" ? new Date(date) : date;
   return formatDateFns(dateObj, formatStr, { locale });
 }

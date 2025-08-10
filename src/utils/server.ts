@@ -2,10 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import {
-  customLimiter,
-  globalLimiter,
-} from "@/middleware/rateLimiterMiddlware.js";
+import { customLimiter, globalLimiter } from "@/middleware/rateLimiterMiddlware.js";
 import accountRoutes from "@/routes/account-routes.js";
 import adminRoutes from "@/routes/admin-routes.js";
 import userRoutes from "@/routes/userRoutes.js";
@@ -100,11 +97,7 @@ export function createServer() {
   app.use("/api/v1/fahrschule/instructors", customLimiter, instructorRoutes);
   app.use("/api/v1/fahrschule/branches", customLimiter, branchRoutes);
   app.use("/api/v1/fahrschule/classes", customLimiter, classRoutes);
-  app.use(
-    "/api/v1/fahrschule/payment-methods",
-    customLimiter,
-    studentPaymentMethodRoutes
-  );
+  app.use("/api/v1/fahrschule/payment-methods", customLimiter, studentPaymentMethodRoutes);
   app.use("/api/v1/fahrschule/tuvs", customLimiter, tuvRoutes);
   app.use("/api/v1/fahrschule/invoices", customLimiter, invoiceRoutes);
   app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
@@ -112,48 +105,16 @@ export function createServer() {
   app.use("/api/v1/fahrschule/benefactors", customLimiter, benefactorRoutes);
   app.use("/api/v1/fahrschule/vehicles", customLimiter, vehicleRoutes);
   app.use("/api/v1/fahrschule/test-plans", customLimiter, testPlannerRoutes);
-  app.use(
-    "/api/v1/fahrschule/available-test-plans",
-    customLimiter,
-    availableTestPlansRoutes
-  );
-  app.use(
-    "/api/v1/fahrschule/appointments",
-    customLimiter,
-    trainingAppointmentsRoutes
-  );
+  app.use("/api/v1/fahrschule/available-test-plans", customLimiter, availableTestPlansRoutes);
+  app.use("/api/v1/fahrschule/appointments", customLimiter, trainingAppointmentsRoutes);
   app.use("/api/v1/fahrschule/price-lists", customLimiter, priceListRoutes);
-  app.use(
-    "/api/v1/fahrschule/price-list-items",
-    customLimiter,
-    priceListItemsRoutes
-  );
+  app.use("/api/v1/fahrschule/price-list-items", customLimiter, priceListItemsRoutes);
   app.use("/api/v1/fahrschule/tax-rates", customLimiter, taxRateRoutes);
-  app.use(
-    "/api/v1/fahrschule/price-list-entry-types",
-    customLimiter,
-    priceListEntryTypeRoutes
-  );
-  app.use(
-    "/api/v1/fahrschule/price-list-products",
-    customLimiter,
-    priceListEntryProductsRoutes
-  );
-  app.use(
-    "/api/v1/fahrschule/training-details",
-    customLimiter,
-    trainingDetailRoutes
-  );
-  app.use(
-    "/api/v1/fahrschule/featured-images",
-    customLimiter,
-    featuredImageRouter
-  );
-  app.use(
-    "/api/v1/fahrschule/credit-transactions",
-    customLimiter,
-    creditTransactionRoutes
-  );
+  app.use("/api/v1/fahrschule/price-list-entry-types", customLimiter, priceListEntryTypeRoutes);
+  app.use("/api/v1/fahrschule/price-list-products", customLimiter, priceListEntryProductsRoutes);
+  app.use("/api/v1/fahrschule/training-details", customLimiter, trainingDetailRoutes);
+  app.use("/api/v1/fahrschule/featured-images", customLimiter, featuredImageRouter);
+  app.use("/api/v1/fahrschule/credit-transactions", customLimiter, creditTransactionRoutes);
 
   app.get("/", (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });

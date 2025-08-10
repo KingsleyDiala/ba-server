@@ -52,7 +52,7 @@ export const authLimiter = isDev
       skipSuccessfulRequests: true,
       skipFailedRequests: false,
       // Custom key generator to include user agent for better tracking
-      keyGenerator: (req) => {
+      keyGenerator: req => {
         return `${req.ip}_${req.get("User-Agent")?.slice(0, 50) || "unknown"}`;
       },
     });
@@ -65,9 +65,7 @@ export const customLimiter = isDev
       max: 100, // Limit each IP to 100 requests per window (reduced from 500 for better control)
       standardHeaders: true,
       legacyHeaders: false,
-      message: createErrorResponse(
-        "Too many requests, please try again after 15 minutes."
-      ),
+      message: createErrorResponse("Too many requests, please try again after 15 minutes."),
       skipSuccessfulRequests: false,
       skipFailedRequests: false,
     });
@@ -86,7 +84,7 @@ export const passwordResetLimiter = isDev
       skipSuccessfulRequests: false,
       skipFailedRequests: false,
       // Use email as key for password reset attempts
-      keyGenerator: (req) => {
+      keyGenerator: req => {
         const email = req.body?.email;
         return email ? `pwd_reset_${email}` : req.ip;
       },

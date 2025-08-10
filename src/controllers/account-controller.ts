@@ -167,131 +167,123 @@ const loginAccount = expressAsyncHandler(
 );
 
 // Logout from current device
-const logoutAccount = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const account = req.account;
-    const deviceId = req.headers["x-device-id"] as string;
+const logoutAccount = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const account = req.account;
+  const deviceId = req.headers["x-device-id"] as string;
 
-    if (!deviceId) {
-      throw new BadRequestError("Device ID is required");
-    }
-
-    // Revoke current session
-    await revokeSessionByDeviceService(account.id, deviceId);
-
-    // Log logout
-    await createAuditLogService({
-      account_id: account.id,
-      action: "LOGOUT_SUCCESS",
-      entity: "Account",
-      entity_id: account.id,
-      ip_address: req.ip,
-      user_agent: req.get("User-Agent"),
-    });
-
-    // Clear cookies
-    res.clearCookie("accessToken");
-    res.clearCookie("refreshToken");
-
-    res.status(200).json({
-      success: true,
-      message: "Logged out successfully",
-    });
+  if (!deviceId) {
+    throw new BadRequestError("Device ID is required");
   }
-);
+
+  // Revoke current session
+  await revokeSessionByDeviceService(account.id, deviceId);
+
+  // Log logout
+  await createAuditLogService({
+    account_id: account.id,
+    action: "LOGOUT_SUCCESS",
+    entity: "Account",
+    entity_id: account.id,
+    ip_address: req.ip,
+    user_agent: req.get("User-Agent"),
+  });
+
+  // Clear cookies
+  res.clearCookie("accessToken");
+  res.clearCookie("refreshToken");
+
+  res.status(200).json({
+    success: true,
+    message: "Logged out successfully",
+  });
+});
 
 // Refresh tokens
-const refreshTokens = expressAsyncHandler(
-  async (req: Request, res: Response): Promise<void> => {
-    const refreshToken = req.cookies.refreshToken;
+const refreshTokens = expressAsyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const refreshToken = req.cookies.refreshToken;
 
-    if (!refreshToken) {
-      res.status(401).json({
-        success: false,
-        message: "Refresh token not provided",
-      });
-      return;
-    }
-
-    try {
-      // Refresh the tokens
-      const newTokens = await refreshTokensService(refreshToken);
-
-      // Set new tokens as HTTP-only cookies
-      res.cookie("accessToken", newTokens.accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: 15 * 60 * 1000, // 15 minutes
-      });
-
-      res.cookie("refreshToken", newTokens.refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      });
-
-      res.status(200).json({
-        success: true,
-        message: "Tokens refreshed successfully",
-      });
-    } catch (error) {
-      // Clear invalid cookies
-      res.clearCookie("accessToken");
-      res.clearCookie("refreshToken");
-
-      res.status(401).json({
-        success: false,
-        message: "Invalid or expired refresh token",
-      });
-    }
+  if (!refreshToken) {
+    res.status(401).json({
+      success: false,
+      message: "Refresh token not provided",
+    });
+    return;
   }
-);
 
-// Logout from all devices
-const logoutAllDevices = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const account = req.account;
+  try {
+    // Refresh the tokens
+    const newTokens = await refreshTokensService(refreshToken);
 
-    // Revoke all sessions
-    await revokeAllSessionsService(account.id);
-
-    // Log logout from all devices
-    await createAuditLogService({
-      account_id: account.id,
-      action: "LOGOUT_ALL_DEVICES",
-      entity: "Account",
-      entity_id: account.id,
-      ip_address: req.ip,
-      user_agent: req.get("User-Agent"),
+    // Set new tokens as HTTP-only cookies
+    res.cookie("accessToken", newTokens.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      maxAge: 15 * 60 * 1000, // 15 minutes
     });
 
-    // Clear cookies
+    res.cookie("refreshToken", newTokens.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Tokens refreshed successfully",
+    });
+  } catch (error) {
+    // Clear invalid cookies
     res.clearCookie("accessToken");
     res.clearCookie("refreshToken");
 
-    res.status(200).json({
-      success: true,
-      message: "Logged out from all devices successfully",
+    res.status(401).json({
+      success: false,
+      message: "Invalid or expired refresh token",
     });
   }
-);
+});
+
+// Logout from all devices
+const logoutAllDevices = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const account = req.account;
+
+  // Revoke all sessions
+  await revokeAllSessionsService(account.id);
+
+  // Log logout from all devices
+  await createAuditLogService({
+    account_id: account.id,
+    action: "LOGOUT_ALL_DEVICES",
+    entity: "Account",
+    entity_id: account.id,
+    ip_address: req.ip,
+    user_agent: req.get("User-Agent"),
+  });
+
+  // Clear cookies
+  res.clearCookie("accessToken");
+  res.clearCookie("refreshToken");
+
+  res.status(200).json({
+    success: true,
+    message: "Logged out from all devices successfully",
+  });
+});
 
 // Get account profile
-const getAccountProfile = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const account = req.account;
+const getAccountProfile = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const account = req.account;
 
-    const profile = await getAccountService({ id: account.id });
+  const profile = await getAccountService({ id: account.id });
 
-    res.status(200).json({
-      success: true,
-      message: "Account profile retrieved successfully",
-      data: profile,
-    });
-  }
-);
+  res.status(200).json({
+    success: true,
+    message: "Account profile retrieved successfully",
+    data: profile,
+  });
+});
 
 // Update account profile
 const updateAccountProfile = expressAsyncHandler(
@@ -329,8 +321,7 @@ const requestPasswordReset = expressAsyncHandler(
 
     res.status(200).json({
       success: true,
-      message:
-        "If an account with this email exists, a password reset link has been sent",
+      message: "If an account with this email exists, a password reset link has been sent",
     });
   }
 );
@@ -364,19 +355,17 @@ const verifyEmail = expressAsyncHandler(
 );
 
 // Get active sessions
-const getActiveSessions = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const account = req.account;
+const getActiveSessions = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const account = req.account;
 
-    const sessions = await getActiveSessionsService(account.id);
+  const sessions = await getActiveSessionsService(account.id);
 
-    res.status(200).json({
-      success: true,
-      message: "Active sessions retrieved successfully",
-      data: sessions,
-    });
-  }
-);
+  res.status(200).json({
+    success: true,
+    message: "Active sessions retrieved successfully",
+    data: sessions,
+  });
+});
 
 // Create account for entity
 const createAccountForEntity = expressAsyncHandler(
@@ -410,47 +399,37 @@ const createAccountForEntity = expressAsyncHandler(
 );
 
 // Get account by entity
-const getAccountByEntity = expressAsyncHandler(
-  async (req: Request, res: Response) => {
-    const { entity_type, entity_id } = req.params;
+const getAccountByEntity = expressAsyncHandler(async (req: Request, res: Response) => {
+  const { entity_type, entity_id } = req.params;
 
-    // Validate entity_type
-    if (!Object.values(EntityType).includes(entity_type as EntityType)) {
-      throw new BadRequestError(`Invalid entity_type: ${entity_type}`);
-    }
-
-    const account = await getAccountByEntityService(
-      entity_type as EntityType,
-      entity_id
-    );
-
-    res.status(200).json({
-      success: true,
-      message: "Account retrieved successfully",
-      data: account,
-    });
+  // Validate entity_type
+  if (!Object.values(EntityType).includes(entity_type as EntityType)) {
+    throw new BadRequestError(`Invalid entity_type: ${entity_type}`);
   }
-);
+
+  const account = await getAccountByEntityService(entity_type as EntityType, entity_id);
+
+  res.status(200).json({
+    success: true,
+    message: "Account retrieved successfully",
+    data: account,
+  });
+});
 
 // Get all accounts (admin only)
-const getAllAccounts = expressAsyncHandler(
-  async (_req: Request, res: Response) => {
-    const accounts = await getAllAccountsService();
+const getAllAccounts = expressAsyncHandler(async (_req: Request, res: Response) => {
+  const accounts = await getAllAccountsService();
 
-    res.status(200).json({
-      success: true,
-      message: "Accounts retrieved successfully",
-      data: accounts,
-    });
-  }
-);
+  res.status(200).json({
+    success: true,
+    message: "Accounts retrieved successfully",
+    data: accounts,
+  });
+});
 
 // Delete accounts (admin only)
 const deleteAccounts = expressAsyncHandler(
-  async (
-    req: Request<{}, {}, DeleteAccountsBody> & AuthenticatedRequest,
-    res: Response
-  ) => {
+  async (req: Request<{}, {}, DeleteAccountsBody> & AuthenticatedRequest, res: Response) => {
     const { account_ids } = req.body;
     const adminAccount = req.account;
 

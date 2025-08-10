@@ -38,11 +38,7 @@ studentRoutes
     auditLogMiddleware("Student"),
     deleteStudent
   )
-  .get(
-    authenticateAccount,
-    authorizeAccountPermissions("READ_USERS"),
-    getStudents
-  );
+  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getStudents);
 
 studentRoutes
   .route("/:id")
@@ -53,11 +49,7 @@ studentRoutes
     auditLogMiddleware("Student"),
     updateStudent
   )
-  .get(
-    authenticateAccount,
-    authorizeAccountPermissions("READ_USERS"),
-    getStudent
-  );
+  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getStudent);
 
 studentRoutes.get(
   "/:id/instructors",

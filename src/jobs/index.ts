@@ -1,15 +1,6 @@
-import {
-  startSessionCleanupJob,
-  stopSessionCleanupJob,
-} from "./session-cleanup.js";
-import {
-  startCourseStatusUpdateJob,
-  stopCourseStatusUpdateJob,
-} from "./course-status-update.js";
-import {
-  startLoginLogCleanupJob,
-  stopLoginLogCleanupJob,
-} from "./login-log-cleanup.js";
+import { startSessionCleanupJob, stopSessionCleanupJob } from "./session-cleanup.js";
+import { startCourseStatusUpdateJob, stopCourseStatusUpdateJob } from "./course-status-update.js";
+import { startLoginLogCleanupJob, stopLoginLogCleanupJob } from "./login-log-cleanup.js";
 
 /**
  * Central cron job manager
@@ -40,9 +31,7 @@ export function getJobsEnvironmentInfo(): {
   return {
     environment,
     jobsEnabled,
-    reason: jobsEnabled
-      ? undefined
-      : `Cron jobs are disabled in ${environment} environment`,
+    reason: jobsEnabled ? undefined : `Cron jobs are disabled in ${environment} environment`,
   };
 }
 
@@ -71,14 +60,9 @@ export function startAllJobs(): void {
     // Start login log cleanup job
     startLoginLogCleanupJob();
 
-    console.log(
-      `[${new Date().toISOString()}] All cron jobs started successfully`
-    );
+    console.log(`[${new Date().toISOString()}] All cron jobs started successfully`);
   } catch (error) {
-    console.error(
-      `[${new Date().toISOString()}] Failed to start cron jobs:`,
-      error
-    );
+    console.error(`[${new Date().toISOString()}] Failed to start cron jobs:`, error);
     throw error;
   }
 }
@@ -90,9 +74,7 @@ export function stopAllJobs(): void {
   const { environment, jobsEnabled } = getJobsEnvironmentInfo();
 
   if (!jobsEnabled) {
-    console.log(
-      `[${new Date().toISOString()}] No cron jobs to stop in ${environment} environment`
-    );
+    console.log(`[${new Date().toISOString()}] No cron jobs to stop in ${environment} environment`);
     return;
   }
 
@@ -108,14 +90,9 @@ export function stopAllJobs(): void {
     // Stop login log cleanup job
     stopLoginLogCleanupJob();
 
-    console.log(
-      `[${new Date().toISOString()}] All cron jobs stopped successfully`
-    );
+    console.log(`[${new Date().toISOString()}] All cron jobs stopped successfully`);
   } catch (error) {
-    console.error(
-      `[${new Date().toISOString()}] Failed to stop cron jobs:`,
-      error
-    );
+    console.error(`[${new Date().toISOString()}] Failed to stop cron jobs:`, error);
     throw error;
   }
 }

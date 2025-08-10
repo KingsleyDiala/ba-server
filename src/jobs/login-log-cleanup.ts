@@ -72,11 +72,7 @@ export async function executeLoginLogCleanup(): Promise<{
       return { success: true, deletedCount: 0, retentionDays };
     }
 
-    console.log(
-      `[${new Date().toISOString()}] Found ${
-        logsToDelete.length
-      } login logs to delete`
-    );
+    console.log(`[${new Date().toISOString()}] Found ${logsToDelete.length} login logs to delete`);
 
     // Delete the logs
     const deleteResult = await prisma.loginLog.deleteMany({
@@ -100,7 +96,7 @@ export async function executeLoginLogCleanup(): Promise<{
           cutoff_date: cutoffDate.toISOString(),
           deleted_count: deleteResult.count,
           execution_time: new Date().toISOString(),
-          sample_deleted_logs: logsToDelete.slice(0, 5).map((log) => ({
+          sample_deleted_logs: logsToDelete.slice(0, 5).map(log => ({
             id: log.id,
             account_id: log.account_id,
             login_at: log.login_at,
@@ -109,17 +105,12 @@ export async function executeLoginLogCleanup(): Promise<{
         },
       });
     } catch (auditError) {
-      console.error(
-        `[${new Date().toISOString()}] Failed to create audit log:`,
-        auditError
-      );
+      console.error(`[${new Date().toISOString()}] Failed to create audit log:`, auditError);
       // Don't fail the main operation if audit logging fails
     }
 
     console.log(
-      `[${new Date().toISOString()}] Successfully deleted ${
-        deleteResult.count
-      } login logs`
+      `[${new Date().toISOString()}] Successfully deleted ${deleteResult.count} login logs`
     );
 
     return {
@@ -128,12 +119,8 @@ export async function executeLoginLogCleanup(): Promise<{
       retentionDays,
     };
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error";
-    console.error(
-      `[${new Date().toISOString()}] Login log cleanup job failed:`,
-      error
-    );
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    console.error(`[${new Date().toISOString()}] Login log cleanup job failed:`, error);
 
     // Create error audit log
     try {
@@ -150,10 +137,7 @@ export async function executeLoginLogCleanup(): Promise<{
         },
       });
     } catch (auditError) {
-      console.error(
-        `[${new Date().toISOString()}] Failed to create error audit log:`,
-        auditError
-      );
+      console.error(`[${new Date().toISOString()}] Failed to create error audit log:`, auditError);
     }
 
     return {
@@ -171,9 +155,7 @@ export async function executeLoginLogCleanup(): Promise<{
  */
 export function startLoginLogCleanupJob(): void {
   if (loginLogCleanupTask) {
-    console.log(
-      `[${new Date().toISOString()}] Login log cleanup job is already running`
-    );
+    console.log(`[${new Date().toISOString()}] Login log cleanup job is already running`);
     return;
   }
 
@@ -197,10 +179,7 @@ export function startLoginLogCleanupJob(): void {
       `[${new Date().toISOString()}] Login log cleanup job scheduled successfully (daily at 01:00 UTC, ${retentionDays} day retention)`
     );
   } catch (error) {
-    console.error(
-      `[${new Date().toISOString()}] Failed to start login log cleanup job:`,
-      error
-    );
+    console.error(`[${new Date().toISOString()}] Failed to start login log cleanup job:`, error);
   }
 }
 
@@ -214,9 +193,7 @@ export function stopLoginLogCleanupJob(): void {
     loginLogCleanupTask = null;
     console.log(`[${new Date().toISOString()}] Login log cleanup job stopped`);
   } else {
-    console.log(
-      `[${new Date().toISOString()}] Login log cleanup job is not running`
-    );
+    console.log(`[${new Date().toISOString()}] Login log cleanup job is not running`);
   }
 }
 
@@ -253,8 +230,6 @@ export async function triggerLoginLogCleanup(): Promise<{
   retentionDays: number;
   error?: string;
 }> {
-  console.log(
-    `[${new Date().toISOString()}] Manual login log cleanup triggered`
-  );
+  console.log(`[${new Date().toISOString()}] Manual login log cleanup triggered`);
   return await executeLoginLogCleanup();
 }

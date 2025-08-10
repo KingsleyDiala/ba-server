@@ -74,34 +74,19 @@ priceListRoutes
 priceListRoutes
   .route("/:id") // Route to handle specific price lists by ID
   .get(protect, getPriceList) // Get a specific price list by ID
-  .patch(
-    protect,
-    validateUpdate,
-    auditLogMiddleware("PriceList"),
-    updatePriceList
-  ); // Update a specific price list by ID
+  .patch(protect, validateUpdate, auditLogMiddleware("PriceList"), updatePriceList); // Update a specific price list by ID
 
 // Define routes for price list items
 priceListItemsRoutes
   .route("/")
   .get(protect, getPriceListItems) // Fetch all price list items
-  .post(
-    protect,
-    validateCreateItem,
-    auditLogMiddleware("PriceListItem"),
-    registerPriceListItem
-  ) // Create a new price list item
+  .post(protect, validateCreateItem, auditLogMiddleware("PriceListItem"), registerPriceListItem) // Create a new price list item
   .delete(protect, auditLogMiddleware("PriceListItem"), deletePriceListItems); // Delete a price list item (if applicable)
 
 priceListItemsRoutes
   .route("/:id") // Route to handle specific price list items by ID
   .get(protect, getPriceListItem) // Get a specific price list item by ID
-  .patch(
-    protect,
-    validateUpdateItem,
-    auditLogMiddleware("PriceListItem"),
-    updatePriceListItem
-  ); // Update a specific price list item by ID
+  .patch(protect, validateUpdateItem, auditLogMiddleware("PriceListItem"), updatePriceListItem); // Update a specific price list item by ID
 
 // Define routes for price list entry types
 priceListEntryProductsRoutes

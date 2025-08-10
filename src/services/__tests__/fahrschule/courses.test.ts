@@ -25,13 +25,10 @@ jest.unstable_mockModule("../../../prismaClient.js", () => ({
 }));
 
 // Mock getCurrentMaxParticipants utility
-jest.unstable_mockModule(
-  "../../utils/course/get-course-max-participant.js",
-  () => ({
-    __esModule: true,
-    default: jest.fn(),
-  })
-);
+jest.unstable_mockModule("../../utils/course/get-course-max-participant.js", () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
 
 // Mock validateLesson utility
 jest.unstable_mockModule("../../utils/course/validate-lesson.js", () => ({
@@ -64,8 +61,7 @@ describe("getAllCourses", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
-    getAllCourses = (await import("../../db/fahrschule/courses.js"))
-      .getAllCourses;
+    getAllCourses = (await import("../../db/fahrschule/courses.js")).getAllCourses;
   });
 
   beforeEach(() => {
@@ -74,9 +70,7 @@ describe("getAllCourses", () => {
 
   it("should call prisma.trainingCourse.findMany with correct arguments and return the result", async () => {
     const mockResult = [{ id: "course1" }, { id: "course2" }];
-    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue(
-      mockResult as never
-    );
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue(mockResult as never);
 
     const result = await getAllCourses();
 
@@ -98,9 +92,8 @@ describe("getCourse", () => {
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
     getCourse = (await import("../../db/fahrschule/courses.js")).getCourse;
-    validateTrainingCourse = (
-      await import("../../../utils/fahrschule/course.js")
-    ).validateTrainingCourse as jest.Mock;
+    validateTrainingCourse = (await import("../../../utils/fahrschule/course.js"))
+      .validateTrainingCourse as jest.Mock;
   });
 
   beforeEach(() => {
@@ -108,9 +101,7 @@ describe("getCourse", () => {
   });
 
   it("throws BadRequestError if no id is provided", async () => {
-    await expect(getCourse("")).rejects.toThrow(
-      "ID is required to get course!"
-    );
+    await expect(getCourse("")).rejects.toThrow("ID is required to get course!");
   });
 
   it("throws NotFoundError if course does not exist", async () => {
@@ -119,9 +110,7 @@ describe("getCourse", () => {
         "Invalid course id: fakeid."
       );
     });
-    await expect(getCourse("fakeid")).rejects.toThrow(
-      "Invalid course id: fakeid."
-    );
+    await expect(getCourse("fakeid")).rejects.toThrow("Invalid course id: fakeid.");
   });
 
   it("returns the course if found", async () => {
@@ -150,16 +139,14 @@ describe("createCourse", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
-    createCourse = (await import("../../db/fahrschule/courses.js"))
-      .createCourse;
+    createCourse = (await import("../../db/fahrschule/courses.js")).createCourse;
     // Use absolute path alias with .js extension for ESM and Jest compatibility
     // Use absolute path alias with .js extension for ESM and Jest compatibility
     const utils = await import("@/utils/fahrschule/course.js");
     generateUniqueCourseId = utils.generateUniqueCourseId as jest.Mock;
     prepareCourseCreateData = utils.prepareCourseCreateData as jest.Mock;
     validateCourseDates = utils.validateCourseDates as jest.Mock;
-    validateClasses = (await import("../../db/fahrschule/classes.js"))
-      .validateClasses as jest.Mock;
+    validateClasses = (await import("../../db/fahrschule/classes.js")).validateClasses as jest.Mock;
     validateStudents = (await import("../../db/fahrschule/students.js"))
       .validateStudents as jest.Mock;
   });
@@ -184,9 +171,7 @@ describe("createCourse", () => {
       end_date: "2024-01-02",
       branch_id: "b",
     };
-    await expect(createCourse({ payload } as any)).rejects.toThrow(
-      /Invalid dates/i
-    );
+    await expect(createCourse({ payload } as any)).rejects.toThrow(/Invalid dates/i);
   });
 
   it("calls validateClasses if classes are provided", async () => {
@@ -237,9 +222,7 @@ describe("createCourse", () => {
       max_participants: 2,
       overbooking: false,
     };
-    await expect(createCourse({ payload } as any)).rejects.toThrow(
-      /maximale Teilnehmerzahl/i
-    );
+    await expect(createCourse({ payload } as any)).rejects.toThrow(/maximale Teilnehmerzahl/i);
   });
 
   it("does not throw if students exceed max_participants and overbooking is true", async () => {
@@ -431,29 +414,21 @@ describe("updateCourse", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
-    updateCourse = (await import("../../db/fahrschule/courses.js"))
-      .updateCourse;
-    validateTrainingCourse = (
-      await import("../../../utils/fahrschule/course.js")
-    ).validateTrainingCourse as jest.Mock;
-    validateClasses = (await import("../../db/fahrschule/classes.js"))
-      .validateClasses as jest.Mock;
+    updateCourse = (await import("../../db/fahrschule/courses.js")).updateCourse;
+    validateTrainingCourse = (await import("../../../utils/fahrschule/course.js"))
+      .validateTrainingCourse as jest.Mock;
+    validateClasses = (await import("../../db/fahrschule/classes.js")).validateClasses as jest.Mock;
     validateStudents = (await import("../../db/fahrschule/students.js"))
       .validateStudents as jest.Mock;
-    validateLesson = (await import("../../utils/course/validate-lesson.js"))
+    validateLesson = (await import("../../utils/course/validate-lesson.js")).default as jest.Mock;
+    prepareCourseUpdateData = (await import("../../../utils/fahrschule/course.js"))
+      .prepareCourseUpdateData as jest.Mock;
+    validateInstructorAvailability = (await import("../../../utils/fahrschule/course.js"))
+      .validateInstructorAvailability as jest.Mock;
+    validateStudentAvailability = (await import("../../../utils/fahrschule/course.js"))
+      .validateStudentAvailability as jest.Mock;
+    getCurrentMaxParticipants = (await import("../../utils/course/get-course-max-participant.js"))
       .default as jest.Mock;
-    prepareCourseUpdateData = (
-      await import("../../../utils/fahrschule/course.js")
-    ).prepareCourseUpdateData as jest.Mock;
-    validateInstructorAvailability = (
-      await import("../../../utils/fahrschule/course.js")
-    ).validateInstructorAvailability as jest.Mock;
-    validateStudentAvailability = (
-      await import("../../../utils/fahrschule/course.js")
-    ).validateStudentAvailability as jest.Mock;
-    getCurrentMaxParticipants = (
-      await import("../../utils/course/get-course-max-participant.js")
-    ).default as jest.Mock;
   });
 
   beforeEach(() => {
@@ -461,9 +436,7 @@ describe("updateCourse", () => {
   });
 
   it("throws BadRequestError if no id is provided", async () => {
-    await expect(updateCourse({ id: "", data: {} })).rejects.toThrow(
-      /Course id is required/i
-    );
+    await expect(updateCourse({ id: "", data: {} })).rejects.toThrow(/Course id is required/i);
   });
 
   it("calls validateTrainingCourse with the id", async () => {
@@ -576,11 +549,9 @@ describe("deleteCourses", () => {
 
   beforeAll(async () => {
     prisma = (await import("../../../prismaClient.js")).default;
-    deleteCourses = (await import("../../db/fahrschule/courses.js"))
-      .deleteCourses;
-    validateTrainingCourse = (
-      await import("../../../utils/fahrschule/course.js")
-    ).validateTrainingCourse as jest.Mock;
+    deleteCourses = (await import("../../db/fahrschule/courses.js")).deleteCourses;
+    validateTrainingCourse = (await import("../../../utils/fahrschule/course.js"))
+      .validateTrainingCourse as jest.Mock;
   });
 
   beforeEach(() => {
@@ -588,15 +559,9 @@ describe("deleteCourses", () => {
   });
 
   it("throws BadRequestError if ids is missing, not an array, or empty", async () => {
-    await expect(deleteCourses(undefined as any)).rejects.toThrow(
-      /Invalid or missing course IDs/i
-    );
-    await expect(deleteCourses([])).rejects.toThrow(
-      /Invalid or missing course IDs/i
-    );
-    await expect(deleteCourses("" as any)).rejects.toThrow(
-      /Invalid or missing course IDs/i
-    );
+    await expect(deleteCourses(undefined as any)).rejects.toThrow(/Invalid or missing course IDs/i);
+    await expect(deleteCourses([])).rejects.toThrow(/Invalid or missing course IDs/i);
+    await expect(deleteCourses("" as any)).rejects.toThrow(/Invalid or missing course IDs/i);
   });
 
   it("calls validateTrainingCourse with the ids", async () => {

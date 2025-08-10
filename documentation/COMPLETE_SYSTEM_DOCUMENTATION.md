@@ -52,6 +52,7 @@ The Account Authentication System is a modern, secure authentication and authori
    ```
 
 4. **Refresh Tokens**
+
    ```bash
    POST /api/v1/accounts/refresh-token
    # Uses refresh token from HTTP-only cookie
@@ -287,17 +288,14 @@ All significant actions are automatically logged via `auditLogMiddleware`:
 ### Common Issues
 
 1. **Token Expired**
-
    - Use refresh token endpoint to get new tokens
    - Check token expiration times
 
 2. **Permission Denied**
-
    - Verify account has required role
    - Check role permissions in database
 
 3. **Rate Limited**
-
    - Wait for rate limit window to reset
    - Consider implementing exponential backoff
 

@@ -17,9 +17,7 @@ const getTaxRates: RequestHandler = asyncHandler(async (_, res) => {
     res.status(200).json(taxRates);
   } catch (error) {
     console.error("Error fetching tax rates:", error);
-    res
-      .status(500)
-      .json({ message: "Internal server error while retrieving tax rates." });
+    res.status(500).json({ message: "Internal server error while retrieving tax rates." });
   }
 });
 
@@ -40,18 +38,14 @@ const getTaxRate: RequestHandler = asyncHandler(async (req, res) => {
     });
 
     if (!taxRate || taxRate.deleted_at !== null) {
-      res
-        .status(404)
-        .json({ message: "Tax rate not found or has been deleted." });
+      res.status(404).json({ message: "Tax rate not found or has been deleted." });
       return;
     }
 
     res.status(200).json(taxRate);
   } catch (error) {
     console.error(`Error fetching tax rate with ID ${id}:`, error);
-    res
-      .status(500)
-      .json({ message: "Internal server error while retrieving tax rate." });
+    res.status(500).json({ message: "Internal server error while retrieving tax rate." });
   }
 });
 

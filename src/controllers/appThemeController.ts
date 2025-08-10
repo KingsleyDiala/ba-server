@@ -39,9 +39,7 @@ const updateAppTheme: RequestHandler = asyncHandler(async (req, res) => {
 
   if (!recordExist) {
     res.status(400);
-    throw new Error(
-      `Record not found! Cannot update record with user id ${user_id}.`
-    );
+    throw new Error(`Record not found! Cannot update record with user id ${user_id}.`);
   } else {
     const updateRecord = await pool.query(
       `UPDATE dashboard_theme SET layout_type = $2, layout_color = $3, layout_width=$4, menu_position = $5, sidebar_type = $6, sidebar_theme = $7, topbar_theme = $8 WHERE user_id = $1 RETURNING *`,

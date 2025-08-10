@@ -53,11 +53,7 @@ async function createTuv(data: Tuv, tx?: Prisma.TransactionClient) {
 }
 
 // Update tuv
-async function updateTuv(
-  id: string,
-  data: Partial<Tuv>,
-  tx?: Prisma.TransactionClient
-) {
+async function updateTuv(id: string, data: Partial<Tuv>, tx?: Prisma.TransactionClient) {
   if (!id) throw new BadRequestError("No id to related record provided.");
 
   await checkTuvExist(id, tx);
@@ -111,12 +107,10 @@ async function checkTuvExist(
       return true;
     }
   } else {
-    const record = (
-      await client.tuv.findMany({ where: { id: { in: id } } })
-    ).map((x) => x.id);
+    const record = (await client.tuv.findMany({ where: { id: { in: id } } })).map(x => x.id);
     if (record.length < id.length) {
       // Extract missing ids
-      const invalidIds = id.filter((x) => !record.includes(x));
+      const invalidIds = id.filter(x => !record.includes(x));
 
       if (invalidIds.length) {
         throw new NotFoundError(`Records not found! ${invalidIds.join(", ")}.`);
