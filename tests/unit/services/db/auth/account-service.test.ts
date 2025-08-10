@@ -1,0 +1,801 @@
+import { jest } from "@jest/globals";
+import { EntityType } from "@prisma/client";
+
+// Mock bcrypt
+jest.unstable_mockModule("bcryptjs", () => ({
+  __esModule: true,
+  default: {
+    hash: jest.fn(),
+    compare: jest.fn(),
+  },
+}));
+
+// Mock crypto
+jest.unstable_mockModule("crypto", () => ({
+  __esModule: true,
+  default: {
+    randomBytes: jest.fn(),
+  },
+}));
+
+// Mock Prisma client
+jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
+  __esModule: true,
+  default: {
+    account: {
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    user: {
+      findFirst: jest.fn(),
+    },
+    student: {
+      findFirst: jest.fn(),
+    },
+    drivingInstructor: {
+      findFirst: jest.fn(),
+    },
+  },
+}));
+
+// Import modules after mocking
+const bcrypt = (await import("bcryptjs")).default as any;
+const crypto = (await import("crypto")).default as any;
+const prisma = (await import("../../../../../src/prismaClient.js")).default as any;
+
+const {
+  getAllAccountsService,
+  getAccountService,
+  createAccountService,
+  updateAccountService,
+  deleteAccountsService,
+  checkAccountExist,
+  authenticateAccountService,
+  generatePasswordResetTokenService,
+  resetPasswordService,
+  verifyEmailService,
+  getAccountByEntityService,
+  createAccountForEntityService,
+  validateEntity,
+} = await import("../../../../../src/services/db/auth/account-service.js");
+
+const { BadRequestError, NotFoundError, ConflictError, UnauthorizedError } = await import(
+  "../../../../../src/middleware/appError.js"
+);
+
+describe("Account Service Tests", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe("getAllAccountsService", () => {
+    it("should return all active accounts with relations", async () => {
+      const mockAccounts = [
+        {
+          id: "1",
+          email: "test1@example.com",
+          entity_type: "USER",
+          entity_id: "user1",
+          deleted_at: null,
+          roles: [],
+          sessions: [],
+          device_sessions: [],
+          login_logs: [],
+          audit_logs: [],
+        },
+        {
+          id: "2",
+          email: "test2@example.com",
+          entity_type: "STUDENT",
+          entity_id: "student1",
+          deleted_at: null,
+          roles: [],
+          sessions: [],
+          device_sessions: [],
+          login_logs: [],
+          audit_logs: [],
+        },
+      ];
+
+      prisma.account.findMany.mockResolvedValue(mockAccounts);
+
+      const result = await getAllAccountsService();
+
+      expect(prisma.account.findMany).toHaveBeenCalledWith({
+        where: { deleted_at: null },
+        include: {
+          roles: true,
+          sessions: true,
+          device_sessions: true,
+          login_logs: true,
+          audit_logs: true,
+        },
+      });
+      expect(result).toEqual(mockAccounts);
+    });
+  });
+
+  describe("getAccountService", () => {
+    const mockAccount = {
+      id: "1",
+      email: "test@example.com",
+      entity_type: "USER",
+      entity_id: "user1",
+      deleted_at: null,
+      roles: [],
+      sessions: [],
+      device_sessions: [],
+      login_logs: [],
+      audit_logs: [],
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+    });
+
+    it("should throw BadRequestError if no identifier is provided", async () => {
+      await expect(getAccountService({})).rejects.toThrow(BadRequestError);
+      await expect(getAccountService({})).rejects.toThrow(
+        "No record specified. Provide id, email, or entity_type + entity_id."
+      );
+    });
+
+    it("should throw NotFoundError if account does not exist", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(getAccountService({ id: "nonexistent" })).rejects.toThrow(NotFoundError);
+      await expect(getAccountService({ id: "nonexistent" })).rejects.toThrow("Account not found");
+    });
+
+    it("should return account by id", async () => {
+      const result = await getAccountService({ id: "1" });
+
+      expect(prisma.account.findFirst).toHaveBeenCalledTimes(2); // Once for checkAccountExist, once for actual query
+      expect(result).toEqual(mockAccount);
+    });
+
+    it("should return account by email", async () => {
+      const result = await getAccountService({ email: "test@example.com" });
+
+      expect(prisma.account.findFirst).toHaveBeenCalledTimes(2);
+      expect(result).toEqual(mockAccount);
+    });
+
+    it("should return account by entity_type and entity_id", async () => {
+      const result = await getAccountService({
+        entity_type: EntityType.USER,
+        entity_id: "user1",
+      });
+
+      expect(prisma.account.findFirst).toHaveBeenCalledTimes(2);
+      expect(result).toEqual(mockAccount);
+    });
+  });
+
+  describe("createAccountService", () => {
+    const mockCreatedAccount = {
+      id: "new-account-id",
+      email: "new@example.com",
+      entity_type: "USER",
+      entity_id: "user1",
+      roles: [],
+      sessions: [],
+      device_sessions: [],
+      login_logs: [],
+      audit_logs: [],
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(null); // Default: no existing account
+      prisma.user.findFirst.mockResolvedValue({ id: "user1" }); // Entity exists by default
+      prisma.student.findFirst.mockResolvedValue({ id: "student1" });
+      prisma.drivingInstructor.findFirst.mockResolvedValue({ id: "instructor1" });
+      prisma.account.create.mockResolvedValue(mockCreatedAccount);
+      bcrypt.hash.mockResolvedValue("hashed_password");
+    });
+
+    it("should throw BadRequestError if required fields are missing", async () => {
+      await expect(
+        createAccountService({
+          email: "",
+          entity_type: EntityType.USER,
+          entity_id: "user1",
+        })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        createAccountService({
+          email: "test@example.com",
+          entity_type: undefined as any,
+          entity_id: "user1",
+        })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        createAccountService({
+          email: "test@example.com",
+          entity_type: EntityType.USER,
+          entity_id: "",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw ConflictError if account with email already exists", async () => {
+      // Reset mock and set up specific behavior for this test
+      prisma.account.findFirst.mockReset();
+      prisma.account.findFirst.mockResolvedValueOnce({ id: "existing-account" }); // First call for email check
+
+      await expect(
+        createAccountService({
+          email: "existing@example.com",
+          entity_type: EntityType.USER,
+          entity_id: "user1",
+        })
+      ).rejects.toThrow(ConflictError);
+    });
+
+    it("should throw ConflictError if account for entity already exists", async () => {
+      // Reset mock and set up specific behavior for this test
+      prisma.account.findFirst.mockReset();
+      prisma.account.findFirst
+        .mockResolvedValueOnce(null) // First call for email check
+        .mockResolvedValueOnce({ id: "existing-entity-account" }); // Second call for entity check
+
+      await expect(
+        createAccountService({
+          email: "new@example.com",
+          entity_type: EntityType.USER,
+          entity_id: "user1",
+        })
+      ).rejects.toThrow(ConflictError);
+    });
+
+    it("should throw NotFoundError if entity does not exist", async () => {
+      // Reset mock and set up specific behavior for this test
+      prisma.account.findFirst.mockReset();
+      prisma.user.findFirst.mockReset();
+
+      // Mock checkAccountExist calls to pass (no conflicts)
+      prisma.account.findFirst
+        .mockResolvedValueOnce(null) // Email check passes
+        .mockResolvedValueOnce(null); // Entity check passes
+
+      // Mock validateEntity to fail
+      prisma.user.findFirst.mockResolvedValue(null);
+
+      await expect(
+        createAccountService({
+          email: "new@example.com",
+          entity_type: EntityType.USER,
+          entity_id: "nonexistent-user",
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+    it("should create account successfully with password", async () => {
+      const result = await createAccountService({
+        email: "new@example.com",
+        password: "password123",
+        entity_type: EntityType.USER,
+        entity_id: "user1",
+      });
+
+      expect(bcrypt.hash).toHaveBeenCalledWith("password123", 12);
+      expect(prisma.account.create).toHaveBeenCalledWith({
+        data: {
+          email: "new@example.com",
+          password: "hashed_password",
+          entity_type: EntityType.USER,
+          entity_id: "user1",
+          provider: "local",
+        },
+        include: {
+          roles: true,
+          sessions: true,
+          device_sessions: true,
+          login_logs: true,
+          audit_logs: true,
+        },
+      });
+      expect(result).toEqual(mockCreatedAccount);
+    });
+
+    it("should create account successfully without password", async () => {
+      const result = await createAccountService({
+        email: "new@example.com",
+        entity_type: EntityType.USER,
+        entity_id: "user1",
+      });
+
+      expect(bcrypt.hash).not.toHaveBeenCalled();
+      expect(prisma.account.create).toHaveBeenCalledWith({
+        data: {
+          email: "new@example.com",
+          password: undefined,
+          entity_type: EntityType.USER,
+          entity_id: "user1",
+          provider: "local",
+        },
+        include: {
+          roles: true,
+          sessions: true,
+          device_sessions: true,
+          login_logs: true,
+          audit_logs: true,
+        },
+      });
+      expect(result).toEqual(mockCreatedAccount);
+    });
+  });
+
+  describe("updateAccountService", () => {
+    const mockUpdatedAccount = {
+      id: "account-id",
+      email: "updated@example.com",
+      roles: [],
+      sessions: [],
+      device_sessions: [],
+      login_logs: [],
+      audit_logs: [],
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue({ id: "account-id" }); // Account exists
+      prisma.account.update.mockResolvedValue(mockUpdatedAccount);
+      bcrypt.hash.mockResolvedValue("new_hashed_password");
+    });
+
+    it("should throw BadRequestError if no ID is provided", async () => {
+      await expect(updateAccountService("", {})).rejects.toThrow(BadRequestError);
+      await expect(updateAccountService("", {})).rejects.toThrow("Account ID is required");
+    });
+
+    it("should throw NotFoundError if account does not exist", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(updateAccountService("nonexistent", {})).rejects.toThrow(NotFoundError);
+    });
+
+    it("should update account without password", async () => {
+      const updateData = { email: "updated@example.com" };
+
+      const result = await updateAccountService("account-id", updateData);
+
+      expect(bcrypt.hash).not.toHaveBeenCalled();
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-id" },
+        data: updateData,
+        include: {
+          roles: true,
+          sessions: true,
+          device_sessions: true,
+          login_logs: true,
+          audit_logs: true,
+        },
+      });
+      expect(result).toEqual(mockUpdatedAccount);
+    });
+
+    it("should update account with hashed password", async () => {
+      const updateData = { email: "updated@example.com", password: "newpassword" };
+
+      const result = await updateAccountService("account-id", updateData);
+
+      expect(bcrypt.hash).toHaveBeenCalledWith("newpassword", 12);
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-id" },
+        data: { email: "updated@example.com", password: "new_hashed_password" },
+        include: {
+          roles: true,
+          sessions: true,
+          device_sessions: true,
+          login_logs: true,
+          audit_logs: true,
+        },
+      });
+      expect(result).toEqual(mockUpdatedAccount);
+    });
+  });
+
+  describe("deleteAccountsService", () => {
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue({ id: "account-1" }); // Account exists
+      prisma.account.updateMany.mockResolvedValue({ count: 2 });
+    });
+
+    it("should throw NotFoundError if any account does not exist", async () => {
+      prisma.account.findFirst
+        .mockResolvedValueOnce({ id: "account-1" }) // First account exists
+        .mockResolvedValueOnce(null); // Second account doesn't exist
+
+      await expect(deleteAccountsService(["account-1", "nonexistent"])).rejects.toThrow(
+        NotFoundError
+      );
+    });
+
+    it("should soft delete all provided accounts", async () => {
+      const result = await deleteAccountsService(["account-1", "account-2"]);
+
+      expect(prisma.account.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ["account-1", "account-2"] }, deleted_at: null },
+        data: {
+          deleted_at: expect.any(Date),
+          is_active: false,
+        },
+      });
+      expect(result).toBe(true);
+    });
+  });
+
+  describe("checkAccountExist", () => {
+    it("should return false if no identifier is provided", async () => {
+      const result = await checkAccountExist({});
+      expect(result).toBe(false);
+    });
+
+    it("should return true if account exists by id", async () => {
+      prisma.account.findFirst.mockResolvedValue({ id: "account-1" });
+
+      const result = await checkAccountExist({ id: "account-1" });
+
+      expect(prisma.account.findFirst).toHaveBeenCalledWith({
+        where: {
+          OR: [{ id: "account-1" }],
+          deleted_at: null,
+        },
+      });
+      expect(result).toBe(true);
+    });
+
+    it("should return false if account does not exist", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      const result = await checkAccountExist({ id: "nonexistent" });
+      expect(result).toBe(false);
+    });
+
+    it("should check by email", async () => {
+      prisma.account.findFirst.mockResolvedValue({ id: "account-1" });
+
+      const result = await checkAccountExist({ email: "test@example.com" });
+
+      expect(prisma.account.findFirst).toHaveBeenCalledWith({
+        where: {
+          OR: [{ email: "test@example.com" }],
+          deleted_at: null,
+        },
+      });
+      expect(result).toBe(true);
+    });
+
+    it("should check by entity_type and entity_id", async () => {
+      prisma.account.findFirst.mockResolvedValue({ id: "account-1" });
+
+      const result = await checkAccountExist({
+        entity_type: EntityType.USER,
+        entity_id: "user-1",
+      });
+
+      expect(prisma.account.findFirst).toHaveBeenCalledWith({
+        where: {
+          OR: [{ AND: [{ entity_type: EntityType.USER }, { entity_id: "user-1" }] }],
+          deleted_at: null,
+        },
+      });
+      expect(result).toBe(true);
+    });
+  });
+
+  describe("authenticateAccountService", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "test@example.com",
+      password: "hashed_password",
+      is_active: true,
+      roles: [],
+      sessions: [],
+      device_sessions: [],
+      login_logs: [],
+      audit_logs: [],
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+      prisma.account.update.mockResolvedValue(mockAccount);
+      bcrypt.compare.mockResolvedValue(true);
+    });
+
+    it("should throw BadRequestError if email or password is missing", async () => {
+      await expect(authenticateAccountService({ email: "", password: "password" })).rejects.toThrow(
+        BadRequestError
+      );
+      await expect(
+        authenticateAccountService({ email: "test@example.com", password: "" })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw UnauthorizedError if account is not found", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(
+        authenticateAccountService({ email: "test@example.com", password: "password" })
+      ).rejects.toThrow(UnauthorizedError);
+      await expect(
+        authenticateAccountService({ email: "test@example.com", password: "password" })
+      ).rejects.toThrow("Account not found");
+    });
+
+    it("should throw UnauthorizedError if account is inactive", async () => {
+      prisma.account.findFirst.mockResolvedValue({ ...mockAccount, is_active: false });
+
+      await expect(
+        authenticateAccountService({ email: "test@example.com", password: "password" })
+      ).rejects.toThrow(UnauthorizedError);
+      await expect(
+        authenticateAccountService({ email: "test@example.com", password: "password" })
+      ).rejects.toThrow("Account deactivated");
+    });
+
+    it("should throw UnauthorizedError if account has no password", async () => {
+      prisma.account.findFirst.mockResolvedValue({ ...mockAccount, password: null });
+
+      await expect(
+        authenticateAccountService({ email: "test@example.com", password: "password" })
+      ).rejects.toThrow(UnauthorizedError);
+      await expect(
+        authenticateAccountService({ email: "test@example.com", password: "password" })
+      ).rejects.toThrow("Account does not have a password set.");
+    });
+
+    it("should throw UnauthorizedError if password is invalid", async () => {
+      bcrypt.compare.mockResolvedValue(false);
+
+      await expect(
+        authenticateAccountService({ email: "test@example.com", password: "wrongpassword" })
+      ).rejects.toThrow(UnauthorizedError);
+      await expect(
+        authenticateAccountService({ email: "test@example.com", password: "wrongpassword" })
+      ).rejects.toThrow("Invalid email or password");
+    });
+
+    it("should authenticate successfully and update last login", async () => {
+      const result = await authenticateAccountService({
+        email: "test@example.com",
+        password: "password",
+      });
+
+      expect(bcrypt.compare).toHaveBeenCalledWith("password", "hashed_password");
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: { last_login_at: expect.any(Date) },
+      });
+      expect(result).toEqual(mockAccount);
+    });
+  });
+
+  describe("generatePasswordResetTokenService", () => {
+    const mockAccount = { id: "account-1", email: "test@example.com" };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+      prisma.account.update.mockResolvedValue(mockAccount);
+      crypto.randomBytes.mockReturnValue({
+        toString: jest.fn().mockReturnValue("reset_token_123"),
+      });
+    });
+
+    it("should throw NotFoundError if account is not found", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(generatePasswordResetTokenService("nonexistent@example.com")).rejects.toThrow(
+        NotFoundError
+      );
+    });
+
+    it("should generate reset token and save to database", async () => {
+      const result = await generatePasswordResetTokenService("test@example.com");
+
+      expect(crypto.randomBytes).toHaveBeenCalledWith(32);
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: {
+          password_reset_token: "reset_token_123",
+          password_reset_expires: expect.any(Date),
+        },
+      });
+      expect(result).toBe("reset_token_123");
+    });
+  });
+
+  describe("resetPasswordService", () => {
+    const mockAccount = { id: "account-1", password_reset_token: "valid_token" };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+      prisma.account.update.mockResolvedValue(mockAccount);
+      bcrypt.hash.mockResolvedValue("new_hashed_password");
+    });
+
+    it("should throw BadRequestError if token or password is missing", async () => {
+      await expect(resetPasswordService({ token: "", newPassword: "password" })).rejects.toThrow(
+        BadRequestError
+      );
+      await expect(resetPasswordService({ token: "token", newPassword: "" })).rejects.toThrow(
+        BadRequestError
+      );
+    });
+
+    it("should throw UnauthorizedError if token is invalid or expired", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(
+        resetPasswordService({ token: "invalid_token", newPassword: "newpassword" })
+      ).rejects.toThrow(UnauthorizedError);
+      await expect(
+        resetPasswordService({ token: "invalid_token", newPassword: "newpassword" })
+      ).rejects.toThrow("Invalid or expired reset token.");
+    });
+
+    it("should reset password successfully", async () => {
+      const result = await resetPasswordService({
+        token: "valid_token",
+        newPassword: "newpassword",
+      });
+
+      expect(bcrypt.hash).toHaveBeenCalledWith("newpassword", 12);
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: {
+          password: "new_hashed_password",
+          password_reset_token: null,
+          password_reset_expires: null,
+        },
+      });
+      expect(result).toBe(true);
+    });
+  });
+
+  describe("verifyEmailService", () => {
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue({ id: "account-1" }); // Account exists
+      prisma.account.update.mockResolvedValue({ id: "account-1" });
+    });
+
+    it("should throw NotFoundError if account does not exist", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(verifyEmailService("nonexistent")).rejects.toThrow(NotFoundError);
+    });
+
+    it("should verify email successfully", async () => {
+      const result = await verifyEmailService("account-1");
+
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: {
+          email_verified: true,
+          email_verified_at: expect.any(Date),
+        },
+      });
+      expect(result).toBe(true);
+    });
+  });
+
+  describe("validateEntity", () => {
+    it("should validate USER entity successfully", async () => {
+      prisma.user.findFirst.mockResolvedValue({ id: "user-1" });
+
+      await expect(validateEntity(EntityType.USER, "user-1")).resolves.not.toThrow();
+      expect(prisma.user.findFirst).toHaveBeenCalledWith({
+        where: { id: "user-1", deleted_at: null },
+      });
+    });
+
+    it("should validate STUDENT entity successfully", async () => {
+      prisma.student.findFirst.mockResolvedValue({ id: "student-1" });
+
+      await expect(validateEntity(EntityType.STUDENT, "student-1")).resolves.not.toThrow();
+      expect(prisma.student.findFirst).toHaveBeenCalledWith({
+        where: { id: "student-1", deleted_at: null },
+      });
+    });
+
+    it("should validate INSTRUCTOR entity successfully", async () => {
+      prisma.drivingInstructor.findFirst.mockResolvedValue({ id: "instructor-1" });
+
+      await expect(validateEntity(EntityType.INSTRUCTOR, "instructor-1")).resolves.not.toThrow();
+      expect(prisma.drivingInstructor.findFirst).toHaveBeenCalledWith({
+        where: { id: "instructor-1", deleted_at: null },
+      });
+    });
+
+    it("should throw BadRequestError for invalid entity type", async () => {
+      await expect(validateEntity("INVALID" as EntityType, "entity-1")).rejects.toThrow(
+        BadRequestError
+      );
+      await expect(validateEntity("INVALID" as EntityType, "entity-1")).rejects.toThrow(
+        "Invalid entity type: INVALID"
+      );
+    });
+
+    it("should throw NotFoundError if USER entity does not exist", async () => {
+      prisma.user.findFirst.mockResolvedValue(null);
+
+      await expect(validateEntity(EntityType.USER, "nonexistent")).rejects.toThrow(NotFoundError);
+      await expect(validateEntity(EntityType.USER, "nonexistent")).rejects.toThrow(
+        "USER with ID nonexistent not found."
+      );
+    });
+
+    it("should throw NotFoundError if STUDENT entity does not exist", async () => {
+      prisma.student.findFirst.mockResolvedValue(null);
+
+      await expect(validateEntity(EntityType.STUDENT, "nonexistent")).rejects.toThrow(
+        NotFoundError
+      );
+    });
+
+    it("should throw NotFoundError if INSTRUCTOR entity does not exist", async () => {
+      prisma.drivingInstructor.findFirst.mockResolvedValue(null);
+
+      await expect(validateEntity(EntityType.INSTRUCTOR, "nonexistent")).rejects.toThrow(
+        NotFoundError
+      );
+    });
+  });
+
+  describe("getAccountByEntityService", () => {
+    it("should delegate to getAccountService", async () => {
+      const mockAccount = { id: "account-1", entity_type: "USER", entity_id: "user-1" };
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+
+      const result = await getAccountByEntityService(EntityType.USER, "user-1");
+
+      expect(result).toEqual(mockAccount);
+    });
+  });
+
+  describe("createAccountForEntityService", () => {
+    it("should delegate to createAccountService with default values", async () => {
+      const mockAccount = { id: "account-1", entity_type: "USER", entity_id: "user-1" };
+
+      // Mock for checkAccountExist calls
+      prisma.account.findFirst.mockResolvedValue(null);
+      // Mock for validateEntity
+      prisma.user.findFirst.mockResolvedValue({ id: "user-1" });
+      // Mock for create
+      prisma.account.create.mockResolvedValue(mockAccount);
+      bcrypt.hash.mockResolvedValue("hashed_password");
+
+      const result = await createAccountForEntityService({
+        entity_type: EntityType.USER,
+        entity_id: "user-1",
+        email: "test@example.com",
+        password: "password",
+      });
+
+      expect(prisma.account.create).toHaveBeenCalledWith({
+        data: {
+          email: "test@example.com",
+          password: "hashed_password",
+          entity_type: EntityType.USER,
+          entity_id: "user-1",
+          provider: "local",
+          is_active: true,
+          email_verified: false,
+        },
+        include: {
+          roles: true,
+          sessions: true,
+          device_sessions: true,
+          login_logs: true,
+          audit_logs: true,
+        },
+      });
+      expect(result).toEqual(mockAccount);
+    });
+  });
+});

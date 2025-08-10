@@ -7,6 +7,9 @@ dotenv.config({ path: path.resolve(process.cwd(), ".env.test") });
 // Set NODE_ENV to test to ensure proper test configuration
 process.env.NODE_ENV = "test";
 
+// Disable rate limiting in tests
+process.env.DISABLE_RATE_LIMIT = "true";
+
 // Ensure all required environment variables are set for tests
 const requiredEnvVars = {
   PORT: "8000",
@@ -19,8 +22,7 @@ const requiredEnvVars = {
   SENDGRID_API_KEY: "test_sendgrid_key",
   CLIENT_URL: "http://localhost:3000",
   DATABASE_URL: "postgres://test_user:test_password@localhost:5432/test_db",
-  REMOTE_DATABASE_URL:
-    "postgres://test_user:test_password@localhost:5432/test_db",
+  REMOTE_DATABASE_URL: "postgres://test_user:test_password@localhost:5432/test_db",
   UPLOADTHING_TOKEN: "test_uploadthing_token",
   CORS_ORIGINS: "http://localhost:3000",
   AWS_ACCESS_KEY_ID: "test_access_key",

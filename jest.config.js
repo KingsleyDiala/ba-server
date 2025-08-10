@@ -1,7 +1,8 @@
 export default {
   preset: "ts-jest",
   testEnvironment: "node",
-  testMatch: ["**/__tests__/**/*.test.[jt]s"],
+  testMatch: ["<rootDir>/tests/**/*.test.[jt]s"],
+  testPathIgnorePatterns: ["/node_modules/"],
   setupFiles: ["<rootDir>/jest.env.setup.ts"],
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
   extensionsToTreatAsEsm: [".ts"],
@@ -14,11 +15,7 @@ export default {
     // Also map relative imports ending in .js
     "^(\\.{1,2}/.*)\\.js$": "$1",
   },
-  transformIgnorePatterns: [
-    "/node_modules/(?!@prisma/client)",
-    "/node_modules/",
-    "/dist/",
-  ],
+  transformIgnorePatterns: ["/node_modules/(?!@prisma/client)", "/node_modules/", "/dist/"],
   verbose: true,
   transform: {
     "^.+\\.tsx?$": [
