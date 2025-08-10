@@ -1,0 +1,914 @@
+import { jest } from "@jest/globals";
+
+// Mock bcrypt
+jest.unstable_mockModule("bcryptjs", () => ({
+  __esModule: true,
+  default: {
+    hash: jest.fn(),
+    compare: jest.fn(),
+  },
+}));
+
+// Mock crypto
+jest.unstable_mockModule("crypto", () => ({
+  __esModule: true,
+  default: {
+    randomBytes: jest.fn(),
+    createHash: jest.fn(),
+  },
+}));
+
+// Mock JWT
+jest.unstable_mockModule("jsonwebtoken", () => ({
+  __esModule: true,
+  default: {
+    sign: jest.fn(),
+    verify: jest.fn(),
+  },
+}));
+
+// Mock UAParser
+jest.unstable_mockModule("ua-parser-js", () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
+// Mock geoip-lite
+jest.unstable_mockModule("geoip-lite", () => ({
+  __esModule: true,
+  default: {
+    lookup: jest.fn(),
+  },
+}));
+
+// Mock token service
+jest.unstable_mockModule("../../../../../src/services/db/auth/token-service.js", () => ({
+  __esModule: true,
+  generateTokenPair: jest.fn(),
+  revokeSessionTokens: jest.fn(),
+}));
+
+// Mock Prisma client
+jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
+  __esModule: true,
+  default: {
+    account: {
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
+    session: {
+      create: jest.fn(),
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+      deleteMany: jest.fn(),
+      count: jest.fn(),
+    },
+    deviceSession: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    loginLog: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+    },
+    auditLog: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+    },
+    refreshToken: {
+      deleteMany: jest.fn(),
+    },
+  },
+}));
+
+// Import modules after mocking
+const crypto = (await import("crypto")).default as any;
+const jwt = (await import("jsonwebtoken")).default as any;
+const prisma = (await import("../../../../../src/prismaClient.js")).default as any;
+const { generateTokenPair, revokeSessionTokens } = (await import(
+  "../../../../../src/services/db/auth/token-service.js"
+)) as any;
+
+// Mock UAParser
+const UAParser = (await import("ua-parser-js")).default as any;
+
+// Mock geoip-lite
+const geoip = (await import("geoip-lite")).default as any;
+
+// Create a mock parser instance that will be used by UAParser
+const mockParser = {
+  setUA: jest.fn(),
+  getResult: jest.fn(),
+};
+
+// Set up UAParser mock to return our mock parser instance
+UAParser.mockImplementation(() => mockParser);
+
+const {
+  createSessionService,
+  generateJWTTokenService,
+  verifyJWTTokenService,
+  getActiveSessionsService,
+  revokeSessionService,
+  revokeSessionByDeviceService,
+  revokeAllSessionsService,
+  cleanupExpiredSessionsService,
+  deleteOldSessionsService,
+  getSessionStatsService,
+  createOrUpdateDeviceSessionService,
+  getDeviceSessionsService,
+  createLoginLogService,
+  getLoginLogsService,
+  createAuditLogService,
+  getAuditLogsService,
+  extractDeviceInfo,
+  extractLocationInfo,
+  completeLoginFlowService,
+} = await import("../../../../../src/services/db/auth/session-service.js");
+
+const { NotFoundError, UnauthorizedError } = await import("../../../../../src/middleware/appError.js");
+
+describe("Session Service Tests", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+
+    // Mock environment variables
+    process.env.JWT_SECRET = "test-jwt-secret";
+  });
+
+  describe("createSessionService", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "test@example.com",
+      deleted_at: null,
+      is_active: true,
+    };
+
+    const mockSession = {
+      id: "session-1",
+      account_id: "account-1",
+      token: "session-token",
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      device_id: "device-1",
+      ip_address: "127.0.0.1",
+      user_agent: "Mozilla/5.0",
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+      prisma.session.create.mockResolvedValue(mockSession);
+      crypto.randomBytes.mockReturnValue({
+        toString: jest.fn().mockReturnValue("session-token"),
+      });
+    });
+
+    it("should throw NotFoundError if account is not found or inactive", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(
+        createSessionService({
+          account_id: "nonexistent",
+          device_id: "device-1",
+          ip_address: "127.0.0.1",
+          user_agent: "Mozilla/5.0",
+        })
+      ).rejects.toThrow(NotFoundError);
+      await expect(
+        createSessionService({
+          account_id: "nonexistent",
+          device_id: "device-1",
+          ip_address: "127.0.0.1",
+          user_agent: "Mozilla/5.0",
+        })
+      ).rejects.toThrow("Account not found or inactive.");
+    });
+
+    it("should create session successfully with default expiry", async () => {
+      const sessionData = {
+        account_id: "account-1",
+        device_id: "device-1",
+        ip_address: "127.0.0.1",
+        user_agent: "Mozilla/5.0",
+      };
+
+      const result = await createSessionService(sessionData);
+
+      expect(crypto.randomBytes).toHaveBeenCalledWith(64);
+      expect(prisma.session.create).toHaveBeenCalledWith({
+        data: {
+          account_id: "account-1",
+          token: "session-token",
+          expires_at: expect.any(Date),
+          device_id: "device-1",
+          ip_address: "127.0.0.1",
+          user_agent: "Mozilla/5.0",
+        },
+      });
+      expect(result).toEqual(mockSession);
+    });
+
+    it("should create session with custom expiry", async () => {
+      const customExpiresIn = 12 * 60 * 60 * 1000; // 12 hours
+      const sessionData = {
+        account_id: "account-1",
+        expires_in: customExpiresIn,
+      };
+
+      await createSessionService(sessionData);
+
+      expect(prisma.session.create).toHaveBeenCalledWith({
+        data: {
+          account_id: "account-1",
+          token: "session-token",
+          expires_at: expect.any(Date),
+          device_id: undefined,
+          ip_address: undefined,
+          user_agent: undefined,
+        },
+      });
+    });
+  });
+
+  describe("generateJWTTokenService", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "test@example.com",
+      entity_type: "USER",
+      entity_id: "user-1",
+      deleted_at: null,
+      is_active: true,
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+      jwt.sign.mockReturnValue("jwt-token");
+    });
+
+    it("should throw NotFoundError if account is not found or inactive", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(
+        generateJWTTokenService({
+          account_id: "nonexistent",
+          session_id: "session-1",
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it("should throw error if JWT_SECRET is not set", async () => {
+      delete process.env.JWT_SECRET;
+
+      await expect(
+        generateJWTTokenService({
+          account_id: "account-1",
+          session_id: "session-1",
+        })
+      ).rejects.toThrow("JWT_SECRET environment variable is not set.");
+    });
+
+    it("should generate JWT token successfully", async () => {
+      const result = await generateJWTTokenService({
+        account_id: "account-1",
+        session_id: "session-1",
+      });
+
+      expect(jwt.sign).toHaveBeenCalledWith(
+        {
+          account_id: "account-1",
+          entity_type: "USER",
+          entity_id: "user-1",
+          email: "test@example.com",
+          session_id: "session-1",
+        },
+        "test-jwt-secret",
+        {
+          expiresIn: "24h",
+        }
+      );
+      expect(result).toBe("jwt-token");
+    });
+  });
+
+  describe("verifyJWTTokenService", () => {
+    const mockPayload = {
+      account_id: "account-1",
+      entity_type: "USER",
+      entity_id: "user-1",
+      email: "test@example.com",
+      session_id: "session-1",
+    };
+
+    const mockSession = {
+      id: "session-1",
+      account_id: "account-1",
+      expires_at: new Date(Date.now() + 1000 * 60 * 60),
+    };
+
+    const mockAccount = {
+      id: "account-1",
+      email: "test@example.com",
+      deleted_at: null,
+      is_active: true,
+      roles: [],
+    };
+
+    beforeEach(() => {
+      jwt.verify.mockReturnValue(mockPayload);
+      prisma.session.findFirst.mockResolvedValue(mockSession);
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+    });
+
+    it("should throw error if JWT_SECRET is not set", async () => {
+      delete process.env.JWT_SECRET;
+
+      await expect(verifyJWTTokenService("token")).rejects.toThrow(
+        "JWT_SECRET environment variable is not set."
+      );
+    });
+
+    it("should throw UnauthorizedError for invalid token", async () => {
+      jwt.verify.mockImplementation(() => {
+        throw new jwt.JsonWebTokenError("Invalid token");
+      });
+
+      await expect(verifyJWTTokenService("invalid-token")).rejects.toThrow(UnauthorizedError);
+      await expect(verifyJWTTokenService("invalid-token")).rejects.toThrow(
+        "Invalid or expired token."
+      );
+    });
+
+    it("should throw UnauthorizedError for expired token", async () => {
+      jwt.verify.mockImplementation(() => {
+        throw new jwt.TokenExpiredError("Token expired", new Date());
+      });
+
+      await expect(verifyJWTTokenService("expired-token")).rejects.toThrow(UnauthorizedError);
+      await expect(verifyJWTTokenService("expired-token")).rejects.toThrow(
+        "Invalid or expired token."
+      );
+    });
+
+    it("should throw UnauthorizedError if session not found or expired", async () => {
+      prisma.session.findFirst.mockResolvedValue(null);
+
+      await expect(verifyJWTTokenService("valid-token")).rejects.toThrow(UnauthorizedError);
+      await expect(verifyJWTTokenService("valid-token")).rejects.toThrow(
+        "Session not found or expired."
+      );
+    });
+
+    it("should throw UnauthorizedError if account not found or inactive", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(verifyJWTTokenService("valid-token")).rejects.toThrow(UnauthorizedError);
+      await expect(verifyJWTTokenService("valid-token")).rejects.toThrow(
+        "Account not found or inactive."
+      );
+    });
+
+    it("should verify token successfully", async () => {
+      const result = await verifyJWTTokenService("valid-token");
+
+      expect(jwt.verify).toHaveBeenCalledWith("valid-token", "test-jwt-secret");
+      expect(result).toEqual({
+        payload: mockPayload,
+        session: mockSession,
+        account: mockAccount,
+      });
+    });
+  });
+
+  describe("getActiveSessionsService", () => {
+    const mockSessions = [
+      {
+        id: "session-1",
+        account_id: "account-1",
+        is_revoked: false,
+        expires_at: new Date(Date.now() + 1000 * 60 * 60),
+        created_at: new Date(),
+      },
+      {
+        id: "session-2",
+        account_id: "account-1",
+        is_revoked: false,
+        expires_at: new Date(Date.now() + 1000 * 60 * 60),
+        created_at: new Date(),
+      },
+    ];
+
+    it("should return active sessions for account", async () => {
+      prisma.session.findMany.mockResolvedValue(mockSessions);
+
+      const result = await getActiveSessionsService("account-1");
+
+      expect(prisma.session.findMany).toHaveBeenCalledWith({
+        where: {
+          account_id: "account-1",
+          is_revoked: false,
+          expires_at: { gt: expect.any(Date) },
+        },
+        orderBy: { created_at: "desc" },
+      });
+      expect(result).toEqual(mockSessions);
+    });
+  });
+
+  describe("revokeSessionService", () => {
+    beforeEach(() => {
+      revokeSessionTokens.mockResolvedValue(undefined);
+      prisma.session.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it("should revoke session without account_id constraint", async () => {
+      const result = await revokeSessionService("session-1");
+
+      expect(revokeSessionTokens).toHaveBeenCalledWith("session-1");
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        where: { id: "session-1" },
+        data: { is_revoked: true },
+      });
+      expect(result).toBe(true);
+    });
+
+    it("should revoke session with account_id constraint", async () => {
+      const result = await revokeSessionService("session-1", "account-1");
+
+      expect(revokeSessionTokens).toHaveBeenCalledWith("session-1");
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        where: { id: "session-1", account_id: "account-1" },
+        data: { is_revoked: true },
+      });
+      expect(result).toBe(true);
+    });
+
+    it("should return false if no session was revoked", async () => {
+      prisma.session.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await revokeSessionService("nonexistent");
+
+      expect(result).toBe(false);
+    });
+  });
+
+  describe("revokeSessionByDeviceService", () => {
+    const mockSession = {
+      id: "session-1",
+      account_id: "account-1",
+      device_id: "device-1",
+      is_revoked: false,
+    };
+
+    beforeEach(() => {
+      prisma.session.findFirst.mockResolvedValue(mockSession);
+      revokeSessionTokens.mockResolvedValue(undefined);
+      prisma.session.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it("should return false if session not found", async () => {
+      prisma.session.findFirst.mockResolvedValue(null);
+
+      const result = await revokeSessionByDeviceService("account-1", "device-1");
+
+      expect(result).toBe(false);
+    });
+
+    it("should revoke session by device successfully", async () => {
+      const result = await revokeSessionByDeviceService("account-1", "device-1");
+
+      expect(prisma.session.findFirst).toHaveBeenCalledWith({
+        where: {
+          account_id: "account-1",
+          device_id: "device-1",
+          is_revoked: false,
+        },
+      });
+      expect(result).toBe(true);
+    });
+  });
+
+  describe("revokeAllSessionsService", () => {
+    const mockSessions = [{ id: "session-1" }, { id: "session-2" }];
+
+    beforeEach(() => {
+      prisma.session.findMany.mockResolvedValue(mockSessions);
+      revokeSessionTokens.mockResolvedValue(undefined);
+      prisma.session.updateMany.mockResolvedValue({ count: 2 });
+    });
+
+    it("should revoke all sessions for account", async () => {
+      const result = await revokeAllSessionsService("account-1");
+
+      expect(prisma.session.findMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1", is_revoked: false },
+        select: { id: true },
+      });
+
+      expect(revokeSessionTokens).toHaveBeenCalledTimes(2);
+      expect(revokeSessionTokens).toHaveBeenCalledWith("session-1");
+      expect(revokeSessionTokens).toHaveBeenCalledWith("session-2");
+
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1", is_revoked: false },
+        data: { is_revoked: true },
+      });
+
+      expect(result).toBe(2);
+    });
+  });
+
+  describe("cleanupExpiredSessionsService", () => {
+    const mockExpiredSessions = [{ id: "session-1" }, { id: "session-2" }];
+
+    beforeEach(() => {
+      prisma.session.findMany.mockResolvedValue(mockExpiredSessions);
+      revokeSessionTokens.mockResolvedValue(undefined);
+      prisma.session.updateMany.mockResolvedValue({ count: 2 });
+    });
+
+    it("should cleanup expired sessions", async () => {
+      const result = await cleanupExpiredSessionsService();
+
+      expect(prisma.session.findMany).toHaveBeenCalledWith({
+        where: {
+          expires_at: { lt: expect.any(Date) },
+          is_revoked: false,
+        },
+        select: { id: true },
+      });
+
+      expect(revokeSessionTokens).toHaveBeenCalledTimes(2);
+
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        where: {
+          expires_at: { lt: expect.any(Date) },
+          is_revoked: false,
+        },
+        data: { is_revoked: true },
+      });
+
+      expect(result).toBe(2);
+    });
+  });
+
+  describe("deleteOldSessionsService", () => {
+    beforeEach(() => {
+      prisma.refreshToken.deleteMany.mockResolvedValue({ count: 5 });
+      prisma.session.deleteMany.mockResolvedValue({ count: 3 });
+    });
+
+    it("should delete old sessions with default retention period", async () => {
+      const result = await deleteOldSessionsService();
+
+      expect(prisma.refreshToken.deleteMany).toHaveBeenCalled();
+      expect(prisma.session.deleteMany).toHaveBeenCalled();
+      expect(result).toBe(3);
+    });
+
+    it("should delete old sessions with custom retention period", async () => {
+      const result = await deleteOldSessionsService(30);
+
+      expect(prisma.refreshToken.deleteMany).toHaveBeenCalled();
+      expect(prisma.session.deleteMany).toHaveBeenCalled();
+      expect(result).toBe(3);
+    });
+  });
+
+  describe("getSessionStatsService", () => {
+    beforeEach(() => {
+      prisma.session.count
+        .mockResolvedValueOnce(5) // active
+        .mockResolvedValueOnce(2) // revoked
+        .mockResolvedValueOnce(1) // expired
+        .mockResolvedValueOnce(8); // total
+    });
+
+    it("should return session stats for all accounts", async () => {
+      const result = await getSessionStatsService();
+
+      expect(prisma.session.count).toHaveBeenCalledTimes(4);
+      expect(result).toEqual({
+        active: 5,
+        revoked: 2,
+        expired: 1,
+        total: 8,
+      });
+    });
+
+    it("should return session stats for specific account", async () => {
+      const result = await getSessionStatsService("account-1");
+
+      expect(result).toEqual({
+        active: 5,
+        revoked: 2,
+        expired: 1,
+        total: 8,
+      });
+    });
+  });
+
+  describe("createOrUpdateDeviceSessionService", () => {
+    const mockDeviceSession = {
+      id: "device-session-1",
+      account_id: "account-1",
+      device_id: "device-1",
+      device: "iPhone",
+      browser: "Safari",
+      os: "iOS",
+      city: "New York",
+      country: "US",
+      last_login_at: expect.any(Date),
+    };
+
+    beforeEach(() => {
+      prisma.deviceSession.create.mockResolvedValue(mockDeviceSession);
+      prisma.deviceSession.update.mockResolvedValue(mockDeviceSession);
+    });
+
+    it("should create new device session if none exists", async () => {
+      prisma.deviceSession.findFirst.mockResolvedValue(null);
+
+      const data = {
+        account_id: "account-1",
+        device_id: "device-1",
+        device: "iPhone",
+        browser: "Safari",
+        os: "iOS",
+        city: "New York",
+        country: "US",
+      };
+
+      const result = await createOrUpdateDeviceSessionService(data);
+
+      expect(prisma.deviceSession.create).toHaveBeenCalledWith({
+        data,
+      });
+      expect(result).toEqual(mockDeviceSession);
+    });
+
+    it("should update existing device session", async () => {
+      const existingSession = { id: "device-session-1" };
+      prisma.deviceSession.findFirst.mockResolvedValue(existingSession);
+
+      const data = {
+        account_id: "account-1",
+        device_id: "device-1",
+        device: "iPhone",
+        browser: "Safari",
+        os: "iOS",
+        city: "New York",
+        country: "US",
+      };
+
+      const result = await createOrUpdateDeviceSessionService(data);
+
+      expect(prisma.deviceSession.update).toHaveBeenCalledWith({
+        where: { id: "device-session-1" },
+        data: {
+          device: "iPhone",
+          browser: "Safari",
+          os: "iOS",
+          city: "New York",
+          country: "US",
+          last_login_at: expect.any(Date),
+        },
+      });
+      expect(result).toEqual(mockDeviceSession);
+    });
+  });
+
+  describe("getDeviceSessionsService", () => {
+    const mockDeviceSessions = [
+      {
+        id: "device-session-1",
+        account_id: "account-1",
+        device_id: "device-1",
+        last_login_at: new Date(),
+      },
+    ];
+
+    it("should return device sessions for account", async () => {
+      prisma.deviceSession.findMany.mockResolvedValue(mockDeviceSessions);
+
+      const result = await getDeviceSessionsService("account-1");
+
+      expect(prisma.deviceSession.findMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1" },
+        orderBy: { last_login_at: "desc" },
+      });
+      expect(result).toEqual(mockDeviceSessions);
+    });
+  });
+
+  describe("createLoginLogService", () => {
+    const mockLoginLog = {
+      id: "login-log-1",
+      account_id: "account-1",
+      ip_address: "127.0.0.1",
+      device: "iPhone",
+      browser: "Safari",
+      os: "iOS",
+      city: "New York",
+      country: "US",
+      login_at: new Date(),
+    };
+
+    it("should create login log successfully", async () => {
+      prisma.loginLog.create.mockResolvedValue(mockLoginLog);
+
+      const data = {
+        account_id: "account-1",
+        ip_address: "127.0.0.1",
+        device: "iPhone",
+        browser: "Safari",
+        os: "iOS",
+        city: "New York",
+        country: "US",
+      };
+
+      const result = await createLoginLogService(data);
+
+      expect(prisma.loginLog.create).toHaveBeenCalledWith({ data });
+      expect(result).toEqual(mockLoginLog);
+    });
+  });
+
+  describe("getLoginLogsService", () => {
+    const mockLoginLogs = [
+      {
+        id: "login-log-1",
+        account_id: "account-1",
+        login_at: new Date(),
+      },
+    ];
+
+    it("should return login logs with default limit", async () => {
+      prisma.loginLog.findMany.mockResolvedValue(mockLoginLogs);
+
+      const result = await getLoginLogsService("account-1");
+
+      expect(prisma.loginLog.findMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1" },
+        orderBy: { login_at: "desc" },
+        take: 50,
+      });
+      expect(result).toEqual(mockLoginLogs);
+    });
+
+    it("should return login logs with custom limit", async () => {
+      prisma.loginLog.findMany.mockResolvedValue(mockLoginLogs);
+
+      const result = await getLoginLogsService("account-1", 100);
+
+      expect(prisma.loginLog.findMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1" },
+        orderBy: { login_at: "desc" },
+        take: 100,
+      });
+      expect(result).toEqual(mockLoginLogs);
+    });
+  });
+
+  describe("createAuditLogService", () => {
+    const mockAuditLog = {
+      id: "audit-log-1",
+      account_id: "account-1",
+      action: "UPDATE_USER",
+      entity: "USER",
+      entity_id: "user-1",
+      old_values: { name: "Old Name" },
+      new_values: { name: "New Name" },
+      ip_address: "127.0.0.1",
+      user_agent: "Mozilla/5.0",
+      created_at: new Date(),
+    };
+
+    it("should create audit log successfully", async () => {
+      prisma.auditLog.create.mockResolvedValue(mockAuditLog);
+
+      const data = {
+        account_id: "account-1",
+        action: "UPDATE_USER",
+        entity: "USER",
+        entity_id: "user-1",
+        old_values: { name: "Old Name" },
+        new_values: { name: "New Name" },
+        ip_address: "127.0.0.1",
+        user_agent: "Mozilla/5.0",
+      };
+
+      const result = await createAuditLogService(data);
+
+      expect(prisma.auditLog.create).toHaveBeenCalledWith({
+        data: {
+          ...data,
+          old_values: { name: "Old Name" },
+          new_values: { name: "New Name" },
+        },
+      });
+      expect(result).toEqual(mockAuditLog);
+    });
+  });
+
+  describe("getAuditLogsService", () => {
+    const mockAuditLogs = [
+      {
+        id: "audit-log-1",
+        account_id: "account-1",
+        action: "UPDATE_USER",
+        created_at: new Date(),
+      },
+    ];
+
+    it("should return audit logs with default limit", async () => {
+      prisma.auditLog.findMany.mockResolvedValue(mockAuditLogs);
+
+      const result = await getAuditLogsService("account-1");
+
+      expect(prisma.auditLog.findMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1" },
+        orderBy: { created_at: "desc" },
+        take: 100,
+      });
+      expect(result).toEqual(mockAuditLogs);
+    });
+
+    it("should return audit logs with custom limit", async () => {
+      prisma.auditLog.findMany.mockResolvedValue(mockAuditLogs);
+
+      const result = await getAuditLogsService("account-1", 200);
+
+      expect(prisma.auditLog.findMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1" },
+        orderBy: { created_at: "desc" },
+        take: 200,
+      });
+      expect(result).toEqual(mockAuditLogs);
+    });
+  });
+
+  // Note: extractDeviceInfo and extractLocationInfo are tested indirectly
+  // through completeLoginFlowService which uses these helper functions
+
+  describe("completeLoginFlowService", () => {
+    const mockRequest = {
+      ip: "127.0.0.1",
+      connection: { remoteAddress: "192.168.1.1" },
+      get: jest.fn().mockReturnValue("Mozilla/5.0"),
+    } as any;
+
+    const mockSession = { id: "session-1", account_id: "account-1" };
+    const mockTokens = { accessToken: "access", refreshToken: "refresh" };
+    const mockDeviceSession = { id: "device-session-1" };
+    const mockLoginLog = { id: "login-log-1" };
+
+    beforeEach(() => {
+      // Mock crypto hash for device_id generation
+      crypto.createHash.mockReturnValue({
+        update: jest.fn().mockReturnThis(),
+        digest: jest.fn().mockReturnValue("device-id-hash"),
+      });
+
+      // Mock all service functions
+      prisma.account.findFirst.mockResolvedValue({ id: "account-1", is_active: true });
+      crypto.randomBytes.mockReturnValue({
+        toString: jest.fn().mockReturnValue("session-token"),
+      });
+      prisma.session.create.mockResolvedValue(mockSession);
+      generateTokenPair.mockResolvedValue(mockTokens);
+      prisma.deviceSession.findFirst.mockResolvedValue(null);
+      prisma.deviceSession.create.mockResolvedValue(mockDeviceSession);
+      prisma.loginLog.create.mockResolvedValue(mockLoginLog);
+
+      // Mock UAParser and geoip
+      const mockParser = {
+        setUA: jest.fn(),
+        getResult: jest.fn().mockReturnValue({
+          device: { model: "iPhone" },
+          browser: { name: "Safari", version: "14.0" },
+          os: { name: "iOS", version: "14.0" },
+        }),
+      };
+
+      // Use already imported modules
+      UAParser.mockImplementation(() => mockParser);
+      geoip.lookup.mockReturnValue({ city: "New York", country: "US" });
+    });
+
+    it("should complete login flow successfully", async () => {
+      const result = await completeLoginFlowService(mockRequest, "account-1");
+
+      expect(crypto.createHash).toHaveBeenCalledWith("md5");
+      expect(generateTokenPair).toHaveBeenCalledWith("account-1", "session-1");
+
+      expect(result).toEqual({
+        session: mockSession,
+        tokens: mockTokens,
+        device_session: mockDeviceSession,
+        login_log: mockLoginLog,
+      });
+    });
+  });
+});
