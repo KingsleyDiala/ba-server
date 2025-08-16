@@ -165,9 +165,9 @@ const loginAccount = expressAsyncHandler(
         },
       });
     } catch (error: any) {
-      // Handle specific authentication errors with proper error codes
+      // Handle specific authentication errors with proper HTTP status codes that frontend expects
       if (error.message?.includes("Account not found")) {
-        res.status(400).json({
+        res.status(401).json({
           success: false,
           error: "ACCOUNT_NOT_FOUND",
           message: "No account found with this email address",
@@ -176,7 +176,7 @@ const loginAccount = expressAsyncHandler(
       }
 
       if (error.message?.includes("Account deactivated")) {
-        res.status(400).json({
+        res.status(403).json({
           success: false,
           error: "ACCOUNT_DEACTIVATED",
           message: "Account has been deactivated. Please contact administrator.",
@@ -185,7 +185,7 @@ const loginAccount = expressAsyncHandler(
       }
 
       if (error.message?.includes("Invalid email or password")) {
-        res.status(400).json({
+        res.status(401).json({
           success: false,
           error: "INVALID_CREDENTIALS",
           message: "Invalid email or password",
@@ -200,31 +200,37 @@ const loginAccount = expressAsyncHandler(
 );
 
 // Logout from current device
-const logoutAccount = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const account = req.account;
-  const deviceId = req.headers["x-device-id"] as string;
-
-  if (!deviceId) {
-    throw new BadRequestError("Device ID is required");
-  }
-
-  // Revoke current session
-  await revokeSessionByDeviceService(account.id, deviceId);
-
-  // Log logout
-  await createAuditLogService({
-    account_id: account.id,
-    action: "LOGOUT_SUCCESS",
-    entity: "Account",
-    entity_id: account.id,
-    ip_address: req.ip,
-    user_agent: req.get("User-Agent"),
-  });
-
-  // Clear cookies
+const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) => {
+  // Clear cookies first - this should always happen regardless of authentication status
   res.clearCookie("accessToken");
   res.clearCookie("refreshToken");
 
+  try {
+    // Try to get account info if authenticated
+    const account = (req as any).account;
+    const deviceId = req.headers["x-device-id"] as string;
+
+    if (account && deviceId) {
+      // Revoke current session if we have valid account and device info
+      await revokeSessionByDeviceService(account.id, deviceId);
+
+      // Log logout
+      await createAuditLogService({
+        account_id: account.id,
+        action: "LOGOUT_SUCCESS",
+        entity: "Account",
+        entity_id: account.id,
+        ip_address: req.ip,
+        user_agent: req.get("User-Agent"),
+      });
+    }
+  } catch (error) {
+    // Don't fail logout if there are issues with session cleanup
+    // Cookies are already cleared, which is the most important part
+    console.warn("Logout session cleanup failed, but cookies cleared:", error);
+  }
+
+  // Always return success - logout should be idempotent
   res.status(200).json({
     success: true,
     message: "Logged out successfully",

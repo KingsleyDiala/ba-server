@@ -231,7 +231,8 @@ describe("Account Routes Tests", () => {
           message: "Logged out",
         });
 
-        expect(authMiddleware.authenticateAccount).toHaveBeenCalled();
+        // Logout route does not require authentication anymore (idempotent logout)
+        expect(authMiddleware.authenticateAccount).not.toHaveBeenCalled();
         expect(accountController.logoutAccount).toHaveBeenCalledTimes(1);
       });
     });
@@ -434,7 +435,8 @@ describe("Account Routes Tests", () => {
     });
 
     it("should apply account authentication middleware to account-specific routes", async () => {
-      await request(app).post("/api/v1/accounts/logout");
+      // Use a route that actually requires authentication (not logout)
+      await request(app).post("/api/v1/accounts/logout-all");
       expect(authMiddleware.authenticateAccount).toHaveBeenCalled();
     });
 
