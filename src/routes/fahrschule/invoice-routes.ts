@@ -8,7 +8,7 @@ import {
   deleteInvoicesController,
   checkInvoiceExistController,
 } from "@/controllers/fahrschule/invoice-controller.js";
-import { protect } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
   createInvoiceValidatorMiddleware,
   updateInvoiceValidatorMiddleware,
@@ -19,18 +19,18 @@ import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 const invoiceRoutes = Router();
 
 // GET /invoices
-invoiceRoutes.get("/", protect, getAllInvoicesController);
+invoiceRoutes.get("/", authenticateAccount, getAllInvoicesController);
 
 // GET /invoices/:id/pdf
-invoiceRoutes.get("/:id/pdf", protect, getInvoicePdfController);
+invoiceRoutes.get("/:id/pdf", authenticateAccount, getInvoicePdfController);
 
 // GET /invoices/:id
-invoiceRoutes.get("/:id", protect, getInvoiceController);
+invoiceRoutes.get("/:id", authenticateAccount, getInvoiceController);
 
 // POST /invoices
 invoiceRoutes.post(
   "/",
-  protect,
+  authenticateAccount,
   createInvoiceValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   createInvoiceController
@@ -39,7 +39,7 @@ invoiceRoutes.post(
 // PUT /invoices/:id
 invoiceRoutes.put(
   "/:id",
-  protect,
+  authenticateAccount,
   updateInvoiceValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   updateInvoiceController
@@ -48,13 +48,13 @@ invoiceRoutes.put(
 // DELETE /invoices
 invoiceRoutes.delete(
   "/",
-  protect,
+  authenticateAccount,
   deleteInvoiceValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   deleteInvoicesController
 );
 
 // GET /invoices/:id/exists
-invoiceRoutes.get("/:id/exists", protect, checkInvoiceExistController);
+invoiceRoutes.get("/:id/exists", authenticateAccount, checkInvoiceExistController);
 
 export default invoiceRoutes;

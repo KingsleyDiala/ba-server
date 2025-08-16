@@ -15,10 +15,10 @@ import {
   getAccountByEntity,
   getAllAccounts,
   deleteAccounts,
-} from "../controllers/account-controller.js";
-import { authenticate, authenticateAccount } from "../middleware/account-auth-middleware.js";
-import { passwordResetLimiter } from "../middleware/rateLimiterMiddlware.js";
-import { validateZod } from "../middleware/validators/zod-validation.js";
+} from "@/controllers/account-controller.js";
+import { authenticate, authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { passwordResetLimiter, refreshTokenLimiter } from "@/middleware/rateLimiterMiddlware.js";
+import { validateZod } from "@/middleware/validators/zod-validation.js";
 import {
   registerAccountSchema,
   loginAccountSchema,
@@ -30,7 +30,7 @@ import {
   deleteAccountsSchema,
   verifyEmailSchema,
   getAllAccountsQuerySchema,
-} from "../middleware/validators/account-validation.js";
+} from "@/middleware/validators/account-validation.js";
 
 const router = express.Router();
 
@@ -50,12 +50,10 @@ router.post(
   resetPassword
 );
 
-// Protected routes (authentication required)
-// Additional rate limiting can be applied here if needed
 router.post("/register", authenticateAccount, validateZod(registerAccountSchema), registerAccount);
 router.post("/logout", authenticateAccount, logoutAccount);
 router.post("/logout-all", authenticateAccount, logoutAllDevices);
-router.post("/refresh-token", refreshTokens); // No auth required, uses refresh token from cookie
+router.post("/refresh-token", refreshTokenLimiter, refreshTokens); // No auth required, uses refresh token from cookie
 router.get("/profile", authenticate, getAccountProfile);
 router.put("/profile", authenticate, validateZod(updateAccountProfileSchema), updateAccountProfile);
 router.post("/verify-email", authenticate, validateZod(verifyEmailSchema), verifyEmail);

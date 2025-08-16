@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { customLimiter, globalLimiter, authLimiter } from "@/middleware/rateLimiterMiddlware.js";
+import { decryptNextAuthToken } from "@/middleware/nextauth-middleware.js";
 import accountRoutes from "@/routes/account-routes.js";
 import adminRoutes from "@/routes/admin-routes.js";
 import userRoutes from "@/routes/userRoutes.js";
@@ -70,6 +71,10 @@ export function createServer() {
   app.use(express.urlencoded({ extended: true }));
 
   app.use(cookieParser());
+
+  // Apply NextAuth token decryption globally
+  // This enables NextAuth support across all routes
+  app.use(decryptNextAuthToken);
 
   app.use(globalLimiter);
 

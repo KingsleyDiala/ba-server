@@ -8,7 +8,7 @@ import {
   deleteAppointmentController,
   updateDriveAppointmentController,
 } from "@/controllers/fahrschule/appointmentController.js";
-import { protect } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
   createTrainingAppointmentValidatorMiddleware as validateCreateBody,
   updateTrainingAppointmentValidatorMiddleware as validateUpdateBody,
@@ -43,17 +43,17 @@ const testFields = [
 trainingAppointmentsRoutes
   .route("/")
   .delete(
-    protect,
+    authenticateAccount,
     validateExactFields(["ids"]),
     auditLogMiddleware("TrainingAppointment"),
     deleteAppointmentController
   )
-  .get(protect, getAppointments);
+  .get(authenticateAccount, getAppointments);
 
 // Create test appointment (Prüfung)
 trainingAppointmentsRoutes.post(
   "/tests",
-  protect,
+  authenticateAccount,
   validateExactFields(testFields),
   validateCreateBody,
   auditLogMiddleware("TrainingAppointment"),
@@ -63,7 +63,7 @@ trainingAppointmentsRoutes.post(
 // Create drive appointments (Fahrtermin)
 trainingAppointmentsRoutes.post(
   "/practical",
-  protect,
+  authenticateAccount,
   validateCreateBody,
   auditLogMiddleware("TrainingAppointment"),
   createDriveAppointmentController
@@ -71,9 +71,9 @@ trainingAppointmentsRoutes.post(
 
 trainingAppointmentsRoutes
   .route("test/:id")
-  .get(protect, getAppointment)
+  .get(authenticateAccount, getAppointment)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(testFields),
     validateUpdateBody,
     auditLogMiddleware("TrainingAppointment"),
@@ -82,7 +82,7 @@ trainingAppointmentsRoutes
 
 trainingAppointmentsRoutes.post(
   "/practical/:id",
-  protect,
+  authenticateAccount,
   validateUpdateBody,
   auditLogMiddleware("TrainingAppointment"),
   updateDriveAppointmentController

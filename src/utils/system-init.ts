@@ -18,7 +18,6 @@ export async function ensureSystemAccount(): Promise<void> {
     });
 
     if (existingAccount) {
-      console.log(`[${new Date().toISOString()}] System account already exists`);
       return;
     }
 
@@ -51,16 +50,12 @@ export async function ensureSystemAccount(): Promise<void> {
  * Call this on server startup to ensure required system entities exist
  */
 export async function initializeSystemData(): Promise<void> {
-  console.log(`[${new Date().toISOString()}] Initializing system data...`);
-
   try {
     await ensureSystemAccount();
 
     // Add other system initialization here as needed
     // await ensureSystemRoles();
     // await ensureDefaultSettings();
-
-    console.log(`[${new Date().toISOString()}] System data initialization completed`);
   } catch (error) {
     console.error(`[${new Date().toISOString()}] System data initialization failed:`, error);
     throw error;

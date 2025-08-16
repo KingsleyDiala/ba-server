@@ -6,7 +6,7 @@ import {
   getTickets,
   getTicket,
 } from "@/controllers/fahrschule/ticketController.js";
-import { protect } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
   updateValidatorMiddleware,
   deleteValidatorMiddleware,
@@ -18,12 +18,22 @@ const ticketRoutes = express.Router();
 
 ticketRoutes
   .route("/")
-  .get(protect, getTickets)
-  .post(protect, registerTicketValidatorMiddleware, auditLogMiddleware("Ticket"), registerTicket);
+  .get(authenticateAccount, getTickets)
+  .post(
+    authenticateAccount,
+    registerTicketValidatorMiddleware,
+    auditLogMiddleware("Ticket"),
+    registerTicket
+  );
 ticketRoutes
   .route("/ticket")
-  .get(protect, getTicket)
-  .patch(protect, updateValidatorMiddleware, auditLogMiddleware("Ticket"), updateTicket)
-  .delete(protect, deleteValidatorMiddleware, auditLogMiddleware("Ticket"), deleteTicket);
+  .get(authenticateAccount, getTicket)
+  .patch(authenticateAccount, updateValidatorMiddleware, auditLogMiddleware("Ticket"), updateTicket)
+  .delete(
+    authenticateAccount,
+    deleteValidatorMiddleware,
+    auditLogMiddleware("Ticket"),
+    deleteTicket
+  );
 
 export default ticketRoutes;

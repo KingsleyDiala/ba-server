@@ -1,44 +1,66 @@
 import expressAsyncHandler from "express-async-handler";
-import { ValidationChain, validationResult } from "express-validator";
-import { validationSchemas } from "@/services/utils/validationSchema.js";
+import { UploadedFile } from "express-fileupload";
+import { z } from "zod";
 
 /**
  * Generic validation middleware for common operations
  */
 
-const updateValidationFields: ValidationChain[] = [
-  validationSchemas.optionalString("id", 36), // UUID length
-];
+// Zod schemas
+const updateSchema = z.object({
+  id: z.string().uuid().optional(),
+});
 
-const deleteValidationFields: ValidationChain[] = [
-  validationSchemas.requiredString("id", 36), // UUID length
-];
+const deleteSchema = z.object({
+  id: z.string().uuid(),
+});
 
-const ticketValidationFields: ValidationChain[] = [
-  validationSchemas.requiredString("title", 200),
-  validationSchemas.optionalString("description", 1000),
-  validationSchemas.optionalString("priority", 20),
-  validationSchemas.optionalString("status", 20),
-  validationSchemas.optionalString("category", 100),
-];
+const ticketSchema = z.object({
+  title: z.string().max(200),
+  description: z.string().max(1000).optional(),
+  priority: z.string().max(20).optional(),
+  status: z.string().max(20).optional(),
+  category: z.string().max(100).optional(),
+});
 
-const validateRequest = (fields: ValidationChain[]) =>
-  expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map(field => field.run(req)));
-
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
+function zodValidate(schema) {
+  return expressAsyncHandler((req, res, next) => {
+    // Validate body
+    const result = schema.safeParse(req.body);
+    if (!result.success) {
       res.status(400).json({
         success: false,
         message: "Validation failed",
-        errors: errors.array(),
+        errors: result.error.errors,
       });
       return;
     }
 
+    // Validate req.files for image type if present (express-fileupload)
+    let imageFile: UploadedFile;
+    if (req.files && typeof req.files === "object") {
+      for (const key in req.files) {
+        const file = req.files[key];
+        // express-fileupload: file can be single file or array of files
+        if (Array.isArray(file)) {
+          const found = file.find(f => f.mimetype && f.mimetype.startsWith("image/"));
+          if (found) {
+            imageFile = found;
+            break;
+          }
+        } else if (file.mimetype && file.mimetype.startsWith("image/")) {
+          imageFile = file;
+          break;
+        }
+      }
+    }
+
+    // Attach imageFile to body if found
+    req.body = imageFile ? { ...result.data, imageFile } : result.data;
     next();
   });
+}
 
-export const updateValidatorMiddleware = validateRequest(updateValidationFields);
-export const deleteValidatorMiddleware = validateRequest(deleteValidationFields);
-export const registerTicketValidatorMiddleware = validateRequest(ticketValidationFields);
+export const updateValidatorMiddleware = zodValidate(updateSchema);
+export const deleteValidatorMiddleware = zodValidate(deleteSchema);
+export const registerTicketValidatorMiddleware = zodValidate(ticketSchema);
