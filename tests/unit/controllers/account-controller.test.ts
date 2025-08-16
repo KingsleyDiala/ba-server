@@ -272,7 +272,7 @@ describe("Account Controller Tests", () => {
 
       await loginAccount(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockRes.status).toHaveBeenCalledWith(401);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
         error: "ACCOUNT_NOT_FOUND",
@@ -291,7 +291,7 @@ describe("Account Controller Tests", () => {
 
       await loginAccount(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockRes.status).toHaveBeenCalledWith(403);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
         error: "ACCOUNT_DEACTIVATED",
@@ -310,7 +310,7 @@ describe("Account Controller Tests", () => {
 
       await loginAccount(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockRes.status).toHaveBeenCalledWith(401);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
         error: "INVALID_CREDENTIALS",

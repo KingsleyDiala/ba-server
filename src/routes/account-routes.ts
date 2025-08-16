@@ -51,7 +51,7 @@ router.post(
 );
 
 router.post("/register", authenticateAccount, validateZod(registerAccountSchema), registerAccount);
-router.post("/logout", authenticateAccount, logoutAccount);
+router.post("/logout", logoutAccount); // No auth required - logout should always work
 router.post("/logout-all", authenticateAccount, logoutAllDevices);
 router.post("/refresh-token", refreshTokenLimiter, refreshTokens); // No auth required, uses refresh token from cookie
 router.get("/profile", authenticate, getAccountProfile);
