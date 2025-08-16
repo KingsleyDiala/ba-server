@@ -207,7 +207,10 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
 
   try {
     // Try to get account info if authenticated
-    const account = (req as any).account;
+    let account: AuthenticatedRequest["account"] | undefined;
+    if (isAuthenticatedRequest(req)) {
+      account = req.account;
+    }
     const deviceId = req.headers["x-device-id"] as string;
 
     if (account && deviceId) {
