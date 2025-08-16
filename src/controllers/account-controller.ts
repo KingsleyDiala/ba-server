@@ -200,6 +200,11 @@ const loginAccount = expressAsyncHandler(
 );
 
 // Logout from current device
+// Utility function to check if request is authenticated
+function isAuthenticatedRequest(req: Request): req is AuthenticatedRequest {
+  return (req as AuthenticatedRequest).account !== undefined;
+}
+
 const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) => {
   // Clear cookies first - this should always happen regardless of authentication status
   res.clearCookie("accessToken");
@@ -207,11 +212,11 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
 
   try {
     // Try to get account info if authenticated
+    const deviceId = req.headers["x-device-id"] as string;
     let account: AuthenticatedRequest["account"] | undefined;
     if (isAuthenticatedRequest(req)) {
       account = req.account;
     }
-    const deviceId = req.headers["x-device-id"] as string;
 
     if (account && deviceId) {
       // Revoke current session if we have valid account and device info
