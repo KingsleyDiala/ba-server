@@ -58,8 +58,6 @@
     "@types/nodemailer": "^6.4.17",
     "@types/pg": "^8.10.1",
     "@types/pg-pool": "^2.0.3",
-    "@types/react": "^18.2.45",
-    "@types/react-dom": "^19.1.7",
     "@types/supertest": "^6.0.3",
     "@typescript-eslint/eslint-plugin": "^8.39.0",
     "@typescript-eslint/parser": "^8.39.0",
