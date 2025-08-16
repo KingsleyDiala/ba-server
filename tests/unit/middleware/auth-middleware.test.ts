@@ -62,7 +62,6 @@ const { UnauthorizedError } = await import("../../../src/middleware/appError.js"
 
 const {
   authenticateAccount,
-  protect,
   requireRoles,
   requirePermissions,
   requireAdmin,
@@ -76,6 +75,8 @@ interface TestRequest extends Request {
   account?: any;
   session?: any;
   token?: string;
+  isNextAuthRequest?: boolean;
+  userAccount?: any;
 }
 
 describe("Account Authentication Middleware Tests", () => {
@@ -160,12 +161,13 @@ describe("Account Authentication Middleware Tests", () => {
     });
 
     it("should handle NextAuth.js session tokens", async () => {
-      // Mock jwt.verify for NextAuth token
-      (jwt.verify as jest.MockedFunction<any>).mockReturnValue({
-        sub: "user-1",
+      // Simulate NextAuth middleware having already processed the session
+      mockRequest.isNextAuthRequest = true;
+      mockRequest.userAccount = {
+        id: "user-1",
         email: "test@example.com",
-      });
-
+        name: "Test User",
+      };
       mockRequest.cookies = { "next-auth.session-token": "nextauth-token" };
 
       await authenticateAccount(mockRequest as any, mockResponse as Response, mockNext);

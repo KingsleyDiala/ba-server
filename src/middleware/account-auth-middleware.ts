@@ -1,38 +1,12 @@
-import jwt from "jsonwebtoken";
 import expressAsyncHandler from "express-async-handler";
 import { Request, Response, NextFunction } from "express";
 import { Account } from "@prisma/client";
 import { verifyAccessToken } from "../services/db/auth/token-service.js";
 import { hasAccountRoles, hasAccountPermissions } from "../services/db/auth/role-service.js";
 import { UnauthorizedError } from "./appError.js";
-import { env } from "../config/env.js";
+import { NextAuthRequest } from "./nextauth-middleware.js";
 
-// Simple NextAuth.js token verification (you may need to adjust this based on your NextAuth config)
-async function verifyNextAuthToken(token: string) {
-  try {
-    // NextAuth.js typically uses JWE (encrypted) tokens
-    // This is a simplified verification - you might need to use jose library for JWE
-    // For now, we'll try to decode it as a regular JWT (if NextAuth is configured that way)
-
-    // If your NextAuth uses JWT strategy, you can verify with your NextAuth secret
-    const NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || env.JWT_SECRET;
-    const decoded = jwt.verify(token, NEXTAUTH_SECRET) as any;
-
-    return {
-      sub: decoded.sub,
-      email: decoded.email,
-      id: decoded.sub,
-      entity_type: "USER", // Default for NextAuth users
-      entity_id: decoded.sub,
-    };
-  } catch (error) {
-    // If JWT verification fails, the token might be JWE encrypted
-    // You would need to use the jose library to decrypt JWE tokens
-    throw new Error("NextAuth token verification failed");
-  }
-}
-
-export interface AccountAuthRequest extends Request {
+export interface AccountAuthRequest extends NextAuthRequest {
   user: {
     id: string;
     email: string;
@@ -49,35 +23,27 @@ export const authenticateAccount = expressAsyncHandler(
   async (req: AccountAuthRequest, _res: Response, next: NextFunction) => {
     let token: string | undefined;
 
-    // Extract access token from cookies or Authorization header
-    if (req.cookies?.accessToken) {
+    // Priority 1: Check if NextAuth decrypted an access token
+    if (req.isNextAuthRequest && req.accessToken) {
+      token = req.accessToken;
+    }
+    // Priority 2: Extract access token from cookies or Authorization header (fallback)
+    else if (req.cookies?.accessToken) {
       token = req.cookies.accessToken;
     } else if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
       token = req.headers.authorization.split(" ")[1];
-    } else if (req.cookies?.["next-auth.session-token"]) {
-      // Handle NextAuth.js session tokens
-      const nextAuthToken = req.cookies["next-auth.session-token"];
-      try {
-        // For NextAuth.js tokens, we need to verify them differently
-        // This is a simplified approach - you might need to adjust based on your NextAuth config
-        const decoded = await verifyNextAuthToken(nextAuthToken);
-        if (decoded) {
-          // Create a mock session for NextAuth users
-          req.user = {
-            id: decoded.sub || decoded.id,
-            email: decoded.email,
-            entity_type: decoded.entity_type || "USER",
-            entity_id: decoded.entity_id || decoded.sub || decoded.id,
-          };
-          req.token = nextAuthToken;
-          if (process.env.NODE_ENV === "development") {
-            console.log("✅ NextAuth.js token verified for a user.");
-          }
-          return next();
-        }
-      } catch (error) {
-        // Fall through to the "no token" error below
-      }
+    }
+    // Priority 3: Check if NextAuth middleware already extracted user data
+    else if (req.isNextAuthRequest && req.userAccount) {
+      // NextAuth middleware already processed the session and extracted user data
+      req.user = {
+        id: req.userAccount.id,
+        email: req.userAccount.email,
+        entity_type: "USER", // Default for NextAuth users
+        entity_id: req.userAccount.id,
+      };
+      req.token = req.cookies?.["next-auth.session-token"];
+      return next();
     }
 
     if (!token) {
@@ -105,74 +71,6 @@ export const authenticateAccount = expressAsyncHandler(
         throw error;
       }
       throw new UnauthorizedError("Not authorized. Invalid Access Token.");
-    }
-  }
-);
-
-// Legacy user-based authentication (for backward compatibility)
-export const protect = expressAsyncHandler(
-  async (req: Request, _res: Response, next: NextFunction) => {
-    let token: string | undefined;
-
-    // Extract token from cookies or Authorization header
-    if (req.cookies?.jwt) {
-      token = req.cookies.jwt;
-    } else if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
-      token = req.headers.authorization.split(" ")[1];
-    }
-
-    if (!token) {
-      throw new UnauthorizedError("Not authorized. No Token.");
-    }
-
-    try {
-      // Verify JWT
-      const decoded = jwt.verify(token, env.JWT_SECRET) as any;
-
-      // Check if token is expired
-      if (decoded.exp && decoded.exp * 1000 < Date.now()) {
-        throw new UnauthorizedError("Not authorized. Expired Token.");
-      }
-
-      // For legacy support - check if this is an account-based token
-      if (decoded.account_id) {
-        // This is a modern account-based token, handle it properly
-        try {
-          const { payload, session, account } = await verifyAccessToken(token);
-
-          // Set user info for controllers (modern format)
-          (req as any).user = {
-            id: payload.account_id,
-            email: payload.email,
-            entity_type: payload.entity_type,
-            entity_id: payload.entity_id,
-          };
-          (req as any).account = account;
-          (req as any).session = session;
-          (req as any).token = token;
-
-          return next();
-        } catch (error) {
-          throw new UnauthorizedError("Not authorized. Invalid Account Token.");
-        }
-      } else {
-        // Legacy user-based token
-        const { getUserService } = await import("../services/db/auth/userService.js");
-        const user = await getUserService({ id: decoded.userId });
-
-        if (!user) {
-          throw new UnauthorizedError("Not authorized. User not found.");
-        }
-
-        // Set user for controllers (legacy format)
-        (req as any).user = user;
-        next();
-      }
-    } catch (error) {
-      if (error instanceof UnauthorizedError) {
-        throw error;
-      }
-      throw new UnauthorizedError("Not authorized. Invalid Token.");
     }
   }
 );

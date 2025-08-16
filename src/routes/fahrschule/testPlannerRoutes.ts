@@ -7,7 +7,7 @@ import {
   getTestPlans,
   getAvailableTestPlans,
 } from "@/controllers/fahrschule/testPlanController.js";
-import { protect } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
   createTestPlannerValidatorMiddleware as validateCreateBody,
   updateTestPlannerValidatorMiddleware as validateUpdateBody,
@@ -36,10 +36,10 @@ const allowedFields = [
 
 testPlannerRoutes
   .route("/")
-  .delete(protect, auditLogMiddleware("TestPlanner"), deleteTestPlan)
-  .get(protect, getTestPlans)
+  .delete(authenticateAccount, auditLogMiddleware("TestPlanner"), deleteTestPlan)
+  .get(authenticateAccount, getTestPlans)
   .post(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedFields),
     validateCreateBody,
     auditLogMiddleware("TestPlanner"),
@@ -48,9 +48,9 @@ testPlannerRoutes
 
 testPlannerRoutes
   .route("/:id")
-  .get(protect, getTestPlan)
+  .get(authenticateAccount, getTestPlan)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedFields),
     validateUpdateBody,
     auditLogMiddleware("TestPlanner"),
@@ -60,7 +60,7 @@ testPlannerRoutes
 const allowed = ["student_id", "type", "id"];
 availableTestPlansRoutes.get(
   "/",
-  protect,
+  authenticateAccount,
   validateExactQueryFields(allowed),
   getAvailableTestPlans
 );

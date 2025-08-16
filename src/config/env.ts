@@ -28,6 +28,7 @@ const envSchema = z.object({
   AWS_REGION: z.string(),
   AWS_S3_BUCKET_NAME: z.string(),
   AWS_S3_PRIVATE_BUCKET_NAME: z.string(),
+  NEXTAUTH_SECRET: z.string(),
 });
 
 // Parse environment variables with better error handling for tests

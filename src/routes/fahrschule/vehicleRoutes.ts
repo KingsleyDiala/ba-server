@@ -8,19 +8,19 @@ import {
   checkVehicleAvailabilityController,
   getVehicleAppointmentsController,
 } from "@/controllers/fahrschule/vehicleController.js";
-import { protect } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const vehicleRoutes = express.Router();
 
-vehicleRoutes.post("/", protect, auditLogMiddleware("Vehicle"), registerVehicle);
-vehicleRoutes.get("/", protect, getVehicles);
+vehicleRoutes.post("/", authenticateAccount, auditLogMiddleware("Vehicle"), registerVehicle);
+vehicleRoutes.get("/", authenticateAccount, getVehicles);
 vehicleRoutes.get("/availability/:id", checkVehicleAvailabilityController);
-vehicleRoutes.post("/delete", protect, auditLogMiddleware("Vehicle"), deleteVehicle);
-vehicleRoutes.get("/:id/appointments", protect, getVehicleAppointmentsController);
+vehicleRoutes.post("/delete", authenticateAccount, auditLogMiddleware("Vehicle"), deleteVehicle);
+vehicleRoutes.get("/:id/appointments", authenticateAccount, getVehicleAppointmentsController);
 vehicleRoutes
   .route("/:id")
-  .get(protect, getVehicle)
-  .patch(protect, auditLogMiddleware("Vehicle"), updateVehicle);
+  .get(authenticateAccount, getVehicle)
+  .patch(authenticateAccount, auditLogMiddleware("Vehicle"), updateVehicle);
 
 export default vehicleRoutes;

@@ -17,8 +17,12 @@ import {
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import { createUserValidatorMiddleware } from "@/middleware/validators/userMiddleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import fileUpload from "express-fileupload";
 
 const userRoutes = express.Router();
+
+// Enable file upload middleware
+userRoutes.use(fileUpload());
 
 const createRouteFields = [
   "first_name",
@@ -40,25 +44,12 @@ const createRouteFields = [
   "image",
 ];
 
-const updateRouteFields = [
-  ...createRouteFields,
-  "password",
-  "archived_at",
-  "deleted_at",
-  "alt_email",
-  "email_verified",
-  "alt_phone",
-  "bio",
-  "availability",
-];
-
 userRoutes
   .route("/:id")
   .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getUserController)
   .patch(
     authenticateAccount,
     authorizeAccountPermissions("WRITE_USERS"),
-    validateExactFields(updateRouteFields),
     updateValidatorMiddleware,
     auditLogMiddleware("User"),
     updateUserController

@@ -5,7 +5,7 @@ import path from "path";
 dotenv.config({ path: path.resolve(process.cwd(), ".env.test") });
 
 // Set NODE_ENV to test to ensure proper test configuration
-process.env.NODE_ENV = "test";
+(process.env as any).NODE_ENV = "test";
 
 // Disable rate limiting in tests
 process.env.DISABLE_RATE_LIMIT = "true";
@@ -19,6 +19,7 @@ const requiredEnvVars = {
   DB_HOST: "localhost",
   DB_NAME: "test_db",
   JWT_SECRET: "test_jwt_secret",
+  NEXTAUTH_SECRET: "test_nextauth_secret",
   SENDGRID_API_KEY: "test_sendgrid_key",
   CLIENT_URL: "http://localhost:3000",
   DATABASE_URL: "postgres://test_user:test_password@localhost:5432/test_db",

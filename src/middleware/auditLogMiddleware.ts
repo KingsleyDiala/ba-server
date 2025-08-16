@@ -10,17 +10,29 @@ function stripFiles(obj: any) {
   if (!obj || typeof obj !== "object") return obj;
   const result: any = {};
   for (const key in obj) {
+    const value = obj[key];
+    // If value is an image file (express-fileupload)
+    if (value && value.mimetype && value.mimetype.startsWith("image/")) {
+      // Only keep serializable metadata
+      result[key] = {
+        name: value.name,
+        size: value.size,
+        mimetype: value.mimetype,
+        md5: value.md5,
+      };
+      continue;
+    }
     if (
-      obj[key] &&
-      (typeof obj[key] === "function" ||
-        Buffer.isBuffer(obj[key]) ||
-        (typeof obj[key] === "object" &&
-          (obj[key] instanceof File || obj[key] instanceof Blob || Buffer.isBuffer(obj[key]))))
+      value &&
+      (typeof value === "function" ||
+        Buffer.isBuffer(value) ||
+        (typeof value === "object" &&
+          (value instanceof File || value instanceof Blob || Buffer.isBuffer(value))))
     ) {
       // skip file-like or function fields
       continue;
     }
-    result[key] = obj[key];
+    result[key] = value;
   }
   return result;
 }

@@ -1,6 +1,7 @@
 import { User } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { UploadedFile } from "express-fileupload";
 
 // Return all users
 async function getAllUsersService(): Promise<User[]> {
@@ -38,7 +39,10 @@ async function getUserService({
 }
 
 // Update user
-async function updateUserService(id: string, data: Partial<User>): Promise<User> {
+async function updateUserService(
+  id: string,
+  data: Partial<User & { imageFile: UploadedFile }>
+): Promise<User> {
   if (!id) {
     throw new BadRequestError("User ID is required");
   }
@@ -49,10 +53,22 @@ async function updateUserService(id: string, data: Partial<User>): Promise<User>
     throw new NotFoundError(`Record not found! Cannot update record with id ${id}.`);
   }
 
+  let imageId: string;
+  // If imageFile is present, upload and get file id
+  if (data.imageFile) {
+    // Use robust upload utility
+    const { uploadWithCleanup } = await import("@/services/files/robustFileOps.js");
+    imageId = await uploadWithCleanup(data.imageFile);
+  }
+
+  // Remove imageFile from data before updating user
+  const { imageFile, ...userData } = data;
+
   return prisma.user.update({
     where: { id },
     data: {
-      ...data,
+      ...userData,
+      ...(imageId && { image_id: imageId }),
     },
     include: { roles: true, image: true },
   });

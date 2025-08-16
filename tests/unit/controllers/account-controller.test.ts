@@ -4,7 +4,7 @@ import { Request, Response } from "express";
 // Mock express-async-handler
 jest.unstable_mockModule("express-async-handler", () => ({
   __esModule: true,
-  default: jest.fn((fn) => fn),
+  default: jest.fn(fn => fn),
 }));
 
 // Mock account service
@@ -49,14 +49,21 @@ jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
       this.name = "BadRequestError";
     }
   },
+  UnauthorizedError: class UnauthorizedError extends Error {
+    statusCode = 401;
+    constructor(message: string) {
+      super(message);
+      this.name = "UnauthorizedError";
+    }
+  },
 }));
 
 // Import mocked services
-const accountService = await import("../../../src/services/db/auth/account-service.js") as any;
-const sessionService = await import("../../../src/services/db/auth/session-service.js") as any;
-const tokenService = await import("../../../src/services/db/auth/token-service.js") as any;
+const accountService = (await import("../../../src/services/db/auth/account-service.js")) as any;
+const sessionService = (await import("../../../src/services/db/auth/session-service.js")) as any;
+const tokenService = (await import("../../../src/services/db/auth/token-service.js")) as any;
 
-// Import controller functions
+// Import controller functions dynamically after all mocks
 const {
   registerAccount,
   loginAccount,
@@ -101,7 +108,11 @@ describe("Account Controller Tests", () => {
     mockNext = jest.fn();
 
     // Mock environment
-    process.env.NODE_ENV = "test";
+    Object.defineProperty(process.env, "NODE_ENV", {
+      value: "test",
+      writable: true,
+      configurable: true,
+    });
   });
 
   describe("registerAccount", () => {
@@ -178,9 +189,9 @@ describe("Account Controller Tests", () => {
         entity_id: "user-1",
       };
 
-      await expect(
-        registerAccount(mockReq, mockRes, mockNext)
-      ).rejects.toThrow("Email already exists");
+      await expect(registerAccount(mockReq, mockRes, mockNext)).rejects.toThrow(
+        "Email already exists"
+      );
     });
   });
 
@@ -223,32 +234,21 @@ describe("Account Controller Tests", () => {
         password: "password123",
       });
 
-      expect(sessionService.completeLoginFlowService).toHaveBeenCalledWith(
-        mockReq,
-        "account-1"
-      );
+      expect(sessionService.completeLoginFlowService).toHaveBeenCalledWith(mockReq, "account-1");
 
-      expect(mockRes.cookie).toHaveBeenCalledWith(
-        "accessToken",
-        "access-token",
-        {
-          httpOnly: true,
-          secure: false,
-          sameSite: "lax",
-          maxAge: 15 * 60 * 1000,
-        }
-      );
+      expect(mockRes.cookie).toHaveBeenCalledWith("accessToken", "access-token", {
+        httpOnly: true,
+        secure: false,
+        sameSite: "lax",
+        maxAge: 15 * 60 * 1000,
+      });
 
-      expect(mockRes.cookie).toHaveBeenCalledWith(
-        "refreshToken",
-        "refresh-token",
-        {
-          httpOnly: true,
-          secure: false,
-          sameSite: "lax",
-          maxAge: 7 * 24 * 60 * 60 * 1000,
-        }
-      );
+      expect(mockRes.cookie).toHaveBeenCalledWith("refreshToken", "refresh-token", {
+        httpOnly: true,
+        secure: false,
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
@@ -319,7 +319,11 @@ describe("Account Controller Tests", () => {
     });
 
     it("should set secure cookies in production", async () => {
-      process.env.NODE_ENV = "production";
+      Object.defineProperty(process.env, "NODE_ENV", {
+        value: "production",
+        writable: true,
+        configurable: true,
+      });
 
       mockReq.body = {
         email: "test@example.com",
@@ -328,16 +332,12 @@ describe("Account Controller Tests", () => {
 
       await loginAccount(mockReq, mockRes, mockNext);
 
-      expect(mockRes.cookie).toHaveBeenCalledWith(
-        "accessToken",
-        "access-token",
-        {
-          httpOnly: true,
-          secure: true,
-          sameSite: "none",
-          maxAge: 15 * 60 * 1000,
-        }
-      );
+      expect(mockRes.cookie).toHaveBeenCalledWith("accessToken", "access-token", {
+        httpOnly: true,
+        secure: true,
+        sameSite: "none",
+        maxAge: 15 * 60 * 1000,
+      });
     });
   });
 
@@ -481,10 +481,9 @@ describe("Account Controller Tests", () => {
     it("should update account profile successfully", async () => {
       await updateAccountProfile(mockReq, mockRes, mockNext);
 
-      expect(accountService.updateAccountService).toHaveBeenCalledWith(
-        "account-1",
-        { email: "updated@example.com" }
-      );
+      expect(accountService.updateAccountService).toHaveBeenCalledWith("account-1", {
+        email: "updated@example.com",
+      });
 
       expect(sessionService.createAuditLogService).toHaveBeenCalledWith({
         account_id: "account-1",
@@ -656,10 +655,7 @@ describe("Account Controller Tests", () => {
 
       await getAccountByEntity(mockReq, mockRes, mockNext);
 
-      expect(accountService.getAccountByEntityService).toHaveBeenCalledWith(
-        "USER",
-        "user-1"
-      );
+      expect(accountService.getAccountByEntityService).toHaveBeenCalledWith("USER", "user-1");
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
@@ -709,10 +705,7 @@ describe("Account Controller Tests", () => {
 
       await deleteAccounts(mockReq, mockRes, mockNext);
 
-      expect(accountService.deleteAccountsService).toHaveBeenCalledWith([
-        "account-1",
-        "account-2",
-      ]);
+      expect(accountService.deleteAccountsService).toHaveBeenCalledWith(["account-1", "account-2"]);
 
       expect(sessionService.createAuditLogService).toHaveBeenCalledWith({
         account_id: "admin-account",

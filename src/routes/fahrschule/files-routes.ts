@@ -12,7 +12,7 @@ import {
   validateUploadFile,
   validateDeleteFiles,
 } from "@/middleware/validators/fahrschule/file-upload-validation-middleware.js";
-import { protect } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import { getFileAnalyticsController } from "@/controllers/fahrschule/file-analytics-controller.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 import { getSignedFileUrlController } from "@/controllers/fahrschule/files-controller.js";
@@ -25,7 +25,7 @@ fileUploadRouter.use(fileUpload());
 // POST /api/fahrschule/upload-file
 fileUploadRouter.post(
   "/upload",
-  protect,
+  authenticateAccount,
   validateUploadFile,
   auditLogMiddleware("File"),
   uploadFileController
@@ -34,28 +34,28 @@ fileUploadRouter.post(
 // PUT /api/fahrschule/update-file/:id
 fileUploadRouter.patch(
   "/upload/:id",
-  protect,
+  authenticateAccount,
   validateUpdateFile,
   auditLogMiddleware("File"),
   updateFileController
 );
 
 // GET /api/fahrschule/files
-fileUploadRouter.get("/", protect, listFilesController);
+fileUploadRouter.get("/", authenticateAccount, listFilesController);
 
 // GET /api/fahrschule/analytics - Must come before /:fileId to prevent the parameter route from matching /analytics
-fileUploadRouter.get("/analytics", protect, getFileAnalyticsController);
+fileUploadRouter.get("/analytics", authenticateAccount, getFileAnalyticsController);
 
 // Route to get a signed URL for a private file - Must come before /:fileId to prevent the parameter route from matching /signed-url paths
-fileUploadRouter.get("/signed-url/:fileId", protect, getSignedFileUrlController);
+fileUploadRouter.get("/signed-url/:fileId", authenticateAccount, getSignedFileUrlController);
 
 // GET /api/fahrschule/files/:fileId - Parameterized routes should come last
-fileUploadRouter.get("/:fileId", protect, getFileController);
+fileUploadRouter.get("/:fileId", authenticateAccount, getFileController);
 
 // DELETE /api/fahrschule/files
 fileUploadRouter.delete(
   "/",
-  protect,
+  authenticateAccount,
   validateDeleteFiles,
   auditLogMiddleware("File"),
   deleteFileController
@@ -64,7 +64,7 @@ fileUploadRouter.delete(
 // DELETE /api/fahrschule/files/:fileId - Parameterized routes should come last
 fileUploadRouter.delete(
   "/:fileId",
-  protect,
+  authenticateAccount,
   validateDeleteFiles,
   auditLogMiddleware("File"),
   deleteFileController

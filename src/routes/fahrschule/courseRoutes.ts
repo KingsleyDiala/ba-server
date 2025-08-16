@@ -7,7 +7,7 @@ import {
   getCourse,
   getLessonChapterController,
 } from "@/controllers/fahrschule/courseController.js";
-import { protect } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createCourseValidatorMiddleware,
@@ -41,17 +41,17 @@ const allowedUpdateFields = [
 
 courseRoutes.post(
   "/",
-  protect,
+  authenticateAccount,
   validateExactFields(allowedCreateFields),
   createCourseValidatorMiddleware,
   auditLogMiddleware("TrainingCourse"),
   registerCourse
 );
-courseRoutes.get("/chapters", protect, getLessonChapterController);
-courseRoutes.get("/", protect, getCourses);
+courseRoutes.get("/chapters", authenticateAccount, getLessonChapterController);
+courseRoutes.get("/", authenticateAccount, getCourses);
 courseRoutes.delete(
   "/",
-  protect,
+  authenticateAccount,
   validateExactFields(["ids"]),
   deleteCourseValidatorMiddleware,
   auditLogMiddleware("TrainingCourse"),
@@ -59,9 +59,9 @@ courseRoutes.delete(
 );
 courseRoutes
   .route("/:id")
-  .get(protect, getCourse)
+  .get(authenticateAccount, getCourse)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedUpdateFields),
     updateCourseValidatorMiddleware,
     auditLogMiddleware("TrainingCourse"),

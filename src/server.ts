@@ -26,8 +26,6 @@ if (process.env.NODE_ENV !== "test") {
 
   // Graceful shutdown
   process.on("SIGTERM", () => {
-    console.log("SIGTERM received, shutting down gracefully...");
-
     // Stop cron jobs
     try {
       stopAllJobs();
@@ -37,14 +35,11 @@ if (process.env.NODE_ENV !== "test") {
 
     // Close server
     server.close(() => {
-      console.log("Server closed");
       process.exit(0);
     });
   });
 
   process.on("SIGINT", () => {
-    console.log("SIGINT received, shutting down gracefully...");
-
     // Stop cron jobs
     try {
       stopAllJobs();
@@ -54,7 +49,6 @@ if (process.env.NODE_ENV !== "test") {
 
     // Close server
     server.close(() => {
-      console.log("Server closed");
       process.exit(0);
     });
   });

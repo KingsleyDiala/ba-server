@@ -20,7 +20,7 @@ import {
   revokeAllSessionsService,
   createAuditLogService,
 } from "../services/db/auth/session-service.js";
-import { BadRequestError } from "../middleware/appError.js";
+import { BadRequestError, UnauthorizedError } from "../middleware/appError.js";
 import { refreshTokens as refreshTokensService } from "../services/db/auth/token-service.js";
 import { Request, Response } from "express";
 
@@ -236,10 +236,7 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response): P
   const refreshToken = req.cookies.refreshToken;
 
   if (!refreshToken) {
-    res.status(401).json({
-      success: false,
-      message: "Refresh token not provided",
-    });
+    throw new BadRequestError("Refresh token not provided");
     return;
   }
 
@@ -271,10 +268,7 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response): P
     res.clearCookie("accessToken");
     res.clearCookie("refreshToken");
 
-    res.status(401).json({
-      success: false,
-      message: "Invalid or expired refresh token",
-    });
+    throw new UnauthorizedError("Invalid or expired refresh token");
   }
 });
 

@@ -10,7 +10,7 @@ import {
   getInstructorAvailabilityDaysController,
   getInstructorAppointmentsController,
 } from "@/controllers/fahrschule/instructorController.js";
-import { protect } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createInstructorValidatorMiddleware,
@@ -57,36 +57,44 @@ instructorRoutes.use(fileUpload());
 instructorRoutes
   .route("/")
   .delete(
-    protect,
+    authenticateAccount,
     deleteInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
     deleteInstructor
   )
-  .get(protect, getInstructors)
+  .get(authenticateAccount, getInstructors)
   .post(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedCreateFields),
     createInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
     registerInstructor
   );
 
-instructorRoutes.get("/availability/times/:id", protect, getAvailabilityController);
-instructorRoutes.get("/availability/days/:id", protect, getInstructorAvailabilityDaysController);
+instructorRoutes.get("/availability/times/:id", authenticateAccount, getAvailabilityController);
+instructorRoutes.get(
+  "/availability/days/:id",
+  authenticateAccount,
+  getInstructorAvailabilityDaysController
+);
 
-instructorRoutes.get("/vehicles/availability/:id", protect, getAvailableVehicleController);
+instructorRoutes.get(
+  "/vehicles/availability/:id",
+  authenticateAccount,
+  getAvailableVehicleController
+);
 
 instructorRoutes
   .route("/:id")
-  .get(protect, getInstructor)
+  .get(authenticateAccount, getInstructor)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedEditFieldsFields),
     updateInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
     updateInstructor
   );
 
-instructorRoutes.get("/appointments/:id", protect, getInstructorAppointmentsController);
+instructorRoutes.get("/appointments/:id", authenticateAccount, getInstructorAppointmentsController);
 
 export default instructorRoutes;

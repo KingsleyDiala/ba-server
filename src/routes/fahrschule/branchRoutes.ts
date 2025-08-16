@@ -6,7 +6,7 @@ import {
   getBranches,
   getBranch,
 } from "@/controllers/fahrschule/branchController.js";
-import { protect } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createBranchValidatorMiddleware,
@@ -24,23 +24,23 @@ branchRoutes.post(
   "/",
   validateExactFields(createFields),
   createBranchValidatorMiddleware,
-  protect,
+  authenticateAccount,
   auditLogMiddleware("Branch"),
   registerBranch
 );
-branchRoutes.get("/", protect, getBranches);
+branchRoutes.get("/", authenticateAccount, getBranches);
 branchRoutes.delete(
   "/",
   validateExactFields(["id"]),
-  protect,
+  authenticateAccount,
   auditLogMiddleware("Branch"),
   deleteBranch
 );
 branchRoutes
   .route("/:id")
-  .get(protect, getBranch)
+  .get(authenticateAccount, getBranch)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(updateFields),
     updateBranchValidatorMiddleware,
     auditLogMiddleware("Branch"),

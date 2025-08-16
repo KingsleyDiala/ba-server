@@ -80,6 +80,7 @@ jest.unstable_mockModule("../../../src/middleware/account-auth-middleware.js", (
 jest.unstable_mockModule("../../../src/middleware/rateLimiterMiddlware.js", () => ({
   __esModule: true,
   passwordResetLimiter: jest.fn((req: any, res: any, next: any) => next()),
+  refreshTokenLimiter: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 jest.unstable_mockModule("../../../src/middleware/validators/zod-validation.js", () => ({
