@@ -8,7 +8,7 @@ import {
   AccountRole,
 } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import { NotFoundError, UnauthorizedError } from "@/middleware/appError.js";
+import { NotFoundError, UnauthorizedError } from "../../../middleware/appError.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { Request } from "express";

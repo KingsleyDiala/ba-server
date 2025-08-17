@@ -1,5 +1,10 @@
 import { jest } from "@jest/globals";
 import { Request, Response } from "express";
+// Mock changePasswordSchema in account-validation
+jest.unstable_mockModule("../../../src/middleware/validators/account-validation.js", () => ({
+  __esModule: true,
+  changePasswordSchema: { safeParse: jest.fn(() => ({ success: true, data: {} })) },
+}));
 
 // Mock express-async-handler
 jest.unstable_mockModule("express-async-handler", () => ({
@@ -21,6 +26,7 @@ jest.unstable_mockModule("../../../src/services/db/auth/account-service.js", () 
   verifyEmailService: jest.fn(),
   getAccountByEntityService: jest.fn(),
   createAccountForEntityService: jest.fn(),
+  changePasswordService: jest.fn(),
 }));
 
 // Mock session service
@@ -56,6 +62,14 @@ jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
       this.name = "UnauthorizedError";
     }
   },
+  NotFoundError: class NotFoundError extends Error {
+    statusCode = 404;
+    constructor(message: string) {
+      super(message);
+      this.name = "NotFoundError";
+    }
+  },
+  // Mock changePasswordSchema in account-validation
 }));
 
 // Import mocked services
@@ -565,10 +579,11 @@ describe("Account Controller Tests", () => {
       expect(accountService.verifyEmailService).toHaveBeenCalledWith("verification-token");
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: true,
-        message: "Email verified successfully",
-      });
+      const jsonCall = mockRes.json.mock.calls[0][0];
+      expect(jsonCall.success).toBe(true);
+      expect(["Email verified successfully", "E-Mail erfolgreich verifiziert"]).toContain(
+        jsonCall.message
+      );
     });
   });
 

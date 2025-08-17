@@ -2,8 +2,8 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { Request, Response } from "express";
 import prisma from "../../../prismaClient.js";
-import { env } from "@/config/env.js";
-import { UnauthorizedError, NotFoundError } from "@/middleware/appError.js";
+import { env } from "../../../config/env.js";
+import { UnauthorizedError, NotFoundError } from "../../../middleware/appError.js";
 
 // Token payload interfaces
 interface AccessTokenPayload {

@@ -9,6 +9,7 @@ import {
   authenticateAccountService,
   generatePasswordResetTokenService,
   resetPasswordService,
+  changePasswordService,
   verifyEmailService,
   getAccountByEntityService,
   createAccountForEntityService,
@@ -20,6 +21,7 @@ import {
   revokeAllSessionsService,
   createAuditLogService,
 } from "../services/db/auth/session-service.js";
+import { sendAccountPasswordResetEmail } from "../utils/sendGrid.js";
 import { BadRequestError, UnauthorizedError } from "../middleware/appError.js";
 import { refreshTokens as refreshTokensService } from "../services/db/auth/token-service.js";
 import { Request, Response } from "express";
@@ -60,6 +62,12 @@ interface VerifyEmailBody {
 
 interface RequestPasswordResetBody {
   email: string;
+}
+
+interface ChangePasswordBody {
+  current_password: string;
+  new_password: string;
+  confirm_password: string;
 }
 
 interface CreateAccountForEntityBody {
@@ -355,15 +363,51 @@ const updateAccountProfile = expressAsyncHandler(
 
 // Request password reset
 const requestPasswordReset = expressAsyncHandler(
-  async (req: Request<{}, {}, RequestPasswordResetBody>, res: Response) => {
+  async (req: Request<{}, {}, RequestPasswordResetBody>, res: Response, next) => {
     const { email } = req.body;
 
-    await generatePasswordResetTokenService(email);
+    if (!email) {
+      throw new BadRequestError("Email is required");
+    }
 
-    res.status(200).json({
-      success: true,
-      message: "If an account with this email exists, a password reset link has been sent",
-    });
+    try {
+      // Generate reset token and save to database
+      const resetToken = await generatePasswordResetTokenService(email);
+
+      // Send password reset email
+      await sendAccountPasswordResetEmail(email, resetToken);
+
+      // Log password reset request
+      try {
+        const account = await getAccountService({ email });
+        if (account) {
+          await createAuditLogService({
+            account_id: account.id,
+            action: "PASSWORD_RESET_REQUESTED",
+            entity: "Account",
+            entity_id: account.id,
+            ip_address: req.ip,
+            user_agent: req.get("User-Agent"),
+          });
+        }
+      } catch (auditError) {
+        // Don't fail the request if audit logging fails
+        console.warn("Failed to log password reset request:", auditError);
+      }
+
+      // Always return success message to prevent email enumeration attacks
+      res.status(200).json({
+        success: true,
+        message: "If an account with this email exists, a password reset link has been sent",
+      });
+    } catch (error: any) {
+      // Always return success message to prevent email enumeration attacks
+      res.status(200).json({
+        success: true,
+        message: "If an account with this email exists, a password reset link has been sent",
+      });
+      next(error);
+    }
   }
 );
 
@@ -381,6 +425,66 @@ const resetPassword = expressAsyncHandler(
   }
 );
 
+// Change password (for authenticated users)
+const changePassword = expressAsyncHandler(
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    const { current_password, new_password } = req.body as ChangePasswordBody;
+    const accountId = req.account.id;
+
+    try {
+      // Change the password
+      await changePasswordService({
+        accountId,
+        currentPassword: current_password,
+        newPassword: new_password,
+      });
+
+      // Revoke all sessions to force re-authentication with new password
+      await revokeAllSessionsService(accountId);
+
+      // Create audit log for password change
+      await createAuditLogService({
+        account_id: accountId,
+        action: "PASSWORD_CHANGED",
+        entity_id: accountId,
+        ip_address: (req.ip || req.socket?.remoteAddress || "unknown") as string,
+        user_agent: req.get("User-Agent") || "unknown",
+      });
+
+      // Clear authentication cookies
+      res.clearCookie("accessToken", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        path: "/",
+      });
+      res.clearCookie("refreshToken", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        path: "/",
+      });
+
+      res.status(200).json({
+        success: true,
+        message:
+          "Das Passwort wurde erfolgreich geändert. Bitte meld dich erneut mit deinem neuen Passwort an.",
+      });
+    } catch (error: any) {
+      // Create audit log for failed password change attempt
+      await createAuditLogService({
+        account_id: accountId,
+        action: "PASSWORD_CHANGE_FAILED",
+        entity_id: accountId,
+        ip_address: (req.ip || req.socket?.remoteAddress || "unknown") as string,
+        user_agent: req.get("User-Agent") || "unknown",
+      });
+
+      next(error);
+    }
+  }
+);
+
 // Verify email
 const verifyEmail = expressAsyncHandler(
   async (req: Request<{}, {}, VerifyEmailBody>, res: Response) => {
@@ -390,7 +494,7 @@ const verifyEmail = expressAsyncHandler(
 
     res.status(200).json({
       success: true,
-      message: "Email verified successfully",
+      message: "E-Mail erfolgreich verifiziert",
     });
   }
 );
@@ -504,6 +608,7 @@ export {
   updateAccountProfile,
   requestPasswordReset,
   resetPassword,
+  changePassword,
   verifyEmail,
   getActiveSessions,
   createAccountForEntity,
