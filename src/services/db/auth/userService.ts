@@ -1,6 +1,6 @@
 import { User } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 import { UploadedFile } from "express-fileupload";
 
 // Return all users

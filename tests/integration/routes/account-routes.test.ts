@@ -1,3 +1,17 @@
+jest.unstable_mockModule("../../../src/middleware/validators/account-validation.js", () => ({
+  __esModule: true,
+  changePasswordSchema: { safeParse: jest.fn(() => ({ success: true, data: {} })) },
+  registerAccountSchema: {},
+  loginAccountSchema: {},
+  updateAccountProfileSchema: {},
+  requestPasswordResetSchema: {},
+  resetPasswordSchema: {},
+  createAccountForEntitySchema: {},
+  getAccountByEntitySchema: {},
+  deleteAccountsSchema: {},
+  verifyEmailSchema: {},
+  getAllAccountsQuerySchema: {},
+}));
 import { jest } from "@jest/globals";
 import request from "supertest";
 import express from "express";
@@ -62,6 +76,9 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   deleteAccounts: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, message: "Accounts deleted" })
   ),
+  changePassword: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Password changed" })
+  ),
 }));
 
 // Mock middleware
@@ -86,20 +103,6 @@ jest.unstable_mockModule("../../../src/middleware/rateLimiterMiddlware.js", () =
 jest.unstable_mockModule("../../../src/middleware/validators/zod-validation.js", () => ({
   __esModule: true,
   validateZod: jest.fn(() => (req: any, res: any, next: any) => next()),
-}));
-
-jest.unstable_mockModule("../../../src/middleware/validators/account-validation.js", () => ({
-  __esModule: true,
-  registerAccountSchema: {},
-  loginAccountSchema: {},
-  updateAccountProfileSchema: {},
-  requestPasswordResetSchema: {},
-  resetPasswordSchema: {},
-  createAccountForEntitySchema: {},
-  getAccountByEntitySchema: {},
-  deleteAccountsSchema: {},
-  verifyEmailSchema: {},
-  getAllAccountsQuerySchema: {},
 }));
 
 // Import mocked controllers

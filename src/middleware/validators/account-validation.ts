@@ -164,12 +164,31 @@ export const getActiveSessionsSchema = z.object({
   }),
 });
 
+// Change Password Schema
+const changePasswordSchema = z.object({
+  body: z
+    .object({
+      current_password: z.string().min(1, "Current password is required"),
+      new_password: passwordSchema,
+      confirm_password: z.string().min(1, "Password confirmation is required"),
+    })
+    .refine(data => data.new_password === data.confirm_password, {
+      message: "New password and confirmation password do not match",
+      path: ["confirm_password"],
+    })
+    .refine(data => data.current_password !== data.new_password, {
+      message: "New password must be different from current password",
+      path: ["new_password"],
+    }),
+});
+
 // Types derived from schemas
 export type RegisterAccountRequest = z.infer<typeof registerAccountSchema>;
 export type LoginAccountRequest = z.infer<typeof loginAccountSchema>;
 export type UpdateAccountProfileRequest = z.infer<typeof updateAccountProfileSchema>;
 export type RequestPasswordResetRequest = z.infer<typeof requestPasswordResetSchema>;
 export type ResetPasswordRequest = z.infer<typeof resetPasswordSchema>;
+export type ChangePasswordRequest = z.infer<typeof changePasswordSchema>;
 export type CreateAccountForEntityRequest = z.infer<typeof createAccountForEntitySchema>;
 export type GetAccountByEntityRequest = z.infer<typeof getAccountByEntitySchema>;
 export type DeleteAccountsRequest = z.infer<typeof deleteAccountsSchema>;
@@ -179,4 +198,4 @@ export type GetAllAccountsQuery = z.infer<typeof getAllAccountsQuerySchema>;
 export type GetActiveSessionsQuery = z.infer<typeof getActiveSessionsSchema>;
 
 // Export all schemas
-export { emailSchema, passwordSchema, entityTypeSchema, cuidSchema };
+export { emailSchema, passwordSchema, entityTypeSchema, cuidSchema, changePasswordSchema };

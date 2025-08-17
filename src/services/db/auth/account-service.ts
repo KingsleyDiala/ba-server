@@ -14,7 +14,8 @@ import {
   NotFoundError,
   ConflictError,
   UnauthorizedError,
-} from "@/middleware/appError.js";
+  ErrorFactory,
+} from "../../../middleware/appError.js";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
@@ -458,6 +459,77 @@ async function createAccountForEntityService({
   });
 }
 
+// Change account password (for authenticated users)
+async function changePasswordService({
+  accountId,
+  currentPassword,
+  newPassword,
+}: {
+  accountId: string;
+  currentPassword: string;
+  newPassword: string;
+}): Promise<AccountWithRelations> {
+  if (!accountId || !currentPassword || !newPassword) {
+    throw new BadRequestError("Account ID, current password, and new password are required");
+  }
+
+  // Get the account
+  const account = await prisma.account.findUnique({
+    where: { id: accountId, deleted_at: null },
+    include: {
+      roles: true,
+      sessions: true,
+      device_sessions: true,
+      login_logs: true,
+      audit_logs: true,
+    },
+  });
+
+  if (!account) {
+    throw new NotFoundError("Account not found");
+  }
+
+  if (!account.is_active) {
+    throw ErrorFactory.accountDeactivated(account.id);
+  }
+
+  if (!account.password) {
+    throw new UnauthorizedError("Account does not have a password set");
+  }
+
+  // Verify current password
+  const isCurrentPasswordValid = await bcrypt.compare(currentPassword, account.password);
+  if (!isCurrentPasswordValid) {
+    throw new UnauthorizedError("Current password is incorrect");
+  }
+
+  // Ensure new password is different from current password
+  const isSamePassword = await bcrypt.compare(newPassword, account.password);
+  if (isSamePassword) {
+    throw new BadRequestError("New password must be different from current password");
+  }
+
+  // Hash the new password
+  const hashedNewPassword = await bcrypt.hash(newPassword, 12);
+
+  // Update the password
+  const updatedAccount = await prisma.account.update({
+    where: { id: accountId },
+    data: {
+      password: hashedNewPassword,
+    },
+    include: {
+      roles: true,
+      sessions: true,
+      device_sessions: true,
+      login_logs: true,
+      audit_logs: true,
+    },
+  });
+
+  return updatedAccount as AccountWithRelations;
+}
+
 export {
   getAllAccountsService,
   getAccountService,
@@ -468,6 +540,7 @@ export {
   authenticateAccountService,
   generatePasswordResetTokenService,
   resetPasswordService,
+  changePasswordService,
   verifyEmailService,
   getAccountByEntityService,
   createAccountForEntityService,
