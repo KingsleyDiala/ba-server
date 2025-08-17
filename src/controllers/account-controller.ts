@@ -363,7 +363,7 @@ const updateAccountProfile = expressAsyncHandler(
 
 // Request password reset
 const requestPasswordReset = expressAsyncHandler(
-  async (req: Request<{}, {}, RequestPasswordResetBody>, res: Response, next) => {
+  async (req: Request<{}, {}, RequestPasswordResetBody>, res: Response) => {
     const { email } = req.body;
 
     if (!email) {
@@ -406,7 +406,6 @@ const requestPasswordReset = expressAsyncHandler(
         success: true,
         message: "If an account with this email exists, a password reset link has been sent",
       });
-      next(error);
     }
   }
 );
@@ -426,64 +425,61 @@ const resetPassword = expressAsyncHandler(
 );
 
 // Change password (for authenticated users)
-const changePassword = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response, next) => {
-    const { current_password, new_password } = req.body as ChangePasswordBody;
-    const accountId = req.account.id;
+const changePassword = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { current_password, new_password } = req.body as ChangePasswordBody;
+  const accountId = req.account.id;
 
-    try {
-      // Change the password
-      await changePasswordService({
-        accountId,
-        currentPassword: current_password,
-        newPassword: new_password,
-      });
+  try {
+    // Change the password
+    await changePasswordService({
+      accountId,
+      currentPassword: current_password,
+      newPassword: new_password,
+    });
 
-      // Revoke all sessions to force re-authentication with new password
-      await revokeAllSessionsService(accountId);
+    // Revoke all sessions to force re-authentication with new password
+    await revokeAllSessionsService(accountId);
 
-      // Create audit log for password change
-      await createAuditLogService({
-        account_id: accountId,
-        action: "PASSWORD_CHANGED",
-        entity_id: accountId,
-        ip_address: (req.ip || req.socket?.remoteAddress || "unknown") as string,
-        user_agent: req.get("User-Agent") || "unknown",
-      });
+    // Create audit log for password change
+    await createAuditLogService({
+      account_id: accountId,
+      action: "PASSWORD_CHANGED",
+      entity_id: accountId,
+      ip_address: (req.ip || req.socket?.remoteAddress || "unknown") as string,
+      user_agent: req.get("User-Agent") || "unknown",
+      entity: req.account.entity_type,
+    });
 
-      // Clear authentication cookies
-      res.clearCookie("accessToken", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/",
-      });
-      res.clearCookie("refreshToken", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/",
-      });
+    // Clear authentication cookies
+    res.clearCookie("accessToken", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+    });
+    res.clearCookie("refreshToken", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+    });
 
-      res.status(200).json({
-        success: true,
-        message:
-          "Das Passwort wurde erfolgreich geändert. Bitte meld dich erneut mit deinem neuen Passwort an.",
-      });
-    } catch (error: any) {
-      // Create audit log for failed password change attempt
-      await createAuditLogService({
-        account_id: accountId,
-        action: "PASSWORD_CHANGE_FAILED",
-        entity_id: accountId,
-        ip_address: (req.ip || req.socket?.remoteAddress || "unknown") as string,
-        user_agent: req.get("User-Agent") || "unknown",
-      });
-
-      next(error);
-    }
+    res.status(200).json({
+      success: true,
+      message:
+        "Das Passwort wurde erfolgreich geändert. Bitte meld dich erneut mit deinem neuen Passwort an.",
+    });
+  } catch (error: any) {
+    // Create audit log for failed password change attempt
+    await createAuditLogService({
+      account_id: accountId,
+      action: "PASSWORD_CHANGE_FAILED",
+      entity_id: accountId,
+      ip_address: (req.ip || req.socket?.remoteAddress || "unknown") as string,
+      user_agent: req.get("User-Agent") || "unknown",
+    });
   }
-);
+});
 
 // Verify email
 const verifyEmail = expressAsyncHandler(
