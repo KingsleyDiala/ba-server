@@ -1,0 +1,21 @@
+{
+  "success": "Erfolg",
+  "error": "Fehler",
+  "warning": "Warnung",
+  "info": "Information",
+  "loading": "Wird geladen...",
+  "save": "Speichern",
+  "cancel": "Abbrechen",
+  "delete": "Löschen",
+  "edit": "Bearbeiten",
+  "create": "Erstellen",
+  "update": "Aktualisieren",
+  "confirm": "Bestätigen",
+  "yes": "Ja",
+  "no": "Nein",
+  "required": "Erforderlich",
+  "optional": "Optional",
+  "please_wait": "Bitte warten...",
+  "try_again": "Bitte versuchen Sie es erneut",
+  "contact_support": "Bitte kontaktieren Sie den Support, wenn das Problem weiterhin besteht"
+}

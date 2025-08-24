@@ -1,37 +1,90 @@
-export const resetPasswordEmail = ({ userFirstName = "User", resetPasswordLink = "#" }) => {
+/**
+ * Password reset email template
+ */
+
+export interface ResetPasswordEmailData {
+  name: string;
+  resetUrl: string;
+  expiryTime?: string;
+}
+
+export function resetPasswordEmail(data: ResetPasswordEmailData): string {
+  const { name, resetUrl, expiryTime = "24 hours" } = data;
+
   return `
-  <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<meta content="text/html; charset=UTF-8" http-equiv="Content-Type" />
-<html dir="ltr" lang="en">
-
-  <head></head>
-  <div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0">BA Business Manager reset your password<div> ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿</div>
-  </div>
-
-  <body style="background-color:#f6f9fc;padding:10px 0">
-    <table align="center" width="100%" border="0" cellPadding="0" cellSpacing="0" role="presentation" style="max-width:37.5em;background-color:#ffffff;border:1px solid #f0f0f0;padding:45px">
-      <tbody>
-        <tr style="width:100%">
-          <td><img alt="Dropbox" height="70" src="https://ba-bildungsakademie.vercel.app/_next/image?url=https%3A%2F%2Fmedia.graphassets.com%2FglNAkem7SIWgSFiEJ5ie%3F_gl%3D1*ljn4ch*_ga*NjMwNTM3MTYuMTY1Nzc4NjAzMA..*_ga_G6FYGSYGZ4*MTY2MzYxNTg4Ny4zOC4xLjE2NjM2MTYwMDUuMjEuMC4w&amp;w=256&amp;q=75" style="display:block;outline:none;border:none;text-decoration:none" width="auto" />
-            <table align="center" width="100%" border="0" cellPadding="0" cellSpacing="0" role="presentation">
-              <tbody>
-                <tr>
-                  <td>
-                    <p style="font-size:16px;line-height:26px;margin:16px 0;font-family:&#x27;Poppins&#x27;, sans-serif;font-weight:400;color:#404040;opacity:0.8">Hi ${userFirstName},</p>
-                    <p style="font-size:16px;line-height:26px;margin:16px 0;font-family:&#x27;Poppins&#x27;, sans-serif;font-weight:400;color:#404040;opacity:0.8">Someone recently requested a password change for your Business Manager account account. If this was you, you can set a new password here:</p><a href="${resetPasswordLink}" style="background-color:#007ee6;border-radius:4px;color:#fff;font-family:&#x27;Open Sans&#x27;, &#x27;Helvetica Neue&#x27;, Arial;font-size:15px;text-decoration:none;text-align:center;display:inline-block;width:210px;padding:14px 7px 14px 7px;line-height:100%;max-width:100%" target="_blank"><span><!--[if mso]><i style="letter-spacing: 7px;mso-font-width:-100%;mso-text-raise:21" hidden>&nbsp;</i><![endif]--></span><span style="max-width:100%;display:inline-block;line-height:120%;mso-padding-alt:0px;mso-text-raise:10.5px">Reset password</span><span><!--[if mso]><i style="letter-spacing: 7px;mso-font-width:-100%" hidden>&nbsp;</i><![endif]--></span></a>
-                    <p style="font-size:16px;line-height:26px;margin:16px 0;font-family:&#x27;Poppins&#x27;, sans-serif;font-weight:400;color:#565cff;opacity:0.8">This link will expire in 5 minutes, so be sure to use it right away.</p>
-                    <p style="font-size:16px;line-height:26px;margin:16px 0;font-family:&#x27;Poppins&#x27;, sans-serif;font-weight:400;color:#404040;opacity:0.8">If you don&#x27;t want to change your password or didn&#x27;t request this, just ignore and delete this message.</p>
-                    <p style="font-size:16px;line-height:26px;margin:16px 0;font-family:&#x27;Poppins&#x27;, sans-serif;font-weight:400;color:#404040;opacity:0.8">To keep your account secure, please don&#x27;t forward this email to anyone. Contact our Help Center for <a href="https://ba-bildungsakademie.vercel.app" style="color:#067df7;text-decoration:underline" target="_blank">more security help.</a></p>
-                    <p style="font-size:16px;line-height:26px;margin:16px 0;font-family:&#x27;Poppins&#x27;, sans-serif;font-weight:400;color:#404040;opacity:0.8">Happy Working!</p>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </body>
-
-</html>`;
-};
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Password Reset</title>
+      <style>
+        body {
+          font-family: Arial, sans-serif;
+          line-height: 1.6;
+          color: #333;
+          max-width: 600px;
+          margin: 0 auto;
+          padding: 20px;
+        }
+        .container {
+          background-color: #f9f9f9;
+          padding: 30px;
+          border-radius: 10px;
+          border: 1px solid #ddd;
+        }
+        .header {
+          background-color: #007bff;
+          color: white;
+          padding: 20px;
+          text-align: center;
+          border-radius: 10px 10px 0 0;
+          margin: -30px -30px 30px -30px;
+        }
+        .button {
+          display: inline-block;
+          background-color: #007bff;
+          color: white;
+          padding: 12px 30px;
+          text-decoration: none;
+          border-radius: 5px;
+          margin: 20px 0;
+        }
+        .footer {
+          margin-top: 30px;
+          padding-top: 20px;
+          border-top: 1px solid #ddd;
+          font-size: 12px;
+          color: #666;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header">
+          <h1>Password Reset Request</h1>
+        </div>
+        
+        <p>Hello ${name},</p>
+        
+        <p>We received a request to reset your password. If you made this request, please click the button below to reset your password:</p>
+        
+        <div style="text-align: center;">
+          <a href="${resetUrl}" class="button">Reset Password</a>
+        </div>
+        
+        <p>This link will expire in ${expiryTime}.</p>
+        
+        <p>If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.</p>
+        
+        <p>For security reasons, please don't share this link with anyone.</p>
+        
+        <div class="footer">
+          <p>If you're having trouble clicking the button, copy and paste the URL below into your web browser:</p>
+          <p>${resetUrl}</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+}

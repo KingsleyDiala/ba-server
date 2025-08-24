@@ -51,13 +51,19 @@ export async function ensureSystemAccount(): Promise<void> {
  */
 export async function initializeSystemData(): Promise<void> {
   try {
+    console.log(`[${new Date().toISOString()}] Initializing system data...`);
     await ensureSystemAccount();
 
     // Add other system initialization here as needed
     // await ensureSystemRoles();
     // await ensureDefaultSettings();
+
+    console.log(`[${new Date().toISOString()}] System data initialization completed successfully`);
   } catch (error) {
     console.error(`[${new Date().toISOString()}] System data initialization failed:`, error);
-    throw error;
+    // Don't throw - system initialization failure shouldn't stop the server
+    console.warn(
+      `[${new Date().toISOString()}] Server will continue without system data initialization`
+    );
   }
 }

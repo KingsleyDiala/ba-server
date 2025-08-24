@@ -29,22 +29,16 @@ jest.unstable_mockModule("../../../src/services/db/auth/userService.js", () => (
 jest.unstable_mockModule("../../../src/services/db/auth/index.js", () => ({
   createTokenRecord: jest.fn(async () => ({})),
 }));
-jest.unstable_mockModule("../../../src/templates/email/resetPassword.js", () => ({
-  resetPasswordEmail: jest.fn(() => "<html>reset</html>"),
-}));
 
 let sendResetPasswordEmail: typeof import("../../../src/utils/sendGrid").sendResetPasswordEmail;
 let sgMail: any;
 let getUserService: any;
 let createTokenRecord: any;
-let resetPasswordEmail: any;
 
 beforeAll(async () => {
   sgMail = (await import("@sendgrid/mail")).default;
   getUserService = (await import("../../../src/services/db/auth/userService")).getUserService;
   // createTokenRecord import removed; no index file found
-  resetPasswordEmail = (await import("../../../src/templates/email/resetPassword"))
-    .resetPasswordEmail;
   sendResetPasswordEmail = (await import("../../../src/utils/sendGrid")).sendResetPasswordEmail;
 });
 
