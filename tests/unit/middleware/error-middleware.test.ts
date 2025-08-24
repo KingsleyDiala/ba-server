@@ -1,6 +1,47 @@
 import { jest } from "@jest/globals";
 import { Request, Response, NextFunction } from "express";
 
+// Mock the translate utilities
+jest.unstable_mockModule("../../../src/utils/translate.js", () => ({
+  __esModule: true,
+  getLanguageFromRequest: jest.fn((req: Request) => "en"),
+  translateError: jest.fn((key: string, language: string, options?: any) => {
+    // Mock implementation for testing
+    if (key === "server.not_found") {
+      return "Resource not found";
+    }
+    if (key === "server.internal_error") {
+      return "Internal Server Error";
+    }
+    return key;
+  }),
+  translateValidation: jest.fn((key: string) => key),
+  translateSuccess: jest.fn((key: string) => key),
+  translateCommon: jest.fn((key: string) => key),
+  createTranslationHelpers: jest.fn(() => ({
+    language: "en",
+    tError: jest.fn((key: string) => key),
+    tValidation: jest.fn((key: string) => key),
+    tSuccess: jest.fn((key: string) => key),
+    tCommon: jest.fn((key: string) => key),
+  })),
+}));
+
+// Mock the AppError
+jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
+  __esModule: true,
+  AppError: class AppError extends Error {
+    statusCode: number;
+    details: Record<string, any>;
+    constructor(message: string, statusCode: number = 500, details: Record<string, any> = {}) {
+      super(message);
+      this.statusCode = statusCode;
+      this.details = details;
+      this.name = "AppError";
+    }
+  },
+}));
+
 // Mock the AppError
 jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
   __esModule: true,
@@ -44,7 +85,7 @@ describe("Error Middleware Tests", () => {
       expect(mockNext).toHaveBeenCalledTimes(1);
       const error = (mockNext as jest.MockedFunction<NextFunction>).mock.calls[0][0] as any;
       expect(error).toBeInstanceOf(AppError);
-      expect(error.message).toBe("Not Found - /api/v1/test");
+      expect(error.message).toBe("Resource not found");
       expect(error.statusCode).toBe(404);
     });
 
@@ -55,14 +96,14 @@ describe("Error Middleware Tests", () => {
 
       expect(mockNext).toHaveBeenCalledTimes(1);
       const error = (mockNext as jest.MockedFunction<NextFunction>).mock.calls[0][0] as any;
-      expect(error.message).toBe("Not Found - /api/v1/users/123");
+      expect(error.message).toBe("Resource not found");
     });
   });
 
   describe("errorHandler", () => {
     beforeEach(() => {
       // Reset NODE_ENV to avoid interference from environment
-      process.env.NODE_ENV = "test";
+      (process.env as any).NODE_ENV = "test";
     });
 
     it("should handle AppError with custom status and message", () => {
@@ -108,7 +149,7 @@ describe("Error Middleware Tests", () => {
     });
 
     it("should hide stack trace in production", () => {
-      process.env.NODE_ENV = "production";
+      (process.env as any).NODE_ENV = "production";
       const error = new AppError("Production error", 400);
 
       errorHandler(error, mockRequest as Request, mockResponse as Response, mockNext);
@@ -122,7 +163,7 @@ describe("Error Middleware Tests", () => {
     });
 
     it("should show stack trace in development", () => {
-      process.env.NODE_ENV = "development";
+      (process.env as any).NODE_ENV = "development";
       const error = new AppError("Development error", 400);
 
       errorHandler(error, mockRequest as Request, mockResponse as Response, mockNext);

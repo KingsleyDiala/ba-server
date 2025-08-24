@@ -1,0 +1,28 @@
+{
+  "auth": {
+    "login_success": "Erfolgreich angemeldet",
+    "logout_success": "Erfolgreich abgemeldet",
+    "registration_success": "Konto erfolgreich erstellt",
+    "email_verified": "E-Mail-Adresse erfolgreich verifiziert",
+    "password_reset_sent": "Anweisungen zum Zurücksetzen des Passworts an Ihre E-Mail gesendet",
+    "password_reset_success": "Passwort erfolgreich zurückgesetzt"
+  },
+  "user": {
+    "profile_updated": "Profil erfolgreich aktualisiert",
+    "account_activated": "Konto erfolgreich aktiviert",
+    "account_deactivated": "Konto erfolgreich deaktiviert"
+  },
+  "general": {
+    "operation_completed": "Vorgang erfolgreich abgeschlossen",
+    "data_saved": "Daten erfolgreich gespeichert",
+    "data_deleted": "Daten erfolgreich gelöscht",
+    "changes_applied": "Änderungen erfolgreich übernommen",
+    "email_sent": "E-Mail erfolgreich gesendet"
+  },
+  "appointment": {
+    "created": "Termin erfolgreich erstellt",
+    "updated": "Termin erfolgreich aktualisiert",
+    "cancelled": "Termin erfolgreich storniert",
+    "confirmed": "Termin erfolgreich bestätigt"
+  }
+}

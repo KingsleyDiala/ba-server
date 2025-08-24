@@ -11,17 +11,23 @@ export class AppError extends Error {
   public statusCode: number;
   public isOperational: boolean;
   public details?: Record<string, any>;
+  public translationKey?: string;
+  public translationOptions?: any;
 
   constructor(
     message: string,
     statusCode: number,
     details?: Record<string, any>,
-    isOperational = true
+    isOperational = true,
+    translationKey?: string,
+    translationOptions?: any
   ) {
     super(message);
     this.statusCode = statusCode;
     this.isOperational = isOperational;
     this.details = details;
+    this.translationKey = translationKey;
+    this.translationOptions = translationOptions;
 
     Error.captureStackTrace(this, this.constructor);
   }
@@ -39,52 +45,85 @@ export class AppError extends Error {
 
 // Specific error classes
 export class NotFoundError extends AppError {
-  constructor(message: string, details?: Record<string, any>) {
-    super(message, 404, details);
+  constructor(
+    message: string = "Resource not found",
+    details?: Record<string, any>,
+    translationKey: string = "server.not_found"
+  ) {
+    super(message, 404, details, true, translationKey);
   }
 }
 
 export class ConflictError extends AppError {
-  constructor(message: string, details?: Record<string, any>) {
-    super(message, 409, details);
+  constructor(
+    message: string = "Resource conflict",
+    details?: Record<string, any>,
+    translationKey: string = "server.conflict"
+  ) {
+    super(message, 409, details, true, translationKey);
   }
 }
 
 export class BadRequestError extends AppError {
-  constructor(message: string, details?: Record<string, any>) {
-    super(message, 400, details);
+  constructor(
+    message: string = "Bad request",
+    details?: Record<string, any>,
+    translationKey: string = "server.bad_request"
+  ) {
+    super(message, 400, details, true, translationKey);
   }
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message: string, details?: Record<string, any>) {
-    super(message, 401, details);
+  constructor(
+    message: string = "Unauthorized access",
+    details?: Record<string, any>,
+    translationKey: string = "server.unauthorized"
+  ) {
+    super(message, 401, details, true, translationKey);
   }
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message: string, details?: Record<string, any>) {
-    super(message, 403, details);
+  constructor(
+    message: string = "Access forbidden",
+    details?: Record<string, any>,
+    translationKey: string = "server.forbidden"
+  ) {
+    super(message, 403, details, true, translationKey);
   }
 }
 
 export class InternalServerError extends AppError {
-  constructor(message: string, details?: Record<string, any>) {
-    super(message, 500, details, false); // isOperational = false for server errors
+  constructor(
+    message: string = "Internal server error",
+    details?: Record<string, any>,
+    translationKey: string = "server.internal_error"
+  ) {
+    super(message, 500, details, false, translationKey); // isOperational = false for server errors
   }
 }
 
 // Validation Error (422 Unprocessable Entity)
 export class ValidationError extends AppError {
-  constructor(message: string, details?: Record<string, any>) {
-    super(message, 422, details);
+  constructor(
+    message: string,
+    details?: Record<string, any>,
+    translationKey?: string,
+    translationOptions?: any
+  ) {
+    super(message, 422, details, true, translationKey, translationOptions);
   }
 }
 
 // Rate Limit Error (429 Too Many Requests)
 export class RateLimitError extends AppError {
-  constructor(message: string = "Too many requests", details?: Record<string, any>) {
-    super(message, 429, details);
+  constructor(
+    message: string = "Too many requests",
+    details?: Record<string, any>,
+    translationKey: string = "server.too_many_requests"
+  ) {
+    super(message, 429, details, true, translationKey);
   }
 }
 

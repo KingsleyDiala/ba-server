@@ -1,0 +1,28 @@
+{
+  "auth": {
+    "login_success": "Successfully logged in",
+    "logout_success": "Successfully logged out",
+    "registration_success": "Account created successfully",
+    "email_verified": "Email address verified successfully",
+    "password_reset_sent": "Password reset instructions sent to your email",
+    "password_reset_success": "Password reset successfully"
+  },
+  "user": {
+    "profile_updated": "Profile updated successfully",
+    "account_activated": "Account activated successfully",
+    "account_deactivated": "Account deactivated successfully"
+  },
+  "general": {
+    "operation_completed": "Operation completed successfully",
+    "data_saved": "Data saved successfully",
+    "data_deleted": "Data deleted successfully",
+    "changes_applied": "Changes applied successfully",
+    "email_sent": "Email sent successfully"
+  },
+  "appointment": {
+    "created": "Appointment created successfully",
+    "updated": "Appointment updated successfully",
+    "cancelled": "Appointment cancelled successfully",
+    "confirmed": "Appointment confirmed successfully"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "email": {
+    "required": "Email is required",
+    "invalid": "Please enter a valid email address",
+    "already_exists": "Email address already exists",
+    "not_found": "Email address not found"
+  },
+  "password": {
+    "required": "Password is required",
+    "min_length": "Password must be at least 8 characters long",
+    "max_length": "Password cannot exceed 128 characters",
+    "weak": "Password is too weak. Please include uppercase, lowercase, numbers and special characters",
+    "mismatch": "Passwords do not match"
+  },
+  "name": {
+    "first_name_required": "First name is required",
+    "last_name_required": "Last name is required",
+    "name_too_short": "Name must be at least 2 characters long",
+    "name_too_long": "Name cannot exceed 50 characters",
+    "invalid_characters": "Name contains invalid characters"
+  },
+  "phone": {
+    "required": "Phone number is required",
+    "invalid": "Please enter a valid phone number",
+    "too_short": "Phone number is too short",
+    "too_long": "Phone number is too long"
+  },
+  "date": {
+    "required": "Date is required",
+    "invalid": "Please enter a valid date",
+    "past_date": "Date cannot be in the past",
+    "future_date": "Date cannot be in the future"
+  },
+  "general": {
+    "required_field": "This field is required",
+    "invalid_format": "Invalid format",
+    "value_too_small": "Value is too small",
+    "value_too_large": "Value is too large"
+  }
+}

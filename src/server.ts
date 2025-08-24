@@ -13,15 +13,25 @@ if (process.env.NODE_ENV !== "test") {
   const server = app.listen(port, async () => {
     console.log(`Server running and listening on port ${port}!`);
 
-    try {
-      // Initialize system data first
-      await initializeSystemData();
-
-      // Then start cron jobs
-      startAllJobs();
-    } catch (error) {
-      console.error("Failed to initialize system or start cron jobs:", error);
-    }
+    // Initialize system data first (non-blocking)
+    initializeSystemData()
+      .then(() => {
+        console.log(`[${new Date().toISOString()}] System initialization completed`);
+        // Start cron jobs after system initialization
+        startAllJobs();
+      })
+      .catch(error => {
+        console.error(
+          `[${new Date().toISOString()}] System initialization failed, but server will continue:`,
+          error
+        );
+        // Still start cron jobs even if system initialization fails
+        try {
+          startAllJobs();
+        } catch (jobError) {
+          console.error(`[${new Date().toISOString()}] Failed to start cron jobs:`, jobError);
+        }
+      });
   });
 
   // Graceful shutdown
