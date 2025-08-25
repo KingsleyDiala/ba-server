@@ -52,9 +52,7 @@ const createTrainingDetailValidatorMiddleware = expressAsyncHandler(
       next();
     } catch (err) {
       if (err instanceof z.ZodError) {
-        res.status(400).json({
-          success: false,
-          message: err.errors[0]?.message || "Validation failed",
+          message: err.errors[0]?.message || vm.general.validationFailed(),
           errors: err.errors,
         });
       } else {
