@@ -1,55 +1,113 @@
 import expressAsyncHandler from "express-async-handler";
-import { ValidationChain, validationResult } from "express-validator";
-import { validationSchemas } from "@/services/utils/validationSchema.js";
+import { z } from "zod";
+import { createValidationMessages } from "../../../utils/validation-translation-helper.js";
 import { CreditTransactionType } from "@prisma/client";
 
-const creditTransactionValidationFields: ValidationChain[] = [
-  validationSchemas.optionalString("student_id"),
-  validationSchemas.optionalString("benefactor_id"),
-  validationSchemas.decimalField("amount", true),
-  validationSchemas.enumField("type", Object.values(CreditTransactionType)),
-  validationSchemas.requiredString("description", 500),
-  validationSchemas.optionalString("appointment_id"),
-  validationSchemas.requiredString("payment_method_id"),
-  validationSchemas.optionalString("invoice_id"),
-  validationSchemas.booleanField("email_invoice"),
-  validationSchemas.isoDate("date"),
-];
+// Create credit transaction validation schemas with dynamic translation
+function createCreditTransactionValidationSchemas(language: string = "en") {
+  const vm = createValidationMessages(language);
 
-const updateCreditTransactionValidationFields: ValidationChain[] = [
-  ...creditTransactionValidationFields.map(validationSchemas.makeOptional),
-  validationSchemas.isoDate("deleted_at").optional(),
-  validationSchemas.isoDate("archived_at").optional(),
-];
-
-const deleteCreditTransactionValidationFields: ValidationChain[] = [
-  validationSchemas.arrayOfStrings("ids"),
-];
-
-const validateRequest = (fields: ValidationChain[]) =>
-  expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map(field => field.run(req)));
-
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      res.status(400).json({ errors: errors.array() });
-      return;
-    }
-    next();
+  // Create credit transaction schema
+  const creditTransactionSchema = z.object({
+    student_id: z.string().optional(),
+    benefactor_id: z.string().optional(),
+    amount: z.number().positive(vm.general.numericRequired()),
+    type: z.nativeEnum(CreditTransactionType),
+    description: z
+      .string()
+      .min(1, vm.general.requiredField())
+      .max(500, vm.description.maxLength(500)),
+    appointment_id: z.string().optional(),
+    payment_method_id: z.string().min(1, vm.payment.paymentMethodRequired()),
+    invoice_id: z.string().optional(),
+    email_invoice: z.boolean(),
+    date: z.string().datetime(vm.date.invalid()),
   });
 
-const createCreditTransactionValidatorMiddleware = validateRequest(
-  creditTransactionValidationFields
-);
-const updateCreditTransactionValidatorMiddleware = validateRequest(
-  updateCreditTransactionValidationFields
-);
-const deleteCreditTransactionValidatorMiddleware = validateRequest(
-  deleteCreditTransactionValidationFields
+  // Update credit transaction schema (all fields optional)
+  const updateCreditTransactionSchema = creditTransactionSchema.partial().extend({
+    deleted_at: z.string().datetime(vm.date.invalid()).optional(),
+    archived_at: z.string().datetime(vm.date.invalid()).optional(),
+  });
+
+  // Delete credit transaction schema
+  const deleteCreditTransactionSchema = z.object({
+    ids: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
+  });
+
+  return {
+    creditTransactionSchema,
+    updateCreditTransactionSchema,
+    deleteCreditTransactionSchema,
+    vm,
+  };
+}
+
+// Export validation middleware functions
+export const createCreditTransactionValidatorMiddleware = expressAsyncHandler(
+  async (req, res, next) => {
+    const language = req.getLanguage?.() || "en";
+    const { creditTransactionSchema, vm } = createCreditTransactionValidationSchemas(language);
+
+    try {
+      creditTransactionSchema.parse(req.body);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
 );
 
-export {
-  createCreditTransactionValidatorMiddleware,
-  updateCreditTransactionValidatorMiddleware,
-  deleteCreditTransactionValidatorMiddleware,
-};
+export const updateCreditTransactionValidatorMiddleware = expressAsyncHandler(
+  async (req, res, next) => {
+    const language = req.getLanguage?.() || "en";
+    const { updateCreditTransactionSchema, vm } =
+      createCreditTransactionValidationSchemas(language);
+
+    try {
+      updateCreditTransactionSchema.parse(req.body);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+export const deleteCreditTransactionValidatorMiddleware = expressAsyncHandler(
+  async (req, res, next) => {
+    const language = req.getLanguage?.() || "en";
+    const { deleteCreditTransactionSchema, vm } =
+      createCreditTransactionValidationSchemas(language);
+
+    try {
+      deleteCreditTransactionSchema.parse(req.body);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);

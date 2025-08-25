@@ -3,38 +3,133 @@
     "required": "E-Mail ist erforderlich",
     "invalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
     "already_exists": "E-Mail-Adresse existiert bereits",
-    "not_found": "E-Mail-Adresse nicht gefunden"
+    "not_found": "E-Mail-Adresse nicht gefunden",
+    "must_be_valid": "E-Mail muss gültig sein",
+    "alt_email_must_be_valid": "Alternative E-Mail muss gültig sein"
   },
   "password": {
     "required": "Passwort ist erforderlich",
-    "min_length": "Passwort muss mindestens 8 Zeichen lang sein",
-    "max_length": "Passwort darf nicht länger als 128 Zeichen sein",
-    "weak": "Passwort ist zu schwach. Bitte verwenden Sie Groß-, Kleinbuchstaben, Zahlen und Sonderzeichen",
-    "mismatch": "Passwörter stimmen nicht überein"
+    "min_length": "Passwort muss mindestens {{min}} Zeichen lang sein",
+    "max_length": "Passwort darf nicht länger als {{max}} Zeichen sein",
+    "weak": "Passwort muss mindestens einen Großbuchstaben, einen Kleinbuchstaben, eine Zahl und ein Sonderzeichen enthalten",
+    "mismatch": "Passwörter stimmen nicht überein",
+    "current_required": "Aktuelles Passwort ist erforderlich",
+    "new_password_required": "Neues Passwort ist erforderlich",
+    "confirm_required": "Passwort-Bestätigung ist erforderlich",
+    "confirm_mismatch": "Neues Passwort und Bestätigungs-Passwort stimmen nicht überein",
+    "different_required": "Neues Passwort muss sich vom aktuellen Passwort unterscheiden",
+    "current_required_for_change": "Aktuelles Passwort ist erforderlich beim Ändern des Passworts"
   },
   "name": {
     "first_name_required": "Vorname ist erforderlich",
     "last_name_required": "Nachname ist erforderlich",
-    "name_too_short": "Name muss mindestens 2 Zeichen lang sein",
-    "name_too_long": "Name darf nicht länger als 50 Zeichen sein",
-    "invalid_characters": "Name enthält ungültige Zeichen"
+    "middle_name_max": "Zweiter Vorname darf nicht länger als {{max}} Zeichen sein",
+    "name_too_short": "Name muss mindestens {{min}} Zeichen lang sein",
+    "name_too_long": "Name darf nicht länger als {{max}} Zeichen sein",
+    "invalid_characters": "Name enthält ungültige Zeichen",
+    "name_max_length": "Name darf höchstens {{max}} Zeichen lang sein"
   },
   "phone": {
     "required": "Telefonnummer ist erforderlich",
     "invalid": "Bitte geben Sie eine gültige Telefonnummer ein",
     "too_short": "Telefonnummer ist zu kurz",
-    "too_long": "Telefonnummer ist zu lang"
+    "too_long": "Telefonnummer ist zu lang",
+    "max_length": "Telefonnummer darf nicht länger als {{max}} Zeichen sein"
   },
   "date": {
     "required": "Datum ist erforderlich",
     "invalid": "Bitte geben Sie ein gültiges Datum ein",
     "past_date": "Datum darf nicht in der Vergangenheit liegen",
-    "future_date": "Datum darf nicht in der Zukunft liegen"
+    "future_date": "Datum darf nicht in der Zukunft liegen",
+    "valid_date_required": "Ein gültiges Datum ist erforderlich (Format YYYY-MM-DD)",
+    "iso_date_required": "Datum muss im ISO-Format sein"
+  },
+  "id": {
+    "required": "ID ist erforderlich",
+    "invalid_format": "Ungültiges ID-Format",
+    "uuid_required": "ID muss eine gültige UUID sein",
+    "entity_id_required": "Entitäts-ID ist erforderlich",
+    "student_id_required": "Schüler-ID ist erforderlich",
+    "resource_id_required": "Ressourcen-ID ist erforderlich",
+    "order_id_required": "Bestell-ID ist erforderlich",
+    "file_id_required": "Datei-ID ist erforderlich",
+    "at_least_one_required": "Mindestens eine ID ist erforderlich",
+    "array_required": "Array von IDs ist erforderlich",
+    "max_delete_limit": "Kann nicht mehr als {{max}} Konten auf einmal löschen"
+  },
+  "file": {
+    "name_required": "Dateiname ist erforderlich",
+    "type_required": "Dateityp ist erforderlich",
+    "size_must_be_number": "Dateigröße muss eine Zahl sein",
+    "invalid_type": "Ungültiger Dateityp",
+    "too_large": "Datei zu groß (max {{max}}MB)",
+    "invalid_image_type": "Ungültiger Bild-Dateityp",
+    "image_too_large": "Bilddatei zu groß (max {{max}}MB)",
+    "only_one_image": "Nur eine Bilddatei erlaubt",
+    "invalid_file_id": "Ungültige Datei-ID"
+  },
+  "url": {
+    "invalid": "URL muss eine gültige URL sein",
+    "app_url_invalid": "App-URL muss eine gültige URL sein"
+  },
+  "entity": {
+    "invalid_type": "Ungültiger Entitätstyp. Muss USER, STUDENT oder INSTRUCTOR sein",
+    "type_required": "Entitätstyp ist erforderlich"
+  },
+  "status": {
+    "invalid": "Status muss ein gültiger Benutzerstatus sein",
+    "max_length": "Status darf höchstens {{max}} Zeichen lang sein"
+  },
+  "description": {
+    "max_length": "Beschreibung darf höchstens {{max}} Zeichen lang sein"
   },
   "general": {
     "required_field": "Dieses Feld ist erforderlich",
     "invalid_format": "Ungültiges Format",
     "value_too_small": "Wert ist zu klein",
-    "value_too_large": "Wert ist zu groß"
+    "value_too_large": "Wert ist zu groß",
+    "validation_failed": "Validierung fehlgeschlagen",
+    "at_least_one_field": "Mindestens ein Feld muss für die Aktualisierung angegeben werden",
+    "max_length": "Darf höchstens {{max}} Zeichen lang sein",
+    "min_length": "Muss mindestens {{min}} Zeichen lang sein",
+    "numeric_required": "Muss ein numerischer Wert sein"
+  },
+  "student": {
+    "gender_max": "Geschlecht darf nicht länger als {{max}} Zeichen sein",
+    "birthday_max": "Geburtstag darf nicht länger als {{max}} Zeichen sein",
+    "telephone_max": "Telefon darf nicht länger als {{max}} Zeichen sein",
+    "address_max": "Adresse darf nicht länger als {{max}} Zeichen sein",
+    "city_max": "Stadt darf nicht länger als {{max}} Zeichen sein",
+    "postcode_max": "Postleitzahl darf nicht länger als {{max}} Zeichen sein",
+    "salutation_max": "Anrede darf nicht länger als {{max}} Zeichen sein",
+    "issue_type_max": "Problemtyp darf nicht länger als {{max}} Zeichen sein",
+    "language_max": "Sprache darf nicht länger als {{max}} Zeichen sein",
+    "citizenship_max": "Staatsangehörigkeit darf nicht länger als {{max}} Zeichen sein",
+    "extra_personal_info_max": "Zusätzliche persönliche Informationen dürfen nicht länger als {{max}} Zeichen sein",
+    "extra_training_info_max": "Zusätzliche Ausbildungsinformationen dürfen nicht länger als {{max}} Zeichen sein",
+    "place_of_birth_max": "Geburtsort darf nicht länger als {{max}} Zeichen sein",
+    "return_number_max": "Rückgabenummer darf nicht länger als {{max}} Zeichen sein",
+    "test_center_max": "Prüfungszentrum darf nicht länger als {{max}} Zeichen sein",
+    "title_max": "Titel darf nicht länger als {{max}} Zeichen sein",
+    "country_max": "Land darf nicht länger als {{max}} Zeichen sein"
+  },
+  "class": {
+    "at_least_one_required": "Mindestens eine Klasse ist erforderlich"
+  },
+  "payment": {
+    "unit_required": "Einheitsname ist erforderlich",
+    "price_required": "Preis ist erforderlich",
+    "drive_type_required": "Fahrtyp ist erforderlich",
+    "payment_method_required": "Zahlungsmethode ist erforderlich"
+  },
+  "query": {
+    "page_must_be_number": "Seite muss eine Zahl sein",
+    "limit_must_be_number": "Limit muss eine Zahl sein",
+    "is_active_must_be_boolean": "is_active muss true oder false sein",
+    "email_verified_must_be_boolean": "email_verified muss true oder false sein"
+  },
+  "token": {
+    "reset_token_required": "Reset-Token ist erforderlich",
+    "verification_token_required": "Verifizierungs-Token ist erforderlich"
   }
 }

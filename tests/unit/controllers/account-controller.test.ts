@@ -45,6 +45,14 @@ jest.unstable_mockModule("../../../src/services/db/auth/token-service.js", () =>
   refreshTokens: jest.fn(),
 }));
 
+// Mock SendGrid utility to prevent database calls
+jest.unstable_mockModule("../../../src/utils/sendGrid.js", () => ({
+  __esModule: true,
+  sendAccountPasswordResetEmail: jest.fn(),
+  sendLoginNotificationEmail: jest.fn(),
+  sendVerificationEmail: jest.fn(),
+}));
+
 // Mock app error
 jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
   __esModule: true,

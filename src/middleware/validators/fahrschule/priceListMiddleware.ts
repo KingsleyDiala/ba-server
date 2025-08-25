@@ -1,10 +1,13 @@
 import expressAsyncHandler from "express-async-handler";
 import { z } from "zod";
+import { createValidationMessages } from "../../../utils/validation-translation-helper.js";
+
+// Get validation messages for default language (will be overridden in middleware)
+const vm = createValidationMessages("en");
 
 // Zod schemas
-
 const priceListSchema = z.object({
-  name: z.string().max(25, "Name must be at most 25 characters long"),
+  name: z.string().max(25, vm.name.maxLength(25)),
   is_standard: z.boolean().optional(),
   archived_at: z.string().datetime().optional().or(z.null()),
   deleted_at: z.string().datetime().optional().or(z.null()),
@@ -15,11 +18,11 @@ const updatePriceListSchema = priceListSchema.partial();
 
 const priceListItemSchema = z.object({
   id: z.string().optional(),
-  description: z.string().max(200, "Description must be at most 200 characters long"),
+  description: z.string().max(200, vm.description.maxLength(200)),
   main_class_price: z.number(),
   additional_class_price: z.number().optional(),
   upgrade_price: z.number().optional(),
-  status: z.string().max(15, "Status must be at most 15 characters long").optional(),
+  status: z.string().max(15, vm.status.maxLength(15)).optional(),
   archived_at: z.string().datetime().optional().or(z.null()),
   deleted_at: z.string().datetime().optional().or(z.null()),
   created_at: z.string().datetime().optional(),
@@ -44,7 +47,13 @@ const createPriceListValidatorMiddleware = expressAsyncHandler(async (req, res, 
     next();
   } catch (err) {
     if (err instanceof z.ZodError) {
-      res.status(400).json(err.errors);
+      const language = req.getLanguage ? req.getLanguage() : "en";
+      const vm = createValidationMessages(language);
+      res.status(400).json({
+        success: false,
+        message: vm.general.validationFailed(),
+        errors: err.errors,
+      });
     } else {
       next(err);
     }
@@ -60,7 +69,13 @@ const updatePriceListValidatorMiddleware = expressAsyncHandler(async (req, res, 
     next();
   } catch (err) {
     if (err instanceof z.ZodError) {
-      res.status(400).json(err.errors);
+      const language = req.getLanguage ? req.getLanguage() : "en";
+      const vm = createValidationMessages(language);
+      res.status(400).json({
+        success: false,
+        message: vm.general.validationFailed(),
+        errors: err.errors,
+      });
     } else {
       next(err);
     }
@@ -81,7 +96,13 @@ const createPriceListItemValidatorMiddleware = expressAsyncHandler(async (req, r
     next();
   } catch (err) {
     if (err instanceof z.ZodError) {
-      res.status(400).json(err.errors);
+      const language = req.getLanguage ? req.getLanguage() : "en";
+      const vm = createValidationMessages(language);
+      res.status(400).json({
+        success: false,
+        message: vm.general.validationFailed(),
+        errors: err.errors,
+      });
     } else {
       next(err);
     }
@@ -101,7 +122,13 @@ const updatePriceListItemValidatorMiddleware = expressAsyncHandler(async (req, r
     next();
   } catch (err) {
     if (err instanceof z.ZodError) {
-      res.status(400).json(err.errors);
+      const language = req.getLanguage ? req.getLanguage() : "en";
+      const vm = createValidationMessages(language);
+      res.status(400).json({
+        success: false,
+        message: vm.general.validationFailed(),
+        errors: err.errors,
+      });
     } else {
       next(err);
     }

@@ -19,72 +19,64 @@ import {
 } from "../controllers/account-controller.js";
 import { authenticate, authenticateAccount } from "../middleware/account-auth-middleware.js";
 import { passwordResetLimiter, refreshTokenLimiter } from "../middleware/rateLimiterMiddlware.js";
-import { validateZod } from "../middleware/validators/zod-validation.js";
 import {
-  registerAccountSchema,
-  loginAccountSchema,
-  updateAccountProfileSchema,
-  requestPasswordResetSchema,
-  resetPasswordSchema,
-  changePasswordSchema,
-  createAccountForEntitySchema,
-  getAccountByEntitySchema,
-  deleteAccountsSchema,
-  verifyEmailSchema,
-  getAllAccountsQuerySchema,
+  validateAccountRegistration,
+  validateLogin,
+  validateProfileUpdate,
+  validatePasswordUpdateRequest,
+  validatePasswordUpdate,
+  validateEmailUpdate,
+  validateRoleAssignment,
+  validateBulkRoleAssignment,
+  validateEntityDeletion,
 } from "../middleware/validators/account-validation.js";
 
 const router = express.Router();
 
 // Public routes (no authentication required)
 // Note: authLimiter is already applied at the server level for /api/v1/accounts
-router.post("/login", validateZod(loginAccountSchema), loginAccount);
+router.post("/login", validateLogin, loginAccount);
 router.post(
   "/password-reset/request",
   passwordResetLimiter, // Additional stricter limiting for password reset
-  validateZod(requestPasswordResetSchema),
+  validatePasswordUpdateRequest,
   requestPasswordReset
 );
 router.post(
   "/password-reset/confirm",
   passwordResetLimiter, // Additional stricter limiting for password reset
-  validateZod(resetPasswordSchema),
+  validatePasswordUpdate,
   resetPassword
 );
 
-router.post("/register", authenticateAccount, validateZod(registerAccountSchema), registerAccount);
+router.post("/register", authenticateAccount, validateAccountRegistration, registerAccount);
 router.post("/logout", logoutAccount); // No auth required - logout should always work
 router.post("/logout-all", authenticateAccount, logoutAllDevices);
 router.post("/refresh-token", refreshTokenLimiter, refreshTokens); // No auth required, uses refresh token from cookie
 router.get("/profile", authenticate, getAccountProfile);
-router.put("/profile", authenticate, validateZod(updateAccountProfileSchema), updateAccountProfile);
+router.put("/profile", authenticate, validateProfileUpdate, updateAccountProfile);
 router.post(
   "/change-password",
   authenticate,
   passwordResetLimiter, // Use same rate limiting as password reset for security
-  validateZod(changePasswordSchema),
+  validatePasswordUpdate,
   changePassword
 );
-router.post("/verify-email", authenticate, validateZod(verifyEmailSchema), verifyEmail);
+router.post("/verify-email", authenticate, validateEmailUpdate, verifyEmail);
 router.get("/sessions", authenticate, getActiveSessions);
 
 // Entity-related routes
-router.post(
-  "/entity",
-  authenticate,
-  validateZod(createAccountForEntitySchema),
-  createAccountForEntity
-);
+router.post("/entity", authenticate, validateRoleAssignment, createAccountForEntity);
 router.get(
   "/entity/:entity_type/:entity_id",
   authenticate,
-  validateZod(getAccountByEntitySchema),
+  validateEntityDeletion,
   getAccountByEntity
 );
 
 // Admin routes (additional authorization middleware would be needed)
-router.get("/admin/accounts", authenticate, validateZod(getAllAccountsQuerySchema), getAllAccounts);
-router.delete("/admin/accounts", authenticate, validateZod(deleteAccountsSchema), deleteAccounts);
+router.get("/admin/accounts", authenticate, getAllAccounts);
+router.delete("/admin/accounts", authenticate, validateBulkRoleAssignment, deleteAccounts);
 
 // Health check
 router.get("/health", (_req, res) => {

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { ZodSchema, ZodError } from "zod";
 import { BadRequestError } from "../appError.js";
+import { translateValidation } from "../../utils/translate.js";
 
 // Generic Zod validation middleware
 export const validateZod = (schema: ZodSchema) => {
@@ -21,6 +22,9 @@ export const validateZod = (schema: ZodSchema) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
+        // Get language for translation
+        const language = req.getLanguage ? req.getLanguage() : "en";
+
         // Format Zod errors into a user-friendly format
         const formattedErrors = error.errors.map(err => ({
           field: err.path.join("."),
@@ -29,9 +33,9 @@ export const validateZod = (schema: ZodSchema) => {
         }));
 
         // Create detailed error message
-        const errorMessage = formattedErrors.map(err => `${err.field}: ${err.message}`).join(", ");
+        const errorMessage = translateValidation("general.validation_failed", language);
 
-        throw new BadRequestError(`Validation failed: ${errorMessage}`, {
+        throw new BadRequestError(errorMessage, {
           errors: formattedErrors,
           details: error.errors,
         });
@@ -51,15 +55,18 @@ export const validateBody = (schema: ZodSchema) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
+        // Get language for translation
+        const language = req.getLanguage ? req.getLanguage() : "en";
+
         const formattedErrors = error.errors.map(err => ({
           field: err.path.join("."),
           message: err.message,
           code: err.code,
         }));
 
-        const errorMessage = formattedErrors.map(err => `${err.field}: ${err.message}`).join(", ");
+        const errorMessage = translateValidation("general.validation_failed", language);
 
-        throw new BadRequestError(`Body validation failed: ${errorMessage}`, {
+        throw new BadRequestError(errorMessage, {
           errors: formattedErrors,
           details: error.errors,
         });
@@ -76,15 +83,18 @@ export const validateParams = (schema: ZodSchema) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
+        // Get language for translation
+        const language = req.getLanguage ? req.getLanguage() : "en";
+
         const formattedErrors = error.errors.map(err => ({
           field: err.path.join("."),
           message: err.message,
           code: err.code,
         }));
 
-        const errorMessage = formattedErrors.map(err => `${err.field}: ${err.message}`).join(", ");
+        const errorMessage = translateValidation("general.validation_failed", language);
 
-        throw new BadRequestError(`Params validation failed: ${errorMessage}`, {
+        throw new BadRequestError(errorMessage, {
           errors: formattedErrors,
           details: error.errors,
         });
@@ -101,15 +111,18 @@ export const validateQuery = (schema: ZodSchema) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
+        // Get language for translation
+        const language = req.getLanguage ? req.getLanguage() : "en";
+
         const formattedErrors = error.errors.map(err => ({
           field: err.path.join("."),
           message: err.message,
           code: err.code,
         }));
 
-        const errorMessage = formattedErrors.map(err => `${err.field}: ${err.message}`).join(", ");
+        const errorMessage = translateValidation("general.validation_failed", language);
 
-        throw new BadRequestError(`Query validation failed: ${errorMessage}`, {
+        throw new BadRequestError(errorMessage, {
           errors: formattedErrors,
           details: error.errors,
         });

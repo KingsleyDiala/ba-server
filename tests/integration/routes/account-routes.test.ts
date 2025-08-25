@@ -105,6 +105,19 @@ jest.unstable_mockModule("../../../src/middleware/validators/zod-validation.js",
   validateZod: jest.fn(() => (req: any, res: any, next: any) => next()),
 }));
 
+jest.unstable_mockModule("../../../src/middleware/validators/account-validation.js", () => ({
+  __esModule: true,
+  validateAccountRegistration: jest.fn((req: any, res: any, next: any) => next()),
+  validateLogin: jest.fn((req: any, res: any, next: any) => next()),
+  validateProfileUpdate: jest.fn((req: any, res: any, next: any) => next()),
+  validatePasswordUpdateRequest: jest.fn((req: any, res: any, next: any) => next()),
+  validatePasswordUpdate: jest.fn((req: any, res: any, next: any) => next()),
+  validateEmailUpdate: jest.fn((req: any, res: any, next: any) => next()),
+  validateRoleAssignment: jest.fn((req: any, res: any, next: any) => next()),
+  validateBulkRoleAssignment: jest.fn((req: any, res: any, next: any) => next()),
+  validateEntityDeletion: jest.fn((req: any, res: any, next: any) => next()),
+}));
+
 // Import mocked controllers
 const accountController = (await import("../../../src/controllers/account-controller.js")) as any;
 const authMiddleware = (await import("../../../src/middleware/account-auth-middleware.js")) as any;
