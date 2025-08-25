@@ -35,10 +35,10 @@ function createTrainingDetailSchemas(language: string = "en") {
 // Middleware
 const createTrainingDetailValidatorMiddleware = expressAsyncHandler(
   async (req: any, res: any, next: any) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { createTrainingDetailSchema } = createTrainingDetailSchemas(language);
+    const language = req.getLanguage?.() || "en";
+    const { createTrainingDetailSchema, vm } = createTrainingDetailSchemas(language);
 
+    try {
       // Convert numeric and boolean fields if sent as string
       if (req.body.mandatory_hours !== undefined)
         req.body.mandatory_hours = Number(req.body.mandatory_hours);
@@ -52,6 +52,7 @@ const createTrainingDetailValidatorMiddleware = expressAsyncHandler(
       next();
     } catch (err) {
       if (err instanceof z.ZodError) {
+        res.status(400).json({
           message: err.errors[0]?.message || vm.general.validationFailed(),
           errors: err.errors,
         });
@@ -64,10 +65,10 @@ const createTrainingDetailValidatorMiddleware = expressAsyncHandler(
 
 const updateTrainingDetailValidatorMiddleware = expressAsyncHandler(
   async (req: any, res: any, next: any) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { updateTrainingDetailSchema } = createTrainingDetailSchemas(language);
+    const language = req.getLanguage?.() || "en";
+    const { updateTrainingDetailSchema, vm } = createTrainingDetailSchemas(language);
 
+    try {
       if (req.body.mandatory_hours !== undefined)
         req.body.mandatory_hours = Number(req.body.mandatory_hours);
       if (req.body.mins_per_hour !== undefined)
@@ -82,7 +83,7 @@ const updateTrainingDetailValidatorMiddleware = expressAsyncHandler(
       if (err instanceof z.ZodError) {
         res.status(400).json({
           success: false,
-          message: err.errors[0]?.message || "Validation failed",
+          message: err.errors[0]?.message || vm.general.validationFailed(),
           errors: err.errors,
         });
       } else {
@@ -94,17 +95,17 @@ const updateTrainingDetailValidatorMiddleware = expressAsyncHandler(
 
 const deleteTrainingDetailValidatorMiddleware = expressAsyncHandler(
   async (req: any, res: any, next: any) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { deleteTrainingDetailSchema } = createTrainingDetailSchemas(language);
+    const language = req.getLanguage?.() || "en";
+    const { deleteTrainingDetailSchema, vm } = createTrainingDetailSchemas(language);
 
+    try {
       deleteTrainingDetailSchema.parse(req.body);
       next();
     } catch (err) {
       if (err instanceof z.ZodError) {
         res.status(400).json({
           success: false,
-          message: err.errors[0]?.message || "Validation failed",
+          message: err.errors[0]?.message || vm.general.validationFailed(),
           errors: err.errors,
         });
       } else {
