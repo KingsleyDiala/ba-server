@@ -1,10 +1,9 @@
 name: Run Tests
 
 on:
-  pull_request:
-    branches: ["*"]
   push:
-    branches: ["*"]
+    branches: ["main", "master", "dev", "develop"]
+  workflow_dispatch: # Allow manual triggering
 
 jobs:
   # ID of the job
@@ -13,6 +12,7 @@ jobs:
     name: Jest Tests
     runs-on: ubuntu-latest
     env:
+      # App environment variables
       PORT: ${{ secrets.PORT }}
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
@@ -26,6 +26,10 @@ jobs:
       REMOTE_DATABASE_URL: ${{ secrets.REMOTE_DATABASE_URL }}
       UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
       CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
+      # NPM optimization variables
+      NPM_CONFIG_PROGRESS: false
+      NPM_CONFIG_AUDIT: false
+      NPM_CONFIG_FUND: false
 
     steps:
       - uses: actions/checkout@v4
@@ -34,9 +38,19 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: "npm"
+
+      - name: Cache npm dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-cache-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-cache-
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Run jest tests
         run: npm test
+        timeout-minutes: 10
