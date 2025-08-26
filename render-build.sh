@@ -10,7 +10,10 @@ fi
 # Install dependencies
 pnpm install --shamefully-hoist
 
-# Uncomment this line if you need to build your project
+# Generate Prisma Client
+pnpm prisma generate
+
+# Build the project
 pnpm run build
 # Ensure the Puppeteer cache directory exists
 PUPPETEER_CACHE_DIR=/opt/render/.cache/puppeteer
