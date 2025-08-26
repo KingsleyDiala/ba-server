@@ -2,6 +2,7 @@ import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
 import { Prisma, StudentPaymentMethod } from "@prisma/client";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all payment methods
 async function getAllPaymentMethods() {
@@ -23,7 +24,7 @@ async function getPaymentMethod(id: string) {
 
 // Update payment method
 async function updatePaymentMethod(id: string, data: Partial<StudentPaymentMethod>) {
-  if (!id) throw new BadRequestError("No resource id provided");
+  if (!id) throw new BadRequestError(serviceMessages.validation.idRequired("payment method"));
 
   await checkPaymentMethodExist(id);
 
@@ -60,7 +61,7 @@ async function createPaymentMethod(data: StudentPaymentMethod) {
 async function deletePaymentMethods(ids: string[]): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Missing paymentMethod IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("payment method"));
   }
 
   await checkPaymentMethodExist(ids);
@@ -83,7 +84,7 @@ async function checkPaymentMethodExist(id: string | string[]): Promise<boolean> 
     });
 
     if (record === null) {
-      throw new NotFoundError(`Record not found! ${id}.`);
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Payment method"));
     }
 
     return record ? true : false;

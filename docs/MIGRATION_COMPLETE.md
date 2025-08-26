@@ -68,7 +68,7 @@
 
 ### **New Documentation** (4 files)
 
-```
+```bash
 ✅ /documentation/COMPLETE_SYSTEM_DOCUMENTATION.md
 ✅ /documentation/AUTHENTICATION_MIGRATION.md
 ✅ /documentation/api/routes/accounts.md
@@ -77,13 +77,13 @@
 
 ### **Database Schema** (Updated)
 
-```
+```bash
 ✅ /prisma/schema.prisma - Modern account tables
 ```
 
 ### **Service Files** (Updated - 8 files)
 
-```
+```bash
 ✅ /src/services/db/account-service.ts
 ✅ /src/services/db/session-service.ts
 ✅ /src/services/db/token-service.ts
@@ -96,7 +96,7 @@
 
 ### **Migration Scripts** (Completed & Cleaned)
 
-```
+```bash
 ✅ update-service-files.sh - Executed successfully
 ✅ final-verification.js - Confirmed perfect state
 ✅ orphan-cleanup.js - System maintenance ready

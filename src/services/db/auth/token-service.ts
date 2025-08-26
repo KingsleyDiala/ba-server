@@ -4,6 +4,7 @@ import { Request, Response } from "express";
 import prisma from "../../../prismaClient.js";
 import { env } from "../../../config/env.js";
 import { UnauthorizedError, NotFoundError } from "../../../middleware/appError.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 
 // Token payload interfaces
 interface AccessTokenPayload {
@@ -71,7 +72,7 @@ export async function generateTokenPair(
   });
 
   if (!account) {
-    throw new NotFoundError("Account not found or inactive");
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
   }
 
   // Generate new token family if not provided (for new login)
@@ -139,7 +140,7 @@ export async function verifyAccessToken(token: string): Promise<TokenVerificatio
 
     // Validate token type
     if (payload.type !== "access") {
-      throw new UnauthorizedError("Invalid token type");
+      throw new UnauthorizedError(serviceMessages.auth.invalidTokenType());
     }
 
     // Get session
@@ -153,7 +154,7 @@ export async function verifyAccessToken(token: string): Promise<TokenVerificatio
     });
 
     if (!session) {
-      throw new UnauthorizedError("Session not found or expired");
+      throw new UnauthorizedError(serviceMessages.auth.sessionNotFound());
     }
 
     // Get account
@@ -166,16 +167,16 @@ export async function verifyAccessToken(token: string): Promise<TokenVerificatio
     });
 
     if (!account) {
-      throw new UnauthorizedError("Account not found or inactive");
+      throw new UnauthorizedError(serviceMessages.auth.accountNotFound());
     }
 
     return { payload, session, account };
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {
-      throw new UnauthorizedError("Invalid access token");
+      throw new UnauthorizedError(serviceMessages.auth.invalidAccessToken());
     }
     if (error instanceof jwt.TokenExpiredError) {
-      throw new UnauthorizedError("Access token expired");
+      throw new UnauthorizedError(serviceMessages.auth.accessTokenExpired());
     }
     throw error;
   }
@@ -191,7 +192,7 @@ export async function refreshTokens(refreshTokenString: string): Promise<TokenPa
 
     // Validate token type
     if (payload.type !== "refresh") {
-      throw new UnauthorizedError("Invalid token type");
+      throw new UnauthorizedError(serviceMessages.auth.invalidTokenType());
     }
 
     // Get refresh token from database
@@ -209,7 +210,7 @@ export async function refreshTokens(refreshTokenString: string): Promise<TokenPa
     if (!refreshTokenRecord) {
       // If refresh token is not found, it might be reused - revoke all tokens in family
       await revokeTokenFamily(payload.token_family);
-      throw new UnauthorizedError("Refresh token not found or expired");
+      throw new UnauthorizedError(serviceMessages.auth.refreshTokenNotFound());
     }
 
     // Check if session is still valid
@@ -225,7 +226,7 @@ export async function refreshTokens(refreshTokenString: string): Promise<TokenPa
     if (!session) {
       // Revoke all tokens in family and throw error
       await revokeTokenFamily(payload.token_family);
-      throw new UnauthorizedError("Session not found or expired");
+      throw new UnauthorizedError(serviceMessages.auth.sessionNotFound());
     }
 
     // Revoke current refresh token (rotation)
@@ -238,10 +239,10 @@ export async function refreshTokens(refreshTokenString: string): Promise<TokenPa
     return await generateTokenPair(payload.account_id, payload.session_id, payload.token_family);
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {
-      throw new UnauthorizedError("Invalid refresh token");
+      throw new UnauthorizedError(serviceMessages.auth.invalidRefreshToken());
     }
     if (error instanceof jwt.TokenExpiredError) {
-      throw new UnauthorizedError("Refresh token expired");
+      throw new UnauthorizedError(serviceMessages.auth.refreshTokenExpired());
     }
     throw error;
   }

@@ -10,15 +10,27 @@ export interface NextAuthRequest extends Request {
 }
 
 /**
+ * Get NextAuth session token from cookies
+ * Checks both development and production cookie names
+ * @param cookies - Request cookies object
+ * @returns Session token string or undefined
+ */
+export const getNextAuthSessionToken = (cookies: any): string | undefined => {
+  return cookies?.["next-auth.session-token"] || cookies?.["__Secure-next-auth.session-token"];
+};
+
+/**
  * Middleware to decrypt NextAuth session token using official NextAuth JWT utilities
  * This is the recommended and most reliable approach for handling NextAuth tokens
+ * Supports both development and production cookie names
  */
 export const decryptNextAuthToken = async (
   req: NextAuthRequest,
   _res: Response,
   next: NextFunction
 ) => {
-  const sessionToken = req.cookies?.["next-auth.session-token"];
+  // Check for both development and production NextAuth cookie names
+  const sessionToken = getNextAuthSessionToken(req.cookies);
 
   if (sessionToken) {
     try {

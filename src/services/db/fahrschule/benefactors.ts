@@ -4,6 +4,7 @@ import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appE
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { checkBranchExist } from "./branches.js";
 import { benefactorInclude } from "./include-objects.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all benefactors
 async function getAllBenefactors() {
@@ -18,12 +19,12 @@ async function getAllBenefactors() {
 // Return single benefactor
 async function getBenefactor({ id }: { id?: string }): Promise<Benefactor> {
   if (!id) {
-    throw new BadRequestError("ID is required to get record!");
+    throw new BadRequestError(serviceMessages.validation.idRequired("benefactor"));
   }
   const benefactorExists = await checkBenefactorExist({ id: id });
 
   if (!benefactorExists) {
-    throw new NotFoundError(`Benefactor not found: ${id}`);
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Benefactor"));
   }
   const record = await prisma.benefactor.findUnique({
     where: { id: id },
@@ -52,12 +53,12 @@ async function createBenefactor(data: CreateUpdateRequestBody & { students?: str
   const recordExist = await checkBenefactorExist({ email: data.email });
 
   if (recordExist) {
-    throw new ConflictError(`Benefactor with email: ${data.email} already exists!`);
+    throw new ConflictError(serviceMessages.validation.alreadyExists("Benefactor with this email"));
   }
 
   if (data.branch_id) {
     const branchExists = await checkBranchExist(data.branch_id);
-    if (!branchExists) throw new NotFoundError(`Branch id is invalid: ${data.branch_id}`);
+    if (!branchExists) throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
   }
 
   // generate new id
@@ -100,7 +101,7 @@ async function updateBenefactor(
 
   // Throw error if benefactor doesn't exist
   if (!recordExist) {
-    throw new NotFoundError(`Benefactor not found! Cannot update Benefactor with id ${id}.`);
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Benefactor"));
   }
 
   if (data.students && data.students.length) {
@@ -115,14 +116,16 @@ async function updateBenefactor(
       // Extract invalid ids
       const invalidIds = data.students.filter(x => !students.includes(x));
       if (invalidIds.length) {
-        throw new NotFoundError(`Students with ids not found: ${invalidIds}.`);
+        throw new NotFoundError(
+          serviceMessages.validation.invalidIds("student", invalidIds.join(", "))
+        );
       }
     }
   }
 
   if (data.branch_id) {
     const branchExists = await checkBranchExist(data.branch_id);
-    if (!branchExists) throw new NotFoundError(`Branch id is invalid: ${data.branch_id}`);
+    if (!branchExists) throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
   }
 
   const record = await prisma.benefactor.update({
@@ -143,7 +146,7 @@ async function updateBenefactor(
 async function deleteBenefactors(ids: string[]): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new Error("Please provide and array of IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("benefactor"));
   }
 
   if (ids.length) {
@@ -158,7 +161,9 @@ async function deleteBenefactors(ids: string[]): Promise<Prisma.BatchPayload> {
       // Extract invalid ids
       const invalidIds = ids.filter(x => !benefactor.includes(x));
       if (invalidIds.length) {
-        throw new NotFoundError(`Benefactors with ids not found: ${invalidIds}.`);
+        throw new NotFoundError(
+          serviceMessages.validation.invalidIds("benefactor", invalidIds.join(", "))
+        );
       }
     }
   }

@@ -2,6 +2,7 @@ import { Class, Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all classes
 async function getAllClasses() {
@@ -73,7 +74,7 @@ async function updateClass(id: string, data: Class) {
 async function deleteClasses(ids: string[]): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Missing class IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("class"));
   }
 
   await checkClassExist(ids);
@@ -94,11 +95,11 @@ async function checkClassExist(id: string | string[]): Promise<boolean> {
         id: id,
       },
     });
-    if (!record) throw new NotFoundError(`Class not found: ${id}`);
+    if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Class"));
 
     return true;
   } else {
-    if (!id.length) throw new BadRequestError("No class id provided");
+    if (!id.length) throw new BadRequestError(serviceMessages.validation.idsRequired("class"));
     const classes = (
       await prisma.class.findMany({
         where: { id: { in: id } },
@@ -110,7 +111,9 @@ async function checkClassExist(id: string | string[]): Promise<boolean> {
       // Extract missing ids
       const invalidIds = id.filter(id => !classes.includes(id));
       if (invalidIds.length) {
-        throw new NotFoundError(`Invalid class ids: ${invalidIds}.`);
+        throw new NotFoundError(
+          serviceMessages.validation.invalidIds("class", invalidIds.join(", "))
+        );
       }
     }
     return true;
@@ -119,7 +122,7 @@ async function checkClassExist(id: string | string[]): Promise<boolean> {
 
 // Validate Instructor
 async function validateClasses(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide class id.");
+  if (!ids) throw new BadRequestError(serviceMessages.validation.idRequired("class"));
 
   if (Array.isArray(ids)) {
     const records = await prisma.class.findMany({
@@ -145,7 +148,7 @@ async function validateClasses(ids: string | string[]): Promise<void> {
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid class id: ${record}`);
+    if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Class"));
   }
 }
 

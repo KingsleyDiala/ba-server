@@ -1,12 +1,13 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "@/middleware/appError.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 
 export async function createFeaturedImageService(
   { file_id }: { file_id: string },
   tx?: Prisma.TransactionClient
 ) {
-  if (!file_id) throw new BadRequestError("file_id is required");
+  if (!file_id) throw new BadRequestError(serviceMessages.validation.fieldsRequired("file_id"));
   const client = tx || prisma;
   return client.featuredImage.create({ data: { file_id } });
 }

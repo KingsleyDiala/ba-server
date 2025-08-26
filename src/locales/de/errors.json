@@ -18,7 +18,21 @@
     "token_expired": "Token ist abgelaufen",
     "token_invalid": "Ungültiger Token",
     "session_expired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an",
-    "insufficient_permissions": "Unzureichende Berechtigungen für diese Aktion"
+    "insufficient_permissions": "Unzureichende Berechtigungen für diese Aktion",
+    "login_failed": "Anmeldung fehlgeschlagen",
+    "account_inactive": "Konto ist inaktiv",
+    "invalid_token_type": "Ungültiger Token-Typ",
+    "session_not_found": "Sitzung nicht gefunden oder abgelaufen",
+    "invalid_access_token": "Ungültiger Zugangstoken",
+    "access_token_expired": "Zugangstoken abgelaufen",
+    "refresh_token_not_found": "Refresh-Token nicht gefunden oder abgelaufen",
+    "invalid_refresh_token": "Ungültiger Refresh-Token",
+    "refresh_token_expired": "Refresh-Token abgelaufen",
+    "no_password_set": "Konto hat kein Passwort gesetzt",
+    "current_password_incorrect": "Aktuelles Passwort ist falsch",
+    "password_must_be_different": "Neues Passwort muss sich vom aktuellen Passwort unterscheiden",
+    "jwt_secret_not_set": "JWT-Secret-Umgebungsvariable ist nicht gesetzt",
+    "invalid_token": "Ungültiger oder abgelaufener Token"
   },
   "database": {
     "connection_failed": "Datenbankverbindung fehlgeschlagen",
@@ -31,7 +45,9 @@
     "file_too_large": "Dateigröße zu groß",
     "invalid_file_type": "Ungültiger Dateityp",
     "file_not_found": "Datei nicht gefunden",
-    "no_file_uploaded": "Keine Datei hochgeladen"
+    "no_file_uploaded": "Keine Datei hochgeladen",
+    "no_files_provided": "Keine Dateien bereitgestellt",
+    "no_file_id_provided": "Keine Datei-ID bereitgestellt"
   },
   "admin": {
     "invalid_days_parameter": "Ungültiger Tage-Parameter. Muss eine positive Zahl sein."
@@ -40,5 +56,31 @@
     "account_id_required": "Konto-ID ist erforderlich",
     "account_id_and_role_id_required": "Konto-ID und Rollen-ID sind erforderlich",
     "role_name_required": "Rollenname ist erforderlich"
+  },
+  "validation": {
+    "id_required": "{{entity}}-ID ist erforderlich",
+    "ids_required": "{{entity}}-IDs sind erforderlich",
+    "field_required": "{{field}} ist erforderlich",
+    "fields_required": "{{fields}} sind erforderlich",
+    "invalid_value": "Ungültiger {{field}}-Wert",
+    "invalid_format": "Ungültiges {{field}}-Format",
+    "must_be_positive": "{{field}} muss positiv sein",
+    "must_be_non_zero": "{{field}} darf nicht null sein",
+    "already_exists": "{{entity}} existiert bereits",
+    "not_found": "{{entity}} nicht gefunden",
+    "conflict_exists": "{{message}}"
+  },
+  "general": {
+    "database_error": "Datenbankoperation fehlgeschlagen",
+    "record_creation_failed": "Datensatz konnte nicht erstellt werden",
+    "record_update_failed": "Datensatz konnte nicht aktualisiert werden",
+    "record_deletion_failed": "Datensatz konnte nicht gelöscht werden",
+    "operation_failed": "Operation fehlgeschlagen",
+    "internal_server_error": "Interner Serverfehler",
+    "resource_not_found": "Ressource nicht gefunden",
+    "no_id_provided": "Keine ID bereitgestellt",
+    "no_data_provided": "Keine Daten bereitgestellt",
+    "prisma_error": "Datenbank hat ein Problem festgestellt",
+    "training_hours_not_found_for_class": "Für die Ausbildungsklasse {{className}} sind noch keine Ausbildungsstunden festgelegt. Bitte erstelle die Ausbildungsstunden für diese Klasse: {{className}}"
   }
 }

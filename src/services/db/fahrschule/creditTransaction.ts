@@ -1,5 +1,6 @@
 import { Decimal } from "@prisma/client/runtime/library";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 import prisma from "../../../prismaClient.js";
 import { File, PaymentType, Prisma } from "@prisma/client";
 import { getInvoicePDFService } from "./invoiceServcie.js";
@@ -37,7 +38,8 @@ async function getCreditTransactionService(id: string) {
     where: { id, deleted_at: null },
     include: creditTransactionInclude,
   });
-  if (!record) throw new NotFoundError("Credit transaction not found");
+  if (!record)
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Credit transaction"));
   return record;
 }
 
@@ -45,10 +47,14 @@ async function getCreditTransactionService(id: string) {
 async function createCreditTransactionService(data: CreditTransactionCreateInput) {
   // Validate that exactly one of student_id or benefactor_id is present
   if (!data.student_id && !data.benefactor_id) {
-    throw new BadRequestError("Either student_id or benefactor_id must be provided.");
+    throw new BadRequestError(
+      serviceMessages.validation.fieldsRequired("student_id or benefactor_id")
+    );
   }
   if (data.student_id && data.benefactor_id) {
-    throw new BadRequestError("Only one of student_id or benefactor_id should be provided.");
+    throw new BadRequestError(
+      serviceMessages.validation.invalidValue("student_id and benefactor_id")
+    );
   }
 
   if (data.student_id) await validateStudents(data.student_id);
@@ -60,10 +66,10 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
 
   // Validate amount and type
   if (!data.amount || new Decimal(data.amount).equals(0)) {
-    throw new BadRequestError("Amount must be non-zero.");
+    throw new BadRequestError(serviceMessages.validation.invalidValue("Amount"));
   }
   if (!["TOP_UP", "DEDUCTION", "ADJUSTMENT"].includes(data.type)) {
-    throw new BadRequestError("Invalid transaction type.");
+    throw new BadRequestError(serviceMessages.validation.invalidValue("transaction type"));
   }
 
   // Prepare transaction data
@@ -202,14 +208,15 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
 async function updateCreditTransactionService(id: string, data: CreditTransactionUpdateInput) {
   // Check if transaction exists
   const exists = await checkCreditTransactionExist(id);
-  if (!exists) throw new NotFoundError(`Credit transaction with ID ${id} not found`);
+  if (!exists)
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Credit transaction"));
 
   // Validate optional relations
   if (data.payment_method_id) await validatePaymentMethod(data.payment_method_id);
 
   // Validate amount if provided
   if (data.amount !== undefined && new Decimal(data.amount).equals(0)) {
-    throw new BadRequestError("Amount must be non-zero.");
+    throw new BadRequestError(serviceMessages.validation.invalidValue("Amount"));
   }
 
   // Calculate balance adjustment
@@ -389,12 +396,14 @@ async function updateCreditTransactionService(id: string, data: CreditTransactio
 
 // Delete credit transactions
 async function deleteCreditTransactionsService(ids: string[]): Promise<boolean> {
-  if (!ids?.length) throw new BadRequestError("Invalid or missing transaction IDs.");
+  if (!ids?.length)
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("transaction IDs"));
 
   // Validate all IDs
   for (const id of ids) {
     const exists = await checkCreditTransactionExist(id);
-    if (!exists) throw new NotFoundError(`Credit transaction with ID ${id} not found`);
+    if (!exists)
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Credit transaction"));
   }
 
   // Delete transactions and adjust balances atomically
@@ -477,7 +486,7 @@ async function checkCreditTransactionExist(id: string): Promise<boolean> {
 }
 
 async function validateCreditTransaction(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide a transaction id.");
+  if (!ids) throw new BadRequestError(serviceMessages.validation.fieldRequired("transaction ID"));
 
   if (Array.isArray(ids)) {
     const records = await prisma.creditTransaction.findMany({
@@ -495,7 +504,9 @@ async function validateCreditTransaction(ids: string | string[]): Promise<void> 
       const invalidIds = ids.filter(id => !transaction.includes(id));
 
       if (invalidIds.length > 0) {
-        throw new NotFoundError(`Invalid credit transaction ids: ${invalidIds.join(", ")}`);
+        throw new NotFoundError(
+          serviceMessages.validation.invalidIds("credit transaction", invalidIds.join(", "))
+        );
       }
     }
   } else {
@@ -503,7 +514,8 @@ async function validateCreditTransaction(ids: string | string[]): Promise<void> 
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid credit transaction id: ${ids}`);
+    if (!record)
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Credit transaction"));
   }
 }
 
@@ -512,7 +524,7 @@ async function validatePaymentMethod(id: string): Promise<void> {
   const record = await prisma.studentPaymentMethod.findUnique({
     where: { id, deleted_at: null },
   });
-  if (!record) throw new NotFoundError(`Payment method with ID ${id} not found`);
+  if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Payment method"));
 }
 
 export {

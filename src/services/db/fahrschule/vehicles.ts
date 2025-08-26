@@ -3,6 +3,7 @@ import { Prisma, Vehicle } from "@prisma/client";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all vehicles
 async function getAllVehicles() {
@@ -21,12 +22,12 @@ async function getAllVehicles() {
 // Return single vehicle
 async function getVehicle({ id }: { id?: string }): Promise<Vehicle> {
   if (!id) {
-    throw new BadRequestError("ID is required to get record!");
+    throw new BadRequestError(serviceMessages.validation.idRequired("vehicle"));
   }
   const vehicleExists = await checkVehicleExist({ id: id });
 
   if (!vehicleExists) {
-    throw new NotFoundError("Vehicle not found");
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Vehicle"));
   }
 
   const record = await prisma.vehicle.findUnique({
@@ -60,7 +61,7 @@ async function updateVehicle({
 
   // Throw error if vehicle doesn't exist
   if (!recordExist) {
-    throw new Error(`Vehicle not found!`);
+    throw new Error(serviceMessages.validation.recordNotFound("Vehicle"));
   }
 
   // Validate class ids

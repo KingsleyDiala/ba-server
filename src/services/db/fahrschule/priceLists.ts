@@ -2,6 +2,7 @@ import { PriceList, PriceListItem } from "@prisma/client";
 import { PriceListEntryType, PriceListEntryCategory } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 class PriceListService {
   // Fetch all price lists with related data
@@ -105,7 +106,7 @@ class PriceListItemService {
       },
     });
     if (!item) {
-      throw new Error(`Price list item with ID ${id} not found.`);
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Price list item"));
     }
     return item;
   }
@@ -113,7 +114,7 @@ class PriceListItemService {
   // Update a price list item
   async update(data: Partial<PriceListItem>): Promise<PriceListItem> {
     if (!data.id) {
-      throw new BadRequestError("ID ist für die Aktualisierung erforderlich.");
+      throw new BadRequestError(serviceMessages.validation.idRequired("price list item"));
     }
 
     // Fetch the existing record to get current entry_type_id, class_id, price_list_id if not provided in update
@@ -123,7 +124,7 @@ class PriceListItemService {
     });
 
     if (!existing) {
-      throw new NotFoundError(`Price list item with ID ${data.id} not found.`);
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Price list item"));
     }
 
     const entry_type_id = data.entry_type_id ?? existing.entry_type_id;
@@ -193,7 +194,7 @@ class PriceListItemService {
       where: { id: price_list_id, deleted_at: null },
     });
     if (!priceList) {
-      throw new NotFoundError(`Preisliste mit ID ${price_list_id} nicht gefunden.`);
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Price list"));
     }
     if (priceList.archived_at) {
       throw new BadRequestError(

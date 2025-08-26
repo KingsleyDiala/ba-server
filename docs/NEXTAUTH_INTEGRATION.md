@@ -69,7 +69,9 @@ app.use("/api/admin", adminRoutes);
 
 ## How It Works
 
-1. **Token Detection**: The middleware checks for `next-auth.session-token` cookie
+1. **Token Detection**: The middleware checks for NextAuth session cookie:
+   - Development (HTTP): `next-auth.session-token`
+   - Production (HTTPS): `__Secure-next-auth.session-token`
 2. **Token Decryption**: Decrypts the NextAuth token using your NEXTAUTH_SECRET
 3. **Token Extraction**: Extracts `accessToken`, `refreshToken`, and `account` from the decrypted payload
 4. **Request Enhancement**: Adds the extracted tokens to the request object
@@ -181,7 +183,9 @@ router.use(decryptNextAuthTokenAdvanced);
 
 ### Verification Steps
 
-1. Check that `next-auth.session-token` cookie is present in requests
+1. Check that NextAuth session cookie is present in requests:
+   - Development: `next-auth.session-token`
+   - Production: `__Secure-next-auth.session-token`
 2. Verify NEXTAUTH_SECRET environment variable is set
 3. Confirm NextAuth callbacks are storing custom tokens
 4. Test with development logging enabled

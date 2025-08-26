@@ -182,6 +182,28 @@ describe("Account Authentication Middleware Tests", () => {
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
+    it("should handle NextAuth.js session tokens with production cookie name", async () => {
+      // Simulate NextAuth middleware having already processed the session with production cookie
+      mockRequest.isNextAuthRequest = true;
+      mockRequest.userAccount = {
+        id: "user-1",
+        email: "test@example.com",
+        name: "Test User",
+      };
+      mockRequest.cookies = { "__Secure-next-auth.session-token": "nextauth-production-token" };
+
+      await authenticateAccount(mockRequest as any, mockResponse as Response, mockNext);
+
+      expect(mockRequest.user).toEqual({
+        id: "user-1",
+        email: "test@example.com",
+        entity_type: "USER",
+        entity_id: "user-1",
+      });
+      expect(mockRequest.token).toBe("nextauth-production-token");
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+
     it("should not call next when no token is provided", async () => {
       mockRequest.cookies = {};
       mockRequest.headers = {};

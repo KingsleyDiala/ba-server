@@ -4,7 +4,7 @@ import { Account } from "@prisma/client";
 import { verifyAccessToken } from "../services/db/auth/token-service.js";
 import { hasAccountRoles, hasAccountPermissions } from "../services/db/auth/role-service.js";
 import { UnauthorizedError } from "./appError.js";
-import { NextAuthRequest } from "./nextauth-middleware.js";
+import { NextAuthRequest, getNextAuthSessionToken } from "./nextauth-middleware.js";
 
 export interface AccountAuthRequest extends NextAuthRequest {
   user: {
@@ -42,7 +42,8 @@ export const authenticateAccount = expressAsyncHandler(
         entity_type: "USER", // Default for NextAuth users
         entity_id: req.userAccount.id,
       };
-      req.token = req.cookies?.["next-auth.session-token"];
+      // Check for both development and production NextAuth cookie names
+      req.token = getNextAuthSessionToken(req.cookies);
       return next();
     }
 

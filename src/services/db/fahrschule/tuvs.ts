@@ -2,6 +2,7 @@ import { Prisma, Tuv } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all tuvs
 async function getAllTuvs(tx?: Prisma.TransactionClient) {
@@ -15,7 +16,7 @@ async function getAllTuvs(tx?: Prisma.TransactionClient) {
 // Return single tuv
 async function getTuv(id: string, tx?: Prisma.TransactionClient) {
   if (!id) {
-    throw new BadRequestError("No id provided!");
+    throw new BadRequestError(serviceMessages.validation.idRequired("tuv"));
   }
 
   await checkTuvExist(id, tx);
@@ -54,7 +55,7 @@ async function createTuv(data: Tuv, tx?: Prisma.TransactionClient) {
 
 // Update tuv
 async function updateTuv(id: string, data: Partial<Tuv>, tx?: Prisma.TransactionClient) {
-  if (!id) throw new BadRequestError("No id to related record provided.");
+  if (!id) throw new BadRequestError(serviceMessages.validation.idRequired("tuv"));
 
   await checkTuvExist(id, tx);
 
@@ -74,7 +75,7 @@ async function deleteTuvs(
 ): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Missing tuv IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("tuv"));
   }
 
   await checkTuvExist(ids, tx);
@@ -102,7 +103,7 @@ async function checkTuvExist(
     });
 
     if (!record) {
-      throw new NotFoundError(`Record not found! ${id}.`);
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Tuv"));
     } else {
       return true;
     }
@@ -113,7 +114,9 @@ async function checkTuvExist(
       const invalidIds = id.filter(x => !record.includes(x));
 
       if (invalidIds.length) {
-        throw new NotFoundError(`Records not found! ${invalidIds.join(", ")}.`);
+        throw new NotFoundError(
+          serviceMessages.validation.invalidIds("tuv", invalidIds.join(", "))
+        );
       }
     } else return true;
   }

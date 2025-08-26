@@ -11,14 +11,28 @@
   },
   "auth": {
     "invalid_credentials": "Invalid email or password",
-    "account_not_found": "No account found with this email address",
+    "account_not_found": "Account not found or inactive.",
     "account_disabled": "Account has been disabled",
-    "account_deactivated": "Account has been deactivated. Please contact administrator.",
+    "account_deactivated": "Account deactivated",
     "email_not_verified": "Email address not verified",
     "token_expired": "Token has expired",
-    "token_invalid": "Invalid token",
+    "token_invalid": "Invalid or expired reset token.",
     "session_expired": "Your session has expired. Please log in again",
-    "insufficient_permissions": "Insufficient permissions to perform this action"
+    "insufficient_permissions": "Insufficient permissions to perform this action",
+    "login_failed": "Login failed",
+    "account_inactive": "Account is inactive",
+    "invalid_token_type": "Invalid token type",
+    "session_not_found": "Session not found or expired.",
+    "invalid_access_token": "Invalid access token",
+    "access_token_expired": "Access token expired",
+    "refresh_token_not_found": "Refresh token not found or expired",
+    "invalid_refresh_token": "Invalid refresh token",
+    "refresh_token_expired": "Refresh token expired",
+    "no_password_set": "Account does not have a password set.",
+    "current_password_incorrect": "Current password is incorrect",
+    "password_must_be_different": "New password must be different from current password",
+    "jwt_secret_not_set": "JWT_SECRET environment variable is not set.",
+    "invalid_token": "Invalid or expired token."
   },
   "database": {
     "connection_failed": "Database connection failed",
@@ -31,7 +45,9 @@
     "file_too_large": "File size too large",
     "invalid_file_type": "Invalid file type",
     "file_not_found": "File not found",
-    "no_file_uploaded": "No file uploaded"
+    "no_file_uploaded": "No file uploaded",
+    "no_files_provided": "No files provided",
+    "no_file_id_provided": "No file ID provided"
   },
   "admin": {
     "invalid_days_parameter": "Invalid days parameter. Must be a positive number."
@@ -40,5 +56,31 @@
     "account_id_required": "Account ID is required",
     "account_id_and_role_id_required": "Account ID and Role ID are required",
     "role_name_required": "Role name is required"
+  },
+  "validation": {
+    "id_required": "{{entity}} ID is required",
+    "ids_required": "{{entity}} IDs are required",
+    "field_required": "{{field}} is required",
+    "fields_required": "{{fields}} are required",
+    "invalid_value": "Invalid {{field}} value",
+    "invalid_format": "Invalid {{field}} format",
+    "must_be_positive": "{{field}} must be positive",
+    "must_be_non_zero": "{{field}} must be non-zero",
+    "already_exists": "{{entity}} already exists",
+    "not_found": "{{entity}} not found",
+    "conflict_exists": "{{message}}"
+  },
+  "general": {
+    "database_error": "Database operation failed",
+    "record_creation_failed": "Failed to create record",
+    "record_update_failed": "Failed to update record",
+    "record_deletion_failed": "Failed to delete record",
+    "operation_failed": "Operation failed",
+    "internal_server_error": "Internal server error",
+    "resource_not_found": "Resource not found",
+    "no_id_provided": "No ID provided",
+    "no_data_provided": "No data provided",
+    "prisma_error": "Database encountered a problem",
+    "training_hours_not_found_for_class": "No training hours have been set for the training class {{className}}. Please create the training hours for this class: {{className}}"
   }
 }
