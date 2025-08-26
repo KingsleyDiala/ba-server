@@ -1,5 +1,6 @@
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { Prisma, Student } from "@prisma/client";
 import { validateClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
@@ -35,7 +36,7 @@ async function getStudentService(
 ) {
   const client = tx || prisma;
   const user = await checkStudentExist({ email: email, id: id }, client);
-  if (!user) throw new NotFoundError("Student not found");
+  if (!user) throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
   const record = await client.student.findFirst({
     where: { OR: [{ id: id }, { email: email }], deleted_at: null },
     include: studentInclude,
@@ -53,9 +54,7 @@ async function createStudentService({
 }: StudentCreateInput & { new_image?: UploadedFile }) {
   // check that user doesn't exist in database
   if (await checkStudentExist({ email: data.email })) {
-    throw new ConflictError(
-      "Ein Schüler mit dieser E-Mail-Adresse ist bereits in der Datenbank vorhanden."
-    );
+    throw new ConflictError(serviceMessages.validation.alreadyExists("Student with this email"));
   }
 
   // generate new id
@@ -145,7 +144,9 @@ async function createStudentService({
         where: { id: id as string },
       });
       throw new NotFoundError(
-        `Für die Ausbildungsklasse ${record.name} sind noch keine Ausbildungsstunden festgelegt. Bitte erstelle die Ausbildungsstunden für diese Klasse: ${record.name}`
+        serviceMessages.custom("general.training_hours_not_found_for_class", {
+          className: record.name,
+        })
       );
     }
   }
@@ -202,9 +203,7 @@ async function updateStudentService(id: string, { new_image, ...data }: StudentU
   // Check if the student exists
   const recordExists = await checkStudentExist({ id });
   if (!recordExists) {
-    throw new NotFoundError(
-      `Eintrag nicht gefunden! Eintrag mit id ${id} kann nicht aktualisiert werden.`
-    );
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
   }
 
   // Validate classes
@@ -322,7 +321,9 @@ async function updateStudentService(id: string, { new_image, ...data }: StudentU
               where: { id: id as string },
             });
             throw new NotFoundError(
-              `Für die Ausbildungsklasse ${record.name} sind noch keine Ausbildungsstunden festgelegt. Bitte erstelle die Ausbildungsstunden für diese Klasse: ${record.name}`
+              serviceMessages.custom("general.training_hours_not_found_for_class", {
+                className: record.name,
+              })
             );
           }
         }
@@ -379,7 +380,7 @@ async function updateStudentService(id: string, { new_image, ...data }: StudentU
 async function deleteStudentsService(ids: string[]): Promise<boolean> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Invalid or missing student IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("student"));
   }
 
   for (const id of ids) {
@@ -387,9 +388,7 @@ async function deleteStudentsService(ids: string[]): Promise<boolean> {
 
     // Return error if id doesn't exist
     if (!recordExist) {
-      throw new NotFoundError(
-        `Eintrag nicht gefunden! Eintrag mit ID: ${id} kann nicht gelöscht werden.`
-      );
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
     }
   }
 
@@ -421,7 +420,7 @@ async function checkStudentExist(
   return record.length > 0 ? true : false;
 }
 async function validateStudents(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide a student's id.");
+  if (!ids) throw new BadRequestError(serviceMessages.validation.idRequired("student"));
 
   if (Array.isArray(ids)) {
     const records = await prisma.student.findMany({
@@ -439,7 +438,9 @@ async function validateStudents(ids: string | string[]): Promise<void> {
       const invalidIds = ids.filter(id => !student.includes(id));
 
       if (invalidIds.length > 0) {
-        throw new NotFoundError(`Invalid student ids: ${invalidIds.join(", ")}`);
+        throw new NotFoundError(
+          serviceMessages.validation.invalidIds("student", invalidIds.join(", "))
+        );
       }
     }
   } else {
@@ -447,7 +448,7 @@ async function validateStudents(ids: string | string[]): Promise<void> {
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid student id: ${ids}`);
+    if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
   }
 }
 

@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all branches
 async function getAllBranches(tx?: Prisma.TransactionClient) {
@@ -15,7 +16,7 @@ async function getAllBranches(tx?: Prisma.TransactionClient) {
 
 // Return single branch
 async function getBranch(id: string, tx?: Prisma.TransactionClient) {
-  if (!id) throw new BadRequestError("An id is required!");
+  if (!id) throw new BadRequestError(serviceMessages.validation.idRequired("branch"));
 
   await checkBranchExist(id, tx);
 
@@ -85,7 +86,7 @@ async function deleteBranches(
 ): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Missing branch IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("branch"));
   }
 
   await checkBranchExist(ids, tx);
@@ -113,7 +114,7 @@ async function checkBranchExist(
     });
 
     if (record === null) {
-      throw new NotFoundError(`Record not found! Cannot update branch with id ${id}.`);
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
     }
 
     return record ? true : false;

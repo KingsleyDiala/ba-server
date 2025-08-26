@@ -18,6 +18,7 @@ import {
 } from "../../../middleware/appError.js";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 
 // Extended Account type with relations
 type AccountWithRelations = Account & {
@@ -118,13 +119,17 @@ async function createAccountService(data: CreateAccountData): Promise<AccountWit
 
   // Validate required fields
   if (!email || !entity_type || !entity_id) {
-    throw new BadRequestError("Email, entity_type, and entity_id are required.");
+    throw new BadRequestError(
+      serviceMessages.validation.fieldsRequired("Email, entity_type, and entity_id")
+    );
   }
 
   // Check if account with email already exists
   const existingAccount = await checkAccountExist({ email });
   if (existingAccount) {
-    throw new ConflictError(`Account with email ${email} already exists.`);
+    throw new ConflictError(
+      serviceMessages.validation.alreadyExists(`Account with email ${email}`)
+    );
   }
 
   // Check if account for this entity already exists
@@ -133,7 +138,9 @@ async function createAccountService(data: CreateAccountData): Promise<AccountWit
     entity_id,
   });
   if (existingEntityAccount) {
-    throw new ConflictError(`Account for ${entity_type} with ID ${entity_id} already exists.`);
+    throw new ConflictError(
+      serviceMessages.validation.alreadyExists(`Account for ${entity_type} with ID ${entity_id}`)
+    );
   }
 
   // Validate the entity exists
@@ -170,13 +177,13 @@ async function updateAccountService(
   data: UpdateAccountData
 ): Promise<AccountWithRelations> {
   if (!id) {
-    throw new BadRequestError("Account ID is required");
+    throw new BadRequestError(serviceMessages.validation.idRequired("Account"));
   }
 
   const recordExist = await checkAccountExist({ id });
 
   if (!recordExist) {
-    throw new NotFoundError(`Account not found! Cannot update account with id ${id}.`);
+    throw new NotFoundError(serviceMessages.validation.notFound(`Account with id ${id}`));
   }
 
   // Hash password if being updated
@@ -264,7 +271,7 @@ async function authenticateAccountService({
   password: string;
 }): Promise<AccountWithRelations> {
   if (!email || !password) {
-    throw new BadRequestError("Email and password are required.");
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Email and password"));
   }
 
   // Find account by email (including inactive ones to provide specific error messages)
@@ -283,22 +290,22 @@ async function authenticateAccountService({
   });
 
   if (!account) {
-    throw new UnauthorizedError("Account not found");
+    throw new UnauthorizedError(serviceMessages.auth.accountNotFound());
   }
 
   // Check if account is active
   if (!account.is_active) {
-    throw new UnauthorizedError("Account deactivated");
+    throw new UnauthorizedError(serviceMessages.auth.accountDeactivated());
   }
 
   if (!account.password) {
-    throw new UnauthorizedError("Account does not have a password set.");
+    throw new UnauthorizedError(serviceMessages.auth.noPasswordSet());
   }
 
   // Verify password
   const isPasswordValid = await bcrypt.compare(password, account.password);
   if (!isPasswordValid) {
-    throw new UnauthorizedError("Invalid email or password");
+    throw new UnauthorizedError(serviceMessages.auth.invalidCredentials());
   }
 
   // Update last login
@@ -321,7 +328,7 @@ async function generatePasswordResetTokenService(email: string): Promise<string>
   });
 
   if (!account) {
-    throw new NotFoundError("Account not found.");
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
   }
 
   // Generate secure token
@@ -349,7 +356,7 @@ async function resetPasswordService({
   newPassword: string;
 }): Promise<boolean> {
   if (!token || !newPassword) {
-    throw new BadRequestError("Token and new password are required.");
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Token and new password"));
   }
 
   const account = await prisma.account.findFirst({
@@ -363,7 +370,7 @@ async function resetPasswordService({
   });
 
   if (!account) {
-    throw new UnauthorizedError("Invalid or expired reset token.");
+    throw new UnauthorizedError(serviceMessages.auth.tokenInvalid());
   }
 
   // Hash new password
@@ -386,7 +393,7 @@ async function resetPasswordService({
 async function verifyEmailService(accountId: string): Promise<boolean> {
   const account = await checkAccountExist({ id: accountId });
   if (!account) {
-    throw new NotFoundError("Account not found.");
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
   }
 
   await prisma.account.update({
@@ -470,7 +477,9 @@ async function changePasswordService({
   newPassword: string;
 }): Promise<AccountWithRelations> {
   if (!accountId || !currentPassword || !newPassword) {
-    throw new BadRequestError("Account ID, current password, and new password are required");
+    throw new BadRequestError(
+      serviceMessages.validation.fieldsRequired("Account ID, current password, and new password")
+    );
   }
 
   // Get the account
@@ -486,7 +495,7 @@ async function changePasswordService({
   });
 
   if (!account) {
-    throw new NotFoundError("Account not found");
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
   }
 
   if (!account.is_active) {
@@ -494,19 +503,19 @@ async function changePasswordService({
   }
 
   if (!account.password) {
-    throw new UnauthorizedError("Account does not have a password set");
+    throw new UnauthorizedError(serviceMessages.auth.noPasswordSet());
   }
 
   // Verify current password
   const isCurrentPasswordValid = await bcrypt.compare(currentPassword, account.password);
   if (!isCurrentPasswordValid) {
-    throw new UnauthorizedError("Current password is incorrect");
+    throw new UnauthorizedError(serviceMessages.auth.currentPasswordIncorrect());
   }
 
   // Ensure new password is different from current password
   const isSamePassword = await bcrypt.compare(newPassword, account.password);
   if (isSamePassword) {
-    throw new BadRequestError("New password must be different from current password");
+    throw new BadRequestError(serviceMessages.auth.passwordMustBeDifferent());
   }
 
   // Hash the new password

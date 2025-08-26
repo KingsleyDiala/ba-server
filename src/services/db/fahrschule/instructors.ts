@@ -2,6 +2,7 @@ import { Availability, Class, Vehicle } from "@prisma/client";
 import { DrivingInstructor } from "@prisma/client";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
 import { generateUniqueNumericalID, getFormattedDate } from "../auxFunctions.js";
@@ -31,7 +32,7 @@ async function getAllInstructors() {
 
 // Return single drivingInstructor
 async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClient) {
-  if (!props.id) throw new BadRequestError("Email or Id is required");
+  if (!props.id) throw new BadRequestError(serviceMessages.validation.fieldRequired("Email or Id"));
 
   const client = tx || prisma;
   const user = await checkInstructorExist({ email: props.id, id: props.id }, client);
@@ -365,7 +366,7 @@ async function createInstructor({
 async function deleteInstructors(ids: string[]): Promise<boolean> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Invalid or missing instructor IDs.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("instructor IDs"));
   }
 
   // Fetch all instructors with the provided IDs
@@ -415,7 +416,7 @@ async function checkInstructorExist(
     });
     return record.length > 0 ? true : false;
   } catch (error) {
-    throw new Error("Prisma encountered a problem checking if user exists!");
+    throw new Error(serviceMessages.database.queryFailed());
   }
 }
 
@@ -429,14 +430,14 @@ async function getAvailableVehiclesService(props: {
   }
 
   if (!props.start_date || !props.end_date)
-    throw new BadRequestError("start and end date are required");
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("start and end date"));
 
   // Convert string inputs to proper Date objects
   const startDate = new Date(props.start_date);
   const endDate = new Date(props.end_date);
 
   if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-    throw new BadRequestError("Invalid date format. Must be ISO 8601.");
+    throw new BadRequestError(serviceMessages.validation.invalidFormat("Date"));
   }
 
   const recordExist = await checkInstructorExist({ id: props.instructor_id });
@@ -485,11 +486,11 @@ async function getAvailableVehiclesService(props: {
 
 async function getAvailabilityService(props: { instructor_id: string; date: string }) {
   if (!props.instructor_id) {
-    throw new BadRequestError("Instructor ID is required");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("Instructor ID"));
   }
 
   if (!props.date) {
-    throw new BadRequestError("Date is required");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("Date"));
   }
 
   const recordExist = await prisma.drivingInstructor.findUnique({
@@ -510,7 +511,7 @@ async function getAvailabilityService(props: { instructor_id: string; date: stri
   });
 
   if (!recordExist) {
-    throw new NotFoundError(`Instructor with ID ${props.instructor_id} not found`);
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
   }
 
   const { availability, training_appointments } = recordExist;
@@ -561,7 +562,7 @@ async function getAvailabilityService(props: { instructor_id: string; date: stri
 
 async function getInstructorAvailabilityDaysService(instructor_id: string) {
   if (!instructor_id) {
-    throw new BadRequestError("Instructor ID is required");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("Instructor ID"));
   }
 
   const recordExist = await prisma.drivingInstructor.findUnique({
@@ -579,7 +580,7 @@ async function getInstructorAvailabilityDaysService(instructor_id: string) {
   });
 
   if (!recordExist) {
-    throw new NotFoundError(`Instructor with ID ${instructor_id} not found`);
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
   }
 
   return recordExist.availability;
@@ -598,13 +599,13 @@ async function getInstructorAppointmentsService(
   }
 ) {
   if (!instructor_id) {
-    throw new BadRequestError("Instructor ID is required");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("Instructor ID"));
   }
 
   const instructorExists = await checkInstructorExist({ id: instructor_id });
 
   if (!instructorExists) {
-    throw new NotFoundError(`Instructor with ID ${instructor_id} not found`);
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
   }
 
   // Build dynamic where clause for appointments
@@ -655,7 +656,7 @@ async function getInstructorAppointmentsService(
 
 // Validate Instructor
 async function validateTrainingInstructors(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide an instructor's id.");
+  if (!ids) throw new BadRequestError(serviceMessages.validation.fieldRequired("instructor ID"));
 
   if (Array.isArray(ids)) {
     const records = await prisma.drivingInstructor.findMany({
@@ -673,7 +674,9 @@ async function validateTrainingInstructors(ids: string | string[]): Promise<void
       const invalidIds = ids.filter(id => !instructor.includes(id));
 
       if (invalidIds.length > 0) {
-        throw new NotFoundError(`Invalid instructor ids: ${invalidIds.join(", ")}`);
+        throw new NotFoundError(
+          serviceMessages.validation.invalidIds("instructor", invalidIds.join(", "))
+        );
       }
     }
   } else {
@@ -681,7 +684,7 @@ async function validateTrainingInstructors(ids: string | string[]): Promise<void
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid instructor id: ${record}`);
+    if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
   }
 }
 

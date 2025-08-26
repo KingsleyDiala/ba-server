@@ -16,6 +16,7 @@ import {
   ITrainingAppointment,
 } from "@/controllers/fahrschule/appointmentController.js";
 import { messages } from "@/config/messages.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudentService } from "./students.js";
 import { checkClassExist, getClass } from "./classes.js";
@@ -306,7 +307,7 @@ async function checkTrainingAppointmentExist(id: string): Promise<boolean> {
 
 // Validate Appointments
 async function validateTrainingAppointmentExist(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide an appointment id.");
+  if (!ids) throw new BadRequestError(serviceMessages.validation.idRequired("appointment"));
 
   if (Array.isArray(ids)) {
     const records = await prisma.trainingAppointment.findMany({
@@ -324,7 +325,9 @@ async function validateTrainingAppointmentExist(ids: string | string[]): Promise
       const invalidIds = ids.filter(id => !appointments.includes(id));
 
       if (invalidIds.length > 0) {
-        throw new NotFoundError(`Invalid appointment ids: ${invalidIds.join(", ")}`);
+        throw new NotFoundError(
+          serviceMessages.validation.invalidIds("appointment", invalidIds.join(", "))
+        );
       }
     }
   } else {
@@ -332,7 +335,7 @@ async function validateTrainingAppointmentExist(ids: string | string[]): Promise
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid appointment id: ${record}`);
+    if (!record) throw new NotFoundError(serviceMessages.validation.invalidIds("appointment", ids));
   }
 }
 
@@ -525,7 +528,8 @@ async function updateDriveAppointment(
           student: { include: { benefactors: true } },
         },
       });
-      if (!current) throw new NotFoundError("Appointment not found");
+      if (!current)
+        throw new NotFoundError(serviceMessages.validation.recordNotFound("Appointment"));
 
       // --- Handle cancellation and refund ---
       if (payload.status && payload.status === TrainingAppointmentStatus.CANCELLED) {
@@ -595,7 +599,8 @@ async function updateDriveAppointment(
 
       // Validate instructor
       const instructorId = payload.instructor ?? current.instructor_id;
-      if (!instructorId) throw new BadRequestError("Instructor ID is mandatory");
+      if (!instructorId)
+        throw new BadRequestError(serviceMessages.validation.fieldRequired("Instructor ID"));
       const instructor = await getInstructor({ id: instructorId }, tx);
 
       // Validate vehicle
@@ -613,7 +618,9 @@ async function updateDriveAppointment(
 
       // Validate type/product
       if (newProductId && !(await priceListEntryTypeService.exists(newProductId))) {
-        throw new NotFoundError("Price list product/appointment type not found");
+        throw new NotFoundError(
+          serviceMessages.validation.recordNotFound("Price list product/appointment type")
+        );
       }
 
       // Validate price list item and training hour for new values
@@ -647,7 +654,9 @@ async function updateDriveAppointment(
 
       // Validate start/end and time slot
       if ((payload.start && !newEnd) || (payload.end && !newStart)) {
-        throw new BadRequestError("Both start and end dates must be provided or present.");
+        throw new BadRequestError(
+          serviceMessages.validation.fieldsRequired("Both start and end dates")
+        );
       }
       if (newStart && newEnd && trainingHour) {
         const diffMin = differenceInMinutes(parseISO(newEnd), parseISO(newStart));

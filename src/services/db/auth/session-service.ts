@@ -8,6 +8,7 @@ import {
   AccountRole,
 } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { NotFoundError, UnauthorizedError } from "../../../middleware/appError.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
@@ -87,7 +88,7 @@ async function createSessionService(data: CreateSessionData): Promise<Session> {
   });
 
   if (!account) {
-    throw new NotFoundError("Account not found or inactive.");
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
   }
 
   // Generate session token
@@ -120,7 +121,7 @@ async function generateJWTTokenService({
   });
 
   if (!account) {
-    throw new NotFoundError("Account not found or inactive.");
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
   }
 
   const payload: JWTPayload = {
@@ -133,7 +134,7 @@ async function generateJWTTokenService({
 
   const secret = process.env.JWT_SECRET;
   if (!secret) {
-    throw new Error("JWT_SECRET environment variable is not set.");
+    throw new Error(serviceMessages.auth.jwtSecretNotSet());
   }
 
   return jwt.sign(payload, secret, {
@@ -149,14 +150,14 @@ async function verifyJWTTokenService(token: string): Promise<{
 }> {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
-    throw new Error("JWT_SECRET environment variable is not set.");
+    throw new Error(serviceMessages.auth.jwtSecretNotSet());
   }
 
   let payload: JWTPayload;
   try {
     payload = jwt.verify(token, secret) as JWTPayload;
   } catch (error) {
-    throw new UnauthorizedError("Invalid or expired token.");
+    throw new UnauthorizedError(serviceMessages.auth.invalidToken());
   }
 
   // Verify session exists and is valid
@@ -169,7 +170,7 @@ async function verifyJWTTokenService(token: string): Promise<{
   });
 
   if (!session) {
-    throw new UnauthorizedError("Session not found or expired.");
+    throw new UnauthorizedError(serviceMessages.auth.sessionNotFound());
   }
 
   // Get account details
@@ -185,7 +186,7 @@ async function verifyJWTTokenService(token: string): Promise<{
   });
 
   if (!account) {
-    throw new UnauthorizedError("Account not found or inactive.");
+    throw new UnauthorizedError(serviceMessages.auth.accountNotFound());
   }
 
   return { payload, session, account };

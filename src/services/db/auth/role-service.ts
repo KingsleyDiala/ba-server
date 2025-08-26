@@ -1,5 +1,6 @@
 import prisma from "../../../prismaClient.js";
 import { NotFoundError } from "../../../middleware/appError.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 
 /**
  * Get account roles with their permissions
@@ -35,7 +36,7 @@ export async function getAccountRolesService(accountId: string) {
   });
 
   if (!account) {
-    throw new NotFoundError("Account not found");
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
   }
 
   // Extract role names and permissions

@@ -6,6 +6,7 @@ import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { checkClassExist } from "./classes.js";
 import { checkTuvExist } from "./tuvs.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all test plans
 async function getAllTestPlans() {
@@ -26,7 +27,7 @@ async function getAllTestPlans() {
 async function getTestPlan(id: string) {
   const plan = await checkTestPlanExist(id);
 
-  if (!plan) throw new NotFoundError("Test not found");
+  if (!plan) throw new NotFoundError(serviceMessages.validation.recordNotFound("Test"));
 
   const record = await prisma.testPlanner.findUnique({
     where: { id: id, deleted_at: null },
@@ -68,7 +69,7 @@ async function updateTestPlan(
   const recordExist = await checkTestPlanExist(id);
 
   if (!recordExist) {
-    throw new NotFoundError(`Test not found! Cannot update test with id ${id}.`);
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Test"));
   }
 
   if (data.classes?.length) {
@@ -216,7 +217,7 @@ async function createTestPlan(data: createTestPlanBody): Promise<
 async function deleteTestPlans(ids: string[]): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Invalid or missing IDs. ids must be of type array of string.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("test"));
   }
 
   const tests = (
@@ -254,7 +255,7 @@ async function checkTestPlanExist(id: string): Promise<boolean> {
 
     return record.length > 0 ? true : false;
   } catch (error) {
-    throw new Error("Prisma encountered a problem checking if user exists!");
+    throw new Error(serviceMessages.general.prismaError());
   }
 }
 

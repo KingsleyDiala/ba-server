@@ -3,6 +3,7 @@ import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { validateClasses } from "./classes.js";
 import { validateStudents } from "./students.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 import {
   CreateCourseBody,
   generateUniqueCourseId,
@@ -56,7 +57,7 @@ async function getAllCourses() {
 // Return single course
 async function getCourse(id: string): Promise<TrainingCourse> {
   if (!id) {
-    throw new BadRequestError("ID is required to get course!");
+    throw new BadRequestError(serviceMessages.validation.idRequired("course"));
   }
   await checkCourseExist(id);
 
@@ -99,7 +100,9 @@ interface CreateCourseInput {
 async function createCourse({ payload }: CreateCourseInput) {
   // Validate required fields
   if (!payload.name || !payload.start_date || !payload.end_date || !payload.branch_id) {
-    throw new BadRequestError("Name, start_date, end_date, and branch_id are required");
+    throw new BadRequestError(
+      serviceMessages.validation.fieldsRequired("Name, start_date, end_date, and branch_id")
+    );
   }
 
   // Validate dates
@@ -128,7 +131,7 @@ async function createCourse({ payload }: CreateCourseInput) {
       });
 
       if (!student) {
-        throw new NotFoundError(`Student with ID ${studentId} not found.`);
+        throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
       }
 
       const studentClassIds = student.classes.map(cls => cls.id);
@@ -224,7 +227,7 @@ export interface UpdateCourseInput {
 }
 
 async function updateCourse({ id, data }: UpdateCourseInput) {
-  if (!id) throw new BadRequestError("Course id is required!");
+  if (!id) throw new BadRequestError(serviceMessages.validation.idRequired("course"));
   await checkCourseExist(id);
 
   // Validate inputs
@@ -326,7 +329,7 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
 async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Invalid or missing course IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("course"));
   }
 
   // Validate courses

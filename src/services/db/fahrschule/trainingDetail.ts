@@ -1,6 +1,7 @@
 import { Prisma, TrainingHours } from "@prisma/client";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 import prisma from "../../../prismaClient.js";
 import { checkClassExist } from "./classes.js";
 import { priceListEntryTypeService } from "./priceLists.js";
@@ -19,7 +20,7 @@ async function getAllTrainingDetailsService() {
 
 // Return single drivingInstructor
 async function getSingleTrainingDetailService(id: string) {
-  if (!id) throw new BadRequestError("Id is required");
+  if (!id) throw new BadRequestError(serviceMessages.validation.fieldRequired("ID"));
 
   const training = await checkTrainingDetailExists(id);
 
@@ -49,16 +50,18 @@ async function createTrainingDetailService(
   props: createTrainingDetailData
 ): Promise<TrainingHours | TrainingHours[]> {
   if (!props.class_id) {
-    throw new BadRequestError("Provide a valid class id.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("class ID"));
   }
 
   // Validate Price list entry type / product
   if (!(await priceListEntryTypeService.exists(props.type))) {
-    throw new BadRequestError("Invalid or missing training type.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("training type"));
   }
 
   if (props.duplicate_class_details && !props.duplicate_class_id) {
-    throw new BadRequestError("Provide a class id to be duplicated.");
+    throw new BadRequestError(
+      serviceMessages.validation.fieldRequired("class ID to be duplicated")
+    );
   }
 
   if (!props.duplicate_class_details) {
@@ -174,7 +177,7 @@ async function updateTrainingDetailsService(
 ): Promise<TrainingHours> {
   // Validate props
   if (!id) {
-    throw new BadRequestError("Provide a valid class id.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("class ID"));
   }
 
   // Trow error if training details doesn't exist
@@ -184,7 +187,7 @@ async function updateTrainingDetailsService(
 
   // Validate Price list entry type / product
   if (payload.type && !(await priceListEntryTypeService.exists(payload.type))) {
-    throw new BadRequestError("Invalid or missing training type.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("training type"));
   }
 
   // check that class is valid
@@ -282,7 +285,7 @@ async function updateTrainingDetailsService(
 async function deleteTrainingDetailsService(ids: string[]): Promise<boolean> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Invalid or missing training detail IDs.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("training detail IDs"));
   }
 
   // Fetch all training details with the provided IDs
@@ -323,7 +326,8 @@ async function checkTrainingDetailExists(id: string): Promise<boolean> {
 
 // Validate Training detail
 async function validateTrainingTrainingDetails(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide an training detail's id.");
+  if (!ids)
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("training detail ID"));
 
   if (Array.isArray(ids)) {
     const records = await prisma.trainingHours.findMany({
@@ -341,7 +345,9 @@ async function validateTrainingTrainingDetails(ids: string | string[]): Promise<
       const invalidIds = ids.filter(id => !trainingHours.includes(id));
 
       if (invalidIds.length > 0) {
-        throw new NotFoundError(`Invalid training detail ids: ${invalidIds.join(", ")}`);
+        throw new NotFoundError(
+          serviceMessages.validation.invalidIds("training detail", invalidIds.join(", "))
+        );
       }
     }
   } else {
@@ -349,7 +355,8 @@ async function validateTrainingTrainingDetails(ids: string | string[]): Promise<
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid training detail id: ${record}`);
+    if (!record)
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Training detail"));
   }
 }
 

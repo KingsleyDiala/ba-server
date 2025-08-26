@@ -8,6 +8,7 @@ import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "@/middleware/appError.js";
 import { getS3FileUrl } from "@/utils/get-s3-file-url.js";
 import { Prisma } from "@prisma/client";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { env } from "@/config/env.js";
 
 const s3Client = new S3Client({
@@ -44,7 +45,7 @@ export async function uploadFileService({
   tx?: Prisma.TransactionClient;
 }) {
   if (!file) {
-    throw new BadRequestError("No file provided");
+    throw new BadRequestError(serviceMessages.file.noFileUploaded());
   }
   const fileName = `${Date.now()}-${file.name}`;
   const params = {
@@ -91,13 +92,13 @@ export async function updateFileService({
   tx?: Prisma.TransactionClient;
 }) {
   if (!file) {
-    throw new BadRequestError("No file provided");
+    throw new BadRequestError(serviceMessages.file.noFileUploaded());
   }
   const client = tx || prisma;
   // Find the existing file record
   const existingFile = await client.file.findUnique({ where: { id: fileId } });
   if (!existingFile) {
-    throw new BadRequestError("File record not found");
+    throw new BadRequestError(serviceMessages.file.fileNotFound());
   }
   // Use the same fileName or generate a new one
   const fileName = existingFile.file_name || `${Date.now()}-${file.name}`;
@@ -144,7 +145,7 @@ export async function uploadMultipleFilesService({
   tx?: Prisma.TransactionClient;
 }) {
   if (!files || files.length === 0) {
-    throw new BadRequestError("No files provided");
+    throw new BadRequestError(serviceMessages.file.noFilesProvided());
   }
   const client = tx || prisma;
   const results = [];
@@ -174,13 +175,13 @@ export async function uploadMultipleFilesService({
 }
 
 export async function getFileService(fileId: string, tx?: Prisma.TransactionClient) {
-  if (!fileId) throw new BadRequestError("No file id provided");
+  if (!fileId) throw new BadRequestError(serviceMessages.file.noFileIdProvided());
   const client = tx || prisma;
   const fileRecord = await client.file.findUnique({
     where: { id: fileId, bucket: { equals: AWS_S3_BUCKET_NAME } },
     include,
   });
-  if (!fileRecord) throw new BadRequestError("File not found");
+  if (!fileRecord) throw new BadRequestError(serviceMessages.file.fileNotFound());
   return { fileRecord };
 }
 
@@ -229,11 +230,11 @@ export async function listFilesService(query: FileQuery = {}, tx?: Prisma.Transa
 }
 
 export async function deleteFileService(fileId: string, tx?: Prisma.TransactionClient) {
-  if (!fileId) throw new BadRequestError("No file id provided");
+  if (!fileId) throw new BadRequestError(serviceMessages.file.noFileIdProvided());
   const client = tx || prisma;
   // Find the file record first
   const fileRecord = await client.file.findUnique({ where: { id: fileId } });
-  if (!fileRecord) throw new BadRequestError("File not found");
+  if (!fileRecord) throw new BadRequestError(serviceMessages.file.fileNotFound());
   // Delete from S3
   await s3Client.send(
     new DeleteObjectCommand({
