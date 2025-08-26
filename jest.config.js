@@ -17,6 +17,8 @@ export default {
   },
   transformIgnorePatterns: ["/node_modules/(?!@prisma/client)", "/node_modules/", "/dist/"],
   verbose: true,
+  clearMocks: true,
+  automock: false,
   transform: {
     "^.+\\.tsx?$": [
       "ts-jest",

@@ -1,43 +1,97 @@
 import expressAsyncHandler from "express-async-handler";
-import { ValidationChain, validationResult } from "express-validator";
-import { validationSchemas } from "@/services/utils/validationSchema.js";
+import { z } from "zod";
+import { createValidationMessages } from "../../../utils/validation-translation-helper.js";
 
-const branchValidationFields = [
-  validationSchemas.requiredString("name", 100),
-  validationSchemas.requiredString("address", 80),
-  validationSchemas.requiredString("postcode", 10),
-  validationSchemas.requiredString("city", 30),
-  validationSchemas.requiredString("country", 30),
-  validationSchemas.booleanField("is_active"),
-];
+// Create branch validation schemas with dynamic translation
+function createBranchValidationSchemas(language: string = "en") {
+  const vm = createValidationMessages(language);
 
-const updateBranchValidationFields = [
-  ...branchValidationFields.map(validationSchemas.makeOptional),
-  ...[validationSchemas.isoDate("deleted_at"), validationSchemas.isoDate("archived_at", false)].map(
-    validationSchemas.makeOptional
-  ),
-];
-
-const deleteBranchValidationFields = [validationSchemas.arrayOfStrings("ids")];
-
-const validateRequest = (fields: ValidationChain[]) =>
-  expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map(field => field.run(req)));
-
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      res.status(400).json({ errors: errors.array() });
-      return;
-    }
-    next();
+  // Create branch schema
+  const branchSchema = z.object({
+    name: z.string().min(1, vm.general.requiredField()).max(100, vm.name.maxLength(100)),
+    address: z.string().min(1, vm.general.requiredField()).max(80, vm.general.maxLength(80)),
+    postcode: z.string().min(1, vm.general.requiredField()).max(10, vm.general.maxLength(10)),
+    city: z.string().min(1, vm.general.requiredField()).max(30, vm.general.maxLength(30)),
+    country: z.string().min(1, vm.general.requiredField()).max(30, vm.general.maxLength(30)),
+    is_active: z.boolean(),
   });
 
-const createBranchValidatorMiddleware = validateRequest(branchValidationFields);
-const updateBranchValidatorMiddleware = validateRequest(updateBranchValidationFields);
-const deleteBranchValidatorMiddleware = validateRequest(deleteBranchValidationFields);
+  // Update branch schema (all fields optional)
+  const updateBranchSchema = branchSchema.partial().extend({
+    deleted_at: z.string().datetime(vm.date.invalid()).optional(),
+    archived_at: z.string().datetime(vm.date.invalid()).optional(),
+  });
 
-export {
-  createBranchValidatorMiddleware,
-  updateBranchValidatorMiddleware,
-  deleteBranchValidatorMiddleware,
-};
+  // Delete branch schema
+  const deleteBranchSchema = z.object({
+    ids: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
+  });
+
+  return {
+    branchSchema,
+    updateBranchSchema,
+    deleteBranchSchema,
+    vm,
+  };
+}
+
+// Export validation middleware functions
+export const createBranchValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  const language = req.getLanguage?.() || "en";
+  const { branchSchema, vm } = createBranchValidationSchemas(language);
+
+  try {
+    branchSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || vm.general.validationFailed(),
+        errors: error.errors,
+      });
+      return;
+    }
+    next(error);
+  }
+});
+
+export const updateBranchValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  const language = req.getLanguage?.() || "en";
+  const { updateBranchSchema, vm } = createBranchValidationSchemas(language);
+
+  try {
+    updateBranchSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || vm.general.validationFailed(),
+        errors: error.errors,
+      });
+      return;
+    }
+    next(error);
+  }
+});
+
+export const deleteBranchValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  const language = req.getLanguage?.() || "en";
+  const { deleteBranchSchema, vm } = createBranchValidationSchemas(language);
+
+  try {
+    deleteBranchSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || vm.general.validationFailed(),
+        errors: error.errors,
+      });
+      return;
+    }
+    next(error);
+  }
+});

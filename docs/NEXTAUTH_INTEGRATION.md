@@ -12,7 +12,7 @@ The middleware is already included in your project. No additional packages are r
 
 ```bash
 # Optional: For JWE support
-npm install jose
+pnpm add jose
 ```
 
 ## Environment Variables

@@ -1,36 +1,44 @@
 import expressAsyncHandler from "express-async-handler";
 import { UploadedFile } from "express-fileupload";
 import { z } from "zod";
+import { createValidationMessages } from "../../utils/validation-translation-helper.js";
 
 /**
  * Generic validation middleware for common operations
  */
 
+// Get validation messages for default language (will be overridden in middleware)
+const vm = createValidationMessages("en");
+
 // Zod schemas
 const updateSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().uuid(vm.id.uuidRequired()).optional(),
 });
 
 const deleteSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().uuid(vm.id.uuidRequired()),
 });
 
 const ticketSchema = z.object({
-  title: z.string().max(200),
-  description: z.string().max(1000).optional(),
-  priority: z.string().max(20).optional(),
-  status: z.string().max(20).optional(),
-  category: z.string().max(100).optional(),
+  title: z.string().max(200, vm.general.maxLength(200)),
+  description: z.string().max(1000, vm.description.maxLength(1000)).optional(),
+  priority: z.string().max(20, vm.general.maxLength(20)).optional(),
+  status: z.string().max(20, vm.status.maxLength(20)).optional(),
+  category: z.string().max(100, vm.general.maxLength(100)).optional(),
 });
 
 function zodValidate(schema) {
   return expressAsyncHandler((req, res, next) => {
+    // Get language for translation
+    const language = req.getLanguage ? req.getLanguage() : "en";
+    const vm = createValidationMessages(language);
+
     // Validate body
     const result = schema.safeParse(req.body);
     if (!result.success) {
       res.status(400).json({
         success: false,
-        message: "Validation failed",
+        message: vm.general.validationFailed(),
         errors: result.error.errors,
       });
       return;
