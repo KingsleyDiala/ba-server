@@ -2,11 +2,16 @@
 # exit on error
 set -o errexit
 
+# Install pnpm if not available
+if ! command -v pnpm &> /dev/null; then
+    npm install -g pnpm
+fi
+
 # Install dependencies
-npm install
+pnpm install --shamefully-hoist
 
 # Uncomment this line if you need to build your project
-npm run build
+pnpm run build
 # Ensure the Puppeteer cache directory exists
 PUPPETEER_CACHE_DIR=/opt/render/.cache/puppeteer
 mkdir -p $PUPPETEER_CACHE_DIR
