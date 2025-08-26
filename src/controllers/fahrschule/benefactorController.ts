@@ -8,6 +8,7 @@ import {
   deleteBenefactors,
   CreateUpdateRequestBody,
 } from "@/services/db/fahrschule/benefactors.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get benefactors
 // route        GET api/v1/benefactors/
@@ -78,6 +79,9 @@ const updateBenefactor: RequestHandler<
 const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> = asyncHandler(
   async (req, res, next) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
       const idArray = req.body.id;
 
       // Delete Record
@@ -85,7 +89,7 @@ const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> = asyncHandler
 
       res.status(200).json({
         deleted: deletedRecord,
-        message: "Record/s deleted successfully!",
+        message: rm.general.recordsDeleted(),
         records: idArray,
       });
     } catch (error) {

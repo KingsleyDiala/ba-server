@@ -7,6 +7,7 @@ import {
   updatePaymentMethod as patchPaymentMethod,
   deletePaymentMethods,
 } from "@/services/db/fahrschule/paymentMethods.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get payment methods
 // route        GET api/v1/payment methods/
@@ -70,6 +71,9 @@ const updatePaymentMethod: RequestHandler = asyncHandler(async (req, res, next) 
 // @access      Public
 const deletePaymentMethod: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idArray = req.body.id;
 
     // Delete Record
@@ -77,7 +81,7 @@ const deletePaymentMethod: RequestHandler = asyncHandler(async (req, res, next) 
 
     res.status(200).json({
       deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
+      message: rm.general.recordsDeleted(),
       records: idArray,
     });
   } catch (error) {

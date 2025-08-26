@@ -8,6 +8,7 @@ import {
   deleteStudentsService,
   getStudentInstructorsService,
 } from "@/services/db/fahrschule/students.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 import { UploadedFile } from "express-fileupload";
 
 // @desc        Get students
@@ -75,6 +76,9 @@ const updateStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 // @access      Public
 const deleteStudent: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idsArray = JSON.parse(req.body.ids);
 
     // Delete Record
@@ -82,7 +86,7 @@ const deleteStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 
     res.status(200).json({
       deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
+      message: rm.general.recordsDeleted(),
     });
   } catch (error) {
     next(error);

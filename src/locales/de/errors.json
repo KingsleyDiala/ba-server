@@ -11,8 +11,9 @@
   },
   "auth": {
     "invalid_credentials": "Ungültige E-Mail oder Passwort",
-    "account_not_found": "Konto nicht gefunden",
+    "account_not_found": "Kein Konto mit dieser E-Mail-Adresse gefunden",
     "account_disabled": "Konto wurde deaktiviert",
+    "account_deactivated": "Konto wurde deaktiviert. Bitte wenden Sie sich an den Administrator.",
     "email_not_verified": "E-Mail-Adresse nicht verifiziert",
     "token_expired": "Token ist abgelaufen",
     "token_invalid": "Ungültiger Token",
@@ -29,6 +30,15 @@
     "upload_failed": "Datei-Upload fehlgeschlagen",
     "file_too_large": "Dateigröße zu groß",
     "invalid_file_type": "Ungültiger Dateityp",
-    "file_not_found": "Datei nicht gefunden"
+    "file_not_found": "Datei nicht gefunden",
+    "no_file_uploaded": "Keine Datei hochgeladen"
+  },
+  "admin": {
+    "invalid_days_parameter": "Ungültiger Tage-Parameter. Muss eine positive Zahl sein."
+  },
+  "role": {
+    "account_id_required": "Konto-ID ist erforderlich",
+    "account_id_and_role_id_required": "Konto-ID und Rollen-ID sind erforderlich",
+    "role_name_required": "Rollenname ist erforderlich"
   }
 }

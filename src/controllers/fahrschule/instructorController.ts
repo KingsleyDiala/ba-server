@@ -12,6 +12,7 @@ import {
   getInstructorAppointmentsService,
 } from "@/services/db/fahrschule/instructors.js";
 import { UploadedFile } from "express-fileupload";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get instructors
 // route        GET api/v1/instructors/
@@ -73,6 +74,9 @@ const updateInstructor: RequestHandler = asyncHandler(async (req, res, next) => 
 // @access      Public
 const deleteInstructor: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idsArray: string[] = JSON.parse(req.body.ids);
 
     // Delete Record
@@ -80,8 +84,7 @@ const deleteInstructor: RequestHandler = asyncHandler(async (req, res, next) => 
 
     res.status(200).json({
       deleted: deletedRecord,
-      message:
-        idsArray.length > 1 ? "Records deleted successfully!" : "Record deleted successfully!",
+      message: idsArray.length > 1 ? rm.general.recordsDeleted() : rm.general.recordDeleted(),
     });
   } catch (error) {
     next(error);

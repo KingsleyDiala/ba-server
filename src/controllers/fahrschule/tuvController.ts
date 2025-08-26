@@ -7,6 +7,7 @@ import {
   updateTuv as patchTuv,
   deleteTuvs,
 } from "@/services/db/fahrschule/tuvs.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get tuvs
 // route        GET api/v1/tuvs/
@@ -69,13 +70,16 @@ const updateTuv: RequestHandler = asyncHandler(async (req, res, next) => {
 // @access      Public
 const deleteTuv: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idArray = req.body.id;
     // Delete Record
     const deletedRecord = await deleteTuvs(idArray);
 
     res.status(200).json({
       deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
+      message: rm.general.recordsDeleted(),
       records: idArray,
     });
   } catch (error) {

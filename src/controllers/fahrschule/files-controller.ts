@@ -11,6 +11,7 @@ import {
 } from "@/services/db/fahrschule/files-service.js";
 import { BadRequestError } from "@/middleware/appError.js";
 import { getFileSignedUrl } from "@/services/files/signedUrlService.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // Example endpoint to get a signed URL for a file
 export const getSignedFileUrlController = asyncHandler(async (req, res, next) => {
@@ -27,9 +28,12 @@ export const getSignedFileUrlController = asyncHandler(async (req, res, next) =>
 export const uploadFileController = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
       const file = req.files?.file as UploadedFile | UploadedFile[] | undefined;
       if (!file) {
-        res.status(400).json({ error: "No file uploaded" });
+        res.status(400).json({ error: rm.error.file.noFileUploaded() });
         return;
       }
       // Handle multiple files
@@ -63,10 +67,13 @@ export const uploadFileController = asyncHandler(
 export const updateFileController = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
       const { fileId } = req.params;
       const file = req.files?.file as UploadedFile | undefined;
       if (!file) {
-        res.status(400).json({ error: "No file uploaded" });
+        res.status(400).json({ error: rm.error.file.noFileUploaded() });
         return;
       }
       const { fileRecord } = await updateFileService({
