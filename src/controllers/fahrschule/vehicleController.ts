@@ -9,6 +9,7 @@ import {
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
 } from "@/services/db/fahrschule/vehicles.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get vehicles
 // route        GET api/v1/vehicles/
@@ -71,6 +72,9 @@ const updateVehicle: RequestHandler = asyncHandler(async (req, res, next) => {
 // @access      Public
 const deleteVehicle: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idArray = req.body.id;
 
     // Delete Record
@@ -78,7 +82,7 @@ const deleteVehicle: RequestHandler = asyncHandler(async (req, res, next) => {
 
     res.status(200).json({
       deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
+      message: rm.general.recordsDeleted(),
       records: idArray,
     });
   } catch (error) {

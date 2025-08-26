@@ -24,6 +24,10 @@ import {
 import { sendAccountPasswordResetEmail } from "../utils/sendGrid.js";
 import { BadRequestError, UnauthorizedError } from "../middleware/appError.js";
 import { refreshTokens as refreshTokensService } from "../services/db/auth/token-service.js";
+import {
+  createResponseMessages,
+  getLanguageFromReq,
+} from "../utils/response-translation-helper.js";
 import { Request, Response } from "express";
 
 // Extend Request interface to include authenticated account
@@ -82,47 +86,54 @@ interface DeleteAccountsBody {
 }
 
 // Register new account
-const registerAccount = expressAsyncHandler(
-  async (req: Request<{}, {}, RegisterAccountBody>, res: Response) => {
-    const { email, password, entity_type, entity_id } = req.body;
+const registerAccount = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
 
-    const account = await createAccountService({
-      email,
-      password,
-      entity_type,
-      entity_id,
-    });
+  const { email, password, entity_type, entity_id } = req.body as RegisterAccountBody;
 
-    // Log account creation
-    await createAuditLogService({
-      account_id: account.id,
-      action: "ACCOUNT_CREATED",
-      entity: "Account",
-      entity_id: account.id,
-      new_values: { email, entity_type, entity_id },
-      ip_address: req.ip,
-      user_agent: req.get("User-Agent"),
-    });
+  const account = await createAccountService({
+    email,
+    password,
+    entity_type,
+    entity_id,
+  });
 
-    res.status(201).json({
-      success: true,
-      message: "Account created successfully",
-      data: {
-        id: account.id,
-        email: account.email,
-        entity_type: account.entity_type,
-        entity_id: account.entity_id,
-        is_active: account.is_active,
-        email_verified: account.email_verified,
-        created_at: account.created_at,
-      },
-    });
-  }
-);
+  // Create audit log entry for account creation
+  await createAuditLogService({
+    account_id: account.id,
+    action: "ACCOUNT_CREATED",
+    entity: "Account",
+    entity_id: account.id,
+    new_values: {
+      email: account.email,
+      entity_type: account.entity_type,
+      entity_id: account.entity_id,
+    },
+    ip_address: req.ip,
+    user_agent: req.get("User-Agent"),
+  });
+
+  res.status(201).json({
+    success: true,
+    message: rm.auth.registrationSuccess(),
+    data: {
+      id: account.id,
+      email: account.email,
+      entity_type: account.entity_type,
+      entity_id: account.entity_id,
+      created_at: account.created_at,
+      email_verified: account.email_verified,
+      is_active: account.is_active,
+    },
+  });
+});
 
 // Login with account credentials
 const loginAccount = expressAsyncHandler(
   async (req: Request<{}, {}, LoginAccountBody>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
     const { email, password } = req.body;
 
     try {
@@ -159,7 +170,7 @@ const loginAccount = expressAsyncHandler(
 
       res.status(200).json({
         success: true,
-        message: "Login successful",
+        message: rm.auth.loginSuccess(),
         data: {
           account: {
             id: account.id,
@@ -178,7 +189,7 @@ const loginAccount = expressAsyncHandler(
         res.status(401).json({
           success: false,
           error: "ACCOUNT_NOT_FOUND",
-          message: "No account found with this email address",
+          message: rm.error.auth.accountNotFound(),
         });
         return;
       }
@@ -187,7 +198,7 @@ const loginAccount = expressAsyncHandler(
         res.status(403).json({
           success: false,
           error: "ACCOUNT_DEACTIVATED",
-          message: "Account has been deactivated. Please contact administrator.",
+          message: rm.error.auth.accountDeactivated(),
         });
         return;
       }
@@ -196,7 +207,7 @@ const loginAccount = expressAsyncHandler(
         res.status(401).json({
           success: false,
           error: "INVALID_CREDENTIALS",
-          message: "Invalid email or password",
+          message: rm.error.auth.invalidCredentials(),
         });
         return;
       }
@@ -214,6 +225,8 @@ function isAuthenticatedRequest(req: Request): req is AuthenticatedRequest {
 }
 
 const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
   // Clear cookies first - this should always happen regardless of authentication status
   res.clearCookie("accessToken");
   res.clearCookie("refreshToken");
@@ -249,12 +262,14 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
   // Always return success - logout should be idempotent
   res.status(200).json({
     success: true,
-    message: "Logged out successfully",
+    message: rm.auth.logoutSuccess(),
   });
 });
 
 // Refresh tokens
 const refreshTokens = expressAsyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
   const refreshToken = req.cookies.refreshToken;
 
   if (!refreshToken) {
@@ -283,7 +298,7 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response): P
 
     res.status(200).json({
       success: true,
-      message: "Tokens refreshed successfully",
+      message: rm.auth.tokensRefreshed(),
     });
   } catch (error) {
     // Clear invalid cookies
@@ -296,6 +311,8 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response): P
 
 // Logout from all devices
 const logoutAllDevices = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
   const account = req.account;
 
   // Revoke all sessions
@@ -317,19 +334,21 @@ const logoutAllDevices = expressAsyncHandler(async (req: AuthenticatedRequest, r
 
   res.status(200).json({
     success: true,
-    message: "Logged out from all devices successfully",
+    message: rm.auth.logoutAllSuccess(),
   });
 });
 
 // Get account profile
 const getAccountProfile = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
   const account = req.account;
 
   const profile = await getAccountService({ id: account.id });
 
   res.status(200).json({
     success: true,
-    message: "Account profile retrieved successfully",
+    message: rm.auth.profileRetrieved(),
     data: profile,
   });
 });
@@ -337,6 +356,8 @@ const getAccountProfile = expressAsyncHandler(async (req: AuthenticatedRequest, 
 // Update account profile
 const updateAccountProfile = expressAsyncHandler(
   async (req: AuthenticatedRequest, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
     const account = req.account;
     const updateData = req.body;
 
@@ -355,7 +376,7 @@ const updateAccountProfile = expressAsyncHandler(
 
     res.status(200).json({
       success: true,
-      message: "Account profile updated successfully",
+      message: rm.auth.profileUpdated(),
       data: updatedAccount,
     });
   }
@@ -364,6 +385,8 @@ const updateAccountProfile = expressAsyncHandler(
 // Request password reset
 const requestPasswordReset = expressAsyncHandler(
   async (req: Request<{}, {}, RequestPasswordResetBody>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
     const { email } = req.body;
 
     if (!email) {
@@ -398,13 +421,13 @@ const requestPasswordReset = expressAsyncHandler(
       // Always return success message to prevent email enumeration attacks
       res.status(200).json({
         success: true,
-        message: "If an account with this email exists, a password reset link has been sent",
+        message: rm.auth.passwordResetSent(),
       });
     } catch (error: any) {
       // Always return success message to prevent email enumeration attacks
       res.status(200).json({
         success: true,
-        message: "If an account with this email exists, a password reset link has been sent",
+        message: rm.auth.passwordResetSent(),
       });
     }
   }
@@ -413,13 +436,15 @@ const requestPasswordReset = expressAsyncHandler(
 // Reset password
 const resetPassword = expressAsyncHandler(
   async (req: Request<{}, {}, ResetPasswordBody>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
     const { token, new_password } = req.body;
 
     await resetPasswordService({ token, newPassword: new_password });
 
     res.status(200).json({
       success: true,
-      message: "Password reset successfully",
+      message: rm.auth.passwordResetSuccess(),
     });
   }
 );
@@ -484,33 +509,40 @@ const changePassword = expressAsyncHandler(async (req: AuthenticatedRequest, res
 // Verify email
 const verifyEmail = expressAsyncHandler(
   async (req: Request<{}, {}, VerifyEmailBody>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
     const { token } = req.body;
 
     await verifyEmailService(token);
 
     res.status(200).json({
       success: true,
-      message: "E-Mail erfolgreich verifiziert",
+      message: rm.auth.emailVerified(),
     });
   }
 );
 
 // Get active sessions
 const getActiveSessions = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
   const account = req.account;
 
   const sessions = await getActiveSessionsService(account.id);
 
   res.status(200).json({
     success: true,
-    message: "Active sessions retrieved successfully",
+    message: rm.auth.sessionsRetrieved(),
     data: sessions,
   });
 });
 
-// Create account for entity
+// Create account for specific entity
 const createAccountForEntity = expressAsyncHandler(
   async (req: Request<{}, {}, CreateAccountForEntityBody>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { entity_type, entity_id, email, password } = req.body;
 
     const account = await createAccountForEntityService({
@@ -533,7 +565,7 @@ const createAccountForEntity = expressAsyncHandler(
 
     res.status(201).json({
       success: true,
-      message: "Entity account created successfully",
+      message: rm.auth.entityAccountCreated(),
       data: account,
     });
   }
@@ -541,6 +573,9 @@ const createAccountForEntity = expressAsyncHandler(
 
 // Get account by entity
 const getAccountByEntity = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
   const { entity_type, entity_id } = req.params;
 
   // Validate entity_type
@@ -552,18 +587,21 @@ const getAccountByEntity = expressAsyncHandler(async (req: Request, res: Respons
 
   res.status(200).json({
     success: true,
-    message: "Account retrieved successfully",
+    message: rm.auth.accountRetrieved(),
     data: account,
   });
 });
 
 // Get all accounts (admin only)
-const getAllAccounts = expressAsyncHandler(async (_req: Request, res: Response) => {
+const getAllAccounts = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
   const accounts = await getAllAccountsService();
 
   res.status(200).json({
     success: true,
-    message: "Accounts retrieved successfully",
+    message: rm.auth.accountsRetrieved(),
     data: accounts,
   });
 });
@@ -571,6 +609,9 @@ const getAllAccounts = expressAsyncHandler(async (_req: Request, res: Response) 
 // Delete accounts (admin only)
 const deleteAccounts = expressAsyncHandler(
   async (req: Request<{}, {}, DeleteAccountsBody> & AuthenticatedRequest, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { account_ids } = req.body;
     const adminAccount = req.account;
 
@@ -589,7 +630,7 @@ const deleteAccounts = expressAsyncHandler(
 
     res.status(200).json({
       success: true,
-      message: "Accounts deleted successfully",
+      message: rm.auth.accountsDeleted(),
     });
   }
 );

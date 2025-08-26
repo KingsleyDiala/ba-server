@@ -53,6 +53,39 @@ jest.unstable_mockModule("../../../src/utils/sendGrid.js", () => ({
   sendVerificationEmail: jest.fn(),
 }));
 
+// Mock translation helper
+jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", () => ({
+  __esModule: true,
+  getLanguageFromReq: jest.fn(() => "en"),
+  createResponseMessages: jest.fn(() => ({
+    auth: {
+      loginSuccess: () => "Login successful",
+      logoutSuccess: () => "Logged out successfully",
+      logoutAllSuccess: () => "Logged out from all devices successfully",
+      registrationSuccess: () => "Account created successfully",
+      emailVerified: () => "Email verified successfully",
+      passwordResetSent: () =>
+        "If an account with this email exists, a password reset link has been sent",
+      passwordResetSuccess: () => "Password reset successfully",
+      tokensRefreshed: () => "Tokens refreshed successfully",
+      profileRetrieved: () => "Account profile retrieved successfully",
+      profileUpdated: () => "Account profile updated successfully",
+      sessionsRetrieved: () => "Active sessions retrieved successfully",
+      entityAccountCreated: () => "Entity account created successfully",
+      accountRetrieved: () => "Account retrieved successfully",
+      accountsRetrieved: () => "Accounts retrieved successfully",
+      accountsDeleted: () => "Accounts deleted successfully",
+    },
+    error: {
+      auth: {
+        accountNotFound: () => "No account found with this email address",
+        accountDeactivated: () => "Account has been deactivated. Please contact administrator.",
+        invalidCredentials: () => "Invalid email or password",
+      },
+    },
+  })),
+}));
+
 // Mock app error
 jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
   __esModule: true,

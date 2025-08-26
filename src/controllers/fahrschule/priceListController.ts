@@ -6,6 +6,7 @@ import PriceListService, {
 } from "@/services/db/fahrschule/priceLists.js";
 import { PrismaClient } from "@prisma/client";
 import { NotFoundError } from "@/middleware/appError.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 const PriceListItemService = new PriceListItem();
 const prisma = new PrismaClient();
@@ -125,6 +126,9 @@ const updatePriceListController: RequestHandler<{ id: string }, {}, UpdatePriceL
 // @access Public
 const deletePriceList: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { ids } = req.body;
     if (!Array.isArray(ids) || ids.length === 0) {
       throw new NotFoundError("Invalid or missing IDs array");
@@ -146,7 +150,7 @@ const deletePriceList: RequestHandler = asyncHandler(async (req, res, next) => {
     const deletedRecords = await PriceListService.deleteByIds(ids);
     res.status(200).json({
       deleted: deletedRecords,
-      message: ids.length > 1 ? "Records deleted successfully!" : "Record deleted successfully!",
+      message: ids.length > 1 ? rm.general.recordsDeleted() : rm.general.recordDeleted(),
     });
   } catch (error) {
     next(error);
@@ -263,6 +267,9 @@ const updatePriceListItem: RequestHandler<{ id: string }, {}, UpdatePriceListIte
 // @access Public
 const deletePriceListItems: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { ids } = req.body;
     if (!Array.isArray(ids) || ids.length === 0) {
       throw new NotFoundError("Invalid or missing IDs array");
@@ -284,7 +291,7 @@ const deletePriceListItems: RequestHandler = asyncHandler(async (req, res, next)
     await PriceListItemService.deleteByIds(ids);
     res.status(200).json({
       deleted: ids.length,
-      message: ids.length > 1 ? "Records deleted successfully!" : "Record deleted successfully!",
+      message: ids.length > 1 ? rm.general.recordsDeleted() : rm.general.recordDeleted(),
     });
   } catch (error) {
     next(error);
@@ -359,13 +366,16 @@ const updatePriceListEntryType: RequestHandler = asyncHandler(async (req, res, n
 // @access Private
 const deletePriceListEntryType: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { id } = req.params;
     const exists = await priceListEntryTypeService.exists(id);
     if (!exists) {
       throw new NotFoundError(`Entry type with ID ${id} not found`);
     }
     await priceListEntryTypeService.delete(id);
-    res.status(200).json({ message: "Entry type deleted successfully" });
+    res.status(200).json({ message: rm.general.entryTypeDeleted() });
   } catch (error) {
     next(error);
   }

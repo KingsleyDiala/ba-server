@@ -8,6 +8,7 @@ import {
   deleteBranches,
   CreateBranchType,
 } from "@/services/db/fahrschule/branches.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get branches
 // route        GET api/v1/branches/
@@ -77,6 +78,9 @@ const updateBranch: RequestHandler<{ id: string }, {}, Partial<CreateBranchType>
 // @access      Public
 const deleteBranch: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idArray = req.body.id;
 
     // Delete Record
@@ -84,7 +88,7 @@ const deleteBranch: RequestHandler = asyncHandler(async (req, res, next) => {
 
     res.status(200).json({
       deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
+      message: rm.general.recordsDeleted(),
       records: idArray,
     });
   } catch (error) {

@@ -8,6 +8,10 @@ import {
   createRole,
 } from "../services/db/auth/role-service.js";
 import { createAuditLogService } from "../services/db/auth/session-service.js";
+import {
+  getLanguageFromReq,
+  createResponseMessages,
+} from "../utils/response-translation-helper.js";
 
 // Extended Request interface for authenticated requests
 interface AuthenticatedRequest extends Request {
@@ -23,12 +27,15 @@ interface AuthenticatedRequest extends Request {
 // Get account roles
 const getAccountRoles = expressAsyncHandler(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const accountId = req.params.accountId || req.user?.id;
 
     if (!accountId) {
       res.status(400).json({
         success: false,
-        message: "Account ID is required",
+        message: rm.error.role.accountIdRequired(),
       });
       return;
     }
@@ -45,13 +52,16 @@ const getAccountRoles = expressAsyncHandler(
 // Assign role to account
 const assignRole = expressAsyncHandler(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { accountId, roleId } = req.body;
     const currentUserId = req.user?.id;
 
     if (!accountId || !roleId) {
       res.status(400).json({
         success: false,
-        message: "Account ID and Role ID are required",
+        message: rm.error.role.accountIdAndRoleIdRequired(),
       });
       return;
     }
@@ -73,7 +83,7 @@ const assignRole = expressAsyncHandler(
 
     res.status(200).json({
       success: true,
-      message: "Role assigned successfully",
+      message: rm.role.assigned(),
       data: assignment,
     });
   }
@@ -82,13 +92,16 @@ const assignRole = expressAsyncHandler(
 // Remove role from account
 const removeRole = expressAsyncHandler(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { accountId, roleId } = req.body;
     const currentUserId = req.user?.id;
 
     if (!accountId || !roleId) {
       res.status(400).json({
         success: false,
-        message: "Account ID and Role ID are required",
+        message: rm.error.role.accountIdAndRoleIdRequired(),
       });
       return;
     }
@@ -109,7 +122,7 @@ const removeRole = expressAsyncHandler(
 
     res.status(200).json({
       success: true,
-      message: "Role removed successfully",
+      message: rm.role.removed(),
     });
   }
 );
@@ -127,13 +140,16 @@ const getRoles = expressAsyncHandler(async (_req: Request, res: Response): Promi
 // Create new role (admin only)
 const createNewRole = expressAsyncHandler(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { name, permissionIds } = req.body;
     const currentUserId = req.user?.id;
 
     if (!name) {
       res.status(400).json({
         success: false,
-        message: "Role name is required",
+        message: rm.error.role.roleNameRequired(),
       });
       return;
     }
@@ -155,7 +171,7 @@ const createNewRole = expressAsyncHandler(
 
     res.status(201).json({
       success: true,
-      message: "Role created successfully",
+      message: rm.role.created(),
       data: role,
     });
   }

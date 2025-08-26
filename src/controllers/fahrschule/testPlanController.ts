@@ -13,6 +13,7 @@ import { Prisma, PrismaClient, TestPlanner } from "@prisma/client";
 import { ExamStatus } from "@/services/Types/index.js";
 import { capitalize } from "@/utils/capitalize.js";
 import { checkStudentExist } from "@/services/db/fahrschule/students.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 import { NotFoundError } from "@/middleware/appError.js";
 
 const prisma = new PrismaClient();
@@ -154,6 +155,9 @@ const updateTestPlan: RequestHandler<{ id: string }, {}, UpdateTestPlanBody> = a
 // @access      Public
 const deleteTestPlan: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idsArray: string[] = req.body.ids;
 
     // Delete Record
@@ -161,8 +165,7 @@ const deleteTestPlan: RequestHandler = asyncHandler(async (req, res, next) => {
 
     res.status(200).json({
       deleted: deletedRecord,
-      message:
-        idsArray.length > 1 ? "Records deleted successfully!" : "Record deleted successfully!",
+      message: idsArray.length > 1 ? rm.general.recordsDeleted() : rm.general.recordDeleted(),
     });
   } catch (error) {
     next(error);

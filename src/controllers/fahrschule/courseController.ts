@@ -10,6 +10,7 @@ import {
   getLessonChaptersService,
 } from "@/services/db/fahrschule/courses.js";
 import { CreateCourseBody } from "@/utils/fahrschule/course.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get courses
 // route        GET api/v1/courses/
@@ -85,13 +86,16 @@ const updateCourse: RequestHandler<
 // @access      Public
 const deleteCourse: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idArray = req.body.ids;
     // Delete Record
     const deletedRecord = await deleteCourses(idArray);
 
     res.status(200).json({
       deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
+      message: rm.general.recordsDeleted(),
       records: idArray,
     });
   } catch (error) {

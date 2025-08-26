@@ -7,6 +7,7 @@ import {
   updateClass as patchClass,
   deleteClasses,
 } from "@/services/db/fahrschule/classes.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get classes
 // route        GET api/v1/classes/
@@ -71,6 +72,9 @@ const updateClass: RequestHandler = asyncHandler(async (req, res, next) => {
 // @access      Public
 const deleteClass: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idArray = req.body.ids;
 
     // Delete Record
@@ -78,7 +82,7 @@ const deleteClass: RequestHandler = asyncHandler(async (req, res, next) => {
 
     res.status(200).json({
       deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
+      message: rm.general.recordsDeleted(),
       records: idArray,
     });
   } catch (error) {

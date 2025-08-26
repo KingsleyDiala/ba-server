@@ -22,6 +22,25 @@ jest.unstable_mockModule("../../../src/services/db/auth/session-service.js", () 
   createAuditLogService: jest.fn(),
 }));
 
+// Mock translation helper
+jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", () => ({
+  __esModule: true,
+  getLanguageFromReq: jest.fn(() => "en"),
+  createResponseMessages: jest.fn(() => ({
+    role: {
+      assigned: () => "Role assigned successfully",
+      removed: () => "Role removed successfully",
+      created: () => "Role created successfully",
+    },
+    error: {
+      role: {
+        accountIdRequired: () => "Account ID is required",
+        accountIdAndRoleIdRequired: () => "Account ID and Role ID are required",
+      },
+    },
+  })),
+}));
+
 // Import mocked services
 const roleService = (await import("../../../src/services/db/auth/role-service.js")) as any;
 const sessionService = (await import("../../../src/services/db/auth/session-service.js")) as any;

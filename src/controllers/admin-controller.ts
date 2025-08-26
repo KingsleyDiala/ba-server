@@ -11,6 +11,10 @@ import {
 import { getLoginLogCleanupJobStatus, triggerLoginLogCleanup } from "../jobs/login-log-cleanup.js";
 import { getJobsEnvironmentInfo } from "../jobs/index.js";
 import { getSessionStatsService } from "../services/db/auth/session-service.js";
+import {
+  getLanguageFromReq,
+  createResponseMessages,
+} from "../utils/response-translation-helper.js";
 
 // Extend Request interface to include authenticated account
 interface AuthenticatedRequest extends Request {
@@ -25,7 +29,10 @@ interface AuthenticatedRequest extends Request {
 }
 
 // Get cron job status
-const getCronJobsStatus = expressAsyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
+const getCronJobsStatus = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
   const sessionCleanupStatus = getSessionCleanupJobStatus();
   const courseStatusUpdateStatus = getCourseStatusUpdateJobStatus();
   const loginLogCleanupStatus = getLoginLogCleanupJobStatus();
@@ -33,7 +40,7 @@ const getCronJobsStatus = expressAsyncHandler(async (_req: AuthenticatedRequest,
 
   res.status(200).json({
     success: true,
-    message: "Cron jobs status retrieved successfully",
+    message: rm.admin.cronJobsStatusRetrieved(),
     data: {
       environment: environmentInfo,
       sessionCleanup: sessionCleanupStatus,
@@ -45,26 +52,32 @@ const getCronJobsStatus = expressAsyncHandler(async (_req: AuthenticatedRequest,
 
 // Get session statistics
 const getSessionStats = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
   const { account_id } = req.query;
 
   const stats = await getSessionStatsService(account_id ? String(account_id) : undefined);
 
   res.status(200).json({
     success: true,
-    message: "Session statistics retrieved successfully",
+    message: rm.admin.sessionStatisticsRetrieved(),
     data: stats,
   });
 });
 
 // Manually trigger session cleanup
 const triggerSessionCleanup = expressAsyncHandler(
-  async (_req: AuthenticatedRequest, res: Response) => {
+  async (req: AuthenticatedRequest, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const result = await triggerSessionCleanupManually();
 
     if (result.success) {
       res.status(200).json({
         success: true,
-        message: "Session cleanup completed successfully",
+        message: rm.admin.sessionCleanupCompleted(),
         data: {
           deletedCount: result.deletedCount,
         },
@@ -72,7 +85,7 @@ const triggerSessionCleanup = expressAsyncHandler(
     } else {
       res.status(500).json({
         success: false,
-        message: "Session cleanup failed",
+        message: rm.admin.sessionCleanupFailed(),
         error: result.error,
       });
     }
@@ -81,13 +94,16 @@ const triggerSessionCleanup = expressAsyncHandler(
 
 // Test session cleanup (dry run - just get what would be deleted)
 const testSessionCleanup = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
   const { days = 90 } = req.query;
   const cleanupDays = Number(days);
 
   if (isNaN(cleanupDays) || cleanupDays < 1) {
     res.status(400).json({
       success: false,
-      message: "Invalid days parameter. Must be a positive number.",
+      message: rm.error.admin.invalidDaysParameter(),
     });
     return;
   }
@@ -121,7 +137,7 @@ const testSessionCleanup = expressAsyncHandler(async (req: AuthenticatedRequest,
 
   res.status(200).json({
     success: true,
-    message: "Cleanup test completed",
+    message: rm.admin.cleanupTestCompleted(),
     data: {
       dryRun: true,
       cleanupDays,
@@ -136,6 +152,9 @@ const testSessionCleanup = expressAsyncHandler(async (req: AuthenticatedRequest,
 // Get detailed session information for admin dashboard
 const getDetailedSessionInfo = expressAsyncHandler(
   async (req: AuthenticatedRequest, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { account_id, limit = 10, offset = 0 } = req.query;
 
     // Import prisma here to avoid circular dependencies
@@ -183,7 +202,7 @@ const getDetailedSessionInfo = expressAsyncHandler(
 
     res.status(200).json({
       success: true,
-      message: "Detailed session information retrieved successfully",
+      message: rm.admin.detailedSessionInfoRetrieved(),
       data: {
         sessions: recentSessions,
         distribution: {
@@ -202,14 +221,17 @@ const getDetailedSessionInfo = expressAsyncHandler(
 
 // Manually trigger course status update
 const triggerCourseStatusUpdateJob = expressAsyncHandler(
-  async (_req: AuthenticatedRequest, res: Response) => {
+  async (req: AuthenticatedRequest, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     try {
       const result = await triggerCourseStatusUpdate();
 
       if (result.success) {
         res.status(200).json({
           success: true,
-          message: "Course status update job triggered successfully",
+          message: rm.admin.courseStatusUpdateTriggered(),
           data: {
             updatedCount: result.updatedCount,
           },
@@ -217,14 +239,14 @@ const triggerCourseStatusUpdateJob = expressAsyncHandler(
       } else {
         res.status(500).json({
           success: false,
-          message: "Course status update job failed",
+          message: rm.admin.courseStatusUpdateFailed(),
           error: result.error,
         });
       }
     } catch (error) {
       res.status(500).json({
         success: false,
-        message: "Failed to trigger course status update job",
+        message: rm.admin.courseStatusUpdateError(),
         error: error instanceof Error ? error.message : "Unknown error",
       });
     }
@@ -233,14 +255,17 @@ const triggerCourseStatusUpdateJob = expressAsyncHandler(
 
 // Manually trigger login log cleanup
 const triggerLoginLogCleanupJob = expressAsyncHandler(
-  async (_req: AuthenticatedRequest, res: Response) => {
+  async (req: AuthenticatedRequest, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     try {
       const result = await triggerLoginLogCleanup();
 
       if (result.success) {
         res.status(200).json({
           success: true,
-          message: "Login log cleanup job triggered successfully",
+          message: rm.admin.loginLogCleanupTriggered(),
           data: {
             deletedCount: result.deletedCount,
             retentionDays: result.retentionDays,
@@ -249,14 +274,14 @@ const triggerLoginLogCleanupJob = expressAsyncHandler(
       } else {
         res.status(500).json({
           success: false,
-          message: "Login log cleanup job failed",
+          message: rm.admin.loginLogCleanupFailed(),
           error: result.error,
         });
       }
     } catch (error) {
       res.status(500).json({
         success: false,
-        message: "Failed to trigger login log cleanup job",
+        message: rm.admin.loginLogCleanupError(),
         error: error instanceof Error ? error.message : "Unknown error",
       });
     }

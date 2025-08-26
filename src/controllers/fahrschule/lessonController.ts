@@ -8,6 +8,7 @@ import {
   deleteLessonsService,
 } from "@/services/db/fahrschule/lessonService.js";
 import { LessonBody } from "@/services/db/fahrschule/courses.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc    Get all lessons
 // @route   GET /api/v1/lessons
@@ -70,11 +71,14 @@ const updateLessonController: RequestHandler<
 const deleteLessonController: RequestHandler<{}, {}, { ids: string[] }> = asyncHandler(
   async (req, res, next) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
       const { ids } = req.body;
       const deletedRecord = await deleteLessonsService(ids);
       res.status(200).json({
         deleted: deletedRecord,
-        message: "Lesson(s) deleted successfully!",
+        message: rm.general.lessonsDeleted(),
         records: ids,
       });
     } catch (error) {
