@@ -105,7 +105,18 @@ const deleteCourse: RequestHandler = asyncHandler(async (req, res, next) => {
 
 const getLessonChapterController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const class_id: string[] = (req.query.class_id as string)?.split(",");
+    // Handle both string and array cases for class_id query parameter
+    let class_id: string[] = [];
+    if (req.query.class_id) {
+      if (Array.isArray(req.query.class_id)) {
+        // If it's already an array, use it directly
+        class_id = req.query.class_id as string[];
+      } else if (typeof req.query.class_id === "string") {
+        // If it's a string, split it by comma
+        class_id = req.query.class_id.split(",");
+      }
+    }
+
     const duplicate: boolean = req.query.duplicate
       ? JSON.parse(req.query.duplicate as string)
       : false;

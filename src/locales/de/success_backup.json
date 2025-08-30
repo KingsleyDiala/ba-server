@@ -1,0 +1,74 @@
+{
+  "auth": {
+    "login_success": "Erfolgreich angemeldet",
+    "logout_success": "Erfolgreich abgemeldet",
+    "logout_all_success": "Von allen Geräten erfolgreich abgemeldet",
+    "registration_success": "Konto erfolgreich erstellt",
+    "email_verified": "E-Mail erfolgreich verifiziert",
+    "password_reset_sent": "Falls ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen des Passworts gesendet",
+    "password_reset_success": "Passwort erfolgreich zurückgesetzt",
+    "tokens_refreshed": "Tokens erfolgreich aktualisiert",
+    "profile_retrieved": "Kontoprofil erfolgreich abgerufen",
+    "profile_updated": "Kontoprofil erfolgreich aktualisiert",
+    "sessions_retrieved": "Aktive Sitzungen erfolgreich abgerufen",
+    "entity_account_created": "Entitätskonto erfolgreich erstellt",
+    "account_retrieved": "Konto erfolgreich abgerufen",
+    "accounts_retrieved": "Konten erfolgreich abgerufen",
+    "accounts_deleted": "Konten erfolgreich gelöscht"
+  },
+  "user": {
+    "profile_updated": "Profil erfolgreich aktualisiert",
+    "account_activated": "Konto erfolgreich aktiviert",
+    "account_deactivated": "Konto erfolgreich deaktiviert"
+  },
+  "general": {
+    "operation_completed": "Vorgang erfolgreich abgeschlossen",
+    "data_saved": "Daten erfolgreich gespeichert",
+    "data_deleted": "Daten erfolgreich gelöscht",
+    "record_deleted": "Datensatz erfolgreich gelöscht",
+    "records_deleted": "Datensätze erfolgreich gelöscht",
+    "lesson_deleted": "Unterricht erfolgreich gelöscht",
+    "lessons_deleted": "Unterricht erfolgreich gelöscht",
+    "entry_type_deleted": "Eintragstyp erfolgreich gelöscht",
+    "changes_applied": "Änderungen erfolgreich angewendet",
+    "email_sent": "E-Mail erfolgreich gesendet"
+  },
+  "admin": {
+    "cron_jobs_status_retrieved": "Cron-Job-Status erfolgreich abgerufen",
+    "session_statistics_retrieved": "Sitzungsstatistiken erfolgreich abgerufen",
+    "session_cleanup_completed": "Sitzungsbereinigung erfolgreich abgeschlossen",
+    "session_cleanup_failed": "Sitzungsbereinigung fehlgeschlagen",
+    "cleanup_test_completed": "Bereinigungs-Test abgeschlossen",
+    "detailed_session_info_retrieved": "Detaillierte Sitzungsinformationen erfolgreich abgerufen",
+    "course_status_update_triggered": "Kursstatus-Update-Job erfolgreich ausgelöst",
+    "course_status_update_failed": "Kursstatus-Update-Job fehlgeschlagen",
+    "course_status_update_error": "Fehler beim Auslösen des Kursstatus-Update-Jobs",
+    "login_log_cleanup_triggered": "Login-Log-Bereinigungs-Job erfolgreich ausgelöst",
+    "login_log_cleanup_failed": "Login-Log-Bereinigungs-Job fehlgeschlagen",
+    "login_log_cleanup_error": "Fehler beim Auslösen des Login-Log-Bereinigungs-Jobs"
+  },
+  "role": {
+    "assigned": "Rolle erfolgreich zugewiesen",
+    "removed": "Rolle erfolgreich entfernt",
+    "created": "Rolle erfolgreich erstellt"
+  },
+  "file": {
+    "uploaded": "Datei erfolgreich hochgeladen",
+    "deleted": "Datei erfolgreich gelöscht"
+  },
+  "appointment": {
+    "created": "Termin erfolgreich erstellt",
+    "updated": "Termin erfolgreich aktualisiert",
+    "cancelled": "Termin erfolgreich storniert",
+    "confirmed": "Termin erfolgreich bestätigt"
+  },
+  "document": {
+    "auto_generated_note": "Automatisch für neuen Schüler generiert",
+    "template_created": "Dokumentvorlage erfolgreich erstellt",
+    "template_updated": "Dokumentvorlage erfolgreich aktualisiert",
+    "template_deleted": "Dokumentvorlage erfolgreich gelöscht",
+    "generated": "Dokument erfolgreich generiert",
+    "signed": "Dokument erfolgreich signiert",
+    "auto_generated": "Dokumente erfolgreich automatisch generiert"
+  }
+}

@@ -47,7 +47,7 @@ describe("Role Service Tests", () => {
     const mockAccountWithRoles = {
       id: "account-1",
       email: "test@example.com",
-      roles: [
+      account_roles: [
         {
           role: {
             id: "role-1",
@@ -101,7 +101,7 @@ describe("Role Service Tests", () => {
           is_active: true,
         },
         include: {
-          roles: {
+          account_roles: {
             where: {
               deleted_at: null,
             },
@@ -143,8 +143,8 @@ describe("Role Service Tests", () => {
     it("should filter out null roles", async () => {
       const mockAccountWithNullRole = {
         ...mockAccountWithRoles,
-        roles: [
-          ...mockAccountWithRoles.roles,
+        account_roles: [
+          ...mockAccountWithRoles.account_roles,
           {
             role: null,
           },
@@ -172,13 +172,13 @@ describe("Role Service Tests", () => {
 
       prisma.account.findFirst.mockResolvedValue({
         id: "account-1",
-        roles: [],
+        account_roles: [],
       });
 
       // Mock getAccountRolesService by mocking the account response
       prisma.account.findFirst.mockResolvedValue({
         id: "account-1",
-        roles: [
+        account_roles: [
           {
             role: {
               id: "role-1",
@@ -197,7 +197,7 @@ describe("Role Service Tests", () => {
     it("should return false if account has none of the required roles", async () => {
       prisma.account.findFirst.mockResolvedValue({
         id: "account-1",
-        roles: [
+        account_roles: [
           {
             role: {
               id: "role-1",
@@ -218,7 +218,7 @@ describe("Role Service Tests", () => {
     it("should return true if account has any of the required permissions", async () => {
       prisma.account.findFirst.mockResolvedValue({
         id: "account-1",
-        roles: [
+        account_roles: [
           {
             role: {
               id: "role-1",
@@ -248,7 +248,7 @@ describe("Role Service Tests", () => {
     it("should return false if account has none of the required permissions", async () => {
       prisma.account.findFirst.mockResolvedValue({
         id: "account-1",
-        roles: [
+        account_roles: [
           {
             role: {
               id: "role-1",
@@ -273,7 +273,7 @@ describe("Role Service Tests", () => {
     it("should remove duplicate permissions", async () => {
       prisma.account.findFirst.mockResolvedValue({
         id: "account-1",
-        roles: [
+        account_roles: [
           {
             role: {
               id: "role-1",

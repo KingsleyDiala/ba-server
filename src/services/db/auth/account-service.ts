@@ -22,7 +22,7 @@ import { serviceMessages } from "../../../utils/service-translation-helper.js";
 
 // Extended Account type with relations
 type AccountWithRelations = Account & {
-  roles: AccountRole[];
+  account_roles: AccountRole[];
   sessions: Session[];
   device_sessions: DeviceSession[];
   login_logs: LoginLog[];
@@ -49,7 +49,7 @@ async function getAllAccountsService(): Promise<AccountWithRelations[]> {
   return prisma.account.findMany({
     where: { deleted_at: null },
     include: {
-      roles: true,
+      account_roles: true,
       sessions: true,
       device_sessions: true,
       login_logs: true,
@@ -104,7 +104,7 @@ async function getAccountService({
       deleted_at: null,
     },
     include: {
-      roles: true,
+      account_roles: true,
       sessions: true,
       device_sessions: true,
       login_logs: true,
@@ -162,7 +162,7 @@ async function createAccountService(data: CreateAccountData): Promise<AccountWit
       ...rest,
     },
     include: {
-      roles: true,
+      account_roles: true,
       sessions: true,
       device_sessions: true,
       login_logs: true,
@@ -196,7 +196,7 @@ async function updateAccountService(
     where: { id },
     data: updateData,
     include: {
-      roles: true,
+      account_roles: true,
       sessions: true,
       device_sessions: true,
       login_logs: true,
@@ -281,7 +281,7 @@ async function authenticateAccountService({
       deleted_at: null,
     },
     include: {
-      roles: true,
+      account_roles: true,
       sessions: true,
       device_sessions: true,
       login_logs: true,
@@ -486,7 +486,7 @@ async function changePasswordService({
   const account = await prisma.account.findUnique({
     where: { id: accountId, deleted_at: null },
     include: {
-      roles: true,
+      account_roles: true,
       sessions: true,
       device_sessions: true,
       login_logs: true,
@@ -528,7 +528,7 @@ async function changePasswordService({
       password: hashedNewPassword,
     },
     include: {
-      roles: true,
+      account_roles: true,
       sessions: true,
       device_sessions: true,
       login_logs: true,

@@ -32,7 +32,8 @@
     "current_password_incorrect": "Current password is incorrect",
     "password_must_be_different": "New password must be different from current password",
     "jwt_secret_not_set": "JWT_SECRET environment variable is not set.",
-    "invalid_token": "Invalid or expired token."
+    "invalid_token": "Invalid or expired token.",
+    "authentication_required": "User authentication required"
   },
   "database": {
     "connection_failed": "Database connection failed",
@@ -82,5 +83,23 @@
     "no_data_provided": "No data provided",
     "prisma_error": "Database encountered a problem",
     "training_hours_not_found_for_class": "No training hours have been set for the training class {{className}}. Please create the training hours for this class: {{className}}"
+  },
+  "document": {
+    "template_creation_failed": "Failed to create document template",
+    "template_update_failed": "Failed to update document template",
+    "template_deletion_failed": "Failed to delete document template",
+    "template_not_found": "Document template not found",
+    "template_has_active_documents": "Cannot delete template with active student documents",
+    "no_active_template_version": "No active template version found",
+    "generation_failed": "Failed to generate document",
+    "signing_failed": "Failed to sign document",
+    "document_not_found": "Document not found",
+    "student_not_found": "Student not found",
+    "active_document_exists": "Active document already exists for this student and template",
+    "must_be_generated_to_sign": "Document must be in GENERATED status to be signed",
+    "no_pdf_file": "No PDF file associated with document",
+    "download_url_failed": "Failed to get download URL",
+    "auto_generation_failed": "Failed to auto-generate documents",
+    "signature_file_required": "Signature file is required"
   }
 }

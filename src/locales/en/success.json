@@ -61,5 +61,14 @@
     "updated": "Appointment updated successfully",
     "cancelled": "Appointment cancelled successfully",
     "confirmed": "Appointment confirmed successfully"
+  },
+  "document": {
+    "auto_generated_note": "Auto-generated for new student",
+    "template_created": "Document template created successfully",
+    "template_updated": "Document template updated successfully",
+    "template_deleted": "Document template deleted successfully",
+    "generated": "Document generated successfully",
+    "signed": "Document signed successfully",
+    "auto_generated": "Documents auto-generated successfully"
   }
 }
