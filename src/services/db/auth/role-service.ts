@@ -13,7 +13,7 @@ export async function getAccountRolesService(accountId: string) {
       is_active: true,
     },
     include: {
-      roles: {
+      account_roles: {
         where: {
           deleted_at: null,
         },
@@ -40,7 +40,7 @@ export async function getAccountRolesService(accountId: string) {
   }
 
   // Extract role names and permissions
-  const roles = account.roles.map(accountRole => ({
+  const roles = account.account_roles.map(accountRole => ({
     id: accountRole.role?.id,
     name: accountRole.role?.name,
     permissions: accountRole.role?.permissions.map(rp => rp.permission.name) || [],

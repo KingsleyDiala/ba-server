@@ -104,32 +104,32 @@ model User {
 }
 
 model Account {
-  id                     String         @id @default(cuid())
-  provider               String         @default("local")
-  provider_account_id    String?        @map("provider_account_id")
-  created_at             DateTime       @default(now()) @db.Timestamp(6)
-  deleted_at             DateTime?      @db.Timestamp(6)
-  archived_at            DateTime?      @db.Timestamp(6)
-  updated_at             DateTime?      @updatedAt
-  email                  String         @unique @db.VarChar(100)
-  password               String?        @db.VarChar(200)
-  is_active              Boolean        @default(true)
-  email_verified         Boolean        @default(false)
+  id                     String                @id @default(cuid())
+  provider               String                @default("local")
+  provider_account_id    String?               @map("provider_account_id")
+  created_at             DateTime              @default(now()) @db.Timestamp(6)
+  deleted_at             DateTime?             @db.Timestamp(6)
+  archived_at            DateTime?             @db.Timestamp(6)
+  updated_at             DateTime?             @updatedAt @db.Timestamp(6)
+  email                  String                @unique @db.VarChar(100)
+  password               String?               @db.VarChar(200)
+  is_active              Boolean               @default(true)
+  email_verified         Boolean               @default(false)
   entity_type            EntityType
   entity_id              String
-  email_verified_at      DateTime?      @db.Timestamp(6)
-  last_login_at          DateTime?      @db.Timestamp(6)
-  temporary_password     String?        @db.VarChar(200)
-  password_reset_token   String?        @db.VarChar(500)
-  password_reset_expires DateTime?      @db.Timestamp(6)
+  email_verified_at      DateTime?             @db.Timestamp(6)
+  last_login_at          DateTime?             @db.Timestamp(6)
+  temporary_password     String?               @db.VarChar(200)
+  password_reset_token   String?               @db.VarChar(500)
+  password_reset_expires DateTime?             @db.Timestamp(6)
   userId                 String?
-  roles                  AccountRole[]
-  User                   User?          @relation(fields: [userId], references: [id])
-  refresh_tokens         RefreshToken[]
-  sessions               Session[]
+  User                   User?                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  account_roles          AccountRole[]
+  audit_logs             AuditLog[]
   device_sessions        DeviceSession[]
   login_logs             LoginLog[]
-  audit_logs             AuditLog[]
+  refresh_tokens         RefreshToken[]
+  sessions               Session[]
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -137,18 +137,18 @@ model Account {
 }
 
 model Session {
-  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  created_at DateTime @default(now()) @db.Timestamp(6)
-  updated_at DateTime @default(now()) @updatedAt
-  account_id String
-  device_id  String?  @db.VarChar(255)
-  expires_at DateTime @db.Timestamp(6)
-  ip_address String?  @db.VarChar(45)
-  is_revoked Boolean  @default(false)
-  token      String   @unique @db.VarChar(500)
-  user_agent String?  @db.VarChar(500)
-  account    Account  @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id            String         @id @default(dbgenerated("(gen_random_uuid())::text"))
+  created_at    DateTime       @default(now()) @db.Timestamp(6)
+  updated_at    DateTime       @default(now()) @updatedAt @db.Timestamp(6)
+  account_id    String
+  device_id     String?        @db.VarChar(255)
+  expires_at    DateTime       @db.Timestamp(6)
+  ip_address    String?        @db.VarChar(45)
+  is_revoked    Boolean        @default(false)
+  token         String         @unique @db.VarChar(500)
+  user_agent    String?        @db.VarChar(500)
   refreshTokens RefreshToken[]
+  account       Account        @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([account_id, expires_at])
   @@index([account_id, is_revoked])
@@ -164,7 +164,7 @@ model RefreshToken {
   expires_at   DateTime @db.Timestamp(6)
   is_revoked   Boolean  @default(false)
   created_at   DateTime @default(now()) @db.Timestamp(6)
-  updated_at   DateTime @default(now()) @updatedAt
+  updated_at   DateTime @default(now()) @updatedAt @db.Timestamp(6)
   account      Account  @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   session      Session  @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -327,6 +327,7 @@ model Student {
   image               File?                  @relation(fields: [image_id], references: [id], onUpdate: NoAction)
   price_list          PriceList?             @relation(fields: [price_list_id], references: [id], onUpdate: NoAction)
   user                User?                  @relation("UserToStudent", fields: [userId], references: [id], onDelete: Cascade)
+  documents           StudentDocument[]
   tickets             Ticket[]
   payer_appointments  TrainingAppointment[]  @relation("PayerStudent")
   appointments        TrainingAppointment[]
@@ -460,39 +461,42 @@ model Vehicle {
 }
 
 model Branch {
-  id          String              @id @default(uuid()) @db.VarChar(50)
-  name        String              @unique @db.VarChar(100)
-  address     String              @db.VarChar(80)
-  city        String              @db.VarChar(30)
-  postcode    String              @db.VarChar(10)
-  country     String              @db.VarChar(30)
-  created_at  DateTime            @default(now()) @db.Timestamp(6)
-  deleted_at  DateTime?           @db.Timestamp(6)
-  archived_at DateTime?           @db.Timestamp(6)
-  is_active   Boolean             @default(true)
-  updated_at  DateTime?           @updatedAt
-  benefactors Benefactor[]
-  instructors DrivingInstructor[]
-  students    Student[]
-  courses     TrainingCourse[]
+  id                 String              @id @default(uuid()) @db.VarChar(50)
+  name               String              @unique @db.VarChar(100)
+  address            String              @db.VarChar(80)
+  city               String              @db.VarChar(30)
+  postcode           String              @db.VarChar(10)
+  country            String              @db.VarChar(30)
+  created_at         DateTime            @default(now()) @db.Timestamp(6)
+  deleted_at         DateTime?           @db.Timestamp(6)
+  archived_at        DateTime?           @db.Timestamp(6)
+  is_active          Boolean             @default(true)
+  updated_at         DateTime?           @updatedAt
+  benefactors        Benefactor[]
+  document_templates DocumentTemplate[]
+  instructors        DrivingInstructor[]
+  students           Student[]
+  courses            TrainingCourse[]
 }
 
 model File {
-  id                    String                @id @default(uuid())
-  bucket                String
-  file_name             String
-  original_name         String
-  size                  Int
-  created_at            DateTime              @default(now())
-  updated_at            DateTime?             @updatedAt
-  type                  String
-  url                   String
-  instructors           DrivingInstructor[]
-  feat_images           FeaturedImage[]
-  students              Student[]
-  training_appointments TrainingAppointment[]
-  training_invoices     TrainingInvoice[]
-  users                 User[]
+  id                          String                @id @default(uuid())
+  bucket                      String
+  file_name                   String
+  original_name               String
+  size                        Int
+  created_at                  DateTime              @default(now())
+  updated_at                  DateTime?             @updatedAt
+  type                        String
+  url                         String
+  instructors                 DrivingInstructor[]
+  feat_images                 FeaturedImage[]
+  students                    Student[]
+  student_document_pdfs       StudentDocument[]     @relation("StudentDocumentPdfFile")
+  student_document_signatures StudentDocument[]     @relation("StudentDocumentSignature")
+  training_appointments       TrainingAppointment[]
+  training_invoices           TrainingInvoice[]
+  users                       User[]
 }
 
 model FeaturedImage {
@@ -843,6 +847,125 @@ model Theme {
   user          User      @relation(fields: [user_id], references: [id])
 }
 
+model DocumentTemplate {
+  id                    String                    @id @default(uuid())
+  name                  String                    @db.VarChar(200)
+  description           String?                   @db.VarChar(500)
+  document_type         DocumentType
+  template_content      String
+  template_variables    Json?
+  version               String                    @db.VarChar(20)
+  status                DocumentTemplateStatus    @default(ACTIVE)
+  is_required           Boolean                   @default(false)
+  legal_basis           String?                   @db.VarChar(500)
+  retention_period_days Int?
+  auto_generate         Boolean                   @default(false)
+  requires_signature    Boolean                   @default(false)
+  priority              DocumentPriority          @default(MEDIUM)
+  created_by            String?
+  created_at            DateTime                  @default(now()) @db.Timestamp(6)
+  updated_at            DateTime                  @updatedAt @db.Timestamp(6)
+  deleted_at            DateTime?                 @db.Timestamp(6)
+  archived_at           DateTime?                 @db.Timestamp(6)
+  branch_id             String?
+  applicable_classes    String[]
+  branch                Branch?                   @relation(fields: [branch_id], references: [id])
+  template_versions     DocumentTemplateVersion[]
+  student_documents     StudentDocument[]
+
+  @@index([document_type, status])
+  @@index([branch_id, status])
+  @@index([is_required, auto_generate])
+}
+
+model DocumentTemplateVersion {
+  id                 String           @id @default(uuid())
+  template_id        String
+  version            String           @db.VarChar(20)
+  template_content   String
+  template_variables Json?
+  change_notes       String?          @db.VarChar(1000)
+  created_by         String?
+  created_at         DateTime         @default(now()) @db.Timestamp(6)
+  is_active          Boolean          @default(false)
+  template           DocumentTemplate @relation(fields: [template_id], references: [id], onDelete: Cascade)
+
+  @@index([template_id, version])
+  @@index([template_id, is_active])
+}
+
+model StudentDocument {
+  id                    String                @id @default(uuid())
+  student_id            String
+  template_id           String
+  document_name         String                @db.VarChar(200)
+  document_type         DocumentType
+  status                StudentDocumentStatus @default(DRAFT)
+  generated_content     String?
+  pdf_file_id           String?
+  variables_data        Json?
+  generated_at          DateTime?             @db.Timestamp(6)
+  signed_at             DateTime?             @db.Timestamp(6)
+  signature_file_id     String?
+  expires_at            DateTime?             @db.Timestamp(6)
+  notes                 String?               @db.VarChar(1000)
+  created_by            String?
+  created_at            DateTime              @default(now()) @db.Timestamp(6)
+  updated_at            DateTime              @updatedAt @db.Timestamp(6)
+  deleted_at            DateTime?             @db.Timestamp(6)
+  archived_at           DateTime?             @db.Timestamp(6)
+  compliance_checked_at DateTime?             @db.Timestamp(6)
+  compliance_checked_by String?
+  gdpr_consent_given    Boolean               @default(false)
+  gdpr_consent_at       DateTime?             @db.Timestamp(6)
+  version_used          String?               @db.VarChar(20)
+  audit_logs            DocumentAuditLog[]
+  pdf_file              File?                 @relation("StudentDocumentPdfFile", fields: [pdf_file_id], references: [id])
+  signature_file        File?                 @relation("StudentDocumentSignature", fields: [signature_file_id], references: [id])
+  student               Student               @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  template              DocumentTemplate      @relation(fields: [template_id], references: [id])
+
+  @@index([student_id, document_type])
+  @@index([template_id, status])
+  @@index([status, expires_at])
+  @@index([created_at, document_type])
+}
+
+model DocumentAuditLog {
+  id                  String                 @id @default(uuid())
+  student_document_id String
+  action              String                 @db.VarChar(100)
+  old_status          StudentDocumentStatus?
+  new_status          StudentDocumentStatus?
+  changes             Json?
+  performed_by        String?
+  ip_address          String?                @db.VarChar(45)
+  user_agent          String?                @db.VarChar(500)
+  notes               String?                @db.VarChar(500)
+  created_at          DateTime               @default(now()) @db.Timestamp(6)
+  student_document    StudentDocument        @relation(fields: [student_document_id], references: [id], onDelete: Cascade)
+
+  @@index([student_document_id, created_at])
+  @@index([performed_by, created_at])
+  @@index([action, created_at])
+}
+
+model DocumentCategory {
+  id          String    @id @default(uuid())
+  name        String    @unique @db.VarChar(100)
+  description String?   @db.VarChar(500)
+  color_code  String?   @db.VarChar(7)
+  sort_order  Int       @default(0)
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
+  archived_at DateTime? @db.Timestamp(6)
+
+  @@index([is_active, sort_order])
+}
+
+
 enum Day {
   Montag
   Dienstag
@@ -917,4 +1040,40 @@ enum EntityType {
   USER
   STUDENT
   INSTRUCTOR
+}
+
+enum DocumentTemplateStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+  DRAFT
+}
+
+enum StudentDocumentStatus {
+  DRAFT
+  GENERATED
+  SIGNED
+  COMPLETED
+  ARCHIVED
+  EXPIRED
+}
+
+enum DocumentType {
+  AUSBILDUNGSVERTRAG
+  AGB
+  AUSBILDUNGSNACHWEIS
+  PRUEFUNGSANTRAG
+  DATENSCHUTZ
+  EINVERSTAENDNISERKLAERUNG
+  KOSTENVORANSCHLAG
+  RECHNUNG
+  BESCHEINIGUNG
+  SONSTIGES
+}
+
+enum DocumentPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
 }

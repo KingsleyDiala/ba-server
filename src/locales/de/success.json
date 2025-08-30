@@ -61,5 +61,14 @@
     "updated": "Termin erfolgreich aktualisiert",
     "cancelled": "Termin erfolgreich storniert",
     "confirmed": "Termin erfolgreich bestätigt"
+  },
+  "document": {
+    "auto_generated_note": "Automatisch für neuen Schüler generiert",
+    "template_created": "Dokumentvorlage erfolgreich erstellt",
+    "template_updated": "Dokumentvorlage erfolgreich aktualisiert",
+    "template_deleted": "Dokumentvorlage erfolgreich gelöscht",
+    "generated": "Dokument erfolgreich generiert",
+    "signed": "Dokument erfolgreich signiert",
+    "auto_generated": "Dokumente erfolgreich automatisch generiert"
   }
 }

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ausbildungsvertrag</title>
+    <style>
+      @page {
+        margin: 2cm;
+        size: A4;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        font-size: 12px;
+        line-height: 1.4;
+        color: #333;
+        margin: 0;
+        padding: 0;
+      }
+
+      .header {
+        text-align: center;
+        margin-bottom: 30px;
+        border-bottom: 2px solid #333;
+        padding-bottom: 15px;
+      }
+
+      .header h1 {
+        font-size: 18px;
+        font-weight: bold;
+        margin: 0;
+        text-transform: uppercase;
+      }
+
+      .header h2 {
+        font-size: 14px;
+        margin: 5px 0 0 0;
+        color: #666;
+      }
+
+      .contract-info {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 25px;
+      }
+
+      .party {
+        width: 45%;
+      }
+
+      .party-title {
+        font-weight: bold;
+        text-decoration: underline;
+        margin-bottom: 10px;
+      }
+
+      .party-details {
+        line-height: 1.6;
+      }
+
+      .content-section {
+        margin: 20px 0;
+      }
+
+      .section-title {
+        font-weight: bold;
+        font-size: 13px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 3px;
+      }
+
+      .contract-clause {
+        margin: 15px 0;
+        text-align: justify;
+      }
+
+      .clause-number {
+        font-weight: bold;
+        margin-right: 5px;
+      }
+
+      .signature-section {
+        margin-top: 40px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .signature-box {
+        width: 45%;
+        border-top: 1px solid #333;
+        padding-top: 5px;
+        text-align: center;
+      }
+
+      .date-location {
+        margin-bottom: 20px;
+        text-align: left;
+      }
+
+      .highlight {
+        background-color: #f0f0f0;
+        padding: 2px 4px;
+        border-radius: 3px;
+      }
+
+      .legal-notice {
+        font-size: 10px;
+        color: #666;
+        margin-top: 30px;
+        border-top: 1px solid #ccc;
+        padding-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Ausbildungsvertrag</h1>
+      <h2>nach § 6 des Fahrlehrergesetzes (FahrlG)</h2>
+    </div>
+
+    <div class="contract-info">
+      <div class="party">
+        <div class="party-title">Fahrschule (Ausbildungsstätte):</div>
+        <div class="party-details">
+          <strong>{{branch.name}}</strong><br />
+          {{branch.address}}<br />
+          {{branch.postcode}} {{branch.city}}<br />
+          {{branch.country}}
+        </div>
+      </div>
+
+      <div class="party">
+        <div class="party-title">Fahrschüler/in:</div>
+        <div class="party-details">
+          <strong>{{student.salutation}} {{student.first_name}} {{student.last_name}}</strong><br />
+          {{student.address}}<br />
+          {{student.postcode}} {{student.city}}<br />
+          Geboren am: {{student.birthday}}<br />
+          Telefon: {{student.telephone}}<br />
+          E-Mail: {{student.email}}
+        </div>
+      </div>
+    </div>
+
+    <div class="date-location">
+      <strong>Vertragsabschluss:</strong> {{document.generated_date}} in {{branch.city}}
+    </div>
+
+    <div class="content-section">
+      <div class="section-title">§ 1 Vertragsgegenstand und Ausbildungsziel</div>
+      <div class="contract-clause">
+        <span class="clause-number">(1)</span>
+        Die Fahrschule verpflichtet sich, dem/der Fahrschüler/in eine ordnungsgemäße Ausbildung zum
+        Erwerb der Fahrerlaubnis der Klasse
+        <span class="highlight">{{contract.license_class}}</span> zu erteilen.
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(2)</span>
+        Die Ausbildung erfolgt nach den geltenden gesetzlichen Bestimmungen, insbesondere nach der
+        Fahrschülerausbildungsordnung (FahrschAusbO) und umfasst theoretischen und praktischen
+        Unterricht.
+      </div>
+    </div>
+
+    <div class="content-section">
+      <div class="section-title">§ 2 Ausbildungsumfang</div>
+      <div class="contract-clause">
+        <span class="clause-number">(1)</span>
+        <strong>Theoretischer Unterricht:</strong><br />
+        - Grundstoff: {{training.theory_basic_hours}} Doppelstunden à 90 Minuten<br />
+        - Zusatzstoff: {{training.theory_additional_hours}} Doppelstunden à 90 Minuten
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(2)</span>
+        <strong>Praktischer Unterricht:</strong><br />
+        - Grundausbildung: nach Bedarf<br />
+        - Sonderfahrten: {{training.special_drives_hours}} Fahrstunden à 45 Minuten<br />
+        &nbsp;&nbsp;- Überlandfahrten: {{training.highway_hours}} Stunden<br />
+        &nbsp;&nbsp;- Autobahnfahrten: {{training.highway_hours}} Stunden<br />
+        &nbsp;&nbsp;- Nachtfahrten: {{training.night_hours}} Stunden
+      </div>
+    </div>
+
+    <div class="content-section">
+      <div class="section-title">§ 3 Entgelt und Zahlungsbedingungen</div>
+      <div class="contract-clause">
+        <span class="clause-number">(1)</span>
+        Das Entgelt für die Fahrschulausbildung beträgt:
+        <br /><br />
+        <strong>Grundbetrag:</strong> {{pricing.basic_fee}} EUR<br />
+        <strong>Fahrstunde (45 Min.):</strong> {{pricing.driving_lesson_price}} EUR<br />
+        <strong>Theoriestunde (90 Min.):</strong> {{pricing.theory_lesson_price}} EUR<br />
+        <strong>Vorstellung zur Prüfung:</strong><br />
+        &nbsp;&nbsp;- Theorieprüfung: {{pricing.theory_exam_fee}} EUR<br />
+        &nbsp;&nbsp;- Praktische Prüfung: {{pricing.practical_exam_fee}} EUR
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(2)</span>
+        Alle Preise verstehen sich inkl. der gesetzlichen Mehrwertsteuer.
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(3)</span>
+        Die Zahlung erfolgt {{payment.terms}}. Bei Ratenzahlung sind die vereinbarten Raten
+        pünktlich zu zahlen.
+      </div>
+    </div>
+
+    <div class="content-section">
+      <div class="section-title">§ 4 Prüfungen</div>
+      <div class="contract-clause">
+        <span class="clause-number">(1)</span>
+        Die Fahrschule meldet den/die Fahrschüler/in zur theoretischen und praktischen Prüfung an,
+        wenn die gesetzlichen Voraussetzungen erfüllt sind.
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(2)</span>
+        Bei nicht bestandener Prüfung fallen erneut die entsprechenden Gebühren an.
+      </div>
+    </div>
+
+    <div class="content-section">
+      <div class="section-title">§ 5 Pflichten des Fahrschülers/der Fahrschülerin</div>
+      <div class="contract-clause">
+        <span class="clause-number">(1)</span>
+        Der/Die Fahrschüler/in ist verpflichtet, regelmäßig und pünktlich am Unterricht
+        teilzunehmen.
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(2)</span>
+        Terminabsagen müssen mindestens 24 Stunden vor dem vereinbarten Termin erfolgen.
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(3)</span>
+        Bei späteren Absagen oder Nichterscheinen wird die volle Unterrichtsgebühr berechnet.
+      </div>
+    </div>
+
+    <div class="content-section">
+      <div class="section-title">§ 6 Vertragsdauer und Kündigung</div>
+      <div class="contract-clause">
+        <span class="clause-number">(1)</span>
+        Der Vertrag kann von beiden Seiten mit einer Frist von 2 Wochen zum Monatsende gekündigt
+        werden.
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(2)</span>
+        Bei wichtigem Grund kann der Vertrag fristlos gekündigt werden.
+      </div>
+    </div>
+
+    <div class="content-section">
+      <div class="section-title">§ 7 Datenschutz</div>
+      <div class="contract-clause">
+        <span class="clause-number">(1)</span>
+        Die Fahrschule verarbeitet personenbezogene Daten gemäß der EU-Datenschutz-Grundverordnung
+        (DSGVO).
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(2)</span>
+        Der/Die Fahrschüler/in wurde über die Datenschutzbestimmungen informiert und stimmt der
+        Datenverarbeitung zu.
+      </div>
+    </div>
+
+    <div class="content-section">
+      <div class="section-title">§ 8 Schlussbestimmungen</div>
+      <div class="contract-clause">
+        <span class="clause-number">(1)</span>
+        Änderungen und Ergänzungen dieses Vertrages bedürfen der Schriftform.
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(2)</span>
+        Sollten einzelne Bestimmungen unwirksam sein, bleibt die Wirksamkeit des Vertrages im
+        Übrigen unberührt.
+      </div>
+      <div class="contract-clause">
+        <span class="clause-number">(3)</span>
+        Es gilt deutsches Recht. Gerichtsstand ist {{branch.city}}.
+      </div>
+    </div>
+
+    <div class="signature-section">
+      <div class="signature-box">
+        <br /><br />
+        <div>Datum, Unterschrift Fahrschule</div>
+      </div>
+
+      <div class="signature-box">
+        <br /><br />
+        <div>Datum, Unterschrift Fahrschüler/in</div>
+      </div>
+    </div>
+
+    <div class="legal-notice">
+      <strong>Rechtliche Hinweise:</strong><br />
+      Widerrufsrecht: Der/Die Verbraucher/in hat das Recht, binnen vierzehn Tagen ohne Angabe von
+      Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des
+      Vertragsabschlusses. Detaillierte Informationen zum Widerrufsrecht finden Sie in unseren
+      AGB.<br /><br />
+
+      <strong>Vertragsausfertigung erstellt am:</strong> {{document.generated_date}} um
+      {{document.generated_time}}<br />
+      <strong>Vertrags-ID:</strong> {{contract.id}}
+    </div>
+  </body>
+</html>

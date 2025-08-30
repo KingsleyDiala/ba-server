@@ -21,7 +21,7 @@ const geoip = require("geoip-lite");
 
 // Extended Account type with relations
 type AccountWithRoles = Account & {
-  roles: AccountRole[];
+  account_roles: AccountRole[];
 };
 
 // Session creation data type
@@ -181,7 +181,7 @@ async function verifyJWTTokenService(token: string): Promise<{
       is_active: true,
     },
     include: {
-      roles: true,
+      account_roles: true,
     },
   });
 

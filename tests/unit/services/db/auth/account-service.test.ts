@@ -81,7 +81,7 @@ describe("Account Service Tests", () => {
           entity_type: "USER",
           entity_id: "user1",
           deleted_at: null,
-          roles: [],
+          account_roles: [],
           sessions: [],
           device_sessions: [],
           login_logs: [],
@@ -93,7 +93,7 @@ describe("Account Service Tests", () => {
           entity_type: "STUDENT",
           entity_id: "student1",
           deleted_at: null,
-          roles: [],
+          account_roles: [],
           sessions: [],
           device_sessions: [],
           login_logs: [],
@@ -108,7 +108,7 @@ describe("Account Service Tests", () => {
       expect(prisma.account.findMany).toHaveBeenCalledWith({
         where: { deleted_at: null },
         include: {
-          roles: true,
+          account_roles: true,
           sessions: true,
           device_sessions: true,
           login_logs: true,
@@ -126,7 +126,7 @@ describe("Account Service Tests", () => {
       entity_type: "USER",
       entity_id: "user1",
       deleted_at: null,
-      roles: [],
+      account_roles: [],
       sessions: [],
       device_sessions: [],
       login_logs: [],
@@ -293,7 +293,7 @@ describe("Account Service Tests", () => {
           provider: "local",
         },
         include: {
-          roles: true,
+          account_roles: true,
           sessions: true,
           device_sessions: true,
           login_logs: true,
@@ -320,7 +320,7 @@ describe("Account Service Tests", () => {
           provider: "local",
         },
         include: {
-          roles: true,
+          account_roles: true,
           sessions: true,
           device_sessions: true,
           login_logs: true,
@@ -369,7 +369,7 @@ describe("Account Service Tests", () => {
         where: { id: "account-id" },
         data: updateData,
         include: {
-          roles: true,
+          account_roles: true,
           sessions: true,
           device_sessions: true,
           login_logs: true,
@@ -389,7 +389,7 @@ describe("Account Service Tests", () => {
         where: { id: "account-id" },
         data: { email: "updated@example.com", password: "new_hashed_password" },
         include: {
-          roles: true,
+          account_roles: true,
           sessions: true,
           device_sessions: true,
           login_logs: true,
@@ -788,7 +788,7 @@ describe("Account Service Tests", () => {
           email_verified: false,
         },
         include: {
-          roles: true,
+          account_roles: true,
           sessions: true,
           device_sessions: true,
           login_logs: true,
