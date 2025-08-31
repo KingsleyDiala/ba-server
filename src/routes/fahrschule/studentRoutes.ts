@@ -1,4 +1,4 @@
-import express from "express";
+import express, { RequestHandler } from "express";
 import {
   registerStudent,
   updateStudent,
@@ -6,7 +6,15 @@ import {
   getStudents,
   getStudent,
   getStudentsInstructorsController,
+  getStudentDocumentsController,
+  generateStudentDocumentsController,
+  generateSpecificStudentDocumentController,
+  checkStudentDocumentStatusController,
+  signStudentDocumentController,
 } from "@/controllers/fahrschule/studentController.js";
+
+// Utility type to safely cast typed handlers to Express RequestHandler
+const asRequestHandler = <T>(handler: T): RequestHandler => handler as unknown as RequestHandler;
 import {
   authenticateAccount,
   authorizeAccountPermissions,
@@ -15,6 +23,11 @@ import {
   createStudentValidatorMiddleware as validateCreateBody,
   editStudentValidatorMiddleware as validateUpdateBody,
 } from "@/middleware/validators/fahrschule/studentValidationMiddleware.js";
+import {
+  validateSignatureUpload,
+  validateStudentDocumentParams,
+  validateGetStudentDocuments,
+} from "@/middleware/validators/document-validators.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
 
@@ -56,6 +69,52 @@ studentRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions("READ_USERS"),
   getStudentsInstructorsController
+);
+
+// Get student documents
+studentRoutes.get(
+  "/:studentId/documents",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_DOCUMENTS"),
+  validateGetStudentDocuments,
+  asRequestHandler(getStudentDocumentsController)
+);
+
+// Check student document status (shows missing/required documents)
+studentRoutes.get(
+  "/:studentId/documents/status",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_DOCUMENTS"),
+  asRequestHandler(checkStudentDocumentStatusController)
+);
+
+// Generate missing documents for student (Failsafe - supports both bulk and specific)
+studentRoutes.post(
+  "/:studentId/documents/generate",
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_DOCUMENTS"),
+  auditLogMiddleware("StudentDocument"),
+  asRequestHandler(generateStudentDocumentsController)
+);
+
+// Generate a specific document for student by template ID
+studentRoutes.post(
+  "/:studentId/documents/generate/:templateId",
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_DOCUMENTS"),
+  auditLogMiddleware("StudentDocument"),
+  asRequestHandler(generateSpecificStudentDocumentController)
+);
+
+// Sign student document
+studentRoutes.post(
+  "/:studentId/documents/:documentId/sign",
+  authenticateAccount,
+  authorizeAccountPermissions("SIGN_DOCUMENTS"),
+  validateStudentDocumentParams,
+  validateSignatureUpload,
+  auditLogMiddleware("StudentDocument"),
+  asRequestHandler(signStudentDocumentController)
 );
 
 export default studentRoutes;

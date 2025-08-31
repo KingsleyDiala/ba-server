@@ -16,20 +16,8 @@ import {
   createResponseMessages,
 } from "../utils/response-translation-helper.js";
 
-// Extend Request interface to include authenticated account
-interface AuthenticatedRequest extends Request {
-  account: {
-    id: string;
-    email: string;
-    entity_type: string;
-    entity_id: string;
-    is_active: boolean;
-    email_verified: boolean;
-  };
-}
-
 // Get cron job status
-const getCronJobsStatus = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+const getCronJobsStatus = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
 
@@ -51,7 +39,7 @@ const getCronJobsStatus = expressAsyncHandler(async (req: AuthenticatedRequest, 
 });
 
 // Get session statistics
-const getSessionStats = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+const getSessionStats = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
 
@@ -67,33 +55,31 @@ const getSessionStats = expressAsyncHandler(async (req: AuthenticatedRequest, re
 });
 
 // Manually trigger session cleanup
-const triggerSessionCleanup = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
+const triggerSessionCleanup = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
 
-    const result = await triggerSessionCleanupManually();
+  const result = await triggerSessionCleanupManually();
 
-    if (result.success) {
-      res.status(200).json({
-        success: true,
-        message: rm.admin.sessionCleanupCompleted(),
-        data: {
-          deletedCount: result.deletedCount,
-        },
-      });
-    } else {
-      res.status(500).json({
-        success: false,
-        message: rm.admin.sessionCleanupFailed(),
-        error: result.error,
-      });
-    }
+  if (result.success) {
+    res.status(200).json({
+      success: true,
+      message: rm.admin.sessionCleanupCompleted(),
+      data: {
+        deletedCount: result.deletedCount,
+      },
+    });
+  } else {
+    res.status(500).json({
+      success: false,
+      message: rm.admin.sessionCleanupFailed(),
+      error: result.error,
+    });
   }
-);
+});
 
 // Test session cleanup (dry run - just get what would be deleted)
-const testSessionCleanup = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+const testSessionCleanup = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
 
@@ -150,143 +136,137 @@ const testSessionCleanup = expressAsyncHandler(async (req: AuthenticatedRequest,
 });
 
 // Get detailed session information for admin dashboard
-const getDetailedSessionInfo = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
+const getDetailedSessionInfo = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
 
-    const { account_id, limit = 10, offset = 0 } = req.query;
+  const { account_id, limit = 10, offset = 0 } = req.query;
 
-    // Import prisma here to avoid circular dependencies
-    const { default: prisma } = await import("../prismaClient.js");
+  // Import prisma here to avoid circular dependencies
+  const { default: prisma } = await import("../prismaClient.js");
 
-    const whereClause = account_id ? { account_id: String(account_id) } : {};
-    const now = new Date();
+  const whereClause = account_id ? { account_id: String(account_id) } : {};
+  const now = new Date();
 
-    // Get recent sessions
-    const recentSessions = await prisma.session.findMany({
-      where: whereClause,
-      include: {
-        account: {
-          select: {
-            email: true,
-            entity_type: true,
-            entity_id: true,
-          },
-        },
-        refreshTokens: {
-          select: {
-            id: true,
-            is_revoked: true,
-            expires_at: true,
-          },
+  // Get recent sessions
+  const recentSessions = await prisma.session.findMany({
+    where: whereClause,
+    include: {
+      account: {
+        select: {
+          email: true,
+          entity_type: true,
+          entity_id: true,
         },
       },
-      orderBy: { created_at: "desc" },
-      take: Number(limit),
-      skip: Number(offset),
-    });
-
-    // Get session distribution by status
-    const sessionDistribution = await Promise.all([
-      prisma.session.count({
-        where: { ...whereClause, is_revoked: false, expires_at: { gt: now } },
-      }),
-      prisma.session.count({
-        where: { ...whereClause, is_revoked: true },
-      }),
-      prisma.session.count({
-        where: { ...whereClause, is_revoked: false, expires_at: { lte: now } },
-      }),
-    ]);
-
-    res.status(200).json({
-      success: true,
-      message: rm.admin.detailedSessionInfoRetrieved(),
-      data: {
-        sessions: recentSessions,
-        distribution: {
-          active: sessionDistribution[0],
-          revoked: sessionDistribution[1],
-          expired: sessionDistribution[2],
-        },
-        pagination: {
-          limit: Number(limit),
-          offset: Number(offset),
+      refreshTokens: {
+        select: {
+          id: true,
+          is_revoked: true,
+          expires_at: true,
         },
       },
-    });
-  }
-);
+    },
+    orderBy: { created_at: "desc" },
+    take: Number(limit),
+    skip: Number(offset),
+  });
+
+  // Get session distribution by status
+  const sessionDistribution = await Promise.all([
+    prisma.session.count({
+      where: { ...whereClause, is_revoked: false, expires_at: { gt: now } },
+    }),
+    prisma.session.count({
+      where: { ...whereClause, is_revoked: true },
+    }),
+    prisma.session.count({
+      where: { ...whereClause, is_revoked: false, expires_at: { lte: now } },
+    }),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    message: rm.admin.detailedSessionInfoRetrieved(),
+    data: {
+      sessions: recentSessions,
+      distribution: {
+        active: sessionDistribution[0],
+        revoked: sessionDistribution[1],
+        expired: sessionDistribution[2],
+      },
+      pagination: {
+        limit: Number(limit),
+        offset: Number(offset),
+      },
+    },
+  });
+});
 
 // Manually trigger course status update
-const triggerCourseStatusUpdateJob = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
+const triggerCourseStatusUpdateJob = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
 
-    try {
-      const result = await triggerCourseStatusUpdate();
+  try {
+    const result = await triggerCourseStatusUpdate();
 
-      if (result.success) {
-        res.status(200).json({
-          success: true,
-          message: rm.admin.courseStatusUpdateTriggered(),
-          data: {
-            updatedCount: result.updatedCount,
-          },
-        });
-      } else {
-        res.status(500).json({
-          success: false,
-          message: rm.admin.courseStatusUpdateFailed(),
-          error: result.error,
-        });
-      }
-    } catch (error) {
+    if (result.success) {
+      res.status(200).json({
+        success: true,
+        message: rm.admin.courseStatusUpdateTriggered(),
+        data: {
+          updatedCount: result.updatedCount,
+        },
+      });
+    } else {
       res.status(500).json({
         success: false,
-        message: rm.admin.courseStatusUpdateError(),
-        error: error instanceof Error ? error.message : "Unknown error",
+        message: rm.admin.courseStatusUpdateFailed(),
+        error: result.error,
       });
     }
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: rm.admin.courseStatusUpdateError(),
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
   }
-);
+});
 
 // Manually trigger login log cleanup
-const triggerLoginLogCleanupJob = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
+const triggerLoginLogCleanupJob = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
 
-    try {
-      const result = await triggerLoginLogCleanup();
+  try {
+    const result = await triggerLoginLogCleanup();
 
-      if (result.success) {
-        res.status(200).json({
-          success: true,
-          message: rm.admin.loginLogCleanupTriggered(),
-          data: {
-            deletedCount: result.deletedCount,
-            retentionDays: result.retentionDays,
-          },
-        });
-      } else {
-        res.status(500).json({
-          success: false,
-          message: rm.admin.loginLogCleanupFailed(),
-          error: result.error,
-        });
-      }
-    } catch (error) {
+    if (result.success) {
+      res.status(200).json({
+        success: true,
+        message: rm.admin.loginLogCleanupTriggered(),
+        data: {
+          deletedCount: result.deletedCount,
+          retentionDays: result.retentionDays,
+        },
+      });
+    } else {
       res.status(500).json({
         success: false,
-        message: rm.admin.loginLogCleanupError(),
-        error: error instanceof Error ? error.message : "Unknown error",
+        message: rm.admin.loginLogCleanupFailed(),
+        error: result.error,
       });
     }
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: rm.admin.loginLogCleanupError(),
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
   }
-);
+});
 
 export {
   getCronJobsStatus,

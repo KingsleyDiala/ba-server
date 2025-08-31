@@ -63,10 +63,12 @@
     "size_must_be_number": "Dateigröße muss eine Zahl sein",
     "invalid_type": "Ungültiger Dateityp",
     "too_large": "Datei zu groß (max {{max}}MB)",
+    "file_too_large": "Datei zu groß (max {{max}})",
     "invalid_image_type": "Ungültiger Bild-Dateityp",
     "image_too_large": "Bilddatei zu groß (max {{max}}MB)",
     "only_one_image": "Nur eine Bilddatei erlaubt",
-    "invalid_file_id": "Ungültige Datei-ID"
+    "invalid_file_id": "Ungültige Datei-ID",
+    "signature_required": "Unterschriftdatei ist erforderlich"
   },
   "url": {
     "invalid": "URL muss eine gültige URL sein",

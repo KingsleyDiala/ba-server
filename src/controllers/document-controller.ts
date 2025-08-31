@@ -16,20 +16,14 @@ import {
 import { BadRequestError } from "../middleware/appError.js";
 import { serviceMessages } from "../utils/service-translation-helper.js";
 import { Request } from "express";
-import { UploadedFile } from "express-fileupload";
-
-interface CustomRequest extends Request {
-  user?: { accountId: string; id: string };
-  files?: { [key: string]: UploadedFile | UploadedFile[] };
-}
 
 // @desc        Create document template
 // route        POST /api/documents/templates
 // @access      Private
 export const createTemplateController: RequestHandler = asyncHandler(
-  async (req: CustomRequest, res, next) => {
+  async (req: Request, res, next) => {
     try {
-      const account_id = req.user?.accountId || req.user?.id;
+      const account_id = (req.user as any)?.entity_id || req.user?.id;
       if (!account_id) {
         throw new BadRequestError(serviceMessages.auth.authenticationRequired());
       }
@@ -51,10 +45,10 @@ export const createTemplateController: RequestHandler = asyncHandler(
 // route        PUT /api/documents/templates/:id
 // @access      Private
 export const updateTemplateController: RequestHandler = asyncHandler(
-  async (req: CustomRequest, res, next) => {
+  async (req: Request, res, next) => {
     try {
       const { id } = req.params;
-      const account_id = req.user?.accountId || req.user?.id;
+      const account_id = (req.user as any)?.entity_id || req.user?.id;
       if (!account_id) {
         throw new BadRequestError(serviceMessages.auth.authenticationRequired());
       }
@@ -102,10 +96,10 @@ export const getTemplatesController: RequestHandler = asyncHandler(async (req, r
 // route        DELETE /api/documents/templates/:id
 // @access      Private
 export const deleteTemplateController: RequestHandler = asyncHandler(
-  async (req: CustomRequest, res, next) => {
+  async (req: Request, res, next) => {
     try {
       const { id } = req.params;
-      const account_id = req.user?.accountId || req.user?.id;
+      const account_id = (req.user as any)?.entity_id || req.user?.id;
       if (!account_id) {
         throw new BadRequestError(serviceMessages.auth.authenticationRequired());
       }
@@ -126,9 +120,9 @@ export const deleteTemplateController: RequestHandler = asyncHandler(
 // route        POST /api/documents/generate
 // @access      Private
 export const generateDocumentController: RequestHandler = asyncHandler(
-  async (req: CustomRequest, res, next) => {
+  async (req: Request, res, next) => {
     try {
-      const account_id = req.user?.accountId || req.user?.id;
+      const account_id = (req.user as any)?.entity_id || req.user?.id;
       if (!account_id) {
         throw new BadRequestError(serviceMessages.auth.authenticationRequired());
       }
@@ -150,10 +144,10 @@ export const generateDocumentController: RequestHandler = asyncHandler(
 // route        POST /api/documents/:id/sign
 // @access      Private
 export const signDocumentController: RequestHandler = asyncHandler(
-  async (req: CustomRequest, res, next) => {
+  async (req: Request, res, next) => {
     try {
       const { id } = req.params;
-      const account_id = req.user?.accountId || req.user?.id;
+      const account_id = (req.user as any)?.entity_id || req.user?.id;
       if (!account_id) {
         throw new BadRequestError(serviceMessages.auth.authenticationRequired());
       }
@@ -238,10 +232,10 @@ export const downloadDocumentController: RequestHandler = asyncHandler(async (re
 // route        POST /api/documents/auto-generate/:studentId
 // @access      Private
 export const autoGenerateController: RequestHandler = asyncHandler(
-  async (req: CustomRequest, res, next) => {
+  async (req: Request, res, next) => {
     try {
       const { studentId } = req.params;
-      const account_id = req.user?.accountId || req.user?.id;
+      const account_id = (req.user as any)?.entity_id || req.user?.id;
       if (!account_id) {
         throw new BadRequestError(serviceMessages.auth.authenticationRequired());
       }

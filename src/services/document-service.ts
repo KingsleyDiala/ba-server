@@ -15,6 +15,13 @@ import {
   DocumentPriority,
   Prisma,
 } from "@prisma/client";
+import {
+  GenerateSpecificDocumentsOptions,
+  GenerateSpecificDocumentsResult,
+  GetStudentDocumentsFilters,
+  GetStudentDocumentsResult,
+  DocumentSignatureFileData,
+} from "../types/services/document-service.js";
 
 // S3 client (reusing existing configuration pattern)
 const s3Client = new S3Client({
@@ -82,7 +89,7 @@ export async function createDocumentTemplate(data: CreateDocumentTemplateData, a
         template_content: data.template_content,
         template_variables: data.template_variables || {},
         version: data.version,
-        status: "ACTIVE",
+        status: DocumentTemplateStatus.ACTIVE,
         is_required: data.is_required || false,
         legal_basis: data.legal_basis,
         retention_period_days: data.retention_period_days || 3650,
@@ -261,7 +268,7 @@ export async function deleteDocumentTemplate(id: string, account_id: string) {
     const documentCount = await prisma.studentDocument.count({
       where: {
         template_id: id,
-        status: { in: ["GENERATED", "SIGNED"] },
+        status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
       },
     });
 
@@ -272,7 +279,7 @@ export async function deleteDocumentTemplate(id: string, account_id: string) {
     await prisma.documentTemplate.update({
       where: { id },
       data: {
-        status: "ARCHIVED",
+        status: DocumentTemplateStatus.ARCHIVED,
         archived_at: new Date(),
       },
     });
@@ -283,7 +290,7 @@ export async function deleteDocumentTemplate(id: string, account_id: string) {
       action: "DELETE_DOCUMENT_TEMPLATE",
       entity: "DocumentTemplate",
       entity_id: id,
-      new_values: { status: "ARCHIVED" },
+      new_values: { status: DocumentTemplateStatus.ARCHIVED },
     });
 
     return { success: true };
@@ -340,7 +347,7 @@ export async function generateStudentDocument(data: GenerateDocumentData, accoun
       where: {
         student_id: data.student_id,
         template_id: data.template_id,
-        status: { in: ["GENERATED", "SIGNED"] },
+        status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
       },
     });
 
@@ -404,7 +411,7 @@ export async function generateStudentDocument(data: GenerateDocumentData, accoun
         template_id: data.template_id,
         document_name: `${template.name} - ${student.user.first_name} ${student.user.last_name}`,
         document_type: template.document_type,
-        status: "GENERATED",
+        status: StudentDocumentStatus.GENERATED,
         variables_data: templateVariables,
         generated_at: new Date(),
         expires_at: expiresAt,
@@ -436,7 +443,7 @@ export async function generateStudentDocument(data: GenerateDocumentData, accoun
         student_id: data.student_id,
         template_id: data.template_id,
         document_type: template.document_type,
-        status: "GENERATED",
+        status: StudentDocumentStatus.GENERATED,
       },
     });
 
@@ -454,7 +461,7 @@ export async function generateStudentDocument(data: GenerateDocumentData, accoun
 
 export async function signStudentDocument(
   documentId: string,
-  signatureFile: { name: string; data: Buffer; mimetype: string; size: number },
+  signatureFile: DocumentSignatureFileData,
   account_id: string
 ) {
   try {
@@ -467,7 +474,7 @@ export async function signStudentDocument(
       throw new NotFoundError(sm.document.documentNotFound());
     }
 
-    if (document.status !== "GENERATED") {
+    if (document.status !== StudentDocumentStatus.GENERATED) {
       throw new BadRequestError(sm.document.mustBeGeneratedToSign());
     }
 
@@ -481,7 +488,7 @@ export async function signStudentDocument(
     const updatedDocument = await prisma.studentDocument.update({
       where: { id: documentId },
       data: {
-        status: "SIGNED",
+        status: StudentDocumentStatus.SIGNED,
         signed_at: new Date(),
         signature_file_id: signatureFileRecord.id,
       },
@@ -504,8 +511,8 @@ export async function signStudentDocument(
       action: "SIGN_DOCUMENT",
       entity: "StudentDocument",
       entity_id: documentId,
-      old_values: { status: "GENERATED" },
-      new_values: { status: "SIGNED", signed_at: new Date() },
+      old_values: { status: StudentDocumentStatus.GENERATED },
+      new_values: { status: StudentDocumentStatus.SIGNED, signed_at: new Date() },
     });
 
     return updatedDocument;
@@ -520,19 +527,9 @@ export async function signStudentDocument(
   }
 }
 
-export async function getStudentDocuments(filters?: {
-  student_id?: string;
-  template_id?: string;
-  document_type?: DocumentType;
-  status?: StudentDocumentStatus;
-  branch_id?: string;
-  created_from?: Date;
-  created_to?: Date;
-  expires_from?: Date;
-  expires_to?: Date;
-  page?: number;
-  limit?: number;
-}) {
+export async function getStudentDocuments(
+  filters?: GetStudentDocumentsFilters
+): Promise<GetStudentDocumentsResult> {
   const page = filters?.page || 1;
   const limit = Math.min(filters?.limit || 20, 100);
   const skip = (page - 1) * limit;
@@ -583,7 +580,7 @@ export async function getStudentDocuments(filters?: {
       page,
       limit,
       total,
-      pages: Math.ceil(total / limit),
+      totalPages: Math.ceil(total / limit),
     },
   };
 }
@@ -642,7 +639,7 @@ export async function autoGenerateDocumentsForStudent(studentId: string, account
     const templates = await prisma.documentTemplate.findMany({
       where: {
         auto_generate: true,
-        status: "ACTIVE",
+        status: DocumentTemplateStatus.ACTIVE,
         OR: [
           { branch_id: student.branch_id },
           { branch_id: null }, // Global templates
@@ -668,7 +665,7 @@ export async function autoGenerateDocumentsForStudent(studentId: string, account
           where: {
             student_id: studentId,
             template_id: template.id,
-            status: { in: ["GENERATED", "SIGNED"] },
+            status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
           },
         });
 
@@ -702,6 +699,142 @@ export async function autoGenerateDocumentsForStudent(studentId: string, account
   }
 }
 
+/**
+ * Generate specific documents for student by template IDs
+ * Useful when you need to generate only certain documents rather than all missing ones
+ */
+export async function generateSpecificDocumentsForStudent(
+  studentId: string,
+  templateIds: string[],
+  account_id: string,
+  options: GenerateSpecificDocumentsOptions = {}
+): Promise<GenerateSpecificDocumentsResult> {
+  try {
+    const { skipExisting = true, forceRegenerate = false, customVariables = {} } = options;
+
+    const student = await prisma.student.findUnique({
+      where: { id: studentId },
+      include: {
+        user: true,
+        branch: true,
+        classes: true,
+      },
+    });
+
+    if (!student) {
+      throw new NotFoundError(sm.document.studentNotFound());
+    }
+
+    // Get the specified templates
+    const templates = await prisma.documentTemplate.findMany({
+      where: {
+        id: { in: templateIds },
+        status: DocumentTemplateStatus.ACTIVE,
+      },
+      include: {
+        template_versions: {
+          where: { is_active: true },
+          take: 1,
+        },
+      },
+    });
+
+    if (templates.length === 0) {
+      throw new BadRequestError("No valid templates found for the provided IDs");
+    }
+
+    // Check for templates that don't exist
+    const foundTemplateIds = templates.map(t => t.id);
+    const missingTemplateIds = templateIds.filter(id => !foundTemplateIds.includes(id));
+
+    const results = {
+      generatedDocuments: [],
+      skippedDocuments: [],
+      errors: [],
+      missingTemplates: missingTemplateIds,
+    };
+
+    for (const template of templates) {
+      try {
+        // Check if document already exists
+        const existingDocument = await prisma.studentDocument.findFirst({
+          where: {
+            student_id: studentId,
+            template_id: template.id,
+            status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
+          },
+        });
+
+        if (existingDocument) {
+          if (forceRegenerate) {
+            // Archive the existing document
+            await prisma.studentDocument.update({
+              where: { id: existingDocument.id },
+              data: {
+                status: StudentDocumentStatus.ARCHIVED,
+                notes: `${existingDocument.notes || ""} [Archived due to regeneration]`,
+              },
+            });
+          } else if (skipExisting) {
+            results.skippedDocuments.push({
+              templateId: template.id,
+              templateName: template.name,
+              existingDocumentId: existingDocument.id,
+              reason: "Document already exists",
+            });
+            continue;
+          } else {
+            results.errors.push({
+              templateId: template.id,
+              templateName: template.name,
+              error: "Document already exists and forceRegenerate is false",
+            });
+            continue;
+          }
+        }
+
+        // Generate the document with custom variables if provided
+        const templateVariables = (template.template_variables as Record<string, any>) || {};
+        const variablesData = {
+          ...templateVariables,
+          ...customVariables,
+        };
+
+        const document = await generateStudentDocument(
+          {
+            student_id: studentId,
+            template_id: template.id,
+            variables_data: variablesData,
+            notes: forceRegenerate
+              ? "Regenerated via specific document generation"
+              : "Generated via specific document generation",
+          },
+          account_id
+        );
+
+        results.generatedDocuments.push(document);
+      } catch (error) {
+        console.error(`Failed to generate document for template ${template.id}:`, error);
+        results.errors.push({
+          templateId: template.id,
+          templateName: template.name,
+          error: error.message || "Unknown error",
+        });
+      }
+    }
+
+    return results;
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof BadRequestError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`Document generation failed: ${error.message}`);
+    }
+    throw new BadRequestError("Document generation failed");
+  }
+}
+
 export async function getExpiringDocuments(daysAhead: number = 30) {
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() + daysAhead);
@@ -712,7 +845,7 @@ export async function getExpiringDocuments(daysAhead: number = 30) {
         lte: cutoffDate,
         gte: new Date(),
       },
-      status: { in: ["GENERATED", "SIGNED"] },
+      status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
     },
     include: {
       student: {
@@ -783,4 +916,62 @@ async function generateDocumentPDF(htmlContent: string): Promise<Buffer> {
   await page.close();
 
   return Buffer.from(pdfBuffer);
+}
+
+export async function validateDocumentExists(documentId: string | string[]) {
+  if (Array.isArray(documentId)) {
+    const documents = await prisma.studentDocument.findMany({
+      where: { id: { in: documentId } },
+    });
+
+    const foundIds = documents.map(doc => doc.id);
+    const missingIds = documentId.filter(id => !foundIds.includes(id));
+
+    if (missingIds.length > 0) {
+      throw new NotFoundError(
+        `${sm.document.documentNotFound()}: Missing IDs - ${missingIds.join(", ")}`
+      );
+    }
+
+    return documents;
+  } else {
+    const document = await prisma.studentDocument.findUnique({
+      where: { id: documentId },
+    });
+
+    if (!document) {
+      throw new NotFoundError(`${sm.document.documentNotFound()}: Missing ID - ${documentId}`);
+    }
+
+    return document;
+  }
+}
+
+export async function validateTemplateExists(templateId: string | string[]) {
+  if (Array.isArray(templateId)) {
+    const templates = await prisma.documentTemplate.findMany({
+      where: { id: { in: templateId } },
+    });
+
+    const foundIds = templates.map(t => t.id);
+    const missingIds = templateId.filter(id => !foundIds.includes(id));
+
+    if (missingIds.length > 0) {
+      throw new NotFoundError(
+        `${sm.document.templateNotFound()}: Missing IDs - ${missingIds.join(", ")}`
+      );
+    }
+
+    return templates;
+  } else {
+    const template = await prisma.documentTemplate.findUnique({
+      where: { id: templateId },
+    });
+
+    if (!template) {
+      throw new NotFoundError(`${sm.document.templateNotFound()}: Missing ID - ${templateId}`);
+    }
+
+    return template;
+  }
 }

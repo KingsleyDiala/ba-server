@@ -5,6 +5,7 @@ import prisma from "../../../prismaClient.js";
 import { env } from "../../../config/env.js";
 import { UnauthorizedError, NotFoundError } from "../../../middleware/appError.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
+import { Account, Session } from "@prisma/client";
 
 // Token payload interfaces
 interface AccessTokenPayload {
@@ -38,8 +39,8 @@ export interface TokenPair {
 // Token verification result
 interface TokenVerificationResult {
   payload: AccessTokenPayload;
-  session: any;
-  account: any;
+  session: Session;
+  account: Account;
 }
 
 // Configuration constants

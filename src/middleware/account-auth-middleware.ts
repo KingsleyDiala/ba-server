@@ -1,26 +1,21 @@
+/// <reference path="../types/express/index.d.ts" />
 import expressAsyncHandler from "express-async-handler";
 import { Request, Response, NextFunction } from "express";
-import { Account } from "@prisma/client";
 import { verifyAccessToken } from "../services/db/auth/token-service.js";
 import { hasAccountRoles, hasAccountPermissions } from "../services/db/auth/role-service.js";
 import { UnauthorizedError } from "./appError.js";
-import { NextAuthRequest, getNextAuthSessionToken } from "./nextauth-middleware.js";
-
-export interface AccountAuthRequest extends NextAuthRequest {
-  user: {
-    id: string;
-    email: string;
-    entity_type: string;
-    entity_id: string;
-  };
-  account?: Account;
-  session?: any;
-  token?: string;
-}
+import { getNextAuthSessionToken } from "./nextauth-middleware.js";
+import {
+  getLanguageFromReq,
+  createResponseMessages,
+} from "../utils/response-translation-helper.js";
 
 // Account-based authentication middleware
 export const authenticateAccount = expressAsyncHandler(
-  async (req: AccountAuthRequest, _res: Response, next: NextFunction) => {
+  async (req: Request, _res: Response, next: NextFunction) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     let token: string | undefined;
 
     // Priority 1: Check if NextAuth decrypted an access token
@@ -48,7 +43,7 @@ export const authenticateAccount = expressAsyncHandler(
     }
 
     if (!token) {
-      throw new UnauthorizedError("Not authorized. No Access Token.");
+      throw new UnauthorizedError(rm.error.auth.authenticationRequired());
     }
 
     try {
@@ -71,7 +66,7 @@ export const authenticateAccount = expressAsyncHandler(
       if (error instanceof UnauthorizedError) {
         throw error;
       }
-      throw new UnauthorizedError("Not authorized. Invalid Access Token.");
+      throw new UnauthorizedError(rm.error.auth.invalidToken());
     }
   }
 );
@@ -88,23 +83,21 @@ export const requireRoles = (...args: any[]) => {
     roles = args as string[];
   }
 
-  return expressAsyncHandler(
-    async (req: AccountAuthRequest, _res: Response, next: NextFunction) => {
-      const account = req.account;
+  return expressAsyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const account = req.account;
 
-      if (!account) {
-        throw new UnauthorizedError("Account not found in request");
-      }
-
-      const hasRoles = await hasAccountRoles(account.id, roles);
-
-      if (!hasRoles) {
-        throw new UnauthorizedError(`Access denied. Required roles: ${roles.join(", ")}`);
-      }
-
-      next();
+    if (!account) {
+      throw new UnauthorizedError("Account not found in request");
     }
-  );
+
+    const hasRoles = await hasAccountRoles(account.id, roles);
+
+    if (!hasRoles) {
+      throw new UnauthorizedError(`Access denied. Required roles: ${roles.join(", ")}`);
+    }
+
+    next();
+  });
 };
 
 // Alias for requireRoles (for backward compatibility)
@@ -122,25 +115,21 @@ export const requirePermissions = (...args: any[]) => {
     permissions = args as string[];
   }
 
-  return expressAsyncHandler(
-    async (req: AccountAuthRequest, _res: Response, next: NextFunction) => {
-      const account = req.account;
+  return expressAsyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const account = req.account;
 
-      if (!account) {
-        throw new UnauthorizedError("Account not found in request");
-      }
-
-      const hasPermissions = await hasAccountPermissions(account.id, permissions);
-
-      if (!hasPermissions) {
-        throw new UnauthorizedError(
-          `Access denied. Required permissions: ${permissions.join(", ")}`
-        );
-      }
-
-      next();
+    if (!account) {
+      throw new UnauthorizedError("Account not found in request");
     }
-  );
+
+    const hasPermissions = await hasAccountPermissions(account.id, permissions);
+
+    if (!hasPermissions) {
+      throw new UnauthorizedError(`Access denied. Required permissions: ${permissions.join(", ")}`);
+    }
+
+    next();
+  });
 };
 
 // Alias for requirePermissions (for backward compatibility)
