@@ -224,8 +224,12 @@
       {{customer.first_name}} {{customer.last_name}}<br />
       {{customer.address}}<br />
       {{customer.postcode}} {{customer.city}}<br />
-      {{#if customer.company}}{{customer.company}}<br />{{/if}} {{#if
-      customer.vat_number}}USt-IdNr.: {{customer.vat_number}}{{/if}}<br />
+      {{#if customer.company}}
+        {{customer.company}}<br />
+      {{/if}}
+      {{#if customer.vat_number}}
+        USt-IdNr.: {{customer.vat_number}}<br />
+      {{/if}}
       Kundennummer: {{customer.number}}
     </div>
 
