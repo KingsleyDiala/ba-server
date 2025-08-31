@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Einverständniserklärung</title>
+    <style>
+      @page {
+        margin: 2cm;
+        size: A4;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        font-size: 11px;
+        line-height: 1.4;
+        color: #333;
+        margin: 0;
+        padding: 0;
+      }
+
+      .header {
+        text-align: center;
+        margin-bottom: 25px;
+        border-bottom: 2px solid #333;
+        padding-bottom: 10px;
+      }
+
+      .header h1 {
+        font-size: 16px;
+        font-weight: bold;
+        margin: 0;
+      }
+
+      .business-info {
+        margin-bottom: 20px;
+        text-align: center;
+        background-color: #f5f5f5;
+        padding: 10px;
+        border-radius: 5px;
+      }
+
+      .student-info {
+        margin-bottom: 20px;
+        border: 1px solid #ccc;
+        padding: 15px;
+        border-radius: 5px;
+        background-color: #f8f9fa;
+      }
+
+      .section {
+        margin: 15px 0;
+      }
+
+      .section-title {
+        font-weight: bold;
+        font-size: 12px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 2px;
+        color: #0066cc;
+      }
+
+      .clause {
+        margin: 8px 0;
+        text-align: justify;
+      }
+
+      .clause-number {
+        font-weight: bold;
+        margin-right: 5px;
+      }
+
+      .checkbox-group {
+        margin: 15px 0;
+      }
+
+      .checkbox-item {
+        margin: 10px 0;
+        display: flex;
+        align-items: flex-start;
+        padding: 5px;
+        border: 1px solid #e9ecef;
+        border-radius: 3px;
+      }
+
+      .checkbox {
+        width: 15px;
+        height: 15px;
+        border: 2px solid #333;
+        margin-right: 10px;
+        margin-top: 2px;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+
+      .checkbox.checked::after {
+        content: "✓";
+        display: block;
+        text-align: center;
+        line-height: 11px;
+        font-size: 12px;
+        font-weight: bold;
+      }
+
+      .consent-text {
+        flex: 1;
+      }
+
+      .important {
+        background-color: #fff3cd;
+        padding: 10px;
+        border-left: 4px solid #ffc107;
+        margin: 15px 0;
+      }
+
+      .legal-note {
+        background-color: #d1ecf1;
+        padding: 10px;
+        border-left: 4px solid #0c5460;
+        margin: 15px 0;
+        font-size: 10px;
+      }
+
+      .signature-section {
+        margin-top: 40px;
+        display: flex;
+        justify-content: space-between;
+        gap: 30px;
+      }
+
+      .signature-box {
+        flex: 1;
+        border-top: 1px solid #333;
+        padding-top: 5px;
+        text-align: center;
+        margin-top: 50px;
+      }
+
+      .guardian-section {
+        background-color: #f8d7da;
+        border: 2px solid #dc3545;
+        padding: 15px;
+        margin: 20px 0;
+        border-radius: 5px;
+      }
+
+      .emergency-contact {
+        background-color: #e9ecef;
+        padding: 10px;
+        border-radius: 5px;
+        margin: 10px 0;
+      }
+
+      .footer {
+        margin-top: 30px;
+        font-size: 10px;
+        color: #666;
+        border-top: 1px solid #ccc;
+        padding-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Einverständniserklärung</h1>
+      <p>für die Teilnahme an der Fahrausbildung</p>
+    </div>
+
+    <div class="business-info">
+      <strong>{{branch.name}}</strong><br />
+      {{branch.address}}, {{branch.postcode}} {{branch.city}}<br />
+      Tel: {{branch.phone}} | E-Mail: {{branch.email}}<br />
+      Stand: {{document.generated_date}}
+    </div>
+
+    <div class="student-info">
+      <strong>Fahrschüler/in:</strong><br />
+      {{student.first_name}} {{student.last_name}}<br />
+      Geboren am: {{student.birth_date}} in {{student.birth_place}}<br />
+      Wohnhaft: {{student.address}}, {{student.postcode}} {{student.city}}<br />
+      Telefon: {{student.phone}} | E-Mail: {{student.email}}
+    </div>
+
+    {{#if student.is_minor}}
+    <div class="guardian-section">
+      <strong>Hinweis für minderjährige Fahrschüler:</strong><br />
+      Da der/die Fahrschüler/in zum Zeitpunkt der Anmeldung minderjährig ist, ist die
+      Einverständniserklärung der Erziehungsberechtigten erforderlich.
+    </div>
+    {{/if}}
+
+    <div class="section">
+      <div class="section-title">Einverständniserklärungen</div>
+      <p>Ich erkläre mich mit folgenden Punkten einverstanden:</p>
+
+      <div class="checkbox-group">
+        <div class="checkbox-item">
+          <span class="checkbox checked"></span>
+          <div class="consent-text">
+            <strong>Teilnahme an der Fahrausbildung:</strong><br />
+            Ich bin mit der Teilnahme an der theoretischen und praktischen Fahrausbildung
+            einschließlich der Sonderfahrten einverstanden.
+          </div>
+        </div>
+
+        <div class="checkbox-item">
+          <span class="checkbox checked"></span>
+          <div class="consent-text">
+            <strong>Datenverarbeitung:</strong><br />
+            Ich stimme der Verarbeitung meiner personenbezogenen Daten gemäß der
+            Datenschutzerklärung zu. Dies umfasst die Weitergabe an Behörden und Prüforganisationen.
+          </div>
+        </div>
+
+        <div class="checkbox-item">
+          <span class="checkbox checked"></span>
+          <div class="consent-text">
+            <strong>Fotografische/filmische Aufnahmen:</strong><br />
+            Ich bin damit einverstanden, dass während der Ausbildung zu Dokumentationszwecken Fotos
+            oder Videos erstellt werden können (nur für interne Zwecke).
+          </div>
+        </div>
+
+        <div class="checkbox-item">
+          <span class="checkbox {{#if consent.medical_disclosure}}checked{{/if}}"></span>
+          <div class="consent-text">
+            <strong>Gesundheitliche Einschränkungen:</strong><br />
+            Ich verpflichte mich, gesundheitliche Einschränkungen, die die Fahrtauglichkeit
+            beeinträchtigen könnten, unverzüglich mitzuteilen.
+          </div>
+        </div>
+
+        <div class="checkbox-item">
+          <span class="checkbox {{#if consent.medication_disclosure}}checked{{/if}}"></span>
+          <div class="consent-text">
+            <strong>Medikamenteneinnahme:</strong><br />
+            Ich erkläre, dass ich vor und während der Fahrstunden keine Medikamente einnehme, die
+            die Fahrtüchtigkeit beeinträchtigen könnten.
+          </div>
+        </div>
+
+        <div class="checkbox-item">
+          <span class="checkbox checked"></span>
+          <div class="consent-text">
+            <strong>Hausordnung und AGB:</strong><br />
+            Ich habe die Hausordnung der Fahrschule und die Allgemeinen Geschäftsbedingungen zur
+            Kenntnis genommen und erkenne diese an.
+          </div>
+        </div>
+
+        <div class="checkbox-item">
+          <span class="checkbox {{#if consent.newsletter}}checked{{/if}}"></span>
+          <div class="consent-text">
+            <strong>Newsletter und Informationen (freiwillig):</strong><br />
+            Ich möchte über Neuigkeiten, Angebote und Termine per E-Mail informiert werden. Diese
+            Einwilligung kann jederzeit widerrufen werden.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="emergency-contact">
+      <strong>Notfallkontakt:</strong><br />
+      Name: {{emergency.contact_name}}<br />
+      Telefon: {{emergency.contact_phone}}<br />
+      Verhältnis zum Fahrschüler: {{emergency.relationship}}
+    </div>
+
+    <div class="important">
+      <strong>Wichtige Hinweise:</strong><br />
+      • Alle Einverständniserklärungen können jederzeit schriftlich widerrufen werden<br />
+      • Bei Minderjährigen ist die Zustimmung der Erziehungsberechtigten erforderlich<br />
+      • Änderungen persönlicher Daten sind unverzüglich mitzuteilen<br />
+      • Die Fahrausbildung erfolgt auf eigene Gefahr (Versicherungsschutz besteht)
+    </div>
+
+    <div class="section">
+      <div class="section-title">Besondere Vereinbarungen</div>
+      <div class="clause">{{consent.special_agreements}}</div>
+    </div>
+
+    <div class="legal-note">
+      <strong>Rechtliche Hinweise:</strong><br />
+      Diese Einverständniserklärung entspricht den Anforderungen der EU-Datenschutz-Grundverordnung
+      (DSGVO) und den gesetzlichen Bestimmungen für Fahrschulen. Sie haben das Recht, Ihre
+      Einwilligung jederzeit zu widerrufen, ohne dass die Rechtmäßigkeit der aufgrund der
+      Einwilligung bis zum Widerruf erfolgten Verarbeitung berührt wird.
+    </div>
+
+    {{#if student.is_minor}}
+    <div class="signature-section">
+      <div class="signature-box">
+        {{student.city}}, den {{document.generated_date}}<br /><br />
+        _________________________________<br />
+        {{student.first_name}} {{student.last_name}}<br />
+        (Fahrschüler/in)
+      </div>
+
+      <div class="signature-box">
+        {{student.city}}, den {{document.generated_date}}<br /><br />
+        _________________________________<br />
+        {{student.guardian_name}}<br />
+        (Erziehungsberechtigte/r)
+      </div>
+    </div>
+
+    {{#if student.has_second_guardian}}
+    <div class="signature-section">
+      <div class="signature-box">
+        _________________________________<br />
+        {{student.second_guardian_name}}<br />
+        (Erziehungsberechtigte/r)
+      </div>
+    </div>
+    {{/if}} {{else}}
+    <div class="signature-section">
+      <div class="signature-box">
+        {{student.city}}, den {{document.generated_date}}<br /><br />
+        _________________________________<br />
+        {{student.first_name}} {{student.last_name}}<br />
+        (Fahrschüler/in)
+      </div>
+
+      <div class="signature-box">
+        {{branch.city}}, den {{document.generated_date}}<br /><br />
+        _________________________________<br />
+        {{branch.owner_name}}<br />
+        (Fahrschule)
+      </div>
+    </div>
+    {{/if}}
+
+    <div class="footer">
+      <strong>Aufbewahrung:</strong><br />
+      Diese Einverständniserklärung wird gemäß den gesetzlichen Bestimmungen aufbewahrt und nach
+      Ablauf der Aufbewahrungsfrist ordnungsgemäß vernichtet.<br /><br />
+
+      <strong>Dokument-ID:</strong> {{document.id}}<br />
+      <strong>Erstellt am:</strong> {{document.generated_date}}<br />
+      <strong>Gültig bis:</strong> {{consent.valid_until}}
+    </div>
+  </body>
+</html>
