@@ -1745,7 +1745,7 @@ async function seedClasses() {
           is_active: classData.is_active,
           // Update chapters if needed
           chapters: {
-            deleteMany: {}, // Clear existing chapters to avoid duplicates
+            deleteMany: { classId: existingClass.id }, // Only delete chapters for this class
             create: classData.chapters.map(chapter => ({
               name: chapter.name,
               description: chapter.description,
