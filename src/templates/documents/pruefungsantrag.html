@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Antrag auf Zulassung zur Führerscheinprüfung</title>
+    <style>
+      @page {
+        margin: 2cm;
+        size: A4;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        font-size: 11px;
+        line-height: 1.4;
+        color: #333;
+        margin: 0;
+        padding: 0;
+      }
+
+      .header {
+        text-align: center;
+        margin-bottom: 25px;
+        border-bottom: 2px solid #333;
+        padding-bottom: 10px;
+      }
+
+      .header h1 {
+        font-size: 16px;
+        font-weight: bold;
+        margin: 0;
+      }
+
+      .official-header {
+        text-align: right;
+        margin-bottom: 20px;
+        font-size: 10px;
+        color: #666;
+      }
+
+      .business-info {
+        margin-bottom: 20px;
+        background-color: #f5f5f5;
+        padding: 10px;
+        border-radius: 5px;
+      }
+
+      .form-section {
+        margin: 15px 0;
+        border: 1px solid #ccc;
+        padding: 15px;
+        border-radius: 5px;
+      }
+
+      .form-section h3 {
+        margin: 0 0 10px 0;
+        font-size: 12px;
+        color: #0066cc;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 5px;
+      }
+
+      .form-row {
+        display: flex;
+        margin: 8px 0;
+        align-items: center;
+      }
+
+      .form-label {
+        min-width: 150px;
+        font-weight: bold;
+      }
+
+      .form-value {
+        border-bottom: 1px dotted #333;
+        padding: 2px 5px;
+        min-width: 200px;
+      }
+
+      .checkbox-group {
+        margin: 10px 0;
+      }
+
+      .checkbox-item {
+        margin: 5px 0;
+        display: flex;
+        align-items: center;
+      }
+
+      .checkbox {
+        width: 12px;
+        height: 12px;
+        border: 1px solid #333;
+        margin-right: 8px;
+        display: inline-block;
+      }
+
+      .checkbox.checked::after {
+        content: "✓";
+        display: block;
+        text-align: center;
+        line-height: 10px;
+        font-size: 10px;
+      }
+
+      .important {
+        background-color: #f8d7da;
+        padding: 10px;
+        border-left: 4px solid #dc3545;
+        margin: 15px 0;
+      }
+
+      .signature-section {
+        margin-top: 40px;
+        display: flex;
+        justify-content: space-between;
+        gap: 30px;
+      }
+
+      .signature-box {
+        flex: 1;
+        border-top: 1px solid #333;
+        padding-top: 5px;
+        text-align: center;
+        margin-top: 50px;
+      }
+
+      .footer {
+        margin-top: 30px;
+        font-size: 10px;
+        color: #666;
+        border-top: 1px solid #ccc;
+        padding-top: 10px;
+      }
+
+      .document-list {
+        background-color: #e9ecef;
+        padding: 10px;
+        border-radius: 5px;
+        margin: 10px 0;
+      }
+
+      .document-list ul {
+        margin: 5px 0;
+        padding-left: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="official-header">
+      An die zuständige Fahrerlaubnisbehörde<br />
+      {{exam.authority_name}}<br />
+      {{exam.authority_address}}<br />
+      {{exam.authority_postcode}} {{exam.authority_city}}
+    </div>
+
+    <div class="header">
+      <h1>Antrag auf Zulassung zur Führerscheinprüfung</h1>
+      <p>Fahrerlaubnisklasse {{student.license_class}}</p>
+    </div>
+
+    <div class="business-info">
+      <strong>Antragstellende Fahrschule:</strong><br />
+      {{branch.name}}<br />
+      {{branch.address}}, {{branch.postcode}} {{branch.city}}<br />
+      Tel: {{branch.phone}} | E-Mail: {{branch.email}}<br />
+      Fahrschulerlaubnisnummer: {{branch.license_number}}
+    </div>
+
+    <div class="form-section">
+      <h3>1. Angaben zum Bewerber</h3>
+      <div class="form-row">
+        <span class="form-label">Familienname:</span>
+        <span class="form-value">{{student.last_name}}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">Vorname(n):</span>
+        <span class="form-value">{{student.first_name}}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">Geburtsdatum:</span>
+        <span class="form-value">{{student.birth_date}}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">Geburtsort:</span>
+        <span class="form-value">{{student.birth_place}}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">Staatsangehörigkeit:</span>
+        <span class="form-value">{{student.nationality}}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">Anschrift:</span>
+        <span class="form-value">{{student.address}}, {{student.postcode}} {{student.city}}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">Telefon:</span>
+        <span class="form-value">{{student.phone}}</span>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h3>2. Beantragte Prüfung</h3>
+      <div class="checkbox-group">
+        <div class="checkbox-item">
+          <span class="checkbox {{#if exam.is_theory}}checked{{/if}}"></span>
+          <span>Theoretische Prüfung für Klasse {{student.license_class}}</span>
+        </div>
+        <div class="checkbox-item">
+          <span class="checkbox {{#if exam.is_practical}}checked{{/if}}"></span>
+          <span>Praktische Prüfung für Klasse {{student.license_class}}</span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <span class="form-label">Gewünschter Prüfungstermin:</span>
+        <span class="form-value">{{exam.preferred_date}}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">Alternative Termine:</span>
+        <span class="form-value">{{exam.alternative_dates}}</span>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h3>3. Ausbildungsnachweis</h3>
+      <div class="form-row">
+        <span class="form-label">Theoretische Ausbildung:</span>
+        <span class="form-value"
+          >{{training.theory_lessons_completed}} von {{training.theory_lessons_required}}
+          Doppelstunden</span
+        >
+      </div>
+      <div class="form-row">
+        <span class="form-label">Praktische Ausbildung:</span>
+        <span class="form-value"
+          >{{training.practical_lessons_completed}} Fahrstunden à 45 Min.</span
+        >
+      </div>
+      <div class="form-row">
+        <span class="form-label">Sonderfahrten:</span>
+        <span class="form-value"
+          >{{training.special_drives_completed}} von {{training.special_drives_required}}
+          Fahrstunden</span
+        >
+      </div>
+      <div class="form-row">
+        <span class="form-label">Ausbildungsbeginn:</span>
+        <span class="form-value">{{training.start_date}}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">Ausbildungsende:</span>
+        <span class="form-value">{{training.end_date}}</span>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h3>4. Prüfungsreife</h3>
+      <div class="checkbox-group">
+        <div class="checkbox-item">
+          <span class="checkbox checked"></span>
+          <span>Der Bewerber hat die vorgeschriebene Mindestausbildung erhalten</span>
+        </div>
+        <div class="checkbox-item">
+          <span class="checkbox checked"></span>
+          <span>Der Bewerber ist ausreichend auf die Prüfung vorbereitet</span>
+        </div>
+        <div class="checkbox-item">
+          <span class="checkbox checked"></span>
+          <span>Alle erforderlichen Unterlagen liegen vor</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="document-list">
+      <strong>Beigefügte Unterlagen:</strong>
+      <ul>
+        <li>Ausbildungsnachweis der Fahrschule</li>
+        <li>Kopie des Personalausweises/Passes</li>
+        <li>Biometrisches Passbild</li>
+        <li>Nachweis über Erste-Hilfe-Kurs</li>
+        <li>Sehtest-Bescheinigung</li>
+        <li>{{#if student.is_minor}}Einverständniserklärung der Erziehungsberechtigten{{/if}}</li>
+        {{#if exam.additional_documents}}
+        <li>{{exam.additional_documents}}</li>
+        {{/if}}
+      </ul>
+    </div>
+
+    <div class="important">
+      <strong>Hinweis:</strong><br />
+      Die Fahrschule bestätigt hiermit, dass der Bewerber die erforderliche Ausbildung erhalten hat
+      und prüfungsreif ist. Bei vorzeitiger Prüfungsanmeldung ohne ausreichende Vorbereitung können
+      zusätzliche Kosten entstehen.
+    </div>
+
+    <div class="signature-section">
+      <div class="signature-box">
+        {{branch.city}}, den {{document.generated_date}}<br /><br />
+        _________________________________<br />
+        {{branch.owner_name}}<br />
+        (Fahrschulinhaber/Fahrlehrer)
+      </div>
+
+      <div class="signature-box">
+        {{student.city}}, den {{document.generated_date}}<br /><br />
+        _________________________________<br />
+        {{student.first_name}} {{student.last_name}}<br />
+        (Bewerber)
+      </div>
+    </div>
+
+    {{#if student.is_minor}}
+    <div class="signature-section">
+      <div class="signature-box">
+        _________________________________<br />
+        {{student.guardian_name}}<br />
+        (Erziehungsberechtigter)
+      </div>
+    </div>
+    {{/if}}
+
+    <div class="footer">
+      <strong>Für die Behörde:</strong><br />
+      Antrag eingegangen am: ________________<br />
+      Bearbeitet von: ________________<br />
+      Prüfungstermin zugeteilt: ________________<br /><br />
+
+      <strong>Dokument-ID:</strong> {{document.id}}<br />
+      <strong>Erstellt am:</strong> {{document.generated_date}}
+    </div>
+  </body>
+</html>
