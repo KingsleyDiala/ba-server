@@ -1,8 +1,7 @@
 import expressAsyncHandler from "express-async-handler";
 
-import { Response } from "express";
+import { Response, Request } from "express";
 import prisma from "@/prismaClient.js";
-import { AccountAuthRequest } from "./account-auth-middleware.js";
 import { Prisma } from "@prisma/client";
 
 // Utility to strip file/buffer/function fields from an object (shallow)
@@ -38,7 +37,7 @@ function stripFiles(obj: any) {
 }
 
 const auditLogMiddleware = (entity: Prisma.ModelName) =>
-  expressAsyncHandler(async (req: AccountAuthRequest, res: Response, next) => {
+  expressAsyncHandler(async (req: Request, res: Response, next) => {
     const userId = req.user?.id;
     if (!userId) {
       throw new Error("Unauthorized: No user found");

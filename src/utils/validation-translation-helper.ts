@@ -96,10 +96,12 @@ export function createValidationMessages(language: string = "en") {
       sizeMustBeNumber: () => t("file.size_must_be_number"),
       invalidType: () => t("file.invalid_type"),
       tooLarge: (max: number) => t("file.too_large", { max }),
+      fileTooLarge: (max: string) => t("file.file_too_large", { max }),
       invalidImageType: () => t("file.invalid_image_type"),
       imageTooLarge: (max: number) => t("file.image_too_large", { max }),
       onlyOneImage: () => t("file.only_one_image"),
       invalidFileId: () => t("file.invalid_file_id"),
+      signatureRequired: () => t("file.signature_required"),
     },
 
     // URL messages

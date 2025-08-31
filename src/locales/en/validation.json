@@ -63,10 +63,12 @@
     "size_must_be_number": "file_size must be a number",
     "invalid_type": "Invalid file type",
     "too_large": "File too large (max {{max}}MB)",
+    "file_too_large": "File too large (max {{max}})",
     "invalid_image_type": "Invalid image file type",
     "image_too_large": "Image file too large (max {{max}}MB)",
     "only_one_image": "Only one image file allowed",
-    "invalid_file_id": "Invalid fileId"
+    "invalid_file_id": "Invalid fileId",
+    "signature_required": "Signature file is required"
   },
   "url": {
     "invalid": "URL must be a valid URL",

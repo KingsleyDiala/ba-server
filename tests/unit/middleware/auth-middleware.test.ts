@@ -48,9 +48,26 @@ jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
   },
 }));
 
+// Mock express-async-handler
 jest.unstable_mockModule("express-async-handler", () => ({
   __esModule: true,
   default: (fn: any) => fn, // Return function as-is for testing
+}));
+
+// Mock the response translation helper
+jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", () => ({
+  __esModule: true,
+  getLanguageFromReq: jest.fn(() => "en"),
+  createResponseMessages: jest.fn(() => ({
+    error: {
+      auth: {
+        authenticationRequired: () => "Not authorized. No Access Token.",
+        invalidToken: () => "Not authorized. Invalid Access Token.",
+        accessDenied: () => "Access denied",
+        accountNotFound: () => "Account not found or inactive.",
+      },
+    },
+  })),
 }));
 
 // Import after mocks

@@ -32,8 +32,9 @@
     "current_password_incorrect": "Current password is incorrect",
     "password_must_be_different": "New password must be different from current password",
     "jwt_secret_not_set": "JWT_SECRET environment variable is not set.",
-    "invalid_token": "Invalid or expired token.",
-    "authentication_required": "User authentication required"
+    "invalid_token": "Not authorized. Invalid Access Token.",
+    "authentication_required": "Not authorized. No Access Token.",
+    "access_denied": "Access denied"
   },
   "database": {
     "connection_failed": "Database connection failed",

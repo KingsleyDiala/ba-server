@@ -371,3 +371,88 @@ export const validateDocumentQuery = expressAsyncHandler(
     }
   }
 );
+
+/**
+ * Validation middleware for student document signing parameters
+ */
+export const validateStudentDocumentParams = expressAsyncHandler(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const language = req.getLanguage?.() || "en";
+      const vm = createValidationMessages(language);
+
+      const paramsSchema = z.object({
+        studentId: z.string().uuid(vm.id.uuidRequired()),
+        documentId: z.string().uuid(vm.id.uuidRequired()),
+      });
+
+      paramsSchema.parse(req.params);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const language = req.getLanguage?.() || "en";
+        const vm = createValidationMessages(language);
+
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+/**
+ * Validation middleware for getting student documents
+ */
+export const validateGetStudentDocuments = expressAsyncHandler(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const language = req.getLanguage?.() || "en";
+      const vm = createValidationMessages(language);
+
+      // Validate params
+      const paramsSchema = z.object({
+        studentId: z.string().uuid(vm.id.uuidRequired()),
+      });
+
+      // Validate query parameters
+      const querySchema = z.object({
+        status: z
+          .enum(["DRAFT", "GENERATED", "SIGNED", "COMPLETED", "ARCHIVED", "EXPIRED"])
+          .optional(),
+        page: z
+          .union([z.string(), z.number()])
+          .transform(val => (typeof val === "string" ? parseInt(val, 10) : val))
+          .pipe(z.number().int().min(1))
+          .optional(),
+        limit: z
+          .union([z.string(), z.number()])
+          .transform(val => (typeof val === "string" ? parseInt(val, 10) : val))
+          .pipe(z.number().int().min(1).max(100))
+          .optional(),
+      });
+
+      paramsSchema.parse(req.params);
+      querySchema.parse(req.query);
+
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const language = req.getLanguage?.() || "en";
+        const vm = createValidationMessages(language);
+
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);

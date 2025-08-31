@@ -30,18 +30,6 @@ import {
 } from "../utils/response-translation-helper.js";
 import { Request, Response } from "express";
 
-// Extend Request interface to include authenticated account
-interface AuthenticatedRequest extends Request {
-  account: {
-    id: string;
-    email: string;
-    entity_type: string;
-    entity_id: string;
-    is_active: boolean;
-    email_verified: boolean;
-  };
-}
-
 // Request body interfaces
 interface RegisterAccountBody {
   email: string;
@@ -220,8 +208,8 @@ const loginAccount = expressAsyncHandler(
 
 // Logout from current device
 // Utility function to check if request is authenticated
-function isAuthenticatedRequest(req: Request): req is AuthenticatedRequest {
-  return (req as AuthenticatedRequest).account !== undefined;
+function isAuthenticatedRequest(req: Request): req is Request {
+  return req.account !== undefined;
 }
 
 const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) => {
@@ -234,7 +222,7 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
   try {
     // Try to get account info if authenticated
     const deviceId = req.headers["x-device-id"] as string;
-    let account: AuthenticatedRequest["account"] | undefined;
+    let account = req.account;
     if (isAuthenticatedRequest(req)) {
       account = req.account;
     }
@@ -310,7 +298,7 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response): P
 });
 
 // Logout from all devices
-const logoutAllDevices = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+const logoutAllDevices = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
   const account = req.account;
@@ -339,7 +327,7 @@ const logoutAllDevices = expressAsyncHandler(async (req: AuthenticatedRequest, r
 });
 
 // Get account profile
-const getAccountProfile = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+const getAccountProfile = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
   const account = req.account;
@@ -354,33 +342,31 @@ const getAccountProfile = expressAsyncHandler(async (req: AuthenticatedRequest, 
 });
 
 // Update account profile
-const updateAccountProfile = expressAsyncHandler(
-  async (req: AuthenticatedRequest, res: Response) => {
-    const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
-    const account = req.account;
-    const updateData = req.body;
+const updateAccountProfile = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+  const account = req.account;
+  const updateData = req.body;
 
-    const updatedAccount = await updateAccountService(account.id, updateData);
+  const updatedAccount = await updateAccountService(account.id, updateData);
 
-    // Log profile update
-    await createAuditLogService({
-      account_id: account.id,
-      action: "ACCOUNT_UPDATED",
-      entity: "Account",
-      entity_id: account.id,
-      new_values: updateData,
-      ip_address: req.ip,
-      user_agent: req.get("User-Agent"),
-    });
+  // Log profile update
+  await createAuditLogService({
+    account_id: account.id,
+    action: "ACCOUNT_UPDATED",
+    entity: "Account",
+    entity_id: account.id,
+    new_values: updateData,
+    ip_address: req.ip,
+    user_agent: req.get("User-Agent"),
+  });
 
-    res.status(200).json({
-      success: true,
-      message: rm.auth.profileUpdated(),
-      data: updatedAccount,
-    });
-  }
-);
+  res.status(200).json({
+    success: true,
+    message: rm.auth.profileUpdated(),
+    data: updatedAccount,
+  });
+});
 
 // Request password reset
 const requestPasswordReset = expressAsyncHandler(
@@ -450,7 +436,7 @@ const resetPassword = expressAsyncHandler(
 );
 
 // Change password (for authenticated users)
-const changePassword = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+const changePassword = expressAsyncHandler(async (req: Request, res: Response) => {
   const { current_password, new_password } = req.body as ChangePasswordBody;
   const accountId = req.account.id;
 
@@ -523,7 +509,7 @@ const verifyEmail = expressAsyncHandler(
 );
 
 // Get active sessions
-const getActiveSessions = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+const getActiveSessions = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
   const account = req.account;
@@ -608,7 +594,7 @@ const getAllAccounts = expressAsyncHandler(async (req: Request, res: Response) =
 
 // Delete accounts (admin only)
 const deleteAccounts = expressAsyncHandler(
-  async (req: Request<{}, {}, DeleteAccountsBody> & AuthenticatedRequest, res: Response) => {
+  async (req: Request<{}, {}, DeleteAccountsBody>, res: Response) => {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
