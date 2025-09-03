@@ -14,19 +14,12 @@ import { getLanguageFromReq, createResponseMessages } from "@/utils/response-tra
 // @desc        Get users
 // route        POST api/v1/users/
 // @access      Private
-const getUsersController: RequestHandler = asyncHandler(async (req, res, next) => {
+const getUsersController: RequestHandler = asyncHandler(async (_, res, next) => {
   try {
-    const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
-
     const record = await getAllUsersService();
     const userWithoutPassword = record.map(({ password, ...rest }) => rest);
 
-    res.status(200).json({
-      success: true,
-      message: rm.user.usersRetrieved(),
-      data: userWithoutPassword,
-    });
+    res.status(200).json(userWithoutPassword);
   } catch (error) {
     next(error);
   }
@@ -37,19 +30,12 @@ const getUsersController: RequestHandler = asyncHandler(async (req, res, next) =
 // @access      Private
 const getUserController: RequestHandler = asyncHandler(async (req: Request, res, next) => {
   try {
-    const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
-
     const { id }: { id?: string } = req.params;
 
     const record = await getUserService({ id: id });
     const response = (({ password, ...rest }) => rest)(record);
 
-    res.status(200).json({
-      success: true,
-      message: rm.user.userRetrieved(),
-      data: response,
-    });
+    res.status(200).json(response);
   } catch (error) {
     next(error);
   }
@@ -74,11 +60,7 @@ const updateUserController: RequestHandler = asyncHandler(async (req: Request, r
     const updatedRecord = await updateUserService(id, data);
     const responseData = (({ password, ...rest }) => rest)(updatedRecord);
 
-    res.status(200).json({
-      success: true,
-      message: rm.user.userUpdated(),
-      data: responseData,
-    });
+    res.status(200).json(responseData);
   } catch (error) {
     next(error);
   }
@@ -89,19 +71,12 @@ const updateUserController: RequestHandler = asyncHandler(async (req: Request, r
 // @access      private
 const createUserController: RequestHandler = asyncHandler(async (req: Request, res, next) => {
   try {
-    const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
-
     const { password, ...data } = req.body;
 
     const updatedRecord = await createUserService(data);
     const responseData = (({ password, ...rest }) => rest)(updatedRecord);
 
-    res.status(201).json({
-      success: true,
-      message: rm.user.userCreated(),
-      data: responseData,
-    });
+    res.status(201).json(responseData);
   } catch (error) {
     next(error);
   }
@@ -124,11 +99,7 @@ const deleteUserController: RequestHandler = asyncHandler(async (req, res, next)
 
     const action = await deleteUsersService(idsArray);
 
-    res.status(200).json({
-      success: true,
-      message: rm.user.usersDeleted(),
-      data: action,
-    });
+    res.status(200).json(action);
   } catch (error) {
     next(error);
   }

@@ -89,24 +89,20 @@ describe("User Controller Tests", () => {
 
       expect(userService.getAllUsersService).toHaveBeenCalled();
       expect(mockRes.status).toHaveBeenCalledWith(200);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: true,
-        message: "user.users_retrieved",
-        data: [
-          {
-            id: "user-1",
-            email: "user1@example.com",
-            name: "User One",
-            created_at: mockUsers[0].created_at,
-          },
-          {
-            id: "user-2",
-            email: "user2@example.com",
-            name: "User Two",
-            created_at: mockUsers[1].created_at,
-          },
-        ],
-      });
+      expect(mockRes.json).toHaveBeenCalledWith([
+        {
+          id: "user-1",
+          email: "user1@example.com",
+          name: "User One",
+          created_at: mockUsers[0].created_at,
+        },
+        {
+          id: "user-2",
+          email: "user2@example.com",
+          name: "User Two",
+          created_at: mockUsers[1].created_at,
+        },
+      ]);
     });
 
     it("should handle errors in getUsersController", async () => {
@@ -140,14 +136,10 @@ describe("User Controller Tests", () => {
       expect(userService.getUserService).toHaveBeenCalledWith({ id: "user-1" });
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
-        success: true,
-        message: "user.user_retrieved",
-        data: {
-          id: "user-1",
-          email: "user1@example.com",
-          name: "User One",
-          created_at: mockUser.created_at,
-        },
+        id: "user-1",
+        email: "user1@example.com",
+        name: "User One",
+        created_at: mockUser.created_at,
       });
     });
 
@@ -190,14 +182,10 @@ describe("User Controller Tests", () => {
       });
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
-        success: true,
-        message: "user.user_updated",
-        data: {
-          id: "user-1",
-          email: "updated@example.com",
-          name: "Updated User",
-          created_at: mockUpdatedUser.created_at,
-        },
+        id: "user-1",
+        email: "updated@example.com",
+        name: "Updated User",
+        created_at: mockUpdatedUser.created_at,
       });
     });
 
@@ -256,14 +244,10 @@ describe("User Controller Tests", () => {
       });
       expect(mockRes.status).toHaveBeenCalledWith(201);
       expect(mockRes.json).toHaveBeenCalledWith({
-        success: true,
-        message: "user.user_created",
-        data: {
-          id: "user-new",
-          email: "new@example.com",
-          name: "New User",
-          created_at: mockCreatedUser.created_at,
-        },
+        id: "user-new",
+        email: "new@example.com",
+        name: "New User",
+        created_at: mockCreatedUser.created_at,
       });
     });
 
@@ -296,11 +280,7 @@ describe("User Controller Tests", () => {
 
       expect(userService.deleteUsersService).toHaveBeenCalledWith(["user-1", "user-2"]);
       expect(mockRes.status).toHaveBeenCalledWith(200);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: true,
-        message: "user.users_deleted",
-        data: mockDeleteResult,
-      });
+      expect(mockRes.json).toHaveBeenCalledWith(mockDeleteResult);
     });
 
     it("should throw error when ids is missing", async () => {

@@ -22,7 +22,7 @@ export async function ensureSystemAccount(): Promise<void> {
     }
 
     // Create system account
-    const systemAccount = await prisma.account.create({
+    await prisma.account.create({
       data: {
         id: SYSTEM_ACCOUNT_ID,
         email: SYSTEM_EMAIL,
@@ -33,11 +33,6 @@ export async function ensureSystemAccount(): Promise<void> {
         provider: "system",
         provider_account_id: "system-001",
       },
-    });
-
-    console.log(`[${new Date().toISOString()}] System account created:`, {
-      id: systemAccount.id,
-      email: systemAccount.email,
     });
   } catch (error) {
     console.error(`[${new Date().toISOString()}] Failed to create system account:`, error);
