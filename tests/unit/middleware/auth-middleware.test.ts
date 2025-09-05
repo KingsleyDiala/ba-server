@@ -5,6 +5,7 @@ import { Request, Response, NextFunction } from "express";
 jest.unstable_mockModule("../../../src/services/db/auth/token-service.js", () => ({
   __esModule: true,
   verifyAccessToken: jest.fn(),
+  extractTokensFromRequest: jest.fn(),
 }));
 
 // Mock the role service
@@ -126,6 +127,11 @@ describe("Account Authentication Middleware Tests", () => {
 
       mockRequest.cookies = { accessToken: "valid-token" };
 
+      (tokenService.extractTokensFromRequest as jest.MockedFunction<any>).mockReturnValue({
+        accessToken: "valid-token",
+        refreshToken: undefined,
+      });
+
       (tokenService.verifyAccessToken as jest.MockedFunction<any>).mockResolvedValue({
         payload: mockPayload,
         session: mockSession,
@@ -134,6 +140,7 @@ describe("Account Authentication Middleware Tests", () => {
 
       await authenticateAccount(mockRequest as any, mockResponse as Response, mockNext);
 
+      expect(tokenService.extractTokensFromRequest).toHaveBeenCalledWith(mockRequest);
       expect(tokenService.verifyAccessToken).toHaveBeenCalledWith("valid-token");
       expect(mockRequest.user).toEqual({
         id: "account-1",
@@ -159,6 +166,11 @@ describe("Account Authentication Middleware Tests", () => {
 
       mockRequest.headers = { authorization: "Bearer valid-token" };
 
+      (tokenService.extractTokensFromRequest as jest.MockedFunction<any>).mockReturnValue({
+        accessToken: "valid-token",
+        refreshToken: undefined,
+      });
+
       (tokenService.verifyAccessToken as jest.MockedFunction<any>).mockResolvedValue({
         payload: mockPayload,
         session: mockSession,
@@ -167,6 +179,7 @@ describe("Account Authentication Middleware Tests", () => {
 
       await authenticateAccount(mockRequest as any, mockResponse as Response, mockNext);
 
+      expect(tokenService.extractTokensFromRequest).toHaveBeenCalledWith(mockRequest);
       expect(tokenService.verifyAccessToken).toHaveBeenCalledWith("valid-token");
       expect(mockRequest.user).toEqual({
         id: "account-1",
@@ -186,6 +199,11 @@ describe("Account Authentication Middleware Tests", () => {
         name: "Test User",
       };
       mockRequest.cookies = { "next-auth.session-token": "nextauth-token" };
+
+      (tokenService.extractTokensFromRequest as jest.MockedFunction<any>).mockReturnValue({
+        accessToken: undefined,
+        refreshToken: undefined,
+      });
 
       await authenticateAccount(mockRequest as any, mockResponse as Response, mockNext);
 
@@ -209,6 +227,11 @@ describe("Account Authentication Middleware Tests", () => {
       };
       mockRequest.cookies = { "__Secure-next-auth.session-token": "nextauth-production-token" };
 
+      (tokenService.extractTokensFromRequest as jest.MockedFunction<any>).mockReturnValue({
+        accessToken: undefined,
+        refreshToken: undefined,
+      });
+
       await authenticateAccount(mockRequest as any, mockResponse as Response, mockNext);
 
       expect(mockRequest.user).toEqual({
@@ -225,6 +248,11 @@ describe("Account Authentication Middleware Tests", () => {
       mockRequest.cookies = {};
       mockRequest.headers = {};
 
+      (tokenService.extractTokensFromRequest as jest.MockedFunction<any>).mockReturnValue({
+        accessToken: undefined,
+        refreshToken: undefined,
+      });
+
       try {
         await authenticateAccount(mockRequest as any, mockResponse as Response, mockNext);
       } catch (error) {
@@ -232,11 +260,17 @@ describe("Account Authentication Middleware Tests", () => {
         expect((error as any).message).toBe("Not authorized. No Access Token.");
       }
 
+      expect(tokenService.extractTokensFromRequest).toHaveBeenCalledWith(mockRequest);
       expect(mockNext).not.toHaveBeenCalled();
     });
 
     it("should not call next when token verification fails", async () => {
       mockRequest.cookies = { accessToken: "invalid-token" };
+
+      (tokenService.extractTokensFromRequest as jest.MockedFunction<any>).mockReturnValue({
+        accessToken: "invalid-token",
+        refreshToken: undefined,
+      });
 
       (tokenService.verifyAccessToken as jest.MockedFunction<any>).mockRejectedValue(
         new Error("Invalid token")
@@ -249,6 +283,7 @@ describe("Account Authentication Middleware Tests", () => {
         expect((error as any).message).toBe("Not authorized. Invalid Access Token.");
       }
 
+      expect(tokenService.extractTokensFromRequest).toHaveBeenCalledWith(mockRequest);
       expect(mockNext).not.toHaveBeenCalled();
     });
   });

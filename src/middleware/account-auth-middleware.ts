@@ -1,7 +1,7 @@
 /// <reference path="../types/express/index.d.ts" />
 import expressAsyncHandler from "express-async-handler";
 import { Request, Response, NextFunction } from "express";
-import { verifyAccessToken } from "../services/db/auth/token-service.js";
+import { verifyAccessToken, extractTokensFromRequest } from "../services/db/auth/token-service.js";
 import { hasAccountRoles, hasAccountPermissions } from "../services/db/auth/role-service.js";
 import { UnauthorizedError } from "./appError.js";
 import { getNextAuthSessionToken } from "./nextauth-middleware.js";
@@ -22,14 +22,13 @@ export const authenticateAccount = expressAsyncHandler(
     if (req.isNextAuthRequest && req.accessToken) {
       token = req.accessToken;
     }
-    // Priority 2: Extract access token from cookies or Authorization header (fallback)
-    else if (req.cookies?.accessToken) {
-      token = req.cookies.accessToken;
-    } else if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
-      token = req.headers.authorization.split(" ")[1];
+    // Priority 2: Extract access token from cookies or Authorization header (Bearer token)
+    else {
+      const { accessToken } = extractTokensFromRequest(req);
+      token = accessToken;
     }
     // Priority 3: Check if NextAuth middleware already extracted user data
-    else if (req.isNextAuthRequest && req.userAccount) {
+    if (!token && req.isNextAuthRequest && req.userAccount) {
       // NextAuth middleware already processed the session and extracted user data
       req.user = {
         id: req.userAccount.id,
