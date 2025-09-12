@@ -243,9 +243,7 @@ async function revokeSessionByDeviceService(
 
   // Revoke the session using the existing function
   return revokeSessionService(session.id, account_id);
-}
-
-// Revoke all sessions for account
+} // Revoke all sessions for account
 async function revokeAllSessionsService(account_id: string): Promise<number> {
   // First revoke all refresh tokens for all sessions
   const sessions = await prisma.session.findMany({
@@ -479,6 +477,7 @@ async function completeLoginFlowService(
   device_session: DeviceSession;
   login_log: LoginLog;
 }> {
+  // Generate device ID consistently (same as in token-service.ts)
   const ip_address = req.ip || req.connection.remoteAddress || "unknown";
   const user_agent = req.get("User-Agent") || "unknown";
   const device_id = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
