@@ -53,6 +53,15 @@ router.post("/register", authenticateAccount, validateAccountRegistration, regis
 router.post("/logout", logoutAccount); // No auth required - logout should always work
 router.post("/logout-all", authenticateAccount, logoutAllDevices);
 router.post("/refresh-token", refreshTokenLimiter, refreshTokens); // No auth required, uses refresh token from cookie
+// Dynamic import for validateSession to avoid Jest ES module issues
+router.get("/validate", async (req, res, next) => {
+  try {
+    const { validateSession } = await import("../controllers/account-controller.js");
+    await validateSession(req, res, next);
+  } catch (error) {
+    next(error);
+  }
+}); // No auth required, validates session from cookies
 router.get("/profile", authenticate, getAccountProfile);
 router.put("/profile", authenticate, validateProfileUpdate, updateAccountProfile);
 router.post(

@@ -22,12 +22,12 @@ const createErrorResponse = (message: string, errorCode: string, retryAfter?: nu
   ...(retryAfter !== undefined && { retryAfter }),
 });
 
-// Rate Limiter for refresh token requests: 1 request per minute per IP
+// Rate Limiter for refresh token requests: 5 requests per minute per IP (increased for testing)
 export const refreshTokenLimiter = isDev
   ? noop
   : rateLimit({
       windowMs: 60 * 1000, // 1 minute
-      max: 1, // Limit each IP to 1 refresh request per minute
+      max: 5, // Increased from 1 to 5 to handle race conditions during testing
       standardHeaders: true,
       legacyHeaders: false,
       message: (_: Request, res: Response) => {
@@ -71,8 +71,8 @@ export const globalLimiter = isDev
 export const authLimiter = isDev
   ? noop
   : rateLimit({
-      windowMs: 15 * 60 * 1000, // 15 minutes (increased from 10 for better UX)
-      max: 5, // Limit each IP to 5 requests per window (reduced from 10 for security)
+      windowMs: 1 * 60 * 1000, // 1 minutes
+      max: 1, // Limit each IP to 1 requests per window
       standardHeaders: true,
       legacyHeaders: false,
       message: (_: Request, res: Response) => {

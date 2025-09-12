@@ -30,6 +30,11 @@ import {
 } from "../utils/response-translation-helper.js";
 import { Request, Response } from "express";
 
+// Token expiry constants
+const ACCESS_TOKEN_EXPIRY = 2 * 60 * 1000; // 2 minutes (for testing)
+const REFRESH_TOKEN_DEFAULT_EXPIRY = 6 * 60 * 60 * 1000; // 6 hours
+const REFRESH_TOKEN_EXTENDED_EXPIRY = 7 * 24 * 60 * 60 * 1000; // 7 days
+
 // Request body interfaces
 interface RegisterAccountBody {
   email: string;
@@ -41,6 +46,7 @@ interface RegisterAccountBody {
 interface LoginAccountBody {
   email: string;
   password: string;
+  extendRefreshToken?: boolean; // Optional field to extend refresh token to 7 days
 }
 
 interface ResetPasswordBody {
@@ -122,7 +128,7 @@ const loginAccount = expressAsyncHandler(
   async (req: Request<{}, {}, LoginAccountBody>, res: Response) => {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
-    const { email, password } = req.body;
+    const { email, password, extendRefreshToken = false } = req.body;
 
     try {
       // Authenticate account
@@ -141,19 +147,24 @@ const loginAccount = expressAsyncHandler(
         user_agent: req.get("User-Agent"),
       });
 
+      // Calculate refresh token max age based on extendRefreshToken option
+      const refreshTokenMaxAge = extendRefreshToken
+        ? REFRESH_TOKEN_EXTENDED_EXPIRY // 7 days if extended
+        : REFRESH_TOKEN_DEFAULT_EXPIRY; // 6 hours default
+
       // Set tokens as HTTP-only cookies
       res.cookie("accessToken", loginData.tokens.accessToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: 15 * 60 * 1000, // 15 minutes
+        maxAge: ACCESS_TOKEN_EXPIRY,
       });
 
       res.cookie("refreshToken", loginData.tokens.refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        maxAge: refreshTokenMaxAge,
       });
 
       res.status(200).json({
@@ -169,6 +180,12 @@ const loginAccount = expressAsyncHandler(
             email_verified: account.email_verified,
           },
           permissions: [],
+          tokenInfo: {
+            accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY, // milliseconds
+            refreshTokenExpiresIn: refreshTokenMaxAge, // milliseconds
+            accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
+            refreshTokenExpiresAt: new Date(Date.now() + refreshTokenMaxAge).toISOString(),
+          },
         },
       });
     } catch (error: any) {
@@ -255,7 +272,7 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
 });
 
 // Refresh tokens
-const refreshTokens = expressAsyncHandler(async (req: Request, res: Response): Promise<void> => {
+const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
   const refreshToken = req.cookies.refreshToken;
@@ -274,22 +291,43 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response): P
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 15 * 60 * 1000, // 15 minutes
+      maxAge: ACCESS_TOKEN_EXPIRY,
     });
 
     res.cookie("refreshToken", newTokens.refreshToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      maxAge: REFRESH_TOKEN_DEFAULT_EXPIRY,
     });
 
     res.status(200).json({
       success: true,
       message: rm.auth.tokensRefreshed(),
+      data: {
+        tokenInfo: {
+          accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY, // milliseconds
+          refreshTokenExpiresIn: REFRESH_TOKEN_DEFAULT_EXPIRY, // milliseconds
+          accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
+          refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_DEFAULT_EXPIRY).toISOString(),
+        },
+      },
     });
-  } catch (error) {
-    // Clear invalid cookies
+  } catch (error: any) {
+    // Handle specific refresh token errors
+    if (error.message === "REFRESH_TOKEN_RACE_CONDITION") {
+      // Don't clear cookies for race conditions - another request might have succeeded
+      res.status(409).json({
+        success: false,
+        error: "REFRESH_TOKEN_RACE_CONDITION",
+        message: "Token refresh already in progress. Please retry your original request.",
+        retryable: true,
+        retryAfter: 1000, // Suggest retry after 1 second
+      });
+      return;
+    }
+
+    // Clear invalid cookies for other errors
     res.clearCookie("accessToken");
     res.clearCookie("refreshToken");
 
@@ -621,6 +659,144 @@ const deleteAccounts = expressAsyncHandler(
   }
 );
 
+// Validate current session - check token validity and refresh if needed
+const validateSession = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
+  const accessToken = req.cookies.accessToken;
+  const refreshToken = req.cookies.refreshToken;
+
+  try {
+    // First, try to validate the access token
+    if (accessToken) {
+      try {
+        const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
+        const { account } = await verifyAccessToken(accessToken);
+
+        // Access token is valid, return user data
+        res.status(200).json({
+          success: true,
+          message: "Session is valid",
+          data: {
+            account: {
+              id: account.id,
+              email: account.email,
+              entity_type: account.entity_type,
+              entity_id: account.entity_id,
+              is_active: account.is_active,
+              email_verified: account.email_verified,
+            },
+            permissions: [], // TODO: Get actual user permissions
+            tokenInfo: {
+              accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY,
+              refreshTokenExpiresIn: REFRESH_TOKEN_DEFAULT_EXPIRY,
+              accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
+              refreshTokenExpiresAt: new Date(
+                Date.now() + REFRESH_TOKEN_DEFAULT_EXPIRY
+              ).toISOString(),
+            },
+          },
+        });
+        return;
+      } catch (accessTokenError) {
+        // Access token is invalid/expired, try to refresh
+        console.log("Access token invalid, attempting refresh...");
+      }
+    }
+
+    // Access token is missing or invalid, try refresh token
+    if (!refreshToken) {
+      res.status(401).json({
+        success: false,
+        error: "NO_VALID_TOKENS",
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    try {
+      // Attempt to refresh tokens
+      const newTokens = await refreshTokensService(refreshToken);
+
+      // Set new tokens as HTTP-only cookies
+      res.cookie("accessToken", newTokens.accessToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        maxAge: ACCESS_TOKEN_EXPIRY,
+      });
+
+      res.cookie("refreshToken", newTokens.refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        maxAge: REFRESH_TOKEN_DEFAULT_EXPIRY,
+      });
+
+      // Get user data from the new access token
+      const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
+      const { account } = await verifyAccessToken(newTokens.accessToken);
+
+      res.status(200).json({
+        success: true,
+        message: "Session refreshed and valid",
+        data: {
+          account: {
+            id: account.id,
+            email: account.email,
+            entity_type: account.entity_type,
+            entity_id: account.entity_id,
+            is_active: account.is_active,
+            email_verified: account.email_verified,
+          },
+          permissions: [], // TODO: Get actual user permissions
+          tokenInfo: {
+            accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY,
+            refreshTokenExpiresIn: REFRESH_TOKEN_DEFAULT_EXPIRY,
+            accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
+            refreshTokenExpiresAt: new Date(
+              Date.now() + REFRESH_TOKEN_DEFAULT_EXPIRY
+            ).toISOString(),
+          },
+          refreshed: true, // Indicate that tokens were refreshed
+        },
+      });
+      return;
+    } catch (refreshError: any) {
+      // Handle specific refresh token errors
+      if (refreshError.message === "REFRESH_TOKEN_RACE_CONDITION") {
+        res.status(409).json({
+          success: false,
+          error: "REFRESH_TOKEN_RACE_CONDITION",
+          message: "Token refresh already in progress. Please retry your request.",
+          retryable: true,
+          retryAfter: 1000,
+        });
+        return;
+      }
+
+      // Clear invalid cookies
+      res.clearCookie("accessToken");
+      res.clearCookie("refreshToken");
+
+      res.status(401).json({
+        success: false,
+        error: "INVALID_SESSION",
+        message: "Session has expired",
+      });
+      return;
+    }
+  } catch (error: any) {
+    console.error("Session validation error:", error);
+    res.status(401).json({
+      success: false,
+      error: "SESSION_VALIDATION_FAILED",
+      message: rm.error.auth.authenticationRequired(),
+    });
+  }
+});
+
 export {
   registerAccount,
   loginAccount,
@@ -638,4 +814,5 @@ export {
   getAccountByEntity,
   getAllAccounts,
   deleteAccounts,
+  validateSession,
 };

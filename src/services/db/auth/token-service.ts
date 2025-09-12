@@ -44,10 +44,10 @@ interface TokenVerificationResult {
 }
 
 // Configuration constants
-const ACCESS_TOKEN_EXPIRY = "15m"; // 15 minutes
-const REFRESH_TOKEN_EXPIRY = "7d"; // 7 days
-const ACCESS_TOKEN_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes in milliseconds
-const REFRESH_TOKEN_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds
+const ACCESS_TOKEN_EXPIRY = "2m"; // 2 minutes (for testing)
+const REFRESH_TOKEN_EXPIRY = "6h"; // 6 hours
+const ACCESS_TOKEN_EXPIRY_MS = 2 * 60 * 1000; // 2 minutes in milliseconds (for testing)
+const REFRESH_TOKEN_EXPIRY_MS = 6 * 60 * 60 * 1000; // 6 hours in milliseconds
 
 // Generate JWT secret for refresh tokens (can be different from access token secret)
 const REFRESH_TOKEN_SECRET = env.JWT_SECRET + "_REFRESH";
@@ -209,7 +209,24 @@ export async function refreshTokens(refreshTokenString: string): Promise<TokenPa
     });
 
     if (!refreshTokenRecord) {
-      // If refresh token is not found, it might be reused - revoke all tokens in family
+      // Check if this token was recently revoked (within last 30 seconds) - indicates race condition
+      const recentlyRevokedToken = await prisma.refreshToken.findFirst({
+        where: {
+          token: refreshTokenString,
+          account_id: payload.account_id,
+          session_id: payload.session_id,
+          token_family: payload.token_family,
+          is_revoked: true,
+          updated_at: { gt: new Date(Date.now() - 30000) }, // Last 30 seconds
+        },
+      });
+
+      if (recentlyRevokedToken) {
+        // This is likely a race condition - token was just used by another request
+        throw new UnauthorizedError("REFRESH_TOKEN_RACE_CONDITION");
+      }
+
+      // If refresh token is not found and not recently revoked, it might be reused - revoke all tokens in family
       await revokeTokenFamily(payload.token_family);
       throw new UnauthorizedError(serviceMessages.auth.refreshTokenNotFound());
     }
@@ -301,7 +318,7 @@ export function setTokenCookies(res: Response, tokens: TokenPair, domain?: strin
     secure: isProduction,
     sameSite: "strict",
     maxAge: REFRESH_TOKEN_EXPIRY_MS,
-    path: "/api/v1/accounts/refresh", // Only send refresh token to refresh endpoint
+    path: "/", // Make refresh token available to all paths
     ...(domain && { domain }),
   });
 }
@@ -316,7 +333,7 @@ export function clearTokenCookies(res: Response, domain?: string): void {
   });
 
   res.clearCookie("refreshToken", {
-    path: "/api/v1/accounts/refresh",
+    path: "/",
     ...(domain && { domain }),
   });
 

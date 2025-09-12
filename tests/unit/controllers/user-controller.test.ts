@@ -136,10 +136,13 @@ describe("User Controller Tests", () => {
       expect(userService.getUserService).toHaveBeenCalledWith({ id: "user-1" });
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
-        id: "user-1",
-        email: "user1@example.com",
-        name: "User One",
-        created_at: mockUser.created_at,
+        success: true,
+        data: {
+          id: "user-1",
+          email: "user1@example.com",
+          name: "User One",
+          created_at: mockUser.created_at,
+        },
       });
     });
 

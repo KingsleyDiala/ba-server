@@ -295,14 +295,14 @@ describe("Account Controller Tests", () => {
         httpOnly: true,
         secure: false,
         sameSite: "lax",
-        maxAge: 15 * 60 * 1000,
+        maxAge: 2 * 60 * 1000, // 2 minutes
       });
 
       expect(mockRes.cookie).toHaveBeenCalledWith("refreshToken", "refresh-token", {
         httpOnly: true,
         secure: false,
         sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
+        maxAge: 6 * 60 * 60 * 1000, // 6 hours default
       });
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
@@ -312,8 +312,41 @@ describe("Account Controller Tests", () => {
         data: {
           account: mockAccount,
           permissions: [],
+          tokenInfo: {
+            accessTokenExpiresIn: 2 * 60 * 1000, // 2 minutes
+            refreshTokenExpiresIn: 6 * 60 * 60 * 1000, // 6 hours default
+            accessTokenExpiresAt: expect.any(String),
+            refreshTokenExpiresAt: expect.any(String),
+          },
         },
       });
+    });
+
+    it("should login successfully with extended refresh token", async () => {
+      accountService.authenticateAccountService.mockResolvedValue(mockAccount);
+      sessionService.completeLoginFlowService.mockResolvedValue({
+        tokens: {
+          accessToken: "access-token",
+          refreshToken: "refresh-token",
+        },
+      });
+
+      mockReq.body = {
+        email: "test@example.com",
+        password: "password123",
+        extendRefreshToken: true,
+      };
+
+      await loginAccount(mockReq, mockRes, mockNext);
+
+      expect(mockRes.cookie).toHaveBeenCalledWith("refreshToken", "refresh-token", {
+        httpOnly: true,
+        secure: false,
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days when extended
+      });
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
     });
 
     it("should handle account not found error", async () => {
@@ -391,7 +424,14 @@ describe("Account Controller Tests", () => {
         httpOnly: true,
         secure: true,
         sameSite: "none",
-        maxAge: 15 * 60 * 1000,
+        maxAge: 2 * 60 * 1000, // 2 minutes
+      });
+
+      expect(mockRes.cookie).toHaveBeenCalledWith("refreshToken", "refresh-token", {
+        httpOnly: true,
+        secure: true,
+        sameSite: "none",
+        maxAge: 6 * 60 * 60 * 1000, // 6 hours default
       });
     });
   });
@@ -459,6 +499,14 @@ describe("Account Controller Tests", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         message: "Tokens refreshed successfully",
+        data: {
+          tokenInfo: {
+            accessTokenExpiresIn: 2 * 60 * 1000, // 2 minutes
+            refreshTokenExpiresIn: 6 * 60 * 60 * 1000, // 6 hours default
+            accessTokenExpiresAt: expect.any(String),
+            refreshTokenExpiresAt: expect.any(String),
+          },
+        },
       });
     });
   });
