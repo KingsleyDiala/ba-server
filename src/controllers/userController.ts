@@ -35,7 +35,7 @@ const getUserController: RequestHandler = asyncHandler(async (req: Request, res,
     const record = await getUserService({ id: id });
     const response = (({ password, ...rest }) => rest)(record);
 
-    res.status(200).json(response);
+    res.status(200).json({ success: true, data: response });
   } catch (error) {
     next(error);
   }

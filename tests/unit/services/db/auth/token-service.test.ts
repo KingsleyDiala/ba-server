@@ -73,14 +73,20 @@ const {
   cleanupExpiredTokens,
 } = await import("../../../../../src/services/db/auth/token-service.js");
 
-const { UnauthorizedError, NotFoundError } = await import("../../../../../src/middleware/appError.js");
+const { UnauthorizedError, NotFoundError } = await import(
+  "../../../../../src/middleware/appError.js"
+);
 
 describe("Token Service Tests", () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
     // Reset environment variables
-    process.env.NODE_ENV = "development";
+    Object.defineProperty(process.env, "NODE_ENV", {
+      value: "development",
+      writable: true,
+      configurable: true,
+    });
   });
 
   describe("generateTokenPair", () => {
@@ -138,7 +144,7 @@ describe("Token Service Tests", () => {
         },
         "test-jwt-secret",
         {
-          expiresIn: "15m",
+          expiresIn: "2m",
         }
       );
 
@@ -152,7 +158,7 @@ describe("Token Service Tests", () => {
         },
         "test-jwt-secret_REFRESH",
         {
-          expiresIn: "7d",
+          expiresIn: "6h",
         }
       );
 
@@ -192,7 +198,7 @@ describe("Token Service Tests", () => {
         },
         "test-jwt-secret_REFRESH",
         {
-          expiresIn: "7d",
+          expiresIn: "6h",
         }
       );
 
@@ -474,7 +480,11 @@ describe("Token Service Tests", () => {
     });
 
     it("should set cookies in development environment", () => {
-      process.env.NODE_ENV = "development";
+      Object.defineProperty(process.env, "NODE_ENV", {
+        value: "development",
+        writable: true,
+        configurable: true,
+      });
 
       setTokenCookies(mockResponse, mockTokens);
 
@@ -482,7 +492,7 @@ describe("Token Service Tests", () => {
         httpOnly: true,
         secure: false,
         sameSite: "strict",
-        maxAge: 15 * 60 * 1000, // 15 minutes
+        maxAge: 2 * 60 * 1000, // 2 minutes
         path: "/",
       });
 
@@ -490,13 +500,17 @@ describe("Token Service Tests", () => {
         httpOnly: true,
         secure: false,
         sameSite: "strict",
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        path: "/api/v1/accounts/refresh",
+        maxAge: 6 * 60 * 60 * 1000, // 6 hours
+        path: "/",
       });
     });
 
     it("should set cookies in production environment", () => {
-      process.env.NODE_ENV = "production";
+      Object.defineProperty(process.env, "NODE_ENV", {
+        value: "production",
+        writable: true,
+        configurable: true,
+      });
 
       setTokenCookies(mockResponse, mockTokens);
 
@@ -504,7 +518,7 @@ describe("Token Service Tests", () => {
         httpOnly: true,
         secure: true,
         sameSite: "strict",
-        maxAge: 15 * 60 * 1000,
+        maxAge: 2 * 60 * 1000, // 2 minutes
         path: "/",
       });
 
@@ -512,8 +526,8 @@ describe("Token Service Tests", () => {
         httpOnly: true,
         secure: true,
         sameSite: "strict",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        path: "/api/v1/accounts/refresh",
+        maxAge: 6 * 60 * 60 * 1000, // 6 hours
+        path: "/",
       });
     });
 
@@ -524,7 +538,16 @@ describe("Token Service Tests", () => {
         httpOnly: true,
         secure: false,
         sameSite: "strict",
-        maxAge: 15 * 60 * 1000,
+        maxAge: 2 * 60 * 1000, // 2 minutes
+        path: "/",
+        domain: "example.com",
+      });
+
+      expect(mockResponse.cookie).toHaveBeenCalledWith("refreshToken", "refresh-token", {
+        httpOnly: true,
+        secure: false,
+        sameSite: "strict",
+        maxAge: 6 * 60 * 60 * 1000, // 6 hours
         path: "/",
         domain: "example.com",
       });
@@ -548,7 +571,7 @@ describe("Token Service Tests", () => {
       });
 
       expect(mockResponse.clearCookie).toHaveBeenCalledWith("refreshToken", {
-        path: "/api/v1/accounts/refresh",
+        path: "/",
       });
 
       expect(mockResponse.clearCookie).toHaveBeenCalledWith("jwt", {
@@ -565,7 +588,7 @@ describe("Token Service Tests", () => {
       });
 
       expect(mockResponse.clearCookie).toHaveBeenCalledWith("refreshToken", {
-        path: "/api/v1/accounts/refresh",
+        path: "/",
         domain: "example.com",
       });
 
