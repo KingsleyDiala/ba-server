@@ -144,7 +144,7 @@ describe("Token Service Tests", () => {
         },
         "test-jwt-secret",
         {
-          expiresIn: "2m",
+          expiresIn: "15m",
         }
       );
 
@@ -486,17 +486,25 @@ describe("Token Service Tests", () => {
         configurable: true,
       });
 
-      setTokenCookies(mockResponse, mockTokens);
+      setTokenCookies(mockResponse, mockTokens, "test-device-id");
 
       expect(mockResponse.cookie).toHaveBeenCalledWith("accessToken", "access-token", {
         httpOnly: true,
         secure: false,
         sameSite: "strict",
-        maxAge: 2 * 60 * 1000, // 2 minutes
+        maxAge: 15 * 60 * 1000, // 15 minutes
         path: "/",
       });
 
       expect(mockResponse.cookie).toHaveBeenCalledWith("refreshToken", "refresh-token", {
+        httpOnly: true,
+        secure: false,
+        sameSite: "strict",
+        maxAge: 6 * 60 * 60 * 1000, // 6 hours
+        path: "/",
+      });
+
+      expect(mockResponse.cookie).toHaveBeenCalledWith("deviceId", "test-device-id", {
         httpOnly: true,
         secure: false,
         sameSite: "strict",
@@ -512,13 +520,13 @@ describe("Token Service Tests", () => {
         configurable: true,
       });
 
-      setTokenCookies(mockResponse, mockTokens);
+      setTokenCookies(mockResponse, mockTokens, "test-device-id");
 
       expect(mockResponse.cookie).toHaveBeenCalledWith("accessToken", "access-token", {
         httpOnly: true,
         secure: true,
         sameSite: "strict",
-        maxAge: 2 * 60 * 1000, // 2 minutes
+        maxAge: 15 * 60 * 1000, // 15 minutes
         path: "/",
       });
 
@@ -529,21 +537,38 @@ describe("Token Service Tests", () => {
         maxAge: 6 * 60 * 60 * 1000, // 6 hours
         path: "/",
       });
+
+      expect(mockResponse.cookie).toHaveBeenCalledWith("deviceId", "test-device-id", {
+        httpOnly: true,
+        secure: true,
+        sameSite: "strict",
+        maxAge: 6 * 60 * 60 * 1000, // 6 hours
+        path: "/",
+      });
     });
 
     it("should set cookies with custom domain", () => {
-      setTokenCookies(mockResponse, mockTokens, "example.com");
+      setTokenCookies(mockResponse, mockTokens, "test-device-id", "example.com");
 
       expect(mockResponse.cookie).toHaveBeenCalledWith("accessToken", "access-token", {
         httpOnly: true,
         secure: false,
         sameSite: "strict",
-        maxAge: 2 * 60 * 1000, // 2 minutes
+        maxAge: 15 * 60 * 1000, // 15 minutes
         path: "/",
         domain: "example.com",
       });
 
       expect(mockResponse.cookie).toHaveBeenCalledWith("refreshToken", "refresh-token", {
+        httpOnly: true,
+        secure: false,
+        sameSite: "strict",
+        maxAge: 6 * 60 * 60 * 1000, // 6 hours
+        path: "/",
+        domain: "example.com",
+      });
+
+      expect(mockResponse.cookie).toHaveBeenCalledWith("deviceId", "test-device-id", {
         httpOnly: true,
         secure: false,
         sameSite: "strict",
@@ -574,6 +599,10 @@ describe("Token Service Tests", () => {
         path: "/",
       });
 
+      expect(mockResponse.clearCookie).toHaveBeenCalledWith("deviceId", {
+        path: "/",
+      });
+
       expect(mockResponse.clearCookie).toHaveBeenCalledWith("jwt", {
         path: "/",
       });
@@ -592,6 +621,11 @@ describe("Token Service Tests", () => {
         domain: "example.com",
       });
 
+      expect(mockResponse.clearCookie).toHaveBeenCalledWith("deviceId", {
+        path: "/",
+        domain: "example.com",
+      });
+
       expect(mockResponse.clearCookie).toHaveBeenCalledWith("jwt", {
         path: "/",
         domain: "example.com",
@@ -605,6 +639,7 @@ describe("Token Service Tests", () => {
         cookies: {
           accessToken: "cookie-access-token",
           refreshToken: "cookie-refresh-token",
+          deviceId: "cookie-device-id",
         },
         headers: {},
       } as any;
@@ -614,6 +649,7 @@ describe("Token Service Tests", () => {
       expect(result).toEqual({
         accessToken: "cookie-access-token",
         refreshToken: "cookie-refresh-token",
+        deviceId: "cookie-device-id",
       });
     });
 
@@ -630,6 +666,7 @@ describe("Token Service Tests", () => {
       expect(result).toEqual({
         accessToken: "header-access-token",
         refreshToken: undefined,
+        deviceId: undefined,
       });
     });
 
@@ -648,6 +685,7 @@ describe("Token Service Tests", () => {
       expect(result).toEqual({
         accessToken: "cookie-access-token",
         refreshToken: undefined,
+        deviceId: undefined,
       });
     });
 
@@ -662,6 +700,7 @@ describe("Token Service Tests", () => {
       expect(result).toEqual({
         accessToken: undefined,
         refreshToken: undefined,
+        deviceId: undefined,
       });
     });
 
@@ -678,6 +717,45 @@ describe("Token Service Tests", () => {
       expect(result).toEqual({
         accessToken: undefined,
         refreshToken: undefined,
+        deviceId: undefined,
+      });
+    });
+
+    it("should extract device ID from header when not in cookies", () => {
+      const mockRequest = {
+        cookies: {
+          accessToken: "cookie-access-token",
+        },
+        headers: {
+          "x-device-id": "header-device-id",
+        },
+      } as any;
+
+      const result = extractTokensFromRequest(mockRequest);
+
+      expect(result).toEqual({
+        accessToken: "cookie-access-token",
+        refreshToken: undefined,
+        deviceId: "header-device-id",
+      });
+    });
+
+    it("should prioritize cookie device ID over header", () => {
+      const mockRequest = {
+        cookies: {
+          deviceId: "cookie-device-id",
+        },
+        headers: {
+          "x-device-id": "header-device-id",
+        },
+      } as any;
+
+      const result = extractTokensFromRequest(mockRequest);
+
+      expect(result).toEqual({
+        accessToken: undefined,
+        refreshToken: undefined,
+        deviceId: "cookie-device-id",
       });
     });
   });

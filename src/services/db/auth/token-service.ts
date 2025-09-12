@@ -7,6 +7,13 @@ import { UnauthorizedError, NotFoundError } from "../../../middleware/appError.j
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { Account, Session } from "@prisma/client";
 
+// Utility function to generate consistent device ID
+export function generateDeviceId(req: Request): string {
+  const ip_address = req.ip || req.connection.remoteAddress || "unknown";
+  const user_agent = req.get("User-Agent") || "unknown";
+  return crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
+}
+
 // Token payload interfaces
 interface AccessTokenPayload {
   account_id: string;
@@ -44,9 +51,9 @@ interface TokenVerificationResult {
 }
 
 // Configuration constants
-const ACCESS_TOKEN_EXPIRY = "2m"; // 2 minutes (for testing)
+const ACCESS_TOKEN_EXPIRY = "15m"; // 15 minutes
 const REFRESH_TOKEN_EXPIRY = "6h"; // 6 hours
-const ACCESS_TOKEN_EXPIRY_MS = 2 * 60 * 1000; // 2 minutes in milliseconds (for testing)
+const ACCESS_TOKEN_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes in milliseconds
 const REFRESH_TOKEN_EXPIRY_MS = 6 * 60 * 60 * 1000; // 6 hours in milliseconds
 
 // Generate JWT secret for refresh tokens (can be different from access token secret)
@@ -297,9 +304,14 @@ export async function revokeAccountTokens(accountId: string): Promise<void> {
 }
 
 /**
- * Set HTTP-only cookies for tokens
+ * Set HTTP-only cookies for tokens and device ID
  */
-export function setTokenCookies(res: Response, tokens: TokenPair, domain?: string): void {
+export function setTokenCookies(
+  res: Response,
+  tokens: TokenPair,
+  deviceId: string,
+  domain?: string
+): void {
   const isProduction = process.env.NODE_ENV === "production";
 
   // Set access token cookie
@@ -321,10 +333,20 @@ export function setTokenCookies(res: Response, tokens: TokenPair, domain?: strin
     path: "/", // Make refresh token available to all paths
     ...(domain && { domain }),
   });
+
+  // Set device ID cookie
+  res.cookie("deviceId", deviceId, {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: "strict",
+    maxAge: REFRESH_TOKEN_EXPIRY_MS, // Same as refresh token
+    path: "/",
+    ...(domain && { domain }),
+  });
 }
 
 /**
- * Clear token cookies
+ * Clear token cookies and device ID
  */
 export function clearTokenCookies(res: Response, domain?: string): void {
   res.clearCookie("accessToken", {
@@ -337,6 +359,11 @@ export function clearTokenCookies(res: Response, domain?: string): void {
     ...(domain && { domain }),
   });
 
+  res.clearCookie("deviceId", {
+    path: "/",
+    ...(domain && { domain }),
+  });
+
   // Also clear legacy jwt cookie if it exists
   res.clearCookie("jwt", {
     path: "/",
@@ -345,11 +372,12 @@ export function clearTokenCookies(res: Response, domain?: string): void {
 }
 
 /**
- * Extract tokens from request (cookies or headers)
+ * Extract tokens and device ID from request (cookies or headers)
  */
 export function extractTokensFromRequest(req: Request): {
   accessToken?: string;
   refreshToken?: string;
+  deviceId?: string;
 } {
   const authHeader = req.headers.authorization as string | undefined;
   const accessToken =
@@ -357,8 +385,9 @@ export function extractTokensFromRequest(req: Request): {
     (authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined);
 
   const refreshToken = req.cookies?.refreshToken;
+  const deviceId = req.cookies?.deviceId || (req.headers["x-device-id"] as string);
 
-  return { accessToken, refreshToken };
+  return { accessToken, refreshToken, deviceId };
 }
 
 /**

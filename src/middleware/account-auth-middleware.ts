@@ -146,16 +146,19 @@ export const requireFahrschuleAccess = requirePermissions(["MANAGE_FAHRSCHULE", 
 // Helper middleware to add device ID to request if not present
 export const ensureDeviceId = expressAsyncHandler(
   async (req: Request, _res: Response, next: NextFunction) => {
-    if (!req.headers["x-device-id"]) {
-      // Generate a simple device ID based on user agent and IP
-      const userAgent = req.get("User-Agent") || "unknown";
-      const ip = req.ip || "unknown";
+    // Check for device ID in cookies first, then headers
+    let deviceId = req.cookies?.deviceId || (req.headers["x-device-id"] as string);
+
+    if (!deviceId) {
+      // Generate device ID consistently (same as in session-service.ts)
+      const ip_address = req.ip || "unknown";
+      const user_agent = req.get("User-Agent") || "unknown";
       const crypto = await import("crypto");
-
-      const deviceId = crypto.createHash("md5").update(`${userAgent}-${ip}`).digest("hex");
-
-      req.headers["x-device-id"] = deviceId;
+      deviceId = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
     }
+
+    // Set in headers for backward compatibility
+    req.headers["x-device-id"] = deviceId;
     next();
   }
 );

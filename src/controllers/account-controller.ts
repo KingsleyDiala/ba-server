@@ -23,7 +23,11 @@ import {
 } from "../services/db/auth/session-service.js";
 import { sendAccountPasswordResetEmail } from "../utils/sendGrid.js";
 import { BadRequestError, UnauthorizedError } from "../middleware/appError.js";
-import { refreshTokens as refreshTokensService } from "../services/db/auth/token-service.js";
+import {
+  refreshTokens as refreshTokensService,
+  setTokenCookies,
+  clearTokenCookies,
+} from "../services/db/auth/token-service.js";
 import {
   createResponseMessages,
   getLanguageFromReq,
@@ -31,9 +35,8 @@ import {
 import { Request, Response } from "express";
 
 // Token expiry constants
-const ACCESS_TOKEN_EXPIRY = 2 * 60 * 1000; // 2 minutes (for testing)
-const REFRESH_TOKEN_DEFAULT_EXPIRY = 6 * 60 * 60 * 1000; // 6 hours
-const REFRESH_TOKEN_EXTENDED_EXPIRY = 7 * 24 * 60 * 60 * 1000; // 7 days
+const ACCESS_TOKEN_EXPIRY = 15 * 60 * 1000; // 15 minutes
+const REFRESH_TOKEN_EXPIRY = 6 * 60 * 60 * 1000; // 6 hours
 
 // Request body interfaces
 interface RegisterAccountBody {
@@ -46,7 +49,6 @@ interface RegisterAccountBody {
 interface LoginAccountBody {
   email: string;
   password: string;
-  extendRefreshToken?: boolean; // Optional field to extend refresh token to 7 days
 }
 
 interface ResetPasswordBody {
@@ -128,7 +130,7 @@ const loginAccount = expressAsyncHandler(
   async (req: Request<{}, {}, LoginAccountBody>, res: Response) => {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
-    const { email, password, extendRefreshToken = false } = req.body;
+    const { email, password } = req.body;
 
     try {
       // Authenticate account
@@ -147,25 +149,8 @@ const loginAccount = expressAsyncHandler(
         user_agent: req.get("User-Agent"),
       });
 
-      // Calculate refresh token max age based on extendRefreshToken option
-      const refreshTokenMaxAge = extendRefreshToken
-        ? REFRESH_TOKEN_EXTENDED_EXPIRY // 7 days if extended
-        : REFRESH_TOKEN_DEFAULT_EXPIRY; // 6 hours default
-
-      // Set tokens as HTTP-only cookies
-      res.cookie("accessToken", loginData.tokens.accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: ACCESS_TOKEN_EXPIRY,
-      });
-
-      res.cookie("refreshToken", loginData.tokens.refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: refreshTokenMaxAge,
-      });
+      // Set tokens and device ID as HTTP-only cookies
+      setTokenCookies(res, loginData.tokens, loginData.device_session.device_id);
 
       res.status(200).json({
         success: true,
@@ -182,9 +167,9 @@ const loginAccount = expressAsyncHandler(
           permissions: [],
           tokenInfo: {
             accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY, // milliseconds
-            refreshTokenExpiresIn: refreshTokenMaxAge, // milliseconds
+            refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY, // milliseconds
             accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
-            refreshTokenExpiresAt: new Date(Date.now() + refreshTokenMaxAge).toISOString(),
+            refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY).toISOString(),
           },
         },
       });
@@ -224,24 +209,45 @@ const loginAccount = expressAsyncHandler(
 );
 
 // Logout from current device
-// Utility function to check if request is authenticated
-function isAuthenticatedRequest(req: Request): req is Request {
-  return req.account !== undefined;
-}
 
 const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
+
   // Clear cookies first - this should always happen regardless of authentication status
-  res.clearCookie("accessToken");
-  res.clearCookie("refreshToken");
+  clearTokenCookies(res);
 
   try {
-    // Try to get account info if authenticated
-    const deviceId = req.headers["x-device-id"] as string;
-    let account = req.account;
-    if (isAuthenticatedRequest(req)) {
-      account = req.account;
+    // Get device ID from cookies first, then generate if missing
+    let deviceId = req.cookies?.deviceId || (req.headers["x-device-id"] as string);
+
+    // If no device ID in cookies/headers, generate it consistently
+    if (!deviceId) {
+      // Generate device ID consistently (same as in session-service.ts)
+      const ip_address = req.ip || req.connection.remoteAddress || "unknown";
+      const user_agent = req.get("User-Agent") || "unknown";
+      deviceId = require("crypto")
+        .createHash("md5")
+        .update(`${user_agent}-${ip_address}`)
+        .digest("hex");
+    }
+
+    // Try to authenticate the user to get account info for session cleanup
+    let account = null;
+    const authHeader = req.headers.authorization as string | undefined;
+    const accessToken =
+      req.cookies?.accessToken ||
+      (authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined);
+
+    if (accessToken) {
+      try {
+        const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
+        const tokenData = await verifyAccessToken(accessToken);
+        account = tokenData.account;
+      } catch (error) {
+        // Token invalid, but that's okay for logout
+        console.log("Invalid token during logout, but continuing with logout process");
+      }
     }
 
     if (account && deviceId) {
@@ -286,20 +292,19 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
     // Refresh the tokens
     const newTokens = await refreshTokensService(refreshToken);
 
-    // Set new tokens as HTTP-only cookies
-    res.cookie("accessToken", newTokens.accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: ACCESS_TOKEN_EXPIRY,
-    });
+    // Get device ID from existing cookies or generate if missing
+    let deviceId = req.cookies.deviceId;
+    if (!deviceId) {
+      const ip_address = req.ip || req.connection.remoteAddress || "unknown";
+      const user_agent = req.get("User-Agent") || "unknown";
+      deviceId = require("crypto")
+        .createHash("md5")
+        .update(`${user_agent}-${ip_address}`)
+        .digest("hex");
+    }
 
-    res.cookie("refreshToken", newTokens.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: REFRESH_TOKEN_DEFAULT_EXPIRY,
-    });
+    // Set new tokens and device ID as HTTP-only cookies
+    setTokenCookies(res, newTokens, deviceId);
 
     res.status(200).json({
       success: true,
@@ -307,9 +312,9 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
       data: {
         tokenInfo: {
           accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY, // milliseconds
-          refreshTokenExpiresIn: REFRESH_TOKEN_DEFAULT_EXPIRY, // milliseconds
+          refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY, // milliseconds
           accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
-          refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_DEFAULT_EXPIRY).toISOString(),
+          refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY).toISOString(),
         },
       },
     });
@@ -328,8 +333,7 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
     }
 
     // Clear invalid cookies for other errors
-    res.clearCookie("accessToken");
-    res.clearCookie("refreshToken");
+    clearTokenCookies(res);
 
     throw new UnauthorizedError("Invalid or expired refresh token");
   }
@@ -355,8 +359,7 @@ const logoutAllDevices = expressAsyncHandler(async (req: Request, res: Response)
   });
 
   // Clear cookies
-  res.clearCookie("accessToken");
-  res.clearCookie("refreshToken");
+  clearTokenCookies(res);
 
   res.status(200).json({
     success: true,
@@ -500,18 +503,7 @@ const changePassword = expressAsyncHandler(async (req: Request, res: Response) =
     });
 
     // Clear authentication cookies
-    res.clearCookie("accessToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-    });
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-    });
+    clearTokenCookies(res);
 
     res.status(200).json({
       success: true,
@@ -690,11 +682,9 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
             permissions: [], // TODO: Get actual user permissions
             tokenInfo: {
               accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY,
-              refreshTokenExpiresIn: REFRESH_TOKEN_DEFAULT_EXPIRY,
+              refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY,
               accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
-              refreshTokenExpiresAt: new Date(
-                Date.now() + REFRESH_TOKEN_DEFAULT_EXPIRY
-              ).toISOString(),
+              refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY).toISOString(),
             },
           },
         });
@@ -719,20 +709,19 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
       // Attempt to refresh tokens
       const newTokens = await refreshTokensService(refreshToken);
 
-      // Set new tokens as HTTP-only cookies
-      res.cookie("accessToken", newTokens.accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: ACCESS_TOKEN_EXPIRY,
-      });
+      // Get device ID from existing cookies or generate if missing
+      let deviceId = req.cookies.deviceId;
+      if (!deviceId) {
+        const ip_address = req.ip || req.connection.remoteAddress || "unknown";
+        const user_agent = req.get("User-Agent") || "unknown";
+        deviceId = require("crypto")
+          .createHash("md5")
+          .update(`${user_agent}-${ip_address}`)
+          .digest("hex");
+      }
 
-      res.cookie("refreshToken", newTokens.refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: REFRESH_TOKEN_DEFAULT_EXPIRY,
-      });
+      // Set new tokens and device ID as HTTP-only cookies
+      setTokenCookies(res, newTokens, deviceId);
 
       // Get user data from the new access token
       const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
@@ -753,11 +742,9 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
           permissions: [], // TODO: Get actual user permissions
           tokenInfo: {
             accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY,
-            refreshTokenExpiresIn: REFRESH_TOKEN_DEFAULT_EXPIRY,
+            refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY,
             accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
-            refreshTokenExpiresAt: new Date(
-              Date.now() + REFRESH_TOKEN_DEFAULT_EXPIRY
-            ).toISOString(),
+            refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY).toISOString(),
           },
           refreshed: true, // Indicate that tokens were refreshed
         },
@@ -777,8 +764,7 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
       }
 
       // Clear invalid cookies
-      res.clearCookie("accessToken");
-      res.clearCookie("refreshToken");
+      clearTokenCookies(res);
 
       res.status(401).json({
         success: false,
