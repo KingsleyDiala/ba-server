@@ -3,7 +3,7 @@ import expressAsyncHandler from "express-async-handler";
 import { Request, Response, NextFunction } from "express";
 import { verifyAccessToken, extractTokensFromRequest } from "../services/db/auth/token-service.js";
 import { hasAccountRoles, hasAccountPermissions } from "../services/db/auth/role-service.js";
-import { UnauthorizedError } from "./appError.js";
+import { UnauthorizedError, ForbiddenError } from "./appError.js";
 import { getNextAuthSessionToken } from "./nextauth-middleware.js";
 import {
   getLanguageFromReq,
@@ -83,6 +83,8 @@ export const requireRoles = (...args: any[]) => {
   }
 
   return expressAsyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
     const account = req.account;
 
     if (!account) {
@@ -92,7 +94,7 @@ export const requireRoles = (...args: any[]) => {
     const hasRoles = await hasAccountRoles(account.id, roles);
 
     if (!hasRoles) {
-      throw new UnauthorizedError(`Access denied. Required roles: ${roles.join(", ")}`);
+      throw new ForbiddenError(rm.error.auth.accessDenied());
     }
 
     next();
@@ -115,6 +117,8 @@ export const requirePermissions = (...args: any[]) => {
   }
 
   return expressAsyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
     const account = req.account;
 
     if (!account) {
@@ -124,7 +128,7 @@ export const requirePermissions = (...args: any[]) => {
     const hasPermissions = await hasAccountPermissions(account.id, permissions);
 
     if (!hasPermissions) {
-      throw new UnauthorizedError(`Access denied. Required permissions: ${permissions.join(", ")}`);
+      throw new ForbiddenError(rm.error.auth.accessDenied());
     }
 
     next();

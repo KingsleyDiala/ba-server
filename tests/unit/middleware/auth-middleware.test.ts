@@ -47,6 +47,13 @@ jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
       this.name = "UnauthorizedError";
     }
   },
+  ForbiddenError: class ForbiddenError extends Error {
+    statusCode = 403;
+    constructor(message: string) {
+      super(message);
+      this.name = "ForbiddenError";
+    }
+  },
 }));
 
 // Mock express-async-handler
@@ -76,7 +83,7 @@ const tokenService = await import("../../../src/services/db/auth/token-service.j
 const roleService = await import("../../../src/services/db/auth/role-service.js");
 const userService = await import("../../../src/services/db/auth/userService.js");
 const jwt = (await import("jsonwebtoken")).default;
-const { UnauthorizedError } = await import("../../../src/middleware/appError.js");
+const { UnauthorizedError, ForbiddenError } = await import("../../../src/middleware/appError.js");
 
 const {
   authenticateAccount,
@@ -323,8 +330,8 @@ describe("Account Authentication Middleware Tests", () => {
       try {
         await rolesMiddleware(mockRequest as any, mockResponse as Response, mockNext);
       } catch (error) {
-        expect(error).toBeInstanceOf(UnauthorizedError);
-        expect((error as any).message).toBe("Access denied. Required roles: ADMIN");
+        expect(error).toBeInstanceOf(ForbiddenError);
+        expect((error as any).message).toBe("Access denied");
       }
 
       expect(mockNext).not.toHaveBeenCalled();
@@ -386,8 +393,8 @@ describe("Account Authentication Middleware Tests", () => {
       try {
         await permissionsMiddleware(mockRequest as any, mockResponse as Response, mockNext);
       } catch (error) {
-        expect(error).toBeInstanceOf(UnauthorizedError);
-        expect((error as any).message).toBe("Access denied. Required permissions: ADMIN_ACCESS");
+        expect(error).toBeInstanceOf(ForbiddenError);
+        expect((error as any).message).toBe("Access denied");
       }
 
       expect(mockNext).not.toHaveBeenCalled();
@@ -414,8 +421,8 @@ describe("Account Authentication Middleware Tests", () => {
       try {
         await requireAdmin(mockRequest as any, mockResponse as Response, mockNext);
       } catch (error) {
-        expect(error).toBeInstanceOf(UnauthorizedError);
-        expect((error as any).message).toBe("Access denied. Required roles: ADMIN");
+        expect(error).toBeInstanceOf(ForbiddenError);
+        expect((error as any).message).toBe("Access denied");
       }
 
       expect(mockNext).not.toHaveBeenCalled();

@@ -33,7 +33,8 @@
     "password_must_be_different": "Neues Passwort muss sich vom aktuellen Passwort unterscheiden",
     "jwt_secret_not_set": "JWT-Secret-Umgebungsvariable ist nicht gesetzt",
     "invalid_token": "Ungültiger oder abgelaufener Token",
-    "authentication_required": "Benutzerauthentifizierung erforderlich"
+    "authentication_required": "Benutzerauthentifizierung erforderlich",
+    "access_denied": "Zugriff verweigert"
   },
   "database": {
     "connection_failed": "Datenbankverbindung fehlgeschlagen",
