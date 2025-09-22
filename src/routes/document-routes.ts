@@ -11,6 +11,7 @@ import {
   autoGenerateController,
   getExpiringController,
   exportDataController,
+  getTemplateDependenciesController,
 } from "../controllers/document-controller.js";
 import {
   authenticateAccount,
@@ -43,7 +44,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_DOCUMENT_TEMPLATE"]),
   validateCreateTemplate,
-  auditLogMiddleware,
+  auditLogMiddleware("DocumentTemplate"),
   createTemplateController
 );
 
@@ -55,14 +56,22 @@ documentRoutes.get(
   getTemplatesController
 );
 
+// Get template creation dependencies
+documentRoutes.get(
+  "/templates/dependencies",
+  authenticateAccount,
+  authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
+  getTemplateDependenciesController
+);
+
 // Update document template
-documentRoutes.put(
+documentRoutes.patch(
   "/templates/:id",
   authenticateAccount,
   authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
   validateDocumentId,
   validateUpdateTemplate,
-  auditLogMiddleware,
+  auditLogMiddleware("DocumentTemplate"),
   updateTemplateController
 );
 
@@ -72,7 +81,7 @@ documentRoutes.delete(
   authenticateAccount,
   authorizeAccountPermissions(["DELETE_DOCUMENT_TEMPLATE"]),
   validateDocumentId,
-  auditLogMiddleware,
+  auditLogMiddleware("DocumentTemplate"),
   deleteTemplateController
 );
 
@@ -86,7 +95,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
   validateGenerateDocument,
-  auditLogMiddleware,
+  auditLogMiddleware("DocumentTemplate"),
   generateDocumentController
 );
 
@@ -97,7 +106,7 @@ documentRoutes.post(
   authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
   validateDocumentId,
   validateSignatureUpload,
-  auditLogMiddleware,
+  auditLogMiddleware("DocumentTemplate"),
   signDocumentController
 );
 
@@ -125,7 +134,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
   validateStudentId,
-  auditLogMiddleware,
+  auditLogMiddleware("DocumentTemplate"),
   autoGenerateController
 );
 

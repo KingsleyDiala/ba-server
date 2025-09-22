@@ -10,6 +10,8 @@ export interface GenerateSpecificDocumentsOptions {
   forceRegenerate?: boolean;
   /** Custom variables to merge with template variables */
   customVariables?: Record<string, any>;
+  /** User ID of the person generating the documents */
+  created_by?: string;
 }
 
 /**

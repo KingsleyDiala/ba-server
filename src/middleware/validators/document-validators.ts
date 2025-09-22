@@ -17,7 +17,11 @@ function createDocumentValidationSchemas(language: string = "en") {
     }),
     template_content: z.string().min(1, vm.general.requiredField()),
     template_variables: z.record(z.any()).optional(),
-    version: z.string().min(1, vm.general.requiredField()).max(20, vm.general.maxLength(20)),
+    version: z
+      .string()
+      .min(1, vm.general.requiredField())
+      .max(20, vm.general.maxLength(20))
+      .optional(),
     is_required: z.boolean().optional(),
     legal_basis: z.string().max(500, vm.general.maxLength(500)).optional(),
     retention_period_days: z
@@ -33,8 +37,13 @@ function createDocumentValidationSchemas(language: string = "en") {
         errorMap: () => ({ message: "Invalid priority level" }),
       })
       .optional(),
-    branch_id: z.string().uuid(vm.id.uuidRequired()).optional(),
-    applicable_classes: z.array(z.string().uuid(vm.id.uuidRequired())).optional(),
+    status: z
+      .nativeEnum(DocumentTemplateStatus, {
+        errorMap: () => ({ message: "Invalid document template status" }),
+      })
+      .optional(),
+    branch_ids: z.array(z.string()).optional(),
+    applicable_classes: z.array(z.string()).optional(),
   });
 
   // Update document template schema (all fields optional except validation)
@@ -73,6 +82,7 @@ function createDocumentValidationSchemas(language: string = "en") {
       })
       .optional(),
     applicable_classes: z.array(z.string().uuid(vm.id.uuidRequired())).optional(),
+    branch_ids: z.array(z.string().uuid(vm.id.uuidRequired())).optional(),
   });
 
   // Generate document schema
