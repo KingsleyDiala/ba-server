@@ -402,6 +402,14 @@ export async function getDocumentTemplates(filters?: {
 
 export async function deleteDocumentTemplate(id: string) {
   try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
     // Check if template has active student documents
     const documentCount = await prisma.studentDocument.count({
       where: {
@@ -424,7 +432,7 @@ export async function deleteDocumentTemplate(id: string) {
 
     return { success: true };
   } catch (error) {
-    if (error instanceof BadRequestError) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
       throw error;
     }
     if (error instanceof Error) {

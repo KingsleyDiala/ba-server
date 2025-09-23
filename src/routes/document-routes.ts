@@ -95,7 +95,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
   validateGenerateDocument,
-  auditLogMiddleware("DocumentTemplate"),
+  auditLogMiddleware("StudentDocument"),
   generateDocumentController
 );
 
@@ -106,7 +106,7 @@ documentRoutes.post(
   authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
   validateDocumentId,
   validateSignatureUpload,
-  auditLogMiddleware("DocumentTemplate"),
+  auditLogMiddleware("StudentDocument"),
   signDocumentController
 );
 
@@ -125,6 +125,7 @@ documentRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions(["READ_STUDENT_DOCUMENT"]),
   validateDocumentId,
+  auditLogMiddleware("StudentDocument"),
   downloadDocumentController
 );
 
@@ -134,7 +135,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
   validateStudentId,
-  auditLogMiddleware("DocumentTemplate"),
+  auditLogMiddleware("StudentDocument"),
   autoGenerateController
 );
 
@@ -152,6 +153,7 @@ documentRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions(["READ_STUDENT_DOCUMENT"]),
   validateStudentId,
+  auditLogMiddleware("StudentDocument"),
   exportDataController
 );
 

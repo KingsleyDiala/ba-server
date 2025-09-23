@@ -81,8 +81,8 @@ function createDocumentValidationSchemas(language: string = "en") {
         errorMap: () => ({ message: "Invalid priority level" }),
       })
       .optional(),
-    applicable_classes: z.array(z.string().uuid(vm.id.uuidRequired())).optional(),
-    branch_ids: z.array(z.string().uuid(vm.id.uuidRequired())).optional(),
+    applicable_classes: z.array(z.string()).optional(),
+    branch_ids: z.array(z.string()).optional(),
   });
 
   // Generate document schema

@@ -38,9 +38,12 @@ function stripFiles(obj: any) {
 
 const auditLogMiddleware = (entity: Prisma.ModelName) =>
   expressAsyncHandler(async (req: Request, res: Response, next) => {
-    const userId = req.user?.id;
+    // Get user ID from various possible sources
+    const userId = req.user?.id || (req.user as any)?.entity_id || req.account?.id;
     if (!userId) {
-      throw new Error("Unauthorized: No user found");
+      // Log warning but don't throw error - let the route handle authentication
+      console.warn("Audit middleware: No user ID found in request");
+      return next();
     }
 
     // Use safeData for logging
@@ -96,19 +99,50 @@ const auditLogMiddleware = (entity: Prisma.ModelName) =>
         }
       });
     } else if (req.method === "DELETE") {
-      const { ids } = req.body; // Array of IDs
-      if (!Array.isArray(ids) || !ids.length) return next(); // Skip if invalid
+      // Handle both URL params and body IDs
+      const { ids } = req.body; // Array of IDs from body
+      const paramId = req.params.id; // Single ID from URL params
+
+      const idsToLog = ids && Array.isArray(ids) && ids.length > 0 ? ids : paramId ? [paramId] : [];
+
+      if (idsToLog.length === 0) return next(); // Skip if no IDs found
 
       res.on("finish", async () => {
         if (res.statusCode === 200) {
           await prisma.auditLog.createMany({
-            data: ids.map((id: string) => ({
+            data: idsToLog.map((id: string) => ({
               account_id: userId,
               action: "DELETE",
               entity: entity,
               entity_id: id,
               new_values: {},
             })),
+          });
+        }
+      });
+    } else if (
+      req.method === "GET" &&
+      (req.url.includes("/download") || req.url.includes("/export"))
+    ) {
+      // Audit sensitive GET operations like downloads and exports
+      const paramId = req.params.id || req.params.studentId;
+
+      if (!paramId) return next();
+
+      res.on("finish", async () => {
+        if (res.statusCode === 200) {
+          const action = req.url.includes("/download") ? "DOWNLOAD" : "EXPORT";
+          await prisma.auditLog.create({
+            data: {
+              account_id: userId,
+              action: action,
+              entity: entity,
+              entity_id: paramId,
+              new_values: {
+                url: req.url,
+                timestamp: new Date().toISOString(),
+              },
+            },
           });
         }
       });
