@@ -67,6 +67,8 @@
     "template_created": "Document template created successfully",
     "template_updated": "Document template updated successfully",
     "template_deleted": "Document template deleted successfully",
+    "template_disabled": "Document template disabled successfully",
+    "template_reactivated": "Document template reactivated successfully",
     "generated": "Document generated successfully",
     "signed": "Document signed successfully",
     "auto_generated": "Documents auto-generated successfully"

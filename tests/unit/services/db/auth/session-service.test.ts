@@ -129,7 +129,9 @@ const {
   completeLoginFlowService,
 } = await import("../../../../../src/services/db/auth/session-service.js");
 
-const { NotFoundError, UnauthorizedError } = await import("../../../../../src/middleware/appError.js");
+const { NotFoundError, UnauthorizedError } = await import(
+  "../../../../../src/middleware/appError.js"
+);
 
 describe("Session Service Tests", () => {
   beforeEach(() => {
@@ -831,6 +833,23 @@ describe("Session Service Tests", () => {
         where: { account_id: "account-1" },
         orderBy: { created_at: "desc" },
         take: 100,
+        include: {
+          account: {
+            select: {
+              id: true,
+              email: true,
+              entity_type: true,
+              entity_id: true,
+              User: {
+                select: {
+                  first_name: true,
+                  last_name: true,
+                  middle_name: true,
+                },
+              },
+            },
+          },
+        },
       });
       expect(result).toEqual(mockAuditLogs);
     });
@@ -844,6 +863,23 @@ describe("Session Service Tests", () => {
         where: { account_id: "account-1" },
         orderBy: { created_at: "desc" },
         take: 200,
+        include: {
+          account: {
+            select: {
+              id: true,
+              email: true,
+              entity_type: true,
+              entity_id: true,
+              User: {
+                select: {
+                  first_name: true,
+                  last_name: true,
+                  middle_name: true,
+                },
+              },
+            },
+          },
+        },
       });
       expect(result).toEqual(mockAuditLogs);
     });

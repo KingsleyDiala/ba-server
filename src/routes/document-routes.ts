@@ -4,6 +4,8 @@ import {
   updateTemplateController,
   getTemplatesController,
   deleteTemplateController,
+  disableTemplateController,
+  reactivateTemplateController,
   generateDocumentController,
   signDocumentController,
   getDocumentsController,
@@ -26,7 +28,7 @@ import {
   validateSignatureUpload,
   validateDocumentQuery,
 } from "../middleware/validators/document-validators.js";
-import auditLogMiddleware from "../middleware/auditLogMiddleware.js";
+import auditLogMiddleware, { auditAction } from "../middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
 
 const documentRoutes = express.Router();
@@ -75,13 +77,33 @@ documentRoutes.patch(
   updateTemplateController
 );
 
+// Disable document template
+documentRoutes.patch(
+  "/templates/:id/disable",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
+  validateDocumentId,
+  auditAction("DocumentTemplate", "DISABLE"),
+  disableTemplateController
+);
+
+// Reactivate document template
+documentRoutes.patch(
+  "/templates/:id/reactivate",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
+  validateDocumentId,
+  auditAction("DocumentTemplate", "REACTIVATE"),
+  reactivateTemplateController
+);
+
 // Delete document template
 documentRoutes.delete(
   "/templates/:id",
   authenticateAccount,
   authorizeAccountPermissions(["DELETE_DOCUMENT_TEMPLATE"]),
   validateDocumentId,
-  auditLogMiddleware("DocumentTemplate"),
+  auditAction("DocumentTemplate", "DELETE"),
   deleteTemplateController
 );
 

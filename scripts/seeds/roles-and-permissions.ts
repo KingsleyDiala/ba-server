@@ -120,6 +120,7 @@ async function seedPermissions() {
     { name: "MANAGE_SYSTEM", description: "Systemverwaltung" },
     { name: "MANAGE_BRANCHES", description: "Filialen verwalten" },
     { name: "VIEW_AUDIT_LOGS", description: "Audit-Logs einsehen" },
+    { name: "READ_AUDIT_LOGS", description: "Audit-Logs lesen und abrufen" },
   ];
 
   for (const permData of permissions) {
@@ -190,6 +191,7 @@ async function seedRolePermissions() {
         "MANAGE_SYSTEM",
         "MANAGE_BRANCHES",
         "VIEW_AUDIT_LOGS",
+        "READ_AUDIT_LOGS",
       ],
     },
     {
@@ -227,6 +229,8 @@ async function seedRolePermissions() {
         "MANAGE_VEHICLES",
         "READ_REPORTS",
         "CREATE_REPORTS",
+        "VIEW_AUDIT_LOGS",
+        "READ_AUDIT_LOGS",
       ],
     },
     {

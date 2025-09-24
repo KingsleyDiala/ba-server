@@ -435,6 +435,56 @@ async function getAuditLogsService(account_id: string, limit: number = 100): Pro
     where: { account_id },
     orderBy: { created_at: "desc" },
     take: limit,
+    include: {
+      account: {
+        select: {
+          id: true,
+          email: true,
+          entity_type: true,
+          entity_id: true,
+          User: {
+            select: {
+              first_name: true,
+              last_name: true,
+              middle_name: true,
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+// Get audit logs for a specific entity
+async function getEntityAuditLogsService(
+  entity: string,
+  entity_id: string,
+  limit: number = 100
+): Promise<AuditLog[]> {
+  return prisma.auditLog.findMany({
+    where: {
+      entity,
+      entity_id,
+    },
+    orderBy: { created_at: "desc" },
+    take: limit,
+    include: {
+      account: {
+        select: {
+          id: true,
+          email: true,
+          entity_type: true,
+          entity_id: true,
+          User: {
+            select: {
+              first_name: true,
+              last_name: true,
+              middle_name: true,
+            },
+          },
+        },
+      },
+    },
   });
 }
 
@@ -538,6 +588,7 @@ export {
   getLoginLogsService,
   createAuditLogService,
   getAuditLogsService,
+  getEntityAuditLogsService,
   extractDeviceInfo,
   extractLocationInfo,
   completeLoginFlowService,

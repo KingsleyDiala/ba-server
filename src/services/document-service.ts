@@ -306,9 +306,6 @@ export async function updateDocumentTemplate(id: string, data: UpdateDocumentTem
     const shouldCreateNewVersion =
       data.template_content && data.template_content !== existingTemplate.template_content;
 
-    // Set archived_at if status is being changed to ARCHIVED
-    const archivedAt = data.status === DocumentTemplateStatus.ARCHIVED ? new Date() : undefined;
-
     const template = await prisma.documentTemplate.update({
       where: { id },
       data: {
@@ -317,14 +314,12 @@ export async function updateDocumentTemplate(id: string, data: UpdateDocumentTem
         template_content: data.template_content,
         template_variables: data.template_variables,
         version: data.version || existingTemplate.version,
-        status: data.status,
         is_required: data.is_required,
         legal_basis: data.legal_basis,
         retention_period_days: data.retention_period_days,
         auto_generate: data.auto_generate,
         requires_signature: data.requires_signature,
         priority: data.priority,
-        archived_at: archivedAt,
         template_versions: shouldCreateNewVersion
           ? {
               updateMany: {
@@ -400,6 +395,78 @@ export async function getDocumentTemplates(filters?: {
   return templates;
 }
 
+export async function disableDocumentTemplate(id: string) {
+  try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    if (existingTemplate.status === DocumentTemplateStatus.INACTIVE) {
+      throw new BadRequestError(sm.document.templateAlreadyDisabled());
+    }
+
+    await prisma.documentTemplate.update({
+      where: { id },
+      data: {
+        status: DocumentTemplateStatus.INACTIVE,
+        archived_at: new Date(),
+      },
+    });
+
+    return { success: true };
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templateDisableFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templateDisableFailed());
+  }
+}
+
+export async function reactivateDocumentTemplate(id: string) {
+  try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    if (existingTemplate.status === DocumentTemplateStatus.ACTIVE) {
+      throw new BadRequestError(sm.document.templateAlreadyActive());
+    }
+
+    if (existingTemplate.status === DocumentTemplateStatus.ARCHIVED) {
+      throw new BadRequestError(sm.document.templateArchivedCannotReactivate());
+    }
+
+    await prisma.documentTemplate.update({
+      where: { id },
+      data: {
+        status: DocumentTemplateStatus.ACTIVE,
+        archived_at: null,
+      },
+    });
+
+    return { success: true };
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templateReactivateFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templateReactivateFailed());
+  }
+}
+
 export async function deleteDocumentTemplate(id: string) {
   try {
     const existingTemplate = await prisma.documentTemplate.findUnique({
@@ -425,7 +492,7 @@ export async function deleteDocumentTemplate(id: string) {
     await prisma.documentTemplate.update({
       where: { id },
       data: {
-        status: DocumentTemplateStatus.INACTIVE,
+        status: DocumentTemplateStatus.ARCHIVED,
         deleted_at: new Date(),
       },
     });

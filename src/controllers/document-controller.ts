@@ -5,6 +5,8 @@ import {
   updateDocumentTemplate,
   getDocumentTemplates,
   deleteDocumentTemplate,
+  disableDocumentTemplate,
+  reactivateDocumentTemplate,
   generateStudentDocument,
   signStudentDocument,
   getStudentDocuments,
@@ -108,6 +110,46 @@ export const getTemplatesController: RequestHandler = asyncHandler(async (req, r
     next(error);
   }
 });
+
+// @desc        Disable document template
+// route        PATCH /api/documents/templates/:id/disable
+// @access      Private
+export const disableTemplateController: RequestHandler = asyncHandler(
+  async (req: Request, res, next) => {
+    try {
+      const { id } = req.params;
+
+      await disableDocumentTemplate(id);
+
+      res.status(200).json({
+        success: true,
+        message: serviceMessages.document.templateDisabled(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Reactivate document template
+// route        PATCH /api/documents/templates/:id/reactivate
+// @access      Private
+export const reactivateTemplateController: RequestHandler = asyncHandler(
+  async (req: Request, res, next) => {
+    try {
+      const { id } = req.params;
+
+      await reactivateDocumentTemplate(id);
+
+      res.status(200).json({
+        success: true,
+        message: serviceMessages.document.templateReactivated(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 // @desc        Delete document template
 // route        DELETE /api/documents/templates/:id
