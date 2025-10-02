@@ -19,6 +19,10 @@ import {
   GenerateSpecificDocumentsResult,
   GetStudentDocumentsFilters,
   DocumentSignatureFileData,
+  DocumentTemplatePreviewOptions,
+  DocumentTemplatePreviewResult,
+  PageSize,
+  PageOrientation,
 } from "../types/services/document-service.js";
 
 // S3 client (reusing existing configuration pattern)
@@ -1145,4 +1149,277 @@ export async function validateTemplateExists(templateId: string | string[]) {
 
     return template;
   }
+}
+
+/**
+ * Generate a preview of a document template
+ */
+export async function generateDocumentTemplatePreview(
+  templateId: string,
+  options: DocumentTemplatePreviewOptions = {}
+): Promise<DocumentTemplatePreviewResult> {
+  try {
+    // Get the template
+    const template = await prisma.documentTemplate.findUnique({
+      where: { id: templateId },
+      include: {
+        template_versions: {
+          where: { is_active: true },
+          take: 1,
+          orderBy: { created_at: "desc" },
+        },
+      },
+    });
+
+    if (!template) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    if (template.status !== DocumentTemplateStatus.ACTIVE) {
+      throw new BadRequestError(sm.document.templateNotActiveForPreview());
+    }
+
+    const activeVersion = template.template_versions[0];
+    if (!activeVersion) {
+      throw new BadRequestError(sm.document.templateNoActiveVersion());
+    }
+
+    // Generate sample data for template variables
+    const sampleData = generateSampleDataForTemplate(
+      (template.template_variables as Record<string, any>) || {},
+      options.sample_data || {}
+    );
+
+    // Render HTML content with sample data
+    const renderedContent = ejs.render(activeVersion.template_content, {
+      ...sampleData,
+      document: {
+        date: new Date().toLocaleDateString("de-DE"),
+        type: template.document_type,
+        ...sampleData.document,
+      },
+    });
+
+    const format = options.format || "pdf";
+    const pageSize = options.options?.page_size || "A4";
+    const orientation = options.options?.orientation || "portrait";
+
+    if (format === "html") {
+      // Return HTML content as base64
+      const htmlContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="UTF-8">
+          <title>Document Preview</title>
+          <style>
+            @page { 
+              size: ${pageSize} ${orientation}; 
+              margin: 20px; 
+            }
+            body { 
+              font-family: Arial, sans-serif; 
+              line-height: 1.6; 
+              color: #333; 
+            }
+          </style>
+        </head>
+        <body>
+          ${renderedContent}
+        </body>
+        </html>
+      `;
+
+      return {
+        preview_data: Buffer.from(htmlContent).toString("base64"),
+        content_type: "text/html",
+      };
+    } else {
+      // Generate PDF
+      const pdfBuffer = await generatePreviewPDF(renderedContent, {
+        pageSize,
+        orientation,
+      });
+
+      // For now, return as base64. In future, could implement temporary file storage
+      return {
+        preview_data: pdfBuffer.toString("base64"),
+        content_type: "application/pdf",
+      };
+    }
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templatePreviewFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templatePreviewFailed());
+  }
+}
+
+/**
+ * Generate sample data for template variables
+ */
+function generateSampleDataForTemplate(
+  templateVariables: Record<string, any>,
+  userSampleData: Record<string, any>
+): Record<string, any> {
+  const sampleData: Record<string, any> = { ...userSampleData };
+
+  // Generate sample data for common template variable patterns
+  const sampleMappings: Record<string, any> = {
+    // Student information
+    student_name: "Max Mustermann",
+    firstName: "Max",
+    first_name: "Max",
+    lastName: "Mustermann",
+    last_name: "Mustermann",
+    middleName: "Alexander",
+    middle_name: "Alexander",
+    fullName: "Max Alexander Mustermann",
+    full_name: "Max Alexander Mustermann",
+    email: "max.mustermann@example.com",
+    phone: "+49 123 456 7890",
+    address: "Musterstraße 123, 12345 Musterstadt",
+    dateOfBirth: "15.03.1995",
+    date_of_birth: "15.03.1995",
+    birthDate: "15.03.1995",
+    birth_date: "15.03.1995",
+
+    // Branch/Company information
+    branchName: "Fahrschule Mustermann",
+    branch_name: "Fahrschule Mustermann",
+    companyName: "Fahrschule Mustermann GmbH",
+    company_name: "Fahrschule Mustermann GmbH",
+    branchAddress: "Hauptstraße 456, 12345 Musterstadt",
+    branch_address: "Hauptstraße 456, 12345 Musterstadt",
+    branchPhone: "+49 123 456 7890",
+    branch_phone: "+49 123 456 7890",
+    branchEmail: "info@fahrschule-mustermann.de",
+    branch_email: "info@fahrschule-mustermann.de",
+
+    // Course information
+    courseName: "Grundausbildung Klasse B",
+    course_name: "Grundausbildung Klasse B",
+    courseType: "Theoriekurs",
+    course_type: "Theoriekurs",
+    startDate: "01.04.2024",
+    start_date: "01.04.2024",
+    endDate: "30.06.2024",
+    end_date: "30.06.2024",
+
+    // Common dates
+    currentDate: new Date().toLocaleDateString("de-DE"),
+    current_date: new Date().toLocaleDateString("de-DE"),
+    today: new Date().toLocaleDateString("de-DE"),
+    date: new Date().toLocaleDateString("de-DE"),
+
+    // Other common fields
+    amount: "350,00 €",
+    totalAmount: "1.250,00 €",
+    total_amount: "1.250,00 €",
+    invoiceNumber: "RE-2024-001",
+    invoice_number: "RE-2024-001",
+    contractNumber: "VTR-2024-001",
+    contract_number: "VTR-2024-001",
+  };
+
+  // Apply sample mappings for any keys not provided by user
+  Object.keys(sampleMappings).forEach(key => {
+    if (!(key in sampleData)) {
+      sampleData[key] = sampleMappings[key];
+    }
+  });
+
+  // If template has specific variables defined, ensure they have values
+  if (templateVariables && typeof templateVariables === "object") {
+    Object.keys(templateVariables).forEach(key => {
+      if (!(key in sampleData)) {
+        // Generate appropriate sample based on key name patterns
+        if (key.toLowerCase().includes("name")) {
+          sampleData[key] =
+            key.toLowerCase().includes("company") || key.toLowerCase().includes("branch")
+              ? "Fahrschule Mustermann"
+              : "Max Mustermann";
+        } else if (key.toLowerCase().includes("date")) {
+          sampleData[key] = new Date().toLocaleDateString("de-DE");
+        } else if (key.toLowerCase().includes("email")) {
+          sampleData[key] = "beispiel@example.com";
+        } else if (key.toLowerCase().includes("phone")) {
+          sampleData[key] = "+49 123 456 7890";
+        } else if (key.toLowerCase().includes("address")) {
+          sampleData[key] = "Musterstraße 123, 12345 Musterstadt";
+        } else if (key.toLowerCase().includes("amount") || key.toLowerCase().includes("price")) {
+          sampleData[key] = "99,99 €";
+        } else {
+          sampleData[key] = `[${key}]`; // Fallback placeholder
+        }
+      }
+    });
+  }
+
+  return sampleData;
+}
+
+/**
+ * Generate PDF for preview with custom options
+ */
+async function generatePreviewPDF(
+  htmlContent: string,
+  options: { pageSize: PageSize; orientation: PageOrientation }
+): Promise<Buffer> {
+  const browser = await getPuppeteerBrowser();
+  const page = await browser.newPage();
+
+  // Set enhanced HTML content with proper styling
+  const styledHtmlContent = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <title>Document Preview</title>
+      <style>
+        @page { 
+          size: ${options.pageSize} ${options.orientation}; 
+          margin: 20px; 
+        }
+        body { 
+          font-family: Arial, sans-serif; 
+          line-height: 1.6; 
+          color: #333; 
+          margin: 0;
+          padding: 20px;
+        }
+        .preview-watermark {
+          position: fixed;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%) rotate(-45deg);
+          font-size: 72px;
+          color: rgba(255, 0, 0, 0.1);
+          z-index: -1;
+          pointer-events: none;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="preview-watermark">PREVIEW</div>
+      ${htmlContent}
+    </body>
+    </html>
+  `;
+
+  await page.setContent(styledHtmlContent, { waitUntil: "networkidle0" });
+
+  const pdfBuffer = await page.pdf({
+    format: options.pageSize,
+    landscape: options.orientation === "landscape",
+    printBackground: true,
+    margin: { top: "20px", right: "20px", bottom: "20px", left: "20px" },
+  });
+
+  await page.close();
+
+  return Buffer.from(pdfBuffer);
 }

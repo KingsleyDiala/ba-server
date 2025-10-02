@@ -6,6 +6,7 @@ import {
   deleteTemplateController,
   disableTemplateController,
   reactivateTemplateController,
+  previewTemplateController,
   generateDocumentController,
   signDocumentController,
   getDocumentsController,
@@ -27,6 +28,7 @@ import {
   validateStudentId,
   validateSignatureUpload,
   validateDocumentQuery,
+  validatePreviewTemplate,
 } from "../middleware/validators/document-validators.js";
 import auditLogMiddleware, { auditAction } from "../middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
@@ -95,6 +97,16 @@ documentRoutes.patch(
   validateDocumentId,
   auditAction("DocumentTemplate", "REACTIVATE"),
   reactivateTemplateController
+);
+
+// Preview document template
+documentRoutes.post(
+  "/templates/:id/preview",
+  authenticateAccount,
+  authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
+  validatePreviewTemplate,
+  auditAction("DocumentTemplate", "PREVIEW"),
+  previewTemplateController
 );
 
 // Delete document template

@@ -15,10 +15,12 @@ import {
   getExpiringDocuments,
   exportStudentDocumentData,
   getTemplateCreationDependencies,
+  generateDocumentTemplatePreview,
 } from "../services/document-service.js";
 import { BadRequestError } from "../middleware/appError.js";
 import { serviceMessages } from "../utils/service-translation-helper.js";
 import { Request } from "express";
+import { DocumentTemplatePreviewOptions } from "../types/services/document-service.js";
 
 // @desc        Create document template
 // route        POST /api/documents/templates
@@ -144,6 +146,28 @@ export const reactivateTemplateController: RequestHandler = asyncHandler(
       res.status(200).json({
         success: true,
         message: serviceMessages.document.templateReactivated(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Preview document template
+// route        POST /api/documents/templates/:id/preview
+// @access      Private
+export const previewTemplateController: RequestHandler = asyncHandler(
+  async (req: Request, res, next) => {
+    try {
+      const { id } = req.params;
+      const previewOptions: DocumentTemplatePreviewOptions = req.body;
+
+      const previewResult = await generateDocumentTemplatePreview(id, previewOptions);
+
+      res.status(200).json({
+        success: true,
+        data: previewResult,
+        message: serviceMessages.document.templatePreviewGenerated(),
       });
     } catch (error) {
       next(error);

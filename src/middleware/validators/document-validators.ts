@@ -103,13 +103,26 @@ function createDocumentValidationSchemas(language: string = "en") {
     studentId: z.string().uuid(vm.id.uuidRequired()),
   });
 
+  // Preview document template schema
+  const previewTemplateSchema = z.object({
+    sample_data: z.record(z.any()).optional(),
+    format: z.enum(["pdf", "html"]).optional().default("pdf"),
+    options: z
+      .object({
+        page_size: z.enum(["A4", "Letter"]).optional().default("A4"),
+        orientation: z.enum(["portrait", "landscape"]).optional().default("portrait"),
+      })
+      .optional(),
+  });
+
+  // Export schemas for reuse if needed
   return {
     createTemplateSchema,
     updateTemplateSchema,
     generateDocumentSchema,
     documentIdSchema,
     studentIdSchema,
-    vm,
+    previewTemplateSchema,
   };
 }
 
@@ -448,6 +461,41 @@ export const validateGetStudentDocuments = expressAsyncHandler(
 
       paramsSchema.parse(req.params);
       querySchema.parse(req.query);
+
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const language = req.getLanguage?.() || "en";
+        const vm = createValidationMessages(language);
+
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+/**
+ * Validation middleware for preview document template
+ */
+export const validatePreviewTemplate = expressAsyncHandler(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const language = req.getLanguage?.() || "en";
+      const { previewTemplateSchema, documentIdSchema } = createDocumentValidationSchemas(language);
+
+      // Validate URL parameters
+      documentIdSchema.parse(req.params);
+
+      // Validate request body (optional for preview)
+      if (req.body && Object.keys(req.body).length > 0) {
+        previewTemplateSchema.parse(req.body);
+      }
 
       next();
     } catch (error) {

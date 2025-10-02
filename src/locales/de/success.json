@@ -69,6 +69,7 @@
     "template_deleted": "Dokumentvorlage erfolgreich gelöscht",
     "template_disabled": "Dokumentvorlage erfolgreich deaktiviert",
     "template_reactivated": "Dokumentvorlage erfolgreich reaktiviert",
+    "template_preview_generated": "Dokumentvorlagen-Vorschau erfolgreich erstellt",
     "generated": "Dokument erfolgreich generiert",
     "signed": "Dokument erfolgreich signiert",
     "auto_generated": "Dokumente erfolgreich automatisch generiert"
