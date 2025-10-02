@@ -1,6 +1,44 @@
 import { DocumentType, StudentDocumentStatus, DocumentPriority, Prisma } from "@prisma/client";
 
 /**
+ * Preview format options
+ */
+export type PreviewFormat = "pdf" | "html";
+
+export type PageSize = "A4" | "Letter";
+
+export type PageOrientation = "portrait" | "landscape";
+
+/**
+ * Options for document template preview generation
+ */
+export interface DocumentTemplatePreviewOptions {
+  /** Sample data to populate template fields */
+  sample_data?: Record<string, any>;
+  /** Preview format (default: 'pdf') */
+  format?: PreviewFormat;
+  /** Page configuration options */
+  options?: {
+    page_size?: PageSize;
+    orientation?: PageOrientation;
+  };
+}
+
+/**
+ * Result interface for document template preview
+ */
+export interface DocumentTemplatePreviewResult {
+  /** URL to generated preview file (if using file storage) */
+  preview_url?: string;
+  /** Base64 encoded PDF/HTML content (if returning inline) */
+  preview_data?: string;
+  /** Content type of the preview */
+  content_type: string;
+  /** When the preview expires (if using URL) */
+  expires_at?: string;
+}
+
+/**
  * Options for generateSpecificDocumentsForStudent function
  */
 export interface GenerateSpecificDocumentsOptions {
@@ -10,6 +48,8 @@ export interface GenerateSpecificDocumentsOptions {
   forceRegenerate?: boolean;
   /** Custom variables to merge with template variables */
   customVariables?: Record<string, any>;
+  /** User ID of the person generating the documents */
+  created_by?: string;
 }
 
 /**

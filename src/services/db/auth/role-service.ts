@@ -85,6 +85,20 @@ export async function hasAccountPermissions(
 }
 
 /**
+ * Get all permissions for an account (for sending to client on login)
+ */
+export async function getAccountPermissions(accountId: string): Promise<string[]> {
+  const accountRoles = await getAccountRolesService(accountId);
+
+  // Get all permissions from all roles and remove duplicates
+  const permissions = accountRoles.roles
+    .flatMap(role => role.permissions)
+    .filter((permission, index, array) => array.indexOf(permission) === index);
+
+  return permissions;
+}
+
+/**
  * Assign role to account
  */
 export async function assignRoleToAccount(accountId: string, roleId: string) {

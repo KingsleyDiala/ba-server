@@ -867,14 +867,12 @@ model DocumentTemplate {
   updated_at            DateTime                  @updatedAt @db.Timestamp(6)
   deleted_at            DateTime?                 @db.Timestamp(6)
   archived_at           DateTime?                 @db.Timestamp(6)
-  branch_id             String?
   applicable_classes    String[]
-  branch                Branch?                   @relation(fields: [branch_id], references: [id])
+  branches              Branch[]
   template_versions     DocumentTemplateVersion[]
   student_documents     StudentDocument[]
 
   @@index([document_type, status])
-  @@index([branch_id, status])
   @@index([is_required, auto_generate])
 }
 

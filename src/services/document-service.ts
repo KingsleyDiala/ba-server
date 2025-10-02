@@ -4,7 +4,6 @@ import prisma from "../prismaClient.js";
 import { BadRequestError, NotFoundError } from "../middleware/appError.js";
 import { env } from "../config/env.js";
 import { uploadFileService } from "./db/fahrschule/files-service.js";
-import { createAuditLogService } from "./db/auth/session-service.js";
 import { getPuppeteerBrowser } from "../utils/puppeteer-browser.js";
 import { createServiceMessages } from "../utils/service-translation-helper.js";
 import ejs from "ejs";
@@ -19,8 +18,11 @@ import {
   GenerateSpecificDocumentsOptions,
   GenerateSpecificDocumentsResult,
   GetStudentDocumentsFilters,
-  GetStudentDocumentsResult,
   DocumentSignatureFileData,
+  DocumentTemplatePreviewOptions,
+  DocumentTemplatePreviewResult,
+  PageSize,
+  PageOrientation,
 } from "../types/services/document-service.js";
 
 // S3 client (reusing existing configuration pattern)
@@ -42,15 +44,17 @@ export interface CreateDocumentTemplateData {
   document_type: DocumentType;
   template_content: string;
   template_variables?: Prisma.InputJsonValue;
-  version: string;
+  version?: string;
+  status?: DocumentTemplateStatus;
   is_required?: boolean;
   legal_basis?: string;
   retention_period_days?: number;
   auto_generate?: boolean;
   requires_signature?: boolean;
   priority?: DocumentPriority;
-  branch_id?: string;
+  branch_ids?: string[];
   applicable_classes?: string[];
+  created_by: string;
 }
 
 export interface UpdateDocumentTemplateData {
@@ -66,7 +70,9 @@ export interface UpdateDocumentTemplateData {
   auto_generate?: boolean;
   requires_signature?: boolean;
   priority?: DocumentPriority;
+  branch_ids?: string[];
   applicable_classes?: string[];
+  created_by?: string;
 }
 
 export interface GenerateDocumentData {
@@ -74,13 +80,176 @@ export interface GenerateDocumentData {
   template_id: string;
   variables_data: Prisma.InputJsonValue;
   notes?: string;
+  created_by?: string;
 }
 
 /**
  * Document Template Management
  */
-export async function createDocumentTemplate(data: CreateDocumentTemplateData, account_id: string) {
+
+/**
+ * Get template creation dependencies (branches, classes, document types, etc.)
+ */
+export async function getTemplateCreationDependencies() {
   try {
+    const [branches, classes, documentTypes, documentPriorities, documentStatuses] =
+      await Promise.all([
+        // Get active branches
+        prisma.branch.findMany({
+          where: {
+            deleted_at: null,
+            is_active: true,
+          },
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            city: true,
+            postcode: true,
+          },
+          orderBy: { name: "asc" },
+        }),
+
+        // Get active classes
+        prisma.class.findMany({
+          where: {
+            deleted_at: null,
+            is_active: true,
+          },
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            category: true,
+          },
+          orderBy: { name: "asc" },
+        }),
+
+        // Get all document types from enum
+        Object.values(DocumentType),
+
+        // Get all document priorities from enum
+        Object.values(DocumentPriority),
+
+        // Get all document template statuses from enum
+        Object.values(DocumentTemplateStatus),
+      ]);
+
+    return {
+      branches,
+      classes,
+      documentTypes: documentTypes.map(type => ({
+        value: type,
+        label: type
+          .replace(/_/g, " ")
+          .toLowerCase()
+          .replace(/\b\w/g, l => l.toUpperCase()),
+        description: getDocumentTypeDescription(type),
+      })),
+      documentPriorities: documentPriorities.map(priority => ({
+        value: priority,
+        label: priority.charAt(0) + priority.slice(1).toLowerCase(),
+      })),
+      documentStatuses: documentStatuses.map(status => ({
+        value: status,
+        label: status
+          .replace(/_/g, " ")
+          .toLowerCase()
+          .replace(/\b\w/g, l => l.toUpperCase()),
+      })),
+    };
+  } catch (error) {
+    if (error instanceof Error) {
+      throw new BadRequestError(`Failed to fetch template dependencies: ${error.message}`);
+    }
+    throw new BadRequestError("Failed to fetch template dependencies");
+  }
+}
+
+/**
+ * Helper function to get document type descriptions
+ */
+function getDocumentTypeDescription(type: DocumentType): string {
+  const descriptions: Record<DocumentType, string> = {
+    AUSBILDUNGSVERTRAG: "Training contract between driving school and student",
+    AGB: "General terms and conditions",
+    AUSBILDUNGSNACHWEIS: "Training record and progress documentation",
+    PRUEFUNGSANTRAG: "Examination application form",
+    DATENSCHUTZ: "Data protection and privacy notice",
+    EINVERSTAENDNISERKLAERUNG: "Consent declaration",
+    KOSTENVORANSCHLAG: "Cost estimate",
+    RECHNUNG: "Invoice or bill",
+    BESCHEINIGUNG: "Certificate or confirmation",
+    SONSTIGES: "Other miscellaneous documents",
+  };
+  return descriptions[type] || type;
+}
+
+/**
+ * Generate next version number for a template
+ */
+async function generateNextVersion(templateName: string, currentVersion?: string): Promise<string> {
+  try {
+    // Find existing templates with similar names to get version pattern
+    const existingTemplates = await prisma.documentTemplate.findMany({
+      where: {
+        name: {
+          contains: templateName,
+          mode: "insensitive",
+        },
+      },
+      select: {
+        version: true,
+      },
+      orderBy: {
+        created_at: "desc",
+      },
+    });
+
+    if (existingTemplates.length === 0) {
+      return "1.0";
+    }
+
+    // If currentVersion is provided, increment it
+    if (currentVersion) {
+      const versionMatch = currentVersion.match(/^(\d+)\.(\d+)$/);
+      if (versionMatch) {
+        const major = parseInt(versionMatch[1]);
+        const minor = parseInt(versionMatch[2]);
+        return `${major}.${minor + 1}`;
+      }
+    }
+
+    // Find highest version number
+    let highestMajor = 0;
+    let highestMinor = 0;
+
+    existingTemplates.forEach(template => {
+      const versionMatch = template.version.match(/^(\d+)\.(\d+)$/);
+      if (versionMatch) {
+        const major = parseInt(versionMatch[1]);
+        const minor = parseInt(versionMatch[2]);
+
+        if (major > highestMajor || (major === highestMajor && minor > highestMinor)) {
+          highestMajor = major;
+          highestMinor = minor;
+        }
+      }
+    });
+
+    // Increment minor version
+    return `${highestMajor}.${highestMinor + 1}`;
+  } catch (error) {
+    console.error("Error generating version:", error);
+    return "1.0"; // Fallback to default version
+  }
+}
+
+export async function createDocumentTemplate(data: CreateDocumentTemplateData) {
+  try {
+    // Auto-generate version if not provided
+    const version = data.version || (await generateNextVersion(data.name));
+
     const template = await prisma.documentTemplate.create({
       data: {
         name: data.name,
@@ -88,41 +257,32 @@ export async function createDocumentTemplate(data: CreateDocumentTemplateData, a
         document_type: data.document_type,
         template_content: data.template_content,
         template_variables: data.template_variables || {},
-        version: data.version,
-        status: DocumentTemplateStatus.ACTIVE,
+        version: version,
+        status: data.status || DocumentTemplateStatus.ACTIVE,
         is_required: data.is_required || false,
         legal_basis: data.legal_basis,
         retention_period_days: data.retention_period_days || 3650,
         auto_generate: data.auto_generate || false,
         requires_signature: data.requires_signature || false,
         priority: data.priority || "MEDIUM",
-        branch_id: data.branch_id,
+        created_by: data.created_by,
+        applicable_classes: data.applicable_classes || [],
+        branches: {
+          connect: data.branch_ids?.map(id => ({ id })) || [],
+        },
         template_versions: {
           create: {
-            version: data.version,
+            version: version,
             template_content: data.template_content,
             template_variables: data.template_variables || {},
+            created_by: data.created_by,
             is_active: true,
           },
         },
-        applicable_classes: data.applicable_classes || [],
       },
       include: {
-        branch: true,
         template_versions: true,
-      },
-    });
-
-    // Create audit log using existing service
-    await createAuditLogService({
-      account_id,
-      action: "CREATE_DOCUMENT_TEMPLATE",
-      entity: "DocumentTemplate",
-      entity_id: template.id,
-      new_values: {
-        name: data.name,
-        document_type: data.document_type,
-        version: data.version,
+        branches: true,
       },
     });
 
@@ -135,11 +295,7 @@ export async function createDocumentTemplate(data: CreateDocumentTemplateData, a
   }
 }
 
-export async function updateDocumentTemplate(
-  id: string,
-  data: UpdateDocumentTemplateData,
-  account_id: string
-) {
+export async function updateDocumentTemplate(id: string, data: UpdateDocumentTemplateData) {
   try {
     const existingTemplate = await prisma.documentTemplate.findUnique({
       where: { id },
@@ -162,7 +318,6 @@ export async function updateDocumentTemplate(
         template_content: data.template_content,
         template_variables: data.template_variables,
         version: data.version || existingTemplate.version,
-        status: data.status,
         is_required: data.is_required,
         legal_basis: data.legal_basis,
         retention_period_days: data.retention_period_days,
@@ -179,6 +334,7 @@ export async function updateDocumentTemplate(
                 version: data.version || `${existingTemplate.version}-updated`,
                 template_content: data.template_content!,
                 template_variables: data.template_variables || {},
+                created_by: data.created_by,
                 is_active: true,
               },
             }
@@ -186,19 +342,9 @@ export async function updateDocumentTemplate(
         applicable_classes: data.applicable_classes || undefined,
       },
       include: {
-        branch: true,
         template_versions: true,
+        branches: true,
       },
-    });
-
-    // Create audit log using existing service
-    await createAuditLogService({
-      account_id,
-      action: "UPDATE_DOCUMENT_TEMPLATE",
-      entity: "DocumentTemplate",
-      entity_id: template.id,
-      old_values: { version: existingTemplate.version },
-      new_values: { version: template.version, updated_fields: Object.keys(data) },
     });
 
     return template;
@@ -214,56 +360,127 @@ export async function updateDocumentTemplate(
 }
 
 export async function getDocumentTemplates(filters?: {
-  branch_id?: string;
+  branch_ids?: string[];
   document_type?: DocumentType;
   status?: DocumentTemplateStatus;
   is_required?: boolean;
-  page?: number;
-  limit?: number;
 }) {
-  const page = filters?.page || 1;
-  const limit = Math.min(filters?.limit || 20, 100);
-  const skip = (page - 1) * limit;
+  const where: Prisma.DocumentTemplateWhereInput = { deleted_at: null };
 
-  const where: Prisma.DocumentTemplateWhereInput = {};
-  if (filters?.branch_id) where.branch_id = filters.branch_id;
-  if (filters?.document_type) where.document_type = filters.document_type;
-  if (filters?.status) where.status = filters.status;
-  if (typeof filters?.is_required === "boolean") where.is_required = filters.is_required;
-
-  const [templates, total] = await Promise.all([
-    prisma.documentTemplate.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { created_at: "desc" },
-      include: {
-        branch: true,
-        template_versions: {
-          where: { is_active: true },
-          take: 1,
-        },
-        _count: {
-          select: { student_documents: true },
+  // Handle many-to-many branch filtering
+  if (filters?.branch_ids && filters.branch_ids.length > 0) {
+    where.branches = {
+      some: {
+        id: {
+          in: filters.branch_ids,
         },
       },
-    }),
-    prisma.documentTemplate.count({ where }),
-  ]);
+    };
+  }
 
-  return {
-    templates,
-    pagination: {
-      page,
-      limit,
-      total,
-      pages: Math.ceil(total / limit),
+  if (filters?.document_type) where.document_type = filters.document_type;
+  if (filters?.status) where.status = filters.status;
+
+  const templates = await prisma.documentTemplate.findMany({
+    where,
+    orderBy: { created_at: "desc" },
+    include: {
+      branches: true,
+      template_versions: {
+        where: { is_active: true },
+        take: 1,
+      },
+      _count: {
+        select: { student_documents: true },
+      },
     },
-  };
+  });
+
+  return templates;
 }
 
-export async function deleteDocumentTemplate(id: string, account_id: string) {
+export async function disableDocumentTemplate(id: string) {
   try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    if (existingTemplate.status === DocumentTemplateStatus.INACTIVE) {
+      throw new BadRequestError(sm.document.templateAlreadyDisabled());
+    }
+
+    await prisma.documentTemplate.update({
+      where: { id },
+      data: {
+        status: DocumentTemplateStatus.INACTIVE,
+        archived_at: new Date(),
+      },
+    });
+
+    return { success: true };
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templateDisableFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templateDisableFailed());
+  }
+}
+
+export async function reactivateDocumentTemplate(id: string) {
+  try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    if (existingTemplate.status === DocumentTemplateStatus.ACTIVE) {
+      throw new BadRequestError(sm.document.templateAlreadyActive());
+    }
+
+    if (existingTemplate.status === DocumentTemplateStatus.ARCHIVED) {
+      throw new BadRequestError(sm.document.templateArchivedCannotReactivate());
+    }
+
+    await prisma.documentTemplate.update({
+      where: { id },
+      data: {
+        status: DocumentTemplateStatus.ACTIVE,
+        archived_at: null,
+      },
+    });
+
+    return { success: true };
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templateReactivateFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templateReactivateFailed());
+  }
+}
+
+export async function deleteDocumentTemplate(id: string) {
+  try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
     // Check if template has active student documents
     const documentCount = await prisma.studentDocument.count({
       where: {
@@ -280,22 +497,13 @@ export async function deleteDocumentTemplate(id: string, account_id: string) {
       where: { id },
       data: {
         status: DocumentTemplateStatus.ARCHIVED,
-        archived_at: new Date(),
+        deleted_at: new Date(),
       },
-    });
-
-    // Create audit log using existing service
-    await createAuditLogService({
-      account_id,
-      action: "DELETE_DOCUMENT_TEMPLATE",
-      entity: "DocumentTemplate",
-      entity_id: id,
-      new_values: { status: DocumentTemplateStatus.ARCHIVED },
     });
 
     return { success: true };
   } catch (error) {
-    if (error instanceof BadRequestError) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
       throw error;
     }
     if (error instanceof Error) {
@@ -308,7 +516,7 @@ export async function deleteDocumentTemplate(id: string, account_id: string) {
 /**
  * Student Document Management
  */
-export async function generateStudentDocument(data: GenerateDocumentData, account_id: string) {
+export async function generateStudentDocument(data: GenerateDocumentData) {
   try {
     // Get template and student data
     const [template, student] = await Promise.all([
@@ -420,6 +628,7 @@ export async function generateStudentDocument(data: GenerateDocumentData, accoun
         notes: data.notes,
         gdpr_consent_given: true,
         gdpr_consent_at: new Date(),
+        created_by: data.created_by,
       },
       include: {
         student: {
@@ -430,20 +639,6 @@ export async function generateStudentDocument(data: GenerateDocumentData, accoun
         },
         template: true,
         pdf_file: true,
-      },
-    });
-
-    // Create audit log using existing service
-    await createAuditLogService({
-      account_id,
-      action: "GENERATE_DOCUMENT",
-      entity: "StudentDocument",
-      entity_id: studentDocument.id,
-      new_values: {
-        student_id: data.student_id,
-        template_id: data.template_id,
-        document_type: template.document_type,
-        status: StudentDocumentStatus.GENERATED,
       },
     });
 
@@ -461,8 +656,7 @@ export async function generateStudentDocument(data: GenerateDocumentData, accoun
 
 export async function signStudentDocument(
   documentId: string,
-  signatureFile: DocumentSignatureFileData,
-  account_id: string
+  signatureFile: DocumentSignatureFileData
 ) {
   try {
     const document = await prisma.studentDocument.findUnique({
@@ -505,16 +699,6 @@ export async function signStudentDocument(
       },
     });
 
-    // Create audit log using existing service
-    await createAuditLogService({
-      account_id,
-      action: "SIGN_DOCUMENT",
-      entity: "StudentDocument",
-      entity_id: documentId,
-      old_values: { status: StudentDocumentStatus.GENERATED },
-      new_values: { status: StudentDocumentStatus.SIGNED, signed_at: new Date() },
-    });
-
     return updatedDocument;
   } catch (error) {
     if (error instanceof NotFoundError || error instanceof BadRequestError) {
@@ -527,13 +711,7 @@ export async function signStudentDocument(
   }
 }
 
-export async function getStudentDocuments(
-  filters?: GetStudentDocumentsFilters
-): Promise<GetStudentDocumentsResult> {
-  const page = filters?.page || 1;
-  const limit = Math.min(filters?.limit || 20, 100);
-  const skip = (page - 1) * limit;
-
+export async function getStudentDocuments(filters?: GetStudentDocumentsFilters) {
   const where: Prisma.StudentDocumentWhereInput = {};
   if (filters?.student_id) where.student_id = filters.student_id;
   if (filters?.template_id) where.template_id = filters.template_id;
@@ -553,36 +731,23 @@ export async function getStudentDocuments(
     if (filters.expires_to) where.expires_at.lte = filters.expires_to;
   }
 
-  const [documents, total] = await Promise.all([
-    prisma.studentDocument.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { created_at: "desc" },
-      include: {
-        student: {
-          include: {
-            user: true,
-            branch: true,
-          },
+  const documents = await prisma.studentDocument.findMany({
+    where,
+    orderBy: { created_at: "desc" },
+    include: {
+      student: {
+        include: {
+          user: true,
+          branch: true,
         },
-        template: true,
-        pdf_file: true,
-        signature_file: true,
       },
-    }),
-    prisma.studentDocument.count({ where }),
-  ]);
-
-  return {
-    documents,
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
+      template: true,
+      pdf_file: true,
+      signature_file: true,
     },
-  };
+  });
+
+  return documents;
 }
 
 export async function getDocumentDownloadUrl(documentId: string) {
@@ -620,7 +785,7 @@ export async function getDocumentDownloadUrl(documentId: string) {
   }
 }
 
-export async function autoGenerateDocumentsForStudent(studentId: string, account_id: string) {
+export async function autoGenerateDocumentsForStudent(studentId: string, createdBy?: string) {
   try {
     const student = await prisma.student.findUnique({
       where: { id: studentId },
@@ -641,8 +806,18 @@ export async function autoGenerateDocumentsForStudent(studentId: string, account
         auto_generate: true,
         status: DocumentTemplateStatus.ACTIVE,
         OR: [
-          { branch_id: student.branch_id },
-          { branch_id: null }, // Global templates
+          {
+            branches: {
+              some: {
+                id: student.branch_id,
+              },
+            },
+          },
+          {
+            branches: {
+              none: {}, // Templates not assigned to any branches (global templates)
+            },
+          },
         ],
         applicable_classes: {
           hasSome: (student.classes ?? []).map(c => c.id),
@@ -670,15 +845,13 @@ export async function autoGenerateDocumentsForStudent(studentId: string, account
         });
 
         if (!existingDocument) {
-          const document = await generateStudentDocument(
-            {
-              student_id: studentId,
-              template_id: template.id,
-              variables_data: {}, // Use default template variables
-              notes: sm.document.autoGeneratedNote(),
-            },
-            account_id
-          );
+          const document = await generateStudentDocument({
+            student_id: studentId,
+            template_id: template.id,
+            variables_data: {}, // Use default template variables
+            notes: sm.document.autoGeneratedNote(),
+            created_by: createdBy,
+          });
           generatedDocuments.push(document);
         }
       } catch (error) {
@@ -706,11 +879,15 @@ export async function autoGenerateDocumentsForStudent(studentId: string, account
 export async function generateSpecificDocumentsForStudent(
   studentId: string,
   templateIds: string[],
-  account_id: string,
   options: GenerateSpecificDocumentsOptions = {}
 ): Promise<GenerateSpecificDocumentsResult> {
   try {
-    const { skipExisting = true, forceRegenerate = false, customVariables = {} } = options;
+    const {
+      skipExisting = true,
+      forceRegenerate = false,
+      customVariables = {},
+      created_by,
+    } = options;
 
     const student = await prisma.student.findUnique({
       where: { id: studentId },
@@ -800,17 +977,15 @@ export async function generateSpecificDocumentsForStudent(
           ...customVariables,
         };
 
-        const document = await generateStudentDocument(
-          {
-            student_id: studentId,
-            template_id: template.id,
-            variables_data: variablesData,
-            notes: forceRegenerate
-              ? "Regenerated via specific document generation"
-              : "Generated via specific document generation",
-          },
-          account_id
-        );
+        const document = await generateStudentDocument({
+          student_id: studentId,
+          template_id: template.id,
+          variables_data: variablesData,
+          notes: forceRegenerate
+            ? "Regenerated via specific document generation"
+            : "Generated via specific document generation",
+          created_by,
+        });
 
         results.generatedDocuments.push(document);
       } catch (error) {
@@ -974,4 +1149,277 @@ export async function validateTemplateExists(templateId: string | string[]) {
 
     return template;
   }
+}
+
+/**
+ * Generate a preview of a document template
+ */
+export async function generateDocumentTemplatePreview(
+  templateId: string,
+  options: DocumentTemplatePreviewOptions = {}
+): Promise<DocumentTemplatePreviewResult> {
+  try {
+    // Get the template
+    const template = await prisma.documentTemplate.findUnique({
+      where: { id: templateId },
+      include: {
+        template_versions: {
+          where: { is_active: true },
+          take: 1,
+          orderBy: { created_at: "desc" },
+        },
+      },
+    });
+
+    if (!template) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    if (template.status !== DocumentTemplateStatus.ACTIVE) {
+      throw new BadRequestError(sm.document.templateNotActiveForPreview());
+    }
+
+    const activeVersion = template.template_versions[0];
+    if (!activeVersion) {
+      throw new BadRequestError(sm.document.templateNoActiveVersion());
+    }
+
+    // Generate sample data for template variables
+    const sampleData = generateSampleDataForTemplate(
+      (template.template_variables as Record<string, any>) || {},
+      options.sample_data || {}
+    );
+
+    // Render HTML content with sample data
+    const renderedContent = ejs.render(activeVersion.template_content, {
+      ...sampleData,
+      document: {
+        date: new Date().toLocaleDateString("de-DE"),
+        type: template.document_type,
+        ...sampleData.document,
+      },
+    });
+
+    const format = options.format || "pdf";
+    const pageSize = options.options?.page_size || "A4";
+    const orientation = options.options?.orientation || "portrait";
+
+    if (format === "html") {
+      // Return HTML content as base64
+      const htmlContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="UTF-8">
+          <title>Document Preview</title>
+          <style>
+            @page { 
+              size: ${pageSize} ${orientation}; 
+              margin: 20px; 
+            }
+            body { 
+              font-family: Arial, sans-serif; 
+              line-height: 1.6; 
+              color: #333; 
+            }
+          </style>
+        </head>
+        <body>
+          ${renderedContent}
+        </body>
+        </html>
+      `;
+
+      return {
+        preview_data: Buffer.from(htmlContent).toString("base64"),
+        content_type: "text/html",
+      };
+    } else {
+      // Generate PDF
+      const pdfBuffer = await generatePreviewPDF(renderedContent, {
+        pageSize,
+        orientation,
+      });
+
+      // For now, return as base64. In future, could implement temporary file storage
+      return {
+        preview_data: pdfBuffer.toString("base64"),
+        content_type: "application/pdf",
+      };
+    }
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templatePreviewFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templatePreviewFailed());
+  }
+}
+
+/**
+ * Generate sample data for template variables
+ */
+function generateSampleDataForTemplate(
+  templateVariables: Record<string, any>,
+  userSampleData: Record<string, any>
+): Record<string, any> {
+  const sampleData: Record<string, any> = { ...userSampleData };
+
+  // Generate sample data for common template variable patterns
+  const sampleMappings: Record<string, any> = {
+    // Student information
+    student_name: "Max Mustermann",
+    firstName: "Max",
+    first_name: "Max",
+    lastName: "Mustermann",
+    last_name: "Mustermann",
+    middleName: "Alexander",
+    middle_name: "Alexander",
+    fullName: "Max Alexander Mustermann",
+    full_name: "Max Alexander Mustermann",
+    email: "max.mustermann@example.com",
+    phone: "+49 123 456 7890",
+    address: "Musterstraße 123, 12345 Musterstadt",
+    dateOfBirth: "15.03.1995",
+    date_of_birth: "15.03.1995",
+    birthDate: "15.03.1995",
+    birth_date: "15.03.1995",
+
+    // Branch/Company information
+    branchName: "Fahrschule Mustermann",
+    branch_name: "Fahrschule Mustermann",
+    companyName: "Fahrschule Mustermann GmbH",
+    company_name: "Fahrschule Mustermann GmbH",
+    branchAddress: "Hauptstraße 456, 12345 Musterstadt",
+    branch_address: "Hauptstraße 456, 12345 Musterstadt",
+    branchPhone: "+49 123 456 7890",
+    branch_phone: "+49 123 456 7890",
+    branchEmail: "info@fahrschule-mustermann.de",
+    branch_email: "info@fahrschule-mustermann.de",
+
+    // Course information
+    courseName: "Grundausbildung Klasse B",
+    course_name: "Grundausbildung Klasse B",
+    courseType: "Theoriekurs",
+    course_type: "Theoriekurs",
+    startDate: "01.04.2024",
+    start_date: "01.04.2024",
+    endDate: "30.06.2024",
+    end_date: "30.06.2024",
+
+    // Common dates
+    currentDate: new Date().toLocaleDateString("de-DE"),
+    current_date: new Date().toLocaleDateString("de-DE"),
+    today: new Date().toLocaleDateString("de-DE"),
+    date: new Date().toLocaleDateString("de-DE"),
+
+    // Other common fields
+    amount: "350,00 €",
+    totalAmount: "1.250,00 €",
+    total_amount: "1.250,00 €",
+    invoiceNumber: "RE-2024-001",
+    invoice_number: "RE-2024-001",
+    contractNumber: "VTR-2024-001",
+    contract_number: "VTR-2024-001",
+  };
+
+  // Apply sample mappings for any keys not provided by user
+  Object.keys(sampleMappings).forEach(key => {
+    if (!(key in sampleData)) {
+      sampleData[key] = sampleMappings[key];
+    }
+  });
+
+  // If template has specific variables defined, ensure they have values
+  if (templateVariables && typeof templateVariables === "object") {
+    Object.keys(templateVariables).forEach(key => {
+      if (!(key in sampleData)) {
+        // Generate appropriate sample based on key name patterns
+        if (key.toLowerCase().includes("name")) {
+          sampleData[key] =
+            key.toLowerCase().includes("company") || key.toLowerCase().includes("branch")
+              ? "Fahrschule Mustermann"
+              : "Max Mustermann";
+        } else if (key.toLowerCase().includes("date")) {
+          sampleData[key] = new Date().toLocaleDateString("de-DE");
+        } else if (key.toLowerCase().includes("email")) {
+          sampleData[key] = "beispiel@example.com";
+        } else if (key.toLowerCase().includes("phone")) {
+          sampleData[key] = "+49 123 456 7890";
+        } else if (key.toLowerCase().includes("address")) {
+          sampleData[key] = "Musterstraße 123, 12345 Musterstadt";
+        } else if (key.toLowerCase().includes("amount") || key.toLowerCase().includes("price")) {
+          sampleData[key] = "99,99 €";
+        } else {
+          sampleData[key] = `[${key}]`; // Fallback placeholder
+        }
+      }
+    });
+  }
+
+  return sampleData;
+}
+
+/**
+ * Generate PDF for preview with custom options
+ */
+async function generatePreviewPDF(
+  htmlContent: string,
+  options: { pageSize: PageSize; orientation: PageOrientation }
+): Promise<Buffer> {
+  const browser = await getPuppeteerBrowser();
+  const page = await browser.newPage();
+
+  // Set enhanced HTML content with proper styling
+  const styledHtmlContent = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <title>Document Preview</title>
+      <style>
+        @page { 
+          size: ${options.pageSize} ${options.orientation}; 
+          margin: 20px; 
+        }
+        body { 
+          font-family: Arial, sans-serif; 
+          line-height: 1.6; 
+          color: #333; 
+          margin: 0;
+          padding: 20px;
+        }
+        .preview-watermark {
+          position: fixed;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%) rotate(-45deg);
+          font-size: 72px;
+          color: rgba(255, 0, 0, 0.1);
+          z-index: -1;
+          pointer-events: none;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="preview-watermark">PREVIEW</div>
+      ${htmlContent}
+    </body>
+    </html>
+  `;
+
+  await page.setContent(styledHtmlContent, { waitUntil: "networkidle0" });
+
+  const pdfBuffer = await page.pdf({
+    format: options.pageSize,
+    landscape: options.orientation === "landscape",
+    printBackground: true,
+    margin: { top: "20px", right: "20px", bottom: "20px", left: "20px" },
+  });
+
+  await page.close();
+
+  return Buffer.from(pdfBuffer);
 }

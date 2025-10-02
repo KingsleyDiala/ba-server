@@ -47,6 +47,19 @@ jest.unstable_mockModule("../../../src/services/db/auth/token-service.js", () =>
   clearTokenCookies: jest.fn(),
 }));
 
+// Mock role service
+jest.unstable_mockModule("../../../src/services/db/auth/role-service.js", () => ({
+  __esModule: true,
+  getAccountPermissions: jest.fn(),
+  getAccountRolesService: jest.fn(),
+  hasAccountRoles: jest.fn(),
+  hasAccountPermissions: jest.fn(),
+  assignRoleToAccount: jest.fn(),
+  removeRoleFromAccount: jest.fn(),
+  getAllRoles: jest.fn(),
+  createRole: jest.fn(),
+}));
+
 // Mock SendGrid utility to prevent database calls
 jest.unstable_mockModule("../../../src/utils/sendGrid.js", () => ({
   __esModule: true,
@@ -119,6 +132,7 @@ jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
 const accountService = (await import("../../../src/services/db/auth/account-service.js")) as any;
 const sessionService = (await import("../../../src/services/db/auth/session-service.js")) as any;
 const tokenService = (await import("../../../src/services/db/auth/token-service.js")) as any;
+const roleService = (await import("../../../src/services/db/auth/role-service.js")) as any;
 
 // Import controller functions dynamically after all mocks
 const {
@@ -276,6 +290,7 @@ describe("Account Controller Tests", () => {
       accountService.authenticateAccountService.mockResolvedValue(mockAccount);
       sessionService.completeLoginFlowService.mockResolvedValue(mockLoginData);
       sessionService.createAuditLogService.mockResolvedValue({});
+      roleService.getAccountPermissions.mockResolvedValue([]);
     });
 
     it("should login successfully", async () => {

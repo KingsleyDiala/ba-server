@@ -21,6 +21,7 @@ import {
   revokeAllSessionsService,
   createAuditLogService,
 } from "../services/db/auth/session-service.js";
+import { getAccountPermissions } from "../services/db/auth/role-service.js";
 import { sendAccountPasswordResetEmail } from "../utils/sendGrid.js";
 import { BadRequestError, UnauthorizedError } from "../middleware/appError.js";
 import {
@@ -139,6 +140,9 @@ const loginAccount = expressAsyncHandler(
       // Complete login flow (create session, device session, login log, generate tokens)
       const loginData = await completeLoginFlowService(req, account.id);
 
+      // Get user permissions for frontend
+      const permissions = await getAccountPermissions(account.id);
+
       // Log successful login
       await createAuditLogService({
         account_id: account.id,
@@ -164,7 +168,7 @@ const loginAccount = expressAsyncHandler(
             is_active: account.is_active,
             email_verified: account.email_verified,
           },
-          permissions: [],
+          permissions,
           tokenInfo: {
             accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY, // milliseconds
             refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY, // milliseconds
@@ -666,6 +670,9 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
         const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
         const { account } = await verifyAccessToken(accessToken);
 
+        // Get user permissions
+        const permissions = await getAccountPermissions(account.id);
+
         // Access token is valid, return user data
         res.status(200).json({
           success: true,
@@ -679,7 +686,7 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
               is_active: account.is_active,
               email_verified: account.email_verified,
             },
-            permissions: [], // TODO: Get actual user permissions
+            permissions,
             tokenInfo: {
               accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY,
               refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY,
@@ -727,6 +734,9 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
       const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
       const { account } = await verifyAccessToken(newTokens.accessToken);
 
+      // Get user permissions
+      const permissions = await getAccountPermissions(account.id);
+
       res.status(200).json({
         success: true,
         message: "Session refreshed and valid",
@@ -739,7 +749,7 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
             is_active: account.is_active,
             email_verified: account.email_verified,
           },
-          permissions: [], // TODO: Get actual user permissions
+          permissions,
           tokenInfo: {
             accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY,
             refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY,

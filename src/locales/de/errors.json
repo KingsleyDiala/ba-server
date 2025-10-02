@@ -33,7 +33,8 @@
     "password_must_be_different": "Neues Passwort muss sich vom aktuellen Passwort unterscheiden",
     "jwt_secret_not_set": "JWT-Secret-Umgebungsvariable ist nicht gesetzt",
     "invalid_token": "Ungültiger oder abgelaufener Token",
-    "authentication_required": "Benutzerauthentifizierung erforderlich"
+    "authentication_required": "Benutzerauthentifizierung erforderlich",
+    "access_denied": "Zugriff verweigert"
   },
   "database": {
     "connection_failed": "Datenbankverbindung fehlgeschlagen",
@@ -88,6 +89,14 @@
     "template_creation_failed": "Erstellung der Dokumentvorlage fehlgeschlagen",
     "template_update_failed": "Aktualisierung der Dokumentvorlage fehlgeschlagen",
     "template_deletion_failed": "Löschung der Dokumentvorlage fehlgeschlagen",
+    "template_disable_failed": "Deaktivierung der Dokumentvorlage fehlgeschlagen",
+    "template_reactivate_failed": "Reaktivierung der Dokumentvorlage fehlgeschlagen",
+    "template_already_disabled": "Dokumentvorlage ist bereits deaktiviert",
+    "template_preview_failed": "Erstellung der Dokumentvorlagen-Vorschau fehlgeschlagen",
+    "template_not_active_for_preview": "Vorlage muss aktiv sein, um eine Vorschau zu erstellen",
+    "template_no_active_version": "Vorlage hat keine aktive Version für die Vorschau",
+    "template_already_active": "Dokumentvorlage ist bereits aktiv",
+    "template_archived_cannot_reactivate": "Archivierte Dokumentvorlage kann nicht reaktiviert werden",
     "template_not_found": "Dokumentvorlage nicht gefunden",
     "template_has_active_documents": "Vorlage mit aktiven Schülerdokumenten kann nicht gelöscht werden",
     "no_active_template_version": "Keine aktive Vorlagenversion gefunden",

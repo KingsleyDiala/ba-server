@@ -4,6 +4,9 @@ import {
   updateTemplateController,
   getTemplatesController,
   deleteTemplateController,
+  disableTemplateController,
+  reactivateTemplateController,
+  previewTemplateController,
   generateDocumentController,
   signDocumentController,
   getDocumentsController,
@@ -11,6 +14,7 @@ import {
   autoGenerateController,
   getExpiringController,
   exportDataController,
+  getTemplateDependenciesController,
 } from "../controllers/document-controller.js";
 import {
   authenticateAccount,
@@ -24,8 +28,9 @@ import {
   validateStudentId,
   validateSignatureUpload,
   validateDocumentQuery,
+  validatePreviewTemplate,
 } from "../middleware/validators/document-validators.js";
-import auditLogMiddleware from "../middleware/auditLogMiddleware.js";
+import auditLogMiddleware, { auditAction } from "../middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
 
 const documentRoutes = express.Router();
@@ -43,7 +48,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_DOCUMENT_TEMPLATE"]),
   validateCreateTemplate,
-  auditLogMiddleware,
+  auditLogMiddleware("DocumentTemplate"),
   createTemplateController
 );
 
@@ -55,15 +60,53 @@ documentRoutes.get(
   getTemplatesController
 );
 
+// Get template creation dependencies
+documentRoutes.get(
+  "/templates/dependencies",
+  authenticateAccount,
+  authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
+  getTemplateDependenciesController
+);
+
 // Update document template
-documentRoutes.put(
+documentRoutes.patch(
   "/templates/:id",
   authenticateAccount,
   authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
   validateDocumentId,
   validateUpdateTemplate,
-  auditLogMiddleware,
+  auditLogMiddleware("DocumentTemplate"),
   updateTemplateController
+);
+
+// Disable document template
+documentRoutes.patch(
+  "/templates/:id/disable",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
+  validateDocumentId,
+  auditAction("DocumentTemplate", "DISABLE"),
+  disableTemplateController
+);
+
+// Reactivate document template
+documentRoutes.patch(
+  "/templates/:id/reactivate",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
+  validateDocumentId,
+  auditAction("DocumentTemplate", "REACTIVATE"),
+  reactivateTemplateController
+);
+
+// Preview document template
+documentRoutes.post(
+  "/templates/:id/preview",
+  authenticateAccount,
+  authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
+  validatePreviewTemplate,
+  auditAction("DocumentTemplate", "PREVIEW"),
+  previewTemplateController
 );
 
 // Delete document template
@@ -72,7 +115,7 @@ documentRoutes.delete(
   authenticateAccount,
   authorizeAccountPermissions(["DELETE_DOCUMENT_TEMPLATE"]),
   validateDocumentId,
-  auditLogMiddleware,
+  auditAction("DocumentTemplate", "DELETE"),
   deleteTemplateController
 );
 
@@ -86,7 +129,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
   validateGenerateDocument,
-  auditLogMiddleware,
+  auditLogMiddleware("StudentDocument"),
   generateDocumentController
 );
 
@@ -97,7 +140,7 @@ documentRoutes.post(
   authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
   validateDocumentId,
   validateSignatureUpload,
-  auditLogMiddleware,
+  auditLogMiddleware("StudentDocument"),
   signDocumentController
 );
 
@@ -116,6 +159,7 @@ documentRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions(["READ_STUDENT_DOCUMENT"]),
   validateDocumentId,
+  auditLogMiddleware("StudentDocument"),
   downloadDocumentController
 );
 
@@ -125,7 +169,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
   validateStudentId,
-  auditLogMiddleware,
+  auditLogMiddleware("StudentDocument"),
   autoGenerateController
 );
 
@@ -143,6 +187,7 @@ documentRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions(["READ_STUDENT_DOCUMENT"]),
   validateStudentId,
+  auditLogMiddleware("StudentDocument"),
   exportDataController
 );
 

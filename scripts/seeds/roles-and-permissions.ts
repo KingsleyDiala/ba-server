@@ -87,6 +87,17 @@ async function seedPermissions() {
     { name: "SIGN_DOCUMENTS", description: "Dokumente unterschreiben" },
     { name: "MANAGE_TEMPLATES", description: "Dokumentvorlagen verwalten" },
 
+    // Document Template Management (Specific permissions)
+    { name: "CREATE_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen erstellen" },
+    { name: "READ_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen lesen" },
+    { name: "UPDATE_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen bearbeiten" },
+    { name: "DELETE_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen löschen" },
+
+    // Student Document Management (Specific permissions)
+    { name: "CREATE_STUDENT_DOCUMENT", description: "Schülerdokumente erstellen" },
+    { name: "READ_STUDENT_DOCUMENT", description: "Schülerdokumente lesen" },
+    { name: "UPDATE_STUDENT_DOCUMENT", description: "Schülerdokumente bearbeiten" },
+
     // Financial Management
     { name: "READ_INVOICES", description: "Rechnungen einsehen" },
     { name: "CREATE_INVOICES", description: "Rechnungen erstellen" },
@@ -109,6 +120,7 @@ async function seedPermissions() {
     { name: "MANAGE_SYSTEM", description: "Systemverwaltung" },
     { name: "MANAGE_BRANCHES", description: "Filialen verwalten" },
     { name: "VIEW_AUDIT_LOGS", description: "Audit-Logs einsehen" },
+    { name: "READ_AUDIT_LOGS", description: "Audit-Logs lesen und abrufen" },
   ];
 
   for (const permData of permissions) {
@@ -159,6 +171,13 @@ async function seedRolePermissions() {
         "CREATE_DOCUMENTS",
         "SIGN_DOCUMENTS",
         "MANAGE_TEMPLATES",
+        "CREATE_DOCUMENT_TEMPLATE",
+        "READ_DOCUMENT_TEMPLATE",
+        "UPDATE_DOCUMENT_TEMPLATE",
+        "DELETE_DOCUMENT_TEMPLATE",
+        "CREATE_STUDENT_DOCUMENT",
+        "READ_STUDENT_DOCUMENT",
+        "UPDATE_STUDENT_DOCUMENT",
         "READ_INVOICES",
         "CREATE_INVOICES",
         "MANAGE_PAYMENTS",
@@ -172,6 +191,7 @@ async function seedRolePermissions() {
         "MANAGE_SYSTEM",
         "MANAGE_BRANCHES",
         "VIEW_AUDIT_LOGS",
+        "READ_AUDIT_LOGS",
       ],
     },
     {
@@ -192,6 +212,13 @@ async function seedRolePermissions() {
         "READ_DOCUMENTS",
         "CREATE_DOCUMENTS",
         "SIGN_DOCUMENTS",
+        "CREATE_DOCUMENT_TEMPLATE",
+        "READ_DOCUMENT_TEMPLATE",
+        "UPDATE_DOCUMENT_TEMPLATE",
+        "DELETE_DOCUMENT_TEMPLATE",
+        "CREATE_STUDENT_DOCUMENT",
+        "READ_STUDENT_DOCUMENT",
+        "UPDATE_STUDENT_DOCUMENT",
         "READ_INVOICES",
         "CREATE_INVOICES",
         "MANAGE_PAYMENTS",
@@ -202,6 +229,8 @@ async function seedRolePermissions() {
         "MANAGE_VEHICLES",
         "READ_REPORTS",
         "CREATE_REPORTS",
+        "VIEW_AUDIT_LOGS",
+        "READ_AUDIT_LOGS",
       ],
     },
     {
@@ -219,6 +248,10 @@ async function seedRolePermissions() {
         "READ_DOCUMENTS",
         "CREATE_DOCUMENTS",
         "SIGN_DOCUMENTS",
+        "READ_DOCUMENT_TEMPLATE",
+        "CREATE_STUDENT_DOCUMENT",
+        "READ_STUDENT_DOCUMENT",
+        "UPDATE_STUDENT_DOCUMENT",
         "READ_INVOICES",
         "CREATE_INVOICES",
         "MANAGE_PAYMENTS",
@@ -244,6 +277,9 @@ async function seedRolePermissions() {
         "SCHEDULE_EXAMS",
         "MANAGE_EXAM_RESULTS",
         "READ_VEHICLES",
+        "CREATE_STUDENT_DOCUMENT",
+        "READ_STUDENT_DOCUMENT",
+        "UPDATE_STUDENT_DOCUMENT",
       ],
     },
     {
@@ -254,6 +290,7 @@ async function seedRolePermissions() {
         "READ_DOCUMENTS",
         "SIGN_DOCUMENTS",
         "READ_INVOICES",
+        "READ_STUDENT_DOCUMENT",
       ],
     },
     {

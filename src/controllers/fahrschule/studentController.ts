@@ -174,8 +174,7 @@ const getStudentDocumentsController: RequestHandler<
     res.status(200).json({
       success: true,
       message: rm.student.documentsRetrieved(),
-      data: result.documents,
-      pagination: result.pagination,
+      data: result,
     });
   } catch (error) {
     next(error);
@@ -212,10 +211,11 @@ const generateStudentDocumentsController: RequestHandler<
 
     // If templateIds are provided, generate specific documents
     if (templateIds && Array.isArray(templateIds) && templateIds.length > 0) {
-      const results = await generateSpecificDocumentsForStudent(studentId, templateIds, accountId, {
+      const results = await generateSpecificDocumentsForStudent(studentId, templateIds, {
         skipExisting,
         forceRegenerate,
         customVariables,
+        created_by: accountId,
       });
 
       res.status(201).json({
@@ -290,10 +290,11 @@ const generateSpecificStudentDocumentController: RequestHandler<
     );
 
     // Generate the specific document
-    const results = await generateSpecificDocumentsForStudent(studentId, [templateId], accountId, {
+    const results = await generateSpecificDocumentsForStudent(studentId, [templateId], {
       skipExisting: !forceRegenerate,
       forceRegenerate,
       customVariables,
+      created_by: accountId,
     });
 
     // Check if the specific document was generated or if there were issues
@@ -410,8 +411,18 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
           auto_generate: true,
           status: "ACTIVE",
           OR: [
-            { branch_id: student.branch_id },
-            { branch_id: null }, // Global templates
+            {
+              branches: {
+                some: {
+                  id: student.branch_id,
+                },
+              },
+            },
+            {
+              branches: {
+                none: {}, // Global templates (not assigned to any branches)
+              },
+            },
           ],
           applicable_classes: {
             hasSome: student.classes.map(c => c.id),
@@ -420,19 +431,19 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
       });
 
       // Check which templates are missing documents
-      const existingTemplateIds = documentsResult.documents.map(doc => doc.template_id);
+      const existingTemplateIds = documentsResult.map(doc => doc.template_id);
       const missingTemplates = expectedTemplates.filter(
         template => !existingTemplateIds.includes(template.id)
       );
 
       // Categorize existing documents by status
       const documentsByStatus = {
-        DRAFT: documentsResult.documents.filter(doc => doc.status === "DRAFT"),
-        GENERATED: documentsResult.documents.filter(doc => doc.status === "GENERATED"),
-        SIGNED: documentsResult.documents.filter(doc => doc.status === "SIGNED"),
-        COMPLETED: documentsResult.documents.filter(doc => doc.status === "COMPLETED"),
-        ARCHIVED: documentsResult.documents.filter(doc => doc.status === "ARCHIVED"),
-        EXPIRED: documentsResult.documents.filter(doc => doc.status === "EXPIRED"),
+        DRAFT: documentsResult.filter(doc => doc.status === "DRAFT"),
+        GENERATED: documentsResult.filter(doc => doc.status === "GENERATED"),
+        SIGNED: documentsResult.filter(doc => doc.status === "SIGNED"),
+        COMPLETED: documentsResult.filter(doc => doc.status === "COMPLETED"),
+        ARCHIVED: documentsResult.filter(doc => doc.status === "ARCHIVED"),
+        EXPIRED: documentsResult.filter(doc => doc.status === "EXPIRED"),
       };
 
       const needsAttention = documentsByStatus.GENERATED.length > 0 || missingTemplates.length > 0;
@@ -443,7 +454,7 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
           studentId,
           studentName: `${student.first_name} ${student.last_name}`,
           summary: {
-            totalDocuments: documentsResult.documents.length,
+            totalDocuments: documentsResult.length,
             expectedTemplates: expectedTemplates.length,
             missingDocuments: missingTemplates.length,
             awaitingSignature: documentsByStatus.GENERATED.length,
@@ -502,10 +513,7 @@ const signStudentDocumentController: RequestHandler<SignDocumentParams, any, {}>
       // Import the document service function
       const { signStudentDocument } = await import("../../services/document-service.js");
 
-      // Get account ID from authenticated user
-      const accountId = (req as any).user?.accountId || (req as any).user?.id;
-
-      const document = await signStudentDocument(documentId, fileData, accountId);
+      const document = await signStudentDocument(documentId, fileData);
 
       res.status(200).json(document);
     } catch (error) {
