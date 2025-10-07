@@ -160,7 +160,10 @@ export const previewTemplateController: RequestHandler = asyncHandler(
   async (req: Request, res, next) => {
     try {
       const { id } = req.params;
-      const previewOptions: DocumentTemplatePreviewOptions = req.body;
+      const previewOptions: DocumentTemplatePreviewOptions = {
+        ...req.body,
+        language: req.getLanguage?.() || "en",
+      };
 
       const previewResult = await generateDocumentTemplatePreview(id, previewOptions);
 

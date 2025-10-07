@@ -852,7 +852,7 @@ model DocumentTemplate {
   name                  String                    @db.VarChar(200)
   description           String?                   @db.VarChar(500)
   document_type         DocumentType
-  template_content      String
+  template_content      Json
   template_variables    Json?
   version               String                    @db.VarChar(20)
   status                DocumentTemplateStatus    @default(ACTIVE)
@@ -880,7 +880,7 @@ model DocumentTemplateVersion {
   id                 String           @id @default(uuid())
   template_id        String
   version            String           @db.VarChar(20)
-  template_content   String
+  template_content   Json
   template_variables Json?
   change_notes       String?          @db.VarChar(1000)
   created_by         String?

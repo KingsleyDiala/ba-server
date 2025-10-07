@@ -6,7 +6,7 @@ import { env } from "../config/env.js";
 import { uploadFileService } from "./db/fahrschule/files-service.js";
 import { getPuppeteerBrowser } from "../utils/puppeteer-browser.js";
 import { createServiceMessages } from "../utils/service-translation-helper.js";
-import ejs from "ejs";
+import Handlebars from "handlebars";
 import {
   DocumentType,
   DocumentTemplateStatus,
@@ -42,7 +42,7 @@ export interface CreateDocumentTemplateData {
   name: string;
   description?: string;
   document_type: DocumentType;
-  template_content: string;
+  template_content: Prisma.InputJsonValue;
   template_variables?: Prisma.InputJsonValue;
   version?: string;
   status?: DocumentTemplateStatus;
@@ -60,7 +60,7 @@ export interface CreateDocumentTemplateData {
 export interface UpdateDocumentTemplateData {
   name?: string;
   description?: string;
-  template_content?: string;
+  template_content?: Prisma.InputJsonValue;
   template_variables?: Prisma.InputJsonValue;
   version?: string;
   status?: DocumentTemplateStatus;
@@ -81,6 +81,211 @@ export interface GenerateDocumentData {
   variables_data: Prisma.InputJsonValue;
   notes?: string;
   created_by?: string;
+}
+
+/**
+ * TipTap JSON Processing with Handlebars
+ */
+
+// TipTap JSON node types
+interface TipTapNode {
+  type: string;
+  attrs?: Record<string, any>;
+  content?: TipTapNode[];
+  marks?: Array<{
+    type: string;
+    attrs?: Record<string, any>;
+  }>;
+  text?: string;
+}
+
+interface TipTapDocument {
+  type: "doc";
+  content: TipTapNode[];
+}
+
+/**
+ * Convert TipTap JSON to HTML string while preserving Handlebars placeholders
+ */
+function convertTipTapToHTML(node: TipTapNode): string {
+  if (node.text) {
+    // Handle text nodes - preserve any Handlebars syntax
+    let text = node.text;
+
+    // Apply marks (formatting) if they exist
+    if (node.marks) {
+      node.marks.forEach(mark => {
+        switch (mark.type) {
+          case "bold":
+            text = `<strong>${text}</strong>`;
+            break;
+          case "italic":
+            text = `<em>${text}</em>`;
+            break;
+          case "underline":
+            text = `<u>${text}</u>`;
+            break;
+          case "strike":
+            text = `<s>${text}</s>`;
+            break;
+          case "code":
+            text = `<code>${text}</code>`;
+            break;
+          case "link":
+            const href = mark.attrs?.href || "#";
+            const target = mark.attrs?.target ? ` target="${mark.attrs.target}"` : "";
+            text = `<a href="${href}"${target}>${text}</a>`;
+            break;
+        }
+      });
+    }
+
+    return text;
+  }
+
+  if (!node.content || node.content.length === 0) {
+    return "";
+  }
+
+  const contentHTML = node.content.map(convertTipTapToHTML).join("");
+
+  // Handle different node types
+  switch (node.type) {
+    case "doc":
+      return contentHTML;
+    case "paragraph":
+      return `<p>${contentHTML}</p>`;
+    case "heading":
+      const level = node.attrs?.level || 1;
+      return `<h${level}>${contentHTML}</h${level}>`;
+    case "bulletList":
+      return `<ul>${contentHTML}</ul>`;
+    case "orderedList":
+      const start = node.attrs?.start ? ` start="${node.attrs.start}"` : "";
+      return `<ol${start}>${contentHTML}</ol>`;
+    case "listItem":
+      return `<li>${contentHTML}</li>`;
+    case "blockquote":
+      return `<blockquote>${contentHTML}</blockquote>`;
+    case "codeBlock":
+      const language = node.attrs?.language || "";
+      const className = language ? ` class="language-${language}"` : "";
+      return `<pre><code${className}>${contentHTML}</code></pre>`;
+    case "hardBreak":
+      return "<br>";
+    case "horizontalRule":
+      return "<hr>";
+    case "table":
+      return `<table>${contentHTML}</table>`;
+    case "tableRow":
+      return `<tr>${contentHTML}</tr>`;
+    case "tableCell":
+      const colspan = node.attrs?.colspan > 1 ? ` colspan="${node.attrs.colspan}"` : "";
+      const rowspan = node.attrs?.rowspan > 1 ? ` rowspan="${node.attrs.rowspan}"` : "";
+      return `<td${colspan}${rowspan}>${contentHTML}</td>`;
+    case "tableHeader":
+      const headerColspan = node.attrs?.colspan > 1 ? ` colspan="${node.attrs.colspan}"` : "";
+      const headerRowspan = node.attrs?.rowspan > 1 ? ` rowspan="${node.attrs.rowspan}"` : "";
+      return `<th${headerColspan}${headerRowspan}>${contentHTML}</th>`;
+    default:
+      // For unknown node types, just return the content
+      return contentHTML;
+  }
+}
+
+/**
+ * Clean malformed Handlebars syntax from HTML template
+ */
+function cleanMalformedHandlebarsSyntax(htmlTemplate: string): string {
+  let cleanedTemplate = htmlTemplate;
+
+  // First, protect valid Handlebars variables
+  const validHandlebarsPattern = /\{\{[a-zA-Z_][a-zA-Z0-9_.]*\}\}/g;
+  const validHandlebars = [];
+  let index = 0;
+
+  cleanedTemplate = cleanedTemplate.replace(validHandlebarsPattern, match => {
+    validHandlebars.push(match);
+    return `__VALID_HANDLEBARS_${index++}__`;
+  });
+
+  // Pattern 1: {{<tag>variable_name</tag>}} -> extract variable_name
+  cleanedTemplate = cleanedTemplate.replace(
+    /\{\{<[^>]*>([a-zA-Z_][a-zA-Z0-9_.]*)<\/[^>]+>\}\}/g,
+    (_, variableName) => `{{${variableName.trim()}}}`
+  );
+
+  // Pattern 2: {{</tag><tag>variable_name</tag>}} -> extract variable_name
+  cleanedTemplate = cleanedTemplate.replace(
+    /\{\{<\/[^>]+><[^>]*>([a-zA-Z_][a-zA-Z0-9_.]*)<\/[^>]+>\}\}/g,
+    (_, variableName) => `{{${variableName.trim()}}}`
+  );
+
+  // Pattern 3: <strong>{{</strong><strong><a href="...">variable</a></strong><strong>}}</strong>
+  cleanedTemplate = cleanedTemplate.replace(
+    /<(strong|em|b|i)>\{\{<\/\1><\1><a[^>]*>([a-zA-Z_][a-zA-Z0-9_.]*)<\/a><\/\1><\1>\}\}<\/\1>/g,
+    (_, _tag, variableName) => `{{${variableName.trim()}}}`
+  );
+
+  // Pattern 4: More general malformed patterns - remove HTML tags from within Handlebars
+  cleanedTemplate = cleanedTemplate.replace(
+    /\{\{[^}]*<[^>]*>([a-zA-Z_][a-zA-Z0-9_.]*)<[^}]*\}\}/g,
+    (_, variableName) => `{{${variableName.trim()}}}`
+  );
+
+  // Pattern 5: Clean up remaining malformed Handlebars patterns
+  cleanedTemplate = cleanedTemplate.replace(/\{\{[^}]*<[^}]*\}\}/g, "");
+  cleanedTemplate = cleanedTemplate.replace(/\{\{[^}]*>[^}]*\}\}/g, "");
+
+  // Restore valid Handlebars
+  validHandlebars.forEach((handlebars, i) => {
+    cleanedTemplate = cleanedTemplate.replace(`__VALID_HANDLEBARS_${i}__`, handlebars);
+  });
+
+  return cleanedTemplate;
+}
+
+/**
+ * Process TipTap JSON template with Handlebars variables
+ */
+export function processTipTapTemplate(
+  tipTapJson: TipTapDocument | any,
+  variables: Record<string, any>
+): string {
+  try {
+    // Convert TipTap JSON to HTML
+    const htmlTemplate = convertTipTapToHTML(tipTapJson);
+
+    // Clean malformed Handlebars syntax
+    const cleanedTemplate = cleanMalformedHandlebarsSyntax(htmlTemplate);
+
+    // Compile with Handlebars
+    const template = Handlebars.compile(cleanedTemplate);
+
+    // Render with variables
+    return template(variables);
+  } catch (error) {
+    // Enhanced error messaging for debugging
+    const errorMessage = error instanceof Error ? error.message : String(error);
+
+    // Log additional context for debugging in development
+    if (process.env.NODE_ENV === "development") {
+      console.error("TipTap Template Processing Error:", {
+        error: errorMessage,
+        tipTapJson: JSON.stringify(tipTapJson, null, 2),
+        variables: JSON.stringify(variables, null, 2),
+      });
+    }
+
+    throw new BadRequestError(`Failed to process TipTap template: ${errorMessage}`);
+  }
+}
+
+/**
+ * Validate TipTap JSON structure
+ */
+export function validateTipTapJSON(json: any): json is TipTapDocument {
+  return json && typeof json === "object" && json.type === "doc" && Array.isArray(json.content);
 }
 
 /**
@@ -590,11 +795,27 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
       },
     };
 
-    // Render HTML content
-    const renderedContent = ejs.render(activeVersion.template_content, templateVariables);
+    // Render HTML content using TipTap with Handlebars
+    let renderedContent: string;
+
+    // Validate and process TipTap JSON
+    if (!validateTipTapJSON(activeVersion.template_content)) {
+      throw new BadRequestError("Invalid TipTap JSON template format");
+    }
+
+    try {
+      renderedContent = processTipTapTemplate(
+        activeVersion.template_content as TipTapDocument,
+        templateVariables
+      );
+    } catch (templateError) {
+      throw new BadRequestError(`Template processing failed: ${templateError.message}`);
+    }
 
     // Generate PDF using existing Puppeteer infrastructure
-    const pdfBuffer = await generateDocumentPDF(renderedContent);
+    // Use student's preferred language or default to English
+    const userLanguage = (student.user as any)?.language || "en";
+    const pdfBuffer = await generateDocumentPDF(renderedContent, userLanguage);
 
     // Upload PDF using existing file service
     const fileName = `${template.document_type.toLowerCase()}_${Date.now()}.pdf`;
@@ -1075,17 +1296,53 @@ export async function exportStudentDocumentData(studentId: string) {
 /**
  * Generate PDF using existing Puppeteer infrastructure
  */
-async function generateDocumentPDF(htmlContent: string): Promise<Buffer> {
+async function generateDocumentPDF(htmlContent: string, language: string = "en"): Promise<Buffer> {
   // Use the same PDF generation pattern as invoice service
   const browser = await getPuppeteerBrowser();
   const page = await browser.newPage();
 
-  await page.setContent(htmlContent, { waitUntil: "networkidle0" });
+  // Get localized page text
+  const pageText = getPageText(language);
+
+  // Wrap content with proper HTML structure for page numbers
+  const fullHtmlContent = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <style>
+        @page {
+          margin: 60px 20px 40px 20px;
+        }
+        body {
+          font-family: Arial, sans-serif;
+          line-height: 1.6;
+          color: #333;
+          margin: 0;
+          padding: 0;
+        }
+        .document-content {
+          padding: 20px;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="document-content">
+        ${htmlContent}
+      </div>
+    </body>
+    </html>
+  `;
+
+  await page.setContent(fullHtmlContent, { waitUntil: "networkidle0" });
 
   const pdfBuffer = await page.pdf({
     format: "A4",
     printBackground: true,
-    margin: { top: "20px", right: "20px", bottom: "20px", left: "20px" },
+    margin: { top: "60px", right: "20px", bottom: "40px", left: "20px" },
+    displayHeaderFooter: true,
+    headerTemplate: '<div style="font-size: 10px;"></div>',
+    footerTemplate: `<div style="font-size: 10px; color: #666; width: 100%; text-align: right; padding-right: 20px;">${pageText} <span class="pageNumber"></span> / <span class="totalPages"></span></div>`,
   });
 
   await page.close();
@@ -1175,36 +1432,41 @@ export async function generateDocumentTemplatePreview(
       throw new NotFoundError(sm.document.templateNotFound());
     }
 
-    if (template.status !== DocumentTemplateStatus.ACTIVE) {
-      throw new BadRequestError(sm.document.templateNotActiveForPreview());
-    }
-
     const activeVersion = template.template_versions[0];
     if (!activeVersion) {
       throw new BadRequestError(sm.document.templateNoActiveVersion());
     }
 
-    // Generate sample data for template variables
-    const sampleData = generateSampleDataForTemplate(
-      (template.template_variables as Record<string, any>) || {},
-      options.sample_data || {}
-    );
+    // Generate sample data using template's stored variables from active version
+    const templateStoredData = (activeVersion.template_variables as Record<string, any>) || {};
+    const sampleData = generateSampleDataForTemplate(templateStoredData, options.sample_data || {});
 
-    // Render HTML content with sample data
-    const renderedContent = ejs.render(activeVersion.template_content, {
-      ...sampleData,
-      document: {
-        date: new Date().toLocaleDateString("de-DE"),
-        type: template.document_type,
-        ...sampleData.document,
-      },
-    });
+    // Process TipTap JSON template content
+    const templateContent = activeVersion.template_content;
+
+    // Validate and process TipTap JSON
+    if (!validateTipTapJSON(templateContent)) {
+      throw new BadRequestError("Invalid TipTap JSON template format");
+    }
+
+    // Render HTML content using TipTap with Handlebars
+    let renderedContent: string;
+    try {
+      renderedContent = processTipTapTemplate(templateContent as TipTapDocument, sampleData);
+    } catch (templateError) {
+      throw new BadRequestError(`Template processing failed: ${templateError.message}`);
+    }
 
     const format = options.format || "pdf";
     const pageSize = options.options?.page_size || "A4";
     const orientation = options.options?.orientation || "portrait";
+    const includePageNumbers = options.options?.include_page_numbers ?? true; // Default to true
+    const language = options.language || "en";
 
     if (format === "html") {
+      // Get localized preview text
+      const previewText = getPreviewText(language);
+
       // Return HTML content as base64
       const htmlContent = `
         <!DOCTYPE html>
@@ -1221,10 +1483,24 @@ export async function generateDocumentTemplatePreview(
               font-family: Arial, sans-serif; 
               line-height: 1.6; 
               color: #333; 
+              position: relative;
+            }
+            .preview-watermark {
+              position: fixed;
+              top: 50%;
+              left: 50%;
+              transform: translate(-50%, -50%) rotate(-45deg);
+              font-size: 72px;
+              font-weight: 900;
+              color: rgba(255, 0, 0, 0.1);
+              z-index: -1;
+              pointer-events: none;
+              user-select: none;
             }
           </style>
         </head>
         <body>
+          <div class="preview-watermark">${previewText}</div>
           ${renderedContent}
         </body>
         </html>
@@ -1235,10 +1511,12 @@ export async function generateDocumentTemplatePreview(
         content_type: "text/html",
       };
     } else {
-      // Generate PDF
+      // Generate PDF with page numbers and translation support
       const pdfBuffer = await generatePreviewPDF(renderedContent, {
         pageSize,
         orientation,
+        includePageNumbers,
+        language,
       });
 
       // For now, return as base64. In future, could implement temporary file storage
@@ -1265,99 +1543,28 @@ function generateSampleDataForTemplate(
   templateVariables: Record<string, any>,
   userSampleData: Record<string, any>
 ): Record<string, any> {
-  const sampleData: Record<string, any> = { ...userSampleData };
+  let sampleData: Record<string, any> = {};
 
-  // Generate sample data for common template variable patterns
-  const sampleMappings: Record<string, any> = {
-    // Student information
-    student_name: "Max Mustermann",
-    firstName: "Max",
-    first_name: "Max",
-    lastName: "Mustermann",
-    last_name: "Mustermann",
-    middleName: "Alexander",
-    middle_name: "Alexander",
-    fullName: "Max Alexander Mustermann",
-    full_name: "Max Alexander Mustermann",
-    email: "max.mustermann@example.com",
-    phone: "+49 123 456 7890",
-    address: "Musterstraße 123, 12345 Musterstadt",
-    dateOfBirth: "15.03.1995",
-    date_of_birth: "15.03.1995",
-    birthDate: "15.03.1995",
-    birth_date: "15.03.1995",
-
-    // Branch/Company information
-    branchName: "Fahrschule Mustermann",
-    branch_name: "Fahrschule Mustermann",
-    companyName: "Fahrschule Mustermann GmbH",
-    company_name: "Fahrschule Mustermann GmbH",
-    branchAddress: "Hauptstraße 456, 12345 Musterstadt",
-    branch_address: "Hauptstraße 456, 12345 Musterstadt",
-    branchPhone: "+49 123 456 7890",
-    branch_phone: "+49 123 456 7890",
-    branchEmail: "info@fahrschule-mustermann.de",
-    branch_email: "info@fahrschule-mustermann.de",
-
-    // Course information
-    courseName: "Grundausbildung Klasse B",
-    course_name: "Grundausbildung Klasse B",
-    courseType: "Theoriekurs",
-    course_type: "Theoriekurs",
-    startDate: "01.04.2024",
-    start_date: "01.04.2024",
-    endDate: "30.06.2024",
-    end_date: "30.06.2024",
-
-    // Common dates
-    currentDate: new Date().toLocaleDateString("de-DE"),
-    current_date: new Date().toLocaleDateString("de-DE"),
-    today: new Date().toLocaleDateString("de-DE"),
-    date: new Date().toLocaleDateString("de-DE"),
-
-    // Other common fields
-    amount: "350,00 €",
-    totalAmount: "1.250,00 €",
-    total_amount: "1.250,00 €",
-    invoiceNumber: "RE-2024-001",
-    invoice_number: "RE-2024-001",
-    contractNumber: "VTR-2024-001",
-    contract_number: "VTR-2024-001",
-  };
-
-  // Apply sample mappings for any keys not provided by user
-  Object.keys(sampleMappings).forEach(key => {
-    if (!(key in sampleData)) {
-      sampleData[key] = sampleMappings[key];
-    }
-  });
-
-  // If template has specific variables defined, ensure they have values
-  if (templateVariables && typeof templateVariables === "object") {
-    Object.keys(templateVariables).forEach(key => {
-      if (!(key in sampleData)) {
-        // Generate appropriate sample based on key name patterns
-        if (key.toLowerCase().includes("name")) {
-          sampleData[key] =
-            key.toLowerCase().includes("company") || key.toLowerCase().includes("branch")
-              ? "Fahrschule Mustermann"
-              : "Max Mustermann";
-        } else if (key.toLowerCase().includes("date")) {
-          sampleData[key] = new Date().toLocaleDateString("de-DE");
-        } else if (key.toLowerCase().includes("email")) {
-          sampleData[key] = "beispiel@example.com";
-        } else if (key.toLowerCase().includes("phone")) {
-          sampleData[key] = "+49 123 456 7890";
-        } else if (key.toLowerCase().includes("address")) {
-          sampleData[key] = "Musterstraße 123, 12345 Musterstadt";
-        } else if (key.toLowerCase().includes("amount") || key.toLowerCase().includes("price")) {
-          sampleData[key] = "99,99 €";
-        } else {
-          sampleData[key] = `[${key}]`; // Fallback placeholder
-        }
-      }
-    });
+  // Step 1: If user provides sample data, use it (highest priority)
+  if (userSampleData && Object.keys(userSampleData).length > 0) {
+    sampleData = { ...userSampleData };
   }
+  // Step 2: If no user sample data but template has stored sample data, use template's data
+  else if (templateVariables && Object.keys(templateVariables).length > 0) {
+    sampleData = { ...templateVariables };
+  }
+  // Step 3: If neither exists, return empty object (template will render as-is)
+
+  // Always ensure document metadata is available for basic functionality
+  sampleData.document = {
+    id: `DOC-${Date.now()}`, // Generate a document ID for template use
+    generated_date: new Date().toLocaleDateString("de-DE"),
+    generated_time: new Date().toLocaleTimeString("de-DE", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    ...sampleData.document, // Allow override of document metadata
+  };
 
   return sampleData;
 }
@@ -1367,12 +1574,22 @@ function generateSampleDataForTemplate(
  */
 async function generatePreviewPDF(
   htmlContent: string,
-  options: { pageSize: PageSize; orientation: PageOrientation }
+  options: {
+    pageSize: PageSize;
+    orientation: PageOrientation;
+    includePageNumbers?: boolean;
+    language?: string;
+  }
 ): Promise<Buffer> {
   const browser = await getPuppeteerBrowser();
   const page = await browser.newPage();
 
-  // Set enhanced HTML content with proper styling
+  // Get translation for preview watermark
+  const language = options.language || "en";
+  const previewText = getPreviewText(language);
+  const pageText = getPageText(language);
+
+  // Set enhanced HTML content with proper styling and page numbers
   const styledHtmlContent = `
     <!DOCTYPE html>
     <html>
@@ -1382,14 +1599,14 @@ async function generatePreviewPDF(
       <style>
         @page { 
           size: ${options.pageSize} ${options.orientation}; 
-          margin: 20px; 
+          margin: 60px 20px ${options.includePageNumbers ? "40px" : "20px"} 20px;
         }
         body { 
           font-family: Arial, sans-serif; 
           line-height: 1.6; 
           color: #333; 
           margin: 0;
-          padding: 20px;
+          padding: 0;
         }
         .preview-watermark {
           position: fixed;
@@ -1400,12 +1617,18 @@ async function generatePreviewPDF(
           color: rgba(255, 0, 0, 0.1);
           z-index: -1;
           pointer-events: none;
+          user-select: none;
+        }
+        .document-content {
+          padding: 20px;
         }
       </style>
     </head>
     <body>
-      <div class="preview-watermark">PREVIEW</div>
-      ${htmlContent}
+      <div class="preview-watermark">${previewText}</div>
+      <div class="document-content">
+        ${htmlContent}
+      </div>
     </body>
     </html>
   `;
@@ -1416,10 +1639,64 @@ async function generatePreviewPDF(
     format: options.pageSize,
     landscape: options.orientation === "landscape",
     printBackground: true,
-    margin: { top: "20px", right: "20px", bottom: "20px", left: "20px" },
+    margin: {
+      top: "60px",
+      right: "20px",
+      bottom: options.includePageNumbers ? "40px" : "20px",
+      left: "20px",
+    },
+    displayHeaderFooter: Boolean(options.includePageNumbers),
+    headerTemplate: '<div style="font-size: 10px;"></div>',
+    footerTemplate: options.includePageNumbers
+      ? `<div style="font-size: 10px; color: #666; width: 100%; text-align: right; padding-right: 20px;">${pageText} <span class="pageNumber"></span> / <span class="totalPages"></span></div>`
+      : '<div style="font-size: 10px;"></div>',
   });
 
   await page.close();
 
   return Buffer.from(pdfBuffer);
+}
+
+/**
+ * Get localized preview watermark text
+ */
+function getPreviewText(language: string): string {
+  const translations: Record<string, string> = {
+    en: "PREVIEW",
+    de: "VORSCHAU",
+    fr: "APERÇU",
+    es: "VISTA PREVIA",
+    it: "ANTEPRIMA",
+    pt: "VISUALIZAÇÃO",
+    nl: "VOORBEELD",
+    pl: "PODGLĄD",
+    ru: "ПРЕДПРОСМОТР",
+    ja: "プレビュー",
+    ko: "미리보기",
+    zh: "预览",
+  };
+
+  return translations[language] || translations["en"];
+}
+
+/**
+ * Get localized page text
+ */
+function getPageText(language: string): string {
+  const translations: Record<string, string> = {
+    en: "Page",
+    de: "Seite",
+    fr: "Page",
+    es: "Página",
+    it: "Pagina",
+    pt: "Página",
+    nl: "Pagina",
+    pl: "Strona",
+    ru: "Страница",
+    ja: "ページ",
+    ko: "페이지",
+    zh: "页面",
+  };
+
+  return translations[language] || translations["en"];
 }

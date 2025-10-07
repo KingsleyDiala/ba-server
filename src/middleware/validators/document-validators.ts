@@ -15,7 +15,10 @@ function createDocumentValidationSchemas(language: string = "en") {
     document_type: z.nativeEnum(DocumentType, {
       errorMap: () => ({ message: "Invalid document type" }),
     }),
-    template_content: z.string().min(1, vm.general.requiredField()),
+    template_content: z
+      .object({})
+      .passthrough()
+      .refine(val => val && typeof val === "object", vm.general.requiredField()),
     template_variables: z.record(z.any()).optional(),
     version: z
       .string()
@@ -54,7 +57,11 @@ function createDocumentValidationSchemas(language: string = "en") {
       .max(200, vm.general.maxLength(200))
       .optional(),
     description: z.string().max(500, vm.general.maxLength(500)).optional(),
-    template_content: z.string().min(1, vm.general.requiredField()).optional(),
+    template_content: z
+      .object({})
+      .passthrough()
+      .refine(val => val && typeof val === "object", vm.general.requiredField())
+      .optional(),
     template_variables: z.record(z.any()).optional(),
     version: z
       .string()
@@ -111,6 +118,7 @@ function createDocumentValidationSchemas(language: string = "en") {
       .object({
         page_size: z.enum(["A4", "Letter"]).optional().default("A4"),
         orientation: z.enum(["portrait", "landscape"]).optional().default("portrait"),
+        include_page_numbers: z.boolean().optional().default(true),
       })
       .optional(),
   });
