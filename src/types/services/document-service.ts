@@ -17,10 +17,14 @@ export interface DocumentTemplatePreviewOptions {
   sample_data?: Record<string, any>;
   /** Preview format (default: 'pdf') */
   format?: PreviewFormat;
+  /** Language code for translations (default: 'en') */
+  language?: string;
   /** Page configuration options */
   options?: {
     page_size?: PageSize;
     orientation?: PageOrientation;
+    /** Include page numbers in the preview */
+    include_page_numbers?: boolean;
   };
 }
 
@@ -186,7 +190,7 @@ export interface CreateDocumentTemplateData {
   name: string;
   description?: string;
   document_type: DocumentType;
-  template_content: string;
+  template_content: Prisma.InputJsonValue;
   template_variables?: Prisma.InputJsonValue;
   version: string;
   is_required?: boolean;
