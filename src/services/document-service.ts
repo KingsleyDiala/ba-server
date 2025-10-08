@@ -16,6 +16,7 @@ import {
   GenerateSpecificDocumentsOptions,
   GenerateSpecificDocumentsResult,
   GetStudentDocumentsFilters,
+  GetStudentDocumentsWithTypesResult,
   DocumentSignatureFileData,
   DocumentTemplatePreviewOptions,
   DocumentTemplatePreviewResult,
@@ -33,6 +34,7 @@ import {
   generateNextVersion,
   generateSampleDataForTemplate,
   getDocumentTypeDescription,
+  getDocumentTypeLabel,
 } from "../utils/template-utils.js";
 
 // S3 client (reusing existing configuration pattern)
@@ -658,7 +660,10 @@ export async function signStudentDocument(
   }
 }
 
-export async function getStudentDocuments(filters?: GetStudentDocumentsFilters) {
+export async function getStudentDocuments(
+  filters?: GetStudentDocumentsFilters,
+  language: string = "en"
+): Promise<GetStudentDocumentsWithTypesResult> {
   const where: Prisma.StudentDocumentWhereInput = {};
   if (filters?.student_id) where.student_id = filters.student_id;
   if (filters?.template_id) where.template_id = filters.template_id;
@@ -678,23 +683,39 @@ export async function getStudentDocuments(filters?: GetStudentDocumentsFilters) 
     if (filters.expires_to) where.expires_at.lte = filters.expires_to;
   }
 
-  const documents = await prisma.studentDocument.findMany({
-    where,
-    orderBy: { created_at: "desc" },
-    include: {
-      student: {
-        include: {
-          user: true,
-          branch: true,
+  // Get both documents and all available document types
+  const [documents, allDocumentTypes] = await Promise.all([
+    prisma.studentDocument.findMany({
+      where,
+      orderBy: { created_at: "desc" },
+      include: {
+        student: {
+          include: {
+            user: true,
+            branch: true,
+          },
         },
+        template: true,
+        pdf_file: true,
+        signature_file: true,
       },
-      template: true,
-      pdf_file: true,
-      signature_file: true,
-    },
-  });
+    }),
+    // Get all document types with their descriptions
+    Promise.resolve(
+      Object.values(DocumentType)
+        .filter(type => type !== DocumentType.RECHNUNG && type !== DocumentType.SONSTIGES)
+        .map(type => ({
+          value: type,
+          label: getDocumentTypeLabel(type, language),
+          description: getDocumentTypeDescription(type, language),
+        }))
+    ),
+  ]);
 
-  return documents;
+  return {
+    documents,
+    availableDocumentTypes: allDocumentTypes,
+  };
 }
 
 export async function getDocumentDownloadUrl(documentId: string) {
@@ -1159,12 +1180,13 @@ export async function generateDocumentTemplatePreview(
               top: 50%;
               left: 50%;
               transform: translate(-50%, -50%) rotate(-45deg);
-              font-size: 72px;
+              font-size: 84px;
               font-weight: 900;
-              color: rgba(255, 0, 0, 0.1);
+              color: rgba(255, 0, 0, 0.25);
               z-index: -1;
               pointer-events: none;
               user-select: none;
+              text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
             }
           </style>
         </head>

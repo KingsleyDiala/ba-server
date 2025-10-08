@@ -9,20 +9,76 @@ import { DocumentType } from "@prisma/client";
 /**
  * Helper function to get document type descriptions
  */
-export function getDocumentTypeDescription(type: DocumentType): string {
-  const descriptions: Record<DocumentType, string> = {
-    AUSBILDUNGSVERTRAG: "Training contract between driving school and student",
-    AGB: "General terms and conditions",
-    AUSBILDUNGSNACHWEIS: "Training record and progress documentation",
-    PRUEFUNGSANTRAG: "Examination application form",
-    DATENSCHUTZ: "Data protection and privacy notice",
-    EINVERSTAENDNISERKLAERUNG: "Consent declaration",
-    KOSTENVORANSCHLAG: "Cost estimate",
-    RECHNUNG: "Invoice or bill",
-    BESCHEINIGUNG: "Certificate or confirmation",
-    SONSTIGES: "Other miscellaneous documents",
+export function getDocumentTypeDescription(type: DocumentType, language: string = "en"): string {
+  const descriptions: Record<string, Record<DocumentType, string>> = {
+    en: {
+      AUSBILDUNGSVERTRAG: "Training contract between driving school and student",
+      AGB: "General terms and conditions",
+      AUSBILDUNGSNACHWEIS: "Training record and progress documentation",
+      PRUEFUNGSANTRAG: "Examination application form",
+      DATENSCHUTZ: "Data protection and privacy notice",
+      EINVERSTAENDNISERKLAERUNG: "Consent declaration",
+      KOSTENVORANSCHLAG: "Cost estimate",
+      RECHNUNG: "Invoice or bill",
+      BESCHEINIGUNG: "Certificate or confirmation",
+      SONSTIGES: "Other miscellaneous documents",
+    },
+    de: {
+      AUSBILDUNGSVERTRAG: "Ausbildungsvertrag zwischen Fahrschule und Schüler",
+      AGB: "Allgemeine Geschäftsbedingungen",
+      AUSBILDUNGSNACHWEIS: "Ausbildungsnachweis und Fortschrittsdokumentation",
+      PRUEFUNGSANTRAG: "Prüfungsantrag",
+      DATENSCHUTZ: "Datenschutzerklärung",
+      EINVERSTAENDNISERKLAERUNG: "Einverständniserklärung",
+      KOSTENVORANSCHLAG: "Kostenvoranschlag",
+      RECHNUNG: "Rechnung",
+      BESCHEINIGUNG: "Bescheinigung oder Bestätigung",
+      SONSTIGES: "Sonstige Dokumente",
+    },
   };
-  return descriptions[type] || type;
+
+  return descriptions[language]?.[type] || descriptions["en"][type] || type;
+}
+
+/**
+ * Helper function to get localized document type labels
+ */
+export function getDocumentTypeLabel(type: DocumentType, language: string = "en"): string {
+  const labels: Record<string, Record<DocumentType, string>> = {
+    en: {
+      AUSBILDUNGSVERTRAG: "Training Contract",
+      AGB: "Terms and Conditions",
+      AUSBILDUNGSNACHWEIS: "Training Record",
+      PRUEFUNGSANTRAG: "Exam Application",
+      DATENSCHUTZ: "Data Protection Notice",
+      EINVERSTAENDNISERKLAERUNG: "Consent Declaration",
+      KOSTENVORANSCHLAG: "Cost Estimate",
+      RECHNUNG: "Invoice",
+      BESCHEINIGUNG: "Certificate",
+      SONSTIGES: "Other",
+    },
+    de: {
+      AUSBILDUNGSVERTRAG: "Ausbildungsvertrag",
+      AGB: "Allgemeine Geschäftsbedingungen",
+      AUSBILDUNGSNACHWEIS: "Ausbildungsnachweis",
+      PRUEFUNGSANTRAG: "Prüfungsantrag",
+      DATENSCHUTZ: "Datenschutzerklärung",
+      EINVERSTAENDNISERKLAERUNG: "Einverständniserklärung",
+      KOSTENVORANSCHLAG: "Kostenvoranschlag",
+      RECHNUNG: "Rechnung",
+      BESCHEINIGUNG: "Bescheinigung",
+      SONSTIGES: "Sonstiges",
+    },
+  };
+
+  return (
+    labels[language]?.[type] ||
+    labels["en"][type] ||
+    type
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, l => l.toUpperCase())
+  );
 }
 
 /**

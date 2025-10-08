@@ -278,11 +278,16 @@ export const getDocumentsController: RequestHandler = asyncHandler(async (req, r
       expires_to: req.query.expires_to ? new Date(req.query.expires_to as string) : undefined,
     };
 
-    const result = await getStudentDocuments(filters);
+    // Get user language for localization
+    const language = (req as any).getLanguage?.() || "en";
+    const result = await getStudentDocuments(filters, language);
 
     res.status(200).json({
       success: true,
-      data: result,
+      data: {
+        documents: result.documents,
+        availableDocumentTypes: result.availableDocumentTypes,
+      },
     });
   } catch (error) {
     next(error);

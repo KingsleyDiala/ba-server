@@ -169,7 +169,7 @@ const getStudentDocumentsController: RequestHandler<
       limit: typeof limit === "string" ? parseInt(limit) : limit,
     };
 
-    const result = await getStudentDocuments(filters);
+    const result = await getStudentDocuments(filters, (req as any).getLanguage?.() || "en");
 
     res.status(200).json({
       success: true,
@@ -382,11 +382,14 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
       const { getStudentDocuments } = await import("../../services/document-service.js");
 
       // Get all documents for the student
-      const documentsResult = await getStudentDocuments({
-        student_id: studentId,
-        page: 1,
-        limit: 100, // Get all documents
-      });
+      const documentsResult = await getStudentDocuments(
+        {
+          student_id: studentId,
+          page: 1,
+          limit: 100, // Get all documents
+        },
+        (req as any).getLanguage?.() || "en"
+      );
 
       // Get student info with classes and branch
       const student = await prisma.student.findUnique({
@@ -431,19 +434,20 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
       });
 
       // Check which templates are missing documents
-      const existingTemplateIds = documentsResult.map(doc => doc.template_id);
+      const documents = documentsResult.documents;
+      const existingTemplateIds = documents.map(doc => doc.template_id);
       const missingTemplates = expectedTemplates.filter(
         template => !existingTemplateIds.includes(template.id)
       );
 
       // Categorize existing documents by status
       const documentsByStatus = {
-        DRAFT: documentsResult.filter(doc => doc.status === "DRAFT"),
-        GENERATED: documentsResult.filter(doc => doc.status === "GENERATED"),
-        SIGNED: documentsResult.filter(doc => doc.status === "SIGNED"),
-        COMPLETED: documentsResult.filter(doc => doc.status === "COMPLETED"),
-        ARCHIVED: documentsResult.filter(doc => doc.status === "ARCHIVED"),
-        EXPIRED: documentsResult.filter(doc => doc.status === "EXPIRED"),
+        DRAFT: documents.filter(doc => doc.status === "DRAFT"),
+        GENERATED: documents.filter(doc => doc.status === "GENERATED"),
+        SIGNED: documents.filter(doc => doc.status === "SIGNED"),
+        COMPLETED: documents.filter(doc => doc.status === "COMPLETED"),
+        ARCHIVED: documents.filter(doc => doc.status === "ARCHIVED"),
+        EXPIRED: documents.filter(doc => doc.status === "EXPIRED"),
       };
 
       const needsAttention = documentsByStatus.GENERATED.length > 0 || missingTemplates.length > 0;
@@ -454,7 +458,7 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
           studentId,
           studentName: `${student.first_name} ${student.last_name}`,
           summary: {
-            totalDocuments: documentsResult.length,
+            totalDocuments: documents.length,
             expectedTemplates: expectedTemplates.length,
             missingDocuments: missingTemplates.length,
             awaitingSignature: documentsByStatus.GENERATED.length,

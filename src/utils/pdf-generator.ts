@@ -113,11 +113,13 @@ export async function generatePreviewPDF(
           top: 50%;
           left: 50%;
           transform: translate(-50%, -50%) rotate(-45deg);
-          font-size: 72px;
-          color: rgba(255, 0, 0, 0.1);
+          font-size: 84px;
+          font-weight: 900;
+          color: rgba(255, 0, 0, 0.25);
           z-index: -1;
           pointer-events: none;
           user-select: none;
+          text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
         }
         .document-content {
           padding: 20px;
