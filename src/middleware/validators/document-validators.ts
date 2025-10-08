@@ -107,7 +107,7 @@ function createDocumentValidationSchemas(language: string = "en") {
 
   // Student ID parameter schema
   const studentIdSchema = z.object({
-    studentId: z.string().uuid(vm.id.uuidRequired()),
+    studentId: z.string(),
   });
 
   // Preview document template schema
@@ -413,7 +413,7 @@ export const validateStudentDocumentParams = expressAsyncHandler(
       const vm = createValidationMessages(language);
 
       const paramsSchema = z.object({
-        studentId: z.string().uuid(vm.id.uuidRequired()),
+        studentId: z.string(),
         documentId: z.string().uuid(vm.id.uuidRequired()),
       });
 
@@ -442,12 +442,9 @@ export const validateStudentDocumentParams = expressAsyncHandler(
 export const validateGetStudentDocuments = expressAsyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const language = req.getLanguage?.() || "en";
-      const vm = createValidationMessages(language);
-
       // Validate params
       const paramsSchema = z.object({
-        studentId: z.string().uuid(vm.id.uuidRequired()),
+        studentId: z.string(),
       });
 
       // Validate query parameters
