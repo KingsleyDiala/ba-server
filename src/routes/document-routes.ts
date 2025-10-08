@@ -23,12 +23,13 @@ import {
 import {
   validateCreateTemplate,
   validateUpdateTemplate,
-  validateGenerateDocument,
   validateDocumentId,
   validateStudentId,
   validateSignatureUpload,
   validateDocumentQuery,
   validatePreviewTemplate,
+  validateAutoGenerate,
+  validateGenerateDocumentParams,
 } from "../middleware/validators/document-validators.js";
 import auditLogMiddleware, { auditAction } from "../middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
@@ -125,10 +126,10 @@ documentRoutes.delete(
 
 // Generate student document
 documentRoutes.post(
-  "/generate",
+  "/generate/:documentType/:studentId",
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
-  validateGenerateDocument,
+  validateGenerateDocumentParams,
   auditLogMiddleware("StudentDocument"),
   generateDocumentController
 );
@@ -169,6 +170,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
   validateStudentId,
+  validateAutoGenerate,
   auditLogMiddleware("StudentDocument"),
   autoGenerateController
 );

@@ -9,6 +9,8 @@ async function seedBranches() {
       postcode: "406556", // Note: This seems unusually long; typical German postcode is 5 digits (e.g., "06556")
       country: "Deutschland",
       is_active: true,
+      email: "artern@ba-fahrschule.de",
+      phone: "+49 3466 123456",
     },
     {
       name: "Bad Frankenhausen Niederlassung",
@@ -17,6 +19,8 @@ async function seedBranches() {
       postcode: "06567",
       country: "Deutschland",
       is_active: true,
+      email: "bad-frankenhausen@ba-fahrschule.de",
+      phone: "+49 34671 987654",
     },
     {
       name: "Erfurt Niederlassung",
@@ -25,6 +29,8 @@ async function seedBranches() {
       postcode: "99098",
       country: "Deutschland",
       is_active: true,
+      email: "erfurt@ba-fahrschule.de",
+      phone: "+49 361 555123",
     },
     {
       name: "Schlossvipach Niederlassung",
@@ -33,6 +39,8 @@ async function seedBranches() {
       postcode: "99195",
       country: "Deutschland",
       is_active: true,
+      email: "schlossvippach@ba-fahrschule.de",
+      phone: "+49 36202 789012",
     },
     {
       name: "Sömmerda",
@@ -41,6 +49,8 @@ async function seedBranches() {
       postcode: "99610",
       country: "Deutschland",
       is_active: true,
+      email: "soemmerda@ba-fahrschule.de",
+      phone: "+49 3634 345678",
     },
   ];
 
@@ -53,6 +63,8 @@ async function seedBranches() {
         postcode: branch.postcode,
         country: branch.country,
         is_active: branch.is_active,
+        email: branch.email,
+        phone: branch.phone,
       },
       create: {
         name: branch.name,
@@ -61,6 +73,8 @@ async function seedBranches() {
         postcode: branch.postcode,
         country: branch.country,
         is_active: branch.is_active,
+        email: branch.email,
+        phone: branch.phone,
       },
     });
 
@@ -282,8 +296,8 @@ async function seedVehicles() {
         },
       });
       console.log(`✅ Created vehicle: ${vehicle.name} (${vehicle.license_plate})`);
-    } catch (error) {
-      console.error(`❌ Error seeding vehicle ${vehicle.name}:`, error.message);
+    } catch (error: any) {
+      console.error(`❌ Error seeding vehicle ${vehicle.name}:`, error?.message);
     }
   }
   console.log("Vehicles seeded successfully!");

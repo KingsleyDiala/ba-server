@@ -34,6 +34,8 @@ export type CreateBranchType = {
   city: string;
   is_active: boolean;
   country: string;
+  email?: string;
+  phone?: string;
 };
 
 // Create new branch

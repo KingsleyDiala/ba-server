@@ -212,3 +212,17 @@ export interface GenerateDocumentData {
   variables_data: Prisma.InputJsonValue;
   notes?: string;
 }
+
+/**
+ * Enhanced result interface for getStudentDocuments with available document types
+ */
+export interface GetStudentDocumentsWithTypesResult {
+  /** Array of student documents */
+  documents: any[]; // Using any[] to match current prisma result structure
+  /** Available document types with descriptions */
+  availableDocumentTypes: Array<{
+    value: DocumentType;
+    label: string;
+    description: string;
+  }>;
+}

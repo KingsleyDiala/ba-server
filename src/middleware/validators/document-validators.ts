@@ -94,7 +94,7 @@ function createDocumentValidationSchemas(language: string = "en") {
 
   // Generate document schema
   const generateDocumentSchema = z.object({
-    student_id: z.string().uuid(vm.id.uuidRequired()),
+    student_id: z.string(),
     template_id: z.string().uuid(vm.id.uuidRequired()),
     variables_data: z.record(z.any()),
     notes: z.string().max(1000, vm.general.maxLength(1000)).optional(),
@@ -107,7 +107,7 @@ function createDocumentValidationSchemas(language: string = "en") {
 
   // Student ID parameter schema
   const studentIdSchema = z.object({
-    studentId: z.string().uuid(vm.id.uuidRequired()),
+    studentId: z.string(),
   });
 
   // Preview document template schema
@@ -123,6 +123,25 @@ function createDocumentValidationSchemas(language: string = "en") {
       .optional(),
   });
 
+  // Auto-generate documents schema
+  const autoGenerateSchema = z.object({
+    document_types: z
+      .array(
+        z.nativeEnum(DocumentType, {
+          errorMap: () => ({ message: "Invalid document type" }),
+        })
+      )
+      .optional(),
+  });
+
+  // Generate document params schema (for URL parameters)
+  const generateDocumentParamsSchema = z.object({
+    documentType: z.nativeEnum(DocumentType, {
+      errorMap: () => ({ message: "Invalid document type" }),
+    }),
+    studentId: z.string(),
+  });
+
   // Export schemas for reuse if needed
   return {
     createTemplateSchema,
@@ -131,6 +150,8 @@ function createDocumentValidationSchemas(language: string = "en") {
     documentIdSchema,
     studentIdSchema,
     previewTemplateSchema,
+    autoGenerateSchema,
+    generateDocumentParamsSchema,
   };
 }
 
@@ -252,6 +273,33 @@ export const validateGenerateDocument = expressAsyncHandler(
 );
 
 /**
+ * Validation middleware for generate document URL parameters
+ */
+export const validateGenerateDocumentParams = expressAsyncHandler(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const language = req.getLanguage?.() || "en";
+      const { generateDocumentParamsSchema } = createDocumentValidationSchemas(language);
+
+      generateDocumentParamsSchema.parse(req.params);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const language = req.getLanguage?.() || "en";
+        const vm = createValidationMessages(language);
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+/**
  * Validation middleware for document ID parameters
  */
 export const validateDocumentId = expressAsyncHandler(
@@ -288,6 +336,33 @@ export const validateStudentId = expressAsyncHandler(
       const { studentIdSchema } = createDocumentValidationSchemas(language);
 
       studentIdSchema.parse(req.params);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const language = req.getLanguage?.() || "en";
+        const vm = createValidationMessages(language);
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+/**
+ * Validation middleware for auto-generate documents request body
+ */
+export const validateAutoGenerate = expressAsyncHandler(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const language = req.getLanguage?.() || "en";
+      const { autoGenerateSchema } = createDocumentValidationSchemas(language);
+
+      autoGenerateSchema.parse(req.body);
       next();
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -413,7 +488,7 @@ export const validateStudentDocumentParams = expressAsyncHandler(
       const vm = createValidationMessages(language);
 
       const paramsSchema = z.object({
-        studentId: z.string().uuid(vm.id.uuidRequired()),
+        studentId: z.string(),
         documentId: z.string().uuid(vm.id.uuidRequired()),
       });
 
@@ -442,12 +517,9 @@ export const validateStudentDocumentParams = expressAsyncHandler(
 export const validateGetStudentDocuments = expressAsyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const language = req.getLanguage?.() || "en";
-      const vm = createValidationMessages(language);
-
       // Validate params
       const paramsSchema = z.object({
-        studentId: z.string().uuid(vm.id.uuidRequired()),
+        studentId: z.string(),
       });
 
       // Validate query parameters
