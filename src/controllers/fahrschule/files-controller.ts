@@ -10,7 +10,7 @@ import {
   deleteFileService,
 } from "@/services/db/fahrschule/files-service.js";
 import { BadRequestError } from "@/middleware/appError.js";
-import { getFileSignedUrl } from "@/services/files/signedUrlService.js";
+import { getFileSignedUrl, downloadFileFromS3 } from "@/services/files/signedUrlService.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // Endpoint to get a signed URL for a file
@@ -19,7 +19,7 @@ export const getSignedFileUrlController = asyncHandler(async (req, res, next) =>
     const { fileId } = req.params;
 
     // Generate signed URL with 1 hour expiry (3600 seconds)
-    const url = await getFileSignedUrl(fileId, 3600);
+    const url = await getFileSignedUrl(fileId, 600);
 
     res.status(200).json({
       success: true,
@@ -28,6 +28,52 @@ export const getSignedFileUrlController = asyncHandler(async (req, res, next) =>
         download_url: url,
         expires_in: 3600,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Endpoint to force download a file (streams file through backend)
+export const downloadFileController = asyncHandler(async (req, res, next) => {
+  try {
+    const { fileId } = req.params;
+
+    // Get file stream and metadata from S3
+    const { stream, contentType, contentLength, fileName, fileRecord } =
+      await downloadFileFromS3(fileId);
+
+    console.log(
+      `Downloading file: ${fileName}, Type: ${contentType}, Size: ${contentLength}, Original: ${fileRecord.original_name}`
+    );
+
+    // Set headers to force download
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.setHeader("Content-Type", contentType || "application/octet-stream"); // Use actual content type from S3
+    res.setHeader("Cache-Control", "no-cache");
+
+    // Ensure proper binary handling for PDFs
+    if (contentType === "application/pdf") {
+      res.setHeader("Content-Transfer-Encoding", "binary");
+    }
+
+    // Set content length if available
+    if (contentLength) {
+      res.setHeader("Content-Length", contentLength.toString());
+    }
+
+    // Stream the file to the response
+    stream.pipe(res);
+
+    // Handle stream errors
+    stream.on("error", error => {
+      console.error("Error streaming file:", error);
+      if (!res.headersSent) {
+        res.status(500).json({
+          success: false,
+          message: "Error downloading file",
+        });
+      }
     });
   } catch (error) {
     next(error);

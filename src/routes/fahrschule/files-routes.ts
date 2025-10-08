@@ -6,6 +6,7 @@ import {
   getFileController,
   listFilesController,
   deleteFileController,
+  downloadFileController,
 } from "@/controllers/fahrschule/files-controller.js";
 import {
   validateUpdateFile,
@@ -48,6 +49,9 @@ fileUploadRouter.get("/analytics", authenticateAccount, getFileAnalyticsControll
 
 // Route to get a signed URL for a private file - Must come before /:fileId to prevent the parameter route from matching /signed-url paths
 fileUploadRouter.get("/signed-url/:fileId", authenticateAccount, getSignedFileUrlController);
+
+// Route to download a file directly (force download with proper headers) - Must come before /:fileId
+fileUploadRouter.get("/download/:fileId", authenticateAccount, downloadFileController);
 
 // GET /api/fahrschule/files/:fileId - Parameterized routes should come last
 fileUploadRouter.get("/:fileId", authenticateAccount, getFileController);
