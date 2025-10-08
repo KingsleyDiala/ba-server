@@ -104,11 +104,14 @@
     "signing_failed": "Dokumentensignierung fehlgeschlagen",
     "document_not_found": "Dokument nicht gefunden",
     "student_not_found": "Schüler nicht gefunden",
+    "student_branch_not_found": "Schüler ist keiner Filiale zugeordnet. Bitte ordnen Sie den Schüler einer Filiale zu, bevor Sie Dokumente generieren.",
+    "student_branch_deleted": "Die zugeordnete Filiale des Schülers wurde gelöscht. Bitte ordnen Sie den Schüler einer aktiven Filiale zu.",
     "active_document_exists": "Aktives Dokument existiert bereits für diesen Schüler und diese Vorlage",
     "must_be_generated_to_sign": "Dokument muss sich im Status GENERATED befinden, um signiert zu werden",
     "no_pdf_file": "Keine PDF-Datei mit dem Dokument verknüpft",
     "download_url_failed": "Download-URL konnte nicht abgerufen werden",
     "auto_generation_failed": "Automatische Dokumentgenerierung fehlgeschlagen",
-    "signature_file_required": "Signaturdatei ist erforderlich"
+    "signature_file_required": "Signaturdatei ist erforderlich",
+    "document_type_not_configured": "Dokumenttyp '{{documentType}}' ist noch nicht für die Generierung konfiguriert. Bitte wenden Sie sich an den Support, um diesen Dokumenttyp zu konfigurieren."
   }
 }

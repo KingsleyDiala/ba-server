@@ -13,13 +13,22 @@ import { BadRequestError } from "@/middleware/appError.js";
 import { getFileSignedUrl } from "@/services/files/signedUrlService.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
-// Example endpoint to get a signed URL for a file
+// Endpoint to get a signed URL for a file
 export const getSignedFileUrlController = asyncHandler(async (req, res, next) => {
   try {
     const { fileId } = req.params;
-    // Optionally: check user permissions here
-    const url = await getFileSignedUrl(fileId, 60); // 60 seconds expiry
-    res.status(200).json({ url });
+
+    // Generate signed URL with 1 hour expiry (3600 seconds)
+    const url = await getFileSignedUrl(fileId, 3600);
+
+    res.status(200).json({
+      success: true,
+      message: "Signed URL generated successfully",
+      data: {
+        download_url: url,
+        expires_in: 3600,
+      },
+    });
   } catch (error) {
     next(error);
   }

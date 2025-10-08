@@ -104,11 +104,14 @@
     "signing_failed": "Failed to sign document",
     "document_not_found": "Document not found",
     "student_not_found": "Student not found",
+    "student_branch_not_found": "Student is not assigned to any branch. Please assign the student to a branch before generating documents.",
+    "student_branch_deleted": "Student's assigned branch has been deleted. Please assign the student to an active branch.",
     "active_document_exists": "Active document already exists for this student and template",
     "must_be_generated_to_sign": "Document must be in GENERATED status to be signed",
     "no_pdf_file": "No PDF file associated with document",
     "download_url_failed": "Failed to get download URL",
     "auto_generation_failed": "Failed to auto-generate documents",
-    "signature_file_required": "Signature file is required"
+    "signature_file_required": "Signature file is required",
+    "document_type_not_configured": "Document type '{{documentType}}' is not yet configured for generation. Please contact support to configure this document type."
   }
 }

@@ -13,6 +13,13 @@ function createBranchValidationSchemas(language: string = "en") {
     postcode: z.string().min(1, vm.general.requiredField()).max(10, vm.general.maxLength(10)),
     city: z.string().min(1, vm.general.requiredField()).max(30, vm.general.maxLength(30)),
     country: z.string().min(1, vm.general.requiredField()).max(30, vm.general.maxLength(30)),
+    email: z
+      .string()
+      .email(vm.email.invalid())
+      .max(80, vm.general.maxLength(80))
+      .optional()
+      .or(z.literal("")),
+    phone: z.string().max(80, vm.general.maxLength(80)).optional().or(z.literal("")),
     is_active: z.boolean(),
   });
 

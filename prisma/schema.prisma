@@ -467,6 +467,8 @@ model Branch {
   city               String              @db.VarChar(30)
   postcode           String              @db.VarChar(10)
   country            String              @db.VarChar(30)
+  email              String?              @db.VarChar(80)
+  phone              String?              @db.VarChar(80)
   created_at         DateTime            @default(now()) @db.Timestamp(6)
   deleted_at         DateTime?           @db.Timestamp(6)
   archived_at        DateTime?           @db.Timestamp(6)

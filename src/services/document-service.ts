@@ -11,6 +11,8 @@ import {
   StudentDocumentStatus,
   DocumentPriority,
   Prisma,
+  Student,
+  Branch,
 } from "@prisma/client";
 import {
   GenerateSpecificDocumentsOptions,
@@ -36,6 +38,7 @@ import {
   getDocumentTypeDescription,
   getDocumentTypeLabel,
 } from "../utils/template-utils.js";
+import { formatDate } from "../utils/format-date.js";
 
 // S3 client (reusing existing configuration pattern)
 const s3Client = new S3Client({
@@ -93,6 +96,64 @@ export interface GenerateDocumentData {
   variables_data: Prisma.InputJsonValue;
   notes?: string;
   created_by?: string;
+  language?: string;
+}
+
+/**
+ * Document Type Variable Generators
+ */
+
+/**
+ * Generate variables for DATENSCHUTZ document type
+ * Note: This function assumes student.branch is validated and exists
+ */
+function getDataschutzVariables(student: Student & { branch: Branch }, documentId: string) {
+  const branch = student.branch;
+
+  return {
+    // Company information from student's branch
+    company: {
+      name: branch.name || "",
+      address: branch.address || "",
+      city: branch.city || "",
+      postcode: branch.postcode || "",
+      country: branch.country || "Deutschland",
+      email: branch.email || "",
+      phone: branch.phone || "",
+      // Additional branch fields that might be useful
+      is_active: branch.is_active || false,
+    },
+    // Branch information (kept for backward compatibility)
+    branch: {
+      name: branch.name || "",
+      address: branch.address || "",
+      city: branch.city || "",
+      postcode: branch.postcode || "",
+      email: branch.email || "",
+      phone: branch.phone || "",
+    },
+    // Student information
+    student: {
+      first_name: student.first_name || "",
+      last_name: student.last_name || "",
+      email: student.email || "",
+      address: student.address || "",
+      city: student.city || "",
+      postcode: student.postcode || "",
+    },
+    privacy: {
+      // Use branch information as privacy authority
+      authority_city: branch.city || "",
+      authority_address: branch.address || "",
+      authority_postcode: branch.postcode || "",
+      authority_website: "https://www.baden-wuerttemberg.datenschutz.de",
+      supervisory_authority: `Landesbeauftragte für Datenschutz und Informationsfreiheit ${branch.city || ""}`,
+    },
+    document: {
+      id: documentId,
+      generated_date: formatDate(new Date()),
+    },
+  };
 }
 
 /**
@@ -451,6 +512,10 @@ export async function deleteDocumentTemplate(id: string) {
  */
 export async function generateStudentDocument(data: GenerateDocumentData) {
   try {
+    // Create localized service messages
+    const language = data.language || "en";
+    const localizedSm = createServiceMessages(language);
+
     // Get template and student data
     const [template, student] = await Promise.all([
       prisma.documentTemplate.findUnique({
@@ -465,22 +530,30 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
       prisma.student.findUnique({
         where: { id: data.student_id },
         include: {
-          user: true,
           branch: true,
         },
       }),
     ]);
 
     if (!template) {
-      throw new NotFoundError(sm.document.templateNotFound());
+      throw new NotFoundError(localizedSm.document.templateNotFound());
+    }
+    if (template.status !== DocumentTemplateStatus.ACTIVE) {
+      throw new BadRequestError(localizedSm.document.templateNotActiveForPreview());
     }
     if (!student) {
-      throw new NotFoundError(sm.document.studentNotFound());
+      throw new NotFoundError(localizedSm.document.studentNotFound());
+    }
+    if (!student.branch) {
+      throw new BadRequestError(localizedSm.document.studentBranchNotFound());
+    }
+    if (student.branch.deleted_at) {
+      throw new BadRequestError(localizedSm.document.studentBranchDeleted());
     }
 
     const activeVersion = template.template_versions[0];
     if (!activeVersion) {
-      throw new BadRequestError(sm.document.noActiveTemplateVersion());
+      throw new BadRequestError(localizedSm.document.noActiveTemplateVersion());
     }
 
     // Check for existing active document
@@ -493,35 +566,40 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
     });
 
     if (existingDocument) {
-      throw new BadRequestError(sm.document.activeDocumentExists());
+      throw new BadRequestError(localizedSm.document.activeDocumentExists());
     }
 
-    // Merge template variables with provided data
-    const templateVariables = {
-      ...((activeVersion.template_variables as Record<string, any>) || {}),
-      ...((data.variables_data as Record<string, any>) || {}),
-      student: {
-        first_name: student.user.first_name,
-        last_name: student.user.last_name,
-        email: student.user.email,
-        address: student.address,
-        city: student.city,
-        postcode: student.postcode,
-        phone: student.user.phone,
+    // Step 1: Create StudentDocument record first to get the document ID
+    const initialDocument = await prisma.studentDocument.create({
+      data: {
+        student_id: data.student_id,
+        template_id: data.template_id,
+        document_name: `${template.name} - ${student.first_name} ${student.last_name}`,
+        document_type: template.document_type,
+        status: StudentDocumentStatus.DRAFT,
+        version_used: activeVersion.version,
+        notes: data.notes,
+        created_by: data.created_by,
       },
-      branch: {
-        name: student.branch?.name,
-        address: student.branch?.address,
-        city: student.branch?.city,
-        // Note: Branch model doesn't have phone/email fields
-        // phone: student.branch?.phone,
-        // email: student.branch?.email,
-      },
-      document: {
-        date: new Date().toLocaleDateString("de-DE"),
-        type: template.document_type,
-      },
-    };
+    });
+
+    // Step 2: Generate template variables using the document ID
+    let templateVariables: Record<string, any>;
+
+    // Use document type specific variable generators
+    if (template.document_type === DocumentType.DATENSCHUTZ) {
+      templateVariables = {
+        ...getDataschutzVariables(student, initialDocument.id),
+        ...((activeVersion.template_variables as Record<string, any>) || {}),
+        ...((data.variables_data as Record<string, any>) || {}),
+      };
+    } else {
+      // Clean up the created document since we can't process this document type
+      await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
+      throw new BadRequestError(
+        localizedSm.document.documentTypeNotConfigured(template.document_type)
+      );
+    }
 
     // Render HTML content using TipTap with Handlebars
     let renderedContent: string;
@@ -537,69 +615,76 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
         templateVariables
       );
     } catch (templateError) {
-      throw new BadRequestError(`Template processing failed: ${templateError.message}`);
+      // Clean up the created document on template processing failure
+      await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
+      throw new BadRequestError(
+        `${localizedSm.document.generationFailed()}: Template processing failed - ${templateError.message}`
+      );
     }
 
-    // Generate PDF using existing Puppeteer infrastructure
-    // Use student's preferred language or default to English
-    const userLanguage = (student.user as any)?.language || "en";
-    const pdfBuffer = await generateDocumentPDF(renderedContent, userLanguage);
+    // Step 3: Generate PDF and upload to S3
+    try {
+      // Generate PDF using existing Puppeteer infrastructure
+      // Use German as default language for documents
+      const pdfBuffer = await generateDocumentPDF(renderedContent, "de");
 
-    // Upload PDF using existing file service
-    const fileName = `${template.document_type.toLowerCase()}_${Date.now()}.pdf`;
-    const { fileRecord } = await uploadFileService({
-      file: {
-        name: fileName,
-        data: pdfBuffer,
-        mimetype: "application/pdf",
-        size: pdfBuffer.length,
-      },
-      bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
-    });
-
-    // Calculate expiry date
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + template.retention_period_days);
-
-    // Create student document record
-    const studentDocument = await prisma.studentDocument.create({
-      data: {
-        student_id: data.student_id,
-        template_id: data.template_id,
-        document_name: `${template.name} - ${student.user.first_name} ${student.user.last_name}`,
-        document_type: template.document_type,
-        status: StudentDocumentStatus.GENERATED,
-        variables_data: templateVariables,
-        generated_at: new Date(),
-        expires_at: expiresAt,
-        pdf_file_id: fileRecord.id,
-        version_used: activeVersion.version,
-        notes: data.notes,
-        gdpr_consent_given: true,
-        gdpr_consent_at: new Date(),
-        created_by: data.created_by,
-      },
-      include: {
-        student: {
-          include: {
-            user: true,
-            branch: true,
-          },
+      // Upload PDF using existing file service
+      const fileName = `${template.document_type.toLowerCase()}_${Date.now()}.pdf`;
+      const { fileRecord } = await uploadFileService({
+        file: {
+          name: fileName,
+          data: pdfBuffer,
+          mimetype: "application/pdf",
+          size: pdfBuffer.length,
         },
-        template: true,
-        pdf_file: true,
-      },
-    });
+        bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
+      });
 
-    return studentDocument;
+      // Step 3: Calculate expiry date
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + template.retention_period_days);
+
+      // Step 4: Update the StudentDocument with PDF file and complete the generation
+      const studentDocument = await prisma.studentDocument.update({
+        where: { id: initialDocument.id },
+        data: {
+          status: StudentDocumentStatus.GENERATED,
+          variables_data: templateVariables,
+          generated_at: new Date(),
+          expires_at: expiresAt,
+          pdf_file_id: fileRecord.id,
+          gdpr_consent_given: true,
+          gdpr_consent_at: new Date(),
+        },
+        include: {
+          student: {
+            include: {
+              branch: true,
+            },
+          },
+          template: true,
+        },
+      });
+
+      return studentDocument;
+    } catch (pdfError) {
+      // Clean up the created document on PDF generation/upload failure
+      await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
+      throw new BadRequestError(
+        `${localizedSm.document.generationFailed()}: PDF generation failed - ${pdfError.message}`
+      );
+    }
   } catch (error) {
     if (error instanceof NotFoundError || error instanceof BadRequestError) {
       throw error;
     }
+    // Create localized service messages for error handling
+    const language = data.language || "en";
+    const errorSm = createServiceMessages(language);
     if (error instanceof Error) {
-      throw new BadRequestError(`${sm.document.generationFailed()}: ${error.message}`);
+      throw new BadRequestError(`${errorSm.document.generationFailed()}: ${error.message}`);
     }
-    throw new BadRequestError(sm.document.generationFailed());
+    throw new BadRequestError(errorSm.document.generationFailed());
   }
 }
 
@@ -638,13 +723,10 @@ export async function signStudentDocument(
       include: {
         student: {
           include: {
-            user: true,
             branch: true,
           },
         },
         template: true,
-        pdf_file: true,
-        signature_file: true,
       },
     });
 
@@ -691,13 +773,10 @@ export async function getStudentDocuments(
       include: {
         student: {
           include: {
-            user: true,
             branch: true,
           },
         },
         template: true,
-        pdf_file: true,
-        signature_file: true,
       },
     }),
     // Get all document types with their descriptions
@@ -753,12 +832,15 @@ export async function getDocumentDownloadUrl(documentId: string) {
   }
 }
 
-export async function autoGenerateDocumentsForStudent(studentId: string, createdBy?: string) {
+export async function autoGenerateDocumentsForStudent(
+  studentId: string,
+  createdBy?: string,
+  documentTypes?: DocumentType[]
+) {
   try {
     const student = await prisma.student.findUnique({
       where: { id: studentId },
       include: {
-        user: true,
         branch: true,
         classes: true,
       },
@@ -769,10 +851,19 @@ export async function autoGenerateDocumentsForStudent(studentId: string, created
     }
 
     // Get auto-generate templates for student's branch and classes
+    const whereClause: any = {
+      auto_generate: true,
+      status: DocumentTemplateStatus.ACTIVE,
+    };
+
+    // Add document type filtering if specified
+    if (documentTypes && documentTypes.length > 0) {
+      whereClause.document_type = { in: documentTypes };
+    }
+
     const templates = await prisma.documentTemplate.findMany({
       where: {
-        auto_generate: true,
-        status: DocumentTemplateStatus.ACTIVE,
+        ...whereClause,
         OR: [
           {
             branches: {
@@ -860,7 +951,6 @@ export async function generateSpecificDocumentsForStudent(
     const student = await prisma.student.findUnique({
       where: { id: studentId },
       include: {
-        user: true,
         branch: true,
         classes: true,
       },
@@ -993,7 +1083,6 @@ export async function getExpiringDocuments(daysAhead: number = 30) {
     include: {
       student: {
         include: {
-          user: true,
           branch: true,
         },
       },
@@ -1008,8 +1097,6 @@ export async function exportStudentDocumentData(studentId: string) {
     where: { student_id: studentId },
     include: {
       template: true,
-      pdf_file: true,
-      signature_file: true,
       audit_logs: {
         orderBy: { created_at: "asc" },
       },

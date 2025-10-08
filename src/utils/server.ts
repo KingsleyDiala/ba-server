@@ -104,7 +104,7 @@ export function createServer() {
   // Health check route
   app.use("/api/v1/health", healthRoutes);
 
-  app.use("/api/v1/files", customLimiter, fileUploadRouter);
+  app.use("/api/v1/fahrschule/files", customLimiter, fileUploadRouter);
   app.use("/api/v1/documents", customLimiter, documentRoutes);
   app.use("/api/v1/audit", customLimiter, auditRoutes);
 
