@@ -36,21 +36,36 @@ export default [
       ...prettierConfig.rules,
       "prettier/prettier": "error",
 
-      // TypeScript specific rules
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
-      "@typescript-eslint/no-explicit-any": "warn", // Change to warning
-      "@typescript-eslint/no-empty-object-type": "warn", // Change to warning
-      "@typescript-eslint/ban-ts-comment": "warn", // Change to warning
-      "@typescript-eslint/explicit-function-return-type": "off",
-      "@typescript-eslint/explicit-module-boundary-types": "off",
-      "@typescript-eslint/no-non-null-assertion": "warn",
+      // TypeScript rules - better code quality
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-empty-object-type": "warn",
+      "@typescript-eslint/ban-ts-comment": "warn", // Warn about @ts-ignore - should be rare
+      "@typescript-eslint/explicit-function-return-type": "off", // Keep off - too verbose
+      "@typescript-eslint/explicit-module-boundary-types": "off", // Keep off - too verbose
+      "@typescript-eslint/no-non-null-assertion": "warn", // Warn about ! operator - can cause runtime errors
+      "@typescript-eslint/no-require-imports": "warn", // Prefer ES6 imports for better tree shaking
+      "@typescript-eslint/triple-slash-reference": "warn", // Prefer regular imports
 
-      // General rules
-      "no-console": ["warn", { allow: ["warn", "error"] }],
-      "prefer-const": "error",
-      "no-var": "error",
-      eqeqeq: ["warn", "always"], // Change to warning
-      curly: ["warn", "all"], // Change to warning
+      // PERFORMANCE AND QUALITY RULES - Important for production code
+      "prefer-const": "error", // const is more performant than let
+      "no-var": "error", // var has function scope issues
+      eqeqeq: ["error", "always"], // === is more performant and safer than ==
+      curly: ["error", "all"], // Prevents bugs from missing braces
+      "no-console": ["warn", { allow: ["warn", "error"] }], // Allow error logging but warn about debug logs
+
+      // Additional performance and safety rules
+      "no-duplicate-imports": "error", // Reduces bundle size
+      "no-unreachable": "error", // Dead code detection
+      "no-unused-expressions": "error", // Catches potential bugs
+      "no-useless-return": "error", // Clean up unnecessary returns
     },
   },
 ];

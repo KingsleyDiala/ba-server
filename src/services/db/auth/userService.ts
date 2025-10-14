@@ -62,7 +62,7 @@ async function updateUserService(
   }
 
   // Remove imageFile from data before updating user
-  const { imageFile, ...userData } = data;
+  const { imageFile: _, ...userData } = data;
 
   return prisma.user.update({
     where: { id },

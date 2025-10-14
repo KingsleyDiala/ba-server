@@ -11,11 +11,15 @@ export default async function validateLesson(id: string | string[]): Promise<boo
       where: { id, deleted_at: null },
     });
 
-    if (!record) throw new NotFoundError(`Invalid lesson id: ${id}.`);
+    if (!record) {
+      throw new NotFoundError(`Invalid lesson id: ${id}.`);
+    }
 
     return true;
   } else {
-    if (!id.length) throw new BadRequestError("No lesson IDs provided.");
+    if (!id.length) {
+      throw new BadRequestError("No lesson IDs provided.");
+    }
 
     const lessons = (
       await prisma.lesson.findMany({

@@ -9,7 +9,7 @@ async function getAllTickets(tx?: Prisma.TransactionClient) {
       where: { deleted_at: null },
     });
     return record;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem while getting records from database!");
   }
 }
@@ -22,7 +22,7 @@ async function getTicket(id: string, tx?: Prisma.TransactionClient) {
       where: { OR: [{ id: id }], deleted_at: null },
     });
     return record;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem while getting record from database!");
   }
 }
@@ -38,7 +38,7 @@ async function updateTicket(data: Ticket, tx?: Prisma.TransactionClient) {
     });
 
     return record;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem while updating record in database!");
   }
 }
@@ -52,7 +52,7 @@ async function createTicket(data: Ticket, tx?: Prisma.TransactionClient) {
     });
 
     return record;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem creating new record on database!");
   }
 }
@@ -66,7 +66,7 @@ async function deleteTickets(ids: string[], tx?: Prisma.TransactionClient): Prom
       data: { deleted_at: new Date() },
     });
     return true;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem deleting record/s from database");
   }
 }
@@ -80,7 +80,7 @@ async function checkTicketExist(id: string, tx?: Prisma.TransactionClient): Prom
     });
 
     return record ? true : false;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem checking if user exists!");
   }
 }

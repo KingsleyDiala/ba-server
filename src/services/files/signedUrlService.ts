@@ -16,7 +16,9 @@ const s3Client = new S3Client({
 export async function getFileSignedUrl(fileId: string, expiresInSeconds = 60) {
   // Get file record from DB
   const fileRecord = await prisma.file.findUnique({ where: { id: fileId } });
-  if (!fileRecord) throw new NotFoundError("File not found");
+  if (!fileRecord) {
+    throw new NotFoundError("File not found");
+  }
   const bucket = fileRecord.bucket;
   const key = fileRecord.file_name;
   const command = new GetObjectCommand({ Bucket: bucket, Key: key });
@@ -29,7 +31,9 @@ export async function getFileSignedUrl(fileId: string, expiresInSeconds = 60) {
 export async function downloadFileFromS3(fileId: string) {
   // Get file record from DB
   const fileRecord = await prisma.file.findUnique({ where: { id: fileId } });
-  if (!fileRecord) throw new NotFoundError("File not found");
+  if (!fileRecord) {
+    throw new NotFoundError("File not found");
+  }
 
   const bucket = fileRecord.bucket;
   const key = fileRecord.file_name;

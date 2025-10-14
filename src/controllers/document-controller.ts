@@ -1,4 +1,4 @@
-import { RequestHandler } from "express";
+import { RequestHandler, Request } from "express";
 import asyncHandler from "express-async-handler";
 import {
   createDocumentTemplate,
@@ -19,7 +19,6 @@ import {
 } from "../services/document-service.js";
 import { BadRequestError } from "../middleware/appError.js";
 import { serviceMessages } from "../utils/service-translation-helper.js";
-import { Request } from "express";
 import { DocumentTemplatePreviewOptions } from "../types/services/document-service.js";
 import { DocumentType, DocumentTemplateStatus } from "@prisma/client";
 

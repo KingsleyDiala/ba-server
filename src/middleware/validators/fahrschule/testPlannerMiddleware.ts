@@ -50,8 +50,9 @@ const createTestPlannerValidatorMiddleware = expressAsyncHandler(
       const { createTestPlannerSchema } = createTestPlannerSchemas(language);
 
       req.body.seats_available = Number(req.body.seats_available);
-      if (req.body.seats_booked !== undefined)
+      if (req.body.seats_booked !== undefined) {
         req.body.seats_booked = Number(req.body.seats_booked);
+      }
       createTestPlannerSchema.parse(req.body);
       next();
     } catch (err) {
@@ -74,10 +75,12 @@ const updateTestPlannerValidatorMiddleware = expressAsyncHandler(
       const language = req.getLanguage?.() || "en";
       const { updateTestPlannerSchema } = createTestPlannerSchemas(language);
 
-      if (req.body.seats_available !== undefined)
+      if (req.body.seats_available !== undefined) {
         req.body.seats_available = Number(req.body.seats_available);
-      if (req.body.seats_booked !== undefined)
+      }
+      if (req.body.seats_booked !== undefined) {
         req.body.seats_booked = Number(req.body.seats_booked);
+      }
       updateTestPlannerSchema.parse(req.body);
       next();
     } catch (err) {

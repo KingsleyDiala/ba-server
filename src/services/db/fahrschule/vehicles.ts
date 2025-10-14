@@ -284,7 +284,7 @@ async function checkVehicleExist({ name, id }: { name?: string; id?: string }): 
     });
 
     return record ? true : false;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem checking if user exists!");
   }
 }
@@ -298,11 +298,14 @@ async function checkVehicleAvailabilityService(props: {
     throw new BadRequestError(messages.idIsRequired);
   }
 
-  if (!props.start_date && !props.end_date)
+  if (!props.start_date && !props.end_date) {
     throw new BadRequestError("start and end date is required");
+  }
 
   const recordExist = await checkVehicleExist({ id: props.vehicle_id });
-  if (!recordExist) throw new NotFoundError(messages.notFound(props.vehicle_id));
+  if (!recordExist) {
+    throw new NotFoundError(messages.notFound(props.vehicle_id));
+  }
 
   const vehicles = await prisma.vehicle.findUnique({
     where: {

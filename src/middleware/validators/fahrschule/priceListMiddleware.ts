@@ -40,8 +40,9 @@ const updatePriceListItemSchema = priceListItemSchema.partial();
 const createPriceListValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
   try {
     // Convert is_standard to boolean if sent as string
-    if (req.body.is_standard !== undefined)
+    if (req.body.is_standard !== undefined) {
       req.body.is_standard = req.body.is_standard === "true" || req.body.is_standard === true;
+    }
 
     priceListSchema.parse(req.body);
     next();
@@ -62,8 +63,9 @@ const createPriceListValidatorMiddleware = expressAsyncHandler(async (req, res, 
 
 const updatePriceListValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
   try {
-    if (req.body.is_standard !== undefined)
+    if (req.body.is_standard !== undefined) {
       req.body.is_standard = req.body.is_standard === "true" || req.body.is_standard === true;
+    }
 
     updatePriceListSchema.parse(req.body);
     next();
@@ -86,11 +88,14 @@ const createPriceListItemValidatorMiddleware = expressAsyncHandler(async (req, r
   try {
     // Convert numeric fields if sent as string
     ["main_class_price", "additional_class_price", "upgrade_price"].forEach(field => {
-      if (req.body[field] !== undefined) req.body[field] = Number(req.body[field]);
+      if (req.body[field] !== undefined) {
+        req.body[field] = Number(req.body[field]);
+      }
     });
-    if (req.body.print_contract !== undefined)
+    if (req.body.print_contract !== undefined) {
       req.body.print_contract =
         req.body.print_contract === "true" || req.body.print_contract === true;
+    }
 
     priceListItemSchema.parse(req.body);
     next();
@@ -112,11 +117,14 @@ const createPriceListItemValidatorMiddleware = expressAsyncHandler(async (req, r
 const updatePriceListItemValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
   try {
     ["main_class_price", "additional_class_price", "upgrade_price"].forEach(field => {
-      if (req.body[field] !== undefined) req.body[field] = Number(req.body[field]);
+      if (req.body[field] !== undefined) {
+        req.body[field] = Number(req.body[field]);
+      }
     });
-    if (req.body.print_contract !== undefined)
+    if (req.body.print_contract !== undefined) {
       req.body.print_contract =
         req.body.print_contract === "true" || req.body.print_contract === true;
+    }
 
     updatePriceListItemSchema.parse(req.body);
     next();

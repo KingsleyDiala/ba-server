@@ -11,7 +11,7 @@ const notFound = (req: Request, _: Response, next: NextFunction) => {
 };
 
 // Middleware to handle all errors
-const errorHandler = (err: AppError, req: Request, res: Response, __: NextFunction) => {
+const errorHandler = (err: AppError, req: Request, res: Response, _: NextFunction) => {
   const statusCode = err.statusCode || 500;
   const language = getLanguageFromRequest(req);
 

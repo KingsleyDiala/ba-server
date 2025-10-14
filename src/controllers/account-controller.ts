@@ -248,7 +248,7 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
         const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
         const tokenData = await verifyAccessToken(accessToken);
         account = tokenData.account;
-      } catch (error) {
+      } catch (_error) {
         // Token invalid, but that's okay for logout
         console.log("Invalid token during logout, but continuing with logout process");
       }
@@ -289,7 +289,6 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
 
   if (!refreshToken) {
     throw new BadRequestError("Refresh token not provided");
-    return;
   }
 
   try {
@@ -454,7 +453,7 @@ const requestPasswordReset = expressAsyncHandler(
         success: true,
         message: rm.auth.passwordResetSent(),
       });
-    } catch (error: any) {
+    } catch {
       // Always return success message to prevent email enumeration attacks
       res.status(200).json({
         success: true,
@@ -514,7 +513,7 @@ const changePassword = expressAsyncHandler(async (req: Request, res: Response) =
       message:
         "Das Passwort wurde erfolgreich geändert. Bitte meld dich erneut mit deinem neuen Passwort an.",
     });
-  } catch (error: any) {
+  } catch {
     // Create audit log for failed password change attempt
     await createAuditLogService({
       account_id: accountId,
@@ -696,7 +695,7 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
           },
         });
         return;
-      } catch (accessTokenError) {
+      } catch {
         // Access token is invalid/expired, try to refresh
         console.log("Access token invalid, attempting refresh...");
       }
@@ -759,7 +758,6 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
           refreshed: true, // Indicate that tokens were refreshed
         },
       });
-      return;
     } catch (refreshError: any) {
       // Handle specific refresh token errors
       if (refreshError.message === "REFRESH_TOKEN_RACE_CONDITION") {
@@ -781,7 +779,6 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
         error: "INVALID_SESSION",
         message: "Session has expired",
       });
-      return;
     }
   } catch (error: any) {
     console.error("Session validation error:", error);

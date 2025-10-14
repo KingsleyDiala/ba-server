@@ -1,5 +1,4 @@
-import { Availability, Class, Vehicle } from "@prisma/client";
-import { DrivingInstructor } from "@prisma/client";
+import { Availability, Class, Vehicle, DrivingInstructor, Prisma } from "@prisma/client";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
@@ -9,7 +8,6 @@ import { generateUniqueNumericalID, getFormattedDate } from "../auxFunctions.js"
 import prisma from "../../../prismaClient.js";
 import { UploadedFile } from "express-fileupload";
 import { uploadFileService } from "./files-service.js";
-import { Prisma } from "@prisma/client";
 
 // Return all instructors
 async function getAllInstructors() {
@@ -32,11 +30,15 @@ async function getAllInstructors() {
 
 // Return single drivingInstructor
 async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClient) {
-  if (!props.id) throw new BadRequestError(serviceMessages.validation.fieldRequired("Email or Id"));
+  if (!props.id) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("Email or Id"));
+  }
 
   const client = tx || prisma;
   const user = await checkInstructorExist({ email: props.id, id: props.id }, client);
-  if (!user) throw new NotFoundError(messages.notFound(props.id));
+  if (!user) {
+    throw new NotFoundError(messages.notFound(props.id));
+  }
 
   const record = await client.drivingInstructor.findFirst({
     where: { OR: [{ id: props.id }, { email: props.id }], deleted_at: null },
@@ -415,7 +417,7 @@ async function checkInstructorExist(
       },
     });
     return record.length > 0 ? true : false;
-  } catch (error) {
+  } catch {
     throw new Error(serviceMessages.database.queryFailed());
   }
 }
@@ -429,8 +431,9 @@ async function getAvailableVehiclesService(props: {
     throw new BadRequestError(messages.idIsRequired);
   }
 
-  if (!props.start_date || !props.end_date)
+  if (!props.start_date || !props.end_date) {
     throw new BadRequestError(serviceMessages.validation.fieldsRequired("start and end date"));
+  }
 
   // Convert string inputs to proper Date objects
   const startDate = new Date(props.start_date);
@@ -441,7 +444,9 @@ async function getAvailableVehiclesService(props: {
   }
 
   const recordExist = await checkInstructorExist({ id: props.instructor_id });
-  if (!recordExist) throw new NotFoundError(messages.notFound(props.instructor_id));
+  if (!recordExist) {
+    throw new NotFoundError(messages.notFound(props.instructor_id));
+  }
 
   const vehicles = await prisma.drivingInstructor.findUnique({
     where: {
@@ -656,7 +661,9 @@ async function getInstructorAppointmentsService(
 
 // Validate Instructor
 async function validateTrainingInstructors(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError(serviceMessages.validation.fieldRequired("instructor ID"));
+  if (!ids) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("instructor ID"));
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.drivingInstructor.findMany({
@@ -684,7 +691,9 @@ async function validateTrainingInstructors(ids: string | string[]): Promise<void
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+    if (!record) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+    }
   }
 }
 

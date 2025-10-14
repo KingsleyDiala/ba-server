@@ -97,11 +97,16 @@ const createTrainingAppointmentValidatorMiddleware = expressAsyncHandler(
       const { createTrainingAppointmentSchema } = createTrainingAppointmentSchemas(language);
 
       // Convert units and price to number if sent as string
-      if (req.body.units !== undefined) req.body.units = Number(req.body.units);
-      if (req.body.price !== undefined) req.body.price = String(req.body.price);
-      if (req.body.email_invoice !== undefined)
+      if (req.body.units !== undefined) {
+        req.body.units = Number(req.body.units);
+      }
+      if (req.body.price !== undefined) {
+        req.body.price = String(req.body.price);
+      }
+      if (req.body.email_invoice !== undefined) {
         req.body.email_invoice =
           req.body.email_invoice === "true" || req.body.email_invoice === true;
+      }
       if (req.body.payments && typeof req.body.payments === "string") {
         try {
           req.body.payments = JSON.parse(req.body.payments);
@@ -132,11 +137,16 @@ const updateTrainingAppointmentValidatorMiddleware = expressAsyncHandler(
       const language = req.getLanguage?.() || "en";
       const { updateTrainingAppointmentSchema } = createTrainingAppointmentSchemas(language);
 
-      if (req.body.units !== undefined) req.body.units = Number(req.body.units);
-      if (req.body.price !== undefined) req.body.price = String(req.body.price);
-      if (req.body.email_invoice !== undefined)
+      if (req.body.units !== undefined) {
+        req.body.units = Number(req.body.units);
+      }
+      if (req.body.price !== undefined) {
+        req.body.price = String(req.body.price);
+      }
+      if (req.body.email_invoice !== undefined) {
         req.body.email_invoice =
           req.body.email_invoice === "true" || req.body.email_invoice === true;
+      }
       if (req.body.payments && typeof req.body.payments === "string") {
         try {
           req.body.payments = JSON.parse(req.body.payments);

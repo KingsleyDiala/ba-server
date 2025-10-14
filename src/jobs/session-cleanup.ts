@@ -1,6 +1,8 @@
 import cron from "node-cron";
-import { deleteOldSessionsService } from "../services/db/auth/session-service.js";
-import { createAuditLogService } from "../services/db/auth/session-service.js";
+import {
+  deleteOldSessionsService,
+  createAuditLogService,
+} from "../services/db/auth/session-service.js";
 
 /**
  * Session Cleanup Job

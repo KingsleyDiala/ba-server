@@ -14,11 +14,15 @@ export default async function checkCourseExist(id: string | string[]): Promise<b
       },
     });
 
-    if (!record) throw new NotFoundError(`Invalid course id: ${id}.`);
+    if (!record) {
+      throw new NotFoundError(`Invalid course id: ${id}.`);
+    }
 
     return true;
   } else {
-    if (!id.length) throw new BadRequestError("No course id provided.");
+    if (!id.length) {
+      throw new BadRequestError("No course id provided.");
+    }
 
     const courses = (
       await prisma.trainingCourse.findMany({

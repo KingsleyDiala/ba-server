@@ -1,7 +1,6 @@
 import { LessonStatus, Prisma } from "@prisma/client";
-import { parseISO, format, isValid } from "date-fns";
+import { parseISO, format, isValid, areIntervalsOverlapping } from "date-fns";
 import { de } from "date-fns/locale";
-import { areIntervalsOverlapping } from "date-fns";
 import prisma from "@/prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { UpdateCourseInput } from "@/services/db/fahrschule/courses.js";
@@ -40,7 +39,9 @@ export async function validateInstructorAvailability(
   existingLesson?: { start: Date; end: Date; instructor_id?: string } | null
 ): Promise<void> {
   const instructorId = lesson.instructor_id || existingLesson?.instructor_id;
-  if (!instructorId) return;
+  if (!instructorId) {
+    return;
+  }
 
   const instructor = await prisma.drivingInstructor.findUnique({
     where: { id: instructorId },
@@ -136,7 +137,9 @@ export async function validateStudentAvailability(
   existingLesson?: { start: Date; end: Date; students: { id: string }[] } | null
 ): Promise<void> {
   const studentsId = lesson.students_id || existingLesson?.students.map(s => s.id);
-  if (!studentsId?.length) return;
+  if (!studentsId?.length) {
+    return;
+  }
 
   const payloadStart = parseISO(lesson.start || existingLesson!.start.toISOString());
   const payloadEnd = parseISO(lesson.end || existingLesson!.end.toISOString());
@@ -388,6 +391,8 @@ export async function validateTrainingCourse(ids: string | string[]): Promise<vo
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid course id: ${record}`);
+    if (!record) {
+      throw new NotFoundError(`Invalid course id: ${record}`);
+    }
   }
 }

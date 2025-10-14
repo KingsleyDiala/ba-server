@@ -79,8 +79,12 @@ async function getAccountService({
 
   const whereConditions: Prisma.AccountWhereInput[] = [];
 
-  if (id) whereConditions.push({ id });
-  if (email) whereConditions.push({ email });
+  if (id) {
+    whereConditions.push({ id });
+  }
+  if (email) {
+    whereConditions.push({ email });
+  }
   if (entity_type && entity_id) {
     whereConditions.push({
       AND: [{ entity_type }, { entity_id }],
@@ -244,8 +248,12 @@ async function checkAccountExist({
 
   const whereConditions = [];
 
-  if (id) whereConditions.push({ id });
-  if (email) whereConditions.push({ email });
+  if (id) {
+    whereConditions.push({ id });
+  }
+  if (email) {
+    whereConditions.push({ email });
+  }
   if (entity_type && entity_id) {
     whereConditions.push({
       AND: [{ entity_type }, { entity_id }],

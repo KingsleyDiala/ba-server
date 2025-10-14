@@ -179,7 +179,9 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
     }
 
     // Validate class if exist
-    if (payload.class) await checkClassExist(payload.class);
+    if (payload.class) {
+      await checkClassExist(payload.class);
+    }
 
     // Check that there's no unconcluded tests
     student.tests.forEach(test => {
@@ -307,7 +309,9 @@ async function checkTrainingAppointmentExist(id: string): Promise<boolean> {
 
 // Validate Appointments
 async function validateTrainingAppointmentExist(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError(serviceMessages.validation.idRequired("appointment"));
+  if (!ids) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("appointment"));
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.trainingAppointment.findMany({
@@ -335,7 +339,9 @@ async function validateTrainingAppointmentExist(ids: string | string[]): Promise
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(serviceMessages.validation.invalidIds("appointment", ids));
+    if (!record) {
+      throw new NotFoundError(serviceMessages.validation.invalidIds("appointment", ids));
+    }
   }
 }
 
@@ -355,10 +361,18 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
     const student = await getStudentService({ id: payload.student });
     const classData = await getClass(payload.class);
 
-    if (!instructor) throw new NotFoundError(messages.notFound("Fahrlehrer"));
-    if (!vehicle) throw new NotFoundError(messages.notFound("Fahrzeug"));
-    if (!student) throw new NotFoundError(messages.notFound("Schüler"));
-    if (!classData) throw new NotFoundError(messages.notFound("Klasse"));
+    if (!instructor) {
+      throw new NotFoundError(messages.notFound("Fahrlehrer"));
+    }
+    if (!vehicle) {
+      throw new NotFoundError(messages.notFound("Fahrzeug"));
+    }
+    if (!student) {
+      throw new NotFoundError(messages.notFound("Schüler"));
+    }
+    if (!classData) {
+      throw new NotFoundError(messages.notFound("Klasse"));
+    }
 
     if (!(await priceListEntryTypeService.exists(payload.product_id))) {
       throw new NotFoundError(messages.notFound("Price list product/appointment type"));
@@ -528,8 +542,9 @@ async function updateDriveAppointment(
           student: { include: { benefactors: true } },
         },
       });
-      if (!current)
+      if (!current) {
         throw new NotFoundError(serviceMessages.validation.recordNotFound("Appointment"));
+      }
 
       // --- Handle cancellation and refund ---
       if (payload.status && payload.status === TrainingAppointmentStatus.CANCELLED) {
@@ -599,22 +614,31 @@ async function updateDriveAppointment(
 
       // Validate instructor
       const instructorId = payload.instructor ?? current.instructor_id;
-      if (!instructorId)
+      if (!instructorId) {
         throw new BadRequestError(serviceMessages.validation.fieldRequired("Instructor ID"));
+      }
       const instructor = await getInstructor({ id: instructorId }, tx);
 
       // Validate vehicle
       const vehicleId = payload.vehicle ?? current.vehicle_id;
-      if (vehicleId) await getVehicle({ id: vehicleId });
+      if (vehicleId) {
+        await getVehicle({ id: vehicleId });
+      }
 
       // Validate student
-      if (newStudentId) await getStudentService({ id: newStudentId }, tx);
+      if (newStudentId) {
+        await getStudentService({ id: newStudentId }, tx);
+      }
 
       // Validate class
-      if (newClassId) await getClass(newClassId);
+      if (newClassId) {
+        await getClass(newClassId);
+      }
 
       // Validate payments
-      if (payload.payments) await checkPaymentMethodExist(payload.payments);
+      if (payload.payments) {
+        await checkPaymentMethodExist(payload.payments);
+      }
 
       // Validate type/product
       if (newProductId && !(await priceListEntryTypeService.exists(newProductId))) {
@@ -677,7 +701,9 @@ async function updateDriveAppointment(
         }
         // Check for overlapping appointments
         const overlappingAppointment = instructor.training_appointments.find(appointment => {
-          if (appointment.id === id) return false;
+          if (appointment.id === id) {
+            return false;
+          }
           const appointmentStart = parseISO(appointment.start.toISOString());
           const appointmentEnd = parseISO(appointment.end.toISOString());
           return areIntervalsOverlapping(

@@ -92,7 +92,7 @@ export const decryptNextAuthToken = async (
         // Store the decoded session for potential use in other middlewares
         req.cookies.decodedNextAuthSession = decoded;
       }
-    } catch (error) {
+    } catch {
       // Don't throw error, just continue without NextAuth data - allows fallback to normal authentication
     }
   }
