@@ -39,6 +39,71 @@ export async function generateDocumentPDF(
           margin: 0;
           padding: 0;
         }
+        
+        /* Enhanced formatting for proper line breaks and spacing */
+        br {
+          display: block;
+          margin: 0.5em 0;
+          line-height: 1.2;
+        }
+        
+        p {
+          margin: 0.8em 0;
+          line-height: 1.6;
+        }
+        
+        /* Ensure first paragraph has proper top margin */
+        p:first-child {
+          margin-top: 0;
+        }
+        
+        /* Ensure last paragraph has proper bottom margin */
+        p:last-child {
+          margin-bottom: 0;
+        }
+        
+        /* Handle consecutive breaks */
+        br + br {
+          margin-top: 0.3em;
+        }
+        
+        /* Headings spacing */
+        h1, h2, h3, h4, h5, h6 {
+          margin: 1.2em 0 0.8em 0;
+          line-height: 1.4;
+        }
+        
+        /* List spacing */
+        ul, ol {
+          margin: 0.8em 0;
+          padding-left: 1.5em;
+        }
+        
+        li {
+          margin: 0.3em 0;
+          line-height: 1.6;
+        }
+        
+        /* Table spacing */
+        table {
+          border-collapse: collapse;
+          margin: 1em 0;
+          width: 100%;
+        }
+        
+        td, th {
+          padding: 0.5em;
+          vertical-align: top;
+          line-height: 1.4;
+        }
+        
+        /* Blockquote spacing */
+        blockquote {
+          margin: 1em 0;
+          padding: 0.8em 1.2em;
+          border-left: 4px solid #ddd;
+        }
+        
         .document-content {
           padding: 20px;
         }
@@ -108,6 +173,71 @@ export async function generatePreviewPDF(
           margin: 0;
           padding: 0;
         }
+        
+        /* Enhanced formatting for proper line breaks and spacing */
+        br {
+          display: block;
+          margin: 0.5em 0;
+          line-height: 1.2;
+        }
+        
+        p {
+          margin: 0.8em 0;
+          line-height: 1.6;
+        }
+        
+        /* Ensure first paragraph has proper top margin */
+        p:first-child {
+          margin-top: 0;
+        }
+        
+        /* Ensure last paragraph has proper bottom margin */
+        p:last-child {
+          margin-bottom: 0;
+        }
+        
+        /* Handle consecutive breaks */
+        br + br {
+          margin-top: 0.3em;
+        }
+        
+        /* Headings spacing */
+        h1, h2, h3, h4, h5, h6 {
+          margin: 1.2em 0 0.8em 0;
+          line-height: 1.4;
+        }
+        
+        /* List spacing */
+        ul, ol {
+          margin: 0.8em 0;
+          padding-left: 1.5em;
+        }
+        
+        li {
+          margin: 0.3em 0;
+          line-height: 1.6;
+        }
+        
+        /* Table spacing */
+        table {
+          border-collapse: collapse;
+          margin: 1em 0;
+          width: 100%;
+        }
+        
+        td, th {
+          padding: 0.5em;
+          vertical-align: top;
+          line-height: 1.4;
+        }
+        
+        /* Blockquote spacing */
+        blockquote {
+          margin: 1em 0;
+          padding: 0.8em 1.2em;
+          border-left: 4px solid #ddd;
+        }
+        
         .preview-watermark {
           position: fixed;
           top: 50%;
@@ -115,11 +245,22 @@ export async function generatePreviewPDF(
           transform: translate(-50%, -50%) rotate(-45deg);
           font-size: 84px;
           font-weight: 900;
-          color: rgba(255, 0, 0, 0.25);
+          color: rgba(255, 0, 0, 0.08);
+          background: none !important;
+          background-color: rgba(0, 0, 0, 0) !important;
+          background-image: none !important;
+          border: none !important;
+          box-shadow: none !important;
+          outline: none !important;
           z-index: -1;
           pointer-events: none;
           user-select: none;
-          text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+          text-shadow: none;
+          -webkit-appearance: none;
+          -moz-appearance: none;
+          appearance: none;
+          -webkit-text-fill-color: rgba(255, 0, 0, 0.08);
+          -webkit-text-stroke: 0.5px rgba(255, 0, 0, 0.06);
         }
         .document-content {
           padding: 20px;

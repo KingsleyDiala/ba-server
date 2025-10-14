@@ -58,7 +58,15 @@ export function convertTipTapToHTML(node: TipTapNode): string {
   }
 
   if (!node.content || node.content.length === 0) {
-    return "";
+    // Handle nodes that should render even when empty
+    switch (node.type) {
+      case "hardBreak":
+        return "<br>";
+      case "horizontalRule":
+        return "<hr>";
+      default:
+        return "";
+    }
   }
 
   const contentHTML = node.content.map(convertTipTapToHTML).join("");
