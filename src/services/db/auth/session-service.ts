@@ -156,7 +156,7 @@ async function verifyJWTTokenService(token: string): Promise<{
   let payload: JWTPayload;
   try {
     payload = jwt.verify(token, secret) as JWTPayload;
-  } catch (error) {
+  } catch {
     throw new UnauthorizedError(serviceMessages.auth.invalidToken());
   }
 

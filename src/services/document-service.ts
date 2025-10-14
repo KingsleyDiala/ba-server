@@ -316,8 +316,12 @@ export async function getDocumentTemplates(filters?: {
     };
   }
 
-  if (filters?.document_type) where.document_type = filters.document_type;
-  if (filters?.status) where.status = filters.status;
+  if (filters?.document_type) {
+    where.document_type = filters.document_type;
+  }
+  if (filters?.status) {
+    where.status = filters.status;
+  }
 
   const templates = await prisma.documentTemplate.findMany({
     where,
@@ -695,22 +699,38 @@ export async function getStudentDocuments(
   language: string = "en"
 ): Promise<GetStudentDocumentsWithTypesResult> {
   const where: Prisma.StudentDocumentWhereInput = {};
-  if (filters?.student_id) where.student_id = filters.student_id;
-  if (filters?.template_id) where.template_id = filters.template_id;
-  if (filters?.document_type) where.document_type = filters.document_type;
-  if (filters?.status) where.status = filters.status;
+  if (filters?.student_id) {
+    where.student_id = filters.student_id;
+  }
+  if (filters?.template_id) {
+    where.template_id = filters.template_id;
+  }
+  if (filters?.document_type) {
+    where.document_type = filters.document_type;
+  }
+  if (filters?.status) {
+    where.status = filters.status;
+  }
   if (filters?.branch_id) {
     where.student = { branch_id: filters.branch_id };
   }
   if (filters?.created_from || filters?.created_to) {
     where.created_at = {};
-    if (filters.created_from) where.created_at.gte = filters.created_from;
-    if (filters.created_to) where.created_at.lte = filters.created_to;
+    if (filters.created_from) {
+      where.created_at.gte = filters.created_from;
+    }
+    if (filters.created_to) {
+      where.created_at.lte = filters.created_to;
+    }
   }
   if (filters?.expires_from || filters?.expires_to) {
     where.expires_at = {};
-    if (filters.expires_from) where.expires_at.gte = filters.expires_from;
-    if (filters.expires_to) where.expires_at.lte = filters.expires_to;
+    if (filters.expires_from) {
+      where.expires_at.gte = filters.expires_from;
+    }
+    if (filters.expires_to) {
+      where.expires_at.lte = filters.expires_to;
+    }
   }
 
   // Get both documents and all available document types

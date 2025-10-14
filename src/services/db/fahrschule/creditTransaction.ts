@@ -3,10 +3,11 @@ import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import prisma from "../../../prismaClient.js";
 import { File, PaymentType, Prisma } from "@prisma/client";
-import { getInvoicePDFService } from "./invoiceServcie.js";
+import { getInvoicePDFService, validateInvoice } from "./invoiceServcie.js";
 import { uploadFileService, updateFileService, deleteFileService } from "./files-service.js";
 import dotenv from "dotenv";
 import { env } from "@/config/env.js";
+import { validateStudents } from "./students.js";
 
 // Centralized include object for credit transaction queries
 const creditTransactionInclude: Prisma.CreditTransactionInclude = {
@@ -18,8 +19,6 @@ const creditTransactionInclude: Prisma.CreditTransactionInclude = {
 };
 
 dotenv.config();
-import { validateStudents } from "./students.js";
-import { validateInvoice } from "./invoiceServcie.js";
 import { validateTrainingAppointmentExist } from "./trainingAppointment.js";
 
 // Get all credit transactions
@@ -38,8 +37,9 @@ async function getCreditTransactionService(id: string) {
     where: { id, deleted_at: null },
     include: creditTransactionInclude,
   });
-  if (!record)
+  if (!record) {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Credit transaction"));
+  }
   return record;
 }
 
@@ -57,12 +57,20 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
     );
   }
 
-  if (data.student_id) await validateStudents(data.student_id);
+  if (data.student_id) {
+    await validateStudents(data.student_id);
+  }
 
   // Validate optional relations
-  if (data.appointment_id) await validateTrainingAppointmentExist(data.appointment_id);
-  if (data.payment_method_id) await validatePaymentMethod(data.payment_method_id);
-  if (data.invoice_id) await validateInvoice(data.invoice_id);
+  if (data.appointment_id) {
+    await validateTrainingAppointmentExist(data.appointment_id);
+  }
+  if (data.payment_method_id) {
+    await validatePaymentMethod(data.payment_method_id);
+  }
+  if (data.invoice_id) {
+    await validateInvoice(data.invoice_id);
+  }
 
   // Validate amount and type
   if (!data.amount || new Decimal(data.amount).equals(0)) {
@@ -208,11 +216,14 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
 async function updateCreditTransactionService(id: string, data: CreditTransactionUpdateInput) {
   // Check if transaction exists
   const exists = await checkCreditTransactionExist(id);
-  if (!exists)
+  if (!exists) {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Credit transaction"));
+  }
 
   // Validate optional relations
-  if (data.payment_method_id) await validatePaymentMethod(data.payment_method_id);
+  if (data.payment_method_id) {
+    await validatePaymentMethod(data.payment_method_id);
+  }
 
   // Validate amount if provided
   if (data.amount !== undefined && new Decimal(data.amount).equals(0)) {
@@ -228,9 +239,15 @@ async function updateCreditTransactionService(id: string, data: CreditTransactio
 
   // Prepare transaction update data, only including provided fields
   const transactionUpdateData: Prisma.CreditTransactionUpdateInput = {};
-  if (data.amount !== undefined) transactionUpdateData.amount = new Decimal(data.amount);
-  if (data.description !== undefined) transactionUpdateData.description = data.description;
-  if (data.date !== undefined) transactionUpdateData.date = data.date;
+  if (data.amount !== undefined) {
+    transactionUpdateData.amount = new Decimal(data.amount);
+  }
+  if (data.description !== undefined) {
+    transactionUpdateData.description = data.description;
+  }
+  if (data.date !== undefined) {
+    transactionUpdateData.date = data.date;
+  }
   if (data.payment_method_id !== undefined) {
     transactionUpdateData.payment_method = data.payment_method_id
       ? { connect: { id: data.payment_method_id } }
@@ -253,7 +270,9 @@ async function updateCreditTransactionService(id: string, data: CreditTransactio
     invoiceUpdateData.due_date = data.date;
     invoiceUpdateData.issue_date = data.date;
   }
-  if (data.description !== undefined) invoiceUpdateData.note = data.description;
+  if (data.description !== undefined) {
+    invoiceUpdateData.note = data.description;
+  }
 
   // Prepare entity update based on amount difference and transaction type
   let entityUpdate: any = {};
@@ -396,14 +415,16 @@ async function updateCreditTransactionService(id: string, data: CreditTransactio
 
 // Delete credit transactions
 async function deleteCreditTransactionsService(ids: string[]): Promise<boolean> {
-  if (!ids?.length)
+  if (!ids?.length) {
     throw new BadRequestError(serviceMessages.validation.fieldRequired("transaction IDs"));
+  }
 
   // Validate all IDs
   for (const id of ids) {
     const exists = await checkCreditTransactionExist(id);
-    if (!exists)
+    if (!exists) {
       throw new NotFoundError(serviceMessages.validation.recordNotFound("Credit transaction"));
+    }
   }
 
   // Delete transactions and adjust balances atomically
@@ -486,7 +507,9 @@ async function checkCreditTransactionExist(id: string): Promise<boolean> {
 }
 
 async function validateCreditTransaction(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError(serviceMessages.validation.fieldRequired("transaction ID"));
+  if (!ids) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("transaction ID"));
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.creditTransaction.findMany({
@@ -514,8 +537,9 @@ async function validateCreditTransaction(ids: string | string[]): Promise<void> 
       where: { id: ids },
     });
 
-    if (!record)
+    if (!record) {
       throw new NotFoundError(serviceMessages.validation.recordNotFound("Credit transaction"));
+    }
   }
 }
 
@@ -524,7 +548,9 @@ async function validatePaymentMethod(id: string): Promise<void> {
   const record = await prisma.studentPaymentMethod.findUnique({
     where: { id, deleted_at: null },
   });
-  if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Payment method"));
+  if (!record) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Payment method"));
+  }
 }
 
 export {

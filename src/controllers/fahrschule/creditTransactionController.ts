@@ -28,7 +28,9 @@ const getCreditTransactions: RequestHandler = asyncHandler(async (_, res, next) 
 const getCreditTransaction: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!id) throw new Error("Transaction ID is required");
+    if (!id) {
+      throw new Error("Transaction ID is required");
+    }
     const transaction = await getCreditTransactionService(id);
     res.status(200).json(transaction);
   } catch (error) {
@@ -59,7 +61,9 @@ const updateCreditTransaction: RequestHandler = asyncHandler(async (req, res, ne
   try {
     const { id } = req.params;
     const payload: CreditTransactionUpdateInput = req.body;
-    if (!id) throw new Error("Transaction ID is required");
+    if (!id) {
+      throw new Error("Transaction ID is required");
+    }
     const updatedTransaction = await updateCreditTransactionService(id, payload);
     res.status(200).json(updatedTransaction);
   } catch (error) {
@@ -73,7 +77,9 @@ const updateCreditTransaction: RequestHandler = asyncHandler(async (req, res, ne
 const deleteCreditTransactions: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { ids }: { ids: string[] } = req.body;
-    if (!ids?.length) throw new Error("At least one transaction ID is required");
+    if (!ids?.length) {
+      throw new Error("At least one transaction ID is required");
+    }
     await deleteCreditTransactionsService(ids);
     res.status(200).json({
       message:

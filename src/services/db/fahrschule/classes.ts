@@ -95,11 +95,15 @@ async function checkClassExist(id: string | string[]): Promise<boolean> {
         id: id,
       },
     });
-    if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Class"));
+    if (!record) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Class"));
+    }
 
     return true;
   } else {
-    if (!id.length) throw new BadRequestError(serviceMessages.validation.idsRequired("class"));
+    if (!id.length) {
+      throw new BadRequestError(serviceMessages.validation.idsRequired("class"));
+    }
     const classes = (
       await prisma.class.findMany({
         where: { id: { in: id } },
@@ -122,7 +126,9 @@ async function checkClassExist(id: string | string[]): Promise<boolean> {
 
 // Validate Instructor
 async function validateClasses(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError(serviceMessages.validation.idRequired("class"));
+  if (!ids) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("class"));
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.class.findMany({
@@ -148,7 +154,9 @@ async function validateClasses(ids: string | string[]): Promise<void> {
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Class"));
+    if (!record) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Class"));
+    }
   }
 }
 

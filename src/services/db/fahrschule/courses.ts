@@ -109,8 +109,12 @@ async function createCourse({ payload }: CreateCourseInput) {
   validateCourseDates(payload.start_date, payload.end_date);
 
   // Validate classes and students
-  if (payload.classes?.length) await validateClasses(payload.classes);
-  if (payload.students?.length) await validateStudents(payload.students);
+  if (payload.classes?.length) {
+    await validateClasses(payload.classes);
+  }
+  if (payload.students?.length) {
+    await validateStudents(payload.students);
+  }
 
   // Validate participant limits
   if (!payload.overbooking && payload.students?.length && payload.max_participants) {
@@ -227,12 +231,18 @@ export interface UpdateCourseInput {
 }
 
 async function updateCourse({ id, data }: UpdateCourseInput) {
-  if (!id) throw new BadRequestError(serviceMessages.validation.idRequired("course"));
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("course"));
+  }
   await checkCourseExist(id);
 
   // Validate inputs
-  if (data.classes?.length) await validateClasses(data.classes);
-  if (data.students) await validateStudents(data.students);
+  if (data.classes?.length) {
+    await validateClasses(data.classes);
+  }
+  if (data.students) {
+    await validateStudents(data.students);
+  }
   if (data.lesson) {
     if (data.lesson.id) {
       await validateLesson(data.lesson.id);
@@ -345,7 +355,7 @@ async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
 // Return all courses
 async function getLessonChaptersService(props: { class_id: string[]; duplicate: boolean }) {
   // Prepare where clause
-  let whereClause: Prisma.ChapterWhereInput = {
+  const whereClause: Prisma.ChapterWhereInput = {
     deleted_at: null,
   };
 

@@ -55,7 +55,9 @@ async function createTuv(data: Tuv, tx?: Prisma.TransactionClient) {
 
 // Update tuv
 async function updateTuv(id: string, data: Partial<Tuv>, tx?: Prisma.TransactionClient) {
-  if (!id) throw new BadRequestError(serviceMessages.validation.idRequired("tuv"));
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("tuv"));
+  }
 
   await checkTuvExist(id, tx);
 
@@ -118,7 +120,9 @@ async function checkTuvExist(
           serviceMessages.validation.invalidIds("tuv", invalidIds.join(", "))
         );
       }
-    } else return true;
+    } else {
+      return true;
+    }
   }
 }
 

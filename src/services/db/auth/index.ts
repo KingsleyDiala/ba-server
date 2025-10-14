@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-import { VerificationToken } from "@prisma/client";
+import { PrismaClient, VerificationToken } from "@prisma/client";
 import { InternalServerError } from "@/middleware/appError.js";
 
 const prisma = new PrismaClient();

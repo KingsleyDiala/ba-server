@@ -7,6 +7,7 @@ import {
   listFilesController,
   deleteFileController,
   downloadFileController,
+  getSignedFileUrlController,
 } from "@/controllers/fahrschule/files-controller.js";
 import {
   validateUpdateFile,
@@ -16,7 +17,6 @@ import {
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import { getFileAnalyticsController } from "@/controllers/fahrschule/file-analytics-controller.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
-import { getSignedFileUrlController } from "@/controllers/fahrschule/files-controller.js";
 
 const fileUploadRouter = Router();
 

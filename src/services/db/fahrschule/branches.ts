@@ -16,7 +16,9 @@ async function getAllBranches(tx?: Prisma.TransactionClient) {
 
 // Return single branch
 async function getBranch(id: string, tx?: Prisma.TransactionClient) {
-  if (!id) throw new BadRequestError(serviceMessages.validation.idRequired("branch"));
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("branch"));
+  }
 
   await checkBranchExist(id, tx);
 
@@ -131,7 +133,9 @@ async function checkBranchExist(
           `Record not found! Cannot update branch with id ${invalidIds.join(", ")}.`
         );
       }
-    } else return true;
+    } else {
+      return true;
+    }
   }
 }
 

@@ -27,7 +27,9 @@ async function getAllTestPlans() {
 async function getTestPlan(id: string) {
   const plan = await checkTestPlanExist(id);
 
-  if (!plan) throw new NotFoundError(serviceMessages.validation.recordNotFound("Test"));
+  if (!plan) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Test"));
+  }
 
   const record = await prisma.testPlanner.findUnique({
     where: { id: id, deleted_at: null },
@@ -254,7 +256,7 @@ async function checkTestPlanExist(id: string): Promise<boolean> {
     });
 
     return record.length > 0 ? true : false;
-  } catch (error) {
+  } catch {
     throw new Error(serviceMessages.general.prismaError());
   }
 }

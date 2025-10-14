@@ -143,7 +143,7 @@ export const sendAccountPasswordResetEmail = async (email: string, resetToken: s
 };
 
 // Legacy function for backward compatibility
-export const sendResetPasswordEmail = async (_options: { to: string; from: string }) => {
+export const sendResetPasswordEmail = async (_: { to: string; from: string }) => {
   // This function exists for backward compatibility but always returns fake success
   // to prevent email enumeration. The actual implementation should use sendAccountPasswordResetEmail
   return { status: "sent" };

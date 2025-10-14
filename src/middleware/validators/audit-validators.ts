@@ -29,7 +29,9 @@ const auditLogsQuerySchema = z.object({
     .string()
     .optional()
     .refine(val => {
-      if (!val) return true;
+      if (!val) {
+        return true;
+      }
       const num = parseInt(val);
       return !isNaN(num) && num >= 1 && num <= 1000;
     }, "Limit must be a number between 1 and 1000"),

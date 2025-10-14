@@ -36,7 +36,9 @@ async function getStudentService(
 ) {
   const client = tx || prisma;
   const user = await checkStudentExist({ email: email, id: id }, client);
-  if (!user) throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
+  if (!user) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
+  }
   const record = await client.student.findFirst({
     where: { OR: [{ id: id }, { email: email }], deleted_at: null },
     include: studentInclude,
@@ -420,7 +422,9 @@ async function checkStudentExist(
   return record.length > 0 ? true : false;
 }
 async function validateStudents(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError(serviceMessages.validation.idRequired("student"));
+  if (!ids) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("student"));
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.student.findMany({
@@ -448,7 +452,9 @@ async function validateStudents(ids: string | string[]): Promise<void> {
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
+    if (!record) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
+    }
   }
 }
 

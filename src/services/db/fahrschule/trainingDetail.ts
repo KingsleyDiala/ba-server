@@ -20,11 +20,15 @@ async function getAllTrainingDetailsService() {
 
 // Return single drivingInstructor
 async function getSingleTrainingDetailService(id: string) {
-  if (!id) throw new BadRequestError(serviceMessages.validation.fieldRequired("ID"));
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("ID"));
+  }
 
   const training = await checkTrainingDetailExists(id);
 
-  if (!training) throw new NotFoundError(messages.notFound(id));
+  if (!training) {
+    throw new NotFoundError(messages.notFound(id));
+  }
 
   const record = await prisma.trainingHours.findFirst({
     where: { id: id, deleted_at: null },
@@ -65,10 +69,11 @@ async function createTrainingDetailService(
   }
 
   if (!props.duplicate_class_details) {
-    if (props.mandatory_hours === undefined || !props.type || props.mins_per_hour === undefined)
+    if (props.mandatory_hours === undefined || !props.type || props.mins_per_hour === undefined) {
       throw new BadRequestError(
         "Provide the training type with mandatory hours and mins per hour."
       );
+    }
   }
 
   // check that class is valid
@@ -261,13 +266,19 @@ async function updateTrainingDetailsService(
   }
 
   const data: Prisma.TrainingHoursUpdateInput = { ...payload };
-  if (payload.class_id !== undefined) data.class = { connect: { id: payload.class_id } };
-  if (payload.mandatory_hours !== undefined) data.mandatory_hours = payload.mandatory_hours;
+  if (payload.class_id !== undefined) {
+    data.class = { connect: { id: payload.class_id } };
+  }
+  if (payload.mandatory_hours !== undefined) {
+    data.mandatory_hours = payload.mandatory_hours;
+  }
   if (product !== undefined && payload.type) {
     data.type = product.name;
     data.product = { connect: { id: payload.type } };
   }
-  if (payload.mins_per_hour !== undefined) data.mins_per_hour = payload.mins_per_hour;
+  if (payload.mins_per_hour !== undefined) {
+    data.mins_per_hour = payload.mins_per_hour;
+  }
 
   const record = await prisma.trainingHours.update({
     where: { id },
@@ -326,8 +337,9 @@ async function checkTrainingDetailExists(id: string): Promise<boolean> {
 
 // Validate Training detail
 async function validateTrainingTrainingDetails(ids: string | string[]): Promise<void> {
-  if (!ids)
+  if (!ids) {
     throw new BadRequestError(serviceMessages.validation.fieldRequired("training detail ID"));
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.trainingHours.findMany({
@@ -355,8 +367,9 @@ async function validateTrainingTrainingDetails(ids: string | string[]): Promise<
       where: { id: ids },
     });
 
-    if (!record)
+    if (!record) {
       throw new NotFoundError(serviceMessages.validation.recordNotFound("Training detail"));
+    }
   }
 }
 

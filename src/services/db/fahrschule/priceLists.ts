@@ -1,5 +1,9 @@
-import { PriceList, PriceListItem } from "@prisma/client";
-import { PriceListEntryType, PriceListEntryCategory } from "@prisma/client";
+import {
+  PriceList,
+  PriceListItem,
+  PriceListEntryType,
+  PriceListEntryCategory,
+} from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
@@ -274,8 +278,12 @@ class PriceListEntryTypeService {
   }): Promise<PriceListEntryType[]> {
     const where: any = { deleted_at: null };
 
-    if (filters?.id) where.id = filters.id;
-    if (filters?.category) where.category = filters.category;
+    if (filters?.id) {
+      where.id = filters.id;
+    }
+    if (filters?.category) {
+      where.category = filters.category;
+    }
     if (filters?.categories && filters.categories.length > 0) {
       where.category = { in: filters.categories };
     }
