@@ -1,203 +1,203 @@
 import Handlebars from "handlebars";
-import { BadRequestError } from "../middleware/appError.js";
 
-// TipTap JSON node types
-export interface TipTapNode {
-  type: string;
-  attrs?: Record<string, any>;
-  content?: TipTapNode[];
-  marks?: Array<{
-    type: string;
-    attrs?: Record<string, any>;
-  }>;
-  text?: string;
+// Prisma JsonValue type
+type JsonValue = string | number | boolean | JsonObject | JsonArray | null;
+interface JsonObject {
+  [key: string]: JsonValue;
 }
+interface JsonArray extends Array<JsonValue> {}
 
+/**
+ * TipTap document structure types
+ */
 export interface TipTapDocument {
   type: "doc";
   content: TipTapNode[];
 }
 
+export interface TipTapNode {
+  type: string;
+  attrs?: Record<string, any>;
+  content?: TipTapNode[];
+  text?: string;
+  marks?: TipTapMark[];
+}
+
+export interface TipTapMark {
+  type: string;
+  attrs?: Record<string, any>;
+}
+
 /**
- * Convert TipTap JSON to HTML string while preserving Handlebars placeholders
+ * Validates if the given JSON is a valid TipTap document structure
  */
-export function convertTipTapToHTML(node: TipTapNode): string {
-  if (node.text) {
-    // Handle text nodes - preserve any Handlebars syntax
-    let text = node.text;
+export function validateTipTapJSON(json: any): boolean {
+  try {
+    if (!json || typeof json !== "object" || Array.isArray(json)) return false;
 
-    // Apply marks (formatting) if they exist
-    if (node.marks) {
-      node.marks.forEach(mark => {
-        switch (mark.type) {
-          case "bold":
-            text = `<strong>${text}</strong>`;
-            break;
-          case "italic":
-            text = `<em>${text}</em>`;
-            break;
-          case "underline":
-            text = `<u>${text}</u>`;
-            break;
-          case "strike":
-            text = `<s>${text}</s>`;
-            break;
-          case "code":
-            text = `<code>${text}</code>`;
-            break;
-          case "link":
-            const href = mark.attrs?.href || "#";
-            const target = mark.attrs?.target ? ` target="${mark.attrs.target}"` : "";
-            text = `<a href="${href}"${target}>${text}</a>`;
-            break;
-        }
-      });
-    }
+    if (json.type !== "doc") return false;
+    if (!Array.isArray(json.content)) return false;
 
-    return text;
-  }
-
-  if (!node.content || node.content.length === 0) {
-    return "";
-  }
-
-  const contentHTML = node.content.map(convertTipTapToHTML).join("");
-
-  // Handle different node types
-  switch (node.type) {
-    case "doc":
-      return contentHTML;
-    case "paragraph":
-      return `<p>${contentHTML}</p>`;
-    case "heading":
-      const level = node.attrs?.level || 1;
-      return `<h${level}>${contentHTML}</h${level}>`;
-    case "bulletList":
-      return `<ul>${contentHTML}</ul>`;
-    case "orderedList":
-      const start = node.attrs?.start ? ` start="${node.attrs.start}"` : "";
-      return `<ol${start}>${contentHTML}</ol>`;
-    case "listItem":
-      return `<li>${contentHTML}</li>`;
-    case "blockquote":
-      return `<blockquote>${contentHTML}</blockquote>`;
-    case "codeBlock":
-      const language = node.attrs?.language || "";
-      const className = language ? ` class="language-${language}"` : "";
-      return `<pre><code${className}>${contentHTML}</code></pre>`;
-    case "hardBreak":
-      return "<br>";
-    case "horizontalRule":
-      return "<hr>";
-    case "table":
-      return `<table>${contentHTML}</table>`;
-    case "tableRow":
-      return `<tr>${contentHTML}</tr>`;
-    case "tableCell":
-      const colspan = node.attrs?.colspan > 1 ? ` colspan="${node.attrs.colspan}"` : "";
-      const rowspan = node.attrs?.rowspan > 1 ? ` rowspan="${node.attrs.rowspan}"` : "";
-      return `<td${colspan}${rowspan}>${contentHTML}</td>`;
-    case "tableHeader":
-      const headerColspan = node.attrs?.colspan > 1 ? ` colspan="${node.attrs.colspan}"` : "";
-      const headerRowspan = node.attrs?.rowspan > 1 ? ` rowspan="${node.attrs.rowspan}"` : "";
-      return `<th${headerColspan}${headerRowspan}>${contentHTML}</th>`;
-    default:
-      // For unknown node types, just return the content
-      return contentHTML;
+    // Basic validation - could be more comprehensive
+    return true;
+  } catch (error) {
+    return false;
   }
 }
 
 /**
- * Clean malformed Handlebars syntax from HTML template
+ * Converts JsonValue to TipTapDocument (with validation)
  */
-export function cleanMalformedHandlebarsSyntax(htmlTemplate: string): string {
-  let cleanedTemplate = htmlTemplate;
-
-  // First, protect valid Handlebars variables
-  const validHandlebarsPattern = /\{\{[a-zA-Z_][a-zA-Z0-9_.]*\}\}/g;
-  const validHandlebars = [];
-  let index = 0;
-
-  cleanedTemplate = cleanedTemplate.replace(validHandlebarsPattern, match => {
-    validHandlebars.push(match);
-    return `__VALID_HANDLEBARS_${index++}__`;
-  });
-
-  // Pattern 1: {{<tag>variable_name</tag>}} -> extract variable_name
-  cleanedTemplate = cleanedTemplate.replace(
-    /\{\{<[^>]*>([a-zA-Z_][a-zA-Z0-9_.]*)<\/[^>]+>\}\}/g,
-    (_, variableName) => `{{${variableName.trim()}}}`
-  );
-
-  // Pattern 2: {{</tag><tag>variable_name</tag>}} -> extract variable_name
-  cleanedTemplate = cleanedTemplate.replace(
-    /\{\{<\/[^>]+><[^>]*>([a-zA-Z_][a-zA-Z0-9_.]*)<\/[^>]+>\}\}/g,
-    (_, variableName) => `{{${variableName.trim()}}}`
-  );
-
-  // Pattern 3: <strong>{{</strong><strong><a href="...">variable</a></strong><strong>}}</strong>
-  cleanedTemplate = cleanedTemplate.replace(
-    /<(strong|em|b|i)>\{\{<\/\1><\1><a[^>]*>([a-zA-Z_][a-zA-Z0-9_.]*)<\/a><\/\1><\1>\}\}<\/\1>/g,
-    (_, _tag, variableName) => `{{${variableName.trim()}}}`
-  );
-
-  // Pattern 4: More general malformed patterns - remove HTML tags from within Handlebars
-  cleanedTemplate = cleanedTemplate.replace(
-    /\{\{[^}]*<[^>]*>([a-zA-Z_][a-zA-Z0-9_.]*)<[^}]*\}\}/g,
-    (_, variableName) => `{{${variableName.trim()}}}`
-  );
-
-  // Pattern 5: Clean up remaining malformed Handlebars patterns
-  cleanedTemplate = cleanedTemplate.replace(/\{\{[^}]*<[^}]*\}\}/g, "");
-  cleanedTemplate = cleanedTemplate.replace(/\{\{[^}]*>[^}]*\}\}/g, "");
-
-  // Restore valid Handlebars
-  validHandlebars.forEach((handlebars, i) => {
-    cleanedTemplate = cleanedTemplate.replace(`__VALID_HANDLEBARS_${i}__`, handlebars);
-  });
-
-  return cleanedTemplate;
-}
-
-/**
- * Process TipTap JSON template with Handlebars variables
+export function jsonToTipTapDocument(json: JsonValue): TipTapDocument {
+  if (!validateTipTapJSON(json)) {
+    throw new Error("Invalid TipTap JSON structure");
+  }
+  return json as unknown as TipTapDocument;
+} /**
+ * Processes TipTap JSON template and converts to HTML with variable substitution
  */
 export function processTipTapTemplate(
-  tipTapJson: TipTapDocument | any,
+  document: TipTapDocument,
   variables: Record<string, any>
 ): string {
-  try {
-    // Convert TipTap JSON to HTML
-    const htmlTemplate = convertTipTapToHTML(tipTapJson);
+  // Convert TipTap JSON to HTML
+  const html = convertTipTapToHTML(document);
 
-    // Clean malformed Handlebars syntax
-    const cleanedTemplate = cleanMalformedHandlebarsSyntax(htmlTemplate);
+  // Process Handlebars template with variables
+  const template = Handlebars.compile(html);
+  return template(variables);
+}
 
-    // Compile with Handlebars
-    const template = Handlebars.compile(cleanedTemplate);
+/**
+ * Converts TipTap document to HTML
+ */
+function convertTipTapToHTML(document: TipTapDocument): string {
+  return convertNodesToHTML(document.content);
+}
 
-    // Render with variables
-    return template(variables);
-  } catch (error) {
-    // Enhanced error messaging for debugging
-    const errorMessage = error instanceof Error ? error.message : String(error);
+/**
+ * Converts an array of TipTap nodes to HTML
+ */
+function convertNodesToHTML(nodes: TipTapNode[]): string {
+  return nodes.map(node => convertNodeToHTML(node)).join("");
+}
 
-    // Log additional context for debugging in development
-    if (process.env.NODE_ENV === "development") {
-      console.error("TipTap Template Processing Error:", {
-        error: errorMessage,
-        tipTapJson: JSON.stringify(tipTapJson, null, 2),
-        variables: JSON.stringify(variables, null, 2),
-      });
-    }
+/**
+ * Converts a single TipTap node to HTML
+ */
+function convertNodeToHTML(node: TipTapNode): string {
+  switch (node.type) {
+    case "doc":
+      return convertNodesToHTML(node.content || []);
 
-    throw new BadRequestError(`Failed to process TipTap template: ${errorMessage}`);
+    case "paragraph":
+      const paragraphContent = convertNodesToHTML(node.content || []);
+      return `<p${getAlignmentStyle(node.attrs?.textAlign)}>${paragraphContent}</p>`;
+
+    case "heading":
+      const level = node.attrs?.level || 1;
+      const headingContent = convertNodesToHTML(node.content || []);
+      return `<h${level}${getAlignmentStyle(node.attrs?.textAlign)}>${headingContent}</h${level}>`;
+
+    case "text":
+      let text = node.text || "";
+
+      // Apply marks (formatting)
+      if (node.marks && node.marks.length > 0) {
+        for (const mark of node.marks) {
+          text = applyMark(text, mark);
+        }
+      }
+
+      return text;
+
+    case "hardBreak":
+      return "<br>";
+
+    case "bulletList":
+      const listContent = convertNodesToHTML(node.content || []);
+      return `<ul>${listContent}</ul>`;
+
+    case "orderedList":
+      const orderedListContent = convertNodesToHTML(node.content || []);
+      return `<ol>${orderedListContent}</ol>`;
+
+    case "listItem":
+      const itemContent = convertNodesToHTML(node.content || []);
+      return `<li>${itemContent}</li>`;
+
+    case "blockquote":
+      const quoteContent = convertNodesToHTML(node.content || []);
+      return `<blockquote>${quoteContent}</blockquote>`;
+
+    case "codeBlock":
+      const codeContent = convertNodesToHTML(node.content || []);
+      return `<pre><code>${codeContent}</code></pre>`;
+
+    case "horizontalRule":
+      return "<hr>";
+
+    default:
+      // For unknown nodes, just process their content
+      if (node.content) {
+        return convertNodesToHTML(node.content);
+      }
+      return "";
   }
 }
 
 /**
- * Validate TipTap JSON structure
+ * Applies formatting marks to text
  */
-export function validateTipTapJSON(json: any): json is TipTapDocument {
-  return json && typeof json === "object" && json.type === "doc" && Array.isArray(json.content);
+function applyMark(text: string, mark: TipTapMark): string {
+  switch (mark.type) {
+    case "bold":
+      return `<strong>${text}</strong>`;
+
+    case "italic":
+      return `<em>${text}</em>`;
+
+    case "underline":
+      return `<u>${text}</u>`;
+
+    case "strike":
+      return `<s>${text}</s>`;
+
+    case "code":
+      return `<code>${text}</code>`;
+
+    case "link":
+      const href = mark.attrs?.href || "#";
+      const target = mark.attrs?.target ? ` target="${mark.attrs.target}"` : "";
+      return `<a href="${href}"${target}>${text}</a>`;
+
+    case "textStyle":
+      let style = "";
+      if (mark.attrs?.color) {
+        style += `color: ${mark.attrs.color};`;
+      }
+      if (mark.attrs?.backgroundColor) {
+        style += `background-color: ${mark.attrs.backgroundColor};`;
+      }
+      if (mark.attrs?.fontSize) {
+        style += `font-size: ${mark.attrs.fontSize};`;
+      }
+      return style ? `<span style="${style}">${text}</span>` : text;
+
+    case "placeholder":
+      // For placeholders, we keep the Handlebars syntax
+      // The actual replacement will happen later in the Handlebars compilation
+      return text; // text should already contain {{variable.name}} format
+
+    default:
+      return text;
+  }
+}
+
+/**
+ * Gets CSS style for text alignment
+ */
+function getAlignmentStyle(textAlign?: string): string {
+  if (!textAlign || textAlign === "left") return "";
+  return ` style="text-align: ${textAlign}"`;
 }

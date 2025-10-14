@@ -26,9 +26,9 @@ import {
 
 // Import utility functions
 import {
-  TipTapDocument,
   validateTipTapJSON,
   processTipTapTemplate,
+  jsonToTipTapDocument,
 } from "../utils/tiptap-utils.js";
 import { generateDocumentPDF, generatePreviewPDF } from "../utils/pdf-generator.js";
 import { getPreviewText } from "../utils/document-translations.js";
@@ -148,6 +148,38 @@ function getDataschutzVariables(student: Student & { branch: Branch }, documentI
       authority_postcode: branch.postcode || "",
       authority_website: "https://www.baden-wuerttemberg.datenschutz.de",
       supervisory_authority: `Landesbeauftragte für Datenschutz und Informationsfreiheit ${branch.city || ""}`,
+    },
+    document: {
+      id: documentId,
+      generated_date: formatDate(new Date()),
+    },
+  };
+}
+
+/**
+ * Get AGB (Terms & Conditions) dynamic variables
+ */
+export function getAGBVariables(
+  student: Student & { branch: Branch },
+  documentId: string
+): {
+  branch: {
+    city: string;
+    name: string;
+    address: string;
+    postcode: string;
+  };
+  document: {
+    id: string;
+    generated_date: string;
+  };
+} {
+  return {
+    branch: {
+      city: student.branch.city,
+      name: student.branch.name,
+      address: student.branch.address,
+      postcode: student.branch.postcode,
     },
     document: {
       id: documentId,
@@ -593,6 +625,12 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
         ...((activeVersion.template_variables as Record<string, any>) || {}),
         ...((data.variables_data as Record<string, any>) || {}),
       };
+    } else if (template.document_type === DocumentType.AGB) {
+      templateVariables = {
+        ...getAGBVariables(student, initialDocument.id),
+        ...((activeVersion.template_variables as Record<string, any>) || {}),
+        ...((data.variables_data as Record<string, any>) || {}),
+      };
     } else {
       // Clean up the created document since we can't process this document type
       await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
@@ -610,10 +648,8 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
     }
 
     try {
-      renderedContent = processTipTapTemplate(
-        activeVersion.template_content as TipTapDocument,
-        templateVariables
-      );
+      const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+      renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
     } catch (templateError) {
       // Clean up the created document on template processing failure
       await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
@@ -1229,7 +1265,8 @@ export async function generateDocumentTemplatePreview(
     // Render HTML content using TipTap with Handlebars
     let renderedContent: string;
     try {
-      renderedContent = processTipTapTemplate(templateContent as TipTapDocument, sampleData);
+      const tipTapDoc = jsonToTipTapDocument(templateContent);
+      renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
     } catch (templateError) {
       throw new BadRequestError(`Template processing failed: ${templateError.message}`);
     }
