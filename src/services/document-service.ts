@@ -11,8 +11,6 @@ import {
   StudentDocumentStatus,
   DocumentPriority,
   Prisma,
-  Student,
-  Branch,
 } from "@prisma/client";
 import {
   GenerateSpecificDocumentsOptions,
@@ -38,7 +36,10 @@ import {
   getDocumentTypeDescription,
   getDocumentTypeLabel,
 } from "../utils/template-utils.js";
-import { formatDate } from "../utils/format-date.js";
+import {
+  getDataProtectionVariables,
+  getConsentDeclarationVariables,
+} from "../utils/document-variables.js";
 
 // S3 client (reusing existing configuration pattern)
 const s3Client = new S3Client({
@@ -97,63 +98,6 @@ export interface GenerateDocumentData {
   notes?: string;
   created_by?: string;
   language?: string;
-}
-
-/**
- * Document Type Variable Generators
- */
-
-/**
- * Generate variables for DATENSCHUTZ document type
- * Note: This function assumes student.branch is validated and exists
- */
-function getDataschutzVariables(student: Student & { branch: Branch }, documentId: string) {
-  const branch = student.branch;
-
-  return {
-    // Company information from student's branch
-    company: {
-      name: branch.name || "",
-      address: branch.address || "",
-      city: branch.city || "",
-      postcode: branch.postcode || "",
-      country: branch.country || "Deutschland",
-      email: branch.email || "",
-      phone: branch.phone || "",
-      // Additional branch fields that might be useful
-      is_active: branch.is_active || false,
-    },
-    // Branch information (kept for backward compatibility)
-    branch: {
-      name: branch.name || "",
-      address: branch.address || "",
-      city: branch.city || "",
-      postcode: branch.postcode || "",
-      email: branch.email || "",
-      phone: branch.phone || "",
-    },
-    // Student information
-    student: {
-      first_name: student.first_name || "",
-      last_name: student.last_name || "",
-      email: student.email || "",
-      address: student.address || "",
-      city: student.city || "",
-      postcode: student.postcode || "",
-    },
-    privacy: {
-      // Use branch information as privacy authority
-      authority_city: branch.city || "",
-      authority_address: branch.address || "",
-      authority_postcode: branch.postcode || "",
-      authority_website: "https://www.baden-wuerttemberg.datenschutz.de",
-      supervisory_authority: `Landesbeauftragte für Datenschutz und Informationsfreiheit ${branch.city || ""}`,
-    },
-    document: {
-      id: documentId,
-      generated_date: formatDate(new Date()),
-    },
-  };
 }
 
 /**
@@ -586,12 +530,16 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
     // Step 2: Generate template variables using the document ID
     let templateVariables: Record<string, any>;
 
-    // Use document type specific variable generators
+    // Use document type specific variable generators (only dynamic variables)
     if (template.document_type === DocumentType.DATENSCHUTZ) {
       templateVariables = {
-        ...getDataschutzVariables(student, initialDocument.id),
-        ...((activeVersion.template_variables as Record<string, any>) || {}),
         ...((data.variables_data as Record<string, any>) || {}),
+        ...getDataProtectionVariables(student, initialDocument.id),
+      };
+    } else if (template.document_type === DocumentType.EINVERSTAENDNISERKLAERUNG) {
+      templateVariables = {
+        ...((data.variables_data as Record<string, any>) || {}),
+        ...getConsentDeclarationVariables(student, initialDocument.id),
       };
     } else {
       // Clean up the created document since we can't process this document type
@@ -1028,12 +976,8 @@ export async function generateSpecificDocumentsForStudent(
           }
         }
 
-        // Generate the document with custom variables if provided
-        const templateVariables = (template.template_variables as Record<string, any>) || {};
-        const variablesData = {
-          ...templateVariables,
-          ...customVariables,
-        };
+        // Generate the document with only custom variables (no stored template variables)
+        const variablesData = customVariables;
 
         const document = await generateStudentDocument({
           student_id: studentId,
@@ -1214,9 +1158,8 @@ export async function generateDocumentTemplatePreview(
       throw new BadRequestError(sm.document.templateNoActiveVersion());
     }
 
-    // Generate sample data using template's stored variables from active version
-    const templateStoredData = (activeVersion.template_variables as Record<string, any>) || {};
-    const sampleData = generateSampleDataForTemplate(templateStoredData, options.sample_data || {});
+    // Generate sample data for preview (only using user-provided sample data, no stored template variables)
+    const sampleData = generateSampleDataForTemplate({}, options.sample_data || {});
 
     // Process TipTap JSON template content
     const templateContent = activeVersion.template_content;
