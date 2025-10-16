@@ -594,7 +594,7 @@ model TrainingAppointment {
 model TrainingHours {
   id                String              @id @default(uuid())
   class_id          String
-  type              String              @db.VarChar(25)
+  type              String              @db.VarChar(50)
   mandatory_hours   Int
   created_at        DateTime            @default(now()) @db.Timestamp(6)
   deleted_at        DateTime?           @db.Timestamp(6)
@@ -617,7 +617,7 @@ model TrainingProgress {
   class_id         String
   archived_at      DateTime?      @db.Timestamp(6)
   updated_at       DateTime       @updatedAt
-  type             String         @db.VarChar(25)
+  type             String         @db.VarChar(50)
   training_hour_id String?
   class            Class          @relation(fields: [class_id], references: [id])
   student          Student        @relation(fields: [student_id], references: [id])
@@ -918,6 +918,7 @@ model StudentDocument {
   compliance_checked_by String?
   gdpr_consent_given    Boolean               @default(false)
   gdpr_consent_at       DateTime?             @db.Timestamp(6)
+  signature_required    Boolean               @default(false)
   version_used          String?               @db.VarChar(20)
   audit_logs            DocumentAuditLog[]
   pdf_file              File?                 @relation("StudentDocumentPdfFile", fields: [pdf_file_id], references: [id])

@@ -41,6 +41,7 @@ import prisma from "../../../prismaClient.js";
 import { getInstructor } from "./instructors.js";
 import { checkPaymentMethodExist } from "./paymentMethods.js";
 import { priceListEntryTypeService } from "./priceLists.js";
+import { validateStudentDocumentsForActivity } from "@/utils/document-validation-helper.js";
 import {
   calculateOverlapMinutes,
   chargeStudentOrBenefactor,
@@ -145,6 +146,9 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
     test_info?: TestPlanner;
   }
 > {
+  // First, check if student has all required documents signed
+  await validateStudentDocumentsForActivity(payload.student, "test_appointment");
+
   const result = await prisma.$transaction(async prisma => {
     const test = await prisma.testPlanner.findUnique({
       where: { id: payload.test_info },
@@ -340,6 +344,9 @@ async function validateTrainingAppointmentExist(ids: string | string[]): Promise
 }
 
 async function createDriveAppointment(payload: IRegisterDriveAppointment) {
+  // First, check if student has all required documents signed
+  await validateStudentDocumentsForActivity(payload.student, "appointment");
+
   return await prisma.$transaction(async tx => {
     const instructor = await tx.drivingInstructor.findUnique({
       where: { id: payload.instructor, deleted_at: null },

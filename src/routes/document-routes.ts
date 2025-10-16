@@ -29,6 +29,7 @@ import {
   validateDocumentQuery,
   validatePreviewTemplate,
   validateAutoGenerate,
+  validateGenerateDocumentByType,
   validateGenerateDocumentParams,
 } from "../middleware/validators/document-validators.js";
 import auditLogMiddleware, { auditAction } from "../middleware/auditLogMiddleware.js";
@@ -130,6 +131,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
   validateGenerateDocumentParams,
+  validateGenerateDocumentByType,
   auditLogMiddleware("StudentDocument"),
   generateDocumentController
 );

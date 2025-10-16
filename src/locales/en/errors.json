@@ -112,6 +112,31 @@
     "download_url_failed": "Failed to get download URL",
     "auto_generation_failed": "Failed to auto-generate documents",
     "signature_file_required": "Signature file is required",
-    "document_type_not_configured": "Document type '{{documentType}}' is not yet configured for generation. Please contact support to configure this document type."
+    "document_type_not_configured": "Document type '{{documentType}}' is not yet configured for generation. Please contact support to configure this document type.",
+    "contract_id_required": "Contract ID is required for training contract document generation",
+    "no_price_list_configured": "No price list configured for this student. Please configure pricing before generating the contract.",
+    "pricing_not_configured": "Pricing for '{{entryType}}' not configured for license class '{{licenseClass}}'. Please configure pricing before generating the contract.",
+    "invalid_tiptap_format": "Invalid TipTap JSON template format",
+    "template_dependencies_failed": "Failed to fetch template dependencies",
+    "no_valid_templates_found": "No valid templates found for the provided IDs",
+    "template_processing_failed": "Template processing failed",
+    "pdf_generation_failed": "PDF generation failed",
+    "or_fallbacks": "or fallbacks",
+    "missing_pricing_entry": "Missing pricing for '{{primaryType}}'{{fallbackText}} in license class '{{licenseClass}}'. Available types: [{{availableTypes}}]",
+    "no_pricing_configured_for_class": "No pricing configured for license class '{{licenseClass}}'. Please configure pricing before generating the contract.",
+    "pricing_config_incomplete": "Pricing configuration incomplete for license class '{{licenseClass}}'",
+    "missing_training_hours": "Missing training hours for type '{{type}}' in class '{{licenseClass}}'. Available types: [{{availableTypes}}]",
+    "training_hours_config_incomplete": "Training hours configuration incomplete for license class '{{licenseClass}}'",
+    "failed_generate_all_classes": "Failed to generate training contracts for all classes",
+    "no_documents_generated_any_class": "No documents were generated for any class",
+    "class_error_format": "Class '{{className}}': {{errorMessage}}"
+  },
+  "appointment": {
+    "documents_must_be_signed": "Cannot book appointment. The following documents must be signed first: {{documentTypes}}. Please sign these documents before booking an appointment.",
+    "test_documents_must_be_signed": "Cannot book exam appointment. The following documents must be signed first: {{documentTypes}}. Please sign these documents before booking an exam appointment.",
+    "lesson_documents_must_be_signed": "Cannot assign student to lesson. The following documents must be signed first: {{documentTypes}}. Please sign these documents before joining lessons.",
+    "training_contract_required": "Training Contract",
+    "data_protection_required": "Data Protection Agreement",
+    "terms_conditions_required": "Terms and Conditions"
   }
 }

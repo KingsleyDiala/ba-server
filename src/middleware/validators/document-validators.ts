@@ -92,11 +92,17 @@ function createDocumentValidationSchemas(language: string = "en") {
     branch_ids: z.array(z.string()).optional(),
   });
 
-  // Generate document schema
+  // Generate document schema (for direct template ID generation)
   const generateDocumentSchema = z.object({
     student_id: z.string(),
     template_id: z.string().uuid(vm.id.uuidRequired()),
     variables_data: z.record(z.any()),
+    notes: z.string().max(1000, vm.general.maxLength(1000)).optional(),
+  });
+
+  // Generate document by type schema (for auto-template selection)
+  const generateDocumentByTypeSchema = z.object({
+    variables_data: z.record(z.any()).optional(),
     notes: z.string().max(1000, vm.general.maxLength(1000)).optional(),
   });
 
@@ -147,6 +153,7 @@ function createDocumentValidationSchemas(language: string = "en") {
     createTemplateSchema,
     updateTemplateSchema,
     generateDocumentSchema,
+    generateDocumentByTypeSchema,
     documentIdSchema,
     studentIdSchema,
     previewTemplateSchema,
@@ -255,6 +262,33 @@ export const validateGenerateDocument = expressAsyncHandler(
       const { generateDocumentSchema } = createDocumentValidationSchemas(language);
 
       generateDocumentSchema.parse(req.body);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const language = req.getLanguage?.() || "en";
+        const vm = createValidationMessages(language);
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+/**
+ * Validation middleware for generate document by type request body
+ */
+export const validateGenerateDocumentByType = expressAsyncHandler(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const language = req.getLanguage?.() || "en";
+      const { generateDocumentByTypeSchema } = createDocumentValidationSchemas(language);
+
+      generateDocumentByTypeSchema.parse(req.body);
       next();
     } catch (error) {
       if (error instanceof z.ZodError) {

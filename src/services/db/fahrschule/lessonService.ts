@@ -9,6 +9,7 @@ import {
 } from "@/utils/fahrschule/course.js";
 import { validateStudents } from "./students.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { validateMultipleStudentsDocumentsForActivity } from "@/utils/document-validation-helper.js";
 
 // Return all lessons
 async function getAllLessonsService() {
@@ -62,6 +63,11 @@ async function createLessonService({ payload }: CreateLessonInput) {
   // Validate students
   if (payload.students_id?.length) await validateStudents(payload.students_id);
 
+  // Check if all students have required documents signed before assigning to lesson
+  if (payload.students_id?.length) {
+    await validateMultipleStudentsDocumentsForActivity(payload.students_id, "lesson");
+  }
+
   // Validate availability
   if (payload.instructor_id) await validateInstructorAvailability(payload);
   if (payload.students_id) await validateStudentAvailability(payload);
@@ -110,6 +116,11 @@ async function updateLessonService({ id, data }: UpdateLessonInput) {
 
   // Validate inputs
   if (data.students_id?.length) await validateStudents(data.students_id);
+
+  // Check if all students have required documents signed before assigning to lesson
+  if (data.students_id?.length) {
+    await validateMultipleStudentsDocumentsForActivity(data.students_id, "lesson");
+  }
 
   // Validate availability
   if (data.start || data.end || data.instructor_id || data.students_id) {
