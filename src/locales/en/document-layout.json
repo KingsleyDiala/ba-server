@@ -1,0 +1,84 @@
+{
+  "document_layout": {
+    "title": "Document Layout Configuration",
+    "description": "Configure how documents look for your branch",
+    "logo": {
+      "title": "Logo Settings",
+      "upload": "Upload Logo",
+      "position": "Logo Position",
+      "type": "Logo Type",
+      "remove": "Remove Logo",
+      "constraints": "Logo must be JPEG, PNG, GIF, or WebP, maximum 2MB"
+    },
+    "logo_types": {
+      "SQUARE": "Square (1:1 ratio)",
+      "HORIZONTAL": "Horizontal (landscape)",
+      "VERTICAL": "Vertical (portrait)"
+    },
+    "logo_positions": {
+      "TOP_LEFT": "Top Left",
+      "TOP_CENTER": "Top Center",
+      "TOP_RIGHT": "Top Right",
+      "HEADER_LEFT": "Header Left",
+      "HEADER_CENTER": "Header Center",
+      "HEADER_RIGHT": "Header Right"
+    },
+    "templates": {
+      "title": "Templates",
+      "header_template": "Header Template",
+      "footer_template": "Footer Template",
+      "syntax_help": "Use Handlebars syntax for variables",
+      "variables": {
+        "title": "Available Variables",
+        "branch": "Branch: name, email, phone, address, city, postcode, country",
+        "document": "Document: type, generated_at, expires_at"
+      }
+    },
+    "margins": {
+      "title": "Page Margins",
+      "description": "Set margins in points (72 points = 1 inch)",
+      "top": "Top Margin",
+      "right": "Right Margin",
+      "bottom": "Bottom Margin",
+      "left": "Left Margin",
+      "unit": "points",
+      "conversion": "72 points = 1 inch"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "make_active": "Make Active"
+    },
+    "actions": {
+      "create": "Create Layout Configuration",
+      "update": "Update Configuration",
+      "delete": "Delete Configuration",
+      "preview": "Preview",
+      "reset_to_defaults": "Reset to Defaults"
+    },
+    "messages": {
+      "created_successfully": "Document layout configuration created successfully",
+      "updated_successfully": "Document layout configuration updated successfully",
+      "deleted_successfully": "Document layout configuration deleted successfully",
+      "activated_successfully": "Configuration activated successfully",
+      "logo_uploaded_successfully": "Logo uploaded successfully",
+      "no_active_configuration": "No active configuration found for this branch",
+      "configuration_not_found": "Configuration not found"
+    },
+    "validation": {
+      "branch_required": "Branch is required",
+      "logo_position_invalid": "Invalid logo position",
+      "margins_invalid": "Margins must be between 0 and 500 points",
+      "file_too_large": "File size must be less than 2MB",
+      "invalid_file_type": "Only JPEG, PNG, GIF, and WebP files are allowed",
+      "template_syntax_error": "Invalid template syntax"
+    },
+    "business_rules": {
+      "unique_active_per_branch": "Only one active configuration allowed per branch",
+      "auto_deactivate_previous": "Creating a new active configuration will deactivate the previous one",
+      "authentication_required": "Authentication required for all operations",
+      "manage_permission_required": "MANAGE_DOCUMENT_TEMPLATE permission required for create/update/delete",
+      "read_permission_required": "READ_DOCUMENT_TEMPLATE permission required for viewing"
+    }
+  }
+}

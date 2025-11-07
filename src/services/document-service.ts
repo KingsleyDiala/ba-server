@@ -3,7 +3,7 @@ import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import prisma from "../prismaClient.js";
 import { BadRequestError, NotFoundError } from "../middleware/appError.js";
 import { env } from "../config/env.js";
-import { uploadFileService } from "./db/fahrschule/files-service.js";
+import { uploadFileService, deleteFileService } from "./db/fahrschule/files-service.js";
 import { createServiceMessages } from "../utils/service-translation-helper.js";
 import {
   DocumentType,
@@ -31,6 +31,7 @@ import {
   jsonToTipTapDocument,
 } from "../utils/tiptap-utils.js";
 import { generateDocumentPDF, generatePreviewPDF } from "../utils/pdf-generator.js";
+import { getDocumentLayoutConfigService } from "./db/fahrschule/document-layout-service.js";
 import { getPreviewText } from "../utils/document-translations.js";
 import {
   generateNextVersion,
@@ -107,6 +108,51 @@ export interface GenerateDocumentData {
  * Generate variables for DATENSCHUTZ document type
  * Note: This function assumes student.branch is validated and exists
  */
+/**
+ * Get generic document variables (for consent forms and other simple documents)
+ */
+function getGenericDocumentVariables(student: Student & { branch: Branch }, documentId: string) {
+  const branch = student.branch;
+
+  return {
+    // Company information from student's branch
+    company: {
+      name: branch.name || "",
+      address: branch.address || "",
+      city: branch.city || "",
+      postcode: branch.postcode || "",
+      country: branch.country || "Deutschland",
+      email: branch.email || "",
+      phone: branch.phone || "",
+    },
+    // Branch information
+    branch: {
+      name: branch.name || "",
+      address: branch.address || "",
+      city: branch.city || "",
+      postcode: branch.postcode || "",
+      email: branch.email || "",
+      phone: branch.phone || "",
+    },
+    // Student information
+    student: {
+      first_name: student.first_name || "",
+      last_name: student.last_name || "",
+      email: student.email || "",
+      telephone: student.telephone || "",
+      address: student.address || "",
+      city: student.city || "",
+      postcode: student.postcode || "",
+      birthday: student.birthday ? formatDate(new Date(student.birthday)) : "",
+    },
+    // Document metadata
+    document: {
+      id: documentId,
+      generated_date: formatDate(new Date()),
+    },
+  };
+}
+
 function getDataschutzVariables(student: Student & { branch: Branch }, documentId: string) {
   const branch = student.branch;
 
@@ -470,7 +516,7 @@ async function generateAusbildungsvertragDocuments(
   data: GenerateDocumentData,
   template: any,
   activeVersion: any,
-  student: any,
+  student: any, // Student object should include branch: { id: string }
   localizedSm: any
 ) {
   // Get student's enrolled classes
@@ -545,54 +591,69 @@ async function generateAusbildungsvertragDocuments(
         class_id: studentClass.id, // Include class_id in variables
       };
 
-      // Render HTML content using TipTap with Handlebars
-      if (!validateTipTapJSON(activeVersion.template_content)) {
-        throw new BadRequestError(localizedSm.custom("document.invalid_tiptap_format"));
-      }
+      try {
+        // Render HTML content using TipTap with Handlebars
+        if (!validateTipTapJSON(activeVersion.template_content)) {
+          throw new BadRequestError(localizedSm.custom("document.invalid_tiptap_format"));
+        }
 
-      const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
-      const renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
+        const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+        const renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
 
-      // Generate PDF
-      const pdfBuffer = await generateDocumentPDF(renderedContent, "de");
-      const fileName = `ausbildungsvertrag_klasse_${studentClass.name.toLowerCase()}_${Date.now()}.pdf`;
-      const { fileRecord } = await uploadFileService({
-        file: {
-          name: fileName,
-          data: pdfBuffer,
-          mimetype: "application/pdf",
-          size: pdfBuffer.length,
-        },
-        bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
-      });
+        // Fetch the global layout configuration
+        const layoutConfig = await getDocumentLayoutConfigService();
 
-      // Calculate expiry date
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + template.retention_period_days);
-
-      // Complete the document
-      const completedDocument = await prisma.studentDocument.update({
-        where: { id: classDocument.id },
-        data: {
-          status: StudentDocumentStatus.GENERATED,
-          variables_data: templateVariables,
-          generated_at: new Date(),
-          expires_at: expiresAt,
-          pdf_file_id: fileRecord.id,
-          gdpr_consent_given: true,
-          gdpr_consent_at: new Date(),
-        },
-        include: {
-          student: {
-            include: {
-              branch: true,
-            },
+        // Generate PDF with layout configuration
+        const pdfBuffer = await generateDocumentPDF(renderedContent, "de", layoutConfig);
+        const fileName = `ausbildungsvertrag_klasse_${studentClass.name.toLowerCase()}_${Date.now()}.pdf`;
+        const { fileRecord } = await uploadFileService({
+          file: {
+            name: fileName,
+            data: pdfBuffer,
+            mimetype: "application/pdf",
+            size: pdfBuffer.length,
           },
-          template: true,
-        },
-      });
+          bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
+        });
 
-      generatedDocuments.push(completedDocument);
+        try {
+          // Calculate expiry date
+          const expiresAt = new Date();
+          expiresAt.setDate(expiresAt.getDate() + template.retention_period_days);
+
+          // Complete the document
+          const completedDocument = await prisma.studentDocument.update({
+            where: { id: classDocument.id },
+            data: {
+              status: StudentDocumentStatus.GENERATED,
+              variables_data: templateVariables,
+              generated_at: new Date(),
+              expires_at: expiresAt,
+              pdf_file_id: fileRecord.id,
+              gdpr_consent_given: true,
+              gdpr_consent_at: new Date(),
+            },
+            include: {
+              student: {
+                include: {
+                  branch: true,
+                },
+              },
+              template: true,
+            },
+          });
+
+          generatedDocuments.push(completedDocument);
+        } catch (updateError) {
+          // Clean up uploaded file if document update fails
+          await deleteFileService(fileRecord.id);
+          throw updateError;
+        }
+      } catch (processingError) {
+        // Clean up the created document on any processing failure
+        await prisma.studentDocument.delete({ where: { id: classDocument.id } });
+        throw processingError;
+      }
     } catch (classError) {
       // Collect error for this class
       const errorMessage = classError instanceof Error ? classError.message : String(classError);
@@ -1084,11 +1145,12 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
         localizedSm
       );
     } else {
-      // Clean up the created document since we can't process this document type
-      await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
-      throw new BadRequestError(
-        localizedSm.document.documentTypeNotConfigured(template.document_type)
-      );
+      // For other document types (EINVERSTAENDNISERKLAERUNG, etc.), use generic variables
+      templateVariables = {
+        ...getGenericDocumentVariables(student, initialDocument.id),
+        ...((activeVersion.template_variables as Record<string, any>) || {}),
+        ...((data.variables_data as Record<string, any>) || {}),
+      };
     }
 
     // Render HTML content using TipTap with Handlebars
@@ -1112,9 +1174,12 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
 
     // Step 3: Generate PDF and upload to S3
     try {
-      // Generate PDF using existing Puppeteer infrastructure
+      // Fetch the global layout configuration
+      const layoutConfig = await getDocumentLayoutConfigService();
+
+      // Generate PDF using existing Puppeteer infrastructure with layout configuration
       // Use German as default language for documents
-      const pdfBuffer = await generateDocumentPDF(renderedContent, "de");
+      const pdfBuffer = await generateDocumentPDF(renderedContent, "de", layoutConfig);
 
       // Upload PDF using existing file service
       const fileName = `${template.document_type.toLowerCase()}_${Date.now()}.pdf`;
@@ -1128,33 +1193,39 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
         bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
       });
 
-      // Step 3: Calculate expiry date
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + template.retention_period_days);
+      try {
+        // Step 3: Calculate expiry date
+        const expiresAt = new Date();
+        expiresAt.setDate(expiresAt.getDate() + template.retention_period_days);
 
-      // Step 4: Update the StudentDocument with PDF file and complete the generation
-      const studentDocument = await prisma.studentDocument.update({
-        where: { id: initialDocument.id },
-        data: {
-          status: StudentDocumentStatus.GENERATED,
-          variables_data: templateVariables,
-          generated_at: new Date(),
-          expires_at: expiresAt,
-          pdf_file_id: fileRecord.id,
-          gdpr_consent_given: true,
-          gdpr_consent_at: new Date(),
-        },
-        include: {
-          student: {
-            include: {
-              branch: true,
-            },
+        // Step 4: Update the StudentDocument with PDF file and complete the generation
+        const studentDocument = await prisma.studentDocument.update({
+          where: { id: initialDocument.id },
+          data: {
+            status: StudentDocumentStatus.GENERATED,
+            variables_data: templateVariables,
+            generated_at: new Date(),
+            expires_at: expiresAt,
+            pdf_file_id: fileRecord.id,
+            gdpr_consent_given: true,
+            gdpr_consent_at: new Date(),
           },
-          template: true,
-        },
-      });
+          include: {
+            student: {
+              include: {
+                branch: true,
+              },
+            },
+            template: true,
+          },
+        });
 
-      return studentDocument;
+        return studentDocument;
+      } catch (updateError) {
+        // Clean up uploaded file if document update fails
+        await deleteFileService(fileRecord.id);
+        throw updateError;
+      }
     } catch (pdfError) {
       // Clean up the created document on PDF generation/upload failure
       await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
@@ -1200,25 +1271,31 @@ export async function signStudentDocument(
       bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
     });
 
-    // Update document status
-    const updatedDocument = await prisma.studentDocument.update({
-      where: { id: documentId },
-      data: {
-        status: StudentDocumentStatus.SIGNED,
-        signed_at: new Date(),
-        signature_file_id: signatureFileRecord.id,
-      },
-      include: {
-        student: {
-          include: {
-            branch: true,
-          },
+    try {
+      // Update document status
+      const updatedDocument = await prisma.studentDocument.update({
+        where: { id: documentId },
+        data: {
+          status: StudentDocumentStatus.SIGNED,
+          signed_at: new Date(),
+          signature_file_id: signatureFileRecord.id,
         },
-        template: true,
-      },
-    });
+        include: {
+          student: {
+            include: {
+              branch: true,
+            },
+          },
+          template: true,
+        },
+      });
 
-    return updatedDocument;
+      return updatedDocument;
+    } catch (updateError) {
+      // Clean up uploaded signature file if document update fails
+      await deleteFileService(signatureFileRecord.id);
+      throw updateError;
+    }
   } catch (error) {
     if (error instanceof NotFoundError || error instanceof BadRequestError) {
       throw error;
@@ -1868,6 +1945,9 @@ export async function generateDocumentTemplatePreview(
       );
     }
 
+    // Get layout configuration for logo support
+    const layoutConfig = await getDocumentLayoutConfigService();
+
     const format = options.format || "pdf";
     const pageSize = options.options?.page_size || "A4";
     const orientation = options.options?.orientation || "portrait";
@@ -1877,6 +1957,9 @@ export async function generateDocumentTemplatePreview(
     if (format === "html") {
       // Get localized preview text
       const previewText = getPreviewText(language);
+
+      // Use layout config margins or defaults
+      const margins = layoutConfig?.page_margins || { top: 72, right: 72, bottom: 72, left: 72 };
 
       // Return HTML content as base64
       const htmlContent = `
@@ -1888,7 +1971,7 @@ export async function generateDocumentTemplatePreview(
           <style>
             @page { 
               size: ${pageSize} ${orientation}; 
-              margin: 20px; 
+              margin: ${margins.top}pt ${margins.right}pt ${margins.bottom}pt ${margins.left}pt; 
             }
             body { 
               font-family: Arial, sans-serif; 
@@ -1929,6 +2012,7 @@ export async function generateDocumentTemplatePreview(
         orientation,
         includePageNumbers,
         language,
+        layoutConfig,
       });
 
       // For now, return as base64. In future, could implement temporary file storage

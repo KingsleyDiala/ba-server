@@ -4,6 +4,7 @@ import { seedRolesAndPermissions } from "./roles-and-permissions.js";
 import { seedLicenseClasses } from "./classes.js";
 import { seedBranchesAndVehicles } from "./branches-and-vehicles.js";
 import { seedPaymentMethods } from "./payment-methods.js";
+import { seedDocumentLayoutConfig } from "./document-layout-config.js";
 
 // Initialize Prisma Client
 const prisma = new PrismaClient();
@@ -32,6 +33,9 @@ export async function runAllSeeds() {
 
     console.log("\n5. Seeding branches and vehicles...");
     await seedBranchesAndVehicles();
+
+    console.log("\n6. Seeding document layout configuration...");
+    await seedDocumentLayoutConfig();
 
     console.log("\n==========================================");
     console.log("All seeds completed successfully!");
