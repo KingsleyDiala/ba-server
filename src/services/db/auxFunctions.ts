@@ -2,7 +2,7 @@ import { customAlphabet } from "nanoid";
 import { format } from "date-fns";
 
 function generateUniqueNumericalID(length: number): string {
-  let generate: () => string = customAlphabet("1234567890", length);
+  const generate: () => string = customAlphabet("1234567890", length);
   const id = generate();
   return id;
 }

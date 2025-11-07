@@ -33,9 +33,15 @@ export async function validateCourseDateNoOverlap({
       where: { id },
       select: { start_date: true, end_date: true },
     });
-    if (!existing) throw new NotFoundError(`Course with id ${id} not found.`);
-    if (!finalStart) finalStart = existing.start_date as any;
-    if (!finalEnd) finalEnd = existing.end_date as any;
+    if (!existing) {
+      throw new NotFoundError(`Course with id ${id} not found.`);
+    }
+    if (!finalStart) {
+      finalStart = existing.start_date as any;
+    }
+    if (!finalEnd) {
+      finalEnd = existing.end_date as any;
+    }
   }
 
   if (!finalStart || !finalEnd) {

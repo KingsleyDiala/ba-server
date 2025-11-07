@@ -28,12 +28,13 @@ async function getInvoicePDFService(id: string) {
     include: { student: true, benefactor: true, credit_transactions: true },
   });
 
-  if (!invoice.student_id && !invoice.benefactor_id)
+  if (!invoice.student_id && !invoice.benefactor_id) {
     throw new BadRequestError(
       "Die Rechnung muss entweder einen Studenten oder einen Kostenträger haben."
     );
+  }
 
-  let data: TTrainingInvoiceData = {
+  const data: TTrainingInvoiceData = {
     company: {
       logo: "https://www.ba-bildungsakademie.de/1medien/logos/ba/BABa-tsp-breit.svg",
       name: "BA Bildungsakademie GmbH",
@@ -142,7 +143,9 @@ async function checkInvoiceExist(id: string): Promise<boolean> {
 }
 
 async function validateInvoice(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide an invoice id.");
+  if (!ids) {
+    throw new BadRequestError("Provide an invoice id.");
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.trainingInvoice.findMany({
@@ -168,7 +171,9 @@ async function validateInvoice(ids: string | string[]): Promise<void> {
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid invoice id: ${ids}`);
+    if (!record) {
+      throw new NotFoundError(`Invalid invoice id: ${ids}`);
+    }
   }
 }
 

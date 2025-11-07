@@ -7,7 +7,9 @@ export async function createFeaturedImageService(
   { file_id }: { file_id: string },
   tx?: Prisma.TransactionClient
 ) {
-  if (!file_id) throw new BadRequestError(serviceMessages.validation.fieldsRequired("file_id"));
+  if (!file_id) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("file_id"));
+  }
   const client = tx || prisma;
   return client.featuredImage.create({ data: { file_id } });
 }

@@ -58,7 +58,9 @@ async function createBenefactor(data: CreateUpdateRequestBody & { students?: str
 
   if (data.branch_id) {
     const branchExists = await checkBranchExist(data.branch_id);
-    if (!branchExists) throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
+    if (!branchExists) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
+    }
   }
 
   // generate new id
@@ -125,7 +127,9 @@ async function updateBenefactor(
 
   if (data.branch_id) {
     const branchExists = await checkBranchExist(data.branch_id);
-    if (!branchExists) throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
+    if (!branchExists) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
+    }
   }
 
   const record = await prisma.benefactor.update({

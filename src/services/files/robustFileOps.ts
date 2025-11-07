@@ -21,7 +21,7 @@ export async function uploadWithCleanup(
       try {
         await deleteFileService(fileId);
         // Optionally log cleanup
-      } catch (cleanupErr) {
+      } catch {
         // Optionally log cleanup error
       }
     }

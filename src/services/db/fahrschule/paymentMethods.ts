@@ -24,7 +24,9 @@ async function getPaymentMethod(id: string) {
 
 // Update payment method
 async function updatePaymentMethod(id: string, data: Partial<StudentPaymentMethod>) {
-  if (!id) throw new BadRequestError(serviceMessages.validation.idRequired("payment method"));
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("payment method"));
+  }
 
   await checkPaymentMethodExist(id);
 
@@ -99,7 +101,9 @@ async function checkPaymentMethodExist(id: string | string[]): Promise<boolean> 
       if (invalidIds.length) {
         throw new NotFoundError(`Records not found! ${invalidIds.join(", ")}.`);
       }
-    } else return true;
+    } else {
+      return true;
+    }
   }
 }
 

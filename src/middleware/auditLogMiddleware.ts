@@ -13,7 +13,9 @@ interface AuditOptions {
 
 // Utility to strip file/buffer/function fields from an object (shallow)
 function stripFiles(obj: any) {
-  if (!obj || typeof obj !== "object") return obj;
+  if (!obj || typeof obj !== "object") {
+    return obj;
+  }
   const result: any = {};
   for (const key in obj) {
     const value = obj[key];
@@ -71,7 +73,9 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
 
     // Determine the action
     const getAction = (method: string, explicitAction?: string): string => {
-      if (explicitAction) return explicitAction.toUpperCase();
+      if (explicitAction) {
+        return explicitAction.toUpperCase();
+      }
 
       switch (method) {
         case "POST":
@@ -88,7 +92,9 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
 
     if (req.method === "PUT" || req.method === "PATCH") {
       const id = req.params.id;
-      if (!id) return next();
+      if (!id) {
+        return next();
+      }
 
       const tableName = entity.charAt(0).toLowerCase() + entity.slice(1);
 
@@ -168,7 +174,9 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
 
       const idsToLog = ids && Array.isArray(ids) && ids.length > 0 ? ids : paramId ? [paramId] : [];
 
-      if (idsToLog.length === 0) return next(); // Skip if no IDs found
+      if (idsToLog.length === 0) {
+        return next();
+      } // Skip if no IDs found
 
       res.on("finish", async () => {
         if (res.statusCode === 200) {
@@ -190,7 +198,9 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
       // Audit sensitive GET operations like downloads and exports
       const paramId = req.params.id || req.params.studentId;
 
-      if (!paramId) return next();
+      if (!paramId) {
+        return next();
+      }
 
       res.on("finish", async () => {
         if (res.statusCode === 200) {

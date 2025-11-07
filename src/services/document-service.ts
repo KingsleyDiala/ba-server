@@ -11,8 +11,6 @@ import {
   StudentDocumentStatus,
   DocumentPriority,
   Prisma,
-  Student,
-  Branch,
 } from "@prisma/client";
 import {
   GenerateSpecificDocumentsOptions,
@@ -39,7 +37,10 @@ import {
   getDocumentTypeDescription,
   getDocumentTypeLabel,
 } from "../utils/template-utils.js";
-import { formatDate } from "../utils/format-date.js";
+import {
+  getDataProtectionVariables,
+  getConsentDeclarationVariables,
+} from "../utils/document-variables.js";
 
 // S3 client (reusing existing configuration pattern)
 const s3Client = new S3Client({
@@ -904,8 +905,12 @@ export async function getDocumentTemplates(filters?: {
     };
   }
 
-  if (filters?.document_type) where.document_type = filters.document_type;
-  if (filters?.status) where.status = filters.status;
+  if (filters?.document_type) {
+    where.document_type = filters.document_type;
+  }
+  if (filters?.status) {
+    where.status = filters.status;
+  }
 
   const templates = await prisma.documentTemplate.findMany({
     where,
@@ -1119,12 +1124,16 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
     // Step 2: Generate template variables using the document ID
     let templateVariables: Record<string, any>;
 
-    // Use document type specific variable generators
+    // Use document type specific variable generators (only dynamic variables)
     if (template.document_type === DocumentType.DATENSCHUTZ) {
       templateVariables = {
-        ...getDataschutzVariables(student, initialDocument.id),
-        ...((activeVersion.template_variables as Record<string, any>) || {}),
         ...((data.variables_data as Record<string, any>) || {}),
+        ...getDataProtectionVariables(student, initialDocument.id),
+      };
+    } else if (template.document_type === DocumentType.EINVERSTAENDNISERKLAERUNG) {
+      templateVariables = {
+        ...((data.variables_data as Record<string, any>) || {}),
+        ...getConsentDeclarationVariables(student, initialDocument.id),
       };
     } else if (template.document_type === DocumentType.AGB) {
       templateVariables = {
@@ -1312,22 +1321,38 @@ export async function getStudentDocuments(
   language: string = "en"
 ): Promise<GetStudentDocumentsWithTypesResult> {
   const where: Prisma.StudentDocumentWhereInput = {};
-  if (filters?.student_id) where.student_id = filters.student_id;
-  if (filters?.template_id) where.template_id = filters.template_id;
-  if (filters?.document_type) where.document_type = filters.document_type;
-  if (filters?.status) where.status = filters.status;
+  if (filters?.student_id) {
+    where.student_id = filters.student_id;
+  }
+  if (filters?.template_id) {
+    where.template_id = filters.template_id;
+  }
+  if (filters?.document_type) {
+    where.document_type = filters.document_type;
+  }
+  if (filters?.status) {
+    where.status = filters.status;
+  }
   if (filters?.branch_id) {
     where.student = { branch_id: filters.branch_id };
   }
   if (filters?.created_from || filters?.created_to) {
     where.created_at = {};
-    if (filters.created_from) where.created_at.gte = filters.created_from;
-    if (filters.created_to) where.created_at.lte = filters.created_to;
+    if (filters.created_from) {
+      where.created_at.gte = filters.created_from;
+    }
+    if (filters.created_to) {
+      where.created_at.lte = filters.created_to;
+    }
   }
   if (filters?.expires_from || filters?.expires_to) {
     where.expires_at = {};
-    if (filters.expires_from) where.expires_at.gte = filters.expires_from;
-    if (filters.expires_to) where.expires_at.lte = filters.expires_to;
+    if (filters.expires_from) {
+      where.expires_at.gte = filters.expires_from;
+    }
+    if (filters.expires_to) {
+      where.expires_at.lte = filters.expires_to;
+    }
   }
 
   // Get both documents and all available document types
@@ -1593,12 +1618,8 @@ export async function generateSpecificDocumentsForStudent(
           }
         }
 
-        // Generate the document with custom variables if provided
-        const templateVariables = (template.template_variables as Record<string, any>) || {};
-        const variablesData = {
-          ...templateVariables,
-          ...customVariables,
-        };
+        // Generate the document with only custom variables (no stored template variables)
+        const variablesData = customVariables;
 
         const document = await generateStudentDocument({
           student_id: studentId,
@@ -1922,9 +1943,8 @@ export async function generateDocumentTemplatePreview(
       throw new BadRequestError(sm.document.templateNoActiveVersion());
     }
 
-    // Generate sample data using template's stored variables from active version
-    const templateStoredData = (activeVersion.template_variables as Record<string, any>) || {};
-    const sampleData = generateSampleDataForTemplate(templateStoredData, options.sample_data || {});
+    // Generate sample data for preview (only using user-provided sample data, no stored template variables)
+    const sampleData = generateSampleDataForTemplate({}, options.sample_data || {});
 
     // Process TipTap JSON template content
     const templateContent = activeVersion.template_content;

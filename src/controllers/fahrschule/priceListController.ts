@@ -313,13 +313,21 @@ const getPriceListEntryTypes: RequestHandler = asyncHandler(async (req, res, nex
   try {
     const { category, categories, name, search, includeItems } = req.query;
     const filters: any = {};
-    if (category) filters.category = category;
+    if (category) {
+      filters.category = category;
+    }
     if (categories) {
       filters.categories = Array.isArray(categories) ? categories : String(categories).split(",");
     }
-    if (name) filters.name = String(name);
-    if (search) filters.search = String(search);
-    if (includeItems !== undefined) filters.includeItems = includeItems === "true";
+    if (name) {
+      filters.name = String(name);
+    }
+    if (search) {
+      filters.search = String(search);
+    }
+    if (includeItems !== undefined) {
+      filters.includeItems = includeItems === "true";
+    }
     const records = await priceListEntryTypeService.getAll(filters);
     res.status(200).json(records);
   } catch (error) {

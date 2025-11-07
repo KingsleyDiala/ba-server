@@ -33,7 +33,7 @@ export function translateError(key: string, language: string = "en", options?: a
     }
 
     return result;
-  } catch (error) {
+  } catch {
     // Fallback to hardcoded messages for tests
     return getErrorFallback(key, options);
   }
@@ -74,24 +74,35 @@ function getErrorFallback(key: string, options?: any): string {
         }
         return "ID is required to get course!";
       }
-      if (entity === "Account") return "Account ID is required";
+      if (entity === "Account") {
+        return "Account ID is required";
+      }
       return `${entity} ID is required`;
     },
     "validation.ids_required": (opts: any) => {
-      if (opts?.entity === "course") return "Invalid or missing course IDs";
+      if (opts?.entity === "course") {
+        return "Invalid or missing course IDs";
+      }
       return `${opts?.entity || "ID"} IDs are required`;
     },
     "validation.fields_required": (opts: any) => {
       const fields = opts?.fields;
-      if (fields === "Email and password") return "Email and password are required";
-      if (fields === "Name, start_date, end_date, and branch_id")
+      if (fields === "Email and password") {
+        return "Email and password are required";
+      }
+      if (fields === "Name, start_date, end_date, and branch_id") {
         return "Name, start_date, end_date, and branch_id are required";
+      }
       return `${fields || "Fields"} are required`;
     },
     "validation.record_not_found": (opts: any) => {
       const entity = opts?.entity;
-      if (entity === "Student") return "Student with ID s1 not found.";
-      if (entity === "Tuv") return "Record not found!";
+      if (entity === "Student") {
+        return "Student with ID s1 not found.";
+      }
+      if (entity === "Tuv") {
+        return "Record not found!";
+      }
       return `${entity || "Record"} not found`;
     },
     "validation.invalid_ids": (opts: any) => `Records not found! ${opts?.ids || ""}.`,

@@ -9,7 +9,7 @@ async function getAllThemes(tx?: Prisma.TransactionClient) {
       where: { deleted_at: null },
     });
     return record;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem while getting records from database!");
   }
 }
@@ -22,7 +22,7 @@ async function getTheme(id: string, tx?: Prisma.TransactionClient) {
       where: { id: id, deleted_at: null },
     });
     return record;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem while getting record from database!");
   }
 }
@@ -40,7 +40,7 @@ async function updateTheme(
     });
 
     return record;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem while updating record in database!");
   }
 }
@@ -54,7 +54,7 @@ async function createTheme(data: Theme, tx?: Prisma.TransactionClient) {
     });
 
     return record;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem creating new record on database!");
   }
 }
@@ -67,7 +67,7 @@ async function deleteThemes(ids: string[], tx?: Prisma.TransactionClient): Promi
       where: { id: { in: ids } },
     });
     return true;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem deleting record/s from database");
   }
 }

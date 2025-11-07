@@ -22,7 +22,9 @@ export const getFeaturedImageController = asyncHandler(async (req, res, next) =>
   try {
     const { id } = req.params;
     const featuredImage = await getFeaturedImageService(id);
-    if (!featuredImage) throw new NotFoundError("Featured image not found");
+    if (!featuredImage) {
+      throw new NotFoundError("Featured image not found");
+    }
     res.status(200).json(featuredImage);
   } catch (err) {
     next(err);

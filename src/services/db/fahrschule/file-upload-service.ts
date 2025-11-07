@@ -175,13 +175,17 @@ export async function uploadMultipleFilesService({
 }
 
 export async function getFileService(fileId: string, tx?: Prisma.TransactionClient) {
-  if (!fileId) throw new BadRequestError(serviceMessages.file.noFileIdProvided());
+  if (!fileId) {
+    throw new BadRequestError(serviceMessages.file.noFileIdProvided());
+  }
   const client = tx || prisma;
   const fileRecord = await client.file.findUnique({
     where: { id: fileId, bucket: { equals: AWS_S3_BUCKET_NAME } },
     include,
   });
-  if (!fileRecord) throw new BadRequestError(serviceMessages.file.fileNotFound());
+  if (!fileRecord) {
+    throw new BadRequestError(serviceMessages.file.fileNotFound());
+  }
   return { fileRecord };
 }
 
@@ -202,20 +206,38 @@ export async function listFilesService(query: FileQuery = {}, tx?: Prisma.Transa
   const where: Prisma.FileWhereInput = {
     bucket: { equals: AWS_S3_BUCKET_NAME },
   };
-  if (query.id) where.id = query.id;
-  if (query.bucket) where.bucket = query.bucket;
-  if (query.file_name) where.file_name = query.file_name;
-  if (query.original_name) where.original_name = query.original_name;
-  if (query.type) where.type = query.type;
+  if (query.id) {
+    where.id = query.id;
+  }
+  if (query.bucket) {
+    where.bucket = query.bucket;
+  }
+  if (query.file_name) {
+    where.file_name = query.file_name;
+  }
+  if (query.original_name) {
+    where.original_name = query.original_name;
+  }
+  if (query.type) {
+    where.type = query.type;
+  }
   if (query.created_at_from || query.created_at_to) {
     where.created_at = {};
-    if (query.created_at_from) where.created_at.gte = query.created_at_from;
-    if (query.created_at_to) where.created_at.lte = query.created_at_to;
+    if (query.created_at_from) {
+      where.created_at.gte = query.created_at_from;
+    }
+    if (query.created_at_to) {
+      where.created_at.lte = query.created_at_to;
+    }
   }
   if (query.size_min || query.size_max) {
     where.size = {};
-    if (query.size_min) where.size.gte = query.size_min;
-    if (query.size_max) where.size.lte = query.size_max;
+    if (query.size_min) {
+      where.size.gte = query.size_min;
+    }
+    if (query.size_max) {
+      where.size.lte = query.size_max;
+    }
   }
   const client = tx || prisma;
   const files = await client.file.findMany({
@@ -230,11 +252,15 @@ export async function listFilesService(query: FileQuery = {}, tx?: Prisma.Transa
 }
 
 export async function deleteFileService(fileId: string, tx?: Prisma.TransactionClient) {
-  if (!fileId) throw new BadRequestError(serviceMessages.file.noFileIdProvided());
+  if (!fileId) {
+    throw new BadRequestError(serviceMessages.file.noFileIdProvided());
+  }
   const client = tx || prisma;
   // Find the file record first
   const fileRecord = await client.file.findUnique({ where: { id: fileId } });
-  if (!fileRecord) throw new BadRequestError(serviceMessages.file.fileNotFound());
+  if (!fileRecord) {
+    throw new BadRequestError(serviceMessages.file.fileNotFound());
+  }
   // Delete from S3
   await s3Client.send(
     new DeleteObjectCommand({

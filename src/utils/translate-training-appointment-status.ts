@@ -14,6 +14,8 @@ export function translateTrainingAppointmentStatus(
   lang: "de" | "en" = "de"
 ): string {
   const translation = statusTranslations[status];
-  if (!translation) return status;
+  if (!translation) {
+    return status;
+  }
   return translation[lang];
 }

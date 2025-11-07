@@ -1,8 +1,7 @@
-import { RequestHandler } from "express";
+import { RequestHandler, Request } from "express";
 import asyncHandler from "express-async-handler";
 import { getEntityAuditLogsService } from "../services/db/auth/session-service.js";
 import { BadRequestError } from "../middleware/appError.js";
-import { Request } from "express";
 
 // @desc        Get audit logs for a specific entity
 // @route       GET /api/v1/audit/entity/:entity/:entity_id

@@ -24,7 +24,9 @@ export function calculateOverlapMinutes(startA: Date, endA: Date, startB: Date, 
   const overlapStart = max([startA, startB]);
   const overlapEnd = min([endA, endB]);
   // date-fns differenceInMinutes is more robust for DST/edge cases
-  if (isBefore(overlapEnd, overlapStart)) return 0;
+  if (isBefore(overlapEnd, overlapStart)) {
+    return 0;
+  }
   return differenceInMinutes(overlapEnd, overlapStart);
 }
 
@@ -231,7 +233,9 @@ export function findOverlappingAppointment(
   excludeId: string | null = null
 ) {
   return appointments.find(appointment => {
-    if (excludeId && appointment.id === excludeId) return false;
+    if (excludeId && appointment.id === excludeId) {
+      return false;
+    }
     const appointmentStart = parseISO(appointment.start.toISOString());
     const appointmentEnd = parseISO(appointment.end.toISOString());
     return areIntervalsOverlapping(
