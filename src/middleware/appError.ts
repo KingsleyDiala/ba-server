@@ -68,9 +68,11 @@ export class BadRequestError extends AppError {
   constructor(
     message: string = "Bad request",
     details?: Record<string, any>,
-    translationKey: string = "server.bad_request"
+    translationKey?: string
   ) {
-    super(message, 400, details, true, translationKey);
+    // Only use translation key if message is the default "Bad request"
+    const useTranslationKey = message === "Bad request" ? "server.bad_request" : translationKey;
+    super(message, 400, details, true, useTranslationKey);
   }
 }
 

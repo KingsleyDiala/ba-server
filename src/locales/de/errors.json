@@ -112,6 +112,31 @@
     "download_url_failed": "Download-URL konnte nicht abgerufen werden",
     "auto_generation_failed": "Automatische Dokumentgenerierung fehlgeschlagen",
     "signature_file_required": "Signaturdatei ist erforderlich",
-    "document_type_not_configured": "Dokumenttyp '{{documentType}}' ist noch nicht für die Generierung konfiguriert. Bitte wenden Sie sich an den Support, um diesen Dokumenttyp zu konfigurieren."
+    "document_type_not_configured": "Dokumenttyp '{{documentType}}' ist noch nicht für die Generierung konfiguriert. Bitte wenden Sie sich an den Support, um diesen Dokumenttyp zu konfigurieren.",
+    "contract_id_required": "Vertrags-ID ist für die Erstellung des Ausbildungsvertrags-Dokuments erforderlich",
+    "no_price_list_configured": "Keine Preisliste für diesen Schüler konfiguriert. Bitte konfigurieren Sie die Preise, bevor Sie den Vertrag generieren.",
+    "pricing_not_configured": "Preise für '{{entryType}}' nicht für Führerscheinklasse '{{licenseClass}}' konfiguriert. Bitte konfigurieren Sie die Preise, bevor Sie den Vertrag generieren.",
+    "invalid_tiptap_format": "Ungültiges TipTap JSON Vorlagenformat",
+    "template_dependencies_failed": "Abrufen der Vorlagenabhängigkeiten fehlgeschlagen",
+    "no_valid_templates_found": "Keine gültigen Vorlagen für die angegebenen IDs gefunden",
+    "template_processing_failed": "Vorlagenverarbeitung fehlgeschlagen",
+    "pdf_generation_failed": "PDF-Generierung fehlgeschlagen",
+    "or_fallbacks": "oder Fallback-Optionen",
+    "missing_pricing_entry": "Fehlende Preise für '{{primaryType}}'{{fallbackText}} in Führerscheinklasse '{{licenseClass}}'. Verfügbare Typen: [{{availableTypes}}]",
+    "no_pricing_configured_for_class": "Keine Preise für Führerscheinklasse '{{licenseClass}}' konfiguriert. Bitte konfigurieren Sie die Preise, bevor Sie den Vertrag generieren.",
+    "pricing_config_incomplete": "Preiskonfiguration unvollständig für Führerscheinklasse '{{licenseClass}}'",
+    "missing_training_hours": "Fehlende Ausbildungsstunden für Typ '{{type}}' in Klasse '{{licenseClass}}'. Verfügbare Typen: [{{availableTypes}}]",
+    "training_hours_config_incomplete": "Ausbildungsstunden-Konfiguration unvollständig für Führerscheinklasse '{{licenseClass}}'",
+    "failed_generate_all_classes": "Generierung der Ausbildungsverträge für alle Klassen fehlgeschlagen",
+    "no_documents_generated_any_class": "Es wurden keine Dokumente für irgendeine Klasse generiert",
+    "class_error_format": "Klasse '{{className}}': {{errorMessage}}"
+  },
+  "appointment": {
+    "documents_must_be_signed": "Der Termin kann nicht gebucht werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie einen Termin buchen.",
+    "test_documents_must_be_signed": "Der Prüfungstermin kann nicht gebucht werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie einen Prüfungstermin buchen.",
+    "lesson_documents_must_be_signed": "Der Schüler kann nicht zur Unterrichtsstunde hinzugefügt werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie am Unterricht teilnehmen.",
+    "training_contract_required": "Ausbildungsvertrag",
+    "data_protection_required": "Datenschutzvereinbarung",
+    "terms_conditions_required": "Allgemeine Geschäftsbedingungen"
   }
 }

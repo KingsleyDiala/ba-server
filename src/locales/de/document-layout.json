@@ -1,0 +1,84 @@
+{
+  "document_layout": {
+    "title": "Dokumentenlayout-Konfiguration",
+    "description": "Konfigurieren Sie das Aussehen von Dokumenten für Ihre Filiale",
+    "logo": {
+      "title": "Logo-Einstellungen",
+      "upload": "Logo hochladen",
+      "position": "Logo-Position",
+      "type": "Logo-Typ",
+      "remove": "Logo entfernen",
+      "constraints": "Logo muss JPEG, PNG, GIF oder WebP sein, maximal 2MB"
+    },
+    "logo_types": {
+      "SQUARE": "Quadratisch (1:1 Verhältnis)",
+      "HORIZONTAL": "Horizontal (Querformat)",
+      "VERTICAL": "Vertikal (Hochformat)"
+    },
+    "logo_positions": {
+      "TOP_LEFT": "Oben Links",
+      "TOP_CENTER": "Oben Mitte",
+      "TOP_RIGHT": "Oben Rechts",
+      "HEADER_LEFT": "Kopfzeile Links",
+      "HEADER_CENTER": "Kopfzeile Mitte",
+      "HEADER_RIGHT": "Kopfzeile Rechts"
+    },
+    "templates": {
+      "title": "Vorlagen",
+      "header_template": "Kopfzeilen-Vorlage",
+      "footer_template": "Fußzeilen-Vorlage",
+      "syntax_help": "Verwenden Sie Handlebars-Syntax für Variablen",
+      "variables": {
+        "title": "Verfügbare Variablen",
+        "branch": "Filiale: name, email, phone, address, city, postcode, country",
+        "document": "Dokument: type, generated_at, expires_at"
+      }
+    },
+    "margins": {
+      "title": "Seitenränder",
+      "description": "Ränder in Punkten festlegen (72 Punkte = 1 Zoll)",
+      "top": "Oberer Rand",
+      "right": "Rechter Rand",
+      "bottom": "Unterer Rand",
+      "left": "Linker Rand",
+      "unit": "Punkte",
+      "conversion": "72 Punkte = 1 Zoll"
+    },
+    "status": {
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "make_active": "Aktivieren"
+    },
+    "actions": {
+      "create": "Layout-Konfiguration erstellen",
+      "update": "Konfiguration aktualisieren",
+      "delete": "Konfiguration löschen",
+      "preview": "Vorschau",
+      "reset_to_defaults": "Auf Standardwerte zurücksetzen"
+    },
+    "messages": {
+      "created_successfully": "Dokumentenlayout-Konfiguration erfolgreich erstellt",
+      "updated_successfully": "Dokumentenlayout-Konfiguration erfolgreich aktualisiert",
+      "deleted_successfully": "Dokumentenlayout-Konfiguration erfolgreich gelöscht",
+      "activated_successfully": "Konfiguration erfolgreich aktiviert",
+      "logo_uploaded_successfully": "Logo erfolgreich hochgeladen",
+      "no_active_configuration": "Keine aktive Konfiguration für diese Filiale gefunden",
+      "configuration_not_found": "Konfiguration nicht gefunden"
+    },
+    "validation": {
+      "branch_required": "Filiale ist erforderlich",
+      "logo_position_invalid": "Ungültige Logo-Position",
+      "margins_invalid": "Ränder müssen zwischen 0 und 500 Punkten liegen",
+      "file_too_large": "Dateigröße muss weniger als 2MB betragen",
+      "invalid_file_type": "Nur JPEG-, PNG-, GIF- und WebP-Dateien sind erlaubt",
+      "template_syntax_error": "Ungültige Vorlagen-Syntax"
+    },
+    "business_rules": {
+      "unique_active_per_branch": "Nur eine aktive Konfiguration pro Filiale erlaubt",
+      "auto_deactivate_previous": "Das Erstellen einer neuen aktiven Konfiguration deaktiviert die vorherige",
+      "authentication_required": "Authentifizierung für alle Operationen erforderlich",
+      "manage_permission_required": "MANAGE_DOCUMENT_TEMPLATE Berechtigung für Erstellen/Aktualisieren/Löschen erforderlich",
+      "read_permission_required": "READ_DOCUMENT_TEMPLATE Berechtigung zum Anzeigen erforderlich"
+    }
+  }
+}

@@ -1,0 +1,290 @@
+import { Prisma } from "@prisma/client";
+import prisma from "../../../prismaClient.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { uploadFileService } from "./files-service.js";
+import { getFileSignedUrl } from "../../files/signedUrlService.js";
+import { env } from "@/config/env.js";
+import sharp from "sharp";
+
+// Logo upload specific configurations
+const LOGO_MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/svg+xml",
+];
+const LOGO_FORM_FIELD_NAME = "logo";
+const DEFAULT_PAGE_MARGINS = {
+  top: 72, // 1 inch in points (72 points = 1 inch)
+  right: 72,
+  bottom: 72,
+  left: 72,
+};
+
+// Validation constraints
+const MARGIN_MIN_VALUE = 0;
+const MARGIN_MAX_VALUE = 500;
+const POINTS_PER_INCH = 72;
+
+type LogoType = "SQUARE" | "HORIZONTAL" | "VERTICAL";
+type LogoPosition =
+  | "TOP_LEFT"
+  | "TOP_CENTER"
+  | "TOP_RIGHT"
+  | "HEADER_LEFT"
+  | "HEADER_CENTER"
+  | "HEADER_RIGHT";
+
+interface LogoUploadData {
+  name: string;
+  data: Buffer;
+  mimetype: string;
+  size: number;
+}
+
+interface UpdateLayoutConfigData {
+  logo_position?: LogoPosition;
+  page_margins?: {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+  };
+}
+
+/**
+ * Validates logo file upload constraints
+ */
+function validateLogoFile(file: LogoUploadData): void {
+  // Check file size
+  if (file.size > LOGO_MAX_FILE_SIZE) {
+    throw new BadRequestError(
+      `Logo file size exceeds maximum allowed size of ${LOGO_MAX_FILE_SIZE / (1024 * 1024)}MB`
+    );
+  }
+
+  // Check file type
+  if (!ALLOWED_IMAGE_TYPES.includes(file.mimetype.toLowerCase())) {
+    throw new BadRequestError(
+      `Invalid logo file type. Allowed types: ${ALLOWED_IMAGE_TYPES.join(", ")}`
+    );
+  }
+
+  // Check file has data
+  if (!file.data || file.data.length === 0) {
+    throw new BadRequestError("Logo file data is empty");
+  }
+}
+
+/**
+ * Analyzes image dimensions to determine logo type
+ */
+async function detectLogoType(imageBuffer: Buffer): Promise<LogoType> {
+  try {
+    const metadata = await sharp(imageBuffer).metadata();
+
+    if (!metadata.width || !metadata.height) {
+      throw new BadRequestError("Unable to read image dimensions");
+    }
+
+    const aspectRatio = metadata.width / metadata.height;
+
+    // Define aspect ratio thresholds
+    if (aspectRatio >= 0.8 && aspectRatio <= 1.2) {
+      return "SQUARE"; // Nearly square (±20% tolerance)
+    } else if (aspectRatio > 1.2) {
+      return "HORIZONTAL"; // Wider than tall
+    } else {
+      return "VERTICAL"; // Taller than wide
+    }
+  } catch (error) {
+    throw new BadRequestError(`Invalid image file: ${error.message}`);
+  }
+}
+
+/**
+ * Uploads logo to private S3 bucket and creates file record
+ */
+export async function uploadLogoService({
+  file,
+  tx,
+}: {
+  file: LogoUploadData;
+  tx?: Prisma.TransactionClient;
+}): Promise<{
+  fileRecord: any;
+  logoType: LogoType;
+}> {
+  // Validate file constraints
+  validateLogoFile(file);
+
+  // Detect logo type from image dimensions
+  const logoType = await detectLogoType(file.data);
+
+  // Upload to private S3 bucket
+  const { fileRecord } = await uploadFileService({
+    file: {
+      name: `logo_${Date.now()}_${file.name}`,
+      data: file.data,
+      mimetype: file.mimetype,
+      size: file.size,
+    },
+    bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
+    tx,
+  });
+
+  return { fileRecord, logoType };
+}
+
+/**
+ * Updates the global document layout configuration
+ */
+export async function updateDocumentLayoutConfigService({
+  data,
+  logoFile,
+}: {
+  data: UpdateLayoutConfigData;
+  logoFile?: LogoUploadData;
+}): Promise<any> {
+  return await prisma.$transaction(async tx => {
+    // Get the current configuration (should only be one)
+    const existingConfig = await tx.documentLayoutConfiguration.findFirst({
+      where: { deleted_at: null },
+      include: { logo_file: true },
+    });
+
+    if (!existingConfig) {
+      throw new NotFoundError("Document layout configuration not found");
+    }
+
+    let logoFileId = existingConfig.logo_file_id;
+    let logoType = existingConfig.logo_type;
+
+    // Upload new logo if provided
+    if (logoFile) {
+      const logoUploadResult = await uploadLogoService({ file: logoFile, tx });
+      logoFileId = logoUploadResult.fileRecord.id;
+      logoType = logoUploadResult.logoType;
+    }
+
+    // Update configuration
+    const updateData: any = {
+      logo_file_id: logoFileId,
+      logo_type: logoType,
+    };
+
+    // Only include logo_position if explicitly provided
+    if (data.logo_position !== undefined) {
+      updateData.logo_position = data.logo_position;
+    }
+
+    // Only include page_margins if explicitly provided
+    // Use Object.keys check to ensure we update even when margins contain 0 values
+    if (data.page_margins !== undefined && data.page_margins !== null) {
+      // Ensure it's a proper object, not a string
+      if (typeof data.page_margins === "string") {
+        try {
+          updateData.page_margins = JSON.parse(data.page_margins);
+        } catch (e) {
+          throw new BadRequestError("Invalid page_margins format");
+        }
+      } else {
+        updateData.page_margins = data.page_margins;
+      }
+    }
+
+    const updatedConfig = await tx.documentLayoutConfiguration.update({
+      where: { id: existingConfig.id },
+      data: updateData,
+      include: {
+        logo_file: true,
+      },
+    });
+
+    return updatedConfig;
+  });
+}
+
+/**
+ * Validates and normalizes page margins to ensure all values are numbers
+ * Explicitly handles 0 as a valid value and converts string numbers to actual numbers
+ */
+function normalizePageMargins(margins: any): typeof DEFAULT_PAGE_MARGINS {
+  if (!margins || typeof margins !== "object") {
+    return DEFAULT_PAGE_MARGINS;
+  }
+
+  // Helper to convert to number safely
+  const toNumber = (val: any, defaultVal: number): number => {
+    if (typeof val === "number" && !isNaN(val)) {
+      return val;
+    }
+    if (typeof val === "string") {
+      const parsed = parseFloat(val);
+      if (!isNaN(parsed)) {
+        return parsed;
+      }
+    }
+    return defaultVal;
+  };
+
+  return {
+    top: toNumber(margins.top, DEFAULT_PAGE_MARGINS.top),
+    right: toNumber(margins.right, DEFAULT_PAGE_MARGINS.right),
+    bottom: toNumber(margins.bottom, DEFAULT_PAGE_MARGINS.bottom),
+    left: toNumber(margins.left, DEFAULT_PAGE_MARGINS.left),
+  };
+}
+
+/**
+ * Gets the global document layout configuration
+ */
+export async function getDocumentLayoutConfigService(): Promise<any | null> {
+  const config = await prisma.documentLayoutConfiguration.findFirst({
+    where: { deleted_at: null },
+    include: { logo_file: true },
+    orderBy: { created_at: "desc" },
+  });
+
+  if (!config) {
+    return null;
+  }
+
+  // Normalize page margins to ensure they're valid
+  config.page_margins = normalizePageMargins(config.page_margins);
+
+  // Generate presigned URL for logo if it exists
+  if (config.logo_file_id && config.logo_file) {
+    try {
+      const logoUrl = await getFileSignedUrl(config.logo_file_id, 7200); // 2 hour expiry for PDF generation
+      // Replace the URL in the logo_file object
+      config.logo_file.url = logoUrl;
+    } catch (error) {
+      console.warn(`Failed to generate presigned URL for logo file ${config.logo_file_id}:`, error);
+      // Keep the original URL if presigned URL generation fails
+    }
+  }
+
+  return config;
+}
+
+/**
+ * Gets default page margins configuration
+ */
+export function getDefaultPageMargins() {
+  return DEFAULT_PAGE_MARGINS;
+}
+
+export type { LogoType, LogoPosition, LogoUploadData, UpdateLayoutConfigData };
+
+export {
+  LOGO_MAX_FILE_SIZE,
+  ALLOWED_IMAGE_TYPES,
+  LOGO_FORM_FIELD_NAME,
+  MARGIN_MIN_VALUE,
+  MARGIN_MAX_VALUE,
+  POINTS_PER_INCH,
+};

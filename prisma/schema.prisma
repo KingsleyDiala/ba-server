@@ -461,44 +461,45 @@ model Vehicle {
 }
 
 model Branch {
-  id                 String              @id @default(uuid()) @db.VarChar(50)
-  name               String              @unique @db.VarChar(100)
-  address            String              @db.VarChar(80)
-  city               String              @db.VarChar(30)
-  postcode           String              @db.VarChar(10)
-  country            String              @db.VarChar(30)
-  email              String?              @db.VarChar(80)
-  phone              String?              @db.VarChar(80)
-  created_at         DateTime            @default(now()) @db.Timestamp(6)
-  deleted_at         DateTime?           @db.Timestamp(6)
-  archived_at        DateTime?           @db.Timestamp(6)
-  is_active          Boolean             @default(true)
-  updated_at         DateTime?           @updatedAt
-  benefactors        Benefactor[]
-  document_templates DocumentTemplate[]
-  instructors        DrivingInstructor[]
-  students           Student[]
-  courses            TrainingCourse[]
+  id                       String                        @id @default(uuid()) @db.VarChar(50)
+  name                     String                        @unique @db.VarChar(100)
+  address                  String                        @db.VarChar(80)
+  city                     String                        @db.VarChar(30)
+  postcode                 String                        @db.VarChar(10)
+  country                  String                        @db.VarChar(30)
+  email                    String?                       @db.VarChar(80)
+  phone                    String?                       @db.VarChar(80)
+  created_at               DateTime                      @default(now()) @db.Timestamp(6)
+  deleted_at               DateTime?                     @db.Timestamp(6)
+  archived_at              DateTime?                     @db.Timestamp(6)
+  is_active                Boolean                       @default(true)
+  updated_at               DateTime?                     @updatedAt
+  benefactors              Benefactor[]
+  document_templates       DocumentTemplate[]
+  instructors              DrivingInstructor[]
+  students                 Student[]
+  courses                  TrainingCourse[]
 }
 
 model File {
-  id                          String                @id @default(uuid())
+  id                          String                        @id @default(uuid())
   bucket                      String
   file_name                   String
   original_name               String
   size                        Int
-  created_at                  DateTime              @default(now())
-  updated_at                  DateTime?             @updatedAt
+  created_at                  DateTime                      @default(now())
+  updated_at                  DateTime?                     @updatedAt
   type                        String
   url                         String
   instructors                 DrivingInstructor[]
   feat_images                 FeaturedImage[]
   students                    Student[]
-  student_document_pdfs       StudentDocument[]     @relation("StudentDocumentPdfFile")
-  student_document_signatures StudentDocument[]     @relation("StudentDocumentSignature")
+  student_document_pdfs       StudentDocument[]             @relation("StudentDocumentPdfFile")
+  student_document_signatures StudentDocument[]             @relation("StudentDocumentSignature")
   training_appointments       TrainingAppointment[]
   training_invoices           TrainingInvoice[]
   users                       User[]
+  document_layout_logos       DocumentLayoutConfiguration[] @relation("DocumentLayoutLogo")
 }
 
 model FeaturedImage {
@@ -594,7 +595,7 @@ model TrainingAppointment {
 model TrainingHours {
   id                String              @id @default(uuid())
   class_id          String
-  type              String              @db.VarChar(25)
+  type              String              @db.VarChar(50)
   mandatory_hours   Int
   created_at        DateTime            @default(now()) @db.Timestamp(6)
   deleted_at        DateTime?           @db.Timestamp(6)
@@ -617,7 +618,7 @@ model TrainingProgress {
   class_id         String
   archived_at      DateTime?      @db.Timestamp(6)
   updated_at       DateTime       @updatedAt
-  type             String         @db.VarChar(25)
+  type             String         @db.VarChar(50)
   training_hour_id String?
   class            Class          @relation(fields: [class_id], references: [id])
   student          Student        @relation(fields: [student_id], references: [id])
@@ -918,6 +919,7 @@ model StudentDocument {
   compliance_checked_by String?
   gdpr_consent_given    Boolean               @default(false)
   gdpr_consent_at       DateTime?             @db.Timestamp(6)
+  signature_required    Boolean               @default(false)
   version_used          String?               @db.VarChar(20)
   audit_logs            DocumentAuditLog[]
   pdf_file              File?                 @relation("StudentDocumentPdfFile", fields: [pdf_file_id], references: [id])
@@ -1075,4 +1077,35 @@ enum DocumentPriority {
   MEDIUM
   HIGH
   URGENT
+}
+
+model DocumentLayoutConfiguration {
+  id                    String    @id @default(uuid()) @db.VarChar(36)
+  logo_file_id          String?
+  logo_type             LogoType? @default(SQUARE)
+  logo_position         LogoPosition @default(TOP_LEFT)
+  page_margins          Json      // { top: 72, right: 72, bottom: 72, left: 72 } - in points
+  created_at            DateTime  @default(now())
+  updated_at            DateTime? @updatedAt
+  deleted_at            DateTime?
+  
+  // Relations
+  logo_file             File?     @relation("DocumentLayoutLogo", fields: [logo_file_id], references: [id])
+  
+  @@index([created_at])
+}
+
+enum LogoType {
+  SQUARE      // 1:1 ratio - ideal for logos, icons
+  HORIZONTAL  // landscape - wider than tall  
+  VERTICAL    // portrait - taller than wide
+}
+
+enum LogoPosition {
+  TOP_LEFT
+  TOP_CENTER
+  TOP_RIGHT
+  HEADER_LEFT    // Within header template
+  HEADER_CENTER  // Within header template  
+  HEADER_RIGHT   // Within header template
 }

@@ -17,6 +17,11 @@ import {
   getTemplateDependenciesController,
 } from "../controllers/document-controller.js";
 import {
+  updateDocumentLayoutConfig,
+  getDocumentLayoutConfig,
+  getDocumentLayoutDefaults,
+} from "../controllers/document-layout-controller.js";
+import {
   authenticateAccount,
   authorizeAccountPermissions,
 } from "../middleware/account-auth-middleware.js";
@@ -29,6 +34,7 @@ import {
   validateDocumentQuery,
   validatePreviewTemplate,
   validateAutoGenerate,
+  validateGenerateDocumentByType,
   validateGenerateDocumentParams,
 } from "../middleware/validators/document-validators.js";
 import auditLogMiddleware, { auditAction } from "../middleware/auditLogMiddleware.js";
@@ -130,6 +136,7 @@ documentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions(["CREATE_STUDENT_DOCUMENT"]),
   validateGenerateDocumentParams,
+  validateGenerateDocumentByType,
   auditLogMiddleware("StudentDocument"),
   generateDocumentController
 );
@@ -191,6 +198,35 @@ documentRoutes.get(
   validateStudentId,
   auditLogMiddleware("StudentDocument"),
   exportDataController
+);
+
+/**
+ * Document Layout Configuration Routes
+ */
+
+// Get default layout configuration options
+documentRoutes.get(
+  "/layout-config/defaults",
+  authenticateAccount,
+  authorizeAccountPermissions(["MANAGE_DOCUMENT_TEMPLATE"]),
+  getDocumentLayoutDefaults
+);
+
+// Update the global document layout configuration
+documentRoutes.patch(
+  "/layout-config",
+  authenticateAccount,
+  authorizeAccountPermissions(["MANAGE_DOCUMENT_TEMPLATE"]),
+  auditLogMiddleware("DocumentLayoutConfiguration"),
+  updateDocumentLayoutConfig
+);
+
+// Get the global document layout configuration
+documentRoutes.get(
+  "/layout-config",
+  authenticateAccount,
+  authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
+  getDocumentLayoutConfig
 );
 
 export default documentRoutes;

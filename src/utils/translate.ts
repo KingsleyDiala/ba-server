@@ -106,6 +106,14 @@ function getErrorFallback(key: string, options?: any): string {
       return `${entity || "Record"} not found`;
     },
     "validation.invalid_ids": (opts: any) => `Records not found! ${opts?.ids || ""}.`,
+
+    // Document errors
+    "document.contract_id_required":
+      "Contract ID is required for training contract document generation",
+    "document.no_price_list_configured":
+      "No price list configured for this student. Please configure pricing before generating the contract.",
+    "document.pricing_not_configured": (opts: any) =>
+      `Pricing for '${opts?.entryType}' not configured for license class '${opts?.licenseClass}'. Please configure pricing before generating the contract.`,
   };
 
   const fallback = fallbackMessages[key];

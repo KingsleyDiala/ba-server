@@ -92,6 +92,10 @@ async function seedPermissions() {
     { name: "READ_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen lesen" },
     { name: "UPDATE_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen bearbeiten" },
     { name: "DELETE_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen löschen" },
+    {
+      name: "MANAGE_DOCUMENT_TEMPLATE",
+      description: "Dokumentvorlagen und Layout-Konfigurationen verwalten",
+    },
 
     // Student Document Management (Specific permissions)
     { name: "CREATE_STUDENT_DOCUMENT", description: "Schülerdokumente erstellen" },
@@ -175,6 +179,7 @@ async function seedRolePermissions() {
         "READ_DOCUMENT_TEMPLATE",
         "UPDATE_DOCUMENT_TEMPLATE",
         "DELETE_DOCUMENT_TEMPLATE",
+        "MANAGE_DOCUMENT_TEMPLATE",
         "CREATE_STUDENT_DOCUMENT",
         "READ_STUDENT_DOCUMENT",
         "UPDATE_STUDENT_DOCUMENT",
@@ -216,6 +221,7 @@ async function seedRolePermissions() {
         "READ_DOCUMENT_TEMPLATE",
         "UPDATE_DOCUMENT_TEMPLATE",
         "DELETE_DOCUMENT_TEMPLATE",
+        "MANAGE_DOCUMENT_TEMPLATE",
         "CREATE_STUDENT_DOCUMENT",
         "READ_STUDENT_DOCUMENT",
         "UPDATE_STUDENT_DOCUMENT",
