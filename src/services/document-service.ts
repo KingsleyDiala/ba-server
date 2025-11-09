@@ -11,6 +11,8 @@ import {
   StudentDocumentStatus,
   DocumentPriority,
   Prisma,
+  Student,
+  Branch,
 } from "@prisma/client";
 import {
   GenerateSpecificDocumentsOptions,
@@ -23,6 +25,7 @@ import {
 } from "../types/services/document-service.js";
 
 // Import utility functions
+import { formatDate } from "../utils/format-date.js";
 import {
   validateTipTapJSON,
   processTipTapTemplate,
@@ -147,55 +150,6 @@ function getGenericDocumentVariables(student: Student & { branch: Branch }, docu
       birthday: student.birthday ? formatDate(new Date(student.birthday)) : "",
     },
     // Document metadata
-    document: {
-      id: documentId,
-      generated_date: formatDate(new Date()),
-    },
-  };
-}
-
-function getDataschutzVariables(student: Student & { branch: Branch }, documentId: string) {
-  const branch = student.branch;
-
-  return {
-    // Company information from student's branch
-    company: {
-      name: branch.name || "",
-      address: branch.address || "",
-      city: branch.city || "",
-      postcode: branch.postcode || "",
-      country: branch.country || "Deutschland",
-      email: branch.email || "",
-      phone: branch.phone || "",
-      // Additional branch fields that might be useful
-      is_active: branch.is_active || false,
-    },
-    // Branch information (kept for backward compatibility)
-    branch: {
-      name: branch.name || "",
-      address: branch.address || "",
-      city: branch.city || "",
-      postcode: branch.postcode || "",
-      email: branch.email || "",
-      phone: branch.phone || "",
-    },
-    // Student information
-    student: {
-      first_name: student.first_name || "",
-      last_name: student.last_name || "",
-      email: student.email || "",
-      address: student.address || "",
-      city: student.city || "",
-      postcode: student.postcode || "",
-    },
-    privacy: {
-      // Use branch information as privacy authority
-      authority_city: branch.city || "",
-      authority_address: branch.address || "",
-      authority_postcode: branch.postcode || "",
-      authority_website: "https://www.baden-wuerttemberg.datenschutz.de",
-      supervisory_authority: `Landesbeauftragte für Datenschutz und Informationsfreiheit ${branch.city || ""}`,
-    },
     document: {
       id: documentId,
       generated_date: formatDate(new Date()),
