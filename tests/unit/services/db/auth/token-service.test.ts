@@ -525,7 +525,7 @@ describe("Token Service Tests", () => {
       expect(mockResponse.cookie).toHaveBeenCalledWith("accessToken", "access-token", {
         httpOnly: true,
         secure: true,
-        sameSite: "strict",
+        sameSite: "none", // Changed from 'strict' to 'none' for cross-origin production
         maxAge: 15 * 60 * 1000, // 15 minutes
         path: "/",
       });
@@ -533,7 +533,7 @@ describe("Token Service Tests", () => {
       expect(mockResponse.cookie).toHaveBeenCalledWith("refreshToken", "refresh-token", {
         httpOnly: true,
         secure: true,
-        sameSite: "strict",
+        sameSite: "none", // Changed from 'strict' to 'none' for cross-origin production
         maxAge: 6 * 60 * 60 * 1000, // 6 hours
         path: "/",
       });
@@ -541,7 +541,7 @@ describe("Token Service Tests", () => {
       expect(mockResponse.cookie).toHaveBeenCalledWith("deviceId", "test-device-id", {
         httpOnly: true,
         secure: true,
-        sameSite: "strict",
+        sameSite: "none", // Changed from 'strict' to 'none' for cross-origin production
         maxAge: 6 * 60 * 60 * 1000, // 6 hours
         path: "/",
       });
