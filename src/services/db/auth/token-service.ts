@@ -305,6 +305,9 @@ export async function revokeAccountTokens(accountId: string): Promise<void> {
 
 /**
  * Set HTTP-only cookies for tokens and device ID
+ *
+ * Production (cross-origin): sameSite='none' + secure=true required for Vercel/cross-domain
+ * Development (same-origin): sameSite='strict' + secure=false for localhost testing
  */
 export function setTokenCookies(
   res: Response,
@@ -314,34 +317,32 @@ export function setTokenCookies(
 ): void {
   const isProduction = process.env.NODE_ENV === "production";
 
-  // Set access token cookie
-  res.cookie("accessToken", tokens.accessToken, {
+  // For production cross-origin requests (e.g., Vercel frontend), use 'none'
+  // For development same-origin requests, use 'strict'
+  const cookieOptions = {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: "strict",
-    maxAge: ACCESS_TOKEN_EXPIRY_MS,
+    secure: isProduction, // true in production (HTTPS required)
+    sameSite: (isProduction ? "none" : "strict") as "none" | "strict",
     path: "/",
     ...(domain && { domain }),
+  };
+
+  // Set access token cookie
+  res.cookie("accessToken", tokens.accessToken, {
+    ...cookieOptions,
+    maxAge: ACCESS_TOKEN_EXPIRY_MS,
   });
 
   // Set refresh token cookie
   res.cookie("refreshToken", tokens.refreshToken, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: "strict",
+    ...cookieOptions,
     maxAge: REFRESH_TOKEN_EXPIRY_MS,
-    path: "/", // Make refresh token available to all paths
-    ...(domain && { domain }),
   });
 
   // Set device ID cookie
   res.cookie("deviceId", deviceId, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: "strict",
+    ...cookieOptions,
     maxAge: REFRESH_TOKEN_EXPIRY_MS, // Same as refresh token
-    path: "/",
-    ...(domain && { domain }),
   });
 }
 

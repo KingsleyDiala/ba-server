@@ -51,11 +51,23 @@ export function createServer() {
   // Trust Render's proxy (specific IPs or 'loopback' for safety)
   app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
 
+  // CORS configuration for production cross-origin requests
   const corsOptions = {
     origin: env.CORS_ORIGINS.split(","),
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
-    credentials: true,
+    credentials: true, // Required for cookies in cross-origin requests
     optionSuccessStatus: 200,
+    // Expose Set-Cookie header to allow cookies to be set cross-origin
+    exposedHeaders: ["Set-Cookie", "set-cookie"],
+    // Allow credentials-related headers
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+      "Accept",
+      "Accept-Language",
+      "X-Device-Id",
+    ],
   };
 
   app.use(cors(corsOptions));
