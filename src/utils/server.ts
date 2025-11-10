@@ -56,7 +56,7 @@ export function createServer() {
     origin: env.CORS_ORIGINS.split(","),
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
     credentials: true, // Required for cookies in cross-origin requests
-    optionSuccessStatus: 200,
+    optionsSuccessStatus: 200,
     // Expose Set-Cookie header to allow cookies to be set cross-origin
     exposedHeaders: ["Set-Cookie", "set-cookie"],
     // Allow credentials-related headers
