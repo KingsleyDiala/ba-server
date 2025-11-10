@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import { customLimiter, globalLimiter, authLimiter } from "@/middleware/rateLimiterMiddlware.js";
 import { decryptNextAuthToken } from "@/middleware/nextauth-middleware.js";
 import { setupI18n } from "@/middleware/i18n-middleware.js";
+import { debugCookieMiddleware } from "@/middleware/debug-cookie-middleware.js";
 import accountRoutes from "@/routes/account-routes.js";
 import adminRoutes from "@/routes/admin-routes.js";
 import userRoutes from "@/routes/userRoutes.js";
@@ -87,6 +88,12 @@ export function createServer() {
   app.use(express.urlencoded({ extended: true }));
 
   app.use(cookieParser());
+
+  // Debug middleware for cookie troubleshooting (enable with DEBUG_COOKIES=true)
+  if (process.env.DEBUG_COOKIES === "true") {
+    console.log("🐛 Cookie debug middleware enabled");
+    app.use(debugCookieMiddleware);
+  }
 
   // Setup i18n middleware for internationalization
   app.use(setupI18n);

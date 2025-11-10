@@ -306,8 +306,17 @@ export async function revokeAccountTokens(accountId: string): Promise<void> {
 /**
  * Set HTTP-only cookies for tokens and device ID
  *
- * Production (cross-origin): sameSite='none' + secure=true required for Vercel/cross-domain
- * Development (same-origin): sameSite='strict' + secure=false for localhost testing
+ * CRITICAL for Cross-Origin (Vercel Frontend):
+ * - sameSite='none' (lowercase, NOT 'None') is REQUIRED for cross-domain
+ * - secure=true is REQUIRED with sameSite='none'
+ * - domain should NOT be set (defaults to backend domain, browser handles cross-origin)
+ * - httpOnly=true prevents JavaScript access (security)
+ * - credentials=true must be set in CORS and frontend requests
+ *
+ * Cookie Behavior:
+ * - Cookies are set by backend domain (e.g., api.example.com)
+ * - Browser automatically sends them with credentialed requests
+ * - Frontend MUST include withCredentials:true or credentials:'include'
  */
 export function setTokenCookies(
   res: Response,
@@ -317,6 +326,7 @@ export function setTokenCookies(
 ): void {
   const isProduction = process.env.NODE_ENV === "production";
 
+  // CRITICAL: Use lowercase 'none' not 'None'
   // For production cross-origin requests (e.g., Vercel frontend), use 'none'
   // For development same-origin requests, use 'strict'
   const cookieOptions = {
@@ -324,8 +334,22 @@ export function setTokenCookies(
     secure: isProduction, // true in production (HTTPS required)
     sameSite: (isProduction ? "none" : "strict") as "none" | "strict",
     path: "/",
+    // DO NOT set domain - let browser handle it for cross-origin
+    // Only include domain if explicitly provided (usually for subdomain sharing)
     ...(domain && { domain }),
   };
+
+  // Log cookie configuration in development for debugging
+  if (process.env.NODE_ENV === "development" || process.env.DEBUG_COOKIES === "true") {
+    console.log("🍪 Setting authentication cookies with options:", {
+      sameSite: cookieOptions.sameSite,
+      secure: cookieOptions.secure,
+      httpOnly: cookieOptions.httpOnly,
+      path: cookieOptions.path,
+      domain: domain || "not set (backend domain)",
+      environment: process.env.NODE_ENV,
+    });
+  }
 
   // Set access token cookie
   res.cookie("accessToken", tokens.accessToken, {
