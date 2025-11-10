@@ -341,6 +341,7 @@ export function setTokenCookies(
 
   // Log cookie configuration in development for debugging
   if (process.env.NODE_ENV === "development" || process.env.DEBUG_COOKIES === "true") {
+    // eslint-disable-next-line no-console
     console.log("🍪 Setting authentication cookies with options:", {
       sameSite: cookieOptions.sameSite,
       secure: cookieOptions.secure,

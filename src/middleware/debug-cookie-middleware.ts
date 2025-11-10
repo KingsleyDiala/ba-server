@@ -14,7 +14,9 @@ export function debugCookieMiddleware(req: Request, res: Response, next: NextFun
   }
 
   // Log incoming request details
+  // eslint-disable-next-line no-console
   console.log("\n=== 🔍 Cookie Debug Info ===");
+  // eslint-disable-next-line no-console
   console.log("Request:", {
     method: req.method,
     path: req.path,
@@ -22,6 +24,7 @@ export function debugCookieMiddleware(req: Request, res: Response, next: NextFun
     referer: req.headers.referer || "none",
   });
 
+  // eslint-disable-next-line no-console
   console.log("Cookies received:", {
     accessToken: req.cookies?.accessToken ? "✓ present" : "✗ missing",
     refreshToken: req.cookies?.refreshToken ? "✓ present" : "✗ missing",
@@ -33,6 +36,7 @@ export function debugCookieMiddleware(req: Request, res: Response, next: NextFun
   const originalSetHeader = res.setHeader.bind(res);
   res.setHeader = function (name: string, value: any) {
     if (name.toLowerCase() === "set-cookie") {
+      // eslint-disable-next-line no-console
       console.log("Set-Cookie headers:", Array.isArray(value) ? value : [value]);
     }
     return originalSetHeader(name, value);
@@ -40,12 +44,14 @@ export function debugCookieMiddleware(req: Request, res: Response, next: NextFun
 
   // Log CORS headers on response
   res.on("finish", () => {
+    // eslint-disable-next-line no-console
     console.log("Response:", {
       status: res.statusCode,
       corsOrigin: res.getHeader("Access-Control-Allow-Origin") || "not set",
       corsCredentials: res.getHeader("Access-Control-Allow-Credentials") || "not set",
       corsExposedHeaders: res.getHeader("Access-Control-Expose-Headers") || "not set",
     });
+    // eslint-disable-next-line no-console
     console.log("=== End Debug Info ===\n");
   });
 

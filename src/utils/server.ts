@@ -91,6 +91,7 @@ export function createServer() {
 
   // Debug middleware for cookie troubleshooting (enable with DEBUG_COOKIES=true)
   if (process.env.DEBUG_COOKIES === "true") {
+    // eslint-disable-next-line no-console
     console.log("🐛 Cookie debug middleware enabled");
     app.use(debugCookieMiddleware);
   }
