@@ -1,4 +1,4 @@
-import express from "express";
+import express, { RequestHandler } from "express";
 import {
   registerStudent,
   updateStudent,
@@ -6,102 +6,115 @@ import {
   getStudents,
   getStudent,
   getStudentsInstructorsController,
-} from "../../controllers/fahrschule/studentController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+  getStudentDocumentsController,
+  generateStudentDocumentsController,
+  generateSpecificStudentDocumentController,
+  checkStudentDocumentStatusController,
+  signStudentDocumentController,
+} from "@/controllers/fahrschule/studentController.js";
+
+// Utility type to safely cast typed handlers to Express RequestHandler
+const asRequestHandler = <T>(handler: T): RequestHandler => handler as unknown as RequestHandler;
+import {
+  authenticateAccount,
+  authorizeAccountPermissions,
+} from "@/middleware/account-auth-middleware.js";
 import {
   createStudentValidatorMiddleware as validateCreateBody,
   editStudentValidatorMiddleware as validateUpdateBody,
-} from "../../middleware/validators/fahrschule/studentValidationMiddleware.js";
-import { StudentCreateInput } from "src/services/db/fahrschule/students.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
-
-const allowedFields: (keyof StudentCreateInput)[] = [
-  "id",
-  "first_name",
-  "last_name",
-  "middle_name",
-  "gender",
-  "birthday",
-  "email",
-  "telephone",
-  "address",
-  "city",
-  "postcode",
-  "registered_at",
-  "salutation",
-  "issue_type",
-  "language",
-  "citizenship",
-  "visual_aid",
-  "deleted_at",
-  "application_date",
-  "archived_at",
-  "extra_personal_info",
-  "extra_training_info",
-  "place_of_birth",
-  "return_number",
-  "test_center",
-  "title",
-  "balance",
-  "paid",
-  "country",
-  "expiration_date",
-  "total",
-  "registration_date",
-  "status",
-  "branch_id",
-  "image_id",
-  "price_list_id",
-  "benefactors",
-  "classes",
-  "instructors",
-  "payment_methods",
-  "courses",
-  "tuvs",
-];
-
-const allowedEditFields = [
-  ...allowedFields,
-  "deleted_at",
-  "tests",
-  "trainings",
-  "appointments",
-  "tickets",
-  "orders",
-  "archived_at",
-  "status",
-];
+} from "@/middleware/validators/fahrschule/studentValidationMiddleware.js";
+import {
+  validateSignatureUpload,
+  validateStudentDocumentParams,
+  validateGetStudentDocuments,
+} from "@/middleware/validators/document-validators.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import fileUpload from "express-fileupload";
 
 const studentRoutes = express.Router();
+
+// Enable file upload middleware
+studentRoutes.use(fileUpload());
 
 studentRoutes
   .route("/")
   .post(
-    protect,
-    validateExactFields(allowedFields),
+    authenticateAccount,
+    authorizeAccountPermissions("WRITE_USERS"),
     validateCreateBody,
     auditLogMiddleware("Student"),
     registerStudent
   )
-  .delete(protect, auditLogMiddleware("Student"), deleteStudent)
-  .get(protect, getStudents);
+  .delete(
+    authenticateAccount,
+    authorizeAccountPermissions("DELETE_USERS"),
+    auditLogMiddleware("Student"),
+    deleteStudent
+  )
+  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getStudents);
 
 studentRoutes
   .route("/:id")
   .patch(
-    protect,
-    validateExactFields(allowedEditFields),
+    authenticateAccount,
+    authorizeAccountPermissions("WRITE_USERS"),
     validateUpdateBody,
     auditLogMiddleware("Student"),
     updateStudent
   )
-  .get(protect, getStudent);
+  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getStudent);
 
 studentRoutes.get(
   "/:id/instructors",
-  protect,
+  authenticateAccount,
+  authorizeAccountPermissions("READ_USERS"),
   getStudentsInstructorsController
+);
+
+// Get student documents
+studentRoutes.get(
+  "/:studentId/documents",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_DOCUMENTS"),
+  validateGetStudentDocuments,
+  asRequestHandler(getStudentDocumentsController)
+);
+
+// Check student document status (shows missing/required documents)
+studentRoutes.get(
+  "/:studentId/documents/status",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_DOCUMENTS"),
+  asRequestHandler(checkStudentDocumentStatusController)
+);
+
+// Generate missing documents for student (Failsafe - supports both bulk and specific)
+studentRoutes.post(
+  "/:studentId/documents/generate",
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_DOCUMENTS"),
+  auditLogMiddleware("StudentDocument"),
+  asRequestHandler(generateStudentDocumentsController)
+);
+
+// Generate a specific document for student by template ID
+studentRoutes.post(
+  "/:studentId/documents/generate/:templateId",
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_DOCUMENTS"),
+  auditLogMiddleware("StudentDocument"),
+  asRequestHandler(generateSpecificStudentDocumentController)
+);
+
+// Sign student document
+studentRoutes.post(
+  "/:studentId/documents/:documentId/sign",
+  authenticateAccount,
+  authorizeAccountPermissions("SIGN_DOCUMENTS"),
+  validateStudentDocumentParams,
+  validateSignatureUpload,
+  auditLogMiddleware("StudentDocument"),
+  asRequestHandler(signStudentDocumentController)
 );
 
 export default studentRoutes;

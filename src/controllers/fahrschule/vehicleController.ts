@@ -8,7 +8,8 @@ import {
   deleteVehicles,
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
-} from "../../services/db/fahrschule/vehicles.js";
+} from "@/services/db/fahrschule/vehicles.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get vehicles
 // route        GET api/v1/vehicles/
@@ -71,6 +72,9 @@ const updateVehicle: RequestHandler = asyncHandler(async (req, res, next) => {
 // @access      Public
 const deleteVehicle: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idArray = req.body.id;
 
     // Delete Record
@@ -78,7 +82,7 @@ const deleteVehicle: RequestHandler = asyncHandler(async (req, res, next) => {
 
     res.status(200).json({
       deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
+      message: rm.general.recordsDeleted(),
       records: idArray,
     });
   } catch (error) {
@@ -86,41 +90,37 @@ const deleteVehicle: RequestHandler = asyncHandler(async (req, res, next) => {
   }
 });
 
-const checkVehicleAvailabilityController: RequestHandler = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const id: string = req.params?.id;
-      const queries: { start: string; end: string } = req.query as any;
+const checkVehicleAvailabilityController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const id: string = req.params?.id;
+    const queries: { start: string; end: string } = req.query as any;
 
-      const availability = await checkVehicleAvailabilityService({
-        vehicle_id: id,
-        start_date: queries.start,
-        end_date: queries.end,
-      });
+    const availability = await checkVehicleAvailabilityService({
+      vehicle_id: id,
+      start_date: queries.start,
+      end_date: queries.end,
+    });
 
-      res.status(200).json({ isAvailable: availability });
-    } catch (error) {
-      next(error);
-    }
+    res.status(200).json({ isAvailable: availability });
+  } catch (error) {
+    next(error);
   }
-);
+});
 
 // @desc        Get vehicle appointments days
 // route        GET api/v1/vehicles/id/appointments
 // @access      Private
-const getVehicleAppointmentsController: RequestHandler = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const { id }: { id?: string } = req.params;
+const getVehicleAppointmentsController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id }: { id?: string } = req.params;
 
-      const appointments = await getVehicleAppointmentsService(id, req.query);
+    const appointments = await getVehicleAppointmentsService(id, req.query);
 
-      res.status(200).json(appointments);
-    } catch (error) {
-      next(error);
-    }
+    res.status(200).json(appointments);
+  } catch (error) {
+    next(error);
   }
-);
+});
 
 export {
   registerVehicle,

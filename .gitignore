@@ -1,3 +1,27 @@
 .env
 node_modules
 .Ds_Store
+.cache
+
+# Build output
+dist/
+build/
+
+# Logs
+*.log
+logs/
+
+# Coverage reports
+coverage/
+
+# Environment files
+.env.local
+.env.production
+.env.staging
+
+# IDE files
+.vscode/
+.idea/
+
+# OS generated files
+Thumbs.db

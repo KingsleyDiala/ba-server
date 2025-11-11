@@ -20,16 +20,13 @@ import { DefaultArgs } from "@prisma/client/runtime/library";
 import { de } from "date-fns/locale";
 
 // Calculate overlap in minutes between two intervals
-export function calculateOverlapMinutes(
-  startA: Date,
-  endA: Date,
-  startB: Date,
-  endB: Date
-) {
+export function calculateOverlapMinutes(startA: Date, endA: Date, startB: Date, endB: Date) {
   const overlapStart = max([startA, startB]);
   const overlapEnd = min([endA, endB]);
   // date-fns differenceInMinutes is more robust for DST/edge cases
-  if (isBefore(overlapEnd, overlapStart)) return 0;
+  if (isBefore(overlapEnd, overlapStart)) {
+    return 0;
+  }
   return differenceInMinutes(overlapEnd, overlapStart);
 }
 
@@ -83,9 +80,7 @@ export async function chargeStudentOrBenefactor(
   if (student && !student.benefactors.length) {
     const balance = new Prisma.Decimal(student.balance);
     const newBalance = balance.minus(chargeValue);
-    toPayIncrement = newBalance.isNegative()
-      ? newBalance.abs()
-      : new Prisma.Decimal(0.0);
+    toPayIncrement = newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0.0);
 
     await tx.student.update({
       where: { id: studentId },
@@ -98,9 +93,7 @@ export async function chargeStudentOrBenefactor(
     const benefactor = student.benefactors[0];
     const balance = new Prisma.Decimal(benefactor.balance);
     const newBalance = balance.minus(chargeValue);
-    toPayIncrement = newBalance.isNegative()
-      ? newBalance.abs()
-      : new Prisma.Decimal(0.0);
+    toPayIncrement = newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0.0);
 
     await tx.benefactor.update({
       where: { id: benefactor.id },
@@ -131,9 +124,7 @@ export async function chargeStudentOrBenefactorOnCreate(
     payer_student_id = student.id;
     const balance = new Prisma.Decimal(student.balance);
     const newBalance = balance.minus(priceValue);
-    toPayIncrement = newBalance.isNegative()
-      ? newBalance.abs()
-      : new Prisma.Decimal(0.0);
+    toPayIncrement = newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0.0);
 
     await tx.student.update({
       where: { id: student.id },
@@ -147,9 +138,7 @@ export async function chargeStudentOrBenefactorOnCreate(
     const benefactor = benefactors[0];
     const balance = new Prisma.Decimal(benefactor.balance);
     const newBalance = balance.minus(priceValue);
-    toPayIncrement = newBalance.isNegative()
-      ? newBalance.abs()
-      : new Prisma.Decimal(0.0);
+    toPayIncrement = newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0.0);
 
     await tx.benefactor.update({
       where: { id: benefactor.id },
@@ -186,16 +175,12 @@ export async function refundToOriginalPayer(
       select: { id: true, balance: true },
     });
     if (benefactor) {
-      const newBalance = new Prisma.Decimal(benefactor.balance).plus(
-        refundValue
-      );
+      const newBalance = new Prisma.Decimal(benefactor.balance).plus(refundValue);
       await tx.benefactor.update({
         where: { id: benefactor.id },
         data: {
           balance: newBalance,
-          to_pay: newBalance.isNegative()
-            ? newBalance.abs()
-            : new Prisma.Decimal(0),
+          to_pay: newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0),
         },
       });
     } else {
@@ -205,16 +190,12 @@ export async function refundToOriginalPayer(
         select: { id: true, balance: true },
       });
       if (student) {
-        const newBalance = new Prisma.Decimal(student.balance).plus(
-          refundValue
-        );
+        const newBalance = new Prisma.Decimal(student.balance).plus(refundValue);
         await tx.student.update({
           where: { id: student.id },
           data: {
             balance: newBalance,
-            to_pay: newBalance.isNegative()
-              ? newBalance.abs()
-              : new Prisma.Decimal(0),
+            to_pay: newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0),
           },
         });
       }
@@ -230,9 +211,7 @@ export async function refundToOriginalPayer(
         where: { id: student.id },
         data: {
           balance: newBalance,
-          to_pay: newBalance.isNegative()
-            ? newBalance.abs()
-            : new Prisma.Decimal(0),
+          to_pay: newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0),
         },
       });
     }
@@ -244,9 +223,7 @@ export function isInstructorUnavailable(
   date: Date
 ) {
   const slotDay = format(date, "EEEE", { locale: de });
-  return instructor.availability.some(
-    (e) => e.day === slotDay && e.is_available === false
-  );
+  return instructor.availability.some(e => e.day === slotDay && e.is_available === false);
 }
 
 export function findOverlappingAppointment(
@@ -255,8 +232,10 @@ export function findOverlappingAppointment(
   end: Date,
   excludeId: string | null = null
 ) {
-  return appointments.find((appointment) => {
-    if (excludeId && appointment.id === excludeId) return false;
+  return appointments.find(appointment => {
+    if (excludeId && appointment.id === excludeId) {
+      return false;
+    }
     const appointmentStart = parseISO(appointment.start.toISOString());
     const appointmentEnd = parseISO(appointment.end.toISOString());
     return areIntervalsOverlapping(

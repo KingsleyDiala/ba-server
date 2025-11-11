@@ -1,9 +1,10 @@
 import jwt from "jsonwebtoken";
 import { Response } from "express";
+import { env } from "@/config/env.js";
 
 const generateToken = (res: Response, userId: string) => {
   try {
-    const token = jwt.sign({ userId }, process.env.JWT_SECRET, {
+    const token = jwt.sign({ userId }, env.JWT_SECRET, {
       expiresIn: "1d",
     });
 

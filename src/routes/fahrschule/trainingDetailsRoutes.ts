@@ -4,15 +4,15 @@ import {
   updateTrainingDetailController,
   deleteTrainingDetailController,
   getTrainingDetailsController,
-} from "../../controllers/fahrschule/trainingDetailController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+} from "@/controllers/fahrschule/trainingDetailController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createTrainingDetailValidatorMiddleware,
   updateTrainingDetailValidatorMiddleware,
   deleteTrainingDetailValidatorMiddleware,
-} from "../../middleware/validators/fahrschule/trainingDetailValidationMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/trainingDetailValidationMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const allowedCreateFields = [
   "class_id",
@@ -23,20 +23,16 @@ const allowedCreateFields = [
   "mins_per_hour",
 ];
 
-const allowedEditFieldsFields = [
-  ...allowedCreateFields,
-  "archived_at",
-  "deleted_at",
-];
+const allowedEditFieldsFields = [...allowedCreateFields, "archived_at", "deleted_at"];
 
 const trainingDetailRoutes = express.Router();
 
 // Route for fetching all training details (or a filtered list) and creating new ones
 trainingDetailRoutes
   .route("/")
-  .get(protect, getTrainingDetailsController) // Handle GET /api/v1/fahrschule/training-details
+  .get(authenticateAccount, getTrainingDetailsController) // Handle GET /api/v1/fahrschule/training-details
   .post(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedCreateFields),
     createTrainingDetailValidatorMiddleware,
     auditLogMiddleware("TrainingHours"),
@@ -47,14 +43,14 @@ trainingDetailRoutes
 trainingDetailRoutes
   .route("/:id")
   .delete(
-    protect,
+    authenticateAccount,
     deleteTrainingDetailValidatorMiddleware,
     auditLogMiddleware("TrainingHours"),
     deleteTrainingDetailController
   )
-  .get(protect, getTrainingDetailsController) // Handle GET /api/v1/fahrschule/training-details/:id
+  .get(authenticateAccount, getTrainingDetailsController) // Handle GET /api/v1/fahrschule/training-details/:id
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedEditFieldsFields),
     updateTrainingDetailValidatorMiddleware,
     auditLogMiddleware("TrainingHours"),

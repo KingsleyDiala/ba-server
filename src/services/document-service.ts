@@ -1,0 +1,2007 @@
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import prisma from "../prismaClient.js";
+import { BadRequestError, NotFoundError } from "../middleware/appError.js";
+import { env } from "../config/env.js";
+import { uploadFileService, deleteFileService } from "./db/fahrschule/files-service.js";
+import { createServiceMessages } from "../utils/service-translation-helper.js";
+import {
+  DocumentType,
+  DocumentTemplateStatus,
+  StudentDocumentStatus,
+  DocumentPriority,
+  Prisma,
+  Student,
+  Branch,
+} from "@prisma/client";
+import {
+  GenerateSpecificDocumentsOptions,
+  GenerateSpecificDocumentsResult,
+  GetStudentDocumentsFilters,
+  GetStudentDocumentsWithTypesResult,
+  DocumentSignatureFileData,
+  DocumentTemplatePreviewOptions,
+  DocumentTemplatePreviewResult,
+} from "../types/services/document-service.js";
+
+// Import utility functions
+import { formatDate } from "../utils/format-date.js";
+import {
+  validateTipTapJSON,
+  processTipTapTemplate,
+  jsonToTipTapDocument,
+} from "../utils/tiptap-utils.js";
+import { generateDocumentPDF, generatePreviewPDF } from "../utils/pdf-generator.js";
+import { getDocumentLayoutConfigService } from "./db/fahrschule/document-layout-service.js";
+import { getPreviewText } from "../utils/document-translations.js";
+import {
+  generateNextVersion,
+  generateSampleDataForTemplate,
+  getDocumentTypeDescription,
+  getDocumentTypeLabel,
+} from "../utils/template-utils.js";
+import {
+  getDataProtectionVariables,
+  getConsentDeclarationVariables,
+} from "../utils/document-variables.js";
+
+// S3 client (reusing existing configuration pattern)
+const s3Client = new S3Client({
+  region: env.AWS_REGION,
+  credentials: {
+    accessKeyId: env.AWS_ACCESS_KEY_ID!,
+    secretAccessKey: env.AWS_SECRET_ACCESS_KEY!,
+  },
+});
+
+// Translation helper for service errors
+const sm = createServiceMessages("en"); // Services use default English, middleware handles user language
+
+// Use Prisma input types for better type safety
+export interface CreateDocumentTemplateData {
+  name: string;
+  description?: string;
+  document_type: DocumentType;
+  template_content: Prisma.InputJsonValue;
+  template_variables?: Prisma.InputJsonValue;
+  version?: string;
+  status?: DocumentTemplateStatus;
+  is_required?: boolean;
+  legal_basis?: string;
+  retention_period_days?: number;
+  auto_generate?: boolean;
+  requires_signature?: boolean;
+  priority?: DocumentPriority;
+  branch_ids?: string[];
+  applicable_classes?: string[];
+  created_by: string;
+}
+
+export interface UpdateDocumentTemplateData {
+  name?: string;
+  description?: string;
+  template_content?: Prisma.InputJsonValue;
+  template_variables?: Prisma.InputJsonValue;
+  version?: string;
+  status?: DocumentTemplateStatus;
+  is_required?: boolean;
+  legal_basis?: string;
+  retention_period_days?: number;
+  auto_generate?: boolean;
+  requires_signature?: boolean;
+  priority?: DocumentPriority;
+  branch_ids?: string[];
+  applicable_classes?: string[];
+  created_by?: string;
+}
+
+export interface GenerateDocumentData {
+  student_id: string;
+  template_id: string;
+  variables_data: Prisma.InputJsonValue;
+  notes?: string;
+  created_by?: string;
+  language?: string;
+}
+
+/**
+ * Document Type Variable Generators
+ */
+
+/**
+ * Generate variables for DATENSCHUTZ document type
+ * Note: This function assumes student.branch is validated and exists
+ */
+/**
+ * Get generic document variables (for consent forms and other simple documents)
+ */
+function getGenericDocumentVariables(student: Student & { branch: Branch }, documentId: string) {
+  const branch = student.branch;
+
+  return {
+    // Company information from student's branch
+    company: {
+      name: branch.name || "",
+      address: branch.address || "",
+      city: branch.city || "",
+      postcode: branch.postcode || "",
+      country: branch.country || "Deutschland",
+      email: branch.email || "",
+      phone: branch.phone || "",
+    },
+    // Branch information
+    branch: {
+      name: branch.name || "",
+      address: branch.address || "",
+      city: branch.city || "",
+      postcode: branch.postcode || "",
+      email: branch.email || "",
+      phone: branch.phone || "",
+    },
+    // Student information
+    student: {
+      first_name: student.first_name || "",
+      last_name: student.last_name || "",
+      email: student.email || "",
+      telephone: student.telephone || "",
+      address: student.address || "",
+      city: student.city || "",
+      postcode: student.postcode || "",
+      birthday: student.birthday ? formatDate(new Date(student.birthday)) : "",
+    },
+    // Document metadata
+    document: {
+      id: documentId,
+      generated_date: formatDate(new Date()),
+    },
+  };
+}
+
+/**
+ * Get AGB (Terms & Conditions) dynamic variables
+ */
+export function getAGBVariables(
+  student: Student & { branch: Branch },
+  documentId: string
+): {
+  branch: {
+    city: string;
+    name: string;
+    address: string;
+    postcode: string;
+  };
+  document: {
+    id: string;
+    generated_date: string;
+  };
+} {
+  return {
+    branch: {
+      city: student.branch.city,
+      name: student.branch.name,
+      address: student.branch.address,
+      postcode: student.branch.postcode,
+    },
+    document: {
+      id: documentId,
+      generated_date: formatDate(new Date()),
+    },
+  };
+}
+
+/**
+ * Get Ausbildungsvertrag (Training Contract) dynamic variables for a specific class
+ */
+export async function getAusbildungsvertragVariables(
+  studentId: string,
+  classId: string,
+  documentId: string,
+  language: string = "en"
+): Promise<{
+  branch: {
+    city: string;
+    name: string;
+    address: string;
+    country: string;
+    postcode: string;
+  };
+  payment: {
+    terms: string;
+  };
+  pricing: {
+    basic_fee: number;
+    theory_exam_fee: number;
+    practical_exam_fee: number;
+    theory_lesson_price: number;
+    driving_lesson_price: number;
+  };
+  student: {
+    city: string;
+    email: string;
+    address: string;
+    birthday: string;
+    postcode: string;
+    last_name: string;
+    telephone: string;
+    first_name: string;
+    salutation: string;
+  };
+  contract: {
+    id: string;
+    license_class: string;
+  };
+  document: {
+    generated_date: string;
+    generated_time: string;
+  };
+  training: {
+    night_hours: number;
+    highway_hours: number;
+    overland_hours: number;
+    theory_basic_hours: number;
+    special_drives_hours: number;
+    theory_additional_hours: number;
+  };
+}> {
+  // Create localized service messages
+  const localizedSm = createServiceMessages(language);
+
+  // Fetch the student with related data
+  const student = await prisma.student.findUnique({
+    where: { id: studentId },
+    include: {
+      branch: true,
+      classes: true, // Include student classes
+      price_list: {
+        include: {
+          items: {
+            include: {
+              entry_type: true,
+              class: true,
+              tax_rate: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!student) {
+    throw new NotFoundError(localizedSm.document.studentNotFound());
+  }
+
+  if (!student.branch) {
+    throw new BadRequestError(localizedSm.document.studentBranchNotFound());
+  }
+
+  // Fetch the class information
+  const classInfo = await prisma.class.findUnique({
+    where: { id: classId },
+  });
+
+  if (!classInfo) {
+    throw new NotFoundError(localizedSm.validation.recordNotFound("Class"));
+  }
+
+  // If no price list is configured for the student
+  if (!student.price_list) {
+    throw new BadRequestError(localizedSm.document.noPriceListConfigured());
+  }
+
+  // Extract pricing information from the price list for the specific class
+  const priceListItems = student.price_list.items.filter(
+    item => item.class_id === classId && !item.deleted_at && !item.archived_at
+  );
+
+  if (priceListItems.length === 0) {
+    throw new BadRequestError(
+      localizedSm.custom("document.no_pricing_configured_for_class", {
+        licenseClass: classInfo.name,
+      })
+    );
+  }
+
+  // Collect all pricing validation errors instead of throwing immediately
+  const pricingErrors: string[] = [];
+
+  // Create a flexible pricing finder with fallbacks that collects errors
+  const findPriceWithFallbacks = (
+    primaryType: string,
+    fallbackTypes: string[] = []
+  ): number | null => {
+    // Try primary type first
+    let item = priceListItems.find(item => item.entry_type.name === primaryType);
+
+    // Try fallback types if primary not found
+    if (!item && fallbackTypes.length > 0) {
+      for (const fallbackType of fallbackTypes) {
+        item = priceListItems.find(item => item.entry_type.name === fallbackType);
+        if (item) {
+          break;
+        }
+      }
+    }
+
+    if (!item) {
+      const availableTypes = priceListItems.map(item => item.entry_type.name).join(", ");
+      const fallbackText =
+        fallbackTypes.length > 0
+          ? ` ${localizedSm.custom("document.or_fallbacks")} [${fallbackTypes.join(", ")}]`
+          : "";
+      pricingErrors.push(
+        localizedSm.custom("document.missing_pricing_entry", {
+          primaryType,
+          fallbackText,
+          licenseClass: classInfo.name,
+          availableTypes,
+        })
+      );
+      return null;
+    }
+
+    const basePrice = Number(item.main_class_price);
+    const taxRate = Number(item.tax_rate.rate) / 100;
+    return basePrice + basePrice * taxRate;
+  };
+
+  // Extract required pricing with tax included - collect all errors first
+  const basic_fee = findPriceWithFallbacks("Grundbetrag") || 0;
+  const theory_exam_fee =
+    findPriceWithFallbacks("Theoretische Prüfung", ["TÜV Gebühr Theorie"]) || 0;
+  const practical_exam_fee =
+    findPriceWithFallbacks("Prüfungsfahrt", ["Praktische Prüfung", "TÜV Gebühr Praxis"]) || 0;
+  const theory_lesson_price =
+    findPriceWithFallbacks("Theorie", ["Lehrmaterial", "Grundbetrag"]) || 0;
+  const driving_lesson_price =
+    findPriceWithFallbacks("Übungsfahrt", [
+      "Autobahnfahrt",
+      "Nachtfahrt/Beleuchtungsfahrt",
+      "Grundfahraufgabe",
+    ]) || 0;
+
+  // Check if any pricing is missing and throw comprehensive error
+  if (pricingErrors.length > 0) {
+    const errorMessage = `${localizedSm.custom("document.pricing_config_incomplete", { licenseClass: classInfo.name })}:\n${pricingErrors.map(err => `• ${err}`).join("\n")}`;
+    throw new BadRequestError(errorMessage);
+  }
+
+  // Get training hours for the specific class
+  const trainingHours = await prisma.trainingHours.findMany({
+    where: {
+      class_id: classId,
+      deleted_at: null,
+      archived_at: null,
+    },
+  });
+
+  if (trainingHours.length === 0) {
+    throw new BadRequestError(
+      localizedSm.validation.recordNotFound(`Training hours for class ${classInfo.name}`)
+    );
+  }
+
+  // Collect training hours validation errors
+  const trainingErrors: string[] = [];
+
+  const getTrainingHours = (type: string): number => {
+    const trainingHour = trainingHours.find(th => th.type === type);
+    if (!trainingHour) {
+      const availableTypes = trainingHours.map(th => th.type).join(", ");
+      trainingErrors.push(
+        localizedSm.custom("document.missing_training_hours", {
+          type,
+          licenseClass: classInfo.name,
+          availableTypes,
+        })
+      );
+      return 0; // Return 0 as fallback to continue validation
+    }
+    return trainingHour.mandatory_hours;
+  };
+
+  // Map training hours - these should match the types in TrainingHours model
+  const training = {
+    night_hours: getTrainingHours("Nachtfahrt/Beleuchtungsfahrt"),
+    highway_hours: getTrainingHours("Autobahnfahrt"),
+    overland_hours: getTrainingHours("Überlandfahrt"),
+    theory_basic_hours: getTrainingHours("Theorie"),
+    special_drives_hours: getTrainingHours("Grundfahraufgabe"),
+    theory_additional_hours: 2, // This might be a fixed value or another training type
+  };
+
+  // Check if any training hours are missing and throw comprehensive error
+  if (trainingErrors.length > 0) {
+    const errorMessage = `${localizedSm.custom("document.training_hours_config_incomplete", { licenseClass: classInfo.name })}:\n${trainingErrors.map(err => `• ${err}`).join("\n")}`;
+    throw new BadRequestError(errorMessage);
+  }
+
+  // Generate current date and time
+  const now = new Date();
+  const generatedDate = formatDate(now);
+  const generatedTime = now.toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  return {
+    branch: {
+      city: student.branch.city,
+      name: student.branch.name,
+      address: student.branch.address,
+      country: student.branch.country || "Deutschland",
+      postcode: student.branch.postcode,
+    },
+    payment: {
+      terms: "innerhalb von 14 Tagen nach Rechnungstellung", // Default payment terms
+    },
+    pricing: {
+      basic_fee,
+      theory_exam_fee,
+      practical_exam_fee,
+      theory_lesson_price,
+      driving_lesson_price,
+    },
+    student: {
+      city: student.city,
+      email: student.email,
+      address: student.address,
+      birthday: student.birthday ? formatDate(new Date(student.birthday)) : "",
+      postcode: student.postcode,
+      last_name: student.last_name,
+      telephone: student.telephone,
+      first_name: student.first_name,
+      salutation: student.salutation || "",
+    },
+    contract: {
+      id: documentId, // Use the generated document ID as contract ID
+      license_class: classInfo.name,
+    },
+    document: {
+      generated_date: generatedDate,
+      generated_time: generatedTime,
+    },
+    training,
+  };
+}
+
+/**
+ * Generate Ausbildungsvertrag documents for all student's classes
+ */
+async function generateAusbildungsvertragDocuments(
+  data: GenerateDocumentData,
+  template: any,
+  activeVersion: any,
+  student: any, // Student object should include branch: { id: string }
+  localizedSm: any
+) {
+  // Get student's enrolled classes
+  const studentWithClasses = await prisma.student.findUnique({
+    where: { id: data.student_id },
+    include: {
+      classes: true,
+    },
+  });
+
+  if (!studentWithClasses?.classes || studentWithClasses.classes.length === 0) {
+    throw new BadRequestError(localizedSm.validation.recordNotFound("Student classes"));
+  }
+
+  const generatedDocuments = [];
+  const classErrors: string[] = [];
+
+  for (const studentClass of studentWithClasses.classes) {
+    try {
+      // Check if a contract document already exists for this class
+      const existingClassDocument = await prisma.studentDocument.findFirst({
+        where: {
+          student_id: data.student_id,
+          template_id: data.template_id,
+          document_type: DocumentType.AUSBILDUNGSVERTRAG,
+          status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
+          variables_data: {
+            path: ["class_id"],
+            equals: studentClass.id,
+          },
+        },
+      });
+
+      if (existingClassDocument) {
+        continue;
+      }
+
+      // FIRST: Validate variables for this specific class (using temporary document ID)
+      const tempDocumentId = `temp-${Date.now()}-${studentClass.id}`;
+      const contractVariables = await getAusbildungsvertragVariables(
+        student.id,
+        studentClass.id,
+        tempDocumentId,
+        data.language || "en"
+      );
+
+      // ONLY after validation passes: Create document for this class with German naming
+      const classDocument = await prisma.studentDocument.create({
+        data: {
+          student_id: data.student_id,
+          template_id: data.template_id,
+          document_name: `Ausbildungsvertrag Klasse ${studentClass.name} - ${student.first_name} ${student.last_name}`,
+          document_type: template.document_type,
+          status: StudentDocumentStatus.DRAFT,
+          version_used: activeVersion.version,
+          signature_required: template.requires_signature, // Capture signature requirement at generation time
+          notes: data.notes,
+          created_by: data.created_by,
+          variables_data: {
+            class_id: studentClass.id, // Store class_id for duplicate checking
+          },
+        },
+      });
+
+      // Update variables with actual document ID
+      contractVariables.contract.id = classDocument.id;
+
+      const templateVariables = {
+        ...contractVariables,
+        ...((activeVersion.template_variables as Record<string, any>) || {}),
+        ...((data.variables_data as Record<string, any>) || {}),
+        class_id: studentClass.id, // Include class_id in variables
+      };
+
+      try {
+        // Render HTML content using TipTap with Handlebars
+        if (!validateTipTapJSON(activeVersion.template_content)) {
+          throw new BadRequestError(localizedSm.custom("document.invalid_tiptap_format"));
+        }
+
+        const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+        const renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
+
+        // Fetch the global layout configuration
+        const layoutConfig = await getDocumentLayoutConfigService();
+
+        // Generate PDF with layout configuration
+        const pdfBuffer = await generateDocumentPDF(renderedContent, "de", layoutConfig);
+        const fileName = `ausbildungsvertrag_klasse_${studentClass.name.toLowerCase()}_${Date.now()}.pdf`;
+        const { fileRecord } = await uploadFileService({
+          file: {
+            name: fileName,
+            data: pdfBuffer,
+            mimetype: "application/pdf",
+            size: pdfBuffer.length,
+          },
+          bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
+        });
+
+        try {
+          // Calculate expiry date
+          const expiresAt = new Date();
+          expiresAt.setDate(expiresAt.getDate() + template.retention_period_days);
+
+          // Complete the document
+          const completedDocument = await prisma.studentDocument.update({
+            where: { id: classDocument.id },
+            data: {
+              status: StudentDocumentStatus.GENERATED,
+              variables_data: templateVariables,
+              generated_at: new Date(),
+              expires_at: expiresAt,
+              pdf_file_id: fileRecord.id,
+              gdpr_consent_given: true,
+              gdpr_consent_at: new Date(),
+            },
+            include: {
+              student: {
+                include: {
+                  branch: true,
+                },
+              },
+              template: true,
+            },
+          });
+
+          generatedDocuments.push(completedDocument);
+        } catch (updateError) {
+          // Clean up uploaded file if document update fails
+          await deleteFileService(fileRecord.id);
+          throw updateError;
+        }
+      } catch (processingError) {
+        // Clean up the created document on any processing failure
+        await prisma.studentDocument.delete({ where: { id: classDocument.id } });
+        throw processingError;
+      }
+    } catch (classError) {
+      // Collect error for this class
+      const errorMessage = classError instanceof Error ? classError.message : String(classError);
+      classErrors.push(
+        localizedSm.custom("document.class_error_format", {
+          className: studentClass.name,
+          errorMessage,
+        })
+      );
+
+      // For single class scenarios, throw immediately with detailed error
+      if (studentWithClasses.classes.length === 1) {
+        throw classError;
+      }
+      // Continue with other classes for multi-class scenarios
+    }
+  }
+
+  // If no documents were generated, provide comprehensive error message
+  if (generatedDocuments.length === 0) {
+    if (classErrors.length > 0) {
+      const errorMessage = `${localizedSm.custom("document.failed_generate_all_classes")}:\n${classErrors.map(err => `• ${err}`).join("\n")}`;
+      throw new BadRequestError(errorMessage);
+    } else {
+      throw new BadRequestError(localizedSm.custom("document.no_documents_generated_any_class"));
+    }
+  }
+
+  // Return the first generated document (or could return array of all)
+  return generatedDocuments[0];
+}
+
+/**
+ * Document Template Management
+ */
+
+/**
+ * Get template creation dependencies (branches, classes, document types, etc.)
+ */
+export async function getTemplateCreationDependencies() {
+  try {
+    const [branches, classes, documentTypes, documentPriorities, documentStatuses] =
+      await Promise.all([
+        // Get active branches
+        prisma.branch.findMany({
+          where: {
+            deleted_at: null,
+            is_active: true,
+          },
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            city: true,
+            postcode: true,
+          },
+          orderBy: { name: "asc" },
+        }),
+
+        // Get active classes
+        prisma.class.findMany({
+          where: {
+            deleted_at: null,
+            is_active: true,
+          },
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            category: true,
+          },
+          orderBy: { name: "asc" },
+        }),
+
+        // Get all document types from enum
+        Object.values(DocumentType),
+
+        // Get all document priorities from enum
+        Object.values(DocumentPriority),
+
+        // Get all document template statuses from enum
+        Object.values(DocumentTemplateStatus),
+      ]);
+
+    return {
+      branches,
+      classes,
+      documentTypes: documentTypes.map(type => ({
+        value: type,
+        label: type
+          .replace(/_/g, " ")
+          .toLowerCase()
+          .replace(/\b\w/g, l => l.toUpperCase()),
+        description: getDocumentTypeDescription(type),
+      })),
+      documentPriorities: documentPriorities.map(priority => ({
+        value: priority,
+        label: priority.charAt(0) + priority.slice(1).toLowerCase(),
+      })),
+      documentStatuses: documentStatuses.map(status => ({
+        value: status,
+        label: status
+          .replace(/_/g, " ")
+          .toLowerCase()
+          .replace(/\b\w/g, l => l.toUpperCase()),
+      })),
+    };
+  } catch (error) {
+    if (error instanceof Error) {
+      throw new BadRequestError(
+        `${sm.custom("document.template_dependencies_failed")}: ${error.message}`
+      );
+    }
+    throw new BadRequestError(sm.custom("document.template_dependencies_failed"));
+  }
+}
+
+export async function createDocumentTemplate(data: CreateDocumentTemplateData) {
+  try {
+    // Auto-generate version if not provided
+    const version = data.version || (await generateNextVersion(data.name));
+
+    const template = await prisma.documentTemplate.create({
+      data: {
+        name: data.name,
+        description: data.description,
+        document_type: data.document_type,
+        template_content: data.template_content,
+        template_variables: data.template_variables || {},
+        version: version,
+        status: data.status || DocumentTemplateStatus.ACTIVE,
+        is_required: data.is_required || false,
+        legal_basis: data.legal_basis,
+        retention_period_days: data.retention_period_days || 3650,
+        auto_generate: data.auto_generate || false,
+        requires_signature: data.requires_signature || false,
+        priority: data.priority || "MEDIUM",
+        created_by: data.created_by,
+        applicable_classes: data.applicable_classes || [],
+        branches: {
+          connect: data.branch_ids?.map(id => ({ id })) || [],
+        },
+        template_versions: {
+          create: {
+            version: version,
+            template_content: data.template_content,
+            template_variables: data.template_variables || {},
+            created_by: data.created_by,
+            is_active: true,
+          },
+        },
+      },
+      include: {
+        template_versions: true,
+        branches: true,
+      },
+    });
+
+    return template;
+  } catch (error) {
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templateCreationFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templateCreationFailed());
+  }
+}
+
+export async function updateDocumentTemplate(id: string, data: UpdateDocumentTemplateData) {
+  try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+      include: { template_versions: true },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    // Create new version if content changed
+    const shouldCreateNewVersion =
+      data.template_content && data.template_content !== existingTemplate.template_content;
+
+    const template = await prisma.documentTemplate.update({
+      where: { id },
+      data: {
+        name: data.name,
+        description: data.description,
+        template_content: data.template_content,
+        template_variables: data.template_variables,
+        version: data.version || existingTemplate.version,
+        is_required: data.is_required,
+        legal_basis: data.legal_basis,
+        retention_period_days: data.retention_period_days,
+        auto_generate: data.auto_generate,
+        requires_signature: data.requires_signature,
+        priority: data.priority,
+        template_versions: shouldCreateNewVersion
+          ? {
+              updateMany: {
+                where: { template_id: id },
+                data: { is_active: false },
+              },
+              create: {
+                version: data.version || `${existingTemplate.version}-updated`,
+                template_content: data.template_content!,
+                template_variables: data.template_variables || {},
+                created_by: data.created_by,
+                is_active: true,
+              },
+            }
+          : undefined,
+        applicable_classes: data.applicable_classes || undefined,
+      },
+      include: {
+        template_versions: true,
+        branches: true,
+      },
+    });
+
+    return template;
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templateUpdateFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templateUpdateFailed());
+  }
+}
+
+export async function getDocumentTemplates(filters?: {
+  branch_ids?: string[];
+  document_type?: DocumentType;
+  status?: DocumentTemplateStatus;
+  is_required?: boolean;
+}) {
+  const where: Prisma.DocumentTemplateWhereInput = { deleted_at: null };
+
+  // Handle many-to-many branch filtering
+  if (filters?.branch_ids && filters.branch_ids.length > 0) {
+    where.branches = {
+      some: {
+        id: {
+          in: filters.branch_ids,
+        },
+      },
+    };
+  }
+
+  if (filters?.document_type) {
+    where.document_type = filters.document_type;
+  }
+  if (filters?.status) {
+    where.status = filters.status;
+  }
+
+  const templates = await prisma.documentTemplate.findMany({
+    where,
+    orderBy: { created_at: "desc" },
+    include: {
+      branches: true,
+      template_versions: {
+        where: { is_active: true },
+        take: 1,
+      },
+      _count: {
+        select: { student_documents: true },
+      },
+    },
+  });
+
+  return templates;
+}
+
+export async function disableDocumentTemplate(id: string) {
+  try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    if (existingTemplate.status === DocumentTemplateStatus.INACTIVE) {
+      throw new BadRequestError(sm.document.templateAlreadyDisabled());
+    }
+
+    await prisma.documentTemplate.update({
+      where: { id },
+      data: {
+        status: DocumentTemplateStatus.INACTIVE,
+        archived_at: new Date(),
+      },
+    });
+
+    return { success: true };
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templateDisableFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templateDisableFailed());
+  }
+}
+
+export async function reactivateDocumentTemplate(id: string) {
+  try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    if (existingTemplate.status === DocumentTemplateStatus.ACTIVE) {
+      throw new BadRequestError(sm.document.templateAlreadyActive());
+    }
+
+    if (existingTemplate.status === DocumentTemplateStatus.ARCHIVED) {
+      throw new BadRequestError(sm.document.templateArchivedCannotReactivate());
+    }
+
+    await prisma.documentTemplate.update({
+      where: { id },
+      data: {
+        status: DocumentTemplateStatus.ACTIVE,
+        archived_at: null,
+      },
+    });
+
+    return { success: true };
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templateReactivateFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templateReactivateFailed());
+  }
+}
+
+export async function deleteDocumentTemplate(id: string) {
+  try {
+    const existingTemplate = await prisma.documentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!existingTemplate) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    // Check if template has active student documents
+    const documentCount = await prisma.studentDocument.count({
+      where: {
+        template_id: id,
+        status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
+      },
+    });
+
+    if (documentCount > 0) {
+      throw new BadRequestError(sm.document.templateHasActiveDocuments());
+    }
+
+    await prisma.documentTemplate.update({
+      where: { id },
+      data: {
+        status: DocumentTemplateStatus.ARCHIVED,
+        deleted_at: new Date(),
+      },
+    });
+
+    return { success: true };
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templateDeletionFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templateDeletionFailed());
+  }
+}
+
+/**
+ * Student Document Management
+ */
+export async function generateStudentDocument(data: GenerateDocumentData) {
+  try {
+    // Create localized service messages
+    const language = data.language || "en";
+    const localizedSm = createServiceMessages(language);
+
+    // Get template and student data
+    const [template, student] = await Promise.all([
+      prisma.documentTemplate.findUnique({
+        where: { id: data.template_id },
+        include: {
+          template_versions: {
+            where: { is_active: true },
+            take: 1,
+          },
+        },
+      }),
+      prisma.student.findUnique({
+        where: { id: data.student_id },
+        include: {
+          branch: true,
+        },
+      }),
+    ]);
+
+    if (!template) {
+      throw new NotFoundError(localizedSm.document.templateNotFound());
+    }
+    if (template.status !== DocumentTemplateStatus.ACTIVE) {
+      throw new BadRequestError(localizedSm.document.templateNotActiveForPreview());
+    }
+    if (!student) {
+      throw new NotFoundError(localizedSm.document.studentNotFound());
+    }
+    if (!student.branch) {
+      throw new BadRequestError(localizedSm.document.studentBranchNotFound());
+    }
+    if (student.branch.deleted_at) {
+      throw new BadRequestError(localizedSm.document.studentBranchDeleted());
+    }
+
+    const activeVersion = template.template_versions[0];
+    if (!activeVersion) {
+      throw new BadRequestError(localizedSm.document.noActiveTemplateVersion());
+    }
+
+    // Check for existing active document
+    const existingDocument = await prisma.studentDocument.findFirst({
+      where: {
+        student_id: data.student_id,
+        template_id: data.template_id,
+        status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
+      },
+    });
+
+    if (existingDocument) {
+      throw new BadRequestError(localizedSm.document.activeDocumentExists());
+    }
+
+    // Step 1: Create StudentDocument record first to get the document ID
+    const initialDocument = await prisma.studentDocument.create({
+      data: {
+        student_id: data.student_id,
+        template_id: data.template_id,
+        document_name: `${template.name} - ${student.first_name} ${student.last_name}`,
+        document_type: template.document_type,
+        status: StudentDocumentStatus.DRAFT,
+        version_used: activeVersion.version,
+        signature_required: template.requires_signature, // Capture signature requirement at generation time
+        notes: data.notes,
+        created_by: data.created_by,
+      },
+    });
+
+    // Step 2: Generate template variables using the document ID
+    let templateVariables: Record<string, any>;
+
+    // Use document type specific variable generators (only dynamic variables)
+    if (template.document_type === DocumentType.DATENSCHUTZ) {
+      templateVariables = {
+        ...((data.variables_data as Record<string, any>) || {}),
+        ...getDataProtectionVariables(student, initialDocument.id),
+      };
+    } else if (template.document_type === DocumentType.EINVERSTAENDNISERKLAERUNG) {
+      templateVariables = {
+        ...((data.variables_data as Record<string, any>) || {}),
+        ...getConsentDeclarationVariables(student, initialDocument.id),
+      };
+    } else if (template.document_type === DocumentType.AGB) {
+      templateVariables = {
+        ...getAGBVariables(student, initialDocument.id),
+        ...((activeVersion.template_variables as Record<string, any>) || {}),
+        ...((data.variables_data as Record<string, any>) || {}),
+      };
+    } else if (template.document_type === DocumentType.AUSBILDUNGSVERTRAG) {
+      // Clean up the initial document since AUSBILDUNGSVERTRAG requires special handling
+      await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
+
+      // Delegate to specialized function for handling multiple classes
+      return await generateAusbildungsvertragDocuments(
+        data,
+        template,
+        activeVersion,
+        student,
+        localizedSm
+      );
+    } else {
+      // For other document types (EINVERSTAENDNISERKLAERUNG, etc.), use generic variables
+      templateVariables = {
+        ...getGenericDocumentVariables(student, initialDocument.id),
+        ...((activeVersion.template_variables as Record<string, any>) || {}),
+        ...((data.variables_data as Record<string, any>) || {}),
+      };
+    }
+
+    // Render HTML content using TipTap with Handlebars
+    let renderedContent: string;
+
+    // Validate and process TipTap JSON
+    if (!validateTipTapJSON(activeVersion.template_content)) {
+      throw new BadRequestError(localizedSm.custom("document.invalid_tiptap_format"));
+    }
+
+    try {
+      const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+      renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
+    } catch (templateError) {
+      // Clean up the created document on template processing failure
+      await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
+      throw new BadRequestError(
+        `${localizedSm.document.generationFailed()}: ${localizedSm.custom("document.template_processing_failed")} - ${templateError.message}`
+      );
+    }
+
+    // Step 3: Generate PDF and upload to S3
+    try {
+      // Fetch the global layout configuration
+      const layoutConfig = await getDocumentLayoutConfigService();
+
+      // Generate PDF using existing Puppeteer infrastructure with layout configuration
+      // Use German as default language for documents
+      const pdfBuffer = await generateDocumentPDF(renderedContent, "de", layoutConfig);
+
+      // Upload PDF using existing file service
+      const fileName = `${template.document_type.toLowerCase()}_${Date.now()}.pdf`;
+      const { fileRecord } = await uploadFileService({
+        file: {
+          name: fileName,
+          data: pdfBuffer,
+          mimetype: "application/pdf",
+          size: pdfBuffer.length,
+        },
+        bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
+      });
+
+      try {
+        // Step 3: Calculate expiry date
+        const expiresAt = new Date();
+        expiresAt.setDate(expiresAt.getDate() + template.retention_period_days);
+
+        // Step 4: Update the StudentDocument with PDF file and complete the generation
+        const studentDocument = await prisma.studentDocument.update({
+          where: { id: initialDocument.id },
+          data: {
+            status: StudentDocumentStatus.GENERATED,
+            variables_data: templateVariables,
+            generated_at: new Date(),
+            expires_at: expiresAt,
+            pdf_file_id: fileRecord.id,
+            gdpr_consent_given: true,
+            gdpr_consent_at: new Date(),
+          },
+          include: {
+            student: {
+              include: {
+                branch: true,
+              },
+            },
+            template: true,
+          },
+        });
+
+        return studentDocument;
+      } catch (updateError) {
+        // Clean up uploaded file if document update fails
+        await deleteFileService(fileRecord.id);
+        throw updateError;
+      }
+    } catch (pdfError) {
+      // Clean up the created document on PDF generation/upload failure
+      await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
+      throw new BadRequestError(
+        `${localizedSm.document.generationFailed()}: ${localizedSm.custom("document.pdf_generation_failed")} - ${pdfError.message}`
+      );
+    }
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof BadRequestError) {
+      throw error;
+    }
+    // Create localized service messages for error handling
+    const language = data.language || "en";
+    const errorSm = createServiceMessages(language);
+    if (error instanceof Error) {
+      throw new BadRequestError(`${errorSm.document.generationFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(errorSm.document.generationFailed());
+  }
+}
+
+export async function signStudentDocument(
+  documentId: string,
+  signatureFile: DocumentSignatureFileData
+) {
+  try {
+    const document = await prisma.studentDocument.findUnique({
+      where: { id: documentId },
+      include: { template: true },
+    });
+
+    if (!document) {
+      throw new NotFoundError(sm.document.documentNotFound());
+    }
+
+    if (document.status !== StudentDocumentStatus.GENERATED) {
+      throw new BadRequestError(sm.document.mustBeGeneratedToSign());
+    }
+
+    // Upload signature using existing file service
+    const { fileRecord: signatureFileRecord } = await uploadFileService({
+      file: signatureFile,
+      bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
+    });
+
+    try {
+      // Update document status
+      const updatedDocument = await prisma.studentDocument.update({
+        where: { id: documentId },
+        data: {
+          status: StudentDocumentStatus.SIGNED,
+          signed_at: new Date(),
+          signature_file_id: signatureFileRecord.id,
+        },
+        include: {
+          student: {
+            include: {
+              branch: true,
+            },
+          },
+          template: true,
+        },
+      });
+
+      return updatedDocument;
+    } catch (updateError) {
+      // Clean up uploaded signature file if document update fails
+      await deleteFileService(signatureFileRecord.id);
+      throw updateError;
+    }
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof BadRequestError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.signingFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.signingFailed());
+  }
+}
+
+export async function getStudentDocuments(
+  filters?: GetStudentDocumentsFilters,
+  language: string = "en"
+): Promise<GetStudentDocumentsWithTypesResult> {
+  const where: Prisma.StudentDocumentWhereInput = {};
+  if (filters?.student_id) {
+    where.student_id = filters.student_id;
+  }
+  if (filters?.template_id) {
+    where.template_id = filters.template_id;
+  }
+  if (filters?.document_type) {
+    where.document_type = filters.document_type;
+  }
+  if (filters?.status) {
+    where.status = filters.status;
+  }
+  if (filters?.branch_id) {
+    where.student = { branch_id: filters.branch_id };
+  }
+  if (filters?.created_from || filters?.created_to) {
+    where.created_at = {};
+    if (filters.created_from) {
+      where.created_at.gte = filters.created_from;
+    }
+    if (filters.created_to) {
+      where.created_at.lte = filters.created_to;
+    }
+  }
+  if (filters?.expires_from || filters?.expires_to) {
+    where.expires_at = {};
+    if (filters.expires_from) {
+      where.expires_at.gte = filters.expires_from;
+    }
+    if (filters.expires_to) {
+      where.expires_at.lte = filters.expires_to;
+    }
+  }
+
+  // Get both documents and all available document types
+  const [documents, allDocumentTypes] = await Promise.all([
+    prisma.studentDocument.findMany({
+      where,
+      orderBy: { created_at: "desc" },
+      include: {
+        student: {
+          include: {
+            branch: true,
+          },
+        },
+        template: true,
+      },
+    }),
+    // Get all document types with their descriptions
+    Promise.resolve(
+      Object.values(DocumentType)
+        .filter(type => type !== DocumentType.RECHNUNG && type !== DocumentType.SONSTIGES)
+        .map(type => ({
+          value: type,
+          label: getDocumentTypeLabel(type, language),
+          description: getDocumentTypeDescription(type, language),
+        }))
+    ),
+  ]);
+
+  return {
+    documents,
+    availableDocumentTypes: allDocumentTypes,
+  };
+}
+
+export async function getDocumentDownloadUrl(documentId: string) {
+  try {
+    const document = await prisma.studentDocument.findUnique({
+      where: { id: documentId },
+      include: { pdf_file: true },
+    });
+
+    if (!document) {
+      throw new NotFoundError(sm.document.documentNotFound());
+    }
+
+    if (!document.pdf_file) {
+      throw new BadRequestError(sm.document.noPdfFile());
+    }
+
+    // Generate signed URL for private bucket access
+    const command = new GetObjectCommand({
+      Bucket: document.pdf_file.bucket,
+      Key: document.pdf_file.file_name,
+    });
+
+    const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
+
+    return { download_url: signedUrl };
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof BadRequestError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.downloadUrlFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.downloadUrlFailed());
+  }
+}
+
+export async function autoGenerateDocumentsForStudent(
+  studentId: string,
+  createdBy?: string,
+  documentTypes?: DocumentType[]
+) {
+  try {
+    const student = await prisma.student.findUnique({
+      where: { id: studentId },
+      include: {
+        branch: true,
+        classes: true,
+      },
+    });
+
+    if (!student) {
+      throw new NotFoundError(sm.document.studentNotFound());
+    }
+
+    // Get auto-generate templates for student's branch and classes
+    const whereClause: any = {
+      auto_generate: true,
+      status: DocumentTemplateStatus.ACTIVE,
+    };
+
+    // Add document type filtering if specified
+    if (documentTypes && documentTypes.length > 0) {
+      whereClause.document_type = { in: documentTypes };
+    }
+
+    const templates = await prisma.documentTemplate.findMany({
+      where: {
+        ...whereClause,
+        OR: [
+          {
+            branches: {
+              some: {
+                id: student.branch_id,
+              },
+            },
+          },
+          {
+            branches: {
+              none: {}, // Templates not assigned to any branches (global templates)
+            },
+          },
+        ],
+        applicable_classes: {
+          hasSome: (student.classes ?? []).map(c => c.id),
+        },
+      },
+      include: {
+        template_versions: {
+          where: { is_active: true },
+          take: 1,
+        },
+      },
+    });
+
+    const generatedDocuments = [];
+
+    for (const template of templates) {
+      try {
+        // Check if document already exists
+        const existingDocument = await prisma.studentDocument.findFirst({
+          where: {
+            student_id: studentId,
+            template_id: template.id,
+            status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
+          },
+        });
+
+        if (!existingDocument) {
+          const document = await generateStudentDocument({
+            student_id: studentId,
+            template_id: template.id,
+            variables_data: {}, // Use default template variables
+            notes: sm.document.autoGeneratedNote(),
+            created_by: createdBy,
+          });
+          generatedDocuments.push(document);
+        }
+      } catch (error) {
+        console.error(`Failed to auto-generate document for template ${template.id}:`, error);
+        // Continue with other templates
+      }
+    }
+
+    return generatedDocuments;
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.autoGenerationFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.autoGenerationFailed());
+  }
+}
+
+/**
+ * Generate specific documents for student by template IDs
+ * Useful when you need to generate only certain documents rather than all missing ones
+ */
+export async function generateSpecificDocumentsForStudent(
+  studentId: string,
+  templateIds: string[],
+  options: GenerateSpecificDocumentsOptions = {}
+): Promise<GenerateSpecificDocumentsResult> {
+  try {
+    const {
+      skipExisting = true,
+      forceRegenerate = false,
+      customVariables = {},
+      created_by,
+    } = options;
+
+    const student = await prisma.student.findUnique({
+      where: { id: studentId },
+      include: {
+        branch: true,
+        classes: true,
+      },
+    });
+
+    if (!student) {
+      throw new NotFoundError(sm.document.studentNotFound());
+    }
+
+    // Get the specified templates
+    const templates = await prisma.documentTemplate.findMany({
+      where: {
+        id: { in: templateIds },
+        status: DocumentTemplateStatus.ACTIVE,
+      },
+      include: {
+        template_versions: {
+          where: { is_active: true },
+          take: 1,
+        },
+      },
+    });
+
+    if (templates.length === 0) {
+      throw new BadRequestError(sm.custom("document.no_valid_templates_found"));
+    }
+
+    // Check for templates that don't exist
+    const foundTemplateIds = templates.map(t => t.id);
+    const missingTemplateIds = templateIds.filter(id => !foundTemplateIds.includes(id));
+
+    const results = {
+      generatedDocuments: [],
+      skippedDocuments: [],
+      errors: [],
+      missingTemplates: missingTemplateIds,
+    };
+
+    for (const template of templates) {
+      try {
+        // Check if document already exists
+        const existingDocument = await prisma.studentDocument.findFirst({
+          where: {
+            student_id: studentId,
+            template_id: template.id,
+            status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
+          },
+        });
+
+        if (existingDocument) {
+          if (forceRegenerate) {
+            // Archive the existing document
+            await prisma.studentDocument.update({
+              where: { id: existingDocument.id },
+              data: {
+                status: StudentDocumentStatus.ARCHIVED,
+                notes: `${existingDocument.notes || ""} [Archived due to regeneration]`,
+              },
+            });
+          } else if (skipExisting) {
+            results.skippedDocuments.push({
+              templateId: template.id,
+              templateName: template.name,
+              existingDocumentId: existingDocument.id,
+              reason: "Document already exists",
+            });
+            continue;
+          } else {
+            results.errors.push({
+              templateId: template.id,
+              templateName: template.name,
+              error: "Document already exists and forceRegenerate is false",
+            });
+            continue;
+          }
+        }
+
+        // Generate the document with only custom variables (no stored template variables)
+        const variablesData = customVariables;
+
+        const document = await generateStudentDocument({
+          student_id: studentId,
+          template_id: template.id,
+          variables_data: variablesData,
+          notes: forceRegenerate
+            ? "Regenerated via specific document generation"
+            : "Generated via specific document generation",
+          created_by,
+        });
+
+        results.generatedDocuments.push(document);
+      } catch (error) {
+        console.error(`Failed to generate document for template ${template.id}:`, error);
+        results.errors.push({
+          templateId: template.id,
+          templateName: template.name,
+          error: error.message || "Unknown error",
+        });
+      }
+    }
+
+    return results;
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof BadRequestError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.generationFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.generationFailed());
+  }
+}
+
+export async function getExpiringDocuments(daysAhead: number = 30) {
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() + daysAhead);
+
+  return prisma.studentDocument.findMany({
+    where: {
+      expires_at: {
+        lte: cutoffDate,
+        gte: new Date(),
+      },
+      status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
+    },
+    include: {
+      student: {
+        include: {
+          branch: true,
+        },
+      },
+      template: true,
+    },
+    orderBy: { expires_at: "asc" },
+  });
+}
+
+export async function exportStudentDocumentData(studentId: string) {
+  const documents = await prisma.studentDocument.findMany({
+    where: { student_id: studentId },
+    include: {
+      template: true,
+      audit_logs: {
+        orderBy: { created_at: "asc" },
+      },
+    },
+    orderBy: { created_at: "desc" },
+  });
+
+  return {
+    student_id: studentId,
+    documents: documents.map(doc => ({
+      id: doc.id,
+      document_name: doc.document_name,
+      document_type: doc.document_type,
+      status: doc.status,
+      created_at: doc.created_at,
+      generated_at: doc.generated_at,
+      signed_at: doc.signed_at,
+      expires_at: doc.expires_at,
+      gdpr_consent_given: doc.gdpr_consent_given,
+      gdpr_consent_at: doc.gdpr_consent_at,
+      template: {
+        name: doc.template.name,
+        version: doc.version_used,
+      },
+      audit_trail: doc.audit_logs,
+    })),
+    exported_at: new Date(),
+  };
+}
+
+export async function validateDocumentExists(documentId: string | string[]) {
+  if (Array.isArray(documentId)) {
+    const documents = await prisma.studentDocument.findMany({
+      where: { id: { in: documentId } },
+    });
+
+    const foundIds = documents.map(doc => doc.id);
+    const missingIds = documentId.filter(id => !foundIds.includes(id));
+
+    if (missingIds.length > 0) {
+      throw new NotFoundError(
+        `${sm.document.documentNotFound()}: Missing IDs - ${missingIds.join(", ")}`
+      );
+    }
+
+    return documents;
+  } else {
+    const document = await prisma.studentDocument.findUnique({
+      where: { id: documentId },
+    });
+
+    if (!document) {
+      throw new NotFoundError(`${sm.document.documentNotFound()}: Missing ID - ${documentId}`);
+    }
+
+    return document;
+  }
+}
+
+export async function validateTemplateExists(templateId: string | string[]) {
+  if (Array.isArray(templateId)) {
+    const templates = await prisma.documentTemplate.findMany({
+      where: { id: { in: templateId } },
+    });
+
+    const foundIds = templates.map(t => t.id);
+    const missingIds = templateId.filter(id => !foundIds.includes(id));
+
+    if (missingIds.length > 0) {
+      throw new NotFoundError(
+        `${sm.document.templateNotFound()}: Missing IDs - ${missingIds.join(", ")}`
+      );
+    }
+
+    return templates;
+  } else {
+    const template = await prisma.documentTemplate.findUnique({
+      where: { id: templateId },
+    });
+
+    if (!template) {
+      throw new NotFoundError(`${sm.document.templateNotFound()}: Missing ID - ${templateId}`);
+    }
+
+    return template;
+  }
+}
+
+/**
+ * Business Logic Helper Functions for Document Signature Requirements
+ *
+ * These functions provide immutable business logic for document signature requirements.
+ * They use the `signature_required` field captured at document generation time, ensuring
+ * that changes to template settings don't affect existing document requirements.
+ *
+ * Key principle: ALL documents where signature_required=true must be signed before
+ * students can book appointments, regardless of document type.
+ *
+ * Example usage:
+ *
+ * // Check if student can book appointments
+ * const { canBook, missingDocuments } = await canStudentBookAppointments(studentId);
+ * if (!canBook) {
+ *   throw new BadRequestError(`Cannot book appointment: ${missingDocuments.map(d => d.document_type).join(', ')} must be signed`);
+ * }
+ *
+ * // Check if a specific document requires signature
+ * const requiresSignature = documentRequiresSignature(document);
+ *
+ * // Check if document is valid for business operations
+ * const isValid = isDocumentValidForBusinessOperations(document);
+ */
+
+/**
+ * Check if a document requires signature (immutable business rule)
+ * Uses the signature_required field captured at generation time, not current template settings
+ */
+export function documentRequiresSignature(document: { signature_required: boolean }): boolean {
+  return document.signature_required;
+}
+
+/**
+ * Check if a document is properly signed for business operations
+ */
+export function isDocumentValidForBusinessOperations(document: {
+  signature_required: boolean;
+  status: StudentDocumentStatus;
+  signed_at: Date | null;
+  signature_file_id: string | null;
+}): boolean {
+  if (!document.signature_required) {
+    return true; // No signature required
+  }
+
+  return (
+    document.status === StudentDocumentStatus.SIGNED &&
+    document.signed_at !== null &&
+    document.signature_file_id !== null
+  );
+}
+
+/**
+ * Get all critical documents that must be signed for a student
+ * This includes ANY document where signature_required is true and the document is not signed
+ */
+export async function getCriticalUnsignedDocuments(studentId: string) {
+  return prisma.studentDocument.findMany({
+    where: {
+      student_id: studentId,
+      signature_required: true, // Documents that require signature
+      status: { not: StudentDocumentStatus.SIGNED }, // But are not signed
+      deleted_at: null, // Exclude deleted documents
+      archived_at: null, // Exclude archived documents
+    },
+    include: {
+      template: true,
+      student: {
+        include: {
+          branch: true,
+        },
+      },
+    },
+    orderBy: {
+      created_at: "desc",
+    },
+  });
+}
+
+/**
+ * Check if student can book appointments (all documents requiring signatures must be signed)
+ * This includes ANY document where signature_required is true, regardless of document type
+ */
+export async function canStudentBookAppointments(studentId: string): Promise<{
+  canBook: boolean;
+  missingDocuments: Awaited<ReturnType<typeof getCriticalUnsignedDocuments>>;
+  message?: string;
+}> {
+  const unsignedCriticalDocs = await getCriticalUnsignedDocuments(studentId);
+
+  const result = {
+    canBook: unsignedCriticalDocs.length === 0,
+    missingDocuments: unsignedCriticalDocs,
+  };
+
+  if (!result.canBook) {
+    const docTypes = unsignedCriticalDocs.map(doc => doc.document_type).join(", ");
+    return {
+      ...result,
+      message: `Student cannot book appointments. Missing signed documents: ${docTypes}`,
+    };
+  }
+
+  return result;
+}
+
+/**
+ * Get all documents requiring signature for a student (signed and unsigned)
+ */
+export async function getStudentDocumentsRequiringSignature(
+  studentId: string,
+  includeSignedDocuments: boolean = true
+) {
+  const where: any = {
+    student_id: studentId,
+    signature_required: true, // Only documents that require signature
+    deleted_at: null,
+    archived_at: null,
+  };
+
+  if (!includeSignedDocuments) {
+    where.status = { not: StudentDocumentStatus.SIGNED };
+  }
+
+  return prisma.studentDocument.findMany({
+    where,
+    include: {
+      template: true,
+      student: {
+        include: {
+          branch: true,
+        },
+      },
+      pdf_file: true,
+      signature_file: true,
+    },
+    orderBy: {
+      created_at: "desc",
+    },
+  });
+}
+
+/**
+ * Generate a preview of a document template
+ */
+export async function generateDocumentTemplatePreview(
+  templateId: string,
+  options: DocumentTemplatePreviewOptions = {}
+): Promise<DocumentTemplatePreviewResult> {
+  try {
+    // Get the template
+    const template = await prisma.documentTemplate.findUnique({
+      where: { id: templateId },
+      include: {
+        template_versions: {
+          where: { is_active: true },
+          take: 1,
+          orderBy: { created_at: "desc" },
+        },
+      },
+    });
+
+    if (!template) {
+      throw new NotFoundError(sm.document.templateNotFound());
+    }
+
+    const activeVersion = template.template_versions[0];
+    if (!activeVersion) {
+      throw new BadRequestError(sm.document.templateNoActiveVersion());
+    }
+
+    // Generate sample data for preview (only using user-provided sample data, no stored template variables)
+    const sampleData = generateSampleDataForTemplate({}, options.sample_data || {});
+
+    // Process TipTap JSON template content
+    const templateContent = activeVersion.template_content;
+
+    // Validate and process TipTap JSON
+    if (!validateTipTapJSON(templateContent)) {
+      throw new BadRequestError(sm.custom("document.invalid_tiptap_format"));
+    }
+
+    // Render HTML content using TipTap with Handlebars
+    let renderedContent: string;
+    try {
+      const tipTapDoc = jsonToTipTapDocument(templateContent);
+      renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
+    } catch (templateError) {
+      throw new BadRequestError(
+        `${sm.custom("document.template_processing_failed")}: ${templateError.message}`
+      );
+    }
+
+    // Get layout configuration for logo support
+    const layoutConfig = await getDocumentLayoutConfigService();
+
+    const format = options.format || "pdf";
+    const pageSize = options.options?.page_size || "A4";
+    const orientation = options.options?.orientation || "portrait";
+    const includePageNumbers = options.options?.include_page_numbers ?? true; // Default to true
+    const language = options.language || "en";
+
+    if (format === "html") {
+      // Get localized preview text
+      const previewText = getPreviewText(language);
+
+      // Use layout config margins or defaults
+      const margins = layoutConfig?.page_margins || { top: 72, right: 72, bottom: 72, left: 72 };
+
+      // Return HTML content as base64
+      const htmlContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="UTF-8">
+          <title>Document Preview</title>
+          <style>
+            @page { 
+              size: ${pageSize} ${orientation}; 
+              margin: ${margins.top}pt ${margins.right}pt ${margins.bottom}pt ${margins.left}pt; 
+            }
+            body { 
+              font-family: Arial, sans-serif; 
+              line-height: 1.6; 
+              color: #333; 
+              position: relative;
+            }
+            .preview-watermark {
+              position: fixed;
+              top: 50%;
+              left: 50%;
+              transform: translate(-50%, -50%) rotate(-45deg);
+              font-size: 84px;
+              font-weight: 900;
+              color: rgba(255, 0, 0, 0.25);
+              z-index: -1;
+              pointer-events: none;
+              user-select: none;
+              text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+            }
+          </style>
+        </head>
+        <body>
+          <div class="preview-watermark">${previewText}</div>
+          ${renderedContent}
+        </body>
+        </html>
+      `;
+
+      return {
+        preview_data: Buffer.from(htmlContent).toString("base64"),
+        content_type: "text/html",
+      };
+    } else {
+      // Generate PDF with page numbers and translation support
+      const pdfBuffer = await generatePreviewPDF(renderedContent, {
+        pageSize,
+        orientation,
+        includePageNumbers,
+        language,
+        layoutConfig,
+      });
+
+      // For now, return as base64. In future, could implement temporary file storage
+      return {
+        preview_data: pdfBuffer.toString("base64"),
+        content_type: "application/pdf",
+      };
+    }
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.templatePreviewFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.templatePreviewFailed());
+  }
+}

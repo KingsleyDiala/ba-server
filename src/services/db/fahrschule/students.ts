@@ -1,149 +1,62 @@
-import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { Prisma, Student } from "@prisma/client";
 import { validateClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors } from "./instructors.js";
-import { compareArrays } from "../../../utils/compareArrays.js";
+import { compareArrays } from "@/utils/compareArrays.js";
+import { studentInclude } from "./include-objects.js";
+import { UploadedFile } from "express-fileupload";
+import { uploadFileService } from "./files-service.js";
 
 // Return all students
 async function getAllStudentsService() {
   const record = await prisma.student.findMany({
     where: { deleted_at: null },
-    include: {
-      tuvs: true,
-      payment_methods: true,
-      benefactors: true,
-      driving_instructors: {
-        include: { image: true },
-        orderBy: { first_name: "asc" },
-      },
-      classes: true,
-      courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-      tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-      orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-      invoices: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
-      credit_transactions: {
-        where: { deleted_at: null },
-        include: { student: true },
-        orderBy: { created_at: "desc" },
-      },
-      trainings_progress: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      appointments: {
-        where: { deleted_at: null },
-        include: {
-          student: true,
-          payments: true,
-          product: true,
-          test_info: true,
-          instructor: true,
-          class: true,
-          vehicle: true,
-        },
-        orderBy: { start: "desc" },
-      },
-      payments: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      branch: true,
-      image: true,
-    },
+    include: studentInclude,
     orderBy: { first_name: "asc" },
   });
-  return record.map((student) => ({
+  return record.map(student => ({
     ...student,
     class: student.classes[0].name,
   }));
 }
 
 // Return single student
-async function getStudentService({
-  id,
-  email,
-}: {
-  id?: string;
-  email?: string;
-}) {
-  const user = await checkStudentExist({ email: email, id: id });
-
-  if (!user) throw new NotFoundError("Student not found");
-
-  const record = await prisma.student.findFirst({
+async function getStudentService(
+  {
+    id,
+    email,
+  }: {
+    id?: string;
+    email?: string;
+  },
+  tx?: Prisma.TransactionClient
+) {
+  const client = tx || prisma;
+  const user = await checkStudentExist({ email: email, id: id }, client);
+  if (!user) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
+  }
+  const record = await client.student.findFirst({
     where: { OR: [{ id: id }, { email: email }], deleted_at: null },
-    include: {
-      tuvs: true,
-      payment_methods: true,
-      benefactors: true,
-      driving_instructors: {
-        include: { image: true },
-        orderBy: { first_name: "asc" },
-      },
-      classes: true,
-      courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-      tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-      orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-      invoices: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
-      credit_transactions: {
-        where: { deleted_at: null },
-        include: { student: true },
-        orderBy: { created_at: "desc" },
-      },
-      trainings_progress: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      appointments: {
-        where: { deleted_at: null },
-        include: {
-          student: true,
-          payments: true,
-          product: true,
-          test_info: true,
-          instructor: true,
-          class: true,
-          vehicle: true,
-        },
-        orderBy: { start: "desc" },
-      },
-      payments: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      branch: true,
-      image: true,
-    },
+    include: studentInclude,
   });
   return record;
 }
 
 // Create new student
 async function createStudentService({
+  new_image,
   branch_id,
   price_list_id,
   instructors,
   ...data
-}: StudentCreateInput) {
+}: StudentCreateInput & { new_image?: UploadedFile }) {
   // check that user doesn't exist in database
   if (await checkStudentExist({ email: data.email })) {
-    throw new ConflictError(
-      "Ein Schüler mit dieser E-Mail-Adresse ist bereits in der Datenbank vorhanden."
-    );
+    throw new ConflictError(serviceMessages.validation.alreadyExists("Student with this email"));
   }
 
   // generate new id
@@ -163,6 +76,19 @@ async function createStudentService({
 
   // Validate instructor
   await validateTrainingInstructors(instructors);
+
+  // Handle new_image upload
+  if (new_image) {
+    const { fileRecord } = await uploadFileService({
+      file: {
+        name: new_image.name,
+        data: new_image.data,
+        mimetype: new_image.mimetype,
+        size: new_image.size,
+      },
+    });
+    data.image_id = fileRecord.id;
+  }
 
   // Prepare data object
   const studentData: Prisma.StudentCreateInput = {
@@ -220,7 +146,9 @@ async function createStudentService({
         where: { id: id as string },
       });
       throw new NotFoundError(
-        `Für die Ausbildungsklasse ${record.name} sind noch keine Ausbildungsstunden festgelegt. Bitte erstelle die Ausbildungsstunden für diese Klasse: ${record.name}`
+        serviceMessages.custom("general.training_hours_not_found_for_class", {
+          className: record.name,
+        })
       );
     }
   }
@@ -237,69 +165,26 @@ async function createStudentService({
   // Append to student object
   studentData.trainings_progress = {
     createMany: {
-      data: records.map((x) => ({
+      data: records.map(x => ({
         class_id: x.class_id,
         completed_hours: 0,
         mandatory_hours: x.mandatory_hours,
         type: x.type,
+        training_hour_id: x.id,
       })),
     },
   };
 
   const record = await prisma.student.create({
     data: studentData,
-    include: {
-      tuvs: true,
-      payment_methods: true,
-      benefactors: true,
-      driving_instructors: {
-        include: { image: true },
-        orderBy: { first_name: "asc" },
-      },
-      classes: true,
-      courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-      tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-      orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-      invoices: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
-      credit_transactions: {
-        where: { deleted_at: null },
-        include: { student: true },
-        orderBy: { created_at: "desc" },
-      },
-      trainings_progress: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      appointments: {
-        where: { deleted_at: null },
-        include: {
-          student: true,
-          payments: true,
-          product: true,
-          test_info: true,
-          instructor: true,
-          class: true,
-          vehicle: true,
-        },
-        orderBy: { start: "desc" },
-      },
-      payments: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      branch: true,
-      image: true,
-    },
+    include: studentInclude,
   });
 
   return record;
 }
 
 interface StudentUpdateData extends Partial<Omit<Student, "image_id" | "id">> {
+  image_id?: string;
   // Arrays of IDs to set the relation; an empty array ([]) removes all prior connections
   tuvs?: string[];
   payment_methods?: string[];
@@ -313,15 +198,14 @@ interface StudentUpdateData extends Partial<Omit<Student, "image_id" | "id">> {
   trainings_progress?: string[];
   appointments?: string[];
   payments?: string[];
+  new_image?: import("express-fileupload").UploadedFile;
 }
 
-async function updateStudentService(id: string, data: StudentUpdateData) {
+async function updateStudentService(id: string, { new_image, ...data }: StudentUpdateData) {
   // Check if the student exists
   const recordExists = await checkStudentExist({ id });
   if (!recordExists) {
-    throw new NotFoundError(
-      `Eintrag nicht gefunden! Eintrag mit id ${id} kann nicht aktualisiert werden.`
-    );
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
   }
 
   // Validate classes
@@ -334,8 +218,21 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
     await validateTrainingInstructors(data.driving_instructors);
   }
 
+  // Handle new_image upload
+  if (new_image) {
+    const { fileRecord } = await uploadFileService({
+      file: {
+        name: new_image.name,
+        data: new_image.data,
+        mimetype: new_image.mimetype,
+        size: new_image.size,
+      },
+    });
+    data.image_id = fileRecord.id;
+  }
+
   // Helper function to map IDs to Prisma format; returns [] for empty array to remove all connections
-  const mapIds = (ids?: string[]) => ids?.map((id) => ({ id })) || [];
+  const mapIds = (ids?: string[]) => ids?.map(id => ({ id })) || [];
 
   // Prepare the update data
   const studentData: Prisma.StudentUpdateInput = {
@@ -381,7 +278,7 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
         where: { id: id },
         select: { classes: true },
       })
-    ).classes.map((x) => x.id);
+    ).classes.map(x => x.id);
 
     // Compare both arrays
     const { added, removed } = compareArrays(currentClasses, data.classes);
@@ -394,9 +291,9 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
           where: { id },
           select: { trainings_progress: true },
         })
-      ).trainings_progress.map((x) => x.class_id);
+      ).trainings_progress.map(x => x.class_id);
 
-      if (added.some((x) => trainingProgressClassId.includes(x as string))) {
+      if (added.some(x => trainingProgressClassId.includes(x as string))) {
         await prisma.student.update({
           where: { id },
           data: {
@@ -426,7 +323,9 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
               where: { id: id as string },
             });
             throw new NotFoundError(
-              `Für die Ausbildungsklasse ${record.name} sind noch keine Ausbildungsstunden festgelegt. Bitte erstelle die Ausbildungsstunden für diese Klasse: ${record.name}`
+              serviceMessages.custom("general.training_hours_not_found_for_class", {
+                className: record.name,
+              })
             );
           }
         }
@@ -443,11 +342,12 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
         // Append to student object
         studentData.trainings_progress = {
           createMany: {
-            data: records.map((x) => ({
+            data: records.map(x => ({
               class_id: x.class_id,
               completed_hours: 0,
               mandatory_hours: x.mandatory_hours,
               type: x.type,
+              training_hour_id: x.id,
             })),
           },
         };
@@ -472,52 +372,7 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
   const record = await prisma.student.update({
     where: { id },
     data: studentData,
-    include: {
-      tuvs: true,
-      payment_methods: true,
-      benefactors: true,
-      driving_instructors: {
-        include: { image: true },
-        orderBy: { first_name: "asc" },
-      },
-      classes: true,
-      courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-      tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-      orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-      invoices: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
-      credit_transactions: {
-        where: { deleted_at: null },
-        include: { student: true },
-        orderBy: { created_at: "desc" },
-      },
-      trainings_progress: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      appointments: {
-        where: { deleted_at: null },
-        include: {
-          student: true,
-          payments: true,
-          product: true,
-          test_info: true,
-          instructor: true,
-          class: true,
-          vehicle: true,
-        },
-        orderBy: { start: "desc" },
-      },
-      payments: {
-        where: { deleted_at: null },
-        orderBy: { created_at: "desc" },
-      },
-      branch: true,
-      image: true,
-    },
+    include: studentInclude,
   });
 
   return record;
@@ -527,7 +382,7 @@ async function updateStudentService(id: string, data: StudentUpdateData) {
 async function deleteStudentsService(ids: string[]): Promise<boolean> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Invalid or missing student IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("student"));
   }
 
   for (const id of ids) {
@@ -535,9 +390,7 @@ async function deleteStudentsService(ids: string[]): Promise<boolean> {
 
     // Return error if id doesn't exist
     if (!recordExist) {
-      throw new NotFoundError(
-        `Eintrag nicht gefunden! Eintrag mit ID: ${id} kann nicht gelöscht werden.`
-      );
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
     }
   }
 
@@ -549,14 +402,18 @@ async function deleteStudentsService(ids: string[]): Promise<boolean> {
 }
 
 // Check student exist
-async function checkStudentExist({
-  id,
-  email,
-}: {
-  id?: string;
-  email?: string;
-}): Promise<boolean> {
-  const record = await prisma.student.findMany({
+async function checkStudentExist(
+  {
+    id,
+    email,
+  }: {
+    id?: string;
+    email?: string;
+  },
+  tx?: Prisma.TransactionClient
+): Promise<boolean> {
+  const client = tx || prisma;
+  const record = await client.student.findMany({
     where: {
       OR: [{ id: id }, { email: email }],
     },
@@ -565,7 +422,9 @@ async function checkStudentExist({
   return record.length > 0 ? true : false;
 }
 async function validateStudents(ids: string | string[]): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide a student's id.");
+  if (!ids) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("student"));
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.student.findMany({
@@ -579,12 +438,12 @@ async function validateStudents(ids: string | string[]): Promise<void> {
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const student = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !student.includes(id));
+      const student = records.map(x => x.id);
+      const invalidIds = ids.filter(id => !student.includes(id));
 
       if (invalidIds.length > 0) {
         throw new NotFoundError(
-          `Invalid student ids: ${invalidIds.join(", ")}`
+          serviceMessages.validation.invalidIds("student", invalidIds.join(", "))
         );
       }
     }
@@ -593,14 +452,13 @@ async function validateStudents(ids: string | string[]): Promise<void> {
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid student id: ${ids}`);
+    if (!record) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
+    }
   }
 }
 
-async function getStudentInstructorsService(
-  id: string,
-  options: { start?: string; end?: string }
-) {
+async function getStudentInstructorsService(id: string, options: { start?: string; end?: string }) {
   // Validate student id
   validateStudents(id);
 
@@ -699,4 +557,5 @@ export type StudentCreateInput = {
   payment_methods?: string[];
   courses?: string[];
   tuvs?: string[];
+  new_image?: UploadedFile;
 };

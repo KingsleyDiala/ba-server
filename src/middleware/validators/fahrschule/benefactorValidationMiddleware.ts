@@ -1,60 +1,104 @@
 import expressAsyncHandler from "express-async-handler";
-import { ValidationChain, validationResult } from "express-validator";
-import { validationSchemas } from "../../../services/utils/validationSchema.js";
+import { z } from "zod";
+import { createValidationMessages } from "../../../utils/validation-translation-helper.js";
 
-const benefactorValidationFields = [
-  validationSchemas.requiredString("name", 50),
-  validationSchemas.requiredEmail("email"),
-  validationSchemas.requiredString("telephone", 20),
-  validationSchemas.optionalString("telephone_office", 20),
-  validationSchemas.requiredString("payment_method_id"),
-  validationSchemas.requiredString("branch_id"),
-  validationSchemas.requiredString("address", 80),
-  validationSchemas.optionalString("additional_address", 80),
-  validationSchemas.requiredString("city", 30),
-  validationSchemas.requiredString("postcode", 7),
-  validationSchemas.optionalString("info", 500),
-  validationSchemas.arrayOfStrings("students"),
-];
+// Create benefactor validation schemas with dynamic translation
+function createBenefactorValidationSchemas(language: string = "en") {
+  const vm = createValidationMessages(language);
 
-const updateBenefactorValidationFields = [
-  ...benefactorValidationFields.map(validationSchemas.makeOptional),
-  ...[
-    validationSchemas.isoDate("deleted_at"),
-    validationSchemas.isoDate("archived_at", false),
-    validationSchemas.optionalString("status", 15),
-  ].map(validationSchemas.makeOptional),
-];
-
-const deleteBenefactorValidationFields = [
-  validationSchemas.arrayOfStrings("ids"),
-];
-
-const validateRequest = (fields: ValidationChain[]) =>
-  expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
-
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      res.status(400).json({ errors: errors.array() });
-      return;
-    }
-    next();
+  // Create benefactor schema
+  const benefactorSchema = z.object({
+    name: z.string().min(1, vm.general.requiredField()).max(50, vm.name.maxLength(50)),
+    email: z.string().email(vm.email.invalid()),
+    telephone: z.string().min(1, vm.phone.required()).max(20, vm.phone.maxLength(20)),
+    telephone_office: z.string().max(20, vm.phone.maxLength(20)).optional(),
+    payment_method_id: z.string().min(1, vm.payment.paymentMethodRequired()),
+    branch_id: z.string().min(1, vm.id.required()),
+    address: z.string().min(1, vm.general.requiredField()).max(80, vm.general.maxLength(80)),
+    additional_address: z.string().max(80, vm.general.maxLength(80)).optional(),
+    city: z.string().min(1, vm.general.requiredField()).max(30, vm.general.maxLength(30)),
+    postcode: z.string().min(1, vm.general.requiredField()).max(7, vm.general.maxLength(7)),
+    info: z.string().max(500, vm.general.maxLength(500)).optional(),
+    students: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
   });
 
-const createBenefactorValidatorMiddleware = validateRequest(
-  benefactorValidationFields
-);
-const updateBenefactorValidatorMiddleware = validateRequest(
-  updateBenefactorValidationFields
-);
+  // Update benefactor schema (all fields optional)
+  const updateBenefactorSchema = benefactorSchema.partial().extend({
+    deleted_at: z.string().datetime(vm.date.invalid()).optional(),
+    archived_at: z.string().datetime(vm.date.invalid()).optional(),
+    status: z.string().max(15, vm.status.maxLength(15)).optional(),
+  });
 
-const deleteBenefactorValidatorMiddleware = validateRequest(
-  deleteBenefactorValidationFields
-);
+  // Delete benefactor schema
+  const deleteBenefactorSchema = z.object({
+    ids: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
+  });
 
-export {
-  createBenefactorValidatorMiddleware,
-  updateBenefactorValidatorMiddleware,
-  deleteBenefactorValidatorMiddleware,
-};
+  return {
+    benefactorSchema,
+    updateBenefactorSchema,
+    deleteBenefactorSchema,
+    vm,
+  };
+}
+
+// Export validation middleware functions
+export const createBenefactorValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  const language = req.getLanguage?.() || "en";
+  const { benefactorSchema, vm } = createBenefactorValidationSchemas(language);
+
+  try {
+    benefactorSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || vm.general.validationFailed(),
+        errors: error.errors,
+      });
+      return;
+    }
+    next(error);
+  }
+});
+
+export const updateBenefactorValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  const language = req.getLanguage?.() || "en";
+  const { updateBenefactorSchema, vm } = createBenefactorValidationSchemas(language);
+
+  try {
+    updateBenefactorSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || vm.general.validationFailed(),
+        errors: error.errors,
+      });
+      return;
+    }
+    next(error);
+  }
+});
+
+export const deleteBenefactorValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  const language = req.getLanguage?.() || "en";
+  const { deleteBenefactorSchema, vm } = createBenefactorValidationSchemas(language);
+
+  try {
+    deleteBenefactorSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || vm.general.validationFailed(),
+        errors: error.errors,
+      });
+      return;
+    }
+    next(error);
+  }
+});

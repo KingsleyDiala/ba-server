@@ -8,10 +8,8 @@ async function getAllOrders() {
       where: { deleted_at: null },
     });
     return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting records from database!"
-    );
+  } catch {
+    throw new Error("Prisma encountered a problem while getting records from database!");
   }
 }
 
@@ -22,10 +20,8 @@ async function getOrder(id: string) {
       where: { id: id, deleted_at: null },
     });
     return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while getting record from database!"
-    );
+  } catch {
+    throw new Error("Prisma encountered a problem while getting record from database!");
   }
 }
 
@@ -38,10 +34,8 @@ async function updateOrder({ id, data }: { id: string; data: Order }) {
     });
 
     return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem while updating record in database!"
-    );
+  } catch {
+    throw new Error("Prisma encountered a problem while updating record in database!");
   }
 }
 
@@ -53,10 +47,8 @@ async function createOrder(data: Order) {
     });
 
     return record;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem creating new record on database!"
-    );
+  } catch {
+    throw new Error("Prisma encountered a problem creating new record on database!");
   }
 }
 
@@ -68,10 +60,8 @@ async function deleteOrders(ids: string[]): Promise<boolean> {
       data: { deleted_at: new Date() },
     });
     return true;
-  } catch (error) {
-    throw new Error(
-      "Prisma encountered a problem deleting record/s from database"
-    );
+  } catch {
+    throw new Error("Prisma encountered a problem deleting record/s from database");
   }
 }
 
@@ -83,16 +73,9 @@ async function checkOrderExist(id: string): Promise<boolean> {
     });
 
     return record ? true : false;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem checking if user exists!");
   }
 }
 
-export {
-  getAllOrders,
-  getOrder,
-  createOrder,
-  updateOrder,
-  deleteOrders,
-  checkOrderExist,
-};
+export { getAllOrders, getOrder, createOrder, updateOrder, deleteOrders, checkOrderExist };

@@ -5,13 +5,27 @@
     "target": "ES2020",
     "sourceMap": true,
     "outDir": "dist",
+    "rootDir": "src",
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "baseUrl": "./",
+    "baseUrl": "src",
+    "paths": {
+      "@/*": ["*"]
+    },
     "resolveJsonModule": true,
     "esModuleInterop": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "skipLibCheck": true
   },
-  "include": ["src/**/*", "prisma/**/*"],
-  "exclude": ["node_modules", "dist", "src/__tests__", "**/*.test.ts"]
+  "include": ["src/**/*"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/__tests__",
+    "**/*.test.ts",
+    "node_modules/@types/react-dom/**/*",
+    "node_modules/next/**/*",
+    "node_modules/next-auth/adapters.d.ts",
+    "node_modules/next-auth/providers/**/*"
+  ]
 }

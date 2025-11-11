@@ -14,8 +14,9 @@ import {
 import {
   IRegisterDriveAppointment,
   ITrainingAppointment,
-} from "../../../controllers/fahrschule/appointmentController.js";
-import { messages } from "../../../config/messages.js";
+} from "@/controllers/fahrschule/appointmentController.js";
+import { messages } from "@/config/messages.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudentService } from "./students.js";
 import { checkClassExist, getClass } from "./classes.js";
@@ -25,12 +26,8 @@ import {
   TrainingTestAppointmentStatus,
   TrainingTestType,
 } from "../../Types/index.js";
-import { cleanObject } from "../../../utils/cleanObjects.js";
-import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { cleanObject } from "@/utils/cleanObjects.js";
+import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import {
   addMinutes,
   areIntervalsOverlapping,
@@ -44,6 +41,7 @@ import prisma from "../../../prismaClient.js";
 import { getInstructor } from "./instructors.js";
 import { checkPaymentMethodExist } from "./paymentMethods.js";
 import { priceListEntryTypeService } from "./priceLists.js";
+import { validateStudentDocumentsForActivity } from "@/utils/document-validation-helper.js";
 import {
   calculateOverlapMinutes,
   chargeStudentOrBenefactor,
@@ -51,20 +49,14 @@ import {
   findOverlappingAppointment,
   isInstructorUnavailable,
   refundToOriginalPayer,
-} from "../../../../src/services/utils/training-appointment/index.js";
+} from "@/services/utils/training-appointment/index.js";
+import { trainingAppointmentInclude } from "./include-objects.js";
 
 // Return all training appointments
 async function getAllTrainingAppointments() {
   const record = await prisma.trainingAppointment.findMany({
     where: { deleted_at: null },
-    include: {
-      test_info: true,
-      payments: true,
-      instructor: true,
-      student: true,
-      product: true,
-      vehicle: true,
-    },
+    include: trainingAppointmentInclude,
   });
   return record;
 }
@@ -75,14 +67,7 @@ async function getTrainingAppointment(id: string) {
 
   const record = await prisma.trainingAppointment.findUnique({
     where: { id: id, deleted_at: null },
-    include: {
-      test_info: true,
-      payments: true,
-      instructor: true,
-      product: true,
-      student: true,
-      vehicle: true,
-    },
+    include: trainingAppointmentInclude,
   });
   return record;
 }
@@ -99,7 +84,7 @@ async function updateTestAppointment(
     test_info?: TestPlanner;
   }
 > {
-  const result = await prisma.$transaction(async (prisma) => {
+  const result = await prisma.$transaction(async prisma => {
     // Check if the test plan exists
     const appointment = await prisma.trainingAppointment.findUnique({
       where: { id: id },
@@ -127,13 +112,7 @@ async function updateTestAppointment(
     const updatedAppointment = await prisma.trainingAppointment.update({
       where: { id: id },
       data: cleanObject(data),
-      include: {
-        student: true,
-        payments: true,
-        instructor: true,
-        product: true,
-        test_info: true,
-      },
+      include: trainingAppointmentInclude,
     });
 
     return updatedAppointment;
@@ -167,7 +146,10 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
     test_info?: TestPlanner;
   }
 > {
-  const result = await prisma.$transaction(async (prisma) => {
+  // First, check if student has all required documents signed
+  await validateStudentDocumentsForActivity(payload.student, "test_appointment");
+
+  const result = await prisma.$transaction(async prisma => {
     const test = await prisma.testPlanner.findUnique({
       where: { id: payload.test_info },
       select: {
@@ -201,10 +183,12 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
     }
 
     // Validate class if exist
-    if (payload.class) await checkClassExist(payload.class);
+    if (payload.class) {
+      await checkClassExist(payload.class);
+    }
 
     // Check that there's no unconcluded tests
-    student.tests.forEach((test) => {
+    student.tests.forEach(test => {
       if (test.type === payload.type) {
         if (
           (isFuture(test.date) && test.status === ExamStatus.SCHEDULED) ||
@@ -224,10 +208,8 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
 
     // Check that appointment has not been booked and that there is open seat.
     if (
-      payload.type.toLocaleLowerCase() ===
-        TrainingTestType.Practical.toLocaleLowerCase() ||
-      payload.type.toLocaleLowerCase() ===
-        TrainingTestType.Theory.toLocaleLowerCase()
+      payload.type.toLocaleLowerCase() === TrainingTestType.Practical.toLocaleLowerCase() ||
+      payload.type.toLocaleLowerCase() === TrainingTestType.Theory.toLocaleLowerCase()
     ) {
       // Check for open seat
       if (
@@ -237,7 +219,7 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
         throw new ConflictError(messages.fullyBooked);
       }
 
-      const studentExists = test.students.some((s) => s.id === payload.student);
+      const studentExists = test.students.some(s => s.id === payload.student);
 
       if (studentExists) {
         throw new ConflictError(messages.alreadyBooked);
@@ -270,13 +252,7 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
     // Create plan with data
     const appointment = await prisma.trainingAppointment.create({
       data: crateData,
-      include: {
-        student: true,
-        payments: true,
-        product: true,
-        test_info: true,
-        instructor: true,
-      },
+      include: trainingAppointmentInclude,
     });
 
     // Update test plan with latest changes
@@ -295,7 +271,7 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
 }
 
 async function deleteTrainingAppointments(ids: string[]): Promise<boolean> {
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async tx => {
     await validateTrainingAppointmentExist(ids);
 
     // Fetch all appointments to be deleted
@@ -306,11 +282,7 @@ async function deleteTrainingAppointments(ids: string[]): Promise<boolean> {
 
     // Refund each appointment's price to the original payer if it hasn't been refunded
     for (const appointment of appointments) {
-      if (
-        appointment.price &&
-        !appointment.price.isZero() &&
-        !appointment.is_payment_refunded
-      ) {
+      if (appointment.price && !appointment.price.isZero() && !appointment.is_payment_refunded) {
         await refundToOriginalPayer(tx, appointment.id, appointment.price);
         await tx.trainingAppointment.updateMany({
           where: { id: appointment.id },
@@ -340,10 +312,10 @@ async function checkTrainingAppointmentExist(id: string): Promise<boolean> {
 }
 
 // Validate Appointments
-async function validateTrainingAppointmentExist(
-  ids: string | string[]
-): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide an appointment id.");
+async function validateTrainingAppointmentExist(ids: string | string[]): Promise<void> {
+  if (!ids) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("appointment"));
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.trainingAppointment.findMany({
@@ -357,12 +329,12 @@ async function validateTrainingAppointmentExist(
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const appointments = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !appointments.includes(id));
+      const appointments = records.map(x => x.id);
+      const invalidIds = ids.filter(id => !appointments.includes(id));
 
       if (invalidIds.length > 0) {
         throw new NotFoundError(
-          `Invalid appointment ids: ${invalidIds.join(", ")}`
+          serviceMessages.validation.invalidIds("appointment", invalidIds.join(", "))
         );
       }
     }
@@ -371,12 +343,17 @@ async function validateTrainingAppointmentExist(
       where: { id: ids },
     });
 
-    if (!record) throw new NotFoundError(`Invalid appointment id: ${record}`);
+    if (!record) {
+      throw new NotFoundError(serviceMessages.validation.invalidIds("appointment", ids));
+    }
   }
 }
 
 async function createDriveAppointment(payload: IRegisterDriveAppointment) {
-  return await prisma.$transaction(async (tx) => {
+  // First, check if student has all required documents signed
+  await validateStudentDocumentsForActivity(payload.student, "appointment");
+
+  return await prisma.$transaction(async tx => {
     const instructor = await tx.drivingInstructor.findUnique({
       where: { id: payload.instructor, deleted_at: null },
       select: {
@@ -391,15 +368,21 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
     const student = await getStudentService({ id: payload.student });
     const classData = await getClass(payload.class);
 
-    if (!instructor) throw new NotFoundError(messages.notFound("Fahrlehrer"));
-    if (!vehicle) throw new NotFoundError(messages.notFound("Fahrzeug"));
-    if (!student) throw new NotFoundError(messages.notFound("Schüler"));
-    if (!classData) throw new NotFoundError(messages.notFound("Klasse"));
+    if (!instructor) {
+      throw new NotFoundError(messages.notFound("Fahrlehrer"));
+    }
+    if (!vehicle) {
+      throw new NotFoundError(messages.notFound("Fahrzeug"));
+    }
+    if (!student) {
+      throw new NotFoundError(messages.notFound("Schüler"));
+    }
+    if (!classData) {
+      throw new NotFoundError(messages.notFound("Klasse"));
+    }
 
     if (!(await priceListEntryTypeService.exists(payload.product_id))) {
-      throw new NotFoundError(
-        messages.notFound("Price list product/appointment type")
-      );
+      throw new NotFoundError(messages.notFound("Price list product/appointment type"));
     }
 
     const product = await priceListEntryTypeService.getById(payload.product_id);
@@ -441,14 +424,13 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
 
     const price = new Prisma.Decimal(priceListItem.main_class_price).mul(hours);
 
-    const { payer_student_id, payer_benefactor_id } =
-      await chargeStudentOrBenefactorOnCreate(
-        tx,
-        student,
-        student.benefactors,
-        price,
-        hours
-      );
+    const { payer_student_id, payer_benefactor_id } = await chargeStudentOrBenefactorOnCreate(
+      tx,
+      student,
+      student.benefactors,
+      price,
+      hours
+    );
 
     if (isInstructorUnavailable(instructor as any, start)) {
       throw new ConflictError(
@@ -472,13 +454,9 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
       throw new ConflictError(
         `Der Termin überschneidet sich mit einem anderen Termin: ${
           appointment.type
-        } der für den ${format(
-          parseISO(appointment.start.toISOString()),
-          "d.MM.yyyy",
-          {
-            locale: de,
-          }
-        )} von ${format(parseISO(appointment.start.toISOString()), "HH:mm", {
+        } der für den ${format(parseISO(appointment.start.toISOString()), "d.MM.yyyy", {
+          locale: de,
+        })} von ${format(parseISO(appointment.start.toISOString()), "HH:mm", {
           locale: de,
         })} bis ${format(parseISO(appointment.end.toISOString()), "HH:mm", {
           locale: de,
@@ -490,13 +468,9 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
       throw new ConflictError(
         `Der Termin überschneidet sich mit einem anderen Termin: ${
           appointment.type
-        } der für den ${format(
-          parseISO(appointment.start.toISOString()),
-          "d.MM.yyyy",
-          {
-            locale: de,
-          }
-        )} von ${format(parseISO(appointment.start.toISOString()), "HH:mm", {
+        } der für den ${format(parseISO(appointment.start.toISOString()), "d.MM.yyyy", {
+          locale: de,
+        })} von ${format(parseISO(appointment.start.toISOString()), "HH:mm", {
           locale: de,
         })} bis ${format(parseISO(appointment.end.toISOString()), "HH:mm", {
           locale: de,
@@ -534,14 +508,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
           appointments: {
             where: { start: payload.start, end: payload.end },
             take: 1,
-            include: {
-              test_info: true,
-              payments: true,
-              product: true,
-              instructor: true,
-              student: true,
-              vehicle: true,
-            },
+            include: trainingAppointmentInclude,
           },
         },
       });
@@ -559,191 +526,191 @@ async function updateDriveAppointment(
     IRegisterDriveAppointment & {
       refund_customer: boolean;
       status: TrainingAppointmentStatus;
+      signatureId?: string; // Accept signatureId from controller
+      vehicle_mileage?: string;
+      instructor_notes?: string;
     }
   >
 ) {
-  const { product_id, ...payload } = data;
-  return await prisma.$transaction(async (tx) => {
-    // Fetch the current appointment from DB
-    const current = await tx.trainingAppointment.findUnique({
-      where: { id },
-      include: {
-        instructor: {
-          include: {
-            availability: true,
-            training_appointments: true,
-            lessons: true,
+  const { product_id, signatureId, ...payload } = data;
+  return await prisma.$transaction(
+    async tx => {
+      // Fetch the current appointment from DB
+      const current = await tx.trainingAppointment.findUnique({
+        where: { id },
+        include: {
+          instructor: {
+            include: {
+              availability: true,
+              training_appointments: true,
+              lessons: true,
+            },
           },
+          student: { include: { benefactors: true } },
         },
-        student: { include: { benefactors: true } },
-      },
-    });
-    if (!current) throw new NotFoundError("Appointment not found");
+      });
+      if (!current) {
+        throw new NotFoundError(serviceMessages.validation.recordNotFound("Appointment"));
+      }
 
-    // --- Handle cancellation and refund ---
-    if (
-      payload.status &&
-      payload.status === TrainingAppointmentStatus.CANCELLED
-    ) {
-      if (payload.refund_customer) {
-        // Refund the original payer for the full appointment
-        const prevPriceListItem = await tx.priceListItem.findFirst({
-          where: {
-            class_id: current.class_id,
-            entry_type_id: current.product_id,
-          },
-        });
-        const prevTrainingHour = await tx.trainingHours.findFirst({
-          where: { class_id: current.class_id, product_id: current.product_id },
-        });
+      // --- Handle cancellation and refund ---
+      if (payload.status && payload.status === TrainingAppointmentStatus.CANCELLED) {
+        if (payload.refund_customer) {
+          // Refund the original payer for the full appointment
+          const prevPriceListItem = await tx.priceListItem.findFirst({
+            where: {
+              class_id: current.class_id,
+              entry_type_id: current.product_id,
+            },
+          });
+          const prevTrainingHour = await tx.trainingHours.findFirst({
+            where: {
+              class_id: current.class_id,
+              product_id: current.product_id,
+            },
+          });
 
-        if (prevPriceListItem && prevTrainingHour) {
-          const prevStartDate = parseISO(current.start.toISOString());
-          const prevEndDate = parseISO(current.end.toISOString());
-          const prevMinutes = differenceInMinutes(prevEndDate, prevStartDate);
-          const refundHours = prevMinutes / prevTrainingHour.mins_per_hour;
-          const refundValue =
-            current.price ??
-            new Prisma.Decimal(prevPriceListItem.main_class_price).mul(
-              refundHours
-            );
-          await refundToOriginalPayer(tx, id, refundValue);
+          if (prevPriceListItem && prevTrainingHour) {
+            const prevStartDate = parseISO(current.start.toISOString());
+            const prevEndDate = parseISO(current.end.toISOString());
+            const prevMinutes = differenceInMinutes(prevEndDate, prevStartDate);
+            const refundHours = prevMinutes / prevTrainingHour.mins_per_hour;
+            const refundValue =
+              current.price ??
+              new Prisma.Decimal(prevPriceListItem.main_class_price).mul(refundHours);
+            await refundToOriginalPayer(tx, id, refundValue);
+            // Perform the update with the cancelled status
+            const updatedAppointment = await tx.trainingAppointment.update({
+              where: { id },
+              data: {
+                status: payload.status,
+                is_payment_refunded: true,
+              },
+              include: trainingAppointmentInclude,
+            });
+
+            return { data: updatedAppointment, isOverlapping: false };
+          }
+        } else {
           // Perform the update with the cancelled status
           const updatedAppointment = await tx.trainingAppointment.update({
             where: { id },
             data: {
               status: payload.status,
-              is_payment_refunded: true,
+              is_payment_refunded: false,
             },
-            include: {
-              test_info: true,
-              payments: true,
-              product: true,
-              instructor: true,
-              student: true,
-              vehicle: true,
-            },
+            include: trainingAppointmentInclude,
           });
 
           return { data: updatedAppointment, isOverlapping: false };
         }
-      } else {
-        // Perform the update with the cancelled status
-        const updatedAppointment = await tx.trainingAppointment.update({
-          where: { id },
-          data: {
-            status: payload.status,
-            is_payment_refunded: false,
-          },
-          include: {
-            test_info: true,
-            payments: true,
-            product: true,
-            instructor: true,
-            student: true,
-            vehicle: true,
-          },
+      }
+
+      // Resolve all relevant values (old and new)
+      const prevStudentId = current.student_id;
+      const prevProductId = current.product_id;
+      const prevClassId = current.class_id;
+      const prevStart = current.start.toISOString();
+      const prevEnd = current.end.toISOString();
+
+      const newStudentId = payload.student ?? prevStudentId;
+      const newProductId = product_id ?? current.product_id;
+      const newClassId = payload.class ?? prevClassId;
+      const newStart = payload.start ?? prevStart;
+      const newEnd = payload.end ?? prevEnd;
+
+      // Validate instructor
+      const instructorId = payload.instructor ?? current.instructor_id;
+      if (!instructorId) {
+        throw new BadRequestError(serviceMessages.validation.fieldRequired("Instructor ID"));
+      }
+      const instructor = await getInstructor({ id: instructorId }, tx);
+
+      // Validate vehicle
+      const vehicleId = payload.vehicle ?? current.vehicle_id;
+      if (vehicleId) {
+        await getVehicle({ id: vehicleId });
+      }
+
+      // Validate student
+      if (newStudentId) {
+        await getStudentService({ id: newStudentId }, tx);
+      }
+
+      // Validate class
+      if (newClassId) {
+        await getClass(newClassId);
+      }
+
+      // Validate payments
+      if (payload.payments) {
+        await checkPaymentMethodExist(payload.payments);
+      }
+
+      // Validate type/product
+      if (newProductId && !(await priceListEntryTypeService.exists(newProductId))) {
+        throw new NotFoundError(
+          serviceMessages.validation.recordNotFound("Price list product/appointment type")
+        );
+      }
+
+      // Validate price list item and training hour for new values
+      let priceListItem: PriceListItem,
+        trainingHour: TrainingHours,
+        classData: Class,
+        product: PriceListEntryType;
+      if (newClassId && newProductId) {
+        classData = await getClass(newClassId);
+        product = await priceListEntryTypeService.getById(newProductId);
+
+        priceListItem = await tx.priceListItem.findFirst({
+          where: { class_id: newClassId, entry_type_id: newProductId },
         });
-
-        return { data: updatedAppointment, isOverlapping: false };
-      }
-    }
-
-    // Resolve all relevant values (old and new)
-    const prevStudentId = current.student_id;
-    const prevProductId = current.product_id;
-    const prevClassId = current.class_id;
-    const prevStart = current.start.toISOString();
-    const prevEnd = current.end.toISOString();
-
-    const newStudentId = payload.student ?? prevStudentId;
-    const newProductId = product_id ?? current.product_id;
-    const newClassId = payload.class ?? prevClassId;
-    const newStart = payload.start ?? prevStart;
-    const newEnd = payload.end ?? prevEnd;
-
-    // Validate instructor
-    const instructorId = payload.instructor ?? current.instructor_id;
-    if (!instructorId) throw new BadRequestError("Instructor ID is mandatory");
-    const instructor = await getInstructor({ id: instructorId });
-
-    // Validate vehicle
-    const vehicleId = payload.vehicle ?? current.vehicle_id;
-    if (vehicleId) await getVehicle({ id: vehicleId });
-
-    // Validate student
-    if (newStudentId) await getStudentService({ id: newStudentId });
-
-    // Validate class
-    if (newClassId) await getClass(newClassId);
-
-    // Validate payments
-    if (payload.payments) await checkPaymentMethodExist(payload.payments);
-
-    // Validate type/product
-    if (
-      newProductId &&
-      !(await priceListEntryTypeService.exists(newProductId))
-    ) {
-      throw new NotFoundError("Price list product/appointment type not found");
-    }
-
-    // Validate price list item and training hour for new values
-    let priceListItem: PriceListItem,
-      trainingHour: TrainingHours,
-      classData: Class,
-      product: PriceListEntryType;
-    if (newClassId && newProductId) {
-      classData = await getClass(newClassId);
-      product = await priceListEntryTypeService.getById(newProductId);
-
-      priceListItem = await tx.priceListItem.findFirst({
-        where: { class_id: newClassId, entry_type_id: newProductId },
-      });
-      if (!priceListItem) {
-        throw new BadRequestError(
-          `Für die Ausbildungsklasse ${classData.name} wurde noch kein Preislisteneintrag 
+        if (!priceListItem) {
+          throw new BadRequestError(
+            `Für die Ausbildungsklasse ${classData.name} wurde noch kein Preislisteneintrag 
           für den Produkttyp "${product.name}" (ID: ${newProductId}) erstellt.`
-        );
+          );
+        }
+
+        trainingHour = await tx.trainingHours.findFirst({
+          where: { class_id: newClassId, product_id: newProductId },
+        });
+        if (!trainingHour) {
+          throw new BadRequestError(
+            `Für die Ausbildungsklasse ${classData.name} und den Produkttyp "${product.name}" (ID: ${newProductId}) wurden keine Ausbildungsstunden angelegt.`
+          );
+        }
       }
 
-      trainingHour = await tx.trainingHours.findFirst({
-        where: { class_id: newClassId, product_id: newProductId },
-      });
-      if (!trainingHour) {
+      // Validate start/end and time slot
+      if ((payload.start && !newEnd) || (payload.end && !newStart)) {
         throw new BadRequestError(
-          `Für die Ausbildungsklasse ${classData.name} und den Produkttyp "${product.name}" (ID: ${newProductId}) wurden keine Ausbildungsstunden angelegt.`
+          serviceMessages.validation.fieldsRequired("Both start and end dates")
         );
       }
-    }
-
-    // Validate start/end and time slot
-    if ((payload.start && !newEnd) || (payload.end && !newStart)) {
-      throw new BadRequestError(
-        "Both start and end dates must be provided or present."
-      );
-    }
-    if (newStart && newEnd && trainingHour) {
-      const diffMin = differenceInMinutes(parseISO(newEnd), parseISO(newStart));
-      if (diffMin % trainingHour.mins_per_hour !== 0) {
-        throw new BadRequestError(
-          `Die gewählte Zeitspanne (${diffMin} Minuten) ist nicht durch die für diese Klasse und diesen Produkttyp festgelegte Ausbildungsstundenlänge (${trainingHour.mins_per_hour} Minuten) teilbar.`
+      if (newStart && newEnd && trainingHour) {
+        const diffMin = differenceInMinutes(parseISO(newEnd), parseISO(newStart));
+        if (diffMin % trainingHour.mins_per_hour !== 0) {
+          throw new BadRequestError(
+            `Die gewählte Zeitspanne (${diffMin} Minuten) ist nicht durch die für diese Klasse und diesen Produkttyp festgelegte Ausbildungsstundenlänge (${trainingHour.mins_per_hour} Minuten) teilbar.`
+          );
+        }
+        // Check instructor availability
+        const slotDay = format(parseISO(newStart), "EEEE", { locale: de });
+        const isDayUnavailable = instructor.availability.some(
+          e => e.day === slotDay && e.is_available === false
         );
-      }
-      // Check instructor availability
-      const slotDay = format(parseISO(newStart), "EEEE", { locale: de });
-      const isDayUnavailable = instructor.availability.some(
-        (e) => e.day === slotDay && e.is_available === false
-      );
-      if (isDayUnavailable) {
-        throw new ConflictError(
-          `${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`
-        );
-      }
-      // Check for overlapping appointments
-      const overlappingAppointment = instructor.training_appointments.find(
-        (appointment) => {
-          if (appointment.id === id) return false;
+        if (isDayUnavailable) {
+          throw new ConflictError(
+            `${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`
+          );
+        }
+        // Check for overlapping appointments
+        const overlappingAppointment = instructor.training_appointments.find(appointment => {
+          if (appointment.id === id) {
+            return false;
+          }
           const appointmentStart = parseISO(appointment.start.toISOString());
           const appointmentEnd = parseISO(appointment.end.toISOString());
           return areIntervalsOverlapping(
@@ -751,130 +718,245 @@ async function updateDriveAppointment(
             { start: appointmentStart, end: appointmentEnd },
             { inclusive: false }
           );
+        });
+        if (overlappingAppointment) {
+          return { data: overlappingAppointment, isOverlapping: true };
         }
-      );
-      if (overlappingAppointment) {
-        return { data: overlappingAppointment, isOverlapping: true };
       }
-    }
 
-    // --- Payment logic: refund/charge only for non-overlapping intervals ---
+      // --- Payment logic: refund/charge only for non-overlapping intervals ---
 
-    const paymentRelevantChanged =
-      newStudentId !== prevStudentId ||
-      newProductId !== prevProductId ||
-      newClassId !== prevClassId ||
-      newStart !== prevStart ||
-      newEnd !== prevEnd;
+      const paymentRelevantChanged =
+        newStudentId !== prevStudentId ||
+        newProductId !== prevProductId ||
+        newClassId !== prevClassId ||
+        newStart !== prevStart ||
+        newEnd !== prevEnd;
 
-    if (
-      paymentRelevantChanged &&
-      prevStudentId &&
-      prevProductId &&
-      prevClassId &&
-      prevStart &&
-      prevEnd &&
-      newStudentId &&
-      newProductId &&
-      newClassId &&
-      priceListItem &&
-      trainingHour &&
-      newStart &&
-      newEnd
-    ) {
-      // Fetch previous priceListItem and trainingHour
-      const prevPriceListItem = await tx.priceListItem.findFirst({
-        where: { class_id: prevClassId, entry_type_id: prevProductId },
-      });
-      const prevTrainingHour = await tx.trainingHours.findFirst({
-        where: { class_id: prevClassId, product_id: prevProductId },
-      });
+      if (
+        paymentRelevantChanged &&
+        prevStudentId &&
+        prevProductId &&
+        prevClassId &&
+        prevStart &&
+        prevEnd &&
+        newStudentId &&
+        newProductId &&
+        newClassId &&
+        priceListItem &&
+        trainingHour &&
+        newStart &&
+        newEnd
+      ) {
+        // Fetch previous priceListItem and trainingHour
+        const prevPriceListItem = await tx.priceListItem.findFirst({
+          where: { class_id: prevClassId, entry_type_id: prevProductId },
+        });
+        const prevTrainingHour = await tx.trainingHours.findFirst({
+          where: { class_id: prevClassId, product_id: prevProductId },
+        });
 
-      if (prevPriceListItem && prevTrainingHour) {
-        // Calculate overlap and differences
-        const prevStartDate = parseISO(prevStart);
-        const prevEndDate = parseISO(prevEnd);
-        const newStartDate = parseISO(newStart);
-        const newEndDate = parseISO(newEnd);
+        if (prevPriceListItem && prevTrainingHour) {
+          // Calculate overlap and differences
+          const prevStartDate = parseISO(prevStart);
+          const prevEndDate = parseISO(prevEnd);
+          const newStartDate = parseISO(newStart);
+          const newEndDate = parseISO(newEnd);
 
-        const prevMinutes = differenceInMinutes(prevEndDate, prevStartDate);
-        const newMinutes = differenceInMinutes(newEndDate, newStartDate);
-        const overlapMinutes = calculateOverlapMinutes(
-          prevStartDate,
-          prevEndDate,
-          newStartDate,
-          newEndDate
-        );
+          const prevMinutes = differenceInMinutes(prevEndDate, prevStartDate);
+          const newMinutes = differenceInMinutes(newEndDate, newStartDate);
+          const overlapMinutes = calculateOverlapMinutes(
+            prevStartDate,
+            prevEndDate,
+            newStartDate,
+            newEndDate
+          );
 
-        const refundMinutes = prevMinutes - overlapMinutes;
-        const chargeMinutes = newMinutes - overlapMinutes;
+          const refundMinutes = prevMinutes - overlapMinutes;
+          const chargeMinutes = newMinutes - overlapMinutes;
 
-        // Refund for time removed
-        if (refundMinutes > 0) {
-          const refundHours = refundMinutes / prevTrainingHour.mins_per_hour;
-          const refundValue = new Prisma.Decimal(
-            prevPriceListItem.main_class_price
-          ).mul(refundHours);
-          await refundToOriginalPayer(tx, id, refundValue);
+          // Refund for time removed
+          if (refundMinutes > 0) {
+            const refundHours = refundMinutes / prevTrainingHour.mins_per_hour;
+            const refundValue = new Prisma.Decimal(prevPriceListItem.main_class_price).mul(
+              refundHours
+            );
+            await refundToOriginalPayer(tx, id, refundValue);
 
-          // Update the appointment price to reflect the new total price (not the refund value)
-          const newTotalHours = newMinutes / trainingHour.mins_per_hour;
-          const newTotalPrice = new Prisma.Decimal(
-            priceListItem.main_class_price
-          ).mul(newTotalHours);
-          await tx.trainingAppointment.update({
-            where: { id },
-            data: { price: newTotalPrice },
+            // Update the appointment price to reflect the new total price (not the refund value)
+            const newTotalHours = newMinutes / trainingHour.mins_per_hour;
+            const newTotalPrice = new Prisma.Decimal(priceListItem.main_class_price).mul(
+              newTotalHours
+            );
+            await tx.trainingAppointment.update({
+              where: { id },
+              data: { price: newTotalPrice },
+            });
+          }
+
+          // Charge for time added
+          if (chargeMinutes > 0) {
+            const chargeHours = chargeMinutes / trainingHour.mins_per_hour;
+            const chargeValue = new Prisma.Decimal(priceListItem.main_class_price).mul(chargeHours);
+            await chargeStudentOrBenefactor(tx, newStudentId, chargeValue);
+            await tx.trainingAppointment.update({
+              where: { id },
+              data: { price: chargeValue },
+            });
+          }
+        }
+      }
+
+      // --- Handle completion logic ---
+      if (payload.status && payload.status === TrainingAppointmentStatus.COMPLETED) {
+        if (!signatureId) {
+          throw new BadRequestError(
+            "Unterschrift (PNG-Datei) ist erforderlich, um den Termin als abgeschlossen zu markieren."
+          );
+        }
+        if (!payload.vehicle_mileage) {
+          throw new BadRequestError(
+            "Fahrzeugkilometerstand ist erforderlich, um den Termin als abgeschlossen zu markieren."
+          );
+        }
+        // If appointment has a vehicle, update its mileage
+        const vehicleId = payload.vehicle ?? current.vehicle_id;
+        if (vehicleId && payload.vehicle_mileage) {
+          await tx.vehicle.update({
+            where: { id: vehicleId },
+            data: { current_millage: payload.vehicle_mileage },
           });
         }
 
-        // Charge for time added
-        if (chargeMinutes > 0) {
-          const chargeHours = chargeMinutes / trainingHour.mins_per_hour;
-          const chargeValue = new Prisma.Decimal(
-            priceListItem.main_class_price
-          ).mul(chargeHours);
-          await chargeStudentOrBenefactor(tx, newStudentId, chargeValue);
-          await tx.trainingAppointment.update({
-            where: { id },
-            data: { price: chargeValue },
+        // --- Update student's training progress ---
+        // Only update progress if it hasn't been counted yet
+        if (!current.progress_counted) {
+          const studentId = payload.student ?? current.student_id;
+          const classId = payload.class ?? current.class_id;
+          // Find the relevant training hour for this appointment
+          const trainingHour = await tx.trainingHours.findFirst({
+            where: { class_id: classId, product_id: current.product_id },
           });
+          if (studentId && classId && trainingHour) {
+            // Find the student's training progress record
+            const trainingProgress = await tx.trainingProgress.findFirst({
+              where: {
+                student_id: studentId,
+                class_id: classId,
+                training_hour_id: trainingHour.id,
+              },
+            });
+            // Calculate units if not present
+            let units = payload.units ?? current.units;
+            if (!units && current.start && current.end && trainingHour.mins_per_hour) {
+              const start =
+                typeof current.start === "string" ? parseISO(current.start) : current.start;
+              const end = typeof current.end === "string" ? parseISO(current.end) : current.end;
+              const diffMin = differenceInMinutes(end, start);
+              units = diffMin / trainingHour.mins_per_hour;
+            }
+            if (trainingProgress && units) {
+              await tx.trainingProgress.update({
+                where: { id: trainingProgress.id },
+                data: {
+                  completed_hours: { increment: units },
+                },
+              });
+              // Mark this appointment as progress counted to prevent double updates
+              await tx.trainingAppointment.update({
+                where: { id },
+                data: { progress_counted: true },
+              });
+            }
+          }
         }
       }
+
+      // --- Handle status change from COMPLETED to another status ---
+      if (
+        payload.status &&
+        payload.status !== TrainingAppointmentStatus.COMPLETED &&
+        current.status === TrainingAppointmentStatus.COMPLETED &&
+        current.progress_counted
+      ) {
+        // Reverse the progress counting if appointment was previously completed and counted
+        const studentId = current.student_id;
+        const classId = current.class_id;
+        const trainingHour = await tx.trainingHours.findFirst({
+          where: { class_id: classId, product_id: current.product_id },
+        });
+
+        if (studentId && classId && trainingHour) {
+          const trainingProgress = await tx.trainingProgress.findFirst({
+            where: {
+              student_id: studentId,
+              class_id: classId,
+              training_hour_id: trainingHour.id,
+            },
+          });
+
+          // Calculate units to deduct
+          let units = current.units;
+          if (!units && current.start && current.end && trainingHour.mins_per_hour) {
+            const start =
+              typeof current.start === "string" ? parseISO(current.start) : current.start;
+            const end = typeof current.end === "string" ? parseISO(current.end) : current.end;
+            const diffMin = differenceInMinutes(end, start);
+            units = diffMin / trainingHour.mins_per_hour;
+          }
+
+          if (trainingProgress && units) {
+            // Deduct the previously counted hours
+            await tx.trainingProgress.update({
+              where: { id: trainingProgress.id },
+              data: {
+                completed_hours: {
+                  decrement: units,
+                },
+              },
+            });
+            // Reset progress_counted flag
+            await tx.trainingAppointment.update({
+              where: { id },
+              data: { progress_counted: false },
+            });
+          }
+        }
+      }
+
+      // Update appointment
+      const updatedAppointment = await tx.trainingAppointment.update({
+        where: { id },
+        data: {
+          ...payload,
+          ...(signatureId && {
+            signature: { connect: { id: signatureId } },
+            signed_at: new Date(),
+          }),
+          ...(payload.instructor && {
+            instructor: { connect: { id: payload.instructor } },
+          }),
+          ...(payload.class && { class: { connect: { id: payload.class } } }),
+          ...(payload.student && {
+            student: { connect: { id: payload.student } },
+          }),
+          ...(payload.vehicle && {
+            vehicle: { connect: { id: payload.vehicle } },
+          }),
+          ...(payload.payments && {
+            payments: { connect: payload.payments.map(id => ({ id })) },
+          }),
+          ...(product_id && { product: { connect: { id: product_id } } }),
+        },
+        include: trainingAppointmentInclude,
+      });
+      return { data: updatedAppointment, isOverlapping: false };
+    },
+    {
+      maxWait: 10000, // how long to wait for a connection (ms)
+      timeout: 10000, // total transaction timeout (ms)
     }
-
-    // Update appointment
-    const updatedAppointment = await tx.trainingAppointment.update({
-      where: { id },
-      data: {
-        ...payload,
-        ...(payload.instructor && {
-          instructor: { connect: { id: payload.instructor } },
-        }),
-        ...(payload.class && { class: { connect: { id: payload.class } } }),
-        ...(payload.student && {
-          student: { connect: { id: payload.student } },
-        }),
-        ...(payload.vehicle && {
-          vehicle: { connect: { id: payload.vehicle } },
-        }),
-        ...(payload.payments && {
-          payments: { connect: payload.payments.map((id) => ({ id })) },
-        }),
-        ...(product_id && { product: { connect: { id: product_id } } }),
-      },
-      include: {
-        test_info: true,
-        payments: true,
-        product: true,
-        instructor: true,
-        student: true,
-        vehicle: true,
-      },
-    });
-
-    return { data: updatedAppointment, isOverlapping: false };
-  });
+  );
 }
 
 export {

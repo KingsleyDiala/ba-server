@@ -14,9 +14,7 @@ export function convertKeysToCamelCase(obj) {
   }
 
   return Object.keys(obj).reduce((acc, key) => {
-    const camelCaseKey = key.replace(/_([a-z])/g, (_, letter) =>
-      letter.toUpperCase()
-    );
+    const camelCaseKey = key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
     const value = obj[key];
 
     acc[camelCaseKey] = convertKeysToCamelCase(value);

@@ -1,9 +1,6 @@
 import { TrainingAppointmentStatus } from "@prisma/client";
 
-const statusTranslations: Record<
-  TrainingAppointmentStatus,
-  { de: string; en: string }
-> = {
+const statusTranslations: Record<TrainingAppointmentStatus, { de: string; en: string }> = {
   PLANNED: { de: "Geplant", en: "Planned" },
   COMPLETED: { de: "Abgeschlossen", en: "Completed" },
   CANCELLED: { de: "Abgesagt", en: "Cancelled" },
@@ -17,6 +14,8 @@ export function translateTrainingAppointmentStatus(
   lang: "de" | "en" = "de"
 ): string {
   const translation = statusTranslations[status];
-  if (!translation) return status;
+  if (!translation) {
+    return status;
+  }
   return translation[lang];
 }

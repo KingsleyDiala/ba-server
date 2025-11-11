@@ -1,0 +1,203 @@
+import Handlebars from "handlebars";
+
+// Prisma JsonValue type
+type JsonValue = string | number | boolean | JsonObject | JsonArray | null;
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+interface JsonArray extends Array<JsonValue> {}
+
+/**
+ * TipTap document structure types
+ */
+export interface TipTapDocument {
+  type: "doc";
+  content: TipTapNode[];
+}
+
+export interface TipTapNode {
+  type: string;
+  attrs?: Record<string, any>;
+  content?: TipTapNode[];
+  text?: string;
+  marks?: TipTapMark[];
+}
+
+export interface TipTapMark {
+  type: string;
+  attrs?: Record<string, any>;
+}
+
+/**
+ * Validates if the given JSON is a valid TipTap document structure
+ */
+export function validateTipTapJSON(json: any): boolean {
+  try {
+    if (!json || typeof json !== "object" || Array.isArray(json)) return false;
+
+    if (json.type !== "doc") return false;
+    if (!Array.isArray(json.content)) return false;
+
+    // Basic validation - could be more comprehensive
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+/**
+ * Converts JsonValue to TipTapDocument (with validation)
+ */
+export function jsonToTipTapDocument(json: JsonValue): TipTapDocument {
+  if (!validateTipTapJSON(json)) {
+    throw new Error("Invalid TipTap JSON structure");
+  }
+  return json as unknown as TipTapDocument;
+} /**
+ * Processes TipTap JSON template and converts to HTML with variable substitution
+ */
+export function processTipTapTemplate(
+  document: TipTapDocument,
+  variables: Record<string, any>
+): string {
+  // Convert TipTap JSON to HTML
+  const html = convertTipTapToHTML(document);
+
+  // Process Handlebars template with variables
+  const template = Handlebars.compile(html);
+  return template(variables);
+}
+
+/**
+ * Converts TipTap document to HTML
+ */
+function convertTipTapToHTML(document: TipTapDocument): string {
+  return convertNodesToHTML(document.content);
+}
+
+/**
+ * Converts an array of TipTap nodes to HTML
+ */
+function convertNodesToHTML(nodes: TipTapNode[]): string {
+  return nodes.map(node => convertNodeToHTML(node)).join("");
+}
+
+/**
+ * Converts a single TipTap node to HTML
+ */
+function convertNodeToHTML(node: TipTapNode): string {
+  switch (node.type) {
+    case "doc":
+      return convertNodesToHTML(node.content || []);
+
+    case "paragraph":
+      const paragraphContent = convertNodesToHTML(node.content || []);
+      return `<p${getAlignmentStyle(node.attrs?.textAlign)}>${paragraphContent}</p>`;
+
+    case "heading":
+      const level = node.attrs?.level || 1;
+      const headingContent = convertNodesToHTML(node.content || []);
+      return `<h${level}${getAlignmentStyle(node.attrs?.textAlign)}>${headingContent}</h${level}>`;
+
+    case "text":
+      let text = node.text || "";
+
+      // Apply marks (formatting)
+      if (node.marks && node.marks.length > 0) {
+        for (const mark of node.marks) {
+          text = applyMark(text, mark);
+        }
+      }
+
+      return text;
+
+    case "hardBreak":
+      return "<br>";
+
+    case "bulletList":
+      const listContent = convertNodesToHTML(node.content || []);
+      return `<ul>${listContent}</ul>`;
+
+    case "orderedList":
+      const orderedListContent = convertNodesToHTML(node.content || []);
+      return `<ol>${orderedListContent}</ol>`;
+
+    case "listItem":
+      const itemContent = convertNodesToHTML(node.content || []);
+      return `<li>${itemContent}</li>`;
+
+    case "blockquote":
+      const quoteContent = convertNodesToHTML(node.content || []);
+      return `<blockquote>${quoteContent}</blockquote>`;
+
+    case "codeBlock":
+      const codeContent = convertNodesToHTML(node.content || []);
+      return `<pre><code>${codeContent}</code></pre>`;
+
+    case "horizontalRule":
+      return "<hr>";
+
+    default:
+      // For unknown nodes, just process their content
+      if (node.content) {
+        return convertNodesToHTML(node.content);
+      }
+      return "";
+  }
+}
+
+/**
+ * Applies formatting marks to text
+ */
+function applyMark(text: string, mark: TipTapMark): string {
+  switch (mark.type) {
+    case "bold":
+      return `<strong>${text}</strong>`;
+
+    case "italic":
+      return `<em>${text}</em>`;
+
+    case "underline":
+      return `<u>${text}</u>`;
+
+    case "strike":
+      return `<s>${text}</s>`;
+
+    case "code":
+      return `<code>${text}</code>`;
+
+    case "link":
+      const href = mark.attrs?.href || "#";
+      const target = mark.attrs?.target ? ` target="${mark.attrs.target}"` : "";
+      return `<a href="${href}"${target}>${text}</a>`;
+
+    case "textStyle":
+      let style = "";
+      if (mark.attrs?.color) {
+        style += `color: ${mark.attrs.color};`;
+      }
+      if (mark.attrs?.backgroundColor) {
+        style += `background-color: ${mark.attrs.backgroundColor};`;
+      }
+      if (mark.attrs?.fontSize) {
+        style += `font-size: ${mark.attrs.fontSize};`;
+      }
+      return style ? `<span style="${style}">${text}</span>` : text;
+
+    case "placeholder":
+      // For placeholders, we keep the Handlebars syntax
+      // The actual replacement will happen later in the Handlebars compilation
+      return text; // text should already contain {{variable.name}} format
+
+    default:
+      return text;
+  }
+}
+
+/**
+ * Gets CSS style for text alignment
+ */
+function getAlignmentStyle(textAlign?: string): string {
+  if (!textAlign || textAlign === "left") return "";
+  return ` style="text-align: ${textAlign}"`;
+}

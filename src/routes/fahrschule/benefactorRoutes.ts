@@ -5,15 +5,15 @@ import {
   deleteBenefactor,
   getBenefactors,
   getBenefactor,
-} from "../../controllers/fahrschule/benefactorController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+} from "@/controllers/fahrschule/benefactorController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createBenefactorValidatorMiddleware,
   updateBenefactorValidatorMiddleware,
   deleteBenefactorValidatorMiddleware,
-} from "../../middleware/validators/fahrschule/benefactorValidationMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/benefactorValidationMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const benefactorRoutes = express.Router();
 
@@ -31,35 +31,29 @@ const createFields = [
   "payment_method_id",
 ];
 
-const updateFields = [
-  ...createFields,
-  "archived_at",
-  "deleted_at",
-  "students",
-  "status",
-];
+const updateFields = [...createFields, "archived_at", "deleted_at", "students", "status"];
 
 benefactorRoutes.post(
   "/",
   validateExactFields(createFields),
   createBenefactorValidatorMiddleware,
-  protect,
+  authenticateAccount,
   auditLogMiddleware("Benefactor"),
   registerBenefactor
 );
-benefactorRoutes.get("/", protect, getBenefactors);
+benefactorRoutes.get("/", authenticateAccount, getBenefactors);
 benefactorRoutes.delete(
   "/",
-  protect,
+  authenticateAccount,
   deleteBenefactorValidatorMiddleware,
   auditLogMiddleware("Benefactor"),
   deleteBenefactor
 );
 benefactorRoutes
   .route("/:id")
-  .get(protect, getBenefactor)
+  .get(authenticateAccount, getBenefactor)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(updateFields),
     updateBenefactorValidatorMiddleware,
     auditLogMiddleware("Benefactor"),

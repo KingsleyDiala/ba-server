@@ -1,10 +1,7 @@
 import { Prisma, TrainingHours } from "@prisma/client";
-import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
-import { messages } from "../../../config/messages.js";
+import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
+import { messages } from "@/config/messages.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 import prisma from "../../../prismaClient.js";
 import { checkClassExist } from "./classes.js";
 import { priceListEntryTypeService } from "./priceLists.js";
@@ -23,11 +20,15 @@ async function getAllTrainingDetailsService() {
 
 // Return single drivingInstructor
 async function getSingleTrainingDetailService(id: string) {
-  if (!id) throw new BadRequestError("Id is required");
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("ID"));
+  }
 
   const training = await checkTrainingDetailExists(id);
 
-  if (!training) throw new NotFoundError(messages.notFound(id));
+  if (!training) {
+    throw new NotFoundError(messages.notFound(id));
+  }
 
   const record = await prisma.trainingHours.findFirst({
     where: { id: id, deleted_at: null },
@@ -53,27 +54,26 @@ async function createTrainingDetailService(
   props: createTrainingDetailData
 ): Promise<TrainingHours | TrainingHours[]> {
   if (!props.class_id) {
-    throw new BadRequestError("Provide a valid class id.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("class ID"));
   }
 
   // Validate Price list entry type / product
   if (!(await priceListEntryTypeService.exists(props.type))) {
-    throw new BadRequestError("Invalid or missing training type.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("training type"));
   }
 
   if (props.duplicate_class_details && !props.duplicate_class_id) {
-    throw new BadRequestError("Provide a class id to be duplicated.");
+    throw new BadRequestError(
+      serviceMessages.validation.fieldRequired("class ID to be duplicated")
+    );
   }
 
   if (!props.duplicate_class_details) {
-    if (
-      props.mandatory_hours === undefined ||
-      !props.type ||
-      props.mins_per_hour === undefined
-    )
+    if (props.mandatory_hours === undefined || !props.type || props.mins_per_hour === undefined) {
       throw new BadRequestError(
         "Provide the training type with mandatory hours and mins per hour."
       );
+    }
   }
 
   // check that class is valid
@@ -81,10 +81,7 @@ async function createTrainingDetailService(
     throw new NotFoundError(messages.notFound(props.class_id));
   }
 
-  if (
-    props.duplicate_class_details &&
-    !(await checkClassExist(props.duplicate_class_id))
-  ) {
+  if (props.duplicate_class_details && !(await checkClassExist(props.duplicate_class_id))) {
     throw new NotFoundError(messages.notFound(props.duplicate_class_id));
   }
 
@@ -143,7 +140,7 @@ async function createTrainingDetailService(
 
     // Create many training details
     await prisma.trainingHours.createMany({
-      data: details.map((detail) => {
+      data: details.map(detail => {
         return {
           mandatory_hours: detail.mandatory_hours,
           type: detail.type,
@@ -185,7 +182,7 @@ async function updateTrainingDetailsService(
 ): Promise<TrainingHours> {
   // Validate props
   if (!id) {
-    throw new BadRequestError("Provide a valid class id.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("class ID"));
   }
 
   // Trow error if training details doesn't exist
@@ -195,7 +192,7 @@ async function updateTrainingDetailsService(
 
   // Validate Price list entry type / product
   if (payload.type && !(await priceListEntryTypeService.exists(payload.type))) {
-    throw new BadRequestError("Invalid or missing training type.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("training type"));
   }
 
   // check that class is valid
@@ -244,8 +241,7 @@ async function updateTrainingDetailsService(
     }
   }
 
-  const product =
-    payload.type && (await priceListEntryTypeService.getById(payload.type));
+  const product = payload.type && (await priceListEntryTypeService.getById(payload.type));
 
   // If payload.type or payload.class_id exist, ensure that it will not cause a duplicate
   if ((payload.type || payload.class_id) && product) {
@@ -270,16 +266,19 @@ async function updateTrainingDetailsService(
   }
 
   const data: Prisma.TrainingHoursUpdateInput = { ...payload };
-  if (payload.class_id !== undefined)
+  if (payload.class_id !== undefined) {
     data.class = { connect: { id: payload.class_id } };
-  if (payload.mandatory_hours !== undefined)
+  }
+  if (payload.mandatory_hours !== undefined) {
     data.mandatory_hours = payload.mandatory_hours;
+  }
   if (product !== undefined && payload.type) {
     data.type = product.name;
     data.product = { connect: { id: payload.type } };
   }
-  if (payload.mins_per_hour !== undefined)
+  if (payload.mins_per_hour !== undefined) {
     data.mins_per_hour = payload.mins_per_hour;
+  }
 
   const record = await prisma.trainingHours.update({
     where: { id },
@@ -297,7 +296,7 @@ async function updateTrainingDetailsService(
 async function deleteTrainingDetailsService(ids: string[]): Promise<boolean> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Invalid or missing training detail IDs.");
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("training detail IDs"));
   }
 
   // Fetch all training details with the provided IDs
@@ -307,19 +306,15 @@ async function deleteTrainingDetailsService(ids: string[]): Promise<boolean> {
   });
 
   // Extract the IDs of the existing training details
-  const existingIds = existingTrainings.map(
-    (trainingHours) => trainingHours.id
-  );
+  const existingIds = existingTrainings.map(trainingHours => trainingHours.id);
 
   // Identify any missing IDs
-  const missingIds = ids.filter((id) => !existingIds.includes(id));
+  const missingIds = ids.filter(id => !existingIds.includes(id));
 
   // Throw an error if any IDs are missing
   if (missingIds.length > 0) {
     throw new NotFoundError(
-      `Record not found! Cannot delete record with IDs: ${missingIds.join(
-        ", "
-      )}.`
+      `Record not found! Cannot delete record with IDs: ${missingIds.join(", ")}.`
     );
   }
 
@@ -341,10 +336,10 @@ async function checkTrainingDetailExists(id: string): Promise<boolean> {
 }
 
 // Validate Training detail
-async function validateTrainingTrainingDetails(
-  ids: string | string[]
-): Promise<void> {
-  if (!ids) throw new BadRequestError("Provide an training detail's id.");
+async function validateTrainingTrainingDetails(ids: string | string[]): Promise<void> {
+  if (!ids) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("training detail ID"));
+  }
 
   if (Array.isArray(ids)) {
     const records = await prisma.trainingHours.findMany({
@@ -358,12 +353,12 @@ async function validateTrainingTrainingDetails(
     // Check that all ids are valid
     if (records.length < ids.length) {
       // Extract missing ids
-      const trainingHours = records.map((x) => x.id);
-      const invalidIds = ids.filter((id) => !trainingHours.includes(id));
+      const trainingHours = records.map(x => x.id);
+      const invalidIds = ids.filter(id => !trainingHours.includes(id));
 
       if (invalidIds.length > 0) {
         throw new NotFoundError(
-          `Invalid training detail ids: ${invalidIds.join(", ")}`
+          serviceMessages.validation.invalidIds("training detail", invalidIds.join(", "))
         );
       }
     }
@@ -372,8 +367,9 @@ async function validateTrainingTrainingDetails(
       where: { id: ids },
     });
 
-    if (!record)
-      throw new NotFoundError(`Invalid training detail id: ${record}`);
+    if (!record) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Training detail"));
+    }
   }
 }
 

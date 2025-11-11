@@ -1,5 +1,20 @@
-#!/usr/bin/env sh
-. "$(dirname "$0")/_/husky.sh"
 
+# Format checking
+echo "✨ Checking code formatting..."
+pnpm run format:check
+
+# Type checking (most important)
+echo "🔍 Running TypeScript checks..."
 pnpm run typecheck
+
+# Test suite
+echo "🧪 Running tests..."
 pnpm test
+
+# Linting (warnings won't block commit)
+echo "🔍 Running ESLint (warnings only)..."
+pnpm run lint --max-warnings=1000 || echo "⚠️ Lint warnings found but not blocking commit"
+
+# Build verification
+echo "🏗️ Verifying build..."
+pnpm run build

@@ -1,11 +1,12 @@
-import { PriceList, PriceListItem } from "@prisma/client";
-import { PriceListEntryType, PriceListEntryCategory } from "@prisma/client";
-import prisma from "../../../prismaClient.js";
 import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from "../../../../src/middleware/appError.js";
+  PriceList,
+  PriceListItem,
+  PriceListEntryType,
+  PriceListEntryCategory,
+} from "@prisma/client";
+import prisma from "../../../prismaClient.js";
+import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 class PriceListService {
   // Fetch all price lists with related data
@@ -37,12 +38,8 @@ class PriceListService {
       data: {
         name: data.name || undefined,
         is_standard: data.is_standard || undefined,
-        items: data.items
-          ? { set: data.items.map((x) => ({ id: x })) }
-          : undefined,
-        students: data.students
-          ? { set: data.students.map((x) => ({ id: x })) }
-          : undefined,
+        items: data.items ? { set: data.items.map(x => ({ id: x })) } : undefined,
+        students: data.students ? { set: data.students.map(x => ({ id: x })) } : undefined,
       },
       include: { items: true },
     });
@@ -59,12 +56,8 @@ class PriceListService {
       data: {
         name: data.name,
         is_standard: data.is_standard || false,
-        items: data.items
-          ? { connect: data.items.map((x) => ({ id: x })) }
-          : undefined,
-        students: data.students
-          ? { connect: data.students.map((x) => ({ id: x })) }
-          : undefined,
+        items: data.items ? { connect: data.items.map(x => ({ id: x })) } : undefined,
+        students: data.students ? { connect: data.students.map(x => ({ id: x })) } : undefined,
       },
       include: { items: true },
     });
@@ -72,7 +65,7 @@ class PriceListService {
 
   // Delete price lists by IDs in a transaction
   async deleteByIds(ids: string[]) {
-    await prisma.$transaction(async (prisma) => {
+    await prisma.$transaction(async prisma => {
       await prisma.priceList.updateMany({
         where: { id: { in: ids } },
         data: { deleted_at: new Date() },
@@ -117,7 +110,7 @@ class PriceListItemService {
       },
     });
     if (!item) {
-      throw new Error(`Price list item with ID ${id} not found.`);
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Price list item"));
     }
     return item;
   }
@@ -125,7 +118,7 @@ class PriceListItemService {
   // Update a price list item
   async update(data: Partial<PriceListItem>): Promise<PriceListItem> {
     if (!data.id) {
-      throw new BadRequestError("ID ist für die Aktualisierung erforderlich.");
+      throw new BadRequestError(serviceMessages.validation.idRequired("price list item"));
     }
 
     // Fetch the existing record to get current entry_type_id, class_id, price_list_id if not provided in update
@@ -135,7 +128,7 @@ class PriceListItemService {
     });
 
     if (!existing) {
-      throw new NotFoundError(`Price list item with ID ${data.id} not found.`);
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Price list item"));
     }
 
     const entry_type_id = data.entry_type_id ?? existing.entry_type_id;
@@ -161,15 +154,9 @@ class PriceListItemService {
     // Create a new data object to handle conditional connections
     const updateData = {
       ...(data.class_id ? { class: { connect: { id: data.class_id } } } : {}),
-      ...(data.entry_type_id
-        ? { entry_type: { connect: { id: data.entry_type_id } } }
-        : {}),
-      ...(data.tax_rate_id
-        ? { tax_rate: { connect: { id: data.tax_rate_id } } }
-        : {}),
-      ...(data.price_list_id
-        ? { price_list: { connect: { id: data.price_list_id } } }
-        : {}),
+      ...(data.entry_type_id ? { entry_type: { connect: { id: data.entry_type_id } } } : {}),
+      ...(data.tax_rate_id ? { tax_rate: { connect: { id: data.tax_rate_id } } } : {}),
+      ...(data.price_list_id ? { price_list: { connect: { id: data.price_list_id } } } : {}),
       description: data.description || undefined,
       main_class_price: data.main_class_price || undefined,
       additional_class_price: data.additional_class_price || undefined,
@@ -211,9 +198,7 @@ class PriceListItemService {
       where: { id: price_list_id, deleted_at: null },
     });
     if (!priceList) {
-      throw new NotFoundError(
-        `Preisliste mit ID ${price_list_id} nicht gefunden.`
-      );
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Price list"));
     }
     if (priceList.archived_at) {
       throw new BadRequestError(
@@ -238,9 +223,7 @@ class PriceListItemService {
         prisma.priceList.findUnique({ where: { id: price_list_id } }),
       ]);
       throw new ConflictError(
-        `Der ${
-          entryType?.name ?? "Unbekannt"
-        } Preis wurde bereits für die Klasse ${
+        `Der ${entryType?.name ?? "Unbekannt"} Preis wurde bereits für die Klasse ${
           classObj?.name ?? "Unbekannt"
         } in dieser Preisliste (${priceList?.name ?? "Unbekannt"}) erstellt`
       );
@@ -269,7 +252,7 @@ class PriceListItemService {
 
   // Delete price list items by IDs in a transaction
   async deleteByIds(ids: string[]): Promise<boolean> {
-    await prisma.$transaction(async (prisma) => {
+    await prisma.$transaction(async prisma => {
       await prisma.priceListItem.deleteMany({ where: { id: { in: ids } } });
     });
     return true;
@@ -295,8 +278,12 @@ class PriceListEntryTypeService {
   }): Promise<PriceListEntryType[]> {
     const where: any = { deleted_at: null };
 
-    if (filters?.id) where.id = filters.id;
-    if (filters?.category) where.category = filters.category;
+    if (filters?.id) {
+      where.id = filters.id;
+    }
+    if (filters?.category) {
+      where.category = filters.category;
+    }
     if (filters?.categories && filters.categories.length > 0) {
       where.category = { in: filters.categories };
     }

@@ -5,37 +5,32 @@ import {
   deleteTicket,
   getTickets,
   getTicket,
-} from "../../controllers/fahrschule/ticketController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+} from "@/controllers/fahrschule/ticketController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
   updateValidatorMiddleware,
   deleteValidatorMiddleware,
   registerTicketValidatorMiddleware,
-} from "../../middleware/validators/auth/reqValidatorMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/generic-validators.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const ticketRoutes = express.Router();
 
 ticketRoutes
   .route("/")
-  .get(protect, getTickets)
+  .get(authenticateAccount, getTickets)
   .post(
-    protect,
+    authenticateAccount,
     registerTicketValidatorMiddleware,
     auditLogMiddleware("Ticket"),
     registerTicket
   );
 ticketRoutes
   .route("/ticket")
-  .get(protect, getTicket)
-  .patch(
-    protect,
-    updateValidatorMiddleware,
-    auditLogMiddleware("Ticket"),
-    updateTicket
-  )
+  .get(authenticateAccount, getTicket)
+  .patch(authenticateAccount, updateValidatorMiddleware, auditLogMiddleware("Ticket"), updateTicket)
   .delete(
-    protect,
+    authenticateAccount,
     deleteValidatorMiddleware,
     auditLogMiddleware("Ticket"),
     deleteTicket

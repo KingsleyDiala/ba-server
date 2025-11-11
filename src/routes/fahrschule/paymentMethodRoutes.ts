@@ -5,32 +5,28 @@ import {
   deletePaymentMethod,
   getPaymentMethods,
   getPaymentMethod,
-} from "../../controllers/fahrschule/paymentMethodController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/controllers/fahrschule/paymentMethodController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const studentPaymentMethodRoutes = express.Router();
 
 studentPaymentMethodRoutes.post(
   "/",
-  protect,
+  authenticateAccount,
   auditLogMiddleware("StudentPaymentMethod"),
   registerPaymentMethod
 );
-studentPaymentMethodRoutes.get("/", protect, getPaymentMethods);
+studentPaymentMethodRoutes.get("/", authenticateAccount, getPaymentMethods);
 studentPaymentMethodRoutes.delete(
   "/",
-  protect,
+  authenticateAccount,
   auditLogMiddleware("StudentPaymentMethod"),
   deletePaymentMethod
 );
 studentPaymentMethodRoutes
   .route("/:id")
-  .get(protect, getPaymentMethod)
-  .patch(
-    protect,
-    auditLogMiddleware("StudentPaymentMethod"),
-    updatePaymentMethod
-  );
+  .get(authenticateAccount, getPaymentMethod)
+  .patch(authenticateAccount, auditLogMiddleware("StudentPaymentMethod"), updatePaymentMethod);
 
 export default studentPaymentMethodRoutes;

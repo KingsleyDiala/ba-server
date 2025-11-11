@@ -9,15 +9,16 @@ import {
   getAvailabilityController,
   getInstructorAvailabilityDaysController,
   getInstructorAppointmentsController,
-} from "../../controllers/fahrschule/instructorController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+} from "@/controllers/fahrschule/instructorController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createInstructorValidatorMiddleware,
   updateInstructorValidatorMiddleware,
   deleteInstructorValidatorMiddleware,
-} from "../../middleware/validators/fahrschule/instructorValidationMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/instructorValidationMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import fileUpload from "express-fileupload";
 
 const allowedCreateFields = [
   "first_name",
@@ -50,55 +51,50 @@ const allowedEditFieldsFields = [
 
 const instructorRoutes = express.Router();
 
+// Enable file upload middleware
+instructorRoutes.use(fileUpload());
+
 instructorRoutes
   .route("/")
   .delete(
-    protect,
+    authenticateAccount,
     deleteInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
     deleteInstructor
   )
-  .get(protect, getInstructors)
+  .get(authenticateAccount, getInstructors)
   .post(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedCreateFields),
     createInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
     registerInstructor
   );
 
-instructorRoutes.get(
-  "/availability/times/:id",
-  protect,
-  getAvailabilityController
-);
+instructorRoutes.get("/availability/times/:id", authenticateAccount, getAvailabilityController);
 instructorRoutes.get(
   "/availability/days/:id",
-  protect,
+  authenticateAccount,
   getInstructorAvailabilityDaysController
 );
 
 instructorRoutes.get(
   "/vehicles/availability/:id",
-  protect,
+  authenticateAccount,
   getAvailableVehicleController
 );
 
 instructorRoutes
   .route("/:id")
-  .get(protect, getInstructor)
+  .get(authenticateAccount, getInstructor)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedEditFieldsFields),
     updateInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
     updateInstructor
   );
 
-instructorRoutes.get(
-  "/appointments/:id",
-  protect,
-  getInstructorAppointmentsController
-);
+instructorRoutes.get("/appointments/:id", authenticateAccount, getInstructorAppointmentsController);
 
 export default instructorRoutes;

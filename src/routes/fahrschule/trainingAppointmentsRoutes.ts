@@ -7,16 +7,20 @@ import {
   createDriveAppointmentController,
   deleteAppointmentController,
   updateDriveAppointmentController,
-} from "../../controllers/fahrschule/appointmentController.js";
-import { protect } from "../../middleware/authMiddleware.js";
+} from "@/controllers/fahrschule/appointmentController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
   createTrainingAppointmentValidatorMiddleware as validateCreateBody,
   updateTrainingAppointmentValidatorMiddleware as validateUpdateBody,
-} from "../../middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/trainingAppointmentMiddleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import fileUpload from "express-fileupload";
 
 const trainingAppointmentsRoutes = express.Router();
+
+// Enable file upload middleware
+trainingAppointmentsRoutes.use(fileUpload());
 
 const testFields = [
   "type",
@@ -39,46 +43,27 @@ const testFields = [
 trainingAppointmentsRoutes
   .route("/")
   .delete(
-    protect,
+    authenticateAccount,
     validateExactFields(["ids"]),
     auditLogMiddleware("TrainingAppointment"),
     deleteAppointmentController
   )
-  .get(protect, getAppointments);
+  .get(authenticateAccount, getAppointments);
 
 // Create test appointment (Prüfung)
 trainingAppointmentsRoutes.post(
   "/tests",
-  protect,
+  authenticateAccount,
   validateExactFields(testFields),
   validateCreateBody,
   auditLogMiddleware("TrainingAppointment"),
   createTestAppointmentController
 );
 
-const driveFields: string[] = [
-  "product_id",
-  "start",
-  "status",
-  "end",
-  "price",
-  "instructor",
-  "vehicle",
-  "student",
-  "refund_customer",
-  "notes",
-  "payments",
-  "class",
-  "units",
-  "email_invoice",
-  "archive_at",
-];
-
 // Create drive appointments (Fahrtermin)
 trainingAppointmentsRoutes.post(
   "/practical",
-  protect,
-  validateExactFields(driveFields),
+  authenticateAccount,
   validateCreateBody,
   auditLogMiddleware("TrainingAppointment"),
   createDriveAppointmentController
@@ -86,9 +71,9 @@ trainingAppointmentsRoutes.post(
 
 trainingAppointmentsRoutes
   .route("test/:id")
-  .get(protect, getAppointment)
+  .get(authenticateAccount, getAppointment)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(testFields),
     validateUpdateBody,
     auditLogMiddleware("TrainingAppointment"),
@@ -97,8 +82,7 @@ trainingAppointmentsRoutes
 
 trainingAppointmentsRoutes.post(
   "/practical/:id",
-  protect,
-  validateExactFields(driveFields),
+  authenticateAccount,
   validateUpdateBody,
   auditLogMiddleware("TrainingAppointment"),
   updateDriveAppointmentController

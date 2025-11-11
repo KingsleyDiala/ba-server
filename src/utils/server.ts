@@ -1,46 +1,48 @@
 import express from "express";
 import cors from "cors";
-import { protect } from "../../src/middleware/authMiddleware.js";
-import uploadRoutes from "../../src/routes/fahrschule/UploadRoutes.js";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import {
-  authLimiter,
-  customLimiter,
-  globalLimiter,
-} from "../../src/middleware/rateLimiterMiddlware.js";
-import authRoutes from "../../src/routes/authRoutes.js";
-import userRoutes from "../../src/routes/userRoutes.js";
-import appThemeRoutes from "../../src/routes/appTheme.js";
-import countriesRoute from "../../src/routes/countries.js";
-import ticketRoutes from "../../src/routes/fahrschule/ticketRoutes.js";
-import studentRoutes from "../../src/routes/fahrschule/studentRoutes.js";
-import instructorRoutes from "../../src/routes/fahrschule/instructorRoutes.js";
-import branchRoutes from "../../src/routes/fahrschule/branchRoutes.js";
-import classRoutes from "../../src/routes/fahrschule/classRoutes.js";
-import studentPaymentMethodRoutes from "../../src/routes/fahrschule/paymentMethodRoutes.js";
-import tuvRoutes from "../../src/routes/fahrschule/tuvRoutes.js";
-import courseRoutes from "../../src/routes/fahrschule/courseRoutes.js";
-import lessonRoutes from "../../src/routes/fahrschule/lessonRoutes.js";
-import benefactorRoutes from "../../src/routes/fahrschule/benefactorRoutes.js";
-import vehicleRoutes from "../../src/routes/fahrschule/vehicleRoutes.js";
+import { customLimiter, globalLimiter, authLimiter } from "@/middleware/rateLimiterMiddlware.js";
+import { decryptNextAuthToken } from "@/middleware/nextauth-middleware.js";
+import { setupI18n } from "@/middleware/i18n-middleware.js";
+import accountRoutes from "@/routes/account-routes.js";
+import adminRoutes from "@/routes/admin-routes.js";
+import userRoutes from "@/routes/userRoutes.js";
+import roleRoutes from "@/routes/role-routes.js";
+import appThemeRoutes from "@/routes/appTheme.js";
+import countriesRoute from "@/routes/countries.js";
+import healthRoutes from "@/routes/health-routes.js";
+import ticketRoutes from "@/routes/fahrschule/ticketRoutes.js";
+import studentRoutes from "@/routes/fahrschule/studentRoutes.js";
+import instructorRoutes from "@/routes/fahrschule/instructorRoutes.js";
+import branchRoutes from "@/routes/fahrschule/branchRoutes.js";
+import classRoutes from "@/routes/fahrschule/classRoutes.js";
+import studentPaymentMethodRoutes from "@/routes/fahrschule/paymentMethodRoutes.js";
+import tuvRoutes from "@/routes/fahrschule/tuvRoutes.js";
+import courseRoutes from "@/routes/fahrschule/courseRoutes.js";
+import lessonRoutes from "@/routes/fahrschule/lessonRoutes.js";
+import benefactorRoutes from "@/routes/fahrschule/benefactorRoutes.js";
+import vehicleRoutes from "@/routes/fahrschule/vehicleRoutes.js";
 import testPlannerRoutes, {
   availableTestPlansRoutes,
-} from "../../src/routes/fahrschule/testPlannerRoutes.js";
-import trainingAppointmentsRoutes from "../../src/routes/fahrschule/trainingAppointmentsRoutes.js";
+} from "@/routes/fahrschule/testPlannerRoutes.js";
+import trainingAppointmentsRoutes from "@/routes/fahrschule/trainingAppointmentsRoutes.js";
 import priceListRoutes, {
   priceListEntryProductsRoutes,
   priceListItemsRoutes,
-} from "../../src/routes/fahrschule/priceListRoutes.js";
-import taxRateRoutes from "../../src/routes/fahrschule/static-data/taxRateRoutes.js";
-import priceListEntryTypeRoutes from "../../src/routes/fahrschule/static-data/priceListEntryTypesRoutes.js";
-import trainingDetailRoutes from "../../src/routes/fahrschule/trainingDetailsRoutes.js";
-import creditTransactionRoutes from "../../src/routes/fahrschule/creditTransactionRoutes.js";
-import {
-  errorHandler,
-  notFound,
-} from "../../src/middleware/errorMiddleware.js";
+} from "@/routes/fahrschule/priceListRoutes.js";
+import taxRateRoutes from "@/routes/fahrschule/static-data/taxRateRoutes.js";
+import priceListEntryTypeRoutes from "@/routes/fahrschule/static-data/priceListEntryTypesRoutes.js";
+import trainingDetailRoutes from "@/routes/fahrschule/trainingDetailsRoutes.js";
+import creditTransactionRoutes from "@/routes/fahrschule/creditTransactionRoutes.js";
+import { errorHandler, notFound } from "@/middleware/errorMiddleware.js";
 import * as dotenv from "dotenv";
+import invoiceRoutes from "@/routes/fahrschule/invoice-routes.js";
+import fileUploadRouter from "@/routes/fahrschule/files-routes.js";
+import featuredImageRouter from "@/routes/fahrschule/featured-image-routes.js";
+import { env } from "@/config/env.js";
+import documentRoutes from "@/routes/document-routes.js";
+import auditRoutes from "@/routes/audit-routes.js";
 
 export function createServer() {
   dotenv.config();
@@ -49,11 +51,23 @@ export function createServer() {
   // Trust Render's proxy (specific IPs or 'loopback' for safety)
   app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
 
+  // CORS configuration for production cross-origin requests
   const corsOptions = {
-    origin: process.env.CORS_ORIGINS.split(","),
+    origin: env.CORS_ORIGINS.split(","),
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
-    credentials: true,
-    optionSuccessStatus: 200,
+    credentials: true, // Required for cookies in cross-origin requests
+    optionsSuccessStatus: 200,
+    // Expose Set-Cookie header to allow cookies to be set cross-origin
+    exposedHeaders: ["Set-Cookie", "set-cookie"],
+    // Allow credentials-related headers
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+      "Accept",
+      "Accept-Language",
+      "X-Device-Id",
+    ],
   };
 
   app.use(cors(corsOptions));
@@ -74,15 +88,24 @@ export function createServer() {
 
   app.use(cookieParser());
 
+  // Setup i18n middleware for internationalization
+  app.use(setupI18n);
+
+  // Apply NextAuth token decryption globally
+  // This enables NextAuth support across all routes
+  app.use(decryptNextAuthToken);
+
   app.use(globalLimiter);
 
   // Apply middleware
   app.use(express.json());
   // ...other middleware
 
-  // Authentication Routes
-  app.use("/api/v1/auth", authLimiter, authRoutes);
+  // Authentication Routes (Account-based only) - Apply auth limiter for security
+  app.use("/api/v1/accounts", authLimiter, accountRoutes);
+  app.use("/api/v1/admin", customLimiter, adminRoutes);
   app.use("/api/v1/users", customLimiter, userRoutes);
+  app.use("/api/v1/roles", customLimiter, roleRoutes);
 
   // App Theme Routes
   app.use("/api/v1/app-theme", appThemeRoutes);
@@ -90,63 +113,39 @@ export function createServer() {
   // Fetch all countries
   app.use("/api/v1/countries", countriesRoute);
 
+  // Health check route
+  app.use("/api/v1/health", healthRoutes);
+
+  app.use("/api/v1/fahrschule/files", customLimiter, fileUploadRouter);
+  app.use("/api/v1/documents", customLimiter, documentRoutes);
+  app.use("/api/v1/audit", customLimiter, auditRoutes);
+
   // Fahrschule Routes
   app.use("/api/v1/fahrschule/tickets", customLimiter, ticketRoutes);
   app.use("/api/v1/fahrschule/students", customLimiter, studentRoutes);
   app.use("/api/v1/fahrschule/instructors", customLimiter, instructorRoutes);
   app.use("/api/v1/fahrschule/branches", customLimiter, branchRoutes);
   app.use("/api/v1/fahrschule/classes", customLimiter, classRoutes);
-  app.use(
-    "/api/v1/fahrschule/payment-methods",
-    customLimiter,
-    studentPaymentMethodRoutes
-  );
+  app.use("/api/v1/fahrschule/payment-methods", customLimiter, studentPaymentMethodRoutes);
   app.use("/api/v1/fahrschule/tuvs", customLimiter, tuvRoutes);
+  app.use("/api/v1/fahrschule/invoices", customLimiter, invoiceRoutes);
   app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
   app.use("/api/v1/fahrschule/lessons", customLimiter, lessonRoutes);
   app.use("/api/v1/fahrschule/benefactors", customLimiter, benefactorRoutes);
   app.use("/api/v1/fahrschule/vehicles", customLimiter, vehicleRoutes);
   app.use("/api/v1/fahrschule/test-plans", customLimiter, testPlannerRoutes);
-  app.use(
-    "/api/v1/fahrschule/available-test-plans",
-    customLimiter,
-    availableTestPlansRoutes
-  );
-  app.use(
-    "/api/v1/fahrschule/appointments",
-    customLimiter,
-    trainingAppointmentsRoutes
-  );
+  app.use("/api/v1/fahrschule/available-test-plans", customLimiter, availableTestPlansRoutes);
+  app.use("/api/v1/fahrschule/appointments", customLimiter, trainingAppointmentsRoutes);
   app.use("/api/v1/fahrschule/price-lists", customLimiter, priceListRoutes);
-  app.use(
-    "/api/v1/fahrschule/price-list-items",
-    customLimiter,
-    priceListItemsRoutes
-  );
+  app.use("/api/v1/fahrschule/price-list-items", customLimiter, priceListItemsRoutes);
   app.use("/api/v1/fahrschule/tax-rates", customLimiter, taxRateRoutes);
-  app.use(
-    "/api/v1/fahrschule/price-list-entry-types",
-    customLimiter,
-    priceListEntryTypeRoutes
-  );
-  app.use(
-    "/api/v1/fahrschule/price-list-products",
-    customLimiter,
-    priceListEntryProductsRoutes
-  );
-  app.use("/api/v1/fahrschule/upload/", customLimiter, uploadRoutes);
-  app.use(
-    "/api/v1/fahrschule/training-details",
-    customLimiter,
-    trainingDetailRoutes
-  );
-  app.use(
-    "/api/v1/fahrschule/credit-transactions",
-    customLimiter,
-    creditTransactionRoutes
-  );
+  app.use("/api/v1/fahrschule/price-list-entry-types", customLimiter, priceListEntryTypeRoutes);
+  app.use("/api/v1/fahrschule/price-list-products", customLimiter, priceListEntryProductsRoutes);
+  app.use("/api/v1/fahrschule/training-details", customLimiter, trainingDetailRoutes);
+  app.use("/api/v1/fahrschule/featured-images", customLimiter, featuredImageRouter);
+  app.use("/api/v1/fahrschule/credit-transactions", customLimiter, creditTransactionRoutes);
 
-  app.get("/", protect, (_, res) => {
+  app.get("/", (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });
   });
 

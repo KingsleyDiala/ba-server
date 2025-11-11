@@ -1,16 +1,15 @@
 import { Lesson, Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import {
   LessonBody,
   validateInstructorAvailability,
   validateStudentAvailability,
   validateTrainingCourse,
-} from "../../../../src/utils/fahrschule/course.js";
+} from "@/utils/fahrschule/course.js";
 import { validateStudents } from "./students.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { validateMultipleStudentsDocumentsForActivity } from "@/utils/document-validation-helper.js";
 
 // Return all lessons
 async function getAllLessonsService() {
@@ -33,7 +32,9 @@ async function getAllLessonsService() {
 
 // Return single lesson
 async function getLessonService(id: string): Promise<Lesson> {
-  if (!id) throw new BadRequestError("ID is required to get lesson!");
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("ID"));
+  }
   await checkLessonExist(id);
 
   return prisma.lesson.findUnique({
@@ -62,11 +63,22 @@ async function createLessonService({ payload }: CreateLessonInput) {
   await validateTrainingCourse(payload.training_course_id);
 
   // Validate students
-  if (payload.students_id?.length) await validateStudents(payload.students_id);
+  if (payload.students_id?.length) {
+    await validateStudents(payload.students_id);
+  }
+
+  // Check if all students have required documents signed before assigning to lesson
+  if (payload.students_id?.length) {
+    await validateMultipleStudentsDocumentsForActivity(payload.students_id, "lesson");
+  }
 
   // Validate availability
-  if (payload.instructor_id) await validateInstructorAvailability(payload);
-  if (payload.students_id) await validateStudentAvailability(payload);
+  if (payload.instructor_id) {
+    await validateInstructorAvailability(payload);
+  }
+  if (payload.students_id) {
+    await validateStudentAvailability(payload);
+  }
 
   // Create lesson
   const record = await prisma.lesson.create({
@@ -107,11 +119,20 @@ interface UpdateLessonInput {
 }
 
 async function updateLessonService({ id, data }: UpdateLessonInput) {
-  if (!id) throw new BadRequestError("Lesson id is required!");
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("Lesson ID"));
+  }
   await checkLessonExist(id);
 
   // Validate inputs
-  if (data.students_id?.length) await validateStudents(data.students_id);
+  if (data.students_id?.length) {
+    await validateStudents(data.students_id);
+  }
+
+  // Check if all students have required documents signed before assigning to lesson
+  if (data.students_id?.length) {
+    await validateMultipleStudentsDocumentsForActivity(data.students_id, "lesson");
+  }
 
   // Validate availability
   if (data.start || data.end || data.instructor_id || data.students_id) {
@@ -153,11 +174,9 @@ async function updateLessonService({ id, data }: UpdateLessonInput) {
 }
 
 // Delete lessons
-async function deleteLessonsService(
-  ids: string[]
-): Promise<Prisma.BatchPayload> {
+async function deleteLessonsService(ids: string[]): Promise<Prisma.BatchPayload> {
   if (!ids || !Array.isArray(ids) || !ids.length) {
-    throw new BadRequestError("Invalid or missing lesson IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("lesson"));
   }
 
   await checkLessonExist(ids);
@@ -171,23 +190,30 @@ async function deleteLessonsService(
 // Check lesson exists
 async function checkLessonExist(id: string | string[]): Promise<boolean> {
   if (typeof id === "string") {
-    if (!id)
-      throw new BadRequestError("ID is required to check if lesson exists!");
+    if (!id) {
+      throw new BadRequestError(serviceMessages.validation.idRequired("lesson"));
+    }
     const record = await prisma.lesson.findUnique({
       where: { id, deleted_at: null },
     });
-    if (!record) throw new NotFoundError(`Invalid lesson id: ${id}.`);
+    if (!record) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Lesson"));
+    }
     return true;
   } else {
-    if (!id.length) throw new BadRequestError("No lesson IDs provided.");
+    if (!id.length) {
+      throw new BadRequestError(serviceMessages.validation.idsRequired("lesson"));
+    }
     const lessons = await prisma.lesson.findMany({
       where: { id: { in: id }, deleted_at: null },
       select: { id: true },
     });
-    const foundIds = lessons.map((x) => x.id);
+    const foundIds = lessons.map(x => x.id);
     if (foundIds.length < id.length) {
-      const invalidIds = id.filter((id) => !foundIds.includes(id));
-      throw new NotFoundError(`Invalid lesson IDs: ${invalidIds.join(", ")}.`);
+      const invalidIds = id.filter(id => !foundIds.includes(id));
+      throw new NotFoundError(
+        serviceMessages.validation.invalidIds("lesson", invalidIds.join(", "))
+      );
     }
     return true;
   }

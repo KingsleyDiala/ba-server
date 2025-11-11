@@ -1,0 +1,438 @@
+import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import { Request, Response } from "express";
+import prisma from "../../../prismaClient.js";
+import { env } from "../../../config/env.js";
+import { UnauthorizedError, NotFoundError } from "../../../middleware/appError.js";
+import { serviceMessages } from "../../../utils/service-translation-helper.js";
+import { Account, Session } from "@prisma/client";
+
+// Utility function to generate consistent device ID
+export function generateDeviceId(req: Request): string {
+  const ip_address = req.ip || req.connection.remoteAddress || "unknown";
+  const user_agent = req.get("User-Agent") || "unknown";
+  return crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
+}
+
+// Token payload interfaces
+interface AccessTokenPayload {
+  account_id: string;
+  entity_type: string;
+  entity_id: string;
+  email: string;
+  session_id: string;
+  type: "access";
+  iat?: number;
+  exp?: number;
+}
+
+interface RefreshTokenPayload {
+  account_id: string;
+  session_id: string;
+  token_family: string; // To invalidate token families on security breach
+  type: "refresh";
+  iat?: number;
+  exp?: number;
+}
+
+// Token pair interface
+export interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+  accessTokenExpiresAt: Date;
+  refreshTokenExpiresAt: Date;
+}
+
+// Token verification result
+interface TokenVerificationResult {
+  payload: AccessTokenPayload;
+  session: Session;
+  account: Account;
+}
+
+// Configuration constants
+const ACCESS_TOKEN_EXPIRY = "15m"; // 15 minutes
+const REFRESH_TOKEN_EXPIRY = "6h"; // 6 hours
+const ACCESS_TOKEN_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes in milliseconds
+const REFRESH_TOKEN_EXPIRY_MS = 6 * 60 * 60 * 1000; // 6 hours in milliseconds
+
+// Generate JWT secret for refresh tokens (can be different from access token secret)
+const REFRESH_TOKEN_SECRET = env.JWT_SECRET + "_REFRESH";
+
+/**
+ * Generate a new token family ID for refresh token rotation
+ */
+function generateTokenFamily(): string {
+  return crypto.randomUUID();
+}
+
+/**
+ * Generate access and refresh token pair
+ */
+export async function generateTokenPair(
+  account_id: string,
+  session_id: string,
+  tokenFamily?: string
+): Promise<TokenPair> {
+  // Get account details
+  const account = await prisma.account.findFirst({
+    where: { id: account_id, deleted_at: null, is_active: true },
+  });
+
+  if (!account) {
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
+  }
+
+  // Generate new token family if not provided (for new login)
+  const token_family = tokenFamily || generateTokenFamily();
+
+  // Access token payload
+  const accessPayload: AccessTokenPayload = {
+    account_id,
+    entity_type: account.entity_type,
+    entity_id: account.entity_id,
+    email: account.email,
+    session_id,
+    type: "access",
+  };
+
+  // Refresh token payload
+  const refreshPayload: RefreshTokenPayload = {
+    account_id,
+    session_id,
+    token_family,
+    type: "refresh",
+  };
+
+  // Generate tokens
+  const accessToken = jwt.sign(accessPayload, env.JWT_SECRET, {
+    expiresIn: ACCESS_TOKEN_EXPIRY,
+  });
+
+  const refreshToken = jwt.sign(refreshPayload, REFRESH_TOKEN_SECRET, {
+    expiresIn: REFRESH_TOKEN_EXPIRY,
+  });
+
+  // Calculate expiration dates
+  const now = new Date();
+  const accessTokenExpiresAt = new Date(now.getTime() + ACCESS_TOKEN_EXPIRY_MS);
+  const refreshTokenExpiresAt = new Date(now.getTime() + REFRESH_TOKEN_EXPIRY_MS);
+
+  // Store refresh token in database
+  await prisma.refreshToken.create({
+    data: {
+      token: refreshToken,
+      account_id,
+      session_id,
+      token_family,
+      expires_at: refreshTokenExpiresAt,
+      is_revoked: false,
+    },
+  });
+
+  return {
+    accessToken,
+    refreshToken,
+    accessTokenExpiresAt,
+    refreshTokenExpiresAt,
+  };
+}
+
+/**
+ * Verify access token
+ */
+export async function verifyAccessToken(token: string): Promise<TokenVerificationResult> {
+  try {
+    // Verify JWT
+    const payload = jwt.verify(token, env.JWT_SECRET) as AccessTokenPayload;
+
+    // Validate token type
+    if (payload.type !== "access") {
+      throw new UnauthorizedError(serviceMessages.auth.invalidTokenType());
+    }
+
+    // Get session
+    const session = await prisma.session.findFirst({
+      where: {
+        id: payload.session_id,
+        account_id: payload.account_id,
+        is_revoked: false,
+        expires_at: { gt: new Date() },
+      },
+    });
+
+    if (!session) {
+      throw new UnauthorizedError(serviceMessages.auth.sessionNotFound());
+    }
+
+    // Get account
+    const account = await prisma.account.findFirst({
+      where: {
+        id: payload.account_id,
+        deleted_at: null,
+        is_active: true,
+      },
+    });
+
+    if (!account) {
+      throw new UnauthorizedError(serviceMessages.auth.accountNotFound());
+    }
+
+    return { payload, session, account };
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      throw new UnauthorizedError(serviceMessages.auth.invalidAccessToken());
+    }
+    if (error instanceof jwt.TokenExpiredError) {
+      throw new UnauthorizedError(serviceMessages.auth.accessTokenExpired());
+    }
+    throw error;
+  }
+}
+
+/**
+ * Verify refresh token and generate new token pair
+ */
+export async function refreshTokens(refreshTokenString: string): Promise<TokenPair> {
+  try {
+    // Verify refresh token
+    const payload = jwt.verify(refreshTokenString, REFRESH_TOKEN_SECRET) as RefreshTokenPayload;
+
+    // Validate token type
+    if (payload.type !== "refresh") {
+      throw new UnauthorizedError(serviceMessages.auth.invalidTokenType());
+    }
+
+    // Get refresh token from database
+    const refreshTokenRecord = await prisma.refreshToken.findFirst({
+      where: {
+        token: refreshTokenString,
+        account_id: payload.account_id,
+        session_id: payload.session_id,
+        token_family: payload.token_family,
+        is_revoked: false,
+        expires_at: { gt: new Date() },
+      },
+    });
+
+    if (!refreshTokenRecord) {
+      // Check if this token was recently revoked (within last 30 seconds) - indicates race condition
+      const recentlyRevokedToken = await prisma.refreshToken.findFirst({
+        where: {
+          token: refreshTokenString,
+          account_id: payload.account_id,
+          session_id: payload.session_id,
+          token_family: payload.token_family,
+          is_revoked: true,
+          updated_at: { gt: new Date(Date.now() - 30000) }, // Last 30 seconds
+        },
+      });
+
+      if (recentlyRevokedToken) {
+        // This is likely a race condition - token was just used by another request
+        throw new UnauthorizedError("REFRESH_TOKEN_RACE_CONDITION");
+      }
+
+      // If refresh token is not found and not recently revoked, it might be reused - revoke all tokens in family
+      await revokeTokenFamily(payload.token_family);
+      throw new UnauthorizedError(serviceMessages.auth.refreshTokenNotFound());
+    }
+
+    // Check if session is still valid
+    const session = await prisma.session.findFirst({
+      where: {
+        id: payload.session_id,
+        account_id: payload.account_id,
+        is_revoked: false,
+        expires_at: { gt: new Date() },
+      },
+    });
+
+    if (!session) {
+      // Revoke all tokens in family and throw error
+      await revokeTokenFamily(payload.token_family);
+      throw new UnauthorizedError(serviceMessages.auth.sessionNotFound());
+    }
+
+    // Revoke current refresh token (rotation)
+    await prisma.refreshToken.update({
+      where: { id: refreshTokenRecord.id },
+      data: { is_revoked: true },
+    });
+
+    // Generate new token pair with same token family
+    return await generateTokenPair(payload.account_id, payload.session_id, payload.token_family);
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      throw new UnauthorizedError(serviceMessages.auth.invalidRefreshToken());
+    }
+    if (error instanceof jwt.TokenExpiredError) {
+      throw new UnauthorizedError(serviceMessages.auth.refreshTokenExpired());
+    }
+    throw error;
+  }
+}
+
+/**
+ * Revoke all tokens in a token family (security breach detection)
+ */
+export async function revokeTokenFamily(tokenFamily: string): Promise<void> {
+  await prisma.refreshToken.updateMany({
+    where: { token_family: tokenFamily },
+    data: { is_revoked: true },
+  });
+}
+
+/**
+ * Revoke all refresh tokens for a session
+ */
+export async function revokeSessionTokens(sessionId: string): Promise<void> {
+  await prisma.refreshToken.updateMany({
+    where: { session_id: sessionId },
+    data: { is_revoked: true },
+  });
+}
+
+/**
+ * Revoke all refresh tokens for an account
+ */
+export async function revokeAccountTokens(accountId: string): Promise<void> {
+  await prisma.refreshToken.updateMany({
+    where: { account_id: accountId },
+    data: { is_revoked: true },
+  });
+}
+
+/**
+ * Set HTTP-only cookies for tokens and device ID
+ *
+ * CRITICAL for Cross-Origin (Vercel Frontend):
+ * - sameSite='none' (lowercase, NOT 'None') is REQUIRED for cross-domain
+ * - secure=true is REQUIRED with sameSite='none'
+ * - domain should NOT be set (defaults to backend domain, browser handles cross-origin)
+ * - httpOnly=true prevents JavaScript access (security)
+ * - credentials=true must be set in CORS and frontend requests
+ *
+ * Cookie Behavior:
+ * - Cookies are set by backend domain (e.g., api.example.com)
+ * - Browser automatically sends them with credentialed requests
+ * - Frontend MUST include withCredentials:true or credentials:'include'
+ */
+export function setTokenCookies(
+  res: Response,
+  tokens: TokenPair,
+  deviceId: string,
+  domain?: string
+): void {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  // CRITICAL: Use lowercase 'none' not 'None'
+  // For production cross-origin requests (e.g., Vercel frontend), use 'none'
+  // For development same-origin requests, use 'strict'
+  const cookieOptions = {
+    httpOnly: true,
+    secure: isProduction, // true in production (HTTPS required)
+    sameSite: (isProduction ? "none" : "strict") as "none" | "strict",
+    path: "/",
+    // DO NOT set domain - let browser handle it for cross-origin
+    // Only include domain if explicitly provided (usually for subdomain sharing)
+    ...(domain && { domain }),
+  };
+
+  // Set access token cookie
+  res.cookie("accessToken", tokens.accessToken, {
+    ...cookieOptions,
+    maxAge: ACCESS_TOKEN_EXPIRY_MS,
+  });
+
+  // Set refresh token cookie
+  res.cookie("refreshToken", tokens.refreshToken, {
+    ...cookieOptions,
+    maxAge: REFRESH_TOKEN_EXPIRY_MS,
+  });
+
+  // Set device ID cookie
+  res.cookie("deviceId", deviceId, {
+    ...cookieOptions,
+    maxAge: REFRESH_TOKEN_EXPIRY_MS, // Same as refresh token
+  });
+}
+
+/**
+ * Clear token cookies and device ID
+ */
+export function clearTokenCookies(res: Response, domain?: string): void {
+  res.clearCookie("accessToken", {
+    path: "/",
+    ...(domain && { domain }),
+  });
+
+  res.clearCookie("refreshToken", {
+    path: "/",
+    ...(domain && { domain }),
+  });
+
+  res.clearCookie("deviceId", {
+    path: "/",
+    ...(domain && { domain }),
+  });
+
+  // Also clear legacy jwt cookie if it exists
+  res.clearCookie("jwt", {
+    path: "/",
+    ...(domain && { domain }),
+  });
+}
+
+/**
+ * Extract tokens and device ID from request (cookies or headers)
+ */
+export function extractTokensFromRequest(req: Request): {
+  accessToken?: string;
+  refreshToken?: string;
+  deviceId?: string;
+} {
+  const authHeader = req.headers.authorization as string | undefined;
+  const accessToken =
+    req.cookies?.accessToken ||
+    (authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined);
+
+  const refreshToken = req.cookies?.refreshToken;
+  const deviceId = req.cookies?.deviceId || (req.headers["x-device-id"] as string);
+
+  return { accessToken, refreshToken, deviceId };
+}
+
+/**
+ * Get active refresh tokens for an account (for security monitoring)
+ */
+export async function getActiveRefreshTokens(accountId: string) {
+  return prisma.refreshToken.findMany({
+    where: {
+      account_id: accountId,
+      is_revoked: false,
+      expires_at: { gt: new Date() },
+    },
+    select: {
+      id: true,
+      token_family: true,
+      created_at: true,
+      expires_at: true,
+      session_id: true,
+    },
+    orderBy: { created_at: "desc" },
+  });
+}
+
+/**
+ * Clean up expired refresh tokens (run as periodic job)
+ */
+export async function cleanupExpiredTokens(): Promise<number> {
+  const result = await prisma.refreshToken.deleteMany({
+    where: {
+      OR: [{ expires_at: { lt: new Date() } }, { is_revoked: true }],
+    },
+  });
+
+  return result.count;
+}

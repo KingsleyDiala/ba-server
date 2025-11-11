@@ -2,13 +2,11 @@ import { Prisma, Student, TrainingAppointment, Tuv } from "@prisma/client";
 import { TestPlanner } from "@prisma/client/edge";
 import { DrivingTestPlanStatus, TrainingTestType } from "../../Types/index.js";
 import prisma from "../../../prismaClient.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { checkClassExist } from "./classes.js";
 import { checkTuvExist } from "./tuvs.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all test plans
 async function getAllTestPlans() {
@@ -29,7 +27,9 @@ async function getAllTestPlans() {
 async function getTestPlan(id: string) {
   const plan = await checkTestPlanExist(id);
 
-  if (!plan) throw new NotFoundError("Test not found");
+  if (!plan) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Test"));
+  }
 
   const record = await prisma.testPlanner.findUnique({
     where: { id: id, deleted_at: null },
@@ -71,9 +71,7 @@ async function updateTestPlan(
   const recordExist = await checkTestPlanExist(id);
 
   if (!recordExist) {
-    throw new NotFoundError(
-      `Test not found! Cannot update test with id ${id}.`
-    );
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Test"));
   }
 
   if (data.classes?.length) {
@@ -95,14 +93,12 @@ async function updateTestPlan(
         where: { id: { in: data.students } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
     if (students.length < data.students.length) {
       // Extract invalid ids
-      const invalidIds = data.students.filter((x) => !students.includes(x));
+      const invalidIds = data.students.filter(x => !students.includes(x));
       if (invalidIds.length) {
-        throw new NotFoundError(
-          `Invalid student ids: ${invalidIds.join(", ")}.`
-        );
+        throw new NotFoundError(`Invalid student ids: ${invalidIds.join(", ")}.`);
       }
     }
   }
@@ -113,16 +109,12 @@ async function updateTestPlan(
         where: { id: { in: data.appointment_info } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
     if (appointments.length < data.appointment_info.length) {
       // Extract invalid ids
-      const invalidIds = data.appointment_info.filter(
-        (x) => !appointments.includes(x)
-      );
+      const invalidIds = data.appointment_info.filter(x => !appointments.includes(x));
       if (invalidIds.length) {
-        throw new NotFoundError(
-          `Invalid appointment ids: ${invalidIds.join(", ")}.`
-        );
+        throw new NotFoundError(`Invalid appointment ids: ${invalidIds.join(", ")}.`);
       }
     }
   }
@@ -137,15 +129,15 @@ async function updateTestPlan(
             ? JSON.parse(data.seats_available)
             : data.seats_available,
       }),
-      students: { connect: data?.students?.map((x) => ({ id: x })) },
+      students: { connect: data?.students?.map(x => ({ id: x })) },
       appointment_info: {
-        connect: data?.appointment_info?.map((x) => ({ id: x })),
+        connect: data?.appointment_info?.map(x => ({ id: x })),
       },
       ...(data.test_center && {
         test_center: { connect: { id: data.test_center } },
       }),
       ...(data.classes?.length && {
-        classes: { set: data.classes.map((id) => ({ id })) },
+        classes: { set: data.classes.map(id => ({ id })) },
       }),
     },
     include: {
@@ -209,7 +201,7 @@ async function createTestPlan(data: createTestPlanBody): Promise<
         test_center: { connect: { id: data.test_center } },
       }),
       ...(data.classes?.length && {
-        classes: { connect: data.classes.map((id) => ({ id })) },
+        classes: { connect: data.classes.map(id => ({ id })) },
       }),
     },
     include: {
@@ -227,9 +219,7 @@ async function createTestPlan(data: createTestPlanBody): Promise<
 async function deleteTestPlans(ids: string[]): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError(
-      "Invalid or missing IDs. ids must be of type array of string."
-    );
+    throw new BadRequestError(serviceMessages.validation.idsRequired("test"));
   }
 
   const tests = (
@@ -237,11 +227,11 @@ async function deleteTestPlans(ids: string[]): Promise<Prisma.BatchPayload> {
       where: { id: { in: ids } },
       select: { id: true },
     })
-  ).map((x) => x.id);
+  ).map(x => x.id);
 
   if (tests.length < ids.length) {
     // Extract invalid ids
-    const invalidIds = ids.filter((x) => !tests.includes(x));
+    const invalidIds = ids.filter(x => !tests.includes(x));
     if (invalidIds.length) {
       throw new NotFoundError(`Invalid test ids: ${invalidIds.join(", ")}.`);
     }
@@ -266,8 +256,8 @@ async function checkTestPlanExist(id: string): Promise<boolean> {
     });
 
     return record.length > 0 ? true : false;
-  } catch (error) {
-    throw new Error("Prisma encountered a problem checking if user exists!");
+  } catch {
+    throw new Error(serviceMessages.general.prismaError());
   }
 }
 

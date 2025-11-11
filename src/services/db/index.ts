@@ -1,5 +1,5 @@
 // Import modules
-import pool from "../../config/db.js";
+import pool from "@/config/db.js";
 
 interface CheckRecordExistsProps {
   argument: string;
@@ -17,9 +17,7 @@ async function checkRecordExists({
   tableName,
   columnName,
 }: CheckRecordExistsProps): Promise<boolean> {
-  const record = await pool.query(
-    `SELECT * FROM ${tableName} WHERE ${columnName} = '${argument}'`
-  );
+  const record = await pool.query(`SELECT * FROM ${tableName} WHERE ${columnName} = '${argument}'`);
   return record.rowCount > 0 ? true : false;
 }
 
@@ -28,10 +26,9 @@ async function getRecord({
   table_name,
   column_name,
 }: GetRecordProps): Promise<object | []> {
-  const record = await pool.query(
-    `SELECT * FROM ${table_name} WHERE ${column_name} = $1`,
-    [argument]
-  );
+  const record = await pool.query(`SELECT * FROM ${table_name} WHERE ${column_name} = $1`, [
+    argument,
+  ]);
   return record.rows;
 }
 

@@ -6,15 +6,15 @@ import {
   getCourses,
   getCourse,
   getLessonChapterController,
-} from "../../controllers/fahrschule/courseController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+} from "@/controllers/fahrschule/courseController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createCourseValidatorMiddleware,
   updateCourseValidatorMiddleware,
   deleteCourseValidatorMiddleware,
-} from "../../middleware/validators/fahrschule/courseValidationMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/courseValidationMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const courseRoutes = express.Router();
 
@@ -41,17 +41,17 @@ const allowedUpdateFields = [
 
 courseRoutes.post(
   "/",
-  protect,
+  authenticateAccount,
   validateExactFields(allowedCreateFields),
   createCourseValidatorMiddleware,
   auditLogMiddleware("TrainingCourse"),
   registerCourse
 );
-courseRoutes.get("/chapters", protect, getLessonChapterController);
-courseRoutes.get("/", protect, getCourses);
+courseRoutes.get("/chapters", authenticateAccount, getLessonChapterController);
+courseRoutes.get("/", authenticateAccount, getCourses);
 courseRoutes.delete(
   "/",
-  protect,
+  authenticateAccount,
   validateExactFields(["ids"]),
   deleteCourseValidatorMiddleware,
   auditLogMiddleware("TrainingCourse"),
@@ -59,9 +59,9 @@ courseRoutes.delete(
 );
 courseRoutes
   .route("/:id")
-  .get(protect, getCourse)
+  .get(authenticateAccount, getCourse)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(allowedUpdateFields),
     updateCourseValidatorMiddleware,
     auditLogMiddleware("TrainingCourse"),

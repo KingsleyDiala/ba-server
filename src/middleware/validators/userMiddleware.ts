@@ -1,60 +1,94 @@
 import expressAsyncHandler from "express-async-handler";
-import { check, ValidationChain, validationResult } from "express-validator";
-import { validationSchemas } from "../../../src/services/utils/validationSchema.js";
+import { z } from "zod";
+import { createValidationMessages } from "../../utils/validation-translation-helper.js";
 
-const userValidationFields: ValidationChain[] = [
-  validationSchemas.requiredString("first_name", 25),
-  validationSchemas.requiredString("last_name", 25),
-  validationSchemas.optionalString("middle_name", 25),
-  check("email", "Email must be valid")
-    .optional()
-    .isEmail()
-    .isLength({ max: 50 }),
-  validationSchemas.optionalString("phone", 20),
-  validationSchemas.optionalString("password", 200),
-  validationSchemas.optionalString("temporary_password", 200),
-  validationSchemas.optionalString("salutation", 10),
-  validationSchemas.optionalString("bio", 1000), // @db.Text, assuming larger max length
-  validationSchemas.optionalString("postcode", 10),
-  validationSchemas.optionalString("city", 50),
-  validationSchemas.optionalString("address", 100),
-  validationSchemas.optionalString("country", 100),
-  validationSchemas.isoDate("birthday"),
-  validationSchemas.isoDate("active_since"),
-  check("status", "Status must be a valid UserStatus")
-    .optional()
-    .isIn(["AKTIV", "DEAKTIVIERT", "AUSSTEHEND"])
-    .isLength({ max: 50 }),
-  validationSchemas.optionalString("image_id", 36), // UUID length
-  validationSchemas.arrayOfStrings("roles").optional(), // Array of UserRole IDs
-];
+// Create user validation schemas with dynamic translation
+function createUserValidationSchemas(language: string = "en") {
+  const vm = createValidationMessages(language);
 
-const updateUserValidationFields: ValidationChain[] = [
-  ...userValidationFields.map(validationSchemas.makeOptional),
-  validationSchemas.isoDate("deleted_at"),
-  validationSchemas.isoDate("archived_at"),
-  validationSchemas.isoDate("updated_at"),
-  validationSchemas.isoDate("email_verified"),
-  validationSchemas.optionalString("alt_phone", 20),
-  check("alt_email", "Alternative email must be valid")
-    .optional()
-    .isEmail()
-    .isLength({ max: 50 }),
-];
-
-const validateRequest = (fields: ValidationChain[]) =>
-  expressAsyncHandler(async (req, res, next) => {
-    await Promise.all(fields.map((field) => field.run(req)));
-
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      res.status(400).json({ errors: errors.array() });
-      return;
-    }
-    next();
+  // Base user schema
+  const userSchema = z.object({
+    first_name: z.string().min(1, vm.name.firstNameRequired()).max(25, vm.name.maxLength(25)),
+    last_name: z.string().min(1, vm.name.lastNameRequired()).max(25, vm.name.maxLength(25)),
+    middle_name: z.string().max(25, vm.name.middleNameMax(25)).optional(),
+    email: z.string().email(vm.email.invalid()).max(50, vm.general.maxLength(50)).optional(),
+    phone: z.string().max(20, vm.phone.maxLength(20)).optional(),
+    password: z.string().max(200, vm.password.maxLength(200)).optional(),
+    temporary_password: z.string().max(200, vm.password.maxLength(200)).optional(),
+    salutation: z.string().max(10, vm.general.maxLength(10)).optional(),
+    bio: z.string().max(1000, vm.general.maxLength(1000)).optional(),
+    postcode: z.string().max(10, vm.general.maxLength(10)).optional(),
+    city: z.string().max(50, vm.general.maxLength(50)).optional(),
+    address: z.string().max(100, vm.general.maxLength(100)).optional(),
+    country: z.string().max(100, vm.general.maxLength(100)).optional(),
+    birthday: z.string().datetime(vm.date.invalid()).optional(),
+    active_since: z.string().datetime(vm.date.invalid()).optional(),
+    status: z
+      .enum(["AKTIV", "DEAKTIVIERT", "AUSSTEHEND"], {
+        errorMap: () => ({ message: vm.status.invalid() }),
+      })
+      .optional(),
+    image_id: z.string().min(1, vm.id.required()).max(36, vm.id.invalidFormat()).optional(),
+    roles: z.array(z.string().min(1, vm.id.required())).optional(),
   });
 
-const createUserValidatorMiddleware = validateRequest(userValidationFields);
-const editUserValidatorMiddleware = validateRequest(updateUserValidationFields);
+  // Update schema (all fields optional with additional fields)
+  const userUpdateSchema = userSchema.partial().extend({
+    deleted_at: z.string().datetime(vm.date.invalid()).optional(),
+    archived_at: z.string().datetime(vm.date.invalid()).optional(),
+    updated_at: z.string().datetime(vm.date.invalid()).optional(),
+    email_verified: z.string().datetime(vm.date.invalid()).optional(),
+    alt_phone: z.string().max(20, vm.phone.maxLength(20)).optional(),
+    alt_email: z.string().email(vm.email.invalid()).max(50, vm.general.maxLength(50)).optional(),
+  });
 
-export { createUserValidatorMiddleware, editUserValidatorMiddleware };
+  return {
+    userSchema,
+    userUpdateSchema,
+    vm,
+  };
+}
+
+// Default schemas for backward compatibility (using English)
+export const { userSchema, userUpdateSchema } = createUserValidationSchemas("en");
+
+// Export validation middleware functions
+export const createUserValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  const language = req.getLanguage?.() || "en";
+  const { userSchema, vm } = createUserValidationSchemas(language);
+
+  try {
+    userSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || vm.general.validationFailed(),
+        errors: error.errors,
+      });
+      return;
+    }
+    next(error);
+  }
+});
+
+export const editUserValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  const language = req.getLanguage?.() || "en";
+  const { userUpdateSchema, vm } = createUserValidationSchemas(language);
+
+  try {
+    userUpdateSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || vm.general.validationFailed(),
+        errors: error.errors,
+      });
+      return;
+    }
+    next(error);
+  }
+});

@@ -1,0 +1,21 @@
+{
+  "success": "Success",
+  "error": "Error",
+  "warning": "Warning",
+  "info": "Information",
+  "loading": "Loading...",
+  "save": "Save",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "edit": "Edit",
+  "create": "Create",
+  "update": "Update",
+  "confirm": "Confirm",
+  "yes": "Yes",
+  "no": "No",
+  "required": "Required",
+  "optional": "Optional",
+  "please_wait": "Please wait...",
+  "try_again": "Please try again",
+  "contact_support": "Please contact support if the problem persists"
+}

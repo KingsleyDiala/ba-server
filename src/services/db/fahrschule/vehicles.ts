@@ -1,11 +1,9 @@
 import prisma from "../../../prismaClient.js";
 import { Prisma, Vehicle } from "@prisma/client";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
-import { messages } from "../../../config/messages.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { messages } from "@/config/messages.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all vehicles
 async function getAllVehicles() {
@@ -24,12 +22,12 @@ async function getAllVehicles() {
 // Return single vehicle
 async function getVehicle({ id }: { id?: string }): Promise<Vehicle> {
   if (!id) {
-    throw new BadRequestError("ID is required to get record!");
+    throw new BadRequestError(serviceMessages.validation.idRequired("vehicle"));
   }
   const vehicleExists = await checkVehicleExist({ id: id });
 
   if (!vehicleExists) {
-    throw new NotFoundError("Vehicle not found");
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Vehicle"));
   }
 
   const record = await prisma.vehicle.findUnique({
@@ -63,7 +61,7 @@ async function updateVehicle({
 
   // Throw error if vehicle doesn't exist
   if (!recordExist) {
-    throw new Error(`Vehicle not found!`);
+    throw new Error(serviceMessages.validation.recordNotFound("Vehicle"));
   }
 
   // Validate class ids
@@ -73,10 +71,10 @@ async function updateVehicle({
         where: { id: { in: data.classes } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
     if (classes.length < data.classes.length) {
       // Identify invalid ids
-      const invalidIds = data.classes.filter((id) => !classes.includes(id));
+      const invalidIds = data.classes.filter(id => !classes.includes(id));
       throw new NotFoundError(`Invalid class ids: ${invalidIds}`);
     }
   }
@@ -88,12 +86,10 @@ async function updateVehicle({
         where: { id: { in: data.driving_instructors } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
     if (driving_instructors.length < data.driving_instructors.length) {
       // Identify invalid ids
-      const invalidIds = data.driving_instructors.filter(
-        (id) => !driving_instructors.includes(id)
-      );
+      const invalidIds = data.driving_instructors.filter(id => !driving_instructors.includes(id));
       throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
     }
   }
@@ -105,12 +101,10 @@ async function updateVehicle({
         where: { id: { in: data.appointments } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
     if (appointments.length < data.appointments.length) {
       // Identify invalid ids
-      const invalidIds = data.appointments.filter(
-        (id) => !appointments.includes(id)
-      );
+      const invalidIds = data.appointments.filter(id => !appointments.includes(id));
       throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
     }
   }
@@ -159,10 +153,10 @@ async function createVehicle(data: any) {
         where: { id: { in: data.classes } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
     if (classes.length < data.classes.length) {
       // Identify invalid ids
-      const invalidIds = data.classes.filter((id) => !classes.includes(id));
+      const invalidIds = data.classes.filter(id => !classes.includes(id));
       throw new NotFoundError(`Invalid class ids: ${invalidIds}`);
     }
   }
@@ -174,12 +168,10 @@ async function createVehicle(data: any) {
         where: { id: { in: data.driving_instructors } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
     if (driving_instructors.length < data.driving_instructors.length) {
       // Identify invalid ids
-      const invalidIds = data.driving_instructors.filter(
-        (id) => !driving_instructors.includes(id)
-      );
+      const invalidIds = data.driving_instructors.filter(id => !driving_instructors.includes(id));
       throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
     }
   }
@@ -191,12 +183,10 @@ async function createVehicle(data: any) {
         where: { id: { in: data.appointments } },
         select: { id: true },
       })
-    ).map((x) => x.id);
+    ).map(x => x.id);
     if (appointments.length < data.appointments.length) {
       // Identify invalid ids
-      const invalidIds = data.appointments.filter(
-        (id) => !appointments.includes(id)
-      );
+      const invalidIds = data.appointments.filter(id => !appointments.includes(id));
       throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
     }
   }
@@ -262,12 +252,12 @@ async function deleteVehicles(ids: string[]): Promise<Prisma.BatchPayload> {
       where: { id: { in: ids } },
       select: { id: true },
     })
-  ).map((x) => x.id);
+  ).map(x => x.id);
 
   // Compare
   if (idsExist.length < ids.length) {
     // Extract ids
-    const invalidIds = ids.filter((id) => !idsExist.includes(id));
+    const invalidIds = ids.filter(id => !idsExist.includes(id));
     // Throw error
     throw new NotFoundError(`Vehicles with ids: ${invalidIds} not found!`);
   }
@@ -280,13 +270,7 @@ async function deleteVehicles(ids: string[]): Promise<Prisma.BatchPayload> {
 }
 
 // Check vehicle exist
-async function checkVehicleExist({
-  name,
-  id,
-}: {
-  name?: string;
-  id?: string;
-}): Promise<boolean> {
+async function checkVehicleExist({ name, id }: { name?: string; id?: string }): Promise<boolean> {
   try {
     const record = await prisma.vehicle.findFirst({
       where: {
@@ -300,7 +284,7 @@ async function checkVehicleExist({
     });
 
     return record ? true : false;
-  } catch (error) {
+  } catch {
     throw new Error("Prisma encountered a problem checking if user exists!");
   }
 }
@@ -314,12 +298,14 @@ async function checkVehicleAvailabilityService(props: {
     throw new BadRequestError(messages.idIsRequired);
   }
 
-  if (!props.start_date && !props.end_date)
+  if (!props.start_date && !props.end_date) {
     throw new BadRequestError("start and end date is required");
+  }
 
   const recordExist = await checkVehicleExist({ id: props.vehicle_id });
-  if (!recordExist)
+  if (!recordExist) {
     throw new NotFoundError(messages.notFound(props.vehicle_id));
+  }
 
   const vehicles = await prisma.vehicle.findUnique({
     where: {

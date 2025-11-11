@@ -8,8 +8,9 @@ import {
   deleteCourses,
   LessonBody,
   getLessonChaptersService,
-} from "../../services/db/fahrschule/courses.js";
-import { CreateCourseBody } from "../../../src/utils/fahrschule/course.js";
+} from "@/services/db/fahrschule/courses.js";
+import { CreateCourseBody } from "@/utils/fahrschule/course.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get courses
 // route        GET api/v1/courses/
@@ -85,13 +86,16 @@ const updateCourse: RequestHandler<
 // @access      Public
 const deleteCourse: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const idArray = req.body.ids;
     // Delete Record
     const deletedRecord = await deleteCourses(idArray);
 
     res.status(200).json({
       deleted: deletedRecord,
-      message: "Record/s deleted successfully!",
+      message: rm.general.recordsDeleted(),
       records: idArray,
     });
   } catch (error) {
@@ -99,21 +103,30 @@ const deleteCourse: RequestHandler = asyncHandler(async (req, res, next) => {
   }
 });
 
-const getLessonChapterController: RequestHandler = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const class_id: string[] = (req.query.class_id as string)?.split(",");
-      const duplicate: boolean = req.query.duplicate
-        ? JSON.parse(req.query.duplicate as string)
-        : false;
-
-      const record = await getLessonChaptersService({ class_id, duplicate });
-      res.status(200).json(record);
-    } catch (error) {
-      next(error);
+const getLessonChapterController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    // Handle both string and array cases for class_id query parameter
+    let class_id: string[] = [];
+    if (req.query.class_id) {
+      if (Array.isArray(req.query.class_id)) {
+        // If it's already an array, use it directly
+        class_id = req.query.class_id as string[];
+      } else if (typeof req.query.class_id === "string") {
+        // If it's a string, split it by comma
+        class_id = req.query.class_id.split(",");
+      }
     }
+
+    const duplicate: boolean = req.query.duplicate
+      ? JSON.parse(req.query.duplicate as string)
+      : false;
+
+    const record = await getLessonChaptersService({ class_id, duplicate });
+    res.status(200).json(record);
+  } catch (error) {
+    next(error);
   }
-);
+});
 
 export {
   registerCourse,

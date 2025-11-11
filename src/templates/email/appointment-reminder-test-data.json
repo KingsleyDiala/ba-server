@@ -1,0 +1,42 @@
+{
+  "companyName": "Fahrschule Schmidt",
+  "companyLogo": "https://example.com/logo.png",
+  "companyWebsite": "www.fahrschule-schmidt.de",
+  "companyAddress": "Musterstraße 123, 12345 Berlin",
+  "companyPhoneOne": "030 12345678",
+  "companyPhoneTwo": "0176 98765432",
+  "companyEmail": "info@fahrschule-schmidt.de",
+
+  "studentFirstName": "Anna",
+  "studentLastName": "Müller",
+  "studentEmail": "anna.mueller@email.com",
+
+  "reminderPeriod": "morgen in 24 Stunden",
+
+  "appointmentDay": "MON",
+  "appointmentDate": "15",
+  "appointmentMonth": "JAN",
+  "appointmentStartTime": "10:00",
+  "appointmentEndTime": "11:30",
+  "appointmentType": "Praktische Fahrstunde",
+  "appointmentLocation": "Fahrschule Schmidt, Musterstraße 123",
+  "appointmentNotes": "Bitte pünktlich erscheinen. Führerschein mitbringen.",
+
+  "instructorFirstName": "Michael",
+  "instructorLastName": "Weber",
+
+  "className": "Klasse B",
+  "classCategory": "PKW",
+
+  "vehicleName": "VW Golf",
+  "vehicleLicensePlate": "B-FS 1234",
+
+  "googleCalendarUrl": "https://calendar.google.com/calendar/event?action=TEMPLATE&text=Fahrstunde&dates=20240115T090000Z/20240115T103000Z&details=Praktische+Fahrstunde+mit+Michael+Weber&location=Fahrschule+Schmidt,+Musterstraße+123",
+  "outlookCalendarUrl": "https://outlook.live.com/calendar/0/deeplink/compose?subject=Fahrstunde&startdt=2024-01-15T09:00:00Z&enddt=2024-01-15T10:30:00Z&body=Praktische+Fahrstunde+mit+Michael+Weber&location=Fahrschule+Schmidt,+Musterstraße+123",
+  "icsDownloadUrl": "https://example.com/download/appointment.ics",
+
+  "facebookUrl": "https://facebook.com/fahrschule-schmidt",
+  "instagramUrl": "https://instagram.com/fahrschule_schmidt",
+  "twitterUrl": "https://twitter.com/fahrschule_schmidt",
+  "linkedinUrl": "https://linkedin.com/company/fahrschule-schmidt"
+}

@@ -1,0 +1,99 @@
+import express from "express";
+import {
+  registerAccount,
+  loginAccount,
+  logoutAccount,
+  refreshTokens,
+  logoutAllDevices,
+  getAccountProfile,
+  updateAccountProfile,
+  requestPasswordReset,
+  resetPassword,
+  changePassword,
+  verifyEmail,
+  getActiveSessions,
+  createAccountForEntity,
+  getAccountByEntity,
+  getAllAccounts,
+  deleteAccounts,
+} from "../controllers/account-controller.js";
+import { authenticate, authenticateAccount } from "../middleware/account-auth-middleware.js";
+import { passwordResetLimiter, refreshTokenLimiter } from "../middleware/rateLimiterMiddlware.js";
+import {
+  validateAccountRegistration,
+  validateLogin,
+  validateProfileUpdate,
+  validatePasswordUpdateRequest,
+  validatePasswordUpdate,
+  validateEmailUpdate,
+  validateRoleAssignment,
+  validateBulkRoleAssignment,
+  validateEntityDeletion,
+} from "../middleware/validators/account-validation.js";
+
+const router = express.Router();
+
+// Public routes (no authentication required)
+// Note: authLimiter is already applied at the server level for /api/v1/accounts
+router.post("/login", validateLogin, loginAccount);
+router.post(
+  "/password-reset/request",
+  passwordResetLimiter, // Additional stricter limiting for password reset
+  validatePasswordUpdateRequest,
+  requestPasswordReset
+);
+router.post(
+  "/password-reset/confirm",
+  passwordResetLimiter, // Additional stricter limiting for password reset
+  validatePasswordUpdate,
+  resetPassword
+);
+
+router.post("/register", authenticateAccount, validateAccountRegistration, registerAccount);
+router.post("/logout", logoutAccount); // Device ID automatically extracted from cookies, no auth required for logout
+router.post("/logout-all", authenticateAccount, logoutAllDevices);
+router.post("/refresh-token", refreshTokenLimiter, refreshTokens); // No auth required, uses refresh token from cookie
+// Dynamic import for validateSession to avoid Jest ES module issues
+router.get("/validate", async (req, res, next) => {
+  try {
+    const { validateSession } = await import("../controllers/account-controller.js");
+    await validateSession(req, res, next);
+  } catch (error) {
+    next(error);
+  }
+}); // No auth required, validates session from cookies
+router.get("/profile", authenticate, getAccountProfile);
+router.put("/profile", authenticate, validateProfileUpdate, updateAccountProfile);
+router.post(
+  "/change-password",
+  authenticate,
+  passwordResetLimiter, // Use same rate limiting as password reset for security
+  validatePasswordUpdate,
+  changePassword
+);
+router.post("/verify-email", authenticate, validateEmailUpdate, verifyEmail);
+router.get("/sessions", authenticate, getActiveSessions);
+
+// Entity-related routes
+router.post("/entity", authenticate, validateRoleAssignment, createAccountForEntity);
+router.get(
+  "/entity/:entity_type/:entity_id",
+  authenticate,
+  validateEntityDeletion,
+  getAccountByEntity
+);
+
+// Admin routes (additional authorization middleware would be needed)
+router.get("/admin/accounts", authenticate, getAllAccounts);
+router.delete("/admin/accounts", authenticate, validateBulkRoleAssignment, deleteAccounts);
+
+// Health check
+router.get("/health", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Account authentication service is healthy",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+export default router;

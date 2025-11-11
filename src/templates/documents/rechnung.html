@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rechnung</title>
+    <style>
+      @page {
+        margin: 2cm;
+        size: A4;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        font-size: 11px;
+        line-height: 1.4;
+        color: #333;
+        margin: 0;
+        padding: 0;
+      }
+
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 25px;
+        border-bottom: 2px solid #333;
+        padding-bottom: 10px;
+      }
+
+      .header h1 {
+        font-size: 18px;
+        font-weight: bold;
+        margin: 0;
+        color: #dc3545;
+      }
+
+      .invoice-number {
+        font-size: 14px;
+        font-weight: bold;
+        color: #0066cc;
+      }
+
+      .business-info {
+        margin-bottom: 20px;
+        background-color: #f5f5f5;
+        padding: 15px;
+        border-radius: 5px;
+      }
+
+      .customer-info {
+        margin-bottom: 20px;
+        border: 1px solid #ccc;
+        padding: 15px;
+        border-radius: 5px;
+        background-color: #f8f9fa;
+      }
+
+      .invoice-details {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 20px;
+        background-color: #e9ecef;
+        padding: 15px;
+        border-radius: 5px;
+      }
+
+      .invoice-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 20px 0;
+        font-size: 11px;
+      }
+
+      .invoice-table th {
+        background-color: #dc3545;
+        color: white;
+        padding: 12px 8px;
+        text-align: left;
+        font-weight: bold;
+      }
+
+      .invoice-table td {
+        border: 1px solid #ddd;
+        padding: 10px 8px;
+        vertical-align: top;
+      }
+
+      .invoice-table tr:nth-child(even) {
+        background-color: #f9f9f9;
+      }
+
+      .invoice-table .pos-col {
+        width: 40px;
+        text-align: center;
+      }
+
+      .invoice-table .date-col {
+        width: 80px;
+      }
+
+      .invoice-table .qty-col {
+        width: 60px;
+        text-align: center;
+      }
+
+      .invoice-table .price-col {
+        width: 80px;
+        text-align: right;
+      }
+
+      .invoice-table .total-col {
+        width: 100px;
+        text-align: right;
+        font-weight: bold;
+      }
+
+      .subtotal-row {
+        background-color: #f8f9fa !important;
+        font-weight: bold;
+      }
+
+      .total-row {
+        background-color: #dc3545 !important;
+        color: white !important;
+        font-weight: bold;
+        font-size: 12px;
+      }
+
+      .payment-status {
+        padding: 10px;
+        margin: 15px 0;
+        border-radius: 5px;
+        text-align: center;
+        font-weight: bold;
+      }
+
+      .payment-status.paid {
+        background-color: #d4edda;
+        border: 2px solid #28a745;
+        color: #155724;
+      }
+
+      .payment-status.overdue {
+        background-color: #f8d7da;
+        border: 2px solid #dc3545;
+        color: #721c24;
+      }
+
+      .payment-status.pending {
+        background-color: #fff3cd;
+        border: 2px solid #ffc107;
+        color: #856404;
+      }
+
+      .payment-info {
+        background-color: #d1ecf1;
+        padding: 15px;
+        border-left: 4px solid #0c5460;
+        margin: 20px 0;
+      }
+
+      .bank-details {
+        background-color: #e9ecef;
+        padding: 15px;
+        border-radius: 5px;
+        margin: 15px 0;
+      }
+
+      .legal-text {
+        font-size: 10px;
+        color: #666;
+        margin: 20px 0;
+        line-height: 1.2;
+      }
+
+      .footer {
+        margin-top: 30px;
+        font-size: 10px;
+        color: #666;
+        border-top: 1px solid #ccc;
+        padding-top: 10px;
+      }
+
+      .highlight {
+        background-color: #fff3cd;
+        padding: 2px 4px;
+        border-radius: 2px;
+      }
+
+      .amount-due {
+        background-color: #f8d7da;
+        border: 2px solid #dc3545;
+        padding: 15px;
+        text-align: center;
+        margin: 20px 0;
+        border-radius: 5px;
+      }
+
+      .amount-due .amount {
+        font-size: 18px;
+        font-weight: bold;
+        color: #dc3545;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>RECHNUNG</h1>
+      <div class="invoice-number">Nr. {{invoice.number}}</div>
+    </div>
+
+    <div class="business-info">
+      <strong>{{branch.name}}</strong><br />
+      {{branch.address}}, {{branch.postcode}} {{branch.city}}<br />
+      Tel: {{branch.phone}} | E-Mail: {{branch.email}}<br />
+      {{#if branch.website}}Website: {{branch.website}}{{/if}}<br />
+      {{#if branch.vat_number}}USt-IdNr.: {{branch.vat_number}}{{/if}}<br />
+      {{#if branch.tax_number}}Steuernummer: {{branch.tax_number}}{{/if}}
+    </div>
+
+    <div class="customer-info">
+      <strong>Rechnungsempfänger:</strong><br />
+      {{customer.first_name}} {{customer.last_name}}<br />
+      {{customer.address}}<br />
+      {{customer.postcode}} {{customer.city}}<br />
+      {{#if customer.company}}
+        {{customer.company}}<br />
+      {{/if}}
+      {{#if customer.vat_number}}
+        USt-IdNr.: {{customer.vat_number}}<br />
+      {{/if}}
+      Kundennummer: {{customer.number}}
+    </div>
+
+    <div class="invoice-details">
+      <div>
+        <strong>Rechnungsdatum:</strong> {{invoice.date}}<br />
+        <strong>Leistungszeitraum:</strong> {{invoice.service_period}}<br />
+        <strong>Fahrschüler:</strong> {{student.first_name}} {{student.last_name}}
+      </div>
+      <div>
+        <strong>Fälligkeitsdatum:</strong> {{invoice.due_date}}<br />
+        <strong>Zahlungsziel:</strong> {{invoice.payment_terms}} Tage<br />
+        <strong>Ausbildungsklasse:</strong> {{student.license_class}}
+      </div>
+    </div>
+
+    <div class="payment-status {{invoice.payment_status}}">
+      {{#if invoice.is_paid}} ✓ BEZAHLT am {{invoice.payment_date}} {{else if invoice.is_overdue}}
+      ⚠ ÜBERFÄLLIG seit {{invoice.overdue_days}} Tagen {{else}} ⏰ ZAHLUNGSEINGANG AUSSTEHEND
+      {{/if}}
+    </div>
+
+    <table class="invoice-table">
+      <thead>
+        <tr>
+          <th class="pos-col">Pos.</th>
+          <th class="date-col">Datum</th>
+          <th>Beschreibung</th>
+          <th class="qty-col">Anzahl</th>
+          <th class="price-col">Einzelpreis</th>
+          <th class="total-col">Gesamtpreis</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each invoice.items}}
+        <tr>
+          <td class="pos-col">{{position}}</td>
+          <td class="date-col">{{date}}</td>
+          <td>{{description}}{{#if instructor}} (Fahrlehrer: {{instructor}}){{/if}}</td>
+          <td class="qty-col">{{quantity}}</td>
+          <td class="price-col">{{unit_price}} €</td>
+          <td class="total-col">{{total_price}} €</td>
+        </tr>
+        {{/each}}
+
+        <!-- Zwischensumme -->
+        <tr class="subtotal-row">
+          <td colspan="5">Zwischensumme (netto)</td>
+          <td class="total-col">{{invoice.subtotal_net}} €</td>
+        </tr>
+
+        {{#if invoice.discount_percentage}}
+        <tr>
+          <td colspan="5">Rabatt ({{invoice.discount_percentage}}%)</td>
+          <td class="total-col">-{{invoice.discount_amount}} €</td>
+        </tr>
+        {{/if}}
+
+        <tr>
+          <td colspan="5">zzgl. MwSt. ({{invoice.vat_rate}}%)</td>
+          <td class="total-col">{{invoice.vat_amount}} €</td>
+        </tr>
+
+        <tr class="total-row">
+          <td colspan="5"><strong>RECHNUNGSBETRAG (brutto)</strong></td>
+          <td class="total-col"><strong>{{invoice.total_gross}} €</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    {{#unless invoice.is_paid}}
+    <div class="amount-due">
+      <strong>OFFENER BETRAG</strong><br />
+      <div class="amount">{{invoice.amount_due}} €</div>
+      Fällig bis: {{invoice.due_date}}
+    </div>
+    {{/unless}}
+
+    <div class="payment-info">
+      <strong>Zahlungshinweise:</strong><br />
+      • Bitte überweisen Sie den fälligen Betrag bis zum {{invoice.due_date}}<br />
+      • Geben Sie bei der Überweisung unbedingt die Rechnungsnummer {{invoice.number}} an<br />
+      •
+      <span class="highlight"
+        >Bei verspäteter Zahlung werden Verzugszinsen in Höhe von {{invoice.late_fee_rate}}% über
+        dem Basiszinssatz berechnet</span
+      ><br />
+      {{#if invoice.cash_discount}} • Bei Zahlung innerhalb von {{invoice.cash_discount_days}} Tagen
+      gewähren wir {{invoice.cash_discount_rate}}% Skonto {{/if}}
+    </div>
+
+    <div class="bank-details">
+      <strong>Bankverbindung:</strong><br />
+      Kontoinhaber: {{branch.name}}<br />
+      Bank: {{bank.name}}<br />
+      IBAN: {{bank.iban}}<br />
+      BIC: {{bank.bic}}<br />
+      Verwendungszweck: Rechnung {{invoice.number}}
+    </div>
+
+    <div class="legal-text">
+      <strong>Widerrufsbelehrung:</strong><br />
+      Ihnen steht ein gesetzliches Widerrufsrecht zu. Sie haben das Recht, binnen vierzehn Tagen
+      ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage
+      ab dem Tag des Vertragsabschlusses. Das Widerrufsrecht erlischt bei vollständiger Erbringung
+      der Dienstleistung durch beide Vertragsparteien auf ausdrücklichen Wunsch des Verbrauchers.
+    </div>
+
+    <div class="legal-text">
+      <strong>Umsatzsteuer:</strong><br />
+      {{#if invoice.is_reverse_charge}} Die Umsatzsteuer wird gemäß § 13b UStG vom
+      Leistungsempfänger geschuldet (Reverse Charge). {{else}} Alle Preise verstehen sich
+      einschließlich der gesetzlichen Umsatzsteuer von {{invoice.vat_rate}}%. {{/if}}
+    </div>
+
+    <div class="legal-text">
+      <strong>Eigentumsvorbehalt:</strong><br />
+      Die gelieferten Lehrmaterialien bleiben bis zur vollständigen Bezahlung Eigentum der
+      Fahrschule. Bei Zahlungsverzug sind wir berechtigt, diese zurückzufordern.
+    </div>
+
+    <div class="footer">
+      <strong>Geschäftsführung:</strong> {{branch.owner_name}}<br />
+      <strong>Gerichtsstand:</strong> {{branch.court_jurisdiction}}<br />
+      <strong>Erfüllungsort:</strong> {{branch.city}}<br /><br />
+
+      <strong>Bei Fragen zu dieser Rechnung wenden Sie sich bitte an:</strong><br />
+      {{branch.accounting_contact}} | Tel: {{branch.phone}} | E-Mail: {{branch.accounting_email}}<br /><br />
+
+      <strong>Dokument-ID:</strong> {{document.id}}<br />
+      <strong>Erstellt am:</strong> {{document.generated_date}}<br />
+
+      {{#if invoice.is_copy}}
+      <strong>KOPIE - Das Original wurde am {{invoice.original_sent_date}} versendet</strong>
+      {{/if}}
+    </div>
+  </body>
+</html>

@@ -1,14 +1,13 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import {
-  BadRequestError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { generateUniqueAlphanumericID } from "../auxFunctions.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Return all branches
-async function getAllBranches() {
-  const record = await prisma.branch.findMany({
+async function getAllBranches(tx?: Prisma.TransactionClient) {
+  const client = tx || prisma;
+  const record = await client.branch.findMany({
     where: { deleted_at: null },
     orderBy: { name: "asc" },
   });
@@ -16,12 +15,15 @@ async function getAllBranches() {
 }
 
 // Return single branch
-async function getBranch(id: string) {
-  if (!id) throw new BadRequestError("An id is required!");
+async function getBranch(id: string, tx?: Prisma.TransactionClient) {
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("branch"));
+  }
 
-  await checkBranchExist(id);
+  await checkBranchExist(id, tx);
 
-  const record = await prisma.branch.findUnique({
+  const client = tx || prisma;
+  const record = await client.branch.findUnique({
     where: { id: id, deleted_at: null },
   });
   return record;
@@ -34,18 +36,21 @@ export type CreateBranchType = {
   city: string;
   is_active: boolean;
   country: string;
+  email?: string;
+  phone?: string;
 };
 
 // Create new branch
-async function createBranch(data: CreateBranchType) {
+async function createBranch(data: CreateBranchType, tx?: Prisma.TransactionClient) {
   // generate new id
   let branchID: string;
   let branchIdExists: boolean = true;
+  const client = tx || prisma;
 
   // Generate new id if id already assigned to a user.
   while (branchIdExists) {
     branchID = generateUniqueAlphanumericID(20);
-    branchIdExists = !!(await prisma.branch.findUnique({
+    branchIdExists = !!(await client.branch.findUnique({
       where: { id: branchID },
     }));
   }
@@ -54,7 +59,7 @@ async function createBranch(data: CreateBranchType) {
     ...data,
     id: branchID,
   };
-  const record = prisma.branch.create({
+  const record = client.branch.create({
     data: body,
   });
 
@@ -62,10 +67,15 @@ async function createBranch(data: CreateBranchType) {
 }
 
 // Update branch
-async function updateBranch(id: string, data: Partial<CreateBranchType>) {
-  await checkBranchExist(id);
+async function updateBranch(
+  id: string,
+  data: Partial<CreateBranchType>,
+  tx?: Prisma.TransactionClient
+) {
+  await checkBranchExist(id, tx);
 
-  const record = await prisma.branch.update({
+  const client = tx || prisma;
+  const record = await client.branch.update({
     where: { id: id },
     data: data,
   });
@@ -74,15 +84,19 @@ async function updateBranch(id: string, data: Partial<CreateBranchType>) {
 }
 
 // Delete branch
-async function deleteBranches(ids: string[]): Promise<Prisma.BatchPayload> {
+async function deleteBranches(
+  ids: string[],
+  tx?: Prisma.TransactionClient
+): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Missing branch IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("branch"));
   }
 
-  await checkBranchExist(ids);
+  await checkBranchExist(ids, tx);
 
-  const deletedBranches = await prisma.branch.updateMany({
+  const client = tx || prisma;
+  const deletedBranches = await client.branch.updateMany({
     where: { id: { in: ids } },
     data: { deleted_at: new Date() },
   });
@@ -91,45 +105,38 @@ async function deleteBranches(ids: string[]): Promise<Prisma.BatchPayload> {
 }
 
 // Check branch exist
-async function checkBranchExist(id: string | string[]): Promise<boolean> {
+async function checkBranchExist(
+  id: string | string[],
+  tx?: Prisma.TransactionClient
+): Promise<boolean> {
+  const client = tx || prisma;
   if (typeof id === "string") {
-    const record = await prisma.branch.findUnique({
+    const record = await client.branch.findUnique({
       where: {
         id: id,
       },
     });
 
     if (record === null) {
-      throw new NotFoundError(
-        `Record not found! Cannot update branch with id ${id}.`
-      );
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
     }
 
     return record ? true : false;
   } else {
-    const record = (
-      await prisma.branch.findMany({ where: { id: { in: id } } })
-    ).map((x) => x.id);
+    const record = (await client.branch.findMany({ where: { id: { in: id } } })).map(x => x.id);
     if (record.length < id.length) {
       // Extract missing ids
-      const invalidIds = id.filter((x) => !record.includes(x));
+      const invalidIds = id.filter(x => !record.includes(x));
 
       if (invalidIds.length) {
         throw new NotFoundError(
-          `Record not found! Cannot update branch with id ${invalidIds.join(
-            ", "
-          )}.`
+          `Record not found! Cannot update branch with id ${invalidIds.join(", ")}.`
         );
       }
-    } else return true;
+    } else {
+      return true;
+    }
   }
 }
 
-export {
-  getAllBranches,
-  getBranch,
-  createBranch,
-  updateBranch,
-  deleteBranches,
-  checkBranchExist,
-};
+export { getAllBranches, getBranch, createBranch, updateBranch, deleteBranches, checkBranchExist };

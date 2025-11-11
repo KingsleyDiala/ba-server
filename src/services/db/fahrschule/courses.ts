@@ -1,12 +1,9 @@
 import { LessonStatus, Prisma, TrainingCourse } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
-import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from "../../../middleware/appError.js";
+import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { validateClasses } from "./classes.js";
 import { validateStudents } from "./students.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 import {
   CreateCourseBody,
   generateUniqueCourseId,
@@ -15,11 +12,11 @@ import {
   validateCourseDates,
   validateInstructorAvailability,
   validateStudentAvailability,
-} from "../../../../src/utils/fahrschule/course.js";
-import checkCourseExist from "../../utils/course/check-course-exists.js";
-import getCurrentMaxParticipants from "../../utils/course/get-course-max-participant.js";
-import validateLesson from "../../../../src/services/utils/course/validate-lesson.js";
-import { validateCourseDateNoOverlap } from "../../../../src/services/utils/course/validate-course-date-no-overlap.js";
+} from "@/utils/fahrschule/course.js";
+import validateLesson from "@/services/utils/course/validate-lesson.js";
+import { validateCourseDateNoOverlap } from "@/services/utils/course/validate-course-date-no-overlap.js";
+import checkCourseExist from "@/services/utils/course/check-course-exists.js";
+import getCurrentMaxParticipants from "@/services/utils/course/get-course-max-participant.js";
 
 // Return all courses
 async function getAllCourses() {
@@ -60,7 +57,7 @@ async function getAllCourses() {
 // Return single course
 async function getCourse(id: string): Promise<TrainingCourse> {
   if (!id) {
-    throw new BadRequestError("ID is required to get course!");
+    throw new BadRequestError(serviceMessages.validation.idRequired("course"));
   }
   await checkCourseExist(id);
 
@@ -102,14 +99,9 @@ interface CreateCourseInput {
 
 async function createCourse({ payload }: CreateCourseInput) {
   // Validate required fields
-  if (
-    !payload.name ||
-    !payload.start_date ||
-    !payload.end_date ||
-    !payload.branch_id
-  ) {
+  if (!payload.name || !payload.start_date || !payload.end_date || !payload.branch_id) {
     throw new BadRequestError(
-      "Name, start_date, end_date, and branch_id are required"
+      serviceMessages.validation.fieldsRequired("Name, start_date, end_date, and branch_id")
     );
   }
 
@@ -117,15 +109,15 @@ async function createCourse({ payload }: CreateCourseInput) {
   validateCourseDates(payload.start_date, payload.end_date);
 
   // Validate classes and students
-  if (payload.classes?.length) await validateClasses(payload.classes);
-  if (payload.students?.length) await validateStudents(payload.students);
+  if (payload.classes?.length) {
+    await validateClasses(payload.classes);
+  }
+  if (payload.students?.length) {
+    await validateStudents(payload.students);
+  }
 
   // Validate participant limits
-  if (
-    !payload.overbooking &&
-    payload.students?.length &&
-    payload.max_participants
-  ) {
+  if (!payload.overbooking && payload.students?.length && payload.max_participants) {
     if (payload.students.length > payload.max_participants) {
       throw new ConflictError(
         "Der ausgewählten Teilnehmer darf die maximale Teilnehmerzahl nicht überschreiten.",
@@ -143,22 +135,16 @@ async function createCourse({ payload }: CreateCourseInput) {
       });
 
       if (!student) {
-        throw new NotFoundError(`Student with ID ${studentId} not found.`);
+        throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
       }
 
-      const studentClassIds = student.classes.map((cls) => cls.id);
+      const studentClassIds = student.classes.map(cls => cls.id);
       const courseClassIds = payload.classes || [];
 
-      const hasValidClass = studentClassIds.some((classId) =>
-        courseClassIds.includes(classId)
-      );
+      const hasValidClass = studentClassIds.some(classId => courseClassIds.includes(classId));
 
       if (!hasValidClass) {
-        const studentFullName = [
-          student.first_name,
-          student.middle_name,
-          student.last_name,
-        ]
+        const studentFullName = [student.first_name, student.middle_name, student.last_name]
           .filter(Boolean)
           .join(" ");
 
@@ -245,12 +231,18 @@ export interface UpdateCourseInput {
 }
 
 async function updateCourse({ id, data }: UpdateCourseInput) {
-  if (!id) throw new BadRequestError("Course id is required!");
+  if (!id) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("course"));
+  }
   await checkCourseExist(id);
 
   // Validate inputs
-  if (data.classes?.length) await validateClasses(data.classes);
-  if (data.students) await validateStudents(data.students);
+  if (data.classes?.length) {
+    await validateClasses(data.classes);
+  }
+  if (data.students) {
+    await validateStudents(data.students);
+  }
   if (data.lesson) {
     if (data.lesson.id) {
       await validateLesson(data.lesson.id);
@@ -268,8 +260,7 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
 
   // Validate participant limits
   if (!data.overbooking && data.students) {
-    const maxParticipants =
-      data.max_participants ?? (await getCurrentMaxParticipants(id));
+    const maxParticipants = data.max_participants ?? (await getCurrentMaxParticipants(id));
     if (data.students.length > maxParticipants) {
       throw new ConflictError(
         "Der ausgewählten Teilnehmer darf die maximale Teilnehmerzahl nicht überschreiten.",
@@ -281,10 +272,7 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
   // Validate lesson availability
   if (
     data.lesson &&
-    (data.lesson.start ||
-      !data.lesson.end ||
-      data.lesson.instructor_id ||
-      data.lesson.students_id)
+    (data.lesson.start || !data.lesson.end || data.lesson.instructor_id || data.lesson.students_id)
   ) {
     const existingLesson = data.lesson.id
       ? await prisma.lesson.findUnique({
@@ -351,7 +339,7 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
 async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Invalid or missing course IDs.");
+    throw new BadRequestError(serviceMessages.validation.idsRequired("course"));
   }
 
   // Validate courses
@@ -365,12 +353,9 @@ async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
 }
 
 // Return all courses
-async function getLessonChaptersService(props: {
-  class_id: string[];
-  duplicate: boolean;
-}) {
+async function getLessonChaptersService(props: { class_id: string[]; duplicate: boolean }) {
   // Prepare where clause
-  let whereClause: Prisma.ChapterWhereInput = {
+  const whereClause: Prisma.ChapterWhereInput = {
     deleted_at: null,
   };
 
@@ -395,19 +380,14 @@ async function getLessonChaptersService(props: {
 
   // Return unique chapters with aggregated class names if duplicate is false
   if (!props.duplicate) {
-    const uniqueMap = new Map<
-      string,
-      { chapter: (typeof chapters)[0]; classNames: Set<string> }
-    >();
+    const uniqueMap = new Map<string, { chapter: (typeof chapters)[0]; classNames: Set<string> }>();
     for (const chapter of chapters) {
       const key = `${chapter.name}_${chapter.description || ""}`;
       const existing = uniqueMap.get(key);
       if (!existing || chapter.updated_at > existing.chapter.updated_at) {
         uniqueMap.set(key, {
           chapter,
-          classNames: new Set(existing?.classNames || []).add(
-            chapter.class.name
-          ),
+          classNames: new Set(existing?.classNames || []).add(chapter.class.name),
         });
       } else {
         existing.classNames.add(chapter.class.name);

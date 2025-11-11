@@ -1,0 +1,289 @@
+import { z } from "zod";
+import { EntityType } from "@prisma/client";
+import { createValidationMessages } from "../../utils/validation-translation-helper.js";
+
+// Create validation schemas with dynamic translation
+export function createAccountValidationSchemas(language: string = "en") {
+  const vm = createValidationMessages(language);
+
+  // Common validation patterns
+  const emailSchema = z
+    .string()
+    .email(vm.email.invalid())
+    .min(1, vm.email.required())
+    .max(100, vm.email.invalid());
+
+  const passwordSchema = z
+    .string()
+    .min(8, vm.password.minLength(8))
+    .max(128, vm.password.maxLength(128))
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/, vm.password.weak());
+
+  const entityTypeSchema = z.nativeEnum(EntityType, {
+    errorMap: () => ({
+      message: vm.entity.invalidType(),
+    }),
+  });
+
+  const cuidSchema = z
+    .string()
+    .min(1, vm.id.required())
+    .regex(/^[a-z0-9]+$/, vm.id.invalidFormat());
+
+  // Account registration schema
+  const accountRegistrationSchema = z.object({
+    email: emailSchema,
+    password: passwordSchema,
+    entity_type: entityTypeSchema,
+  });
+
+  // Email update schema
+  const emailUpdateSchema = z.object({
+    email: emailSchema,
+  });
+
+  // Profile update schema
+  const profileUpdateSchema = z.object({
+    data: z.object({
+      email: emailSchema.optional(),
+      full_name: z.string().min(1, vm.general.requiredField()).optional(),
+      new_password: passwordSchema.optional(),
+    }),
+  });
+
+  // Password update schemas
+  const passwordUpdateRequestSchema = z.object({
+    email: emailSchema,
+  });
+
+  const passwordUpdateSchema = z.object({
+    new_password: passwordSchema,
+  });
+
+  // Login schema
+  const loginSchema = z.object({
+    email: emailSchema,
+    password: passwordSchema,
+    entity_type: entityTypeSchema.optional(),
+  });
+
+  // Role assignment schema
+  const roleAssignmentSchema = z.object({
+    entity_type: entityTypeSchema,
+  });
+
+  // Bulk role assignment schema
+  const bulkRoleAssignmentSchema = z.object({
+    user_ids: z
+      .array(cuidSchema)
+      .min(1, vm.general.requiredField())
+      .max(100, vm.general.maxLength(100)),
+  });
+
+  // Entity deletion schema
+  const entityDeletionSchema = z.object({
+    id: cuidSchema,
+  });
+
+  return {
+    accountRegistrationSchema,
+    emailUpdateSchema,
+    profileUpdateSchema,
+    passwordUpdateRequestSchema,
+    passwordUpdateSchema,
+    loginSchema,
+    roleAssignmentSchema,
+    bulkRoleAssignmentSchema,
+    entityDeletionSchema,
+    emailSchema,
+    passwordSchema,
+    entityTypeSchema,
+    cuidSchema,
+    vm,
+  };
+}
+
+// Default schemas for backward compatibility (using English)
+export const {
+  accountRegistrationSchema,
+  emailUpdateSchema,
+  profileUpdateSchema,
+  passwordUpdateRequestSchema,
+  passwordUpdateSchema,
+  loginSchema,
+  roleAssignmentSchema,
+  bulkRoleAssignmentSchema,
+  entityDeletionSchema,
+} = createAccountValidationSchemas("en");
+
+// Export validation functions that can be used in middleware
+export const validateAccountRegistration = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { accountRegistrationSchema } = createAccountValidationSchemas(language);
+
+  try {
+    accountRegistrationSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validateEmailUpdate = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { emailUpdateSchema } = createAccountValidationSchemas(language);
+
+  try {
+    emailUpdateSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validateProfileUpdate = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { profileUpdateSchema } = createAccountValidationSchemas(language);
+
+  try {
+    profileUpdateSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validatePasswordUpdateRequest = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { passwordUpdateRequestSchema } = createAccountValidationSchemas(language);
+
+  try {
+    passwordUpdateRequestSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validatePasswordUpdate = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { passwordUpdateSchema } = createAccountValidationSchemas(language);
+
+  try {
+    passwordUpdateSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validateLogin = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { loginSchema } = createAccountValidationSchemas(language);
+
+  try {
+    loginSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validateRoleAssignment = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { roleAssignmentSchema } = createAccountValidationSchemas(language);
+
+  try {
+    roleAssignmentSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validateBulkRoleAssignment = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { bulkRoleAssignmentSchema } = createAccountValidationSchemas(language);
+
+  try {
+    bulkRoleAssignmentSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validateEntityDeletion = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { entityDeletionSchema } = createAccountValidationSchemas(language);
+
+  try {
+    entityDeletionSchema.parse(req.params);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};

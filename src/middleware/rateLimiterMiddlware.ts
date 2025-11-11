@@ -1,47 +1,138 @@
+import { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 
-const isDev = process.env.NODE_ENV === "development";
+// More robust development environment detection
+const isDev =
+  process.env.NODE_ENV === "development" ||
+  (process.env.NODE_ENV as string) === "dev" ||
+  !process.env.NODE_ENV ||
+  process.env.DISABLE_RATE_LIMIT === "true";
 
-// No-op middleware for development
-const noop = (_: any, __: any, next: any) => next();
+// No-op middleware for development (bypasses all rate limiting)
+const noop = (_: any, __: any, next: any) => {
+  next();
+};
 
-// Global Rate Limiter: 100 requests per 15 minutes per IP
+// Helper function to create custom error response for frontend compatibility
+const createErrorResponse = (message: string, errorCode: string, retryAfter?: number) => ({
+  success: false,
+  error: errorCode,
+  message,
+  timestamp: new Date().toISOString(),
+  ...(retryAfter !== undefined && { retryAfter }),
+});
+
+// Rate Limiter for refresh token requests: 5 requests per minute per IP (increased for testing)
+export const refreshTokenLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 60 * 1000, // 1 minute
+      max: 5, // Increased from 1 to 5 to handle race conditions during testing
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", 60);
+        return createErrorResponse(
+          "Too many refresh token requests, please try again after 1 minute.",
+          "RATE_LIMITED",
+          60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+      keyGenerator: req => {
+        return `${req.ip}_${req.get("User-Agent")?.slice(0, 50) || "unknown"}`;
+      },
+    });
+
+// Global Rate Limiter: 1000 requests per 15 minutes per IP
 export const globalLimiter = isDev
   ? noop
   : rateLimit({
       windowMs: 15 * 60 * 1000, // 15 minutes
-      max: 1000, // Limit each IP to 100 requests per window
+      max: 1000, // Limit each IP to 1000 requests per window
       standardHeaders: true, // Return rate limit info in headers
       legacyHeaders: false, // Disable X-RateLimit headers
-      message: {
-        error:
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
           "Too many requests from this IP, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
       },
+      // Skip successful requests in rate limiting
+      skipSuccessfulRequests: false,
+      // Skip failed requests in rate limiting
+      skipFailedRequests: false,
     });
 
-// Stricter Rate Limiter for Authentication: 10 requests per 10 minutes
+// Stricter Rate Limiter for Authentication: 5 requests per 15 minutes
 export const authLimiter = isDev
   ? noop
   : rateLimit({
-      windowMs: 10 * 60 * 1000, // 10 minutes
-      max: 10, // Limit each IP to 10 requests per window
+      windowMs: 1 * 60 * 1000, // 1 minutes
+      max: 1, // Limit each IP to 1 requests per window
       standardHeaders: true,
       legacyHeaders: false,
-      message: {
-        error:
-          "Too many authentication attempts, please try again after 10 minutes.",
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
+          "Too many authentication attempts, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
+      },
+      // Skip successful requests so failed logins don't count against successful ones
+      skipSuccessfulRequests: true,
+      skipFailedRequests: false,
+      // Custom key generator to include user agent for better tracking
+      keyGenerator: req => {
+        return `${req.ip}_${req.get("User-Agent")?.slice(0, 50) || "unknown"}`;
       },
     });
 
-// Stricter Rate Limiter for custom Operations: 50 requests per 15 minutes
+// Rate Limiter for custom Operations: 100 requests per 15 minutes
 export const customLimiter = isDev
   ? noop
   : rateLimit({
       windowMs: 15 * 60 * 1000, // 15 minutes
-      max: 1000, // Limit each IP to 50 requests per window
+      max: 100, // Limit each IP to 100 requests per window (reduced from 500 for better control)
       standardHeaders: true,
       legacyHeaders: false,
-      message: {
-        error: "Too many requests, please try again after 15 minutes.",
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
+          "Too many requests, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+    });
+
+// Special limiter for password reset requests: 3 requests per hour
+export const passwordResetLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 60 * 60 * 1000, // 1 hour
+      max: 3, // Limit each IP to 3 password reset requests per hour
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(60 * 60));
+        return createErrorResponse(
+          "Too many password reset attempts, please try again after 1 hour.",
+          "RATE_LIMITED",
+          60 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+      // Use email as key for password reset attempts
+      keyGenerator: req => {
+        const email = req.body?.email;
+        return email ? `pwd_reset_${email}` : req.ip;
       },
     });

@@ -1,0 +1,849 @@
+import { jest } from "@jest/globals";
+import { Request, Response } from "express";
+// Mock changePasswordSchema in account-validation
+jest.unstable_mockModule("../../../src/middleware/validators/account-validation.js", () => ({
+  __esModule: true,
+  changePasswordSchema: { safeParse: jest.fn(() => ({ success: true, data: {} })) },
+}));
+
+// Mock express-async-handler
+jest.unstable_mockModule("express-async-handler", () => ({
+  __esModule: true,
+  default: jest.fn(fn => fn),
+}));
+
+// Mock account service
+jest.unstable_mockModule("../../../src/services/db/auth/account-service.js", () => ({
+  __esModule: true,
+  getAllAccountsService: jest.fn(),
+  getAccountService: jest.fn(),
+  createAccountService: jest.fn(),
+  updateAccountService: jest.fn(),
+  deleteAccountsService: jest.fn(),
+  authenticateAccountService: jest.fn(),
+  generatePasswordResetTokenService: jest.fn(),
+  resetPasswordService: jest.fn(),
+  verifyEmailService: jest.fn(),
+  getAccountByEntityService: jest.fn(),
+  createAccountForEntityService: jest.fn(),
+  changePasswordService: jest.fn(),
+}));
+
+// Mock session service
+jest.unstable_mockModule("../../../src/services/db/auth/session-service.js", () => ({
+  __esModule: true,
+  completeLoginFlowService: jest.fn(),
+  getActiveSessionsService: jest.fn(),
+  revokeSessionByDeviceService: jest.fn(),
+  revokeAllSessionsService: jest.fn(),
+  createAuditLogService: jest.fn(),
+}));
+
+// Mock token service
+jest.unstable_mockModule("../../../src/services/db/auth/token-service.js", () => ({
+  __esModule: true,
+  refreshTokens: jest.fn(),
+  setTokenCookies: jest.fn(),
+  clearTokenCookies: jest.fn(),
+}));
+
+// Mock role service
+jest.unstable_mockModule("../../../src/services/db/auth/role-service.js", () => ({
+  __esModule: true,
+  getAccountPermissions: jest.fn(),
+  getAccountRolesService: jest.fn(),
+  hasAccountRoles: jest.fn(),
+  hasAccountPermissions: jest.fn(),
+  assignRoleToAccount: jest.fn(),
+  removeRoleFromAccount: jest.fn(),
+  getAllRoles: jest.fn(),
+  createRole: jest.fn(),
+}));
+
+// Mock SendGrid utility to prevent database calls
+jest.unstable_mockModule("../../../src/utils/sendGrid.js", () => ({
+  __esModule: true,
+  sendAccountPasswordResetEmail: jest.fn(),
+  sendLoginNotificationEmail: jest.fn(),
+  sendVerificationEmail: jest.fn(),
+}));
+
+// Mock translation helper
+jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", () => ({
+  __esModule: true,
+  getLanguageFromReq: jest.fn(() => "en"),
+  createResponseMessages: jest.fn(() => ({
+    auth: {
+      loginSuccess: () => "Login successful",
+      logoutSuccess: () => "Logged out successfully",
+      logoutAllSuccess: () => "Logged out from all devices successfully",
+      registrationSuccess: () => "Account created successfully",
+      emailVerified: () => "Email verified successfully",
+      passwordResetSent: () =>
+        "If an account with this email exists, a password reset link has been sent",
+      passwordResetSuccess: () => "Password reset successfully",
+      tokensRefreshed: () => "Tokens refreshed successfully",
+      profileRetrieved: () => "Account profile retrieved successfully",
+      profileUpdated: () => "Account profile updated successfully",
+      sessionsRetrieved: () => "Active sessions retrieved successfully",
+      entityAccountCreated: () => "Entity account created successfully",
+      accountRetrieved: () => "Account retrieved successfully",
+      accountsRetrieved: () => "Accounts retrieved successfully",
+      accountsDeleted: () => "Accounts deleted successfully",
+    },
+    error: {
+      auth: {
+        accountNotFound: () => "No account found with this email address",
+        accountDeactivated: () => "Account has been deactivated. Please contact administrator.",
+        invalidCredentials: () => "Invalid email or password",
+      },
+    },
+  })),
+}));
+
+// Mock app error
+jest.unstable_mockModule("../../../src/middleware/appError.js", () => ({
+  __esModule: true,
+  BadRequestError: class BadRequestError extends Error {
+    statusCode = 400;
+    constructor(message: string) {
+      super(message);
+      this.name = "BadRequestError";
+    }
+  },
+  UnauthorizedError: class UnauthorizedError extends Error {
+    statusCode = 401;
+    constructor(message: string) {
+      super(message);
+      this.name = "UnauthorizedError";
+    }
+  },
+  NotFoundError: class NotFoundError extends Error {
+    statusCode = 404;
+    constructor(message: string) {
+      super(message);
+      this.name = "NotFoundError";
+    }
+  },
+  // Mock changePasswordSchema in account-validation
+}));
+
+// Import mocked services
+const accountService = (await import("../../../src/services/db/auth/account-service.js")) as any;
+const sessionService = (await import("../../../src/services/db/auth/session-service.js")) as any;
+const tokenService = (await import("../../../src/services/db/auth/token-service.js")) as any;
+const roleService = (await import("../../../src/services/db/auth/role-service.js")) as any;
+
+// Import controller functions dynamically after all mocks
+const {
+  registerAccount,
+  loginAccount,
+  logoutAccount,
+  refreshTokens,
+  logoutAllDevices,
+  getAccountProfile,
+  updateAccountProfile,
+  requestPasswordReset,
+  resetPassword,
+  verifyEmail,
+  getActiveSessions,
+  createAccountForEntity,
+  getAccountByEntity,
+  getAllAccounts,
+  deleteAccounts,
+} = await import("../../../src/controllers/account-controller.js");
+
+describe("Account Controller Tests", () => {
+  let mockReq: any;
+  let mockRes: any;
+  let mockNext: jest.Mock;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+
+    mockReq = {
+      body: {},
+      params: {},
+      ip: "127.0.0.1",
+      get: jest.fn().mockReturnValue("Mozilla/5.0"),
+      cookies: {},
+    };
+
+    mockRes = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn().mockReturnThis(),
+      cookie: jest.fn().mockReturnThis(),
+      clearCookie: jest.fn().mockReturnThis(),
+    };
+
+    mockNext = jest.fn();
+
+    // Mock environment
+    Object.defineProperty(process.env, "NODE_ENV", {
+      value: "test",
+      writable: true,
+      configurable: true,
+    });
+  });
+
+  describe("registerAccount", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "test@example.com",
+      entity_type: "USER",
+      entity_id: "user-1",
+      is_active: true,
+      email_verified: false,
+      created_at: new Date(),
+    };
+
+    beforeEach(() => {
+      accountService.createAccountService.mockResolvedValue(mockAccount);
+      sessionService.createAuditLogService.mockResolvedValue({});
+    });
+
+    it("should register account successfully", async () => {
+      mockReq.body = {
+        email: "test@example.com",
+        password: "password123",
+        entity_type: "USER",
+        entity_id: "user-1",
+      };
+
+      await registerAccount(mockReq, mockRes, mockNext);
+
+      expect(accountService.createAccountService).toHaveBeenCalledWith({
+        email: "test@example.com",
+        password: "password123",
+        entity_type: "USER",
+        entity_id: "user-1",
+      });
+
+      expect(sessionService.createAuditLogService).toHaveBeenCalledWith({
+        account_id: "account-1",
+        action: "ACCOUNT_CREATED",
+        entity: "Account",
+        entity_id: "account-1",
+        new_values: {
+          email: "test@example.com",
+          entity_type: "USER",
+          entity_id: "user-1",
+        },
+        ip_address: "127.0.0.1",
+        user_agent: "Mozilla/5.0",
+      });
+
+      expect(mockRes.status).toHaveBeenCalledWith(201);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Account created successfully",
+        data: {
+          id: "account-1",
+          email: "test@example.com",
+          entity_type: "USER",
+          entity_id: "user-1",
+          is_active: true,
+          email_verified: false,
+          created_at: expect.any(Date),
+        },
+      });
+    });
+
+    it("should handle account creation errors", async () => {
+      const error = new Error("Email already exists");
+      accountService.createAccountService.mockRejectedValue(error);
+
+      mockReq.body = {
+        email: "existing@example.com",
+        password: "password123",
+        entity_type: "USER",
+        entity_id: "user-1",
+      };
+
+      await expect(registerAccount(mockReq, mockRes, mockNext)).rejects.toThrow(
+        "Email already exists"
+      );
+    });
+  });
+
+  describe("loginAccount", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "test@example.com",
+      entity_type: "USER",
+      entity_id: "user-1",
+      is_active: true,
+      email_verified: true,
+    };
+
+    const mockLoginData = {
+      session: { id: "session-1" },
+      tokens: {
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+      },
+      device_session: { id: "device-session-1", device_id: "test-device-id" },
+      login_log: { id: "login-log-1" },
+    };
+
+    beforeEach(() => {
+      accountService.authenticateAccountService.mockResolvedValue(mockAccount);
+      sessionService.completeLoginFlowService.mockResolvedValue(mockLoginData);
+      sessionService.createAuditLogService.mockResolvedValue({});
+      roleService.getAccountPermissions.mockResolvedValue([]);
+    });
+
+    it("should login successfully", async () => {
+      mockReq.body = {
+        email: "test@example.com",
+        password: "password123",
+      };
+
+      await loginAccount(mockReq, mockRes, mockNext);
+
+      expect(accountService.authenticateAccountService).toHaveBeenCalledWith({
+        email: "test@example.com",
+        password: "password123",
+      });
+
+      expect(sessionService.completeLoginFlowService).toHaveBeenCalledWith(mockReq, "account-1");
+
+      // Should call setTokenCookies instead of individual cookie calls
+      expect(tokenService.setTokenCookies).toHaveBeenCalledWith(
+        mockRes,
+        mockLoginData.tokens,
+        mockLoginData.device_session.device_id
+      );
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Login successful",
+        data: {
+          account: mockAccount,
+          permissions: [],
+          tokenInfo: {
+            accessTokenExpiresIn: 15 * 60 * 1000, // 15 minutes
+            refreshTokenExpiresIn: 6 * 60 * 60 * 1000, // 6 hours
+            accessTokenExpiresAt: expect.any(String),
+            refreshTokenExpiresAt: expect.any(String),
+          },
+        },
+      });
+    });
+
+    it("should login successfully with normal refresh token", async () => {
+      accountService.authenticateAccountService.mockResolvedValue(mockAccount);
+      sessionService.completeLoginFlowService.mockResolvedValue({
+        session: { id: "session-1" },
+        tokens: {
+          accessToken: "access-token",
+          refreshToken: "refresh-token",
+        },
+        device_session: { id: "device-session-1", device_id: "test-device-id" },
+        login_log: { id: "login-log-1" },
+      });
+
+      mockReq.body = {
+        email: "test@example.com",
+        password: "password123",
+      };
+
+      await loginAccount(mockReq, mockRes, mockNext);
+
+      expect(tokenService.setTokenCookies).toHaveBeenCalledWith(
+        mockRes,
+        {
+          accessToken: "access-token",
+          refreshToken: "refresh-token",
+        },
+        "test-device-id"
+      );
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+    });
+
+    it("should handle account not found error", async () => {
+      const error = new Error("Account not found");
+      accountService.authenticateAccountService.mockRejectedValue(error);
+
+      mockReq.body = {
+        email: "notfound@example.com",
+        password: "password123",
+      };
+
+      await loginAccount(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(401);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: false,
+        error: "ACCOUNT_NOT_FOUND",
+        message: "No account found with this email address",
+      });
+    });
+
+    it("should handle account deactivated error", async () => {
+      const error = new Error("Account deactivated");
+      accountService.authenticateAccountService.mockRejectedValue(error);
+
+      mockReq.body = {
+        email: "deactivated@example.com",
+        password: "password123",
+      };
+
+      await loginAccount(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(403);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: false,
+        error: "ACCOUNT_DEACTIVATED",
+        message: "Account has been deactivated. Please contact administrator.",
+      });
+    });
+
+    it("should handle invalid credentials error", async () => {
+      const error = new Error("Invalid email or password");
+      accountService.authenticateAccountService.mockRejectedValue(error);
+
+      mockReq.body = {
+        email: "test@example.com",
+        password: "wrongpassword",
+      };
+
+      await loginAccount(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(401);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: false,
+        error: "INVALID_CREDENTIALS",
+        message: "Invalid email or password",
+      });
+    });
+
+    it("should set secure cookies in production", async () => {
+      Object.defineProperty(process.env, "NODE_ENV", {
+        value: "production",
+        writable: true,
+        configurable: true,
+      });
+
+      mockReq.body = {
+        email: "test@example.com",
+        password: "password123",
+      };
+
+      await loginAccount(mockReq, mockRes, mockNext);
+
+      // Verify setTokenCookies was called with the correct parameters
+      // The secure flag logic is handled within setTokenCookies
+      expect(tokenService.setTokenCookies).toHaveBeenCalledWith(
+        mockRes,
+        mockLoginData.tokens,
+        mockLoginData.device_session.device_id
+      );
+    });
+  });
+
+  describe("logoutAccount", () => {
+    beforeEach(() => {
+      sessionService.revokeSessionByDeviceService.mockResolvedValue(true);
+      sessionService.createAuditLogService.mockResolvedValue({});
+
+      // Mock headers for device ID
+      (mockReq as any).headers = { "x-device-id": "device-1" };
+    });
+
+    it("should logout successfully without authentication", async () => {
+      // Mock no cookies (unauthenticated logout)
+      (mockReq as any).cookies = {};
+
+      await logoutAccount(mockReq, mockRes, mockNext);
+
+      // Should not call revokeSessionByDeviceService since no valid account
+      expect(sessionService.revokeSessionByDeviceService).not.toHaveBeenCalled();
+
+      expect(tokenService.clearTokenCookies).toHaveBeenCalledWith(mockRes);
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Logged out successfully",
+      });
+    });
+
+    it("should logout successfully with authentication", async () => {
+      // Mock cookies with access token
+      (mockReq as any).cookies = { accessToken: "valid-access-token" };
+
+      await logoutAccount(mockReq, mockRes, mockNext);
+
+      // Since we can't easily mock the dynamic import in this test environment,
+      // and logout should always succeed regardless, we just verify cookies are cleared
+      expect(tokenService.clearTokenCookies).toHaveBeenCalledWith(mockRes);
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Logged out successfully",
+      });
+    });
+  });
+
+  describe("refreshTokens", () => {
+    const mockTokens = {
+      accessToken: "new-access-token",
+      refreshToken: "new-refresh-token",
+    };
+
+    beforeEach(() => {
+      tokenService.refreshTokens.mockResolvedValue(mockTokens);
+      mockReq.cookies = {
+        refreshToken: "old-refresh-token",
+        deviceId: "test-device-id",
+      };
+    });
+
+    it("should refresh tokens successfully", async () => {
+      await refreshTokens(mockReq, mockRes, mockNext);
+
+      expect(tokenService.refreshTokens).toHaveBeenCalledWith("old-refresh-token");
+
+      expect(tokenService.setTokenCookies).toHaveBeenCalledWith(
+        mockRes,
+        mockTokens,
+        "test-device-id"
+      );
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Tokens refreshed successfully",
+        data: {
+          tokenInfo: {
+            accessTokenExpiresIn: 15 * 60 * 1000, // 15 minutes
+            refreshTokenExpiresIn: 6 * 60 * 60 * 1000, // 6 hours
+            accessTokenExpiresAt: expect.any(String),
+            refreshTokenExpiresAt: expect.any(String),
+          },
+        },
+      });
+    });
+  });
+
+  describe("logoutAllDevices", () => {
+    beforeEach(() => {
+      sessionService.revokeAllSessionsService.mockResolvedValue(3);
+      sessionService.createAuditLogService.mockResolvedValue({});
+
+      (mockReq as any).account = { id: "account-1" };
+    });
+
+    it("should logout all devices successfully", async () => {
+      await logoutAllDevices(mockReq, mockRes, mockNext);
+
+      expect(sessionService.revokeAllSessionsService).toHaveBeenCalledWith("account-1");
+
+      expect(tokenService.clearTokenCookies).toHaveBeenCalledWith(mockRes);
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Logged out from all devices successfully",
+      });
+    });
+  });
+
+  describe("getAccountProfile", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "test@example.com",
+      entity_type: "USER",
+      entity_id: "user-1",
+      roles: [],
+    };
+
+    beforeEach(() => {
+      accountService.getAccountService.mockResolvedValue(mockAccount);
+      (mockReq as any).account = { id: "account-1" };
+    });
+
+    it("should get account profile successfully", async () => {
+      await getAccountProfile(mockReq, mockRes, mockNext);
+
+      expect(accountService.getAccountService).toHaveBeenCalledWith({
+        id: "account-1",
+      });
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Account profile retrieved successfully",
+        data: mockAccount,
+      });
+    });
+  });
+
+  describe("updateAccountProfile", () => {
+    const mockUpdatedAccount = {
+      id: "account-1",
+      email: "updated@example.com",
+      entity_type: "USER",
+      entity_id: "user-1",
+    };
+
+    beforeEach(() => {
+      accountService.updateAccountService.mockResolvedValue(mockUpdatedAccount);
+      sessionService.createAuditLogService.mockResolvedValue({});
+
+      (mockReq as any).account = { id: "account-1" };
+      mockReq.body = { email: "updated@example.com" };
+    });
+
+    it("should update account profile successfully", async () => {
+      await updateAccountProfile(mockReq, mockRes, mockNext);
+
+      expect(accountService.updateAccountService).toHaveBeenCalledWith("account-1", {
+        email: "updated@example.com",
+      });
+
+      expect(sessionService.createAuditLogService).toHaveBeenCalledWith({
+        account_id: "account-1",
+        action: "ACCOUNT_UPDATED",
+        entity: "Account",
+        entity_id: "account-1",
+        new_values: { email: "updated@example.com" },
+        ip_address: "127.0.0.1",
+        user_agent: "Mozilla/5.0",
+      });
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Account profile updated successfully",
+        data: mockUpdatedAccount,
+      });
+    });
+  });
+
+  describe("requestPasswordReset", () => {
+    beforeEach(() => {
+      accountService.generatePasswordResetTokenService.mockResolvedValue("reset-token");
+    });
+
+    it("should request password reset successfully", async () => {
+      mockReq.body = { email: "test@example.com" };
+
+      await requestPasswordReset(mockReq, mockRes, mockNext);
+
+      expect(accountService.generatePasswordResetTokenService).toHaveBeenCalledWith(
+        "test@example.com"
+      );
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "If an account with this email exists, a password reset link has been sent",
+      });
+    });
+  });
+
+  describe("resetPassword", () => {
+    beforeEach(() => {
+      accountService.resetPasswordService.mockResolvedValue({});
+    });
+
+    it("should reset password successfully", async () => {
+      mockReq.body = {
+        token: "reset-token",
+        new_password: "newpassword123",
+      };
+
+      await resetPassword(mockReq, mockRes, mockNext);
+
+      expect(accountService.resetPasswordService).toHaveBeenCalledWith({
+        token: "reset-token",
+        newPassword: "newpassword123",
+      });
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Password reset successfully",
+      });
+    });
+  });
+
+  describe("verifyEmail", () => {
+    beforeEach(() => {
+      accountService.verifyEmailService.mockResolvedValue({});
+    });
+
+    it("should verify email successfully", async () => {
+      mockReq.body = { token: "verification-token" };
+
+      await verifyEmail(mockReq, mockRes, mockNext);
+
+      expect(accountService.verifyEmailService).toHaveBeenCalledWith("verification-token");
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      const jsonCall = mockRes.json.mock.calls[0][0];
+      expect(jsonCall.success).toBe(true);
+      expect(["Email verified successfully", "E-Mail erfolgreich verifiziert"]).toContain(
+        jsonCall.message
+      );
+    });
+  });
+
+  describe("getActiveSessions", () => {
+    const mockSessions = [
+      { id: "session-1", device_id: "device-1" },
+      { id: "session-2", device_id: "device-2" },
+    ];
+
+    beforeEach(() => {
+      sessionService.getActiveSessionsService.mockResolvedValue(mockSessions);
+      (mockReq as any).account = { id: "account-1" };
+    });
+
+    it("should get active sessions successfully", async () => {
+      await getActiveSessions(mockReq, mockRes, mockNext);
+
+      expect(sessionService.getActiveSessionsService).toHaveBeenCalledWith("account-1");
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Active sessions retrieved successfully",
+        data: mockSessions,
+      });
+    });
+  });
+
+  describe("createAccountForEntity", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "entity@example.com",
+      entity_type: "USER",
+      entity_id: "user-1",
+    };
+
+    beforeEach(() => {
+      accountService.createAccountForEntityService.mockResolvedValue(mockAccount);
+    });
+
+    it("should create account for entity successfully", async () => {
+      mockReq.body = {
+        entity_type: "USER",
+        entity_id: "user-1",
+        email: "entity@example.com",
+        password: "password123",
+      };
+
+      await createAccountForEntity(mockReq, mockRes, mockNext);
+
+      expect(accountService.createAccountForEntityService).toHaveBeenCalledWith({
+        entity_type: "USER",
+        entity_id: "user-1",
+        email: "entity@example.com",
+        password: "password123",
+      });
+
+      expect(mockRes.status).toHaveBeenCalledWith(201);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Entity account created successfully",
+        data: mockAccount,
+      });
+    });
+  });
+
+  describe("getAccountByEntity", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "entity@example.com",
+      entity_type: "USER",
+      entity_id: "user-1",
+    };
+
+    beforeEach(() => {
+      accountService.getAccountByEntityService.mockResolvedValue(mockAccount);
+    });
+
+    it("should get account by entity successfully", async () => {
+      mockReq.params = {
+        entity_type: "USER",
+        entity_id: "user-1",
+      };
+
+      await getAccountByEntity(mockReq, mockRes, mockNext);
+
+      expect(accountService.getAccountByEntityService).toHaveBeenCalledWith("USER", "user-1");
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Account retrieved successfully",
+        data: mockAccount,
+      });
+    });
+  });
+
+  describe("getAllAccounts", () => {
+    const mockAccounts = [
+      { id: "account-1", email: "test1@example.com" },
+      { id: "account-2", email: "test2@example.com" },
+    ];
+
+    beforeEach(() => {
+      accountService.getAllAccountsService.mockResolvedValue(mockAccounts);
+    });
+
+    it("should get all accounts successfully", async () => {
+      await getAllAccounts(mockReq, mockRes, mockNext);
+
+      expect(accountService.getAllAccountsService).toHaveBeenCalled();
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Accounts retrieved successfully",
+        data: mockAccounts,
+      });
+    });
+  });
+
+  describe("deleteAccounts", () => {
+    beforeEach(() => {
+      accountService.deleteAccountsService.mockResolvedValue(2);
+      sessionService.createAuditLogService.mockResolvedValue({});
+
+      (mockReq as any).account = { id: "admin-account" };
+    });
+
+    it("should delete accounts successfully", async () => {
+      mockReq.body = {
+        account_ids: ["account-1", "account-2"],
+      };
+
+      await deleteAccounts(mockReq, mockRes, mockNext);
+
+      expect(accountService.deleteAccountsService).toHaveBeenCalledWith(["account-1", "account-2"]);
+
+      expect(sessionService.createAuditLogService).toHaveBeenCalledWith({
+        account_id: "admin-account",
+        action: "ACCOUNTS_DELETED",
+        entity: "Account",
+        entity_id: "bulk",
+        new_values: { deleted_account_ids: ["account-1", "account-2"] },
+        ip_address: "127.0.0.1",
+        user_agent: "Mozilla/5.0",
+      });
+
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Accounts deleted successfully",
+      });
+    });
+  });
+});

@@ -5,14 +5,14 @@ import {
   deleteBranch,
   getBranches,
   getBranch,
-} from "../../controllers/fahrschule/branchController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import validateExactFields from "../../middleware/validators/fahrschule/validateExactFields.js";
+} from "@/controllers/fahrschule/branchController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createBranchValidatorMiddleware,
   updateBranchValidatorMiddleware,
-} from "../../middleware/validators/fahrschule/branchMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/middleware/validators/fahrschule/branchMiddleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const branchRoutes = express.Router();
 
@@ -21,6 +21,8 @@ const createFields = [
   "address",
   "postcode",
   "city",
+  "phone",
+  "email",
   "is_active",
   "country",
 ];
@@ -31,23 +33,23 @@ branchRoutes.post(
   "/",
   validateExactFields(createFields),
   createBranchValidatorMiddleware,
-  protect,
+  authenticateAccount,
   auditLogMiddleware("Branch"),
   registerBranch
 );
-branchRoutes.get("/", protect, getBranches);
+branchRoutes.get("/", authenticateAccount, getBranches);
 branchRoutes.delete(
   "/",
   validateExactFields(["id"]),
-  protect,
+  authenticateAccount,
   auditLogMiddleware("Branch"),
   deleteBranch
 );
 branchRoutes
   .route("/:id")
-  .get(protect, getBranch)
+  .get(authenticateAccount, getBranch)
   .patch(
-    protect,
+    authenticateAccount,
     validateExactFields(updateFields),
     updateBranchValidatorMiddleware,
     auditLogMiddleware("Branch"),

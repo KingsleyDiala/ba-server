@@ -5,18 +5,18 @@ import {
   deleteTuv,
   getTuvs,
   getTuv,
-} from "../../controllers/fahrschule/tuvController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/controllers/fahrschule/tuvController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const tuvRoutes = express.Router();
 
-tuvRoutes.post("/", protect, auditLogMiddleware("Tuv"), registerTuv);
-tuvRoutes.get("/", protect, getTuvs);
-tuvRoutes.post("/delete", protect, auditLogMiddleware("Tuv"), deleteTuv);
+tuvRoutes.post("/", authenticateAccount, auditLogMiddleware("Tuv"), registerTuv);
+tuvRoutes.get("/", authenticateAccount, getTuvs);
+tuvRoutes.post("/delete", authenticateAccount, auditLogMiddleware("Tuv"), deleteTuv);
 tuvRoutes
   .route("/tuv")
-  .get(protect, getTuv)
-  .patch(protect, auditLogMiddleware("Tuv"), updateTuv);
+  .get(authenticateAccount, getTuv)
+  .patch(authenticateAccount, auditLogMiddleware("Tuv"), updateTuv);
 
 export default tuvRoutes;

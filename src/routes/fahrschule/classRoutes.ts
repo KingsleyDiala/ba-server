@@ -5,18 +5,18 @@ import {
   deleteClass,
   getClasses,
   getClass,
-} from "../../controllers/fahrschule/classController.js";
-import { protect } from "../../middleware/authMiddleware.js";
-import auditLogMiddleware from "../../../src/middleware/auditLogMiddleware.js";
+} from "@/controllers/fahrschule/classController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const classRoutes = express.Router();
 
-classRoutes.post("/", protect, auditLogMiddleware("Class"), registerClass);
-classRoutes.get("/", protect, getClasses);
-classRoutes.delete("/", protect, auditLogMiddleware("Class"), deleteClass);
+classRoutes.post("/", authenticateAccount, auditLogMiddleware("Class"), registerClass);
+classRoutes.get("/", authenticateAccount, getClasses);
+classRoutes.delete("/", authenticateAccount, auditLogMiddleware("Class"), deleteClass);
 classRoutes
   .route("/:id")
-  .get(protect, getClass)
-  .patch(protect, auditLogMiddleware("Class"), updateClass);
+  .get(authenticateAccount, getClass)
+  .patch(authenticateAccount, auditLogMiddleware("Class"), updateClass);
 
 export default classRoutes;

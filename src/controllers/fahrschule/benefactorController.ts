@@ -7,7 +7,8 @@ import {
   updateBenefactor as patchBenefactor,
   deleteBenefactors,
   CreateUpdateRequestBody,
-} from "../../services/db/fahrschule/benefactors.js";
+} from "@/services/db/fahrschule/benefactors.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get benefactors
 // route        GET api/v1/benefactors/
@@ -29,7 +30,7 @@ const getBenefactor: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { id }: { id?: string } = req.params;
     const record = await getSingleBenefactor({ id: id });
-    res.status(200).json(record[0]);
+    res.status(200).json(record);
   } catch (error) {
     next(error);
   }
@@ -38,8 +39,8 @@ const getBenefactor: RequestHandler = asyncHandler(async (req, res, next) => {
 // @desc        Register benefactors
 // route        POST api/benefactors
 // @access      Public
-const registerBenefactor: RequestHandler<{}, {}, CreateUpdateRequestBody> =
-  asyncHandler(async (req, res, next) => {
+const registerBenefactor: RequestHandler<{}, {}, CreateUpdateRequestBody> = asyncHandler(
+  async (req, res, next) => {
     try {
       // Create benefactor with data
       const benefactor = await createBenefactor(req.body);
@@ -48,7 +49,8 @@ const registerBenefactor: RequestHandler<{}, {}, CreateUpdateRequestBody> =
     } catch (error) {
       next(error);
     }
-  });
+  }
+);
 
 // @desc        UPDATE benefactors profile
 // route        PATCH api/benefactors/benefactor
@@ -74,9 +76,12 @@ const updateBenefactor: RequestHandler<
 // @desc        Delete benefactors/destroy token. Benefactor/s id must be sent in array
 // route        DELETE api/benefactors/benefactor
 // @access      Public
-const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> =
-  asyncHandler(async (req, res, next) => {
+const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> = asyncHandler(
+  async (req, res, next) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
       const idArray = req.body.id;
 
       // Delete Record
@@ -84,18 +89,13 @@ const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> =
 
       res.status(200).json({
         deleted: deletedRecord,
-        message: "Record/s deleted successfully!",
+        message: rm.general.recordsDeleted(),
         records: idArray,
       });
     } catch (error) {
       next(error);
     }
-  });
+  }
+);
 
-export {
-  registerBenefactor,
-  updateBenefactor,
-  deleteBenefactor,
-  getBenefactors,
-  getBenefactor,
-};
+export { registerBenefactor, updateBenefactor, deleteBenefactor, getBenefactors, getBenefactor };

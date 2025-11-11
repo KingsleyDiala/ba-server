@@ -1,10 +1,9 @@
 name: Run Tests
 
 on:
-  pull_request:
-    branches: ["*"]
   push:
     branches: ["*"]
+  workflow_dispatch: # Allow manual triggering
 
 jobs:
   # ID of the job
@@ -13,6 +12,7 @@ jobs:
     name: Jest Tests
     runs-on: ubuntu-latest
     env:
+      # App environment variables
       PORT: ${{ secrets.PORT }}
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
@@ -26,6 +26,10 @@ jobs:
       REMOTE_DATABASE_URL: ${{ secrets.REMOTE_DATABASE_URL }}
       UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
       CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
+      # PNPM optimization variables
+      PNPM_CONFIG_PROGRESS: false
+      PNPM_CONFIG_AUDIT: false
+      PNPM_CONFIG_FUND: false
 
     steps:
       - uses: actions/checkout@v4
@@ -35,8 +39,25 @@ jobs:
         with:
           node-version: 20
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: latest
+
+      - name: Cache pnpm dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
       - name: Install dependencies
-        run: npm install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
 
       - name: Run jest tests
-        run: npm test
+        run: pnpm test
+        timeout-minutes: 10

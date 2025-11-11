@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kostenvoranschlag</title>
+    <style>
+      @page {
+        margin: 2cm;
+        size: A4;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        font-size: 11px;
+        line-height: 1.4;
+        color: #333;
+        margin: 0;
+        padding: 0;
+      }
+
+      .header {
+        text-align: center;
+        margin-bottom: 25px;
+        border-bottom: 2px solid #333;
+        padding-bottom: 10px;
+      }
+
+      .header h1 {
+        font-size: 16px;
+        font-weight: bold;
+        margin: 0;
+        color: #0066cc;
+      }
+
+      .business-info {
+        margin-bottom: 20px;
+        background-color: #f5f5f5;
+        padding: 15px;
+        border-radius: 5px;
+      }
+
+      .customer-info {
+        margin-bottom: 20px;
+        border: 1px solid #ccc;
+        padding: 15px;
+        border-radius: 5px;
+        background-color: #f8f9fa;
+      }
+
+      .estimate-info {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 20px;
+        background-color: #e9ecef;
+        padding: 10px;
+        border-radius: 5px;
+      }
+
+      .cost-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 20px 0;
+        font-size: 11px;
+      }
+
+      .cost-table th {
+        background-color: #0066cc;
+        color: white;
+        padding: 10px;
+        text-align: left;
+        font-weight: bold;
+      }
+
+      .cost-table td {
+        border: 1px solid #ddd;
+        padding: 8px;
+        vertical-align: top;
+      }
+
+      .cost-table tr:nth-child(even) {
+        background-color: #f9f9f9;
+      }
+
+      .cost-table .category-header {
+        background-color: #e9ecef;
+        font-weight: bold;
+        color: #0066cc;
+      }
+
+      .cost-table .number-col {
+        text-align: center;
+        width: 80px;
+      }
+
+      .cost-table .price-col {
+        text-align: right;
+        width: 100px;
+      }
+
+      .cost-table .total-col {
+        text-align: right;
+        width: 120px;
+        font-weight: bold;
+      }
+
+      .subtotal-row {
+        background-color: #f8f9fa !important;
+        font-weight: bold;
+      }
+
+      .total-row {
+        background-color: #0066cc !important;
+        color: white !important;
+        font-weight: bold;
+        font-size: 12px;
+      }
+
+      .important-note {
+        background-color: #fff3cd;
+        padding: 15px;
+        border-left: 4px solid #ffc107;
+        margin: 20px 0;
+      }
+
+      .payment-info {
+        background-color: #d1ecf1;
+        padding: 15px;
+        border-left: 4px solid #0c5460;
+        margin: 20px 0;
+      }
+
+      .validity-box {
+        background-color: #f8d7da;
+        border: 2px solid #dc3545;
+        padding: 10px;
+        margin: 15px 0;
+        border-radius: 5px;
+        text-align: center;
+        font-weight: bold;
+      }
+
+      .section {
+        margin: 15px 0;
+      }
+
+      .section-title {
+        font-weight: bold;
+        font-size: 12px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 2px;
+        color: #0066cc;
+      }
+
+      .footer {
+        margin-top: 30px;
+        font-size: 10px;
+        color: #666;
+        border-top: 1px solid #ccc;
+        padding-top: 10px;
+      }
+
+      .highlight {
+        background-color: #fff3cd;
+        padding: 2px 4px;
+        border-radius: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Kostenvoranschlag</h1>
+      <p>für die Fahrerlaubnis Klasse {{student.license_class}}</p>
+    </div>
+
+    <div class="business-info">
+      <strong>{{branch.name}}</strong><br />
+      {{branch.address}}, {{branch.postcode}} {{branch.city}}<br />
+      Tel: {{branch.phone}} | E-Mail: {{branch.email}}<br />
+      {{#if branch.website}}Website: {{branch.website}}{{/if}}<br />
+      {{#if branch.vat_number}}USt-IdNr.: {{branch.vat_number}}{{/if}}
+    </div>
+
+    <div class="customer-info">
+      <strong>Kostenvoranschlag für:</strong><br />
+      {{student.first_name}} {{student.last_name}}<br />
+      {{student.address}}<br />
+      {{student.postcode}} {{student.city}}<br />
+      {{#if student.phone}}Tel: {{student.phone}}{{/if}}<br />
+      {{#if student.email}}E-Mail: {{student.email}}{{/if}}
+    </div>
+
+    <div class="estimate-info">
+      <div>
+        <strong>Kostenvoranschlag Nr.:</strong> {{estimate.number}}<br />
+        <strong>Datum:</strong> {{document.generated_date}}<br />
+        <strong>Ausbildungsklasse:</strong> {{student.license_class}}
+      </div>
+      <div>
+        <strong>Gültig bis:</strong> {{estimate.valid_until}}<br />
+        <strong>Bearbeiter:</strong> {{estimate.processed_by}}<br />
+        <strong>Voraussichtlicher Start:</strong> {{estimate.estimated_start}}
+      </div>
+    </div>
+
+    <table class="cost-table">
+      <thead>
+        <tr>
+          <th>Position</th>
+          <th>Beschreibung</th>
+          <th class="number-col">Anzahl</th>
+          <th class="price-col">Einzelpreis</th>
+          <th class="total-col">Gesamtpreis</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Grundgebühren -->
+        <tr class="category-header">
+          <td colspan="5">GRUNDGEBÜHREN</td>
+        </tr>
+        <tr>
+          <td>1.1</td>
+          <td>Grundgebühr Klasse {{student.license_class}}</td>
+          <td class="number-col">1</td>
+          <td class="price-col">{{pricing.base_fee}} €</td>
+          <td class="total-col">{{pricing.base_fee}} €</td>
+        </tr>
+        <tr>
+          <td>1.2</td>
+          <td>Anmeldegebühr</td>
+          <td class="number-col">1</td>
+          <td class="price-col">{{pricing.registration_fee}} €</td>
+          <td class="total-col">{{pricing.registration_fee}} €</td>
+        </tr>
+        <tr>
+          <td>1.3</td>
+          <td>Lehrmaterial (Bücher, Online-Zugang)</td>
+          <td class="number-col">1</td>
+          <td class="price-col">{{pricing.learning_materials}} €</td>
+          <td class="total-col">{{pricing.learning_materials}} €</td>
+        </tr>
+
+        <!-- Theoretische Ausbildung -->
+        <tr class="category-header">
+          <td colspan="5">THEORETISCHE AUSBILDUNG</td>
+        </tr>
+        <tr>
+          <td>2.1</td>
+          <td>Grundstoff ({{theory.basic_lessons}} Doppelstunden à 90 Min.)</td>
+          <td class="number-col">{{theory.basic_lessons}}</td>
+          <td class="price-col">enthalten</td>
+          <td class="total-col">0,00 €</td>
+        </tr>
+        <tr>
+          <td>2.2</td>
+          <td>
+            Zusatzstoff Klasse {{student.license_class}} ({{theory.additional_lessons}}
+            Doppelstunden)
+          </td>
+          <td class="number-col">{{theory.additional_lessons}}</td>
+          <td class="price-col">enthalten</td>
+          <td class="total-col">0,00 €</td>
+        </tr>
+
+        <!-- Praktische Ausbildung -->
+        <tr class="category-header">
+          <td colspan="5">PRAKTISCHE AUSBILDUNG</td>
+        </tr>
+        <tr>
+          <td>3.1</td>
+          <td>Grundausbildung (Fahrstunden à 45 Min.)</td>
+          <td class="number-col">{{practical.estimated_basic_lessons}}</td>
+          <td class="price-col">{{pricing.driving_lesson}} €</td>
+          <td class="total-col">{{practical.basic_lessons_total}} €</td>
+        </tr>
+        <tr>
+          <td>3.2</td>
+          <td>Autobahnfahrten</td>
+          <td class="number-col">{{practical.highway_lessons}}</td>
+          <td class="price-col">{{pricing.special_drive}} €</td>
+          <td class="total-col">{{practical.highway_total}} €</td>
+        </tr>
+        <tr>
+          <td>3.3</td>
+          <td>Überlandfahrten</td>
+          <td class="number-col">{{practical.country_lessons}}</td>
+          <td class="price-col">{{pricing.special_drive}} €</td>
+          <td class="total-col">{{practical.country_total}} €</td>
+        </tr>
+        <tr>
+          <td>3.4</td>
+          <td>Nachtfahrten</td>
+          <td class="number-col">{{practical.night_lessons}}</td>
+          <td class="price-col">{{pricing.special_drive}} €</td>
+          <td class="total-col">{{practical.night_total}} €</td>
+        </tr>
+
+        <!-- Prüfungen -->
+        <tr class="category-header">
+          <td colspan="5">PRÜFUNGEN</td>
+        </tr>
+        <tr>
+          <td>4.1</td>
+          <td>Vorstellung zur theoretischen Prüfung</td>
+          <td class="number-col">1</td>
+          <td class="price-col">{{pricing.theory_exam_presentation}} €</td>
+          <td class="total-col">{{pricing.theory_exam_presentation}} €</td>
+        </tr>
+        <tr>
+          <td>4.2</td>
+          <td>Theoretische Prüfungsgebühr (TÜV/DEKRA)</td>
+          <td class="number-col">1</td>
+          <td class="price-col">{{pricing.theory_exam_fee}} €</td>
+          <td class="total-col">{{pricing.theory_exam_fee}} €</td>
+        </tr>
+        <tr>
+          <td>4.3</td>
+          <td>Vorstellung zur praktischen Prüfung</td>
+          <td class="number-col">1</td>
+          <td class="price-col">{{pricing.practical_exam_presentation}} €</td>
+          <td class="total-col">{{pricing.practical_exam_presentation}} €</td>
+        </tr>
+        <tr>
+          <td>4.4</td>
+          <td>Praktische Prüfungsgebühr (TÜV/DEKRA)</td>
+          <td class="number-col">1</td>
+          <td class="price-col">{{pricing.practical_exam_fee}} €</td>
+          <td class="total-col">{{pricing.practical_exam_fee}} €</td>
+        </tr>
+
+        <!-- Zwischensumme -->
+        <tr class="subtotal-row">
+          <td colspan="4">Zwischensumme (netto)</td>
+          <td class="total-col">{{pricing.subtotal_net}} €</td>
+        </tr>
+        <tr>
+          <td colspan="4">zzgl. MwSt. ({{pricing.vat_rate}}%)</td>
+          <td class="total-col">{{pricing.vat_amount}} €</td>
+        </tr>
+        <tr class="total-row">
+          <td colspan="4"><strong>GESAMTSUMME (brutto)</strong></td>
+          <td class="total-col"><strong>{{pricing.total_gross}} €</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="validity-box">
+      Dieser Kostenvoranschlag ist gültig bis {{estimate.valid_until}} und unverbindlich.
+    </div>
+
+    <div class="important-note">
+      <strong>Wichtige Hinweise zu den Kosten:</strong><br />
+      • Die angegebene Anzahl der Fahrstunden ist eine Schätzung basierend auf durchschnittlichen
+      Erfahrungswerten<br />
+      • Die tatsächlich benötigte Stundenzahl kann je nach individuellem Lernfortschritt
+      variieren<br />
+      •
+      <span class="highlight"
+        >Sonderfahrten sind gesetzlich vorgeschrieben und müssen absolviert werden</span
+      ><br />
+      • Bei nicht bestandenen Prüfungen entstehen erneut die entsprechenden Gebühren<br />
+      • Alle Preise verstehen sich einschließlich der gesetzlichen Mehrwertsteuer
+    </div>
+
+    <div class="payment-info">
+      <strong>Zahlungsmodalitäten:</strong><br />
+      • Grundgebühr und Anmeldegebühr bei Vertragsabschluss<br />
+      • Fahrstunden werden nach jeder Stunde bezahlt<br />
+      • Prüfungsgebühren vor der jeweiligen Anmeldung<br />
+      • Zahlungsarten: Bar, EC-Karte, Überweisung<br />
+      {{#if pricing.payment_plan_available}} • Ratenzahlung nach Vereinbarung möglich {{/if}}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Zusätzliche Leistungen (optional)</div>
+      <table class="cost-table">
+        <tr>
+          <td>5.1</td>
+          <td>Intensivkurs (verkürzte Ausbildungsdauer)</td>
+          <td class="number-col">-</td>
+          <td class="price-col">{{pricing.intensive_course}} €</td>
+          <td class="total-col">auf Anfrage</td>
+        </tr>
+        <tr>
+          <td>5.2</td>
+          <td>Einzelstunden Theorie</td>
+          <td class="number-col">-</td>
+          <td class="price-col">{{pricing.private_theory}} €</td>
+          <td class="total-col">nach Bedarf</td>
+        </tr>
+        <tr>
+          <td>5.3</td>
+          <td>Wiederholungsprüfung (Mehrkosten)</td>
+          <td class="number-col">-</td>
+          <td class="price-col">wie oben</td>
+          <td class="total-col">bei Bedarf</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Kostenschätzung nach Erfahrungswerten</div>
+      <p>
+        <strong>Durchschnittliche Gesamtkosten für Klasse {{student.license_class}}:</strong><br />
+        Minimum (bei wenigen Fahrstunden): ca. {{estimate.minimum_cost}} €<br />
+        Durchschnitt: ca. <span class="highlight">{{estimate.average_cost}} €</span><br />
+        Maximum (bei vielen Fahrstunden): ca. {{estimate.maximum_cost}} €
+      </p>
+    </div>
+
+    <div class="footer">
+      <strong>Gültigkeit und Rechtliches:</strong><br />
+      Dieser Kostenvoranschlag ist unverbindlich und gültig bis {{estimate.valid_until}}.
+      Preisänderungen und Irrtümer vorbehalten. Es gelten unsere Allgemeinen
+      Geschäftsbedingungen.<br /><br />
+
+      <strong>Kontakt für Rückfragen:</strong><br />
+      {{branch.name}} | Tel: {{branch.phone}} | E-Mail: {{branch.email}}<br /><br />
+
+      <strong>Dokument-ID:</strong> {{document.id}}<br />
+      <strong>Erstellt am:</strong> {{document.generated_date}}
+    </div>
+  </body>
+</html>
