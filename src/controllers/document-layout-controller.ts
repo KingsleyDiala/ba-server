@@ -46,7 +46,9 @@ function isValidMargin(value: any): boolean {
 function extractLogoFile(
   file: UploadedFile | UploadedFile[] | undefined
 ): LogoUploadData | undefined {
-  if (!file) return undefined;
+  if (!file) {
+    return undefined;
+  }
 
   // Handle array of files - take first one
   const logoFile = Array.isArray(file) ? file[0] : file;
@@ -77,7 +79,9 @@ function extractLogoFile(
  * Helper function to validate page margins object
  */
 function validatePageMargins(margins: any): boolean {
-  if (!margins || typeof margins !== "object") return true; // Optional field
+  if (!margins || typeof margins !== "object") {
+    return true; // Optional field
+  }
 
   const requiredProps = ["top", "right", "bottom", "left"];
   for (const prop of requiredProps) {
@@ -102,7 +106,7 @@ export const updateDocumentLayoutConfig: RequestHandler = asyncHandler(
       if (typeof page_margins === "string") {
         try {
           parsedMargins = JSON.parse(page_margins);
-        } catch (e) {
+        } catch {
           throw new BadRequestError("Invalid page_margins format - must be a valid JSON object");
         }
       }

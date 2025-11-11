@@ -5,6 +5,7 @@ type JsonValue = string | number | boolean | JsonObject | JsonArray | null;
 interface JsonObject {
   [key: string]: JsonValue;
 }
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface JsonArray extends Array<JsonValue> {}
 
 /**
@@ -33,14 +34,20 @@ export interface TipTapMark {
  */
 export function validateTipTapJSON(json: any): boolean {
   try {
-    if (!json || typeof json !== "object" || Array.isArray(json)) return false;
+    if (!json || typeof json !== "object" || Array.isArray(json)) {
+      return false;
+    }
 
-    if (json.type !== "doc") return false;
-    if (!Array.isArray(json.content)) return false;
+    if (json.type !== "doc") {
+      return false;
+    }
+    if (!Array.isArray(json.content)) {
+      return false;
+    }
 
     // Basic validation - could be more comprehensive
     return true;
-  } catch (error) {
+  } catch {
     return false;
   }
 }
@@ -198,6 +205,8 @@ function applyMark(text: string, mark: TipTapMark): string {
  * Gets CSS style for text alignment
  */
 function getAlignmentStyle(textAlign?: string): string {
-  if (!textAlign || textAlign === "left") return "";
+  if (!textAlign || textAlign === "left") {
+    return "";
+  }
   return ` style="text-align: ${textAlign}"`;
 }

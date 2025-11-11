@@ -105,7 +105,7 @@ export function getDocumentLayoutTranslations(language: string = "en") {
         ),
       },
     };
-  } catch (error) {
+  } catch {
     // Fallback to English if translation fails
     console.warn(
       `Failed to load document layout translations for language: ${language}. Falling back to English.`

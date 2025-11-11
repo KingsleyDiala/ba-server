@@ -8,7 +8,7 @@ This endpoint consolidates **7 separate API calls** into a single request to fet
 
 ### Get Student Form Dependencies
 
-```
+```url
 GET /api/v1/fahrschule/students/form-dependencies
 ```
 
@@ -148,7 +148,7 @@ GET /api/v1/fahrschule/students/form-dependencies
 
 ### Before (7 Separate Requests)
 
-```
+```curl
 GET /fahrschule/branches           ~100ms
 GET /fahrschule/classes            ~80ms
 GET /fahrschule/payment-methods    ~70ms
@@ -165,7 +165,7 @@ TOTAL:                             ~855ms
 
 ### After (1 Consolidated Request)
 
-```
+```curl
 GET /fahrschule/students/form-dependencies  ~150ms
 Network Overhead (1 request):                ~30ms
 ─────────────────────────────────────────────────

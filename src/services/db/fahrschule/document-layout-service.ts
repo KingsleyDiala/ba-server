@@ -188,7 +188,7 @@ export async function updateDocumentLayoutConfigService({
       if (typeof data.page_margins === "string") {
         try {
           updateData.page_margins = JSON.parse(data.page_margins);
-        } catch (e) {
+        } catch {
           throw new BadRequestError("Invalid page_margins format");
         }
       } else {
