@@ -11,6 +11,7 @@ import {
   generateSpecificStudentDocumentController,
   checkStudentDocumentStatusController,
   signStudentDocumentController,
+  getStudentFormDependenciesController,
 } from "@/controllers/fahrschule/studentController.js";
 
 // Utility type to safely cast typed handlers to Express RequestHandler
@@ -35,6 +36,14 @@ const studentRoutes = express.Router();
 
 // Enable file upload middleware
 studentRoutes.use(fileUpload());
+
+// Get all form dependencies (must be before /:id route to avoid conflicts)
+studentRoutes.get(
+  "/form-dependencies",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_USERS"),
+  getStudentFormDependenciesController
+);
 
 studentRoutes
   .route("/")

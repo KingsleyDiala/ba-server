@@ -8,6 +8,7 @@ import {
   deleteStudentsService,
   getStudentInstructorsService,
   validateStudents,
+  getStudentFormDependenciesService,
 } from "@/services/db/fahrschule/students.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 import { UploadedFile } from "express-fileupload";
@@ -526,6 +527,23 @@ const signStudentDocumentController: RequestHandler<SignDocumentParams, any, {}>
   }
 );
 
+// @desc        Get all student form dependencies in one call
+// route        GET api/v1/fahrschule/students/form-dependencies
+// @access      Private
+const getStudentFormDependenciesController: RequestHandler = asyncHandler(async (_, res, next) => {
+  try {
+    const dependencies = await getStudentFormDependenciesService();
+
+    res.status(200).json({
+      success: true,
+      data: dependencies,
+      message: "Student form dependencies retrieved successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   registerStudent,
   updateStudent,
@@ -538,4 +556,5 @@ export {
   generateSpecificStudentDocumentController,
   checkStudentDocumentStatusController,
   signStudentDocumentController,
+  getStudentFormDependenciesController,
 };

@@ -9,6 +9,13 @@ import { compareArrays } from "@/utils/compareArrays.js";
 import { studentInclude } from "./include-objects.js";
 import { UploadedFile } from "express-fileupload";
 import { uploadFileService } from "./files-service.js";
+import { getAllBranches } from "./branches.js";
+import { getAllClasses } from "./classes.js";
+import { getAllPaymentMethods } from "./paymentMethods.js";
+import { getAllTuvs } from "./tuvs.js";
+import { getAllCourses } from "./courses.js";
+import { getAllInstructors } from "./instructors.js";
+import { getAllBenefactors } from "./benefactors.js";
 
 // Return all students
 async function getAllStudentsService() {
@@ -503,6 +510,34 @@ async function getStudentInstructorsService(id: string, options: { start?: strin
   return student.driving_instructors;
 }
 
+/**
+ * Get all student form dependencies in a single API call
+ * This consolidates 7 separate API calls into one for better performance
+ */
+async function getStudentFormDependenciesService() {
+  // Fetch all dependencies in parallel for optimal performance
+  const [branches, classes, paymentMethods, tuvs, trainingCourses, instructors, benefactors] =
+    await Promise.all([
+      getAllBranches(),
+      getAllClasses(),
+      getAllPaymentMethods(),
+      getAllTuvs(),
+      getAllCourses(),
+      getAllInstructors(),
+      getAllBenefactors(),
+    ]);
+
+  return {
+    branches,
+    classes,
+    paymentMethods,
+    tuvs,
+    trainingCourses,
+    instructors,
+    benefactors,
+  };
+}
+
 export {
   getAllStudentsService,
   getStudentService,
@@ -512,6 +547,7 @@ export {
   checkStudentExist,
   validateStudents,
   getStudentInstructorsService,
+  getStudentFormDependenciesService,
 };
 
 export type StudentCreateInput = {
