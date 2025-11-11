@@ -339,19 +339,6 @@ export function setTokenCookies(
     ...(domain && { domain }),
   };
 
-  // Log cookie configuration in development for debugging
-  if (process.env.NODE_ENV === "development" || process.env.DEBUG_COOKIES === "true") {
-    // eslint-disable-next-line no-console
-    console.log("🍪 Setting authentication cookies with options:", {
-      sameSite: cookieOptions.sameSite,
-      secure: cookieOptions.secure,
-      httpOnly: cookieOptions.httpOnly,
-      path: cookieOptions.path,
-      domain: domain || "not set (backend domain)",
-      environment: process.env.NODE_ENV,
-    });
-  }
-
   // Set access token cookie
   res.cookie("accessToken", tokens.accessToken, {
     ...cookieOptions,
