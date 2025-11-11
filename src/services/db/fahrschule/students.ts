@@ -2,19 +2,17 @@ import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appE
 import prisma from "../../../prismaClient.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { Prisma, Student } from "@prisma/client";
-import { validateClasses } from "./classes.js";
+import { validateClasses, getAllClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
-import { validateTrainingInstructors } from "./instructors.js";
+import { validateTrainingInstructors, getAllInstructors } from "./instructors.js";
 import { compareArrays } from "@/utils/compareArrays.js";
 import { studentInclude } from "./include-objects.js";
 import { UploadedFile } from "express-fileupload";
 import { uploadFileService } from "./files-service.js";
 import { getAllBranches } from "./branches.js";
-import { getAllClasses } from "./classes.js";
 import { getAllPaymentMethods } from "./paymentMethods.js";
 import { getAllTuvs } from "./tuvs.js";
 import { getAllCourses } from "./courses.js";
-import { getAllInstructors } from "./instructors.js";
 import { getAllBenefactors } from "./benefactors.js";
 
 // Return all students
