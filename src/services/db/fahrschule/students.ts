@@ -14,6 +14,7 @@ import { getAllPaymentMethods } from "./paymentMethods.js";
 import { getAllTuvs } from "./tuvs.js";
 import { getAllCourses } from "./courses.js";
 import { getAllBenefactors } from "./benefactors.js";
+import priceListService from "./priceLists.js";
 
 // Return all students
 async function getAllStudentsService() {
@@ -510,20 +511,29 @@ async function getStudentInstructorsService(id: string, options: { start?: strin
 
 /**
  * Get all student form dependencies in a single API call
- * This consolidates 7 separate API calls into one for better performance
+ * This consolidates 8 separate API calls into one for better performance
  */
 async function getStudentFormDependenciesService() {
   // Fetch all dependencies in parallel for optimal performance
-  const [branches, classes, paymentMethods, tuvs, trainingCourses, instructors, benefactors] =
-    await Promise.all([
-      getAllBranches(),
-      getAllClasses(),
-      getAllPaymentMethods(),
-      getAllTuvs(),
-      getAllCourses(),
-      getAllInstructors(),
-      getAllBenefactors(),
-    ]);
+  const [
+    branches,
+    classes,
+    paymentMethods,
+    tuvs,
+    trainingCourses,
+    instructors,
+    benefactors,
+    priceLists,
+  ] = await Promise.all([
+    getAllBranches(),
+    getAllClasses(),
+    getAllPaymentMethods(),
+    getAllTuvs(),
+    getAllCourses(),
+    getAllInstructors(),
+    getAllBenefactors(),
+    priceListService.getAll(),
+  ]);
 
   return {
     branches,
@@ -533,6 +543,7 @@ async function getStudentFormDependenciesService() {
     trainingCourses,
     instructors,
     benefactors,
+    priceLists,
   };
 }
 
