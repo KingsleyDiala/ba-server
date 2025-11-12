@@ -27,7 +27,9 @@ async function getUserService({
   const recordExist = await checkUserExist({ id, email });
 
   if (!recordExist) {
-    throw new NotFoundError(`Record not found! Cannot update record with id ${id}.`);
+    throw new NotFoundError(
+      `User not found${id ? ` with id ${id}` : ""}${email ? ` with email ${email}` : ""}`
+    );
   }
   return prisma.user.findFirst({
     where: {
@@ -50,7 +52,7 @@ async function updateUserService(
   const recordExist = await checkUserExist({ id: id });
 
   if (!recordExist) {
-    throw new NotFoundError(`Record not found! Cannot update record with id ${id}.`);
+    throw new NotFoundError(`User not found with id ${id}`);
   }
 
   let imageId: string;

@@ -26,7 +26,9 @@ const {
   checkUserExist,
 } = await import("../../../../../src/services/db/auth/userService.js");
 
-const { BadRequestError, NotFoundError } = await import("../../../../../src/middleware/appError.js");
+const { BadRequestError, NotFoundError } = await import(
+  "../../../../../src/middleware/appError.js"
+);
 
 describe("User Service Tests", () => {
   beforeEach(() => {
@@ -95,7 +97,7 @@ describe("User Service Tests", () => {
 
       await expect(getUserService({ id: "nonexistent" })).rejects.toThrow(NotFoundError);
       await expect(getUserService({ id: "nonexistent" })).rejects.toThrow(
-        "Record not found! Cannot update record with id nonexistent."
+        "User not found with id nonexistent"
       );
     });
 
@@ -224,7 +226,7 @@ describe("User Service Tests", () => {
 
       await expect(updateUserService("nonexistent", {})).rejects.toThrow(NotFoundError);
       await expect(updateUserService("nonexistent", {})).rejects.toThrow(
-        "Record not found! Cannot update record with id nonexistent."
+        "User not found with id nonexistent"
       );
     });
 
