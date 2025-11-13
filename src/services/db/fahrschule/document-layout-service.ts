@@ -5,6 +5,16 @@ import { uploadFileService } from "./files-service.js";
 import { getFileSignedUrl } from "../../files/signedUrlService.js";
 import { env } from "@/config/env.js";
 import sharp from "sharp";
+import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
+
+// S3 Client for file deletion
+const s3Client = new S3Client({
+  region: env.AWS_REGION ?? "us-east-1",
+  credentials: {
+    accessKeyId: env.AWS_ACCESS_KEY_ID!,
+    secretAccessKey: env.AWS_SECRET_ACCESS_KEY!,
+  },
+});
 
 // Logo upload specific configurations
 const LOGO_MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
@@ -199,16 +209,62 @@ export async function uploadSignatureService({
 }
 
 /**
+ * Deletes a file from S3 bucket
+ */
+async function deleteFileFromS3(bucket: string, fileName: string): Promise<void> {
+  try {
+    const deleteCommand = new DeleteObjectCommand({
+      Bucket: bucket,
+      Key: fileName,
+    });
+    await s3Client.send(deleteCommand);
+  } catch (error) {
+    console.warn(`Failed to delete file ${fileName} from S3:`, error);
+    // Don't throw - we still want to remove from database even if S3 deletion fails
+  }
+}
+
+/**
+ * Removes signature file from both S3 and database
+ */
+async function removeSignatureFileService({
+  fileId,
+  tx,
+}: {
+  fileId: string;
+  tx?: Prisma.TransactionClient;
+}): Promise<void> {
+  const client = tx || prisma;
+
+  // Get file record to know the S3 location
+  const fileRecord = await client.file.findUnique({
+    where: { id: fileId },
+  });
+
+  if (fileRecord) {
+    // Delete from S3
+    await deleteFileFromS3(fileRecord.bucket, fileRecord.file_name);
+
+    // Delete from database (hard delete since File model doesn't have soft delete)
+    await client.file.delete({
+      where: { id: fileId },
+    });
+  }
+}
+
+/**
  * Updates the global document layout configuration
  */
 export async function updateDocumentLayoutConfigService({
   data,
   logoFile,
   signatureFile,
+  removeSignature,
 }: {
   data: UpdateLayoutConfigData;
   logoFile?: LogoUploadData;
   signatureFile?: SignatureUploadData;
+  removeSignature?: boolean;
 }): Promise<any> {
   return await prisma.$transaction(
     async tx => {
@@ -236,8 +292,24 @@ export async function updateDocumentLayoutConfigService({
         logoType = logoUploadResult.logoType;
       }
 
-      // Upload new signature if provided
-      if (signatureFile) {
+      // Handle signature removal
+      if (removeSignature && existingConfig.signature_file_id) {
+        // Remove the old signature file from S3 and database
+        await removeSignatureFileService({
+          fileId: existingConfig.signature_file_id,
+          tx,
+        });
+        signatureFileId = null;
+      }
+      // Upload new signature if provided (and not removing)
+      else if (signatureFile && !removeSignature) {
+        // If there's an existing signature, remove it first
+        if (existingConfig.signature_file_id) {
+          await removeSignatureFileService({
+            fileId: existingConfig.signature_file_id,
+            tx,
+          });
+        }
         const signatureUploadResult = await uploadSignatureService({ file: signatureFile, tx });
         signatureFileId = signatureUploadResult.fileRecord.id;
       }

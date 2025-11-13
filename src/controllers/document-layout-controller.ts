@@ -135,7 +135,7 @@ function validatePageMargins(margins: any): boolean {
 export const updateDocumentLayoutConfig: RequestHandler = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { logo_position, page_margins } = req.body;
+      const { logo_position, page_margins, remove_signature } = req.body;
 
       // Parse page_margins if it comes as a string (from form-data)
       let parsedMargins = page_margins;
@@ -162,6 +162,9 @@ export const updateDocumentLayoutConfig: RequestHandler = asyncHandler(
       // Extract signature file if provided
       const signatureFile = extractSignatureFile(req.files?.signature);
 
+      // Check if signature should be removed (when remove_signature is "true" or true)
+      const shouldRemoveSignature = remove_signature === "true" || remove_signature === true;
+
       const data: UpdateLayoutConfigData = {
         logo_position,
         page_margins: parsedMargins,
@@ -171,6 +174,7 @@ export const updateDocumentLayoutConfig: RequestHandler = asyncHandler(
         data,
         logoFile,
         signatureFile,
+        removeSignature: shouldRemoveSignature,
       });
 
       res.json({

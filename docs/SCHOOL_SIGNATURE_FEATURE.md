@@ -46,6 +46,7 @@ Updates the document layout configuration with optional school signature.
   - `page_margins` (optional): JSON string for margins
   - `logo` (optional): Logo image file
   - **`signature` (new, optional)**: School signature image file (PNG only, max 1MB)
+  - **`remove_signature` (new, optional)**: Set to `"true"` to remove existing signature
 
 #### Signature File Constraints
 
@@ -148,13 +149,29 @@ Uploads signature file to S3 and creates database record:
 
 ### Updated Functions
 
-#### `updateDocumentLayoutConfigService({ data, logoFile, signatureFile })`
+#### `updateDocumentLayoutConfigService({ data, logoFile, signatureFile, removeSignature })`
 
-Now accepts optional `signatureFile` parameter:
+Now accepts optional signature-related parameters:
 
-- Uploads signature if provided
-- Updates `signature_file_id` in database
+- `signatureFile`: Uploads new signature if provided
+- `removeSignature`: Set to `true` to remove existing signature
+- Automatically replaces old signature when uploading new one
+- Deletes signature from both S3 and database when removing
+- Updates `signature_file_id` in database (sets to `null` when removing)
 - Returns config with `signature_file` relation
+
+**Signature Removal Logic**:
+
+1. When `removeSignature: true`, deletes file from S3 using AWS SDK
+2. Removes file record from database
+3. Sets `signature_file_id` to `null` in configuration
+4. Previous signature is no longer accessible
+
+**Signature Replacement Logic**:
+
+1. When uploading new signature, automatically removes old one first
+2. Prevents orphaned files in S3
+3. Maintains single signature per configuration
 
 #### `getDocumentLayoutConfigService()`
 
@@ -162,6 +179,7 @@ Now includes `signature_file` in query:
 
 - Generates presigned URL for signature (2-hour expiry)
 - Returns signature file metadata with URL
+- Returns `null` for `signature_file_id` if no signature exists
 
 ## File Naming Convention
 
@@ -197,6 +215,24 @@ const { data } = await response.json();
 console.log(data.signature_file); // File metadata with presigned URL
 ```
 
+### Removing a Signature
+
+```typescript
+const formData = new FormData();
+formData.append("remove_signature", "true");
+
+const response = await fetch("/api/admin/document-layout-config", {
+  method: "PATCH",
+  body: formData,
+  credentials: "include",
+});
+
+const { data } = await response.json();
+console.log(data.signature_file); // Will be null
+console.log(data.signature_file_id); // Will be null
+// Previous signature file has been deleted from both S3 and database
+```
+
 ### Retrieving Current Signature
 
 ```typescript
@@ -209,6 +245,9 @@ if (data.signature_file) {
   // Display signature using presigned URL
   const signatureUrl = data.signature_file.url;
   const signatureSize = data.signature_file.size;
+} else {
+  // No signature uploaded or signature was removed
+  console.log("No signature available");
 }
 ```
 
@@ -258,10 +297,19 @@ The school signature works together with the existing PDF signature embedding fe
 - **File too large**: Returns 400 with message "Signature file size exceeds maximum allowed size of 1MB"
 - **Empty file**: Returns 400 with message "Signature file data is empty"
 
-### Upload Errors
+### Upload/Removal Errors
 
 - S3 upload failures are propagated with original error context
+- S3 deletion failures are logged but don't stop database cleanup (fail-safe approach)
 - Database transaction failures are rolled back automatically
+- Transaction timeout set to 30 seconds to accommodate S3 operations
+
+### Important Notes
+
+- When removing a signature, S3 deletion is attempted first
+- If S3 deletion fails, the database record is still removed (logged as warning)
+- This prevents orphaned database records even if S3 cleanup fails
+- Old signatures are automatically deleted when uploading new ones to prevent S3 clutter
 
 ## Testing Checklist
 
@@ -273,6 +321,12 @@ The school signature works together with the existing PDF signature embedding fe
 - [ ] GET endpoint returns signature with presigned URL
 - [ ] Presigned URL is valid and accessible
 - [ ] Replace existing signature with new one
+- [ ] Verify old signature deleted from S3 when replacing
+- [ ] **Remove signature using `remove_signature: true`**
+- [ ] **Verify signature deleted from S3 after removal**
+- [ ] **Verify signature deleted from database after removal**
+- [ ] **Verify `signature_file_id` is null after removal**
+- [ ] **GET endpoint returns null for signature after removal**
 - [ ] Upload non-PNG file returns error
 - [ ] Upload file > 1MB returns error
 - [ ] Defaults endpoint includes signature constraints
@@ -282,6 +336,7 @@ The school signature works together with the existing PDF signature embedding fe
 - [ ] School signature used in `drivingSchool` type placeholders
 - [ ] PDF embedding works with school signature
 - [ ] School signature and student signature both work in same document
+- [ ] **Documents render correctly when signature is removed**
 
 ## Security Considerations
 
