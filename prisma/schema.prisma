@@ -500,6 +500,7 @@ model File {
   training_invoices           TrainingInvoice[]
   users                       User[]
   document_layout_logos       DocumentLayoutConfiguration[] @relation("DocumentLayoutLogo")
+  document_layout_signatures  DocumentLayoutConfiguration[] @relation("DocumentLayoutSignature")
 }
 
 model FeaturedImage {
@@ -1082,6 +1083,7 @@ enum DocumentPriority {
 model DocumentLayoutConfiguration {
   id                    String    @id @default(uuid()) @db.VarChar(36)
   logo_file_id          String?
+  signature_file_id     String?
   logo_type             LogoType? @default(SQUARE)
   logo_position         LogoPosition @default(TOP_LEFT)
   page_margins          Json      // { top: 72, right: 72, bottom: 72, left: 72 } - in points
@@ -1091,6 +1093,7 @@ model DocumentLayoutConfiguration {
   
   // Relations
   logo_file             File?     @relation("DocumentLayoutLogo", fields: [logo_file_id], references: [id])
+  signature_file        File?     @relation("DocumentLayoutSignature", fields: [signature_file_id], references: [id])
   
   @@index([created_at])
 }

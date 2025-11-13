@@ -144,6 +144,30 @@ function convertNodeToHTML(node: TipTapNode): string {
     case "horizontalRule":
       return "<hr>";
 
+    case "signaturePlaceholder": {
+      // Render signature placeholder as a visual element
+      const attrs = node.attrs || {};
+      const signatureType = attrs.type || "student";
+      const width = attrs.width || 150;
+      const height = attrs.height || 75;
+      const label = attrs.label || "Unterschrift";
+
+      return `
+        <div class="signature-placeholder" 
+             data-signature-type="${signatureType}" 
+             data-signature-width="${width}" 
+             data-signature-height="${height}"
+             style="width: ${width}px; height: ${height}px; border: 2px dashed #3b82f6; background: #eff6ff; padding: 20px; margin: 20px 0; border-radius: 8px; text-align: center;">
+          <div class="signature-label" style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">
+            ${label}
+          </div>
+          <div class="signature-line" style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px;">
+            ________________________
+          </div>
+        </div>
+      `.trim();
+    }
+
     default:
       // For unknown nodes, just process their content
       if (node.content) {
