@@ -5,6 +5,7 @@ import { BadRequestError, NotFoundError } from "../middleware/appError.js";
 import { env } from "../config/env.js";
 import { uploadFileService, deleteFileService } from "./db/fahrschule/files-service.js";
 import { createServiceMessages } from "../utils/service-translation-helper.js";
+import { embedSignatureInPDF } from "./pdf-signature-service.js";
 import {
   DocumentType,
   DocumentTemplateStatus,
@@ -1228,20 +1229,33 @@ export async function signStudentDocument(
       throw new BadRequestError(sm.document.mustBeGeneratedToSign());
     }
 
-    // Upload signature using existing file service
+    if (!document.pdf_file_id) {
+      throw new BadRequestError("Document has no PDF file to sign");
+    }
+
+    // STEP 1: Upload signature image to S3 (for audit trail)
     const { fileRecord: signatureFileRecord } = await uploadFileService({
       file: signatureFile,
       bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
     });
 
     try {
-      // Update document status
+      // STEP 2: Embed signature in PDF (replaces original PDF in S3)
+      await embedSignatureInPDF(
+        document.pdf_file_id,
+        signatureFileRecord.id,
+        documentId,
+        "student" // Default signature type
+      );
+
+      // STEP 3: Update document status
       const updatedDocument = await prisma.studentDocument.update({
         where: { id: documentId },
         data: {
           status: StudentDocumentStatus.SIGNED,
           signed_at: new Date(),
           signature_file_id: signatureFileRecord.id,
+          // pdf_file_id stays the same (file was replaced in S3)
         },
         include: {
           student: {
@@ -1255,7 +1269,7 @@ export async function signStudentDocument(
 
       return updatedDocument;
     } catch (updateError) {
-      // Clean up uploaded signature file if document update fails
+      // Rollback: Clean up uploaded signature file if PDF embedding or update fails
       await deleteFileService(signatureFileRecord.id);
       throw updateError;
     }
