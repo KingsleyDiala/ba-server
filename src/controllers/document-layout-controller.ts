@@ -9,11 +9,14 @@ import {
   LOGO_MAX_FILE_SIZE,
   ALLOWED_IMAGE_TYPES,
   LOGO_FORM_FIELD_NAME,
+  SIGNATURE_MAX_FILE_SIZE,
+  SIGNATURE_FORM_FIELD_NAME,
   MARGIN_MIN_VALUE,
   MARGIN_MAX_VALUE,
   POINTS_PER_INCH,
   type UpdateLayoutConfigData,
   type LogoUploadData,
+  type SignatureUploadData,
 } from "../services/db/fahrschule/document-layout-service.js";
 import getDocumentLayoutTranslations from "../utils/document-layout-translations.js";
 
@@ -76,6 +79,39 @@ function extractLogoFile(
 }
 
 /**
+ * Helper function to extract signature file data from express-fileupload
+ */
+function extractSignatureFile(
+  file: UploadedFile | UploadedFile[] | undefined
+): SignatureUploadData | undefined {
+  if (!file) {
+    return undefined;
+  }
+
+  // Handle array of files - take first one
+  const signatureFile = Array.isArray(file) ? file[0] : file;
+
+  // Validate file size
+  if (signatureFile.size > SIGNATURE_MAX_FILE_SIZE) {
+    throw new BadRequestError(
+      `Signature file size exceeds maximum allowed size of ${SIGNATURE_MAX_FILE_SIZE / (1024 * 1024)}MB`
+    );
+  }
+
+  // Validate file type - only PNG allowed for signatures
+  if (signatureFile.mimetype.toLowerCase() !== "image/png") {
+    throw new BadRequestError("Invalid signature file type. Only PNG images are allowed");
+  }
+
+  return {
+    name: signatureFile.name,
+    data: signatureFile.data,
+    mimetype: signatureFile.mimetype,
+    size: signatureFile.size,
+  };
+}
+
+/**
  * Helper function to validate page margins object
  */
 function validatePageMargins(margins: any): boolean {
@@ -123,6 +159,9 @@ export const updateDocumentLayoutConfig: RequestHandler = asyncHandler(
       // Extract logo file if provided
       const logoFile = extractLogoFile(req.files?.logo);
 
+      // Extract signature file if provided
+      const signatureFile = extractSignatureFile(req.files?.signature);
+
       const data: UpdateLayoutConfigData = {
         logo_position,
         page_margins: parsedMargins,
@@ -131,6 +170,7 @@ export const updateDocumentLayoutConfig: RequestHandler = asyncHandler(
       const layoutConfig = await updateDocumentLayoutConfigService({
         data,
         logoFile,
+        signatureFile,
       });
 
       res.json({
@@ -194,8 +234,11 @@ export const getDocumentLayoutDefaults: RequestHandler = asyncHandler(
 
         // File upload constraints
         max_logo_file_size: LOGO_MAX_FILE_SIZE,
+        max_signature_file_size: SIGNATURE_MAX_FILE_SIZE,
         allowed_image_types: ALLOWED_IMAGE_TYPES,
+        signature_allowed_types: ["image/png"], // Only PNG for signatures
         logo_form_field_name: LOGO_FORM_FIELD_NAME,
+        signature_form_field_name: SIGNATURE_FORM_FIELD_NAME,
 
         // Validation constraints
         margin_constraints: {

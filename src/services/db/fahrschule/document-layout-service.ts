@@ -8,6 +8,7 @@ import sharp from "sharp";
 
 // Logo upload specific configurations
 const LOGO_MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+const SIGNATURE_MAX_FILE_SIZE = 1 * 1024 * 1024; // 1MB
 const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
   "image/jpg",
@@ -17,6 +18,7 @@ const ALLOWED_IMAGE_TYPES = [
   "image/svg+xml",
 ];
 const LOGO_FORM_FIELD_NAME = "logo";
+const SIGNATURE_FORM_FIELD_NAME = "signature";
 const DEFAULT_PAGE_MARGINS = {
   top: 72, // 1 inch in points (72 points = 1 inch)
   right: 72,
@@ -39,6 +41,13 @@ type LogoPosition =
   | "HEADER_RIGHT";
 
 interface LogoUploadData {
+  name: string;
+  data: Buffer;
+  mimetype: string;
+  size: number;
+}
+
+interface SignatureUploadData {
   name: string;
   data: Buffer;
   mimetype: string;
@@ -140,20 +149,75 @@ export async function uploadLogoService({
 }
 
 /**
+ * Validates signature file upload constraints
+ */
+function validateSignatureFile(file: LogoUploadData): void {
+  // Check file size
+  if (file.size > SIGNATURE_MAX_FILE_SIZE) {
+    throw new BadRequestError(
+      `Signature file size exceeds maximum allowed size of ${SIGNATURE_MAX_FILE_SIZE / (1024 * 1024)}MB`
+    );
+  }
+
+  // Check file type - signatures should be PNG for transparency
+  if (file.mimetype.toLowerCase() !== "image/png") {
+    throw new BadRequestError("Signature file must be PNG format");
+  }
+
+  // Check file has data
+  if (!file.data || file.data.length === 0) {
+    throw new BadRequestError("Signature file data is empty");
+  }
+}
+
+/**
+ * Uploads signature to private S3 bucket and creates file record
+ */
+export async function uploadSignatureService({
+  file,
+  tx,
+}: {
+  file: LogoUploadData;
+  tx?: Prisma.TransactionClient;
+}): Promise<{ fileRecord: any }> {
+  // Validate file constraints
+  validateSignatureFile(file);
+
+  // Upload to private S3 bucket
+  const { fileRecord } = await uploadFileService({
+    file: {
+      name: `school_signature_${Date.now()}.png`,
+      data: file.data,
+      mimetype: file.mimetype,
+      size: file.size,
+    },
+    bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
+    tx,
+  });
+
+  return { fileRecord };
+}
+
+/**
  * Updates the global document layout configuration
  */
 export async function updateDocumentLayoutConfigService({
   data,
   logoFile,
+  signatureFile,
 }: {
   data: UpdateLayoutConfigData;
   logoFile?: LogoUploadData;
+  signatureFile?: LogoUploadData;
 }): Promise<any> {
   return await prisma.$transaction(async tx => {
     // Get the current configuration (should only be one)
     const existingConfig = await tx.documentLayoutConfiguration.findFirst({
       where: { deleted_at: null },
-      include: { logo_file: true },
+      include: {
+        logo_file: true,
+        signature_file: true,
+      },
     });
 
     if (!existingConfig) {
@@ -162,6 +226,7 @@ export async function updateDocumentLayoutConfigService({
 
     let logoFileId = existingConfig.logo_file_id;
     let logoType = existingConfig.logo_type;
+    let signatureFileId = existingConfig.signature_file_id;
 
     // Upload new logo if provided
     if (logoFile) {
@@ -170,10 +235,17 @@ export async function updateDocumentLayoutConfigService({
       logoType = logoUploadResult.logoType;
     }
 
+    // Upload new signature if provided
+    if (signatureFile) {
+      const signatureUploadResult = await uploadSignatureService({ file: signatureFile, tx });
+      signatureFileId = signatureUploadResult.fileRecord.id;
+    }
+
     // Update configuration
     const updateData: any = {
       logo_file_id: logoFileId,
       logo_type: logoType,
+      signature_file_id: signatureFileId,
     };
 
     // Only include logo_position if explicitly provided
@@ -201,6 +273,7 @@ export async function updateDocumentLayoutConfigService({
       data: updateData,
       include: {
         logo_file: true,
+        signature_file: true,
       },
     });
 
@@ -245,7 +318,10 @@ function normalizePageMargins(margins: any): typeof DEFAULT_PAGE_MARGINS {
 export async function getDocumentLayoutConfigService(): Promise<any | null> {
   const config = await prisma.documentLayoutConfiguration.findFirst({
     where: { deleted_at: null },
-    include: { logo_file: true },
+    include: {
+      logo_file: true,
+      signature_file: true,
+    },
     orderBy: { created_at: "desc" },
   });
 
@@ -268,6 +344,21 @@ export async function getDocumentLayoutConfigService(): Promise<any | null> {
     }
   }
 
+  // Generate presigned URL for signature if it exists
+  if (config.signature_file_id && config.signature_file) {
+    try {
+      const signatureUrl = await getFileSignedUrl(config.signature_file_id, 7200); // 2 hour expiry for PDF generation
+      // Replace the URL in the signature_file object
+      config.signature_file.url = signatureUrl;
+    } catch (error) {
+      console.warn(
+        `Failed to generate presigned URL for signature file ${config.signature_file_id}:`,
+        error
+      );
+      // Keep the original URL if presigned URL generation fails
+    }
+  }
+
   return config;
 }
 
@@ -278,12 +369,14 @@ export function getDefaultPageMargins() {
   return DEFAULT_PAGE_MARGINS;
 }
 
-export type { LogoType, LogoPosition, LogoUploadData, UpdateLayoutConfigData };
+export type { LogoType, LogoPosition, LogoUploadData, SignatureUploadData, UpdateLayoutConfigData };
 
 export {
   LOGO_MAX_FILE_SIZE,
+  SIGNATURE_MAX_FILE_SIZE,
   ALLOWED_IMAGE_TYPES,
   LOGO_FORM_FIELD_NAME,
+  SIGNATURE_FORM_FIELD_NAME,
   MARGIN_MIN_VALUE,
   MARGIN_MAX_VALUE,
   POINTS_PER_INCH,
