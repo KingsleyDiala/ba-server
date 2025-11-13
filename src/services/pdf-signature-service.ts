@@ -8,8 +8,8 @@ import { TipTapDocument, TipTapNode } from "../utils/tiptap-utils.js";
 const s3Client = new S3Client({
   region: env.AWS_REGION,
   credentials: {
-    accessKeyId: env.AWS_ACCESS_KEY_ID!,
-    secretAccessKey: env.AWS_SECRET_ACCESS_KEY!,
+    accessKeyId: env.AWS_ACCESS_KEY_ID ?? "",
+    secretAccessKey: env.AWS_SECRET_ACCESS_KEY ?? "",
   },
 });
 
@@ -58,7 +58,12 @@ async function fetchFileFromS3(file: { bucket: string; file_name: string }): Pro
   });
 
   const response = await s3Client.send(command);
-  const buffer = await response.Body!.transformToByteArray();
+
+  if (!response.Body) {
+    throw new Error("Failed to fetch file from S3: No response body");
+  }
+
+  const buffer = await response.Body.transformToByteArray();
   return Buffer.from(buffer);
 }
 
@@ -132,7 +137,7 @@ async function findSignaturePlaceholderInPDF(
           y: DEFAULT_SIGNATURE_CONFIG.marginBottom,
         };
       }
-    } catch (error) {
+    } catch (_error) {
       console.warn(`Could not process page ${i} for signature detection`);
     }
   }
