@@ -151,7 +151,7 @@ export async function uploadLogoService({
 /**
  * Validates signature file upload constraints
  */
-function validateSignatureFile(file: LogoUploadData): void {
+function validateSignatureFile(file: SignatureUploadData): void {
   // Check file size
   if (file.size > SIGNATURE_MAX_FILE_SIZE) {
     throw new BadRequestError(
@@ -177,7 +177,7 @@ export async function uploadSignatureService({
   file,
   tx,
 }: {
-  file: LogoUploadData;
+  file: SignatureUploadData;
   tx?: Prisma.TransactionClient;
 }): Promise<{ fileRecord: any }> {
   // Validate file constraints
@@ -208,77 +208,83 @@ export async function updateDocumentLayoutConfigService({
 }: {
   data: UpdateLayoutConfigData;
   logoFile?: LogoUploadData;
-  signatureFile?: LogoUploadData;
+  signatureFile?: SignatureUploadData;
 }): Promise<any> {
-  return await prisma.$transaction(async tx => {
-    // Get the current configuration (should only be one)
-    const existingConfig = await tx.documentLayoutConfiguration.findFirst({
-      where: { deleted_at: null },
-      include: {
-        logo_file: true,
-        signature_file: true,
-      },
-    });
+  return await prisma.$transaction(
+    async tx => {
+      // Get the current configuration (should only be one)
+      const existingConfig = await tx.documentLayoutConfiguration.findFirst({
+        where: { deleted_at: null },
+        include: {
+          logo_file: true,
+          signature_file: true,
+        },
+      });
 
-    if (!existingConfig) {
-      throw new NotFoundError("Document layout configuration not found");
-    }
-
-    let logoFileId = existingConfig.logo_file_id;
-    let logoType = existingConfig.logo_type;
-    let signatureFileId = existingConfig.signature_file_id;
-
-    // Upload new logo if provided
-    if (logoFile) {
-      const logoUploadResult = await uploadLogoService({ file: logoFile, tx });
-      logoFileId = logoUploadResult.fileRecord.id;
-      logoType = logoUploadResult.logoType;
-    }
-
-    // Upload new signature if provided
-    if (signatureFile) {
-      const signatureUploadResult = await uploadSignatureService({ file: signatureFile, tx });
-      signatureFileId = signatureUploadResult.fileRecord.id;
-    }
-
-    // Update configuration
-    const updateData: any = {
-      logo_file_id: logoFileId,
-      logo_type: logoType,
-      signature_file_id: signatureFileId,
-    };
-
-    // Only include logo_position if explicitly provided
-    if (data.logo_position !== undefined) {
-      updateData.logo_position = data.logo_position;
-    }
-
-    // Only include page_margins if explicitly provided
-    // Use Object.keys check to ensure we update even when margins contain 0 values
-    if (data.page_margins !== undefined && data.page_margins !== null) {
-      // Ensure it's a proper object, not a string
-      if (typeof data.page_margins === "string") {
-        try {
-          updateData.page_margins = JSON.parse(data.page_margins);
-        } catch {
-          throw new BadRequestError("Invalid page_margins format");
-        }
-      } else {
-        updateData.page_margins = data.page_margins;
+      if (!existingConfig) {
+        throw new NotFoundError("Document layout configuration not found");
       }
+
+      let logoFileId = existingConfig.logo_file_id;
+      let logoType = existingConfig.logo_type;
+      let signatureFileId = existingConfig.signature_file_id;
+
+      // Upload new logo if provided
+      if (logoFile) {
+        const logoUploadResult = await uploadLogoService({ file: logoFile, tx });
+        logoFileId = logoUploadResult.fileRecord.id;
+        logoType = logoUploadResult.logoType;
+      }
+
+      // Upload new signature if provided
+      if (signatureFile) {
+        const signatureUploadResult = await uploadSignatureService({ file: signatureFile, tx });
+        signatureFileId = signatureUploadResult.fileRecord.id;
+      }
+
+      // Update configuration
+      const updateData: any = {
+        logo_file_id: logoFileId,
+        logo_type: logoType,
+        signature_file_id: signatureFileId,
+      };
+
+      // Only include logo_position if explicitly provided
+      if (data.logo_position !== undefined) {
+        updateData.logo_position = data.logo_position;
+      }
+
+      // Only include page_margins if explicitly provided
+      // Use Object.keys check to ensure we update even when margins contain 0 values
+      if (data.page_margins !== undefined && data.page_margins !== null) {
+        // Ensure it's a proper object, not a string
+        if (typeof data.page_margins === "string") {
+          try {
+            updateData.page_margins = JSON.parse(data.page_margins);
+          } catch {
+            throw new BadRequestError("Invalid page_margins format");
+          }
+        } else {
+          updateData.page_margins = data.page_margins;
+        }
+      }
+
+      const updatedConfig = await tx.documentLayoutConfiguration.update({
+        where: { id: existingConfig.id },
+        data: updateData,
+        include: {
+          logo_file: true,
+          signature_file: true,
+        },
+      });
+
+      return updatedConfig;
+    },
+    {
+      maxWait: 10000, // Maximum time to wait to start transaction (10 seconds)
+      timeout: 30000, // Maximum time transaction can run (30 seconds) - allows for S3 uploads
     }
-
-    const updatedConfig = await tx.documentLayoutConfiguration.update({
-      where: { id: existingConfig.id },
-      data: updateData,
-      include: {
-        logo_file: true,
-        signature_file: true,
-      },
-    });
-
-    return updatedConfig;
-  });
+  );
 }
 
 /**
