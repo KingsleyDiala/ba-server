@@ -129,7 +129,8 @@
     "training_hours_config_incomplete": "Ausbildungsstunden-Konfiguration unvollständig für Führerscheinklasse '{{licenseClass}}'",
     "failed_generate_all_classes": "Generierung der Ausbildungsverträge für alle Klassen fehlgeschlagen",
     "no_documents_generated_any_class": "Es wurden keine Dokumente für irgendeine Klasse generiert",
-    "class_error_format": "Klasse '{{className}}': {{errorMessage}}"
+    "class_error_format": "Klasse '{{className}}': {{errorMessage}}",
+    "school_signature_required_but_not_configured": "Dieses Dokument erfordert eine Fahrschul-Unterschrift, aber es wurde keine Unterschrift konfiguriert. Bitte laden Sie eine Fahrschul-Unterschrift in den Dokumentlayout-Einstellungen hoch, bevor Sie dieses Dokument generieren."
   },
   "appointment": {
     "documents_must_be_signed": "Der Termin kann nicht gebucht werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie einen Termin buchen.",

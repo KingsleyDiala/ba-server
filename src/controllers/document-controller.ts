@@ -270,7 +270,24 @@ export const signDocumentController: RequestHandler = asyncHandler(
         size: signatureFile.size,
       };
 
-      const document = await signStudentDocument(id, fileData);
+      // Extract signature type from request body
+      const signatureType = (req.body as any).signatureType as
+        | "student"
+        | "instructor"
+        | "guardian"
+        | undefined;
+
+      // Validate signature type if provided
+      if (signatureType) {
+        const VALID_SIGNATURE_TYPES = ["student", "instructor", "guardian"];
+        if (!VALID_SIGNATURE_TYPES.includes(signatureType)) {
+          throw new BadRequestError(
+            `Invalid signature type: ${signatureType}. Must be one of: ${VALID_SIGNATURE_TYPES.join(", ")}`
+          );
+        }
+      }
+
+      const document = await signStudentDocument(id, fileData, signatureType || "student");
 
       res.status(200).json({
         success: true,

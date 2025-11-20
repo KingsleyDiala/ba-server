@@ -4,8 +4,8 @@ import prisma from "../prismaClient.js";
 import { BadRequestError, NotFoundError } from "../middleware/appError.js";
 import { env } from "../config/env.js";
 import { uploadFileService, deleteFileService } from "./db/fahrschule/files-service.js";
+import { getFileSignedUrl } from "./files/signedUrlService.js";
 import { createServiceMessages } from "../utils/service-translation-helper.js";
-import { embedSignatureInPDF } from "./pdf-signature-service.js";
 import {
   DocumentType,
   DocumentTemplateStatus,
@@ -1141,6 +1141,47 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
       // Fetch the global layout configuration
       const layoutConfig = await getDocumentLayoutConfigService();
 
+      // Check if document requires drivingSchool signature and validate configuration
+      if (renderedContent.includes('data-type="drivingSchool"')) {
+        if (!layoutConfig?.signature_file_id || !layoutConfig?.signature_file?.url) {
+          // Clean up the created document
+          await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
+          throw new BadRequestError(
+            localizedSm.custom("document.school_signature_required_but_not_configured")
+          );
+        }
+
+        // Replace placeholder with actual signature image in HTML before PDF generation
+        try {
+          const placeholderRegex =
+            /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>.*?<div class="signature-label"[^>]*>.*?<\/div>\s*<\/div>/gis;
+
+          renderedContent = renderedContent.replace(placeholderRegex, match => {
+            // Extract dimensions from the placeholder
+            const widthMatch = match.match(/data-width="(\d+)"/);
+            const heightMatch = match.match(/data-height="(\d+)"/);
+            const width = widthMatch ? widthMatch[1] : "150";
+            const height = heightMatch ? heightMatch[1] : "75";
+
+            // Extract the label if present
+            const labelMatch = match.match(/<div class="signature-label"[^>]*>(.*?)<\/div>/);
+            const label = labelMatch ? labelMatch[1] : "";
+
+            // Replace with signature image and dashed line (always rendered) - add page-break-inside: avoid
+            return `
+              <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
+                ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
+                <img src="${layoutConfig.signature_file!.url}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+                <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
+              </div>
+            `.trim();
+          });
+        } catch (error) {
+          console.error("Failed to inject school signature in HTML:", error);
+          // Continue with original HTML if injection fails
+        }
+      }
+
       // Generate PDF using existing Puppeteer infrastructure with layout configuration
       // Use German as default language for documents
       const pdfBuffer = await generateDocumentPDF(renderedContent, "de", layoutConfig);
@@ -1213,12 +1254,33 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
 
 export async function signStudentDocument(
   documentId: string,
-  signatureFile: DocumentSignatureFileData
+  signatureFile: DocumentSignatureFileData,
+  signatureType: "student" | "instructor" | "guardian" = "student"
 ) {
   try {
+    // Validate signature type
+    const VALID_SIGNATURE_TYPES = ["student", "instructor", "guardian"];
+    if (!VALID_SIGNATURE_TYPES.includes(signatureType)) {
+      throw new BadRequestError(
+        `Invalid signature type: ${signatureType}. Must be one of: ${VALID_SIGNATURE_TYPES.join(", ")}`
+      );
+    }
+
     const document = await prisma.studentDocument.findUnique({
       where: { id: documentId },
-      include: { template: true },
+      include: {
+        template: {
+          include: {
+            template_versions: {
+              where: { is_active: true },
+              take: 1,
+            },
+          },
+        },
+        student: {
+          include: { branch: true },
+        },
+      },
     });
 
     if (!document) {
@@ -1233,6 +1295,25 @@ export async function signStudentDocument(
       throw new BadRequestError("Document has no PDF file to sign");
     }
 
+    const activeVersion = document.template.template_versions[0];
+    if (!activeVersion) {
+      throw new BadRequestError("No active template version found");
+    }
+
+    // Regenerate HTML to check for signature placeholder
+    const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+    let renderedContent = processTipTapTemplate(
+      tipTapDoc,
+      document.variables_data as Record<string, any>
+    );
+
+    // Verify document has this signature type placeholder
+    if (!renderedContent.includes(`data-type="${signatureType}"`)) {
+      throw new BadRequestError(
+        `Document does not have a ${signatureType} signature placeholder. Cannot sign with this signature type.`
+      );
+    }
+
     // STEP 1: Upload signature image to S3 (for audit trail)
     const { fileRecord: signatureFileRecord } = await uploadFileService({
       file: signatureFile,
@@ -1240,22 +1321,102 @@ export async function signStudentDocument(
     });
 
     try {
-      // STEP 2: Embed signature in PDF (replaces original PDF in S3)
-      await embedSignatureInPDF(
-        document.pdf_file_id,
-        signatureFileRecord.id,
-        documentId,
-        "student" // Default signature type
+      // Use the uploaded signature file directly (already in S3)
+      // Generate presigned URL for the signature
+      const signaturePresignedUrl = await getFileSignedUrl(signatureFileRecord.id, 7200);
+
+      // Check if placeholder exists in content
+      if (!renderedContent.includes(`data-type="${signatureType}"`)) {
+        throw new BadRequestError(
+          `Document does not contain a ${signatureType} signature placeholder in the rendered HTML.`
+        );
+      }
+
+      // STEP 2: Inject the signature in HTML
+      // Match the entire signature placeholder div including nested content
+      const placeholderRegex = new RegExp(
+        `<div[^>]*class="signature-placeholder"[^>]*data-type="${signatureType}"[^>]*>.*?<div class="signature-label"[^>]*>.*?</div>\\s*</div>`,
+        "gis"
       );
 
-      // STEP 3: Update document status
+      renderedContent = renderedContent.replace(placeholderRegex, match => {
+        // Extract dimensions from the placeholder
+        const widthMatch = match.match(/data-width="(\d+)"/);
+        const heightMatch = match.match(/data-height="(\d+)"/);
+        const width = widthMatch ? widthMatch[1] : "150";
+        const height = heightMatch ? heightMatch[1] : "75";
+
+        // Extract the label if present
+        const labelMatch = match.match(/<div class="signature-label"[^>]*>(.*?)<\/div>/);
+        const label = labelMatch ? labelMatch[1] : "";
+
+        // Replace with signature image and dashed line - tight spacing like driving school signature
+        return `
+          <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
+            ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
+            <img src="${signaturePresignedUrl}" alt="${signatureType} Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+            <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
+          </div>
+        `.trim();
+      });
+
+      // STEP 3: Also inject school signature if exists
+      const layoutConfig = await getDocumentLayoutConfigService();
+      if (
+        layoutConfig?.signature_file_id &&
+        layoutConfig?.signature_file?.url &&
+        renderedContent.includes('data-type="drivingSchool"')
+      ) {
+        const schoolPlaceholderRegex =
+          /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>.*?<div class="signature-label"[^>]*>.*?<\/div>\s*<\/div>/gis;
+
+        renderedContent = renderedContent.replace(schoolPlaceholderRegex, match => {
+          const widthMatch = match.match(/data-width="(\d+)"/);
+          const heightMatch = match.match(/data-height="(\d+)"/);
+          const width = widthMatch ? widthMatch[1] : "150";
+          const height = heightMatch ? heightMatch[1] : "75";
+
+          const labelMatch = match.match(/<div class="signature-label"[^>]*>(.*?)<\/div>/);
+          const label = labelMatch ? labelMatch[1] : "";
+
+          return `
+            <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
+              ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
+              <img src="${layoutConfig.signature_file!.url}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+              <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
+            </div>
+          `.trim();
+        });
+      }
+
+      // STEP 4: Generate new PDF with signature
+      const pdfBuffer = await generateDocumentPDF(renderedContent, "de", layoutConfig);
+
+      // STEP 5: Upload new PDF
+      const fileName = `${document.document_type.toLowerCase()}_signed_${Date.now()}.pdf`;
+      const { fileRecord: newPdfFile } = await uploadFileService({
+        file: {
+          name: fileName,
+          data: pdfBuffer,
+          mimetype: "application/pdf",
+          size: pdfBuffer.length,
+        },
+        bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
+      });
+
+      // STEP 6: Delete old PDF
+      if (document.pdf_file_id) {
+        await deleteFileService(document.pdf_file_id);
+      }
+
+      // STEP 7: Update document status
       const updatedDocument = await prisma.studentDocument.update({
         where: { id: documentId },
         data: {
           status: StudentDocumentStatus.SIGNED,
           signed_at: new Date(),
           signature_file_id: signatureFileRecord.id,
-          // pdf_file_id stays the same (file was replaced in S3)
+          pdf_file_id: newPdfFile.id,
         },
         include: {
           student: {
@@ -1269,7 +1430,7 @@ export async function signStudentDocument(
 
       return updatedDocument;
     } catch (updateError) {
-      // Rollback: Clean up uploaded signature file if PDF embedding or update fails
+      // Rollback: Clean up uploaded signature file if PDF generation or update fails
       await deleteFileService(signatureFileRecord.id);
       throw updateError;
     }
@@ -1935,6 +2096,45 @@ export async function generateDocumentTemplatePreview(
 
     // Get layout configuration for logo support
     const layoutConfig = await getDocumentLayoutConfigService();
+
+    // Check if there's a school signature configured and if the template has drivingSchool placeholders
+    // Replace placeholder with actual signature image in HTML before PDF generation
+    if (
+      layoutConfig?.signature_file_id &&
+      layoutConfig?.signature_file?.url &&
+      renderedContent.includes('data-type="drivingSchool"')
+    ) {
+      try {
+        // Replace the signature placeholder with the actual signature image
+        // Find the placeholder div and replace it with an img tag
+        const placeholderRegex =
+          /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>.*?<div class="signature-label"[^>]*>.*?<\/div>\s*<\/div>/gis;
+
+        renderedContent = renderedContent.replace(placeholderRegex, match => {
+          // Extract dimensions from the placeholder
+          const widthMatch = match.match(/data-width="(\d+)"/);
+          const heightMatch = match.match(/data-height="(\d+)"/);
+          const width = widthMatch ? widthMatch[1] : "150";
+          const height = heightMatch ? heightMatch[1] : "75";
+
+          // Extract the label if present
+          const labelMatch = match.match(/<div class="signature-label"[^>]*>(.*?)<\/div>/);
+          const label = labelMatch ? labelMatch[1] : "";
+
+          // Replace with signature image and dashed line (always rendered) - add page-break-inside: avoid
+          return `
+            <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
+              ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
+              <img src="${layoutConfig.signature_file!.url}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+              <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
+            </div>
+          `.trim();
+        });
+      } catch (error) {
+        console.error("Failed to inject school signature in HTML:", error);
+        // Continue with original HTML if injection fails
+      }
+    }
 
     const format = options.format || "pdf";
     const pageSize = options.options?.page_size || "A4";

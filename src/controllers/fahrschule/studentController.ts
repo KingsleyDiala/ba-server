@@ -515,10 +515,27 @@ const signStudentDocumentController: RequestHandler<SignDocumentParams, any, {}>
         size: signatureFile.size,
       };
 
+      // Extract signature type from request body
+      const signatureType = (req.body as any).signatureType as
+        | "student"
+        | "instructor"
+        | "guardian"
+        | undefined;
+
+      // Validate signature type if provided
+      if (signatureType) {
+        const VALID_SIGNATURE_TYPES = ["student", "instructor", "guardian"];
+        if (!VALID_SIGNATURE_TYPES.includes(signatureType)) {
+          throw new BadRequestError(
+            `Invalid signature type: ${signatureType}. Must be one of: ${VALID_SIGNATURE_TYPES.join(", ")}`
+          );
+        }
+      }
+
       // Import the document service function
       const { signStudentDocument } = await import("../../services/document-service.js");
 
-      const document = await signStudentDocument(documentId, fileData);
+      const document = await signStudentDocument(documentId, fileData, signatureType || "student");
 
       res.status(200).json(document);
     } catch (error) {

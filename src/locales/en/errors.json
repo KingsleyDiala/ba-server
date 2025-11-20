@@ -129,7 +129,8 @@
     "training_hours_config_incomplete": "Training hours configuration incomplete for license class '{{licenseClass}}'",
     "failed_generate_all_classes": "Failed to generate training contracts for all classes",
     "no_documents_generated_any_class": "No documents were generated for any class",
-    "class_error_format": "Class '{{className}}': {{errorMessage}}"
+    "class_error_format": "Class '{{className}}': {{errorMessage}}",
+    "school_signature_required_but_not_configured": "This document requires a school signature, but no signature has been configured. Please upload a school signature in the document layout settings before generating this document."
   },
   "appointment": {
     "documents_must_be_signed": "Cannot book appointment. The following documents must be signed first: {{documentTypes}}. Please sign these documents before booking an appointment.",

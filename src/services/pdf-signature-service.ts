@@ -380,3 +380,102 @@ export function getAllSignaturePlaceholders(
   traverse(templateContent);
   return placeholders;
 }
+
+/**
+ * Embed school signature in a preview PDF buffer
+ * This function searches for driving school signature placeholders (data-type="drivingSchool")
+ * and embeds the school signature image if one is configured
+ *
+ * @param pdfBuffer - The PDF buffer to modify
+ * @param signatureFileId - ID of the school signature file
+ * @param htmlContent - The HTML content that was used to generate the PDF (to find placeholder position)
+ * @returns Modified PDF buffer with school signature embedded
+ */
+export async function embedSchoolSignatureInPreview(
+  pdfBuffer: Buffer,
+  signatureFileId: string,
+  htmlContent?: string
+): Promise<Buffer> {
+  try {
+    // Fetch signature file from database
+    const signatureFile = await prisma.file.findUnique({
+      where: { id: signatureFileId },
+    });
+
+    if (!signatureFile) {
+      console.warn(`School signature file not found: ${signatureFileId}`);
+      return pdfBuffer;
+    }
+
+    // Fetch signature image from S3
+    const signatureBytes = await fetchFileFromS3(signatureFile);
+
+    // Load PDF document
+    const pdfDoc = await PDFDocument.load(pdfBuffer);
+
+    // Embed signature image
+    const signatureImage = await embedSignatureImage(pdfDoc, signatureBytes, signatureFile.type);
+
+    // Extract width and height from HTML placeholder if available
+    let signatureWidth = DEFAULT_SIGNATURE_CONFIG.width;
+    let signatureHeight = DEFAULT_SIGNATURE_CONFIG.height;
+
+    if (htmlContent) {
+      // Try to extract dimensions from the HTML placeholder
+      const widthMatch = htmlContent.match(/data-type="drivingSchool"[^>]*data-width="(\d+)"/);
+      const heightMatch = htmlContent.match(/data-type="drivingSchool"[^>]*data-height="(\d+)"/);
+
+      if (widthMatch) signatureWidth = parseInt(widthMatch[1], 10);
+      if (heightMatch) signatureHeight = parseInt(heightMatch[1], 10);
+    }
+
+    // Since we can't easily extract exact position from PDF without complex parsing,
+    // we'll use a heuristic: search for the placeholder div in all pages
+    // The placeholder renders as a bordered div, so it should be on the last page
+    // where signature placeholders typically appear
+    const pages = pdfDoc.getPages();
+
+    // Search from last page backwards (signatures usually at the end)
+    let targetPage = pages[pages.length - 1];
+    let pageIndex = pages.length - 1;
+
+    // Look for placeholder on last few pages
+    for (let i = pages.length - 1; i >= Math.max(0, pages.length - 3); i--) {
+      // For now, we'll embed on the last page
+      // A more sophisticated approach would parse the PDF content
+      targetPage = pages[i];
+      pageIndex = i;
+      break;
+    }
+
+    const { width: pageWidth } = targetPage.getSize();
+
+    // Calculate position - default to bottom-right if we can't determine exact position
+    // In a production system, you might use a PDF parsing library to find the exact placeholder position
+    const marginRight = DEFAULT_SIGNATURE_CONFIG.marginRight;
+    const marginBottom = DEFAULT_SIGNATURE_CONFIG.marginBottom;
+
+    const position: SignaturePosition = {
+      page: targetPage,
+      pageIndex,
+      x: pageWidth - signatureWidth - marginRight,
+      y: marginBottom,
+      width: signatureWidth,
+      height: signatureHeight,
+    };
+
+    // Draw signature on the page
+    await drawSignatureOnPage(targetPage, signatureImage, position, {
+      addBorder: false,
+      addDate: false, // School signatures typically don't include dates
+    });
+
+    // Return modified PDF as buffer
+    const modifiedPdfBytes = await pdfDoc.save();
+    return Buffer.from(modifiedPdfBytes);
+  } catch (error) {
+    console.error("Error embedding school signature in preview:", error);
+    // Return original buffer if embedding fails
+    return pdfBuffer;
+  }
+}

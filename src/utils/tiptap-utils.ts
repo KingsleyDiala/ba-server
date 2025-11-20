@@ -154,15 +154,12 @@ function convertNodeToHTML(node: TipTapNode): string {
 
       return `
         <div class="signature-placeholder" 
-             data-signature-type="${signatureType}" 
-             data-signature-width="${width}" 
-             data-signature-height="${height}"
-             style="width: ${width}px; height: ${height}px; border: 2px dashed #3b82f6; background: #eff6ff; padding: 20px; margin: 20px 0; border-radius: 8px; text-align: center;">
+             data-type="${signatureType}" 
+             data-width="${width}" 
+             data-height="${height}"
+             style="width: ${width}px; height: ${height}px; border: 2px dashed #3b82f6; background: #eff6ff; padding: 20px; margin: 20px 0; border-radius: 8px; text-align: center; page-break-inside: avoid;">
           <div class="signature-label" style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">
             ${label}
-          </div>
-          <div class="signature-line" style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px;">
-            ________________________
           </div>
         </div>
       `.trim();
