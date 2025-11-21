@@ -138,6 +138,13 @@
     "lesson_documents_must_be_signed": "Cannot assign student to lesson. The following documents must be signed first: {{documentTypes}}. Please sign these documents before joining lessons.",
     "training_contract_required": "Training Contract",
     "data_protection_required": "Data Protection Agreement",
-    "terms_conditions_required": "Terms and Conditions"
+    "terms_conditions_required": "Terms and Conditions",
+    "appointment_conflict": "The appointment overlaps with another appointment: {{appointmentType}} scheduled for {{date}} from {{startTime}} to {{endTime}}. Please choose another time.",
+    "already_cancelled": "This appointment has already been cancelled and cannot be cancelled again.",
+    "already_refunded": "This appointment has already been refunded and cannot be cancelled again.",
+    "price_list_item_not_found": "No price list entry has been created yet for the training class {{className}} for the product type \"{{productName}}\" (ID: {{productId}}). Please create a price list entry for this class and product type first.",
+    "training_hours_not_configured": "No training hours have been configured for the training class {{className}} and product type \"{{productName}}\" (ID: {{productId}}). Please configure the training hours for this class and product type first.",
+    "time_slot_not_divisible": "The selected time slot ({{minutes}} minutes) is not divisible by the training hour length configured for this class and product type ({{minsPerHour}} minutes).",
+    "instructor_unavailable": "{{instructorName}} is not available on {{day}}."
   }
 }

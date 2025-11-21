@@ -138,6 +138,13 @@
     "lesson_documents_must_be_signed": "Der Schüler kann nicht zur Unterrichtsstunde hinzugefügt werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie am Unterricht teilnehmen.",
     "training_contract_required": "Ausbildungsvertrag",
     "data_protection_required": "Datenschutzvereinbarung",
-    "terms_conditions_required": "Allgemeine Geschäftsbedingungen"
+    "terms_conditions_required": "Allgemeine Geschäftsbedingungen",
+    "appointment_conflict": "Der Termin überschneidet sich mit einem anderen Termin: {{appointmentType}} der für den {{date}} von {{startTime}} bis {{endTime}} Uhr angesetzt ist. Wähle einen anderen Termin.",
+    "already_cancelled": "Dieser Termin wurde bereits storniert und kann nicht erneut storniert werden.",
+    "already_refunded": "Dieser Termin wurde bereits erstattet und kann nicht erneut storniert werden.",
+    "price_list_item_not_found": "Für die Ausbildungsklasse {{className}} wurde noch kein Preislisteneintrag für den Produkttyp \"{{productName}}\" (ID: {{productId}}) erstellt. Bitte lege zuerst einen Preislisteneintrag für diese Klasse und diesen Produkttyp an.",
+    "training_hours_not_configured": "Für die Ausbildungsklasse {{className}} und den Produkttyp \"{{productName}}\" (ID: {{productId}}) wurden keine Ausbildungsstunden angelegt. Bitte lege zuerst die Ausbildungsstunden für diese Klasse und diesen Produkttyp an.",
+    "time_slot_not_divisible": "Die gewählte Zeitspanne ({{minutes}} Minuten) ist nicht durch die für diese Klasse und diesen Produkttyp festgelegte Ausbildungsstundenlänge ({{minsPerHour}} Minuten) teilbar.",
+    "instructor_unavailable": "{{instructorName}} ist am {{day}} nicht verfügbar."
   }
 }

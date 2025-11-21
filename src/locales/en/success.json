@@ -60,7 +60,9 @@
     "created": "Appointment created successfully",
     "updated": "Appointment updated successfully",
     "cancelled": "Appointment cancelled successfully",
-    "confirmed": "Appointment confirmed successfully"
+    "confirmed": "Appointment confirmed successfully",
+    "deleted": "Appointment deleted successfully",
+    "deleted_multiple": "Appointments deleted successfully"
   },
   "document": {
     "auto_generated_note": "Auto-generated for new student",

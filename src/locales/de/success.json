@@ -60,7 +60,9 @@
     "created": "Termin erfolgreich erstellt",
     "updated": "Termin erfolgreich aktualisiert",
     "cancelled": "Termin erfolgreich storniert",
-    "confirmed": "Termin erfolgreich bestätigt"
+    "confirmed": "Termin erfolgreich bestätigt",
+    "deleted": "Termin erfolgreich gelöscht",
+    "deleted_multiple": "Termine erfolgreich gelöscht"
   },
   "document": {
     "auto_generated_note": "Automatisch für neuen Schüler generiert",

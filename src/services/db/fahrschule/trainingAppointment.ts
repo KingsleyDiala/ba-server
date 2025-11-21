@@ -16,7 +16,10 @@ import {
   ITrainingAppointment,
 } from "@/controllers/fahrschule/appointmentController.js";
 import { messages } from "@/config/messages.js";
-import { serviceMessages } from "../../../utils/service-translation-helper.js";
+import {
+  serviceMessages,
+  createServiceMessages,
+} from "../../../utils/service-translation-helper.js";
 import { getVehicle } from "./vehicles.js";
 import { getStudentService } from "./students.js";
 import { checkClassExist, getClass } from "./classes.js";
@@ -349,7 +352,7 @@ async function validateTrainingAppointmentExist(ids: string | string[]): Promise
   }
 }
 
-async function createDriveAppointment(payload: IRegisterDriveAppointment) {
+async function createDriveAppointment(payload: IRegisterDriveAppointment, language: string = "en") {
   // First, check if student has all required documents signed
   await validateStudentDocumentsForActivity(payload.student, "appointment");
 
@@ -387,14 +390,18 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
 
     const product = await priceListEntryTypeService.getById(payload.product_id);
 
+    const localizedSm = createServiceMessages(language);
+
     const priceListItem = await tx.priceListItem.findFirst({
       where: { class_id: payload.class, entry_type_id: payload.product_id },
     });
     if (!priceListItem) {
       throw new BadRequestError(
-        `Für die Ausbildungsklasse ${classData.name} wurde noch kein Preislisteneintrag 
-        für den Produkttyp "${product.name}" (ID: ${payload.product_id}) erstellt. 
-        Bitte lege zuerst einen Preislisteneintrag für diese Klasse und diesen Produkttyp an.`
+        localizedSm.custom("appointment.price_list_item_not_found", {
+          className: classData.name,
+          productName: product.name,
+          productId: payload.product_id,
+        })
       );
     }
 
@@ -403,8 +410,11 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
     });
     if (!trainingHour) {
       throw new BadRequestError(
-        `Für die Ausbildungsklasse ${classData.name} und den Produkttyp "${product.name}" (ID: ${payload.product_id}) wurden keine 
-        Ausbildungsstunden angelegt. Bitte lege zuerst die Ausbildungsstunden für diese Klasse und diesen Produkttyp an.`
+        localizedSm.custom("appointment.training_hours_not_configured", {
+          className: classData.name,
+          productName: product.name,
+          productId: payload.product_id,
+        })
       );
     }
 
@@ -414,12 +424,15 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
 
     if (diffMin % trainingHour.mins_per_hour !== 0) {
       throw new BadRequestError(
-        `Die gewählte Zeitspanne (${diffMin} Minuten) ist nicht durch die für diese Klasse und diesen 
-        Produkttyp festgelegte Ausbildungsstundenlänge (${trainingHour.mins_per_hour} Minuten) teilbar.`
+        localizedSm.custom("appointment.time_slot_not_divisible", {
+          minutes: diffMin,
+          minsPerHour: trainingHour.mins_per_hour,
+        })
       );
     }
 
-    const slotDay = format(start, "EEEE", { locale: de });
+    const dayLocale = language === "de" ? de : undefined;
+    const slotDay = format(start, "EEEE", { locale: dayLocale });
     const hours = diffMin / trainingHour.mins_per_hour;
 
     const price = new Prisma.Decimal(priceListItem.main_class_price).mul(hours);
@@ -434,7 +447,10 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
 
     if (isInstructorUnavailable(instructor as any, start)) {
       throw new ConflictError(
-        `${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`
+        localizedSm.custom("appointment.instructor_unavailable", {
+          instructorName: `${instructor.first_name} ${instructor.last_name}`,
+          day: slotDay,
+        })
       );
     }
 
@@ -451,30 +467,38 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment) {
 
     if (overlappingAppointment) {
       const appointment = overlappingAppointment;
+      const dateLocale = language === "de" ? de : undefined;
       throw new ConflictError(
-        `Der Termin überschneidet sich mit einem anderen Termin: ${
-          appointment.type
-        } der für den ${format(parseISO(appointment.start.toISOString()), "d.MM.yyyy", {
-          locale: de,
-        })} von ${format(parseISO(appointment.start.toISOString()), "HH:mm", {
-          locale: de,
-        })} bis ${format(parseISO(appointment.end.toISOString()), "HH:mm", {
-          locale: de,
-        })} Uhr angesetzt ist. Wähle einen anderen Termin.`
+        serviceMessages.custom("appointment.appointment_conflict", {
+          appointmentType: appointment.type,
+          date: format(parseISO(appointment.start.toISOString()), "d.MM.yyyy", {
+            locale: dateLocale,
+          }),
+          startTime: format(parseISO(appointment.start.toISOString()), "HH:mm", {
+            locale: dateLocale,
+          }),
+          endTime: format(parseISO(appointment.end.toISOString()), "HH:mm", {
+            locale: dateLocale,
+          }),
+        })
       );
     }
     if (overlappingLessonAppointments) {
       const appointment = overlappingLessonAppointments;
+      const dateLocale = language === "de" ? de : undefined;
       throw new ConflictError(
-        `Der Termin überschneidet sich mit einem anderen Termin: ${
-          appointment.type
-        } der für den ${format(parseISO(appointment.start.toISOString()), "d.MM.yyyy", {
-          locale: de,
-        })} von ${format(parseISO(appointment.start.toISOString()), "HH:mm", {
-          locale: de,
-        })} bis ${format(parseISO(appointment.end.toISOString()), "HH:mm", {
-          locale: de,
-        })} Uhr angesetzt ist. Wähle einen anderen Termin.`
+        serviceMessages.custom("appointment.appointment_conflict", {
+          appointmentType: appointment.type,
+          date: format(parseISO(appointment.start.toISOString()), "d.MM.yyyy", {
+            locale: dateLocale,
+          }),
+          startTime: format(parseISO(appointment.start.toISOString()), "HH:mm", {
+            locale: dateLocale,
+          }),
+          endTime: format(parseISO(appointment.end.toISOString()), "HH:mm", {
+            locale: dateLocale,
+          }),
+        })
       );
     }
 
@@ -530,7 +554,8 @@ async function updateDriveAppointment(
       vehicle_mileage?: string;
       instructor_notes?: string;
     }
-  >
+  >,
+  language: string = "en"
 ) {
   const { product_id, signatureId, ...payload } = data;
   return await prisma.$transaction(
@@ -555,6 +580,18 @@ async function updateDriveAppointment(
 
       // --- Handle cancellation and refund ---
       if (payload.status && payload.status === TrainingAppointmentStatus.CANCELLED) {
+        const localizedSm = createServiceMessages(language);
+
+        // Check if appointment is already cancelled
+        if (current.status === TrainingAppointmentStatus.CANCELLED) {
+          throw new ConflictError(localizedSm.custom("appointment.already_cancelled"));
+        }
+
+        // Check if appointment has already been refunded
+        if (current.is_payment_refunded === true) {
+          throw new ConflictError(localizedSm.custom("appointment.already_refunded"));
+        }
+
         if (payload.refund_customer) {
           // Refund the original payer for the full appointment
           const prevPriceListItem = await tx.priceListItem.findFirst({
@@ -660,6 +697,7 @@ async function updateDriveAppointment(
         classData: Class,
         product: PriceListEntryType;
       if (newClassId && newProductId) {
+        const localizedSm = createServiceMessages(language);
         classData = await getClass(newClassId);
         product = await priceListEntryTypeService.getById(newProductId);
 
@@ -668,8 +706,11 @@ async function updateDriveAppointment(
         });
         if (!priceListItem) {
           throw new BadRequestError(
-            `Für die Ausbildungsklasse ${classData.name} wurde noch kein Preislisteneintrag 
-          für den Produkttyp "${product.name}" (ID: ${newProductId}) erstellt.`
+            localizedSm.custom("appointment.price_list_item_not_found", {
+              className: classData.name,
+              productName: product.name,
+              productId: newProductId,
+            })
           );
         }
 
@@ -678,7 +719,11 @@ async function updateDriveAppointment(
         });
         if (!trainingHour) {
           throw new BadRequestError(
-            `Für die Ausbildungsklasse ${classData.name} und den Produkttyp "${product.name}" (ID: ${newProductId}) wurden keine Ausbildungsstunden angelegt.`
+            localizedSm.custom("appointment.training_hours_not_configured", {
+              className: classData.name,
+              productName: product.name,
+              productId: newProductId,
+            })
           );
         }
       }

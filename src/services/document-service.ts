@@ -1510,8 +1510,14 @@ export async function getStudentDocuments(
     ),
   ]);
 
+  // Add translated document_type to each document
+  const documentsWithTranslation = documents.map(doc => ({
+    ...doc,
+    document_type_translated: getDocumentTypeLabel(doc.document_type, language),
+  }));
+
   return {
-    documents,
+    documents: documentsWithTranslation,
     availableDocumentTypes: allDocumentTypes,
   };
 }

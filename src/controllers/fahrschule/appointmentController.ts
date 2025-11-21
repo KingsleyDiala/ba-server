@@ -14,8 +14,8 @@ import { DrivingAppointmentTypes, TrainingTestType } from "@/services/Types/inde
 import { TrainingAppointmentStatus } from "@prisma/client";
 import { uploadWithCleanup, robustDeleteFile } from "@/services/files/robustFileOps.js";
 import { UploadedFile } from "express-fileupload";
-import { messages } from "@/config/messages.js";
 import { env } from "@/config/env.js";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // @desc        Get appointments
 // route        GET api/v1/test_plans
@@ -94,8 +94,10 @@ const createDriveAppointmentController: RequestHandler<{}, {}, IRegisterDriveApp
   asyncHandler(async (req, res, next) => {
     try {
       const payload = req.body;
+      const language = getLanguageFromReq(req);
+
       // Create appointment
-      const appointment = await createDriveAppointment(payload);
+      const appointment = await createDriveAppointment(payload, language);
 
       if (appointment.isOverlapping) {
         res.status(409).json(appointment.data);
@@ -133,13 +135,15 @@ const updateTestAppointmentController: RequestHandler<
 const deleteAppointmentController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const idsArray: string[] = req.body.ids;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
 
     // Delete Record
     await deleteTrainingAppointments(idsArray);
 
     res.status(200).json({
       deleted: idsArray,
-      message: idsArray.length > 1 ? messages.deleted({ isMultiple: true }) : messages.deleted(),
+      message: idsArray.length > 1 ? rm.appointment.deletedMultiple() : rm.appointment.deleted(),
     });
   } catch (error) {
     next(error);
@@ -160,6 +164,7 @@ const updateDriveAppointmentController: RequestHandler<
   UpdateDriveAppointmentPayload & { signature?: any; bucket?: string }
 > = asyncHandler(async (req, res, next) => {
   const id = req.params.id;
+  const language = getLanguageFromReq(req);
   let signature: UploadedFile | undefined;
   if (req.files && req.files.signature) {
     signature = Array.isArray(req.files.signature) ? req.files.signature[0] : req.files.signature;
@@ -177,7 +182,7 @@ const updateDriveAppointmentController: RequestHandler<
       payload = { ...payload, signatureId };
     }
     // Now perform the DB update
-    const updatedAppointment = await updateDriveAppointment(id, payload);
+    const updatedAppointment = await updateDriveAppointment(id, payload, language);
     if (updatedAppointment.isOverlapping) {
       res.status(409).json(updatedAppointment.data);
     } else {

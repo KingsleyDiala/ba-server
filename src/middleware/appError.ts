@@ -48,9 +48,12 @@ export class NotFoundError extends AppError {
   constructor(
     message: string = "Resource not found",
     details?: Record<string, any>,
-    translationKey: string = "server.not_found"
+    translationKey?: string
   ) {
-    super(message, 404, details, true, translationKey);
+    // Only use translation key if message is the default "Resource not found"
+    const useTranslationKey =
+      message === "Resource not found" ? "server.not_found" : translationKey;
+    super(message, 404, details, true, useTranslationKey);
   }
 }
 
@@ -58,9 +61,11 @@ export class ConflictError extends AppError {
   constructor(
     message: string = "Resource conflict",
     details?: Record<string, any>,
-    translationKey: string = "server.conflict"
+    translationKey?: string
   ) {
-    super(message, 409, details, true, translationKey);
+    // Only use translation key if message is the default "Resource conflict"
+    const useTranslationKey = message === "Resource conflict" ? "server.conflict" : translationKey;
+    super(message, 409, details, true, useTranslationKey);
   }
 }
 
@@ -80,9 +85,12 @@ export class UnauthorizedError extends AppError {
   constructor(
     message: string = "Unauthorized access",
     details?: Record<string, any>,
-    translationKey: string = "server.unauthorized"
+    translationKey?: string
   ) {
-    super(message, 401, details, true, translationKey);
+    // Only use translation key if message is the default "Unauthorized access"
+    const useTranslationKey =
+      message === "Unauthorized access" ? "server.unauthorized" : translationKey;
+    super(message, 401, details, true, useTranslationKey);
   }
 }
 
@@ -90,9 +98,11 @@ export class ForbiddenError extends AppError {
   constructor(
     message: string = "Access forbidden",
     details?: Record<string, any>,
-    translationKey: string = "server.forbidden"
+    translationKey?: string
   ) {
-    super(message, 403, details, true, translationKey);
+    // Only use translation key if message is the default "Access forbidden"
+    const useTranslationKey = message === "Access forbidden" ? "server.forbidden" : translationKey;
+    super(message, 403, details, true, useTranslationKey);
   }
 }
 
@@ -100,9 +110,12 @@ export class InternalServerError extends AppError {
   constructor(
     message: string = "Internal server error",
     details?: Record<string, any>,
-    translationKey: string = "server.internal_error"
+    translationKey?: string
   ) {
-    super(message, 500, details, false, translationKey); // isOperational = false for server errors
+    // Only use translation key if message is the default "Internal server error"
+    const useTranslationKey =
+      message === "Internal server error" ? "server.internal_error" : translationKey;
+    super(message, 500, details, false, useTranslationKey); // isOperational = false for server errors
   }
 }
 

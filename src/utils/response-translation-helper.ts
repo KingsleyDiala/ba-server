@@ -133,6 +133,8 @@ export function createResponseMessages(language: string = "en") {
       updated: () => tSuccess("appointment.updated"),
       cancelled: () => tSuccess("appointment.cancelled"),
       confirmed: () => tSuccess("appointment.confirmed"),
+      deleted: () => tSuccess("appointment.deleted"),
+      deletedMultiple: () => tSuccess("appointment.deleted_multiple"),
     },
 
     // Error messages (for consistency)
