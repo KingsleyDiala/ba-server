@@ -9,6 +9,7 @@ import {
   getStudentInstructorsService,
   validateStudents,
   getStudentFormDependenciesService,
+  validateStudentEmailService,
 } from "@/services/db/fahrschule/students.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 import { UploadedFile } from "express-fileupload";
@@ -554,6 +555,36 @@ const getStudentFormDependenciesController: RequestHandler = asyncHandler(async 
   }
 });
 
+// @desc        Validate student email availability
+// route        GET api/v1/students/validate-email?email=test@example.com
+// @access      Private
+const validateStudentEmailController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { email } = req.query;
+
+    if (!email || typeof email !== "string") {
+      throw new BadRequestError(rm.error.general("validation.email_required"));
+    }
+
+    const result = await validateStudentEmailService(email);
+
+    // Return appropriate status code based on result
+    const statusCode = result.available && result.valid ? 200 : 400;
+
+    res.status(statusCode).json({
+      success: result.available && result.valid,
+      available: result.available,
+      valid: result.valid,
+      message: result.message,
+      details: result.details,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   registerStudent,
   updateStudent,
@@ -567,4 +598,5 @@ export {
   checkStudentDocumentStatusController,
   signStudentDocumentController,
   getStudentFormDependenciesController,
+  validateStudentEmailController,
 };

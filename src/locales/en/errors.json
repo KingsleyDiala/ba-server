@@ -70,7 +70,12 @@
     "must_be_non_zero": "{{field}} must be non-zero",
     "already_exists": "{{entity}} already exists",
     "not_found": "{{entity}} not found",
-    "conflict_exists": "{{message}}"
+    "conflict_exists": "{{message}}",
+    "email_already_in_use": "This email address is already in use",
+    "email_invalid_format": "Email address format is invalid",
+    "email_disposable": "Disposable email addresses are not allowed",
+    "email_undeliverable": "This email address appears to be undeliverable",
+    "email_validation_warning": "Email validation warning: {{reason}}"
   },
   "general": {
     "database_error": "Database operation failed",

@@ -158,6 +158,13 @@ function createStudentValidationSchemas(language: string = "en") {
     }),
   });
 
+  // Validate email query parameter schema
+  const validateEmailQuerySchema = z.object({
+    query: z.object({
+      email: z.string().email(vm.email.invalid()),
+    }),
+  });
+
   return {
     registerStudentSchema,
     updateStudentSchema,
@@ -168,6 +175,7 @@ function createStudentValidationSchemas(language: string = "en") {
     signDocumentSchema,
     getStudentDocumentsSchema,
     getAvailableInstructorsSchema,
+    validateEmailQuerySchema,
   };
 }
 
@@ -213,6 +221,7 @@ export const validateGetStudentDocuments = createValidationMiddleware("getStuden
 export const validateGetAvailableInstructors = createValidationMiddleware(
   "getAvailableInstructorsSchema"
 );
+export const validateStudentEmail = createValidationMiddleware("validateEmailQuerySchema");
 
 // Additional validation helper for file uploads
 export const validateSignatureFileUpload = expressAsyncHandler(

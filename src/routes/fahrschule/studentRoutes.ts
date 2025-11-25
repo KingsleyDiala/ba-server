@@ -12,6 +12,7 @@ import {
   checkStudentDocumentStatusController,
   signStudentDocumentController,
   getStudentFormDependenciesController,
+  validateStudentEmailController,
 } from "@/controllers/fahrschule/studentController.js";
 
 // Utility type to safely cast typed handlers to Express RequestHandler
@@ -29,6 +30,7 @@ import {
   validateStudentDocumentParams,
   validateGetStudentDocuments,
 } from "@/middleware/validators/document-validators.js";
+import { validateStudentEmail } from "@/middleware/validators/student-validators.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
 
@@ -43,6 +45,15 @@ studentRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions("READ_USERS"),
   getStudentFormDependenciesController
+);
+
+// Validate student email availability
+studentRoutes.get(
+  "/validate-email",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_USERS"),
+  validateStudentEmail,
+  validateStudentEmailController
 );
 
 studentRoutes

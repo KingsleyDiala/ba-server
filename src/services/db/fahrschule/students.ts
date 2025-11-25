@@ -637,6 +637,119 @@ async function getStudentFormDependenciesService() {
   };
 }
 
+/**
+ * Validate student email availability
+ * Checks database and optionally validates email deliverability via third-party API
+ */
+async function validateStudentEmailService(email: string): Promise<{
+  available: boolean;
+  valid: boolean;
+  message: string;
+  details?: {
+    format_valid: boolean;
+    mx_found?: boolean;
+    smtp_valid?: boolean;
+    is_disposable?: boolean;
+    deliverability?: string;
+    quality_score?: number;
+  };
+}> {
+  // Check basic email format
+  const { isValidEmailFormat, validateEmailWithAbstractAPI } = await import(
+    "@/utils/email-validation.js"
+  );
+
+  if (!isValidEmailFormat(email)) {
+    return {
+      available: false,
+      valid: false,
+      message: serviceMessages.validation.emailInvalidFormat?.() || "Invalid email format",
+      details: {
+        format_valid: false,
+      },
+    };
+  }
+
+  // Check if email already exists in database
+  const emailExists = await checkStudentExist({ email });
+
+  if (emailExists) {
+    return {
+      available: false,
+      valid: true,
+      message: serviceMessages.validation.emailAlreadyInUse?.() || "Email already in use",
+      details: {
+        format_valid: true,
+      },
+    };
+  }
+
+  // Try third-party validation (non-blocking if it fails)
+  const thirdPartyResult = await validateEmailWithAbstractAPI(email);
+
+  if (thirdPartyResult) {
+    // Check for disposable emails
+    if (thirdPartyResult.is_disposable) {
+      return {
+        available: false,
+        valid: false,
+        message: serviceMessages.validation.emailDisposable?.() || "Disposable emails not allowed",
+        details: {
+          format_valid: true,
+          mx_found: thirdPartyResult.is_mx_found,
+          smtp_valid: thirdPartyResult.is_smtp_valid,
+          is_disposable: true,
+          deliverability: thirdPartyResult.deliverability,
+          quality_score: thirdPartyResult.quality_score,
+        },
+      };
+    }
+
+    // Check deliverability
+    if (thirdPartyResult.deliverability === "UNDELIVERABLE") {
+      return {
+        available: true, // Don't block, but warn
+        valid: false,
+        message:
+          serviceMessages.validation.emailUndeliverable?.() || "Email appears to be undeliverable",
+        details: {
+          format_valid: true,
+          mx_found: thirdPartyResult.is_mx_found,
+          smtp_valid: thirdPartyResult.is_smtp_valid,
+          is_disposable: false,
+          deliverability: thirdPartyResult.deliverability,
+          quality_score: thirdPartyResult.quality_score,
+        },
+      };
+    }
+
+    // Email is valid and available
+    return {
+      available: true,
+      valid: true,
+      message: "Email is valid and available",
+      details: {
+        format_valid: true,
+        mx_found: thirdPartyResult.is_mx_found,
+        smtp_valid: thirdPartyResult.is_smtp_valid,
+        is_disposable: false,
+        deliverability: thirdPartyResult.deliverability,
+        quality_score: thirdPartyResult.quality_score,
+      },
+    };
+  }
+
+  // Third-party validation failed/unavailable - return basic validation only
+  return {
+    available: true,
+    valid: true,
+    message: "Email is available (basic validation only)",
+    details: {
+      format_valid: true,
+    },
+  };
+}
+
 export {
   getAllStudentsService,
   getStudentService,
@@ -647,6 +760,7 @@ export {
   validateStudents,
   getStudentInstructorsService,
   getStudentFormDependenciesService,
+  validateStudentEmailService,
 };
 
 export type StudentCreateInput = {

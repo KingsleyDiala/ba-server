@@ -70,7 +70,12 @@
     "must_be_non_zero": "{{field}} darf nicht null sein",
     "already_exists": "{{entity}} existiert bereits",
     "not_found": "{{entity}} nicht gefunden",
-    "conflict_exists": "{{message}}"
+    "conflict_exists": "{{message}}",
+    "email_already_in_use": "Diese E-Mail-Adresse wird bereits verwendet",
+    "email_invalid_format": "E-Mail-Adressformat ist ungültig",
+    "email_disposable": "Wegwerf-E-Mail-Adressen sind nicht erlaubt",
+    "email_undeliverable": "Diese E-Mail-Adresse scheint nicht zustellbar zu sein",
+    "email_validation_warning": "E-Mail-Validierungswarnung: {{reason}}"
   },
   "general": {
     "database_error": "Datenbankoperation fehlgeschlagen",

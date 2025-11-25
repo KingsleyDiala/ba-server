@@ -98,5 +98,9 @@
     "stats_retrieved": "Benachrichtigungsstatistiken erfolgreich abgerufen",
     "bulk_operation_success_title": "Massenvorgang abgeschlossen",
     "bulk_operation_success_message": "{{operationType}} erfolgreich abgeschlossen: {{successCount}} {{entityType}} verarbeitet"
+  },
+  "validation": {
+    "email_available": "E-Mail-Adresse ist verfügbar",
+    "email_valid": "E-Mail-Adresse ist gültig und zustellbar"
   }
 }

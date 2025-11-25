@@ -31,6 +31,7 @@ const envSchema = z.object({
   AWS_S3_PRIVATE_BUCKET_NAME: z.string(),
   NEXTAUTH_SECRET: z.string(),
   SENDGRID_SENDER_EMAIL: z.string(),
+  ABSTRACT_API_KEY: z.string().optional(),
 });
 
 // Parse environment variables with better error handling for tests

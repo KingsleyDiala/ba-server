@@ -77,6 +77,12 @@ export function createServiceMessages(language: string = "en") {
         tError("validation.invalid_ids", { entity, ids }),
       alreadyExists: (entity: string) => tError("validation.already_exists", { entity }),
       notFound: (entity: string) => tError("validation.not_found", { entity }),
+      emailAlreadyInUse: () => tError("validation.email_already_in_use"),
+      emailInvalidFormat: () => tError("validation.email_invalid_format"),
+      emailDisposable: () => tError("validation.email_disposable"),
+      emailUndeliverable: () => tError("validation.email_undeliverable"),
+      emailValidationWarning: (reason: string) =>
+        tError("validation.email_validation_warning", { reason }),
     },
 
     // General service errors
