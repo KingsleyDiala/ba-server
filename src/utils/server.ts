@@ -43,6 +43,7 @@ import featuredImageRouter from "@/routes/fahrschule/featured-image-routes.js";
 import { env } from "@/config/env.js";
 import documentRoutes from "@/routes/document-routes.js";
 import auditRoutes from "@/routes/audit-routes.js";
+import notificationRoutes from "@/routes/notification-routes.js";
 
 export function createServer() {
   dotenv.config();
@@ -119,6 +120,7 @@ export function createServer() {
   app.use("/api/v1/fahrschule/files", customLimiter, fileUploadRouter);
   app.use("/api/v1/documents", customLimiter, documentRoutes);
   app.use("/api/v1/audit", customLimiter, auditRoutes);
+  app.use("/api/v1/notifications", customLimiter, notificationRoutes);
 
   // Fahrschule Routes
   app.use("/api/v1/fahrschule/tickets", customLimiter, ticketRoutes);

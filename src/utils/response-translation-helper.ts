@@ -137,6 +137,19 @@ export function createResponseMessages(language: string = "en") {
       deletedMultiple: () => tSuccess("appointment.deleted_multiple"),
     },
 
+    // Notification messages
+    notification: {
+      retrieved: () => tSuccess("notification.retrieved"),
+      retrievedSingle: () => tSuccess("notification.retrieved_single"),
+      markedRead: () => tSuccess("notification.marked_read"),
+      markedAllRead: () => tSuccess("notification.marked_all_read"),
+      archived: () => tSuccess("notification.archived"),
+      deleted: () => tSuccess("notification.deleted"),
+      deletedAll: () => tSuccess("notification.deleted_all"),
+      unreadCountRetrieved: () => tSuccess("notification.unread_count_retrieved"),
+      statsRetrieved: () => tSuccess("notification.stats_retrieved"),
+    },
+
     // Error messages (for consistency)
     error: {
       auth: {

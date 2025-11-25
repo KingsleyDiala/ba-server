@@ -1,6 +1,7 @@
 import { startSessionCleanupJob, stopSessionCleanupJob } from "./session-cleanup.js";
 import { startCourseStatusUpdateJob, stopCourseStatusUpdateJob } from "./course-status-update.js";
 import { startLoginLogCleanupJob, stopLoginLogCleanupJob } from "./login-log-cleanup.js";
+import { startNotificationCleanupJob, stopNotificationCleanupJob } from "./notification-cleanup.js";
 
 /**
  * Central cron job manager
@@ -54,6 +55,9 @@ export function startAllJobs(): void {
 
     // Start login log cleanup job
     startLoginLogCleanupJob();
+
+    // Start notification cleanup job
+    startNotificationCleanupJob();
   } catch (error) {
     console.error("Failed to start cron jobs:", error);
     throw error;
@@ -79,6 +83,9 @@ export function stopAllJobs(): void {
 
     // Stop login log cleanup job
     stopLoginLogCleanupJob();
+
+    // Stop notification cleanup job
+    stopNotificationCleanupJob();
   } catch (error) {
     console.error("Failed to stop cron jobs:", error);
     throw error;

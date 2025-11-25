@@ -75,5 +75,28 @@
     "generated": "Document generated successfully",
     "signed": "Document signed successfully",
     "auto_generated": "Documents auto-generated successfully"
+  },
+  "notification": {
+    "documents_generated_title": "Documents Generated",
+    "documents_generated_message": "Successfully generated {{count}} document(s) for {{studentName}}",
+    "student_registered_title": "New Student Registered",
+    "student_registered_message": "{{studentName}} has been successfully registered",
+    "payment_received_title": "Payment Received",
+    "payment_received_message": "Payment of {{amount}} {{currency}} received from {{studentName}}",
+    "exam_scheduled_title": "Exam Scheduled",
+    "exam_scheduled_message": "{{examType}} exam scheduled for {{studentName}} on {{date}} at {{time}}",
+    "course_completed_title": "Course Completed",
+    "course_completed_message": "{{studentName}} has completed the course: {{courseName}}",
+    "retrieved": "Notifications retrieved successfully",
+    "retrieved_single": "Notification retrieved successfully",
+    "marked_read": "Notification marked as read",
+    "marked_all_read": "All notifications marked as read",
+    "archived": "Notification archived",
+    "deleted": "Notification deleted successfully",
+    "deleted_all": "All notifications deleted successfully",
+    "unread_count_retrieved": "Unread count retrieved successfully",
+    "stats_retrieved": "Notification statistics retrieved successfully",
+    "bulk_operation_success_title": "Bulk Operation Completed",
+    "bulk_operation_success_message": "{{operationType}} completed successfully: {{successCount}} {{entityType}} processed"
   }
 }

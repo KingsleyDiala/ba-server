@@ -130,6 +130,7 @@ model Account {
   login_logs             LoginLog[]
   refresh_tokens         RefreshToken[]
   sessions               Session[]
+  notifications          Notification[]
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -1111,4 +1112,63 @@ enum LogoPosition {
   HEADER_LEFT    // Within header template
   HEADER_CENTER  // Within header template  
   HEADER_RIGHT   // Within header template
+}
+
+model Notification {
+  id              String               @id @default(uuid()) @db.VarChar(36)
+  
+  // Recipient
+  account_id      String
+  account         Account              @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  
+  // Notification Content
+  type            NotificationType
+  title           String               @db.VarChar(200)
+  message         String               @db.Text
+  priority        NotificationPriority @default(NORMAL)
+  
+  // Context/Metadata
+  entity_type     String?              @db.VarChar(50)  // e.g., "student", "appointment", "document"
+  entity_id       String?              @db.VarChar(100) // Link to related entity
+  action_url      String?              @db.VarChar(500) // Deep link for navigation
+  metadata        Json?                // Additional flexible data
+  
+  // Status
+  is_read         Boolean              @default(false)
+  read_at         DateTime?            @db.Timestamp(6)
+  is_archived     Boolean              @default(false)
+  archived_at     DateTime?            @db.Timestamp(6)
+  
+  // Timestamps
+  created_at      DateTime             @default(now()) @db.Timestamp(6)
+  updated_at      DateTime             @updatedAt @db.Timestamp(6)
+  expires_at      DateTime?            @db.Timestamp(6) // Auto-delete after 90 days
+  
+  @@index([account_id, is_read, created_at])
+  @@index([account_id, type, is_read])
+  @@index([created_at])
+  @@index([expires_at])
+  @@map("notifications")
+}
+
+enum NotificationType {
+  SYSTEM           // System announcements
+  DOCUMENT         // Document-related notifications
+  APPOINTMENT      // Appointment reminders/updates
+  PAYMENT          // Payment confirmations/reminders
+  STUDENT          // Student-related updates
+  INSTRUCTOR       // Instructor-related updates
+  COURSE           // Course updates
+  EXAM             // Exam-related notifications
+  WARNING          // Important warnings
+  SUCCESS          // Success confirmations
+  ERROR            // Error notifications
+  INFO             // General information
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
 }

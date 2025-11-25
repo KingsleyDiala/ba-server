@@ -147,5 +147,25 @@
     "training_hours_not_configured": "Für die Ausbildungsklasse {{className}} und den Produkttyp \"{{productName}}\" (ID: {{productId}}) wurden keine Ausbildungsstunden angelegt. Bitte lege zuerst die Ausbildungsstunden für diese Klasse und diesen Produkttyp an.",
     "time_slot_not_divisible": "Die gewählte Zeitspanne ({{minutes}} Minuten) ist nicht durch die für diese Klasse und diesen Produkttyp festgelegte Ausbildungsstundenlänge ({{minsPerHour}} Minuten) teilbar.",
     "instructor_unavailable": "{{instructorName}} ist am {{day}} nicht verfügbar."
+  },
+  "notification": {
+    "document_generation_failed_title": "Dokumentengenerierung fehlgeschlagen",
+    "document_generation_failed_message": "Fehler bei der Erstellung des Dokuments aus Vorlage '{{templateName}}' für Schüler {{studentName}}",
+    "appointment_reminder_title": "Terminerinnerung",
+    "appointment_reminder_message": "Sie haben einen Termin am {{date}} um {{time}} mit {{studentName}}",
+    "payment_due_title": "Zahlung fällig",
+    "payment_due_message": "Zahlung von {{amount}} {{currency}} ist fällig am {{dueDate}} für {{studentName}}",
+    "system_maintenance_title": "Systemwartung geplant",
+    "system_maintenance_message": "Systemwartung ist geplant für {{date}} um {{time}}. Voraussichtliche Dauer: {{duration}}",
+    "system_error_title": "Kritischer Systemfehler",
+    "system_error_message": "Systemfehler erkannt in {{affectedResource}}: {{errorType}} - {{errorMessage}}",
+    "job_failure_title": "Geplanter Job fehlgeschlagen",
+    "job_failure_message": "Job '{{jobName}}' fehlgeschlagen mit Fehler: {{errorMessage}}",
+    "security_alert_title": "Sicherheitswarnung",
+    "security_alert_message": "Sicherheitswarnung: {{alertType}} - {{description}}",
+    "bulk_operation_partial_failure_title": "Massenvorgang mit Fehlern abgeschlossen",
+    "bulk_operation_partial_failure_message": "{{operationType}} abgeschlossen: {{successCount}} {{entityType}} erfolgreich, {{failureCount}} fehlgeschlagen",
+    "payment_processing_failure_title": "Zahlungsverarbeitung fehlgeschlagen",
+    "payment_processing_failure_message": "Zahlung {{paymentId}} für {{studentName}} ({{amount}} {{currency}}) fehlgeschlagen: {{errorMessage}}"
   }
 }

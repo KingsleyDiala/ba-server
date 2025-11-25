@@ -147,5 +147,25 @@
     "training_hours_not_configured": "No training hours have been configured for the training class {{className}} and product type \"{{productName}}\" (ID: {{productId}}). Please configure the training hours for this class and product type first.",
     "time_slot_not_divisible": "The selected time slot ({{minutes}} minutes) is not divisible by the training hour length configured for this class and product type ({{minsPerHour}} minutes).",
     "instructor_unavailable": "{{instructorName}} is not available on {{day}}."
+  },
+  "notification": {
+    "document_generation_failed_title": "Document Generation Failed",
+    "document_generation_failed_message": "Failed to generate document from template '{{templateName}}' for student {{studentName}}",
+    "appointment_reminder_title": "Appointment Reminder",
+    "appointment_reminder_message": "You have an appointment on {{date}} at {{time}} with {{studentName}}",
+    "payment_due_title": "Payment Due",
+    "payment_due_message": "Payment of {{amount}} {{currency}} is due on {{dueDate}} for {{studentName}}",
+    "system_maintenance_title": "System Maintenance Scheduled",
+    "system_maintenance_message": "System maintenance is scheduled for {{date}} at {{time}}. Expected duration: {{duration}}",
+    "system_error_title": "Critical System Error",
+    "system_error_message": "System error detected in {{affectedResource}}: {{errorType}} - {{errorMessage}}",
+    "job_failure_title": "Scheduled Job Failed",
+    "job_failure_message": "Job '{{jobName}}' failed with error: {{errorMessage}}",
+    "security_alert_title": "Security Alert",
+    "security_alert_message": "Security alert: {{alertType}} - {{description}}",
+    "bulk_operation_partial_failure_title": "Bulk Operation Completed with Errors",
+    "bulk_operation_partial_failure_message": "{{operationType}} completed: {{successCount}} {{entityType}} succeeded, {{failureCount}} failed",
+    "payment_processing_failure_title": "Payment Processing Failed",
+    "payment_processing_failure_message": "Payment {{paymentId}} for {{studentName}} ({{amount}} {{currency}}) failed: {{errorMessage}}"
   }
 }

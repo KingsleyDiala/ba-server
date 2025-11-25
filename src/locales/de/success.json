@@ -75,5 +75,28 @@
     "generated": "Dokument erfolgreich generiert",
     "signed": "Dokument erfolgreich signiert",
     "auto_generated": "Dokumente erfolgreich automatisch generiert"
+  },
+  "notification": {
+    "documents_generated_title": "Dokumente erstellt",
+    "documents_generated_message": "Erfolgreich {{count}} Dokument(e) für {{studentName}} erstellt",
+    "student_registered_title": "Neuer Schüler registriert",
+    "student_registered_message": "{{studentName}} wurde erfolgreich registriert",
+    "payment_received_title": "Zahlung erhalten",
+    "payment_received_message": "Zahlung von {{amount}} {{currency}} von {{studentName}} erhalten",
+    "exam_scheduled_title": "Prüfung geplant",
+    "exam_scheduled_message": "{{examType}} Prüfung für {{studentName}} am {{date}} um {{time}} geplant",
+    "course_completed_title": "Kurs abgeschlossen",
+    "course_completed_message": "{{studentName}} hat den Kurs abgeschlossen: {{courseName}}",
+    "retrieved": "Benachrichtigungen erfolgreich abgerufen",
+    "retrieved_single": "Benachrichtigung erfolgreich abgerufen",
+    "marked_read": "Benachrichtigung als gelesen markiert",
+    "marked_all_read": "Alle Benachrichtigungen als gelesen markiert",
+    "archived": "Benachrichtigung archiviert",
+    "deleted": "Benachrichtigung erfolgreich gelöscht",
+    "deleted_all": "Alle Benachrichtigungen erfolgreich gelöscht",
+    "unread_count_retrieved": "Anzahl ungelesener Benachrichtigungen erfolgreich abgerufen",
+    "stats_retrieved": "Benachrichtigungsstatistiken erfolgreich abgerufen",
+    "bulk_operation_success_title": "Massenvorgang abgeschlossen",
+    "bulk_operation_success_message": "{{operationType}} erfolgreich abgeschlossen: {{successCount}} {{entityType}} verarbeitet"
   }
 }

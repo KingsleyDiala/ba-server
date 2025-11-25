@@ -1895,6 +1895,60 @@ export async function generateSpecificDocumentsForStudent(
       }
     }
 
+    // Send notifications asynchronously (non-blocking)
+    if (created_by) {
+      Promise.resolve()
+        .then(async () => {
+          // Import notification functions dynamically to avoid circular dependencies
+          const { createNotification } = await import("./notification-service.js");
+          const {
+            createDocumentGenerationSuccessNotification,
+            createDocumentGenerationFailureNotification,
+          } = await import("../utils/notification-templates.js");
+
+          // Send success notification if documents were generated
+          if (results.generatedDocuments.length > 0) {
+            try {
+              const notificationData = createDocumentGenerationSuccessNotification({
+                account_id: created_by,
+                studentName: `${student.first_name} ${student.last_name}`,
+                documentCount: results.generatedDocuments.length,
+                entity_id: studentId,
+                action_url: `/fs-manager/fahrschueler/${studentId}/documents`,
+              });
+              await createNotification(notificationData);
+            } catch (notifError) {
+              console.error("Failed to send document generation success notification:", notifError);
+            }
+          }
+
+          // Send failure notifications for each error
+          if (results.errors.length > 0) {
+            for (const error of results.errors) {
+              try {
+                const notificationData = createDocumentGenerationFailureNotification({
+                  account_id: created_by,
+                  studentName: `${student.first_name} ${student.last_name}`,
+                  templateName: error.templateName,
+                  errorMessage: error.error,
+                  entity_id: studentId,
+                  action_url: `/fs-manager/fahrschueler/${studentId}/documents`,
+                });
+                await createNotification(notificationData);
+              } catch (notifError) {
+                console.error(
+                  `Failed to send document generation failure notification for template ${error.templateId}:`,
+                  notifError
+                );
+              }
+            }
+          }
+        })
+        .catch(err => {
+          console.error("Error in notification processing:", err);
+        });
+    }
+
     return results;
   } catch (error) {
     if (error instanceof NotFoundError || error instanceof BadRequestError) {

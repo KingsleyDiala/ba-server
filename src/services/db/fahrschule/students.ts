@@ -208,15 +208,62 @@ async function createStudentService({
     record.branch_id,
     record.classes.map(c => c.id),
     created_by
-  ).catch(error => {
-    // Log the error for monitoring/debugging
-    console.error(
-      `⚠️  Failed to auto-generate documents for student ${record.id} (${record.first_name} ${record.last_name}):`,
-      error instanceof Error ? error.message : error
-    );
-    // TODO: Send notification to admin/user about document generation failure
-    // This will be implemented later with the notification system
-  });
+  )
+    .then(async result => {
+      // Send success notification if documents were generated
+      if (result.generatedDocuments.length > 0) {
+        try {
+          const { createNotification } = await import("@/services/notification-service.js");
+          const { createDocumentGenerationSuccessNotification } = await import(
+            "@/utils/notification-templates.js"
+          );
+
+          const notificationData = createDocumentGenerationSuccessNotification({
+            account_id: created_by,
+            studentName: `${record.first_name} ${record.last_name}`,
+            documentCount: result.generatedDocuments.length,
+            entity_id: record.id,
+            action_url: `/fs-manager/fahrschueler/${record.id}/documents`,
+          });
+          await createNotification(notificationData);
+        } catch (notifError) {
+          console.error("Failed to send document generation success notification:", notifError);
+        }
+      }
+
+      // Send failure notification for failed documents
+      if (result.failedDocuments.length > 0) {
+        try {
+          const { createNotification } = await import("@/services/notification-service.js");
+          const { createDocumentGenerationFailureNotification } = await import(
+            "@/utils/notification-templates.js"
+          );
+
+          // Send one notification per failed document template
+          for (const failed of result.failedDocuments) {
+            const notificationData = createDocumentGenerationFailureNotification({
+              account_id: created_by,
+              studentName: `${record.first_name} ${record.last_name}`,
+              templateName: failed.templateName,
+              errorMessage: failed.error,
+              entity_id: record.id,
+              action_url: `/fs-manager/fahrschueler/${record.id}/documents`,
+            });
+
+            await createNotification(notificationData);
+          }
+        } catch (notifError) {
+          console.error("Failed to send document generation failure notification:", notifError);
+        }
+      }
+    })
+    .catch(error => {
+      // Log the error for monitoring/debugging
+      console.error(
+        `⚠️  Failed to auto-generate documents for student ${record.id} (${record.first_name} ${record.last_name}):`,
+        error instanceof Error ? error.message : error
+      );
+    });
 
   return record;
 }
