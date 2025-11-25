@@ -111,6 +111,7 @@
     "no_pdf_file": "Keine PDF-Datei mit dem Dokument verknüpft",
     "download_url_failed": "Download-URL konnte nicht abgerufen werden",
     "auto_generation_failed": "Automatische Dokumentgenerierung fehlgeschlagen",
+    "auto_generation_failed_during_student_creation": "Automatische Generierung erforderlicher Dokumente während der Schülerregistrierung fehlgeschlagen: {{error}}. Die Schülererstellung wurde rückgängig gemacht.",
     "signature_file_required": "Signaturdatei ist erforderlich",
     "document_type_not_configured": "Dokumenttyp '{{documentType}}' ist noch nicht für die Generierung konfiguriert. Bitte wenden Sie sich an den Support, um diesen Dokumenttyp zu konfigurieren.",
     "contract_id_required": "Vertrags-ID ist für die Erstellung des Ausbildungsvertrags-Dokuments erforderlich",

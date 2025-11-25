@@ -111,6 +111,7 @@
     "no_pdf_file": "No PDF file associated with document",
     "download_url_failed": "Failed to get download URL",
     "auto_generation_failed": "Failed to auto-generate documents",
+    "auto_generation_failed_during_student_creation": "Failed to auto-generate required documents during student registration: {{error}}. Student creation has been rolled back.",
     "signature_file_required": "Signature file is required",
     "document_type_not_configured": "Document type '{{documentType}}' is not yet configured for generation. Please contact support to configure this document type.",
     "contract_id_required": "Contract ID is required for training contract document generation",
