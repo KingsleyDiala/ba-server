@@ -727,7 +727,7 @@ async function validateStudentEmailService(email: string): Promise<{
     return {
       available: true,
       valid: true,
-      message: "Email is valid and available",
+      message: serviceMessages.validation.emailValid(),
       details: {
         format_valid: true,
         mx_found: thirdPartyResult.is_mx_found,
@@ -743,7 +743,7 @@ async function validateStudentEmailService(email: string): Promise<{
   return {
     available: true,
     valid: true,
-    message: "Email is available (basic validation only)",
+    message: serviceMessages.validation.emailAvailableBasic(),
     details: {
       format_valid: true,
     },

@@ -10,9 +10,12 @@ import {
   getAvailabilityService,
   getInstructorAvailabilityDaysService,
   getInstructorAppointmentsService,
+  assignStudentsToInstructorService,
+  unassignStudentFromInstructorService,
 } from "@/services/db/fahrschule/instructors.js";
 import { UploadedFile } from "express-fileupload";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { BadRequestError } from "@/middleware/appError.js";
 
 // @desc        Get instructors
 // route        GET api/v1/instructors/
@@ -164,6 +167,53 @@ const getInstructorAppointmentsController: RequestHandler = asyncHandler(async (
   }
 });
 
+// @desc        Assign students to instructor
+// route        POST api/v1/instructors/:id/assign-students
+// @access      Private
+const assignStudentsToInstructorController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const { id } = req.params;
+      const { student_ids } = req.body;
+
+      if (!student_ids || !Array.isArray(student_ids) || student_ids.length === 0) {
+        throw new BadRequestError(rm.error.general("validation.student_ids_required"));
+      }
+
+      const result = await assignStudentsToInstructorService(id, student_ids);
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Unassign student from instructor
+// route        DELETE api/v1/instructors/:id/unassign-student/:studentId
+// @access      Private
+const unassignStudentFromInstructorController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const { id, studentId } = req.params;
+
+      if (!studentId) {
+        throw new BadRequestError(rm.error.general("validation.student_id_required"));
+      }
+
+      const result = await unassignStudentFromInstructorService(id, studentId);
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
   getAvailableVehicleController,
   getInstructorAvailabilityDaysController,
@@ -174,4 +224,6 @@ export {
   getInstructor,
   getAvailabilityController,
   getInstructorAppointmentsController,
+  assignStudentsToInstructorController,
+  unassignStudentFromInstructorController,
 };

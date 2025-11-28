@@ -9,8 +9,13 @@ import {
   getAvailabilityController,
   getInstructorAvailabilityDaysController,
   getInstructorAppointmentsController,
+  assignStudentsToInstructorController,
+  unassignStudentFromInstructorController,
 } from "@/controllers/fahrschule/instructorController.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import {
+  authenticateAccount,
+  authorizeAccountPermissions,
+} from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createInstructorValidatorMiddleware,
@@ -94,6 +99,24 @@ instructorRoutes
     auditLogMiddleware("DrivingInstructor"),
     updateInstructor
   );
+
+// Assign students to instructor
+instructorRoutes.post(
+  "/:id/assign-students",
+  authenticateAccount,
+  authorizeAccountPermissions("WRITE_USERS"),
+  auditLogMiddleware("DrivingInstructor"),
+  assignStudentsToInstructorController
+);
+
+// Unassign student from instructor
+instructorRoutes.delete(
+  "/:id/unassign-student/:studentId",
+  authenticateAccount,
+  authorizeAccountPermissions("WRITE_USERS"),
+  auditLogMiddleware("DrivingInstructor"),
+  unassignStudentFromInstructorController
+);
 
 instructorRoutes.get("/appointments/:id", authenticateAccount, getInstructorAppointmentsController);
 

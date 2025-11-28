@@ -101,6 +101,11 @@
   },
   "validation": {
     "email_available": "E-Mail-Adresse ist verfügbar",
-    "email_valid": "E-Mail-Adresse ist gültig und zustellbar"
+    "email_valid": "E-Mail-Adresse ist gültig und zustellbar",
+    "email_available_basic": "E-Mail-Adresse ist verfügbar"
+  },
+  "instructor": {
+    "students_assigned": "{{count}} Student(en) erfolgreich dem Fahrlehrer zugewiesen",
+    "student_unassigned": "Student erfolgreich vom Fahrlehrer entfernt"
   }
 }

@@ -697,6 +697,100 @@ async function validateTrainingInstructors(ids: string | string[]): Promise<void
   }
 }
 
+// Assign students to instructor
+async function assignStudentsToInstructorService(
+  instructorId: string,
+  studentIds: string[]
+): Promise<any> {
+  // Validate instructor exists
+  const instructorExists = await checkInstructorExist({ id: instructorId });
+  if (!instructorExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+  }
+
+  // Validate all students exist
+  const { validateStudents } = await import("./students.js");
+  await validateStudents(studentIds);
+
+  // Update instructor with new students
+  const updatedInstructor = await prisma.drivingInstructor.update({
+    where: { id: instructorId },
+    data: {
+      students: {
+        connect: studentIds.map(id => ({ id })),
+      },
+    },
+    include: {
+      students: {
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+          email: true,
+        },
+      },
+    },
+  });
+
+  return {
+    success: true,
+    message: serviceMessages.instructor.studentsAssigned(studentIds.length),
+    data: {
+      instructor_id: updatedInstructor.id,
+      instructor_name: `${updatedInstructor.first_name} ${updatedInstructor.last_name}`,
+      assigned_students: updatedInstructor.students,
+      total_students: updatedInstructor.students.length,
+    },
+  };
+}
+
+// Unassign student from instructor
+async function unassignStudentFromInstructorService(
+  instructorId: string,
+  studentId: string
+): Promise<any> {
+  // Validate instructor exists
+  const instructorExists = await checkInstructorExist({ id: instructorId });
+  if (!instructorExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+  }
+
+  // Validate student exists
+  const { validateStudents } = await import("./students.js");
+  await validateStudents([studentId]);
+
+  // Update instructor to disconnect the student
+  const updatedInstructor = await prisma.drivingInstructor.update({
+    where: { id: instructorId },
+    data: {
+      students: {
+        disconnect: { id: studentId },
+      },
+    },
+    include: {
+      students: {
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+          email: true,
+        },
+      },
+    },
+  });
+
+  return {
+    success: true,
+    message: serviceMessages.instructor.studentUnassigned(),
+    data: {
+      instructor_id: updatedInstructor.id,
+      instructor_name: `${updatedInstructor.first_name} ${updatedInstructor.last_name}`,
+      remaining_students: updatedInstructor.students,
+      total_students: updatedInstructor.students.length,
+    },
+  };
+}
+
 export {
   getInstructorAvailabilityDaysService,
   getAvailableVehiclesService,
@@ -709,4 +803,6 @@ export {
   getAvailabilityService,
   getInstructorAppointmentsService,
   validateTrainingInstructors,
+  assignStudentsToInstructorService,
+  unassignStudentFromInstructorService,
 };

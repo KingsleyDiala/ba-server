@@ -73,9 +73,11 @@
     "conflict_exists": "{{message}}",
     "email_already_in_use": "Diese E-Mail-Adresse wird bereits verwendet",
     "email_invalid_format": "E-Mail-Adressformat ist ungültig",
-    "email_disposable": "Wegwerf-E-Mail-Adressen sind nicht erlaubt",
+    "email_disposable": "Einweg-E-Mail-Adressen sind nicht erlaubt",
     "email_undeliverable": "Diese E-Mail-Adresse scheint nicht zustellbar zu sein",
-    "email_validation_warning": "E-Mail-Validierungswarnung: {{reason}}"
+    "email_validation_warning": "E-Mail-Validierungswarnung: {{reason}}",
+    "student_ids_required": "Schüler-IDs-Array ist erforderlich und darf nicht leer sein",
+    "student_id_required": "Schüler-ID ist erforderlich"
   },
   "general": {
     "database_error": "Datenbankoperation fehlgeschlagen",

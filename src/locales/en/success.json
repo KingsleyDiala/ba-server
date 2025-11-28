@@ -101,6 +101,11 @@
   },
   "validation": {
     "email_available": "Email address is available",
-    "email_valid": "Email address is valid and deliverable"
+    "email_valid": "Email address is valid and deliverable",
+    "email_available_basic": "Email address is available"
+  },
+  "instructor": {
+    "students_assigned": "Successfully assigned {{count}} student(s) to instructor",
+    "student_unassigned": "Successfully unassigned student from instructor"
   }
 }

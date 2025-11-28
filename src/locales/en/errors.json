@@ -75,7 +75,9 @@
     "email_invalid_format": "Email address format is invalid",
     "email_disposable": "Disposable email addresses are not allowed",
     "email_undeliverable": "This email address appears to be undeliverable",
-    "email_validation_warning": "Email validation warning: {{reason}}"
+    "email_validation_warning": "Email validation warning: {{reason}}",
+    "student_ids_required": "Student IDs array is required and must not be empty",
+    "student_id_required": "Student ID is required"
   },
   "general": {
     "database_error": "Database operation failed",
