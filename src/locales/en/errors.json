@@ -77,7 +77,9 @@
     "email_undeliverable": "This email address appears to be undeliverable",
     "email_validation_warning": "Email validation warning: {{reason}}",
     "student_ids_required": "Student IDs array is required and must not be empty",
-    "student_id_required": "Student ID is required"
+    "student_id_required": "Student ID is required",
+    "vehicle_id_required": "Vehicle ID is required",
+    "vehicle_ids_required": "Vehicle IDs array is required and must not be empty"
   },
   "general": {
     "database_error": "Database operation failed",

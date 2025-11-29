@@ -167,6 +167,8 @@ export function createServiceMessages(language: string = "en") {
     instructor: {
       studentsAssigned: (count: number) => tSuccess("instructor.students_assigned", { count }),
       studentUnassigned: () => tSuccess("instructor.student_unassigned"),
+      vehiclesAssigned: (count: number) => tSuccess("instructor.vehicles_assigned", { count }),
+      vehicleUnassigned: () => tSuccess("instructor.vehicle_unassigned"),
     },
 
     // Custom error (fallback for specific cases)

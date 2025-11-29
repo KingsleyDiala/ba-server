@@ -106,6 +106,8 @@
   },
   "instructor": {
     "students_assigned": "{{count}} Student(en) erfolgreich dem Fahrlehrer zugewiesen",
-    "student_unassigned": "Student erfolgreich vom Fahrlehrer entfernt"
+    "student_unassigned": "Student erfolgreich vom Fahrlehrer entfernt",
+    "vehicles_assigned": "{{count}} Fahrzeug(e) erfolgreich dem Fahrlehrer zugewiesen",
+    "vehicle_unassigned": "Fahrzeug erfolgreich vom Fahrlehrer entfernt"
   }
 }

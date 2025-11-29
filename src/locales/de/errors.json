@@ -77,7 +77,9 @@
     "email_undeliverable": "Diese E-Mail-Adresse scheint nicht zustellbar zu sein",
     "email_validation_warning": "E-Mail-Validierungswarnung: {{reason}}",
     "student_ids_required": "Schüler-IDs-Array ist erforderlich und darf nicht leer sein",
-    "student_id_required": "Schüler-ID ist erforderlich"
+    "student_id_required": "Schüler-ID ist erforderlich",
+    "vehicle_id_required": "Fahrzeug-ID ist erforderlich",
+    "vehicle_ids_required": "Fahrzeug-IDs-Array ist erforderlich und darf nicht leer sein"
   },
   "general": {
     "database_error": "Datenbankoperation fehlgeschlagen",

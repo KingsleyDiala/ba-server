@@ -12,6 +12,8 @@ import {
   getInstructorAppointmentsService,
   assignStudentsToInstructorService,
   unassignStudentFromInstructorService,
+  assignVehiclesToInstructorService,
+  unassignVehicleFromInstructorService,
 } from "@/services/db/fahrschule/instructors.js";
 import { UploadedFile } from "express-fileupload";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
@@ -214,6 +216,53 @@ const unassignStudentFromInstructorController: RequestHandler = asyncHandler(
   }
 );
 
+// @desc        Assign vehicles to instructor
+// route        POST api/v1/instructors/:id/assign-vehicles
+// @access      Private
+const assignVehiclesToInstructorController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const { id } = req.params;
+      const { vehicle_ids } = req.body;
+
+      if (!vehicle_ids || !Array.isArray(vehicle_ids) || vehicle_ids.length === 0) {
+        throw new BadRequestError(rm.error.general("validation.vehicle_ids_required"));
+      }
+
+      const result = await assignVehiclesToInstructorService(id, vehicle_ids);
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Unassign vehicle from instructor
+// route        DELETE api/v1/instructors/:id/unassign-vehicle/:vehicleId
+// @access      Private
+const unassignVehicleFromInstructorController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const { id, vehicleId } = req.params;
+
+      if (!vehicleId) {
+        throw new BadRequestError(rm.error.general("validation.vehicle_id_required"));
+      }
+
+      const result = await unassignVehicleFromInstructorService(id, vehicleId);
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
   getAvailableVehicleController,
   getInstructorAvailabilityDaysController,
@@ -226,4 +275,6 @@ export {
   getInstructorAppointmentsController,
   assignStudentsToInstructorController,
   unassignStudentFromInstructorController,
+  assignVehiclesToInstructorController,
+  unassignVehicleFromInstructorController,
 };

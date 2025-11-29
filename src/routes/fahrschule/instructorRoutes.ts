@@ -11,6 +11,8 @@ import {
   getInstructorAppointmentsController,
   assignStudentsToInstructorController,
   unassignStudentFromInstructorController,
+  assignVehiclesToInstructorController,
+  unassignVehicleFromInstructorController,
 } from "@/controllers/fahrschule/instructorController.js";
 import {
   authenticateAccount,
@@ -89,17 +91,6 @@ instructorRoutes.get(
   getAvailableVehicleController
 );
 
-instructorRoutes
-  .route("/:id")
-  .get(authenticateAccount, getInstructor)
-  .patch(
-    authenticateAccount,
-    validateExactFields(allowedEditFieldsFields),
-    updateInstructorValidatorMiddleware,
-    auditLogMiddleware("DrivingInstructor"),
-    updateInstructor
-  );
-
 // Assign students to instructor
 instructorRoutes.post(
   "/:id/assign-students",
@@ -118,6 +109,35 @@ instructorRoutes.delete(
   unassignStudentFromInstructorController
 );
 
+// Assign vehicles to instructor
+instructorRoutes.post(
+  "/:id/assign-vehicles",
+  authenticateAccount,
+  authorizeAccountPermissions("WRITE_USERS"),
+  auditLogMiddleware("DrivingInstructor"),
+  assignVehiclesToInstructorController
+);
+
+// Unassign vehicle from instructor
+instructorRoutes.delete(
+  "/:id/unassign-vehicle/:vehicleId",
+  authenticateAccount,
+  authorizeAccountPermissions("WRITE_USERS"),
+  auditLogMiddleware("DrivingInstructor"),
+  unassignVehicleFromInstructorController
+);
+
 instructorRoutes.get("/appointments/:id", authenticateAccount, getInstructorAppointmentsController);
+
+instructorRoutes
+  .route("/:id")
+  .get(authenticateAccount, getInstructor)
+  .patch(
+    authenticateAccount,
+    validateExactFields(allowedEditFieldsFields),
+    updateInstructorValidatorMiddleware,
+    auditLogMiddleware("DrivingInstructor"),
+    updateInstructor
+  );
 
 export default instructorRoutes;

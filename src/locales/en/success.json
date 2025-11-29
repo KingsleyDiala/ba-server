@@ -106,6 +106,8 @@
   },
   "instructor": {
     "students_assigned": "Successfully assigned {{count}} student(s) to instructor",
-    "student_unassigned": "Successfully unassigned student from instructor"
+    "student_unassigned": "Successfully unassigned student from instructor",
+    "vehicles_assigned": "Successfully assigned {{count}} vehicle(s) to instructor",
+    "vehicle_unassigned": "Successfully unassigned vehicle from instructor"
   }
 }

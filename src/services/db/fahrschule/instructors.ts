@@ -18,7 +18,13 @@ async function getAllInstructors() {
       vehicles: { where: { deleted_at: null } },
       image: true,
       availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
-      students: { where: { deleted_at: null }, include: { image: true } },
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+        },
+      },
       training_appointments: {
         where: { deleted_at: null },
         include: { class: true },
@@ -47,7 +53,13 @@ async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClie
       vehicles: { where: { deleted_at: null } },
       image: true,
       availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
-      students: { where: { deleted_at: null }, include: { image: true } },
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+        },
+      },
       training_appointments: {
         where: { deleted_at: null },
         include: { class: true },
@@ -184,8 +196,14 @@ async function updateInstructorService(
       classes: { where: { deleted_at: null } },
       vehicles: { where: { deleted_at: null } },
       image: true,
-      availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
-      students: { where: { deleted_at: null }, include: { image: true } },
+      availability: { where: { deleted_at: null } },
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+        },
+      },
       training_appointments: {
         where: { deleted_at: null },
         include: { class: true },
@@ -353,7 +371,13 @@ async function createInstructor({
       vehicles: { where: { deleted_at: null } },
       image: true,
       availability: { where: { deleted_at: null } },
-      students: { where: { deleted_at: null }, include: { image: true } },
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+        },
+      },
       training_appointments: {
         where: { deleted_at: null },
         include: { class: true },
@@ -722,11 +746,10 @@ async function assignStudentsToInstructorService(
     },
     include: {
       students: {
-        select: {
-          id: true,
-          first_name: true,
-          last_name: true,
-          email: true,
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
         },
       },
     },
@@ -769,11 +792,10 @@ async function unassignStudentFromInstructorService(
     },
     include: {
       students: {
-        select: {
-          id: true,
-          first_name: true,
-          last_name: true,
-          email: true,
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
         },
       },
     },
@@ -787,6 +809,112 @@ async function unassignStudentFromInstructorService(
       instructor_name: `${updatedInstructor.first_name} ${updatedInstructor.last_name}`,
       remaining_students: updatedInstructor.students,
       total_students: updatedInstructor.students.length,
+    },
+  };
+}
+
+// Assign vehicle to instructor
+async function assignVehiclesToInstructorService(
+  instructorId: string,
+  vehicleIds: string[]
+): Promise<any> {
+  // Validate instructor exists
+  const instructorExists = await checkInstructorExist({ id: instructorId });
+  if (!instructorExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+  }
+
+  // Validate all vehicles exist
+  const { checkVehicleExist } = await import("./vehicles.js");
+  for (const vehicleId of vehicleIds) {
+    const vehicleExists = await checkVehicleExist({ id: vehicleId });
+    if (!vehicleExists) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound(`Vehicle (${vehicleId})`));
+    }
+  }
+
+  // Update instructor to connect the vehicles
+  const updatedInstructor = await prisma.drivingInstructor.update({
+    where: { id: instructorId },
+    data: {
+      vehicles: {
+        connect: vehicleIds.map(id => ({ id })),
+      },
+    },
+    include: {
+      vehicles: {
+        where: { deleted_at: null },
+        select: {
+          id: true,
+          name: true,
+          license_plate: true,
+          transmission: true,
+          status: true,
+        },
+      },
+    },
+  });
+
+  return {
+    success: true,
+    message: serviceMessages.instructor.vehiclesAssigned(vehicleIds.length),
+    data: {
+      instructor_id: updatedInstructor.id,
+      instructor_name: `${updatedInstructor.first_name} ${updatedInstructor.last_name}`,
+      assigned_vehicles: updatedInstructor.vehicles,
+      total_vehicles: updatedInstructor.vehicles.length,
+    },
+  };
+}
+
+// Unassign vehicle from instructor
+async function unassignVehicleFromInstructorService(
+  instructorId: string,
+  vehicleId: string
+): Promise<any> {
+  // Validate instructor exists
+  const instructorExists = await checkInstructorExist({ id: instructorId });
+  if (!instructorExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+  }
+
+  // Validate vehicle exists
+  const { checkVehicleExist } = await import("./vehicles.js");
+  const vehicleExists = await checkVehicleExist({ id: vehicleId });
+  if (!vehicleExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Vehicle"));
+  }
+
+  // Update instructor to disconnect the vehicle
+  const updatedInstructor = await prisma.drivingInstructor.update({
+    where: { id: instructorId },
+    data: {
+      vehicles: {
+        disconnect: { id: vehicleId },
+      },
+    },
+    include: {
+      vehicles: {
+        where: { deleted_at: null },
+        select: {
+          id: true,
+          name: true,
+          license_plate: true,
+          transmission: true,
+          status: true,
+        },
+      },
+    },
+  });
+
+  return {
+    success: true,
+    message: serviceMessages.instructor.vehicleUnassigned(),
+    data: {
+      instructor_id: updatedInstructor.id,
+      instructor_name: `${updatedInstructor.first_name} ${updatedInstructor.last_name}`,
+      remaining_vehicles: updatedInstructor.vehicles,
+      total_vehicles: updatedInstructor.vehicles.length,
     },
   };
 }
@@ -805,4 +933,6 @@ export {
   validateTrainingInstructors,
   assignStudentsToInstructorService,
   unassignStudentFromInstructorService,
+  assignVehiclesToInstructorService,
+  unassignVehicleFromInstructorService,
 };

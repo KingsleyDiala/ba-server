@@ -556,7 +556,7 @@ async function validateStudents(ids: string | string[]): Promise<void> {
 
 async function getStudentInstructorsService(id: string, options: { start?: string; end?: string }) {
   // Validate student id
-  validateStudents(id);
+  await validateStudents(id);
 
   // Convert start and end to Date objects if provided
   const startDate = options.start ? new Date(options.start) : undefined;
