@@ -20,9 +20,6 @@ import {
   serviceMessages,
   createServiceMessages,
 } from "../../../utils/service-translation-helper.js";
-import { getVehicle } from "./vehicles.js";
-import { getStudentService } from "./students.js";
-import { checkClassExist, getClass } from "./classes.js";
 import {
   DrivingAppointmentTypes,
   ExamStatus,
@@ -42,8 +39,6 @@ import {
 import { de } from "date-fns/locale";
 import prisma from "../../../prismaClient.js";
 import { getInstructor } from "./instructors.js";
-import { checkPaymentMethodExist } from "./paymentMethods.js";
-import { priceListEntryTypeService } from "./priceLists.js";
 import { validateStudentDocumentsForActivity } from "@/utils/document-validation-helper.js";
 import {
   calculateOverlapMinutes,
@@ -194,7 +189,12 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
 
       // Validate class if exist
       if (payload.class) {
-        await checkClassExist(payload.class);
+        const classRecord = await prisma.class.findUnique({
+          where: { id: payload.class, deleted_at: null },
+        });
+        if (!classRecord) {
+          throw new NotFoundError(messages.notFound("Class"));
+        }
       }
 
       // Check that there's no unconcluded tests
@@ -288,7 +288,7 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
 async function deleteTrainingAppointments(ids: string[]): Promise<boolean> {
   await prisma.$transaction(
     async tx => {
-      await validateTrainingAppointmentExist(ids);
+      await validateTrainingAppointmentExist(ids, tx);
 
       // Fetch all appointments to be deleted
       const appointments = await tx.trainingAppointment.findMany({
@@ -333,13 +333,18 @@ async function checkTrainingAppointmentExist(id: string): Promise<boolean> {
 }
 
 // Validate Appointments
-async function validateTrainingAppointmentExist(ids: string | string[]): Promise<void> {
+async function validateTrainingAppointmentExist(
+  ids: string | string[],
+  tx?: Prisma.TransactionClient
+): Promise<void> {
   if (!ids) {
     throw new BadRequestError(serviceMessages.validation.idRequired("appointment"));
   }
 
+  const client = tx || prisma;
+
   if (Array.isArray(ids)) {
-    const records = await prisma.trainingAppointment.findMany({
+    const records = await client.trainingAppointment.findMany({
       where: {
         id: { in: ids },
         deleted_at: null,
@@ -360,7 +365,7 @@ async function validateTrainingAppointmentExist(ids: string | string[]): Promise
       }
     }
   } else {
-    const record = await prisma.trainingAppointment.findUnique({
+    const record = await client.trainingAppointment.findUnique({
       where: { id: ids },
     });
 
@@ -386,9 +391,29 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
           last_name: true,
         },
       });
-      const vehicle = await getVehicle({ id: payload.vehicle });
-      const student = await getStudentService({ id: payload.student });
-      const classData = await getClass(payload.class);
+
+      // Use transaction context for all queries
+      const vehicle = await tx.vehicle.findUnique({
+        where: { id: payload.vehicle, deleted_at: null },
+      });
+
+      const student = await tx.student.findUnique({
+        where: { id: payload.student, deleted_at: null },
+        include: {
+          benefactors: {
+            where: { deleted_at: null },
+            include: {
+              branch: true,
+              payment_method: true,
+              credit_transactions: true,
+            },
+          },
+        },
+      });
+
+      const classData = await tx.class.findUnique({
+        where: { id: payload.class, deleted_at: null },
+      });
 
       if (!instructor) {
         throw new NotFoundError(messages.notFound("Fahrlehrer"));
@@ -403,11 +428,14 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
         throw new NotFoundError(messages.notFound("Klasse"));
       }
 
-      if (!(await priceListEntryTypeService.exists(payload.product_id))) {
+      // Validate product exists within transaction
+      const product = await tx.priceListEntryType.findUnique({
+        where: { id: payload.product_id, deleted_at: null },
+      });
+
+      if (!product) {
         throw new NotFoundError(messages.notFound("Price list product/appointment type"));
       }
-
-      const product = await priceListEntryTypeService.getById(payload.product_id);
 
       const localizedSm = createServiceMessages(language);
 
@@ -690,29 +718,54 @@ async function updateDriveAppointment(
       // Validate vehicle
       const vehicleId = payload.vehicle ?? current.vehicle_id;
       if (vehicleId) {
-        await getVehicle({ id: vehicleId });
+        const vehicle = await tx.vehicle.findUnique({
+          where: { id: vehicleId, deleted_at: null },
+        });
+        if (!vehicle) {
+          throw new NotFoundError(serviceMessages.validation.recordNotFound("Vehicle"));
+        }
       }
 
       // Validate student
       if (newStudentId) {
-        await getStudentService({ id: newStudentId }, tx);
+        const student = await tx.student.findUnique({
+          where: { id: newStudentId, deleted_at: null },
+        });
+        if (!student) {
+          throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
+        }
       }
 
       // Validate class
       if (newClassId) {
-        await getClass(newClassId);
+        const classRecord = await tx.class.findUnique({
+          where: { id: newClassId, deleted_at: null },
+        });
+        if (!classRecord) {
+          throw new NotFoundError(serviceMessages.validation.recordNotFound("Class"));
+        }
       }
 
       // Validate payments
       if (payload.payments) {
-        await checkPaymentMethodExist(payload.payments);
+        const paymentMethods = await tx.studentPaymentMethod.findMany({
+          where: { id: { in: payload.payments }, deleted_at: null },
+        });
+        if (paymentMethods.length !== payload.payments.length) {
+          throw new NotFoundError(serviceMessages.validation.recordNotFound("Payment method"));
+        }
       }
 
       // Validate type/product
-      if (newProductId && !(await priceListEntryTypeService.exists(newProductId))) {
-        throw new NotFoundError(
-          serviceMessages.validation.recordNotFound("Price list product/appointment type")
-        );
+      if (newProductId) {
+        const productExists = await tx.priceListEntryType.findUnique({
+          where: { id: newProductId, deleted_at: null },
+        });
+        if (!productExists) {
+          throw new NotFoundError(
+            serviceMessages.validation.recordNotFound("Price list product/appointment type")
+          );
+        }
       }
 
       // Validate price list item and training hour for new values
@@ -722,8 +775,19 @@ async function updateDriveAppointment(
         product: PriceListEntryType;
       if (newClassId && newProductId) {
         const localizedSm = createServiceMessages(language);
-        classData = await getClass(newClassId);
-        product = await priceListEntryTypeService.getById(newProductId);
+        classData = await tx.class.findUnique({
+          where: { id: newClassId, deleted_at: null },
+        });
+        if (!classData) {
+          throw new NotFoundError(serviceMessages.validation.recordNotFound("Class"));
+        }
+
+        product = await tx.priceListEntryType.findUnique({
+          where: { id: newProductId, deleted_at: null },
+        });
+        if (!product) {
+          throw new NotFoundError(serviceMessages.validation.recordNotFound("Price list product"));
+        }
 
         priceListItem = await tx.priceListItem.findFirst({
           where: { class_id: newClassId, entry_type_id: newProductId },
