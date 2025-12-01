@@ -53,8 +53,14 @@
     "created": "Role created successfully"
   },
   "file": {
-    "uploaded": "File uploaded successfully",
-    "deleted": "File deleted successfully"
+    "fileUploaded": "File uploaded successfully",
+    "filesUploaded": "Files uploaded successfully",
+    "fileUpdated": "File updated successfully",
+    "fileRetrieved": "File retrieved successfully",
+    "filesRetrieved": "Files retrieved successfully",
+    "fileDeleted": "File deleted successfully",
+    "filesDeleted": "Files deleted successfully",
+    "analyticsRetrieved": "File analytics retrieved successfully"
   },
   "appointment": {
     "created": "Appointment created successfully",

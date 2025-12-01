@@ -53,8 +53,14 @@
     "created": "Rolle erfolgreich erstellt"
   },
   "file": {
-    "uploaded": "Datei erfolgreich hochgeladen",
-    "deleted": "Datei erfolgreich gelöscht"
+    "fileUploaded": "Datei erfolgreich hochgeladen",
+    "filesUploaded": "Dateien erfolgreich hochgeladen",
+    "fileUpdated": "Datei erfolgreich aktualisiert",
+    "fileRetrieved": "Datei erfolgreich abgerufen",
+    "filesRetrieved": "Dateien erfolgreich abgerufen",
+    "fileDeleted": "Datei erfolgreich gelöscht",
+    "filesDeleted": "Dateien erfolgreich gelöscht",
+    "analyticsRetrieved": "Dateianalyse erfolgreich abgerufen"
   },
   "appointment": {
     "created": "Termin erfolgreich erstellt",

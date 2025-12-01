@@ -123,8 +123,17 @@ export function createResponseMessages(language: string = "en") {
 
     // File messages
     file: {
-      uploaded: () => tSuccess("file.uploaded"),
-      deleted: () => tSuccess("file.deleted"),
+      fileUploaded: () => tSuccess("file.fileUploaded"),
+      filesUploaded: () => tSuccess("file.filesUploaded"),
+      fileUpdated: () => tSuccess("file.fileUpdated"),
+      fileRetrieved: () => tSuccess("file.fileRetrieved"),
+      filesRetrieved: () => tSuccess("file.filesRetrieved"),
+      fileDeleted: () => tSuccess("file.fileDeleted"),
+      filesDeleted: () => tSuccess("file.filesDeleted"),
+      analyticsRetrieved: () => tSuccess("file.analyticsRetrieved"),
+      // Legacy support
+      uploaded: () => tSuccess("file.fileUploaded"),
+      deleted: () => tSuccess("file.fileDeleted"),
     },
 
     // Appointment messages
