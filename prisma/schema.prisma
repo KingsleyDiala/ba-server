@@ -445,20 +445,38 @@ model PriceListEntryType {
 }
 
 model Vehicle {
-  id                  String                @id @db.VarChar(50)
-  name                String                @unique @db.VarChar(100)
-  license_plate       String                @unique @db.VarChar(20)
-  chassis_no          String                @db.VarChar(50)
-  transmission        String                @db.VarChar(10)
-  status              String                @db.VarChar(30)
-  created_at          DateTime              @default(now()) @db.Timestamp(6)
-  deleted_at          DateTime?             @db.Timestamp(6)
-  archived_at         DateTime?             @db.Timestamp(6)
-  updated_at          DateTime?             @updatedAt
-  current_millage     String?               @db.VarChar(10)
-  appointments        TrainingAppointment[]
-  classes             Class[]               @relation("ClassToVehicle")
-  driving_instructors DrivingInstructor[]   @relation("DrivingInstructorToVehicle")
+  id                    String                @id @db.VarChar(50)
+  name                  String                @unique @db.VarChar(100)
+  license_plate         String                @unique @db.VarChar(20)
+  chassis_no            String                @db.VarChar(50)
+  transmission          String                @db.VarChar(10)
+  status                String                @db.VarChar(30)
+  created_at            DateTime              @default(now()) @db.Timestamp(6)
+  deleted_at            DateTime?             @db.Timestamp(6)
+  archived_at           DateTime?             @db.Timestamp(6)
+  updated_at            DateTime?             @updatedAt
+  current_millage       String?               @db.VarChar(10)
+  // Essential Fields
+  brand                 String?               @db.VarChar(50)
+  model                 String?               @db.VarChar(50)
+  vehicle_type          String?               @db.VarChar(30)
+  year                  String?               @db.VarChar(4)
+  color                 String?               @db.VarChar(30)
+  vin                   String?               @db.VarChar(17)
+  // Optional Fields
+  fuel_type             String?               @db.VarChar(20)
+  seats                 Int?
+  purchase_date         DateTime?             @db.Timestamp(6)
+  purchase_price        Decimal?              @db.Decimal(10, 2)
+  registration_date     DateTime?             @db.Timestamp(6)
+  next_inspection_date  DateTime?             @db.Timestamp(6)
+  insurance_expiry      DateTime?             @db.Timestamp(6)
+  maintenance_notes     String?               @db.Text
+  image_id              String?
+  // Relations
+  appointments          TrainingAppointment[]
+  classes               Class[]               @relation("ClassToVehicle")
+  driving_instructors   DrivingInstructor[]   @relation("DrivingInstructorToVehicle")
 }
 
 model Branch {
