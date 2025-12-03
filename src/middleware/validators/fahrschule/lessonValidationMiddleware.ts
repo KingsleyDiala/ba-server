@@ -13,7 +13,7 @@ function createLessonValidationSchemas(language: string = "en") {
     end: z.string().datetime(vm.date.invalid()),
     instructor_id: z.string().max(36, vm.id.invalidFormat()).optional(),
     chapter_id: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
-    description: z.string().max(500, vm.general.maxLength(500)).optional(),
+    description: z.string().max(2000, vm.general.maxLength(2000)).optional(),
     students_id: z.array(z.string().min(1, vm.id.required())).optional(),
     status: z.string().max(50, vm.general.maxLength(50)).optional(),
   });

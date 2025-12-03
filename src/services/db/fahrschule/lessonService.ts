@@ -145,17 +145,16 @@ async function updateLessonService({ id, data }: UpdateLessonInput) {
     await validateStudentAvailability({ ...data, id: id }, existingLesson);
   }
 
+  // Prepare update data - remove relation fields that will be handled separately
+  const { chapter_id, students_id, ...updateData } = data;
+
   // Update lesson
   const record = await prisma.lesson.update({
     where: { id },
     data: {
-      ...data,
-      chapters: data.chapter_id
-        ? { set: data.chapter_id.map((id: string) => ({ id })) }
-        : undefined,
-      students: data.students_id
-        ? { set: data.students_id.map((id: string) => ({ id })) }
-        : undefined,
+      ...updateData,
+      chapters: chapter_id ? { set: chapter_id.map((id: string) => ({ id })) } : undefined,
+      students: students_id ? { set: students_id.map((id: string) => ({ id })) } : undefined,
     },
     include: {
       instructor: true,
