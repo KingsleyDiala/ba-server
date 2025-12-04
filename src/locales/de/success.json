@@ -27,11 +27,33 @@
     "data_deleted": "Daten erfolgreich gelöscht",
     "record_deleted": "Datensatz erfolgreich gelöscht",
     "records_deleted": "Datensätze erfolgreich gelöscht",
-    "lesson_deleted": "Unterricht erfolgreich gelöscht",
-    "lessons_deleted": "Unterricht erfolgreich gelöscht",
+    "lesson_deleted": "Unterrichtsstunde erfolgreich gelöscht",
+    "lessons_deleted": "Unterrichtsstunden erfolgreich gelöscht",
     "entry_type_deleted": "Eintragstyp erfolgreich gelöscht",
     "changes_applied": "Änderungen erfolgreich angewendet",
-    "email_sent": "E-Mail erfolgreich gesendet"
+    "email_sent": "E-Mail erfolgreich versendet"
+  },
+  "lesson": {
+    "created": "Unterrichtsstunde erfolgreich erstellt",
+    "updated": "Unterrichtsstunde erfolgreich aktualisiert",
+    "retrieved": "Unterrichtsstunde erfolgreich abgerufen",
+    "lessons_retrieved": "Unterrichtsstunden erfolgreich abgerufen",
+    "chapters_retrieved": "Unterrichtskapitel erfolgreich abgerufen"
+  },
+  "lessonTemplate": {
+    "templateCreated": "Unterrichtsvorlage erfolgreich erstellt",
+    "templateUpdated": "Unterrichtsvorlage erfolgreich aktualisiert",
+    "templateRetrieved": "Unterrichtsvorlage erfolgreich abgerufen",
+    "templatesRetrieved": "Unterrichtsvorlagen erfolgreich abgerufen",
+    "templateDeleted": "Unterrichtsvorlage erfolgreich gelöscht"
+  },
+  "course": {
+    "created": "Ausbildungskurs erfolgreich erstellt",
+    "updated": "Ausbildungskurs erfolgreich aktualisiert",
+    "retrieved": "Ausbildungskurs erfolgreich abgerufen",
+    "courses_retrieved": "Ausbildungskurse erfolgreich abgerufen",
+    "deleted": "Ausbildungskurs erfolgreich gelöscht",
+    "courses_deleted": "Ausbildungskurse erfolgreich gelöscht"
   },
   "admin": {
     "cron_jobs_status_retrieved": "Cron-Job-Status erfolgreich abgerufen",

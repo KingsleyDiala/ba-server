@@ -142,6 +142,9 @@
     "class_error_format": "Klasse '{{className}}': {{errorMessage}}",
     "school_signature_required_but_not_configured": "Dieses Dokument erfordert eine Fahrschul-Unterschrift, aber es wurde keine Unterschrift konfiguriert. Bitte laden Sie eine Fahrschul-Unterschrift in den Dokumentlayout-Einstellungen hoch, bevor Sie dieses Dokument generieren."
   },
+  "lesson": {
+    "invalid_chapters_for_course": "Die folgenden Kapitel gehören zu keiner Klasse in diesem Kurs: {{chapterNames}}. Bitte wählen Sie Kapitel aus, die zu den Kursklassen gehören."
+  },
   "appointment": {
     "documents_must_be_signed": "Der Termin kann nicht gebucht werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie einen Termin buchen.",
     "test_documents_must_be_signed": "Der Prüfungstermin kann nicht gebucht werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie einen Prüfungstermin buchen.",

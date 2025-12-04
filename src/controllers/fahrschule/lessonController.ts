@@ -13,10 +13,17 @@ import { getLanguageFromReq, createResponseMessages } from "@/utils/response-tra
 // @desc    Get all lessons
 // @route   GET /api/v1/lessons
 // @access  Private
-const getLessonsController: RequestHandler = asyncHandler(async (_, res, next) => {
+const getLessonsController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const record = await getAllLessonsService();
-    res.status(200).json(record);
+    res.status(200).json({
+      success: true,
+      message: rm.lesson.lessonsRetrieved(),
+      data: record,
+    });
   } catch (error) {
     next(error);
   }
@@ -27,9 +34,16 @@ const getLessonsController: RequestHandler = asyncHandler(async (_, res, next) =
 // @access  Private
 const getLessonController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { id } = req.params;
     const record = await getLessonService(id);
-    res.status(200).json(record);
+    res.status(200).json({
+      success: true,
+      message: rm.lesson.retrieved(),
+      data: record,
+    });
   } catch (error) {
     next(error);
   }
@@ -41,8 +55,15 @@ const getLessonController: RequestHandler = asyncHandler(async (req, res, next) 
 const registerLesson: RequestHandler<{}, {}, LessonBody & { training_course_id: string }> =
   asyncHandler(async (req, res, next) => {
     try {
-      const newLesson = await createLessonService({ payload: req.body });
-      res.status(201).json(newLesson);
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      const newLesson = await createLessonService({ payload: req.body, language });
+      res.status(201).json({
+        success: true,
+        message: rm.lesson.created(),
+        data: newLesson,
+      });
     } catch (error) {
       next(error);
     }
@@ -57,9 +78,16 @@ const updateLessonController: RequestHandler<
   Partial<LessonBody>
 > = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { id } = req.params;
-    const updatedRecord = await updateLessonService({ data: req.body, id });
-    res.status(200).json(updatedRecord);
+    const updatedRecord = await updateLessonService({ data: req.body, id, language });
+    res.status(200).json({
+      success: true,
+      message: rm.lesson.updated(),
+      data: updatedRecord,
+    });
   } catch (error) {
     next(error);
   }

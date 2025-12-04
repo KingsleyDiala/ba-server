@@ -142,6 +142,9 @@
     "class_error_format": "Class '{{className}}': {{errorMessage}}",
     "school_signature_required_but_not_configured": "This document requires a school signature, but no signature has been configured. Please upload a school signature in the document layout settings before generating this document."
   },
+  "lesson": {
+    "invalid_chapters_for_course": "The following chapters do not belong to any class in this course: {{chapterNames}}. Please select chapters that belong to the course classes."
+  },
   "appointment": {
     "documents_must_be_signed": "Cannot book appointment. The following documents must be signed first: {{documentTypes}}. Please sign these documents before booking an appointment.",
     "test_documents_must_be_signed": "Cannot book exam appointment. The following documents must be signed first: {{documentTypes}}. Please sign these documents before booking an exam appointment.",

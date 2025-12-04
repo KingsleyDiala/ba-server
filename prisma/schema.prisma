@@ -97,6 +97,7 @@ model User {
   theme               Theme?
   roles               UserRole[]
   accounts            Account[]
+  lesson_templates    LessonTemplate[]
   image               File?               @relation(fields: [image_id], references: [id])
   verification_tokens VerificationToken[]
 
@@ -275,6 +276,7 @@ model DrivingInstructor {
   image                 File?                 @relation(fields: [image_id], references: [id], onUpdate: NoAction)
   user                  User?                 @relation("UserToInstructor", fields: [user_id], references: [id], onDelete: Cascade)
   lessons               Lesson[]
+  lesson_templates      LessonTemplate[]
   training_appointments TrainingAppointment[]
   classes               Class[]               @relation("ClassToDrivingInstructor")
   students              Student[]             @relation("DrivingInstructorToStudent")
@@ -496,6 +498,7 @@ model Branch {
   benefactors              Benefactor[]
   document_templates       DocumentTemplate[]
   instructors              DrivingInstructor[]
+  lesson_templates         LessonTemplate[]
   students                 Student[]
   courses                  TrainingCourse[]
 }
@@ -725,6 +728,27 @@ model Lesson {
   attendances        LessonAttendance[]
   chapters           Chapter[]          @relation("LessonToChapter")
   students           Student[]          @relation("LessonToStudent")
+}
+
+model LessonTemplate {
+  id               String             @id @default(uuid()) @db.VarChar(36)
+  name             String             @db.VarChar(200)
+  description      String?            @db.VarChar(1000)
+  duration_minutes Int
+  chapter_ids      String[]           @default([])
+  instructor_id    String?
+  user_id          String
+  branch_id        String?
+  created_at       DateTime           @default(now()) @db.Timestamp(6)
+  updated_at       DateTime           @updatedAt
+  deleted_at       DateTime?          @db.Timestamp(6)
+  instructor       DrivingInstructor? @relation(fields: [instructor_id], references: [id])
+  user             User               @relation(fields: [user_id], references: [id])
+  branch           Branch?            @relation(fields: [branch_id], references: [id])
+
+  @@index([user_id])
+  @@index([branch_id])
+  @@index([deleted_at])
 }
 
 model Chapter {

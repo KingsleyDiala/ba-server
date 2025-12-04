@@ -146,6 +146,34 @@ export function createResponseMessages(language: string = "en") {
       deletedMultiple: () => tSuccess("appointment.deleted_multiple"),
     },
 
+    // Lesson messages
+    lesson: {
+      created: () => tSuccess("lesson.created"),
+      updated: () => tSuccess("lesson.updated"),
+      retrieved: () => tSuccess("lesson.retrieved"),
+      lessonsRetrieved: () => tSuccess("lesson.lessons_retrieved"),
+      chaptersRetrieved: () => tSuccess("lesson.chapters_retrieved"),
+    },
+
+    // Lesson Template messages
+    lessonTemplate: {
+      templateCreated: () => tSuccess("lessonTemplate.templateCreated"),
+      templateUpdated: () => tSuccess("lessonTemplate.templateUpdated"),
+      templateRetrieved: () => tSuccess("lessonTemplate.templateRetrieved"),
+      templatesRetrieved: () => tSuccess("lessonTemplate.templatesRetrieved"),
+      templateDeleted: () => tSuccess("lessonTemplate.templateDeleted"),
+    },
+
+    // Course messages
+    course: {
+      created: () => tSuccess("course.created"),
+      updated: () => tSuccess("course.updated"),
+      retrieved: () => tSuccess("course.retrieved"),
+      coursesRetrieved: () => tSuccess("course.courses_retrieved"),
+      deleted: () => tSuccess("course.deleted"),
+      coursesDeleted: () => tSuccess("course.courses_deleted"),
+    },
+
     // Notification messages
     notification: {
       retrieved: () => tSuccess("notification.retrieved"),

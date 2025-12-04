@@ -21,6 +21,7 @@ import studentPaymentMethodRoutes from "@/routes/fahrschule/paymentMethodRoutes.
 import tuvRoutes from "@/routes/fahrschule/tuvRoutes.js";
 import courseRoutes from "@/routes/fahrschule/courseRoutes.js";
 import lessonRoutes from "@/routes/fahrschule/lessonRoutes.js";
+import lessonTemplateRoutes from "@/routes/fahrschule/lessonTemplateRoutes.js";
 import benefactorRoutes from "@/routes/fahrschule/benefactorRoutes.js";
 import vehicleRoutes from "@/routes/fahrschule/vehicleRoutes.js";
 import testPlannerRoutes, {
@@ -133,6 +134,7 @@ export function createServer() {
   app.use("/api/v1/fahrschule/invoices", customLimiter, invoiceRoutes);
   app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
   app.use("/api/v1/fahrschule/lessons", customLimiter, lessonRoutes);
+  app.use("/api/v1/fahrschule/lesson-templates", customLimiter, lessonTemplateRoutes);
   app.use("/api/v1/fahrschule/benefactors", customLimiter, benefactorRoutes);
   app.use("/api/v1/fahrschule/vehicles", customLimiter, vehicleRoutes);
   app.use("/api/v1/fahrschule/test-plans", customLimiter, testPlannerRoutes);

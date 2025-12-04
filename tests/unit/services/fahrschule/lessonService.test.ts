@@ -1,0 +1,522 @@
+import { jest } from "@jest/globals";
+import { BadRequestError, NotFoundError } from "../../../../src/middleware/appError.js";
+
+// Mock prisma client
+const mockPrisma = {
+  trainingCourse: {
+    findUnique: jest.fn() as jest.Mock<any>,
+  },
+  chapter: {
+    findMany: jest.fn() as jest.Mock<any>,
+  },
+  lesson: {
+    findUnique: jest.fn() as jest.Mock<any>,
+    create: jest.fn() as jest.Mock<any>,
+    update: jest.fn() as jest.Mock<any>,
+  },
+};
+
+jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
+  __esModule: true,
+  default: mockPrisma,
+}));
+
+// Mock i18next
+const mockI18next = {
+  t: jest.fn((key: string, options?: any) => {
+    if (key === "errors:lesson.invalid_chapters_for_course") {
+      return `The following chapters do not belong to any class in this course: ${options?.chapterNames}. Please select chapters that belong to the course classes.`;
+    }
+    return key;
+  }),
+};
+
+jest.unstable_mockModule("i18next", () => ({
+  __esModule: true,
+  default: mockI18next,
+}));
+
+// Mock other dependencies
+jest.unstable_mockModule("../../../../src/utils/fahrschule/course.js", () => ({
+  validateTrainingCourse: jest.fn() as jest.Mock<any>,
+  validateInstructorAvailability: jest.fn() as jest.Mock<any>,
+  validateStudentAvailability: jest.fn() as jest.Mock<any>,
+}));
+
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/students.js", () => ({
+  validateStudents: jest.fn() as jest.Mock<any>,
+}));
+
+jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
+  serviceMessages: {
+    validation: {
+      recordNotFound: (entity: string) => `${entity} not found`,
+      fieldRequired: (field: string) => `${field} is required`,
+    },
+  },
+}));
+
+jest.unstable_mockModule("../../../../src/utils/document-validation-helper.js", () => ({
+  validateMultipleStudentsDocumentsForActivity: jest.fn() as jest.Mock<any>,
+}));
+
+describe("Lesson Service - Chapter Validation", () => {
+  let lessonService: any;
+  let prisma: any;
+  let i18next: any;
+  let courseUtils: any;
+
+  beforeAll(async () => {
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    i18next = (await import("i18next")).default;
+    courseUtils = await import("../../../../src/utils/fahrschule/course.js");
+    lessonService = await import("../../../../src/services/db/fahrschule/lessonService.js");
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe("validateChaptersForCourse", () => {
+    const mockCourse = {
+      id: "course-1",
+      classes: [{ id: "class-1" }, { id: "class-2" }, { id: "class-3" }],
+    };
+
+    it("should pass validation when all chapters belong to course classes", async () => {
+      const chapterIds = ["chapter-1", "chapter-2"];
+      const mockChapters = [
+        { id: "chapter-1", name: "Traffic Rules", class_id: "class-1" },
+        { id: "chapter-2", name: "Road Signs", class_id: "class-2" },
+      ];
+
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourse);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue(mockChapters);
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+
+      const payload = {
+        training_course_id: "course-1",
+        chapter_id: chapterIds,
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      await expect(
+        lessonService.createLessonService({ payload, language: "en" })
+      ).resolves.not.toThrow();
+
+      expect(prisma.trainingCourse.findUnique).toHaveBeenCalledWith({
+        where: { id: "course-1" },
+        include: {
+          classes: {
+            where: { deleted_at: null },
+            select: { id: true },
+          },
+        },
+      });
+
+      expect(prisma.chapter.findMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: chapterIds },
+          deleted_at: null,
+        },
+        select: {
+          id: true,
+          name: true,
+          class_id: true,
+        },
+      });
+    });
+
+    it("should throw BadRequestError when chapters belong to classes not in the course", async () => {
+      const chapterIds = ["chapter-1", "chapter-2", "chapter-3"];
+      const mockChapters = [
+        { id: "chapter-1", name: "Traffic Rules", class_id: "class-1" },
+        { id: "chapter-2", name: "Advanced Parking", class_id: "class-4" }, // Invalid class
+        { id: "chapter-3", name: "Highway Driving", class_id: "class-5" }, // Invalid class
+      ];
+
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourse);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue(mockChapters);
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+
+      const payload = {
+        training_course_id: "course-1",
+        chapter_id: chapterIds,
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      await expect(lessonService.createLessonService({ payload, language: "en" })).rejects.toThrow(
+        BadRequestError
+      );
+
+      await expect(lessonService.createLessonService({ payload, language: "en" })).rejects.toThrow(
+        /Advanced Parking, Highway Driving/
+      );
+    });
+
+    it("should include chapter names (not IDs) in error message", async () => {
+      const chapterIds = ["chapter-1"];
+      const mockChapters = [
+        { id: "chapter-1", name: "Emergency Procedures", class_id: "class-99" }, // Invalid class
+      ];
+
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourse);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue(mockChapters);
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+
+      const payload = {
+        training_course_id: "course-1",
+        chapter_id: chapterIds,
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      await expect(lessonService.createLessonService({ payload, language: "en" })).rejects.toThrow(
+        /Emergency Procedures/
+      );
+
+      // Verify it doesn't include the ID
+      try {
+        await lessonService.createLessonService({ payload, language: "en" });
+      } catch (error: any) {
+        expect(error.message).not.toContain("chapter-1");
+      }
+    });
+
+    it("should list ALL invalid chapters in error message", async () => {
+      const chapterIds = ["chapter-1", "chapter-2", "chapter-3", "chapter-4"];
+      const mockChapters = [
+        { id: "chapter-1", name: "Valid Chapter", class_id: "class-1" },
+        { id: "chapter-2", name: "Invalid One", class_id: "class-10" },
+        { id: "chapter-3", name: "Invalid Two", class_id: "class-11" },
+        { id: "chapter-4", name: "Invalid Three", class_id: "class-12" },
+      ];
+
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourse);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue(mockChapters);
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+
+      const payload = {
+        training_course_id: "course-1",
+        chapter_id: chapterIds,
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      try {
+        await lessonService.createLessonService({ payload, language: "en" });
+        fail("Should have thrown BadRequestError");
+      } catch (error: any) {
+        expect(error.message).toContain("Invalid One");
+        expect(error.message).toContain("Invalid Two");
+        expect(error.message).toContain("Invalid Three");
+        expect(error.message).not.toContain("Valid Chapter");
+      }
+    });
+
+    it("should use localized error message based on language parameter", async () => {
+      const chapterIds = ["chapter-1"];
+      const mockChapters = [{ id: "chapter-1", name: "Test Chapter", class_id: "class-99" }];
+
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourse);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue(mockChapters);
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+
+      const payload = {
+        training_course_id: "course-1",
+        chapter_id: chapterIds,
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      try {
+        await lessonService.createLessonService({ payload, language: "de" });
+      } catch (error) {
+        // Verify i18next was called with German language
+        expect(i18next.t).toHaveBeenCalledWith(
+          "errors:lesson.invalid_chapters_for_course",
+          expect.objectContaining({ lng: "de" })
+        );
+      }
+    });
+
+    it("should throw NotFoundError when training course does not exist", async () => {
+      const chapterIds = ["chapter-1"];
+
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(null);
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+
+      const payload = {
+        training_course_id: "non-existent-course",
+        chapter_id: chapterIds,
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      await expect(lessonService.createLessonService({ payload, language: "en" })).rejects.toThrow(
+        NotFoundError
+      );
+
+      await expect(lessonService.createLessonService({ payload, language: "en" })).rejects.toThrow(
+        /Training Course not found/
+      );
+    });
+
+    it("should skip validation when no chapters are provided", async () => {
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+      (prisma.lesson.create as jest.Mock<any>).mockResolvedValue({
+        id: "lesson-1",
+        training_course_id: "course-1",
+      });
+
+      const payload = {
+        training_course_id: "course-1",
+        chapter_id: [],
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      await lessonService.createLessonService({ payload, language: "en" });
+
+      // Validation should not be called
+      expect(prisma.trainingCourse.findUnique).not.toHaveBeenCalled();
+      expect(prisma.chapter.findMany).not.toHaveBeenCalled();
+    });
+
+    it("should skip validation when chapter_id is undefined", async () => {
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+      (prisma.lesson.create as jest.Mock<any>).mockResolvedValue({
+        id: "lesson-1",
+        training_course_id: "course-1",
+      });
+
+      const payload = {
+        training_course_id: "course-1",
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      await lessonService.createLessonService({ payload, language: "en" });
+
+      // Validation should not be called
+      expect(prisma.trainingCourse.findUnique).not.toHaveBeenCalled();
+      expect(prisma.chapter.findMany).not.toHaveBeenCalled();
+    });
+
+    it("should only validate non-deleted classes and chapters", async () => {
+      const chapterIds = ["chapter-1"];
+
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourse);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue([]);
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+
+      const payload = {
+        training_course_id: "course-1",
+        chapter_id: chapterIds,
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      await lessonService.createLessonService({ payload, language: "en" });
+
+      // Verify soft-delete filter was applied
+      expect(prisma.trainingCourse.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            classes: expect.objectContaining({
+              where: { deleted_at: null },
+            }),
+          }),
+        })
+      );
+
+      expect(prisma.chapter.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            deleted_at: null,
+          }),
+        })
+      );
+    });
+  });
+
+  describe("updateLessonService - Chapter Validation", () => {
+    const mockCourse = {
+      id: "course-1",
+      classes: [{ id: "class-1" }, { id: "class-2" }],
+    };
+
+    const mockLesson = {
+      id: "lesson-1",
+      training_course_id: "course-1",
+    };
+
+    it("should validate chapters when updating lesson with new chapters", async () => {
+      const chapterIds = ["chapter-1", "chapter-2"];
+      const mockChapters = [
+        { id: "chapter-1", name: "Chapter 1", class_id: "class-1" },
+        { id: "chapter-2", name: "Chapter 2", class_id: "class-2" },
+      ];
+
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourse);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue(mockChapters);
+      (prisma.lesson.update as jest.Mock<any>).mockResolvedValue({
+        ...mockLesson,
+        chapter_id: chapterIds,
+      });
+
+      await lessonService.updateLessonService({
+        id: "lesson-1",
+        data: { chapter_id: chapterIds },
+        language: "en",
+      });
+
+      expect(prisma.lesson.findUnique).toHaveBeenCalledWith({
+        where: { id: "lesson-1" },
+        select: { training_course_id: true },
+      });
+
+      expect(prisma.trainingCourse.findUnique).toHaveBeenCalled();
+      expect(prisma.chapter.findMany).toHaveBeenCalled();
+    });
+
+    it("should throw error when updating with invalid chapters", async () => {
+      const chapterIds = ["chapter-1"];
+      const mockChapters = [{ id: "chapter-1", name: "Invalid Chapter", class_id: "class-99" }];
+
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourse);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue(mockChapters);
+
+      await expect(
+        lessonService.updateLessonService({
+          id: "lesson-1",
+          data: { chapter_id: chapterIds },
+          language: "en",
+        })
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        lessonService.updateLessonService({
+          id: "lesson-1",
+          data: { chapter_id: chapterIds },
+          language: "en",
+        })
+      ).rejects.toThrow(/Invalid Chapter/);
+    });
+
+    it("should skip validation when updating without chapters", async () => {
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.lesson.update as jest.Mock<any>).mockResolvedValue({ ...mockLesson, status: "completed" });
+
+      await lessonService.updateLessonService({
+        id: "lesson-1",
+        data: { status: "completed" },
+        language: "en",
+      });
+
+      // Validation should not be called when chapters aren't being updated
+      expect(prisma.trainingCourse.findUnique).not.toHaveBeenCalled();
+      expect(prisma.chapter.findMany).not.toHaveBeenCalled();
+    });
+
+    it("should skip validation when chapter_id is empty array", async () => {
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.lesson.update as jest.Mock<any>).mockResolvedValue({ ...mockLesson });
+
+      await lessonService.updateLessonService({
+        id: "lesson-1",
+        data: { chapter_id: [] },
+        language: "en",
+      });
+
+      // Validation should not be called for empty array
+      expect(prisma.trainingCourse.findUnique).not.toHaveBeenCalled();
+      expect(prisma.chapter.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Edge Cases", () => {
+    it("should handle course with no classes", async () => {
+      const mockCourseNoClasses = {
+        id: "course-empty",
+        classes: [],
+      };
+
+      const chapterIds = ["chapter-1"];
+      const mockChapters = [{ id: "chapter-1", name: "Any Chapter", class_id: "class-1" }];
+
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourseNoClasses);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue(mockChapters);
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+
+      const payload = {
+        training_course_id: "course-empty",
+        chapter_id: chapterIds,
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      // Should throw because course has no classes
+      await expect(lessonService.createLessonService({ payload, language: "en" })).rejects.toThrow(
+        BadRequestError
+      );
+
+      await expect(lessonService.createLessonService({ payload, language: "en" })).rejects.toThrow(
+        /Any Chapter/
+      );
+    });
+
+    it("should handle chapters that don't exist in database", async () => {
+      const mockCourse = {
+        id: "course-1",
+        classes: [{ id: "class-1" }],
+      };
+
+      const chapterIds = ["non-existent-chapter"];
+      const mockChapters: any[] = []; // Chapter not found
+
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue(mockCourse);
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue(mockChapters);
+      (courseUtils.validateTrainingCourse as jest.Mock<any>).mockResolvedValue(undefined);
+
+      const payload = {
+        training_course_id: "course-1",
+        chapter_id: chapterIds,
+        start: "2025-12-10T10:00:00Z",
+        end: "2025-12-10T12:00:00Z",
+        instructor_id: "instructor-1",
+        status: "scheduled",
+      };
+
+      // Should pass validation because chapter doesn't exist (will fail at Prisma level)
+      // This is acceptable because Prisma will handle the foreign key constraint
+      await lessonService.createLessonService({ payload, language: "en" });
+
+      expect(prisma.chapter.findMany).toHaveBeenCalled();
+    });
+  });
+});

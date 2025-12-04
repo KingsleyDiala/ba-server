@@ -33,6 +33,28 @@
     "changes_applied": "Changes applied successfully",
     "email_sent": "Email sent successfully"
   },
+  "lesson": {
+    "created": "Lesson created successfully",
+    "updated": "Lesson updated successfully",
+    "retrieved": "Lesson retrieved successfully",
+    "lessons_retrieved": "Lessons retrieved successfully",
+    "chapters_retrieved": "Lesson chapters retrieved successfully"
+  },
+  "lessonTemplate": {
+    "templateCreated": "Lesson template created successfully",
+    "templateUpdated": "Lesson template updated successfully",
+    "templateRetrieved": "Lesson template retrieved successfully",
+    "templatesRetrieved": "Lesson templates retrieved successfully",
+    "templateDeleted": "Lesson template deleted successfully"
+  },
+  "course": {
+    "created": "Training course created successfully",
+    "updated": "Training course updated successfully",
+    "retrieved": "Training course retrieved successfully",
+    "courses_retrieved": "Training courses retrieved successfully",
+    "deleted": "Training course deleted successfully",
+    "courses_deleted": "Training courses deleted successfully"
+  },
   "admin": {
     "cron_jobs_status_retrieved": "Cron jobs status retrieved successfully",
     "session_statistics_retrieved": "Session statistics retrieved successfully",

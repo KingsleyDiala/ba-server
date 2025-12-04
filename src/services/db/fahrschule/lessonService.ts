@@ -10,6 +10,7 @@ import {
 import { validateStudents } from "./students.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import { validateMultipleStudentsDocumentsForActivity } from "@/utils/document-validation-helper.js";
+import i18next from "i18next";
 
 // Return all lessons
 async function getAllLessonsService() {
@@ -53,14 +54,78 @@ async function getLessonService(id: string): Promise<Lesson> {
   });
 }
 
+// Validate that chapters belong to classes in the course
+async function validateChaptersForCourse(
+  chapterIds: string[],
+  trainingCourseId: string,
+  language: string = "en"
+) {
+  if (!chapterIds || chapterIds.length === 0) {
+    return;
+  }
+
+  // Get the course with its classes
+  const course = await prisma.trainingCourse.findUnique({
+    where: { id: trainingCourseId },
+    include: {
+      classes: {
+        where: { deleted_at: null },
+        select: { id: true },
+      },
+    },
+  });
+
+  if (!course) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Training Course"));
+  }
+
+  const courseClassIds = course.classes.map(c => c.id);
+
+  // Get the chapters with their class associations
+  const chapters = await prisma.chapter.findMany({
+    where: {
+      id: { in: chapterIds },
+      deleted_at: null,
+    },
+    select: {
+      id: true,
+      name: true,
+      class_id: true,
+    },
+  });
+
+  // Find chapters that don't belong to any of the course's classes
+  const invalidChapters = chapters.filter(chapter => !courseClassIds.includes(chapter.class_id));
+
+  if (invalidChapters.length > 0) {
+    const invalidChapterNames = invalidChapters.map(ch => ch.name).join(", ");
+    const errorMessage = i18next.t("errors:lesson.invalid_chapters_for_course", {
+      lng: language,
+      chapterNames: invalidChapterNames,
+    });
+    throw new BadRequestError(errorMessage);
+  }
+}
+
 // Create lesson
 interface CreateLessonInput {
   payload: LessonBody & { training_course_id: string };
+  language?: string;
 }
 
-async function createLessonService({ payload }: CreateLessonInput) {
+async function createLessonService({ payload, language = "en" }: CreateLessonInput) {
+  // Validate required fields
+  if (!payload.instructor_id) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("instructor_id"));
+  }
+
   // Validate training course
   await validateTrainingCourse(payload.training_course_id);
+
+  // Validate that chapters belong to classes in the course
+  if (payload.chapter_id?.length) {
+    await validateChaptersForCourse(payload.chapter_id, payload.training_course_id, language);
+  }
 
   // Validate students
   if (payload.students_id?.length) {
@@ -73,9 +138,7 @@ async function createLessonService({ payload }: CreateLessonInput) {
   }
 
   // Validate availability
-  if (payload.instructor_id) {
-    await validateInstructorAvailability(payload);
-  }
+  await validateInstructorAvailability(payload);
   if (payload.students_id) {
     await validateStudentAvailability(payload);
   }
@@ -89,9 +152,11 @@ async function createLessonService({ payload }: CreateLessonInput) {
       instructor_id: payload.instructor_id,
       description: payload.description,
       status: payload.status || "GEPLANT",
-      chapters: {
-        connect: payload.chapter_id.map((id: string) => ({ id })),
-      },
+      chapters: payload.chapter_id?.length
+        ? {
+            connect: payload.chapter_id.map((id: string) => ({ id })),
+          }
+        : undefined,
       students: {
         connect: payload.students_id?.map((id: string) => ({ id })) || [],
       },
@@ -116,13 +181,25 @@ async function createLessonService({ payload }: CreateLessonInput) {
 interface UpdateLessonInput {
   id: string;
   data: Partial<LessonBody>;
+  language?: string;
 }
 
-async function updateLessonService({ id, data }: UpdateLessonInput) {
+async function updateLessonService({ id, data, language = "en" }: UpdateLessonInput) {
   if (!id) {
     throw new BadRequestError(serviceMessages.validation.fieldRequired("Lesson ID"));
   }
   await checkLessonExist(id);
+
+  // Get the lesson to find its training_course_id
+  const existingLesson = await prisma.lesson.findUnique({
+    where: { id },
+    select: { training_course_id: true },
+  });
+
+  // Validate that chapters belong to classes in the course
+  if (data.chapter_id?.length && existingLesson) {
+    await validateChaptersForCourse(data.chapter_id, existingLesson.training_course_id, language);
+  }
 
   // Validate inputs
   if (data.students_id?.length) {
