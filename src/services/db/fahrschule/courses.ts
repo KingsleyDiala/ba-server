@@ -299,6 +299,20 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
   // Prepare update data
   const courseData = await prepareCourseUpdateData(id, data);
 
+  // If archiving the course, also archive all its lessons
+  if (data.archived_at) {
+    await prisma.lesson.updateMany({
+      where: {
+        training_course_id: id,
+        deleted_at: null,
+        archived_at: null,
+      },
+      data: {
+        archived_at: new Date(data.archived_at),
+      },
+    });
+  }
+
   // Update course
   const record = await prisma.trainingCourse.update({
     where: { id },

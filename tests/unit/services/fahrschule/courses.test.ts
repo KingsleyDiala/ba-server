@@ -14,6 +14,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     lesson: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
+      updateMany: jest.fn(),
     },
     chapter: {
       findMany: jest.fn(),
@@ -546,6 +547,77 @@ describe("updateCourse", () => {
       })
     );
     expect(result).toEqual({ id: "course1" });
+  });
+
+  it("should archive all lessons when a course is archived", async () => {
+    validateTrainingCourse.mockResolvedValue(true as never);
+    prepareCourseUpdateData.mockResolvedValue({ foo: "bar" } as never);
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+    } as never);
+    (prisma.lesson.updateMany as jest.Mock<any>).mockResolvedValue({ count: 3 } as never);
+    (prisma.trainingCourse.update as jest.Mock<any>).mockResolvedValue({ id: "course1" } as never);
+
+    const archivedDate = "2025-12-06T10:00:00Z";
+    await updateCourse({ id: "course1", data: { archived_at: archivedDate } });
+
+    // Verify lessons were archived
+    expect(prisma.lesson.updateMany).toHaveBeenCalledWith({
+      where: {
+        training_course_id: "course1",
+        deleted_at: null,
+        archived_at: null,
+      },
+      data: {
+        archived_at: new Date(archivedDate),
+      },
+    });
+
+    // Verify course was updated
+    expect(prisma.trainingCourse.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "course1" },
+      })
+    );
+  });
+
+  it("should not archive lessons when course is not being archived", async () => {
+    validateTrainingCourse.mockResolvedValue(true as never);
+    prepareCourseUpdateData.mockResolvedValue({ name: "Updated Course" } as never);
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+    } as never);
+    (prisma.trainingCourse.update as jest.Mock<any>).mockResolvedValue({ id: "course1" } as never);
+
+    await updateCourse({ id: "course1", data: { name: "Updated Course" } });
+
+    // Verify lessons were NOT archived
+    expect(prisma.lesson.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("should only archive non-deleted and non-archived lessons", async () => {
+    validateTrainingCourse.mockResolvedValue(true as never);
+    prepareCourseUpdateData.mockResolvedValue({ foo: "bar" } as never);
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+    } as never);
+    (prisma.lesson.updateMany as jest.Mock<any>).mockResolvedValue({ count: 2 } as never);
+    (prisma.trainingCourse.update as jest.Mock<any>).mockResolvedValue({ id: "course1" } as never);
+
+    const archivedDate = "2025-12-06T10:00:00Z";
+    await updateCourse({ id: "course1", data: { archived_at: archivedDate } });
+
+    // Verify only non-deleted and non-archived lessons are targeted
+    expect(prisma.lesson.updateMany).toHaveBeenCalledWith({
+      where: {
+        training_course_id: "course1",
+        deleted_at: null,
+        archived_at: null,
+      },
+      data: {
+        archived_at: new Date(archivedDate),
+      },
+    });
   });
 });
 
