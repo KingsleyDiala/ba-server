@@ -71,12 +71,31 @@ jest.unstable_mockModule("../../../src/controllers/fahrschule/lessonTemplateCont
 }));
 
 // Mock authentication middleware
-jest.unstable_mockModule("../../../src/middleware/account-auth-middleware.js", () => ({
-  __esModule: true,
-  authenticateAccount: jest.fn((req: any, res: any, next: any) => {
-    req.account = { id: "account-1", user_id: "user-1" };
+let requireRolesMock: jest.Mock;
+let roleMiddleware: jest.Mock;
+
+jest.unstable_mockModule("../../../src/middleware/account-auth-middleware.js", () => {
+  roleMiddleware = jest.fn((req: any, res: any, next: any) => {
+    // Mock successful role check for tests
     next();
-  }),
+  });
+
+  requireRolesMock = jest.fn(() => roleMiddleware);
+
+  return {
+    __esModule: true,
+    authenticateAccount: jest.fn((req: any, res: any, next: any) => {
+      req.account = { id: "account-1", user_id: "user-1" };
+      next();
+    }),
+    requireRoles: requireRolesMock,
+  };
+});
+
+// Mock audit log middleware
+jest.unstable_mockModule("../../../src/middleware/auditLogMiddleware.js", () => ({
+  __esModule: true,
+  default: jest.fn(() => jest.fn((req: any, res: any, next: any) => next())),
 }));
 
 // Mock validation middleware
@@ -149,7 +168,6 @@ describe("LessonTemplate Routes Integration Tests", () => {
       await request(app)
         .get("/api/v1/fahrschule/lesson-templates")
         .query({
-          branch_id: "branch-1",
           search: "theory",
           limit: 20,
           offset: 10,
@@ -205,7 +223,6 @@ describe("LessonTemplate Routes Integration Tests", () => {
       duration_minutes: 90,
       chapter_ids: ["chapter-1"],
       instructor_id: "instructor-1",
-      branch_id: "branch-1",
     };
 
     it("should route to createLessonTemplateController", async () => {
@@ -396,6 +413,53 @@ describe("LessonTemplate Routes Integration Tests", () => {
 
       expect(validationMiddleware.createLessonTemplateValidatorMiddleware).not.toHaveBeenCalled();
       expect(validationMiddleware.updateLessonTemplateValidatorMiddleware).not.toHaveBeenCalled();
+    });
+  });
+
+  // ===================================    RBAC TESTS    ======================================
+  describe("Role-Based Access Control", () => {
+    it("should not call role middleware for GET requests", async () => {
+      // Clear only the roleMiddleware calls, not requireRolesMock
+      roleMiddleware.mockClear();
+
+      await request(app).get("/api/v1/fahrschule/lesson-templates").expect(200);
+      await request(app).get("/api/v1/fahrschule/lesson-templates/template-123").expect(200);
+
+      // Role middleware should not be called for GET requests
+      expect(roleMiddleware).not.toHaveBeenCalled();
+    });
+
+    it("should enforce role restrictions for POST request", async () => {
+      roleMiddleware.mockClear();
+
+      await request(app)
+        .post("/api/v1/fahrschule/lesson-templates")
+        .send({ name: "Test", duration_minutes: 90 })
+        .expect(201);
+
+      // The role middleware should have been called to verify permissions
+      expect(roleMiddleware).toHaveBeenCalled();
+    });
+
+    it("should enforce role restrictions for PATCH request", async () => {
+      roleMiddleware.mockClear();
+
+      await request(app)
+        .patch("/api/v1/fahrschule/lesson-templates/template-123")
+        .send({ name: "Updated" })
+        .expect(200);
+
+      // The role middleware should have been called to verify permissions
+      expect(roleMiddleware).toHaveBeenCalled();
+    });
+
+    it("should enforce role restrictions for DELETE request", async () => {
+      roleMiddleware.mockClear();
+
+      await request(app).delete("/api/v1/fahrschule/lesson-templates/template-123").expect(200);
+
+      // The role middleware should have been called to verify permissions
+      expect(roleMiddleware).toHaveBeenCalled();
     });
   });
 

@@ -17,7 +17,6 @@ function createLessonTemplateValidationSchemas(language: string = "en") {
       .max(600, "Duration cannot exceed 600 minutes"),
     chapter_ids: z.array(z.string().min(1, vm.id.required())).optional().nullable(),
     instructor_id: z.string().max(36, vm.id.invalidFormat()).optional().nullable(),
-    branch_id: z.string().max(50, vm.id.invalidFormat()).optional().nullable(),
   });
 
   // Update lesson template schema (all fields optional)

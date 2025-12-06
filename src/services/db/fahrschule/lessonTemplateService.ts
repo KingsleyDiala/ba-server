@@ -8,10 +8,8 @@ interface CreateLessonTemplateInput {
   name: string;
   description?: string | null;
   duration_minutes: number;
-  chapter_ids?: string[] | null;
+  chapter_ids?: string[] | null; // IDs to validate and connect
   instructor_id?: string | null;
-  user_id: string;
-  branch_id?: string | null;
 }
 
 interface UpdateLessonTemplateInput {
@@ -23,21 +21,17 @@ interface UpdateLessonTemplateInput {
 }
 
 interface GetLessonTemplatesQuery {
-  branch_id?: string;
   search?: string;
   limit?: number;
   offset?: number;
-  user_id?: string;
 }
 
 // Get all lesson templates
 async function getAllLessonTemplates(query: GetLessonTemplatesQuery = {}) {
-  const { branch_id, search, limit = 50, offset = 0, user_id } = query;
+  const { search, limit = 50, offset = 0 } = query;
 
   const where: Prisma.LessonTemplateWhereInput = {
     deleted_at: null,
-    ...(branch_id && { branch_id }),
-    ...(user_id && { user_id }),
     ...(search && {
       name: {
         contains: search,
@@ -58,18 +52,11 @@ async function getAllLessonTemplates(query: GetLessonTemplatesQuery = {}) {
             email: true,
           },
         },
-        user: {
-          select: {
-            id: true,
-            first_name: true,
-            last_name: true,
-            email: true,
-          },
-        },
-        branch: {
+        chapters: {
           select: {
             id: true,
             name: true,
+            description: true,
           },
         },
       },
@@ -105,18 +92,11 @@ async function getLessonTemplate(id: string): Promise<LessonTemplate> {
           email: true,
         },
       },
-      user: {
-        select: {
-          id: true,
-          first_name: true,
-          last_name: true,
-          email: true,
-        },
-      },
-      branch: {
+      chapters: {
         select: {
           id: true,
           name: true,
+          description: true,
         },
       },
     },
@@ -141,16 +121,6 @@ async function createLessonTemplate(data: CreateLessonTemplateInput) {
     }
   }
 
-  // Validate branch if provided
-  if (data.branch_id) {
-    const branch = await prisma.branch.findUnique({
-      where: { id: data.branch_id, deleted_at: null },
-    });
-    if (!branch) {
-      throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
-    }
-  }
-
   // Validate chapters if provided
   if (data.chapter_ids && data.chapter_ids.length > 0) {
     const chapters = await prisma.chapter.findMany({
@@ -171,10 +141,14 @@ async function createLessonTemplate(data: CreateLessonTemplateInput) {
       name: data.name,
       description: data.description,
       duration_minutes: data.duration_minutes,
-      chapter_ids: data.chapter_ids || [],
-      instructor_id: data.instructor_id,
-      user_id: data.user_id,
-      branch_id: data.branch_id,
+      ...(data.instructor_id && {
+        instructor: {
+          connect: { id: data.instructor_id },
+        },
+      }),
+      chapters: {
+        connect: data.chapter_ids?.map(id => ({ id })) || [],
+      },
     },
     include: {
       instructor: {
@@ -185,18 +159,11 @@ async function createLessonTemplate(data: CreateLessonTemplateInput) {
           email: true,
         },
       },
-      user: {
-        select: {
-          id: true,
-          first_name: true,
-          last_name: true,
-          email: true,
-        },
-      },
-      branch: {
+      chapters: {
         select: {
           id: true,
           name: true,
+          description: true,
         },
       },
     },
@@ -251,8 +218,16 @@ async function updateLessonTemplate(id: string, data: UpdateLessonTemplateInput)
       ...(data.name && { name: data.name }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.duration_minutes && { duration_minutes: data.duration_minutes }),
-      ...(data.chapter_ids !== undefined && { chapter_ids: data.chapter_ids || [] }),
-      ...(data.instructor_id !== undefined && { instructor_id: data.instructor_id }),
+      ...(data.instructor_id !== undefined && {
+        instructor: data.instructor_id
+          ? { connect: { id: data.instructor_id } }
+          : { disconnect: true },
+      }),
+      ...(data.chapter_ids !== undefined && {
+        chapters: {
+          set: data.chapter_ids?.map(id => ({ id })) || [],
+        },
+      }),
     },
     include: {
       instructor: {
@@ -263,18 +238,11 @@ async function updateLessonTemplate(id: string, data: UpdateLessonTemplateInput)
           email: true,
         },
       },
-      user: {
-        select: {
-          id: true,
-          first_name: true,
-          last_name: true,
-          email: true,
-        },
-      },
-      branch: {
+      chapters: {
         select: {
           id: true,
           name: true,
+          description: true,
         },
       },
     },

@@ -22,7 +22,6 @@ const getLessonTemplatesController: RequestHandler = asyncHandler(async (req, re
       search: req.query.search as string | undefined,
       limit: req.query.limit ? Number(req.query.limit) : undefined,
       offset: req.query.offset ? Number(req.query.offset) : undefined,
-      user_id: req.query.user_id as string | undefined,
     };
 
     const result = await getAllLessonTemplates(query);
@@ -63,26 +62,13 @@ const getLessonTemplateController: RequestHandler = asyncHandler(async (req, res
 
 // @desc    Create lesson template
 // @route   POST /api/v1/fahrschule/lesson-templates
-// @access  Private
+// @access  Private (admin, superadmin, manager only)
 const createLessonTemplateController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
-    // Get user_id from authenticated user (assuming req.user or req.account)
-    const user_id = (req as any).user?.id || (req as any).account?.user_id;
-    if (!user_id) {
-      res.status(401).json({
-        success: false,
-        message: "Authentication required",
-      });
-      return;
-    }
-
-    const template = await createLessonTemplate({
-      ...req.body,
-      user_id,
-    });
+    const template = await createLessonTemplate(req.body);
 
     res.status(201).json({
       success: true,
@@ -96,7 +82,7 @@ const createLessonTemplateController: RequestHandler = asyncHandler(async (req, 
 
 // @desc    Update lesson template
 // @route   PATCH /api/v1/fahrschule/lesson-templates/:id
-// @access  Private
+// @access  Private (admin, superadmin, manager only)
 const updateLessonTemplateController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
@@ -117,7 +103,7 @@ const updateLessonTemplateController: RequestHandler = asyncHandler(async (req, 
 
 // @desc    Delete lesson template
 // @route   DELETE /api/v1/fahrschule/lesson-templates/:id
-// @access  Private
+// @access  Private (admin, superadmin, manager only)
 const deleteLessonTemplateController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);

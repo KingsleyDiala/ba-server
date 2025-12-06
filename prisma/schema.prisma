@@ -97,7 +97,6 @@ model User {
   theme               Theme?
   roles               UserRole[]
   accounts            Account[]
-  lesson_templates    LessonTemplate[]
   image               File?               @relation(fields: [image_id], references: [id])
   verification_tokens VerificationToken[]
 
@@ -498,7 +497,6 @@ model Branch {
   benefactors              Benefactor[]
   document_templates       DocumentTemplate[]
   instructors              DrivingInstructor[]
-  lesson_templates         LessonTemplate[]
   students                 Student[]
   courses                  TrainingCourse[]
 }
@@ -735,32 +733,27 @@ model LessonTemplate {
   name             String             @db.VarChar(200)
   description      String?            @db.VarChar(1000)
   duration_minutes Int
-  chapter_ids      String[]           @default([])
   instructor_id    String?
-  user_id          String
-  branch_id        String?
   created_at       DateTime           @default(now()) @db.Timestamp(6)
   updated_at       DateTime           @updatedAt
   deleted_at       DateTime?          @db.Timestamp(6)
   instructor       DrivingInstructor? @relation(fields: [instructor_id], references: [id])
-  user             User               @relation(fields: [user_id], references: [id])
-  branch           Branch?            @relation(fields: [branch_id], references: [id])
+  chapters         Chapter[]
 
-  @@index([user_id])
-  @@index([branch_id])
   @@index([deleted_at])
 }
 
 model Chapter {
-  id          String    @id @default(uuid()) @db.VarChar(36)
-  name        String    @db.VarChar(100)
-  description String?   @db.VarChar(500)
-  class_id    String
-  created_at  DateTime  @default(now()) @db.Timestamp(6)
-  updated_at  DateTime  @updatedAt
-  deleted_at  DateTime? @db.Timestamp(6)
-  class       Class     @relation(fields: [class_id], references: [id])
-  lessons     Lesson[]  @relation("LessonToChapter")
+  id               String           @id @default(uuid()) @db.VarChar(36)
+  name             String           @db.VarChar(100)
+  description      String?          @db.VarChar(500)
+  class_id         String
+  created_at       DateTime         @default(now()) @db.Timestamp(6)
+  updated_at       DateTime         @updatedAt
+  deleted_at       DateTime?        @db.Timestamp(6)
+  class            Class            @relation(fields: [class_id], references: [id])
+  lessons          Lesson[]         @relation("LessonToChapter")
+  lesson_templates LessonTemplate[]
 }
 
 model LessonAttendance {
