@@ -78,8 +78,7 @@ async function PriceListTypes() {
     },
     {
       name: "Schaltkompetenz",
-      description:
-        "Gebühr für die Feststellung der Schaltkompetenz (z.B. B197).",
+      description: "Gebühr für die Feststellung der Schaltkompetenz (z.B. B197).",
     },
     { name: "Übungsfahrt", description: "Gebühr für die Übungsfahrt." },
     { name: "Übungsfahrt Typ 1", description: "Gebühr für Übungsfahrt Typ 1." },
@@ -131,8 +130,7 @@ async function PriceListTypes() {
     },
     {
       name: "Sonstige Kosten",
-      description:
-        "Sonstige Kosten, die mit der Dienstleistung verbunden sind.",
+      description: "Sonstige Kosten, die mit der Dienstleistung verbunden sind.",
     },
   ];
 
@@ -1375,9 +1373,7 @@ async function seedClasses() {
       description: "Erste-Hilfe-Kurs",
       category: "Seminar",
       is_active: true,
-      training_details: [
-        { type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 },
-      ],
+      training_details: [{ type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 }],
       chapters: [
         {
           name: "Grundlagen Erste Hilfe",
@@ -1876,20 +1872,15 @@ async function seedClasses() {
   ];
 
   for (const classData of classes) {
-    await prisma.class.upsert({
+    // First, upsert the class without chapters
+    const upsertedClass = await prisma.class.upsert({
       where: { name: classData.name },
       update: {
         description: classData.description,
         category: classData.category,
         is_active: classData.is_active,
-        // Update chapters if needed
-        chapters: {
-          deleteMany: {}, // Clear existing chapters to avoid duplicates
-          create: classData.chapters.map((chapter) => ({
-            name: chapter.name,
-            description: chapter.description,
-          })),
-        },
+        // Disconnect all existing chapters from this class
+        chapters: { set: [] },
       },
       create: {
         name: classData.name,
@@ -1897,20 +1888,42 @@ async function seedClasses() {
         category: classData.category,
         is_active: classData.is_active,
         training_details: {
-          create: classData.training_details.map((detail) => ({
+          create: classData.training_details.map(detail => ({
             type: detail.type,
             mandatory_hours: detail.mandatory_hours,
             mins_per_hour: detail.mins_per_hour,
           })),
         },
-        chapters: {
-          create: classData.chapters.map((chapter) => ({
-            name: chapter.name,
-            description: chapter.description,
-          })),
-        },
       },
     });
+
+    // Now create or connect chapters for this class (many-to-many)
+    for (const chapterData of classData.chapters) {
+      // Check if chapter with same name exists
+      const existingChapter = await prisma.chapter.findFirst({
+        where: { name: chapterData.name, deleted_at: null },
+      });
+
+      if (existingChapter) {
+        // Connect existing chapter to this class
+        await prisma.chapter.update({
+          where: { id: existingChapter.id },
+          data: {
+            description: chapterData.description,
+            classes: { connect: { id: upsertedClass.id } },
+          },
+        });
+      } else {
+        // Create new chapter connected to this class
+        await prisma.chapter.create({
+          data: {
+            name: chapterData.name,
+            description: chapterData.description,
+            classes: { connect: { id: upsertedClass.id } },
+          },
+        });
+      }
+    }
   }
 
   console.log("Classes, Training Details, and Chapters seeded.");
@@ -2254,7 +2267,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => {
+  .catch(e => {
     console.error(e);
     process.exit(1);
   })

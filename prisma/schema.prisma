@@ -673,7 +673,7 @@ model Class {
   category           String                @db.VarChar(25)
   is_active          Boolean               @default(true)
   updated_at         DateTime?             @updatedAt
-  chapters           Chapter[]
+  chapters           Chapter[]             @relation("ChapterToClass")
   price_list_item    PriceListItem[]
   appointments       TrainingAppointment[]
   training_details   TrainingHours[]
@@ -721,6 +721,7 @@ model Lesson {
   status             LessonStatus       @default(GEPLANT)
   prev_end           DateTime?          @db.Timestamp(6)
   prev_start         DateTime?          @db.Timestamp(6)
+  progress_counted   Boolean            @default(false)  // Track if progress was already updated
   instructor         DrivingInstructor  @relation(fields: [instructor_id], references: [id])
   training_course    TrainingCourse     @relation(fields: [training_course_id], references: [id])
   attendances        LessonAttendance[]
@@ -747,27 +748,29 @@ model Chapter {
   id               String           @id @default(uuid()) @db.VarChar(36)
   name             String           @db.VarChar(100)
   description      String?          @db.VarChar(500)
-  class_id         String
   created_at       DateTime         @default(now()) @db.Timestamp(6)
   updated_at       DateTime         @updatedAt
   deleted_at       DateTime?        @db.Timestamp(6)
-  class            Class            @relation(fields: [class_id], references: [id])
+  classes          Class[]          @relation("ChapterToClass")
   lessons          Lesson[]         @relation("LessonToChapter")
   lesson_templates LessonTemplate[]
 }
 
 model LessonAttendance {
-  id         String       @id @default(uuid()) @db.VarChar(36)
-  lesson_id  String
-  student_id String
-  status     LessonStatus @default(GEPLANT)
-  signature  String?      @db.VarChar(255)
-  signed_at  DateTime?    @db.Timestamp(6)
-  created_at DateTime     @default(now()) @db.Timestamp(6)
-  updated_at DateTime     @updatedAt
-  deleted_at DateTime?    @db.Timestamp(6)
-  lesson     Lesson       @relation(fields: [lesson_id], references: [id])
-  student    Student      @relation(fields: [student_id], references: [id])
+  id               String           @id @default(uuid()) @db.VarChar(36)
+  lesson_id        String
+  student_id       String
+  status           AttendanceStatus @default(AUSSTEHEND)
+  signature        String?          @db.VarChar(255)
+  signed_at        DateTime?        @db.Timestamp(6)
+  created_at       DateTime         @default(now()) @db.Timestamp(6)
+  updated_at       DateTime         @updatedAt
+  deleted_at       DateTime?        @db.Timestamp(6)
+  progress_counted Boolean          @default(false)  // Prevent double counting
+  lesson           Lesson           @relation(fields: [lesson_id], references: [id])
+  student          Student          @relation(fields: [student_id], references: [id])
+
+  @@unique([lesson_id, student_id])  // One attendance record per student per lesson
 }
 
 model StudentPaymentMethod {
@@ -1044,6 +1047,13 @@ enum LessonStatus {
   ABGESAGT
   VERSCHOBEN
   ARCHIVIERT
+}
+
+enum AttendanceStatus {
+  ANWESEND      // Present - attended the lesson
+  ABWESEND      // Absent - did not attend
+  ENTSCHULDIGT  // Excused - absent with valid reason
+  AUSSTEHEND    // Pending - not yet recorded
 }
 
 enum PaymentType {

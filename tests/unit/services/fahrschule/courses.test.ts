@@ -702,7 +702,7 @@ describe("getLessonChaptersService", () => {
         name: "Chapter 1",
         description: "Desc",
         updated_at: new Date(),
-        class: { name: "Class A" },
+        classes: [{ id: "c1", name: "Class A" }],
         lessons: [],
       },
     ];
@@ -713,7 +713,12 @@ describe("getLessonChaptersService", () => {
     expect(prisma.chapter.findMany).toHaveBeenCalledWith({
       where: {
         deleted_at: null,
-        class: { id: { in: ["c1"] }, deleted_at: null },
+        classes: {
+          some: {
+            id: { in: ["c1"] },
+            deleted_at: null,
+          },
+        },
       },
       include: {
         lessons: {
@@ -723,7 +728,10 @@ describe("getLessonChaptersService", () => {
             students: { where: { deleted_at: null }, include: { image: true } },
           },
         },
-        class: true,
+        classes: {
+          where: { deleted_at: null },
+          select: { id: true, name: true },
+        },
       },
     });
   });
@@ -736,15 +744,10 @@ describe("getLessonChaptersService", () => {
         name: "Chapter 1",
         description: "Desc",
         updated_at: now,
-        class: { name: "Class A" },
-        lessons: [],
-      },
-      {
-        id: "ch2",
-        name: "Chapter 1",
-        description: "Desc",
-        updated_at: now,
-        class: { name: "Class B" },
+        classes: [
+          { id: "c1", name: "Class A" },
+          { id: "c2", name: "Class B" },
+        ],
         lessons: [],
       },
     ];
@@ -759,11 +762,11 @@ describe("getLessonChaptersService", () => {
       expect.objectContaining({
         name: "Chapter 1",
         description: "Desc",
-        classes: expect.stringContaining("Class A"),
+        classNames: expect.stringContaining("Class A"),
       }),
     ]);
-    expect((result[0] as any).classes).toContain("Class A");
-    expect((result[0] as any).classes).toContain("Class B");
+    expect((result[0] as any).classNames).toContain("Class A");
+    expect((result[0] as any).classNames).toContain("Class B");
   });
 
   it("returns all chapters if duplicate is true", async () => {
@@ -773,7 +776,7 @@ describe("getLessonChaptersService", () => {
         name: "Chapter 1",
         description: "Desc",
         updated_at: new Date(),
-        class: { name: "Class A" },
+        classes: [{ id: "c1", name: "Class A" }],
         lessons: [],
       },
       {
@@ -781,7 +784,7 @@ describe("getLessonChaptersService", () => {
         name: "Chapter 2",
         description: "Desc2",
         updated_at: new Date(),
-        class: { name: "Class B" },
+        classes: [{ id: "c2", name: "Class B" }],
         lessons: [],
       },
     ];

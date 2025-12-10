@@ -366,16 +366,21 @@ async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
   return deletedCourses;
 }
 
-// Return all courses
+// Return chapters for lessons, optionally filtered by class IDs
 async function getLessonChaptersService(props: { class_id: string[]; duplicate: boolean }) {
   // Prepare where clause
   const whereClause: Prisma.ChapterWhereInput = {
     deleted_at: null,
   };
 
-  // Append class ids if present
+  // Filter chapters that belong to any of the specified classes (many-to-many)
   if (props.class_id && props.class_id.length) {
-    whereClause.class = { id: { in: props.class_id }, deleted_at: null };
+    whereClause.classes = {
+      some: {
+        id: { in: props.class_id },
+        deleted_at: null,
+      },
+    };
   }
 
   const chapters = await prisma.chapter.findMany({
@@ -388,7 +393,10 @@ async function getLessonChaptersService(props: { class_id: string[]; duplicate: 
           students: { where: { deleted_at: null }, include: { image: true } },
         },
       },
-      class: true,
+      classes: {
+        where: { deleted_at: null },
+        select: { id: true, name: true },
+      },
     },
   });
 
@@ -398,18 +406,23 @@ async function getLessonChaptersService(props: { class_id: string[]; duplicate: 
     for (const chapter of chapters) {
       const key = `${chapter.name}_${chapter.description || ""}`;
       const existing = uniqueMap.get(key);
+      // Collect all class names from the chapter's classes array
+      const chapterClassNames = chapter.classes.map(c => c.name);
       if (!existing || chapter.updated_at > existing.chapter.updated_at) {
+        const newClassNames = new Set(existing?.classNames || []);
+        chapterClassNames.forEach(name => newClassNames.add(name));
         uniqueMap.set(key, {
           chapter,
-          classNames: new Set(existing?.classNames || []).add(chapter.class.name),
+          classNames: newClassNames,
         });
       } else {
-        existing.classNames.add(chapter.class.name);
+        chapterClassNames.forEach(name => existing.classNames.add(name));
       }
     }
     return Array.from(uniqueMap.values()).map(({ chapter, classNames }) => ({
       ...chapter,
-      classes: Array.from(classNames).sort().join(", "),
+      // Keep classes array for frontend, add aggregated string for backward compatibility
+      classNames: Array.from(classNames).sort().join(", "),
     }));
   }
 

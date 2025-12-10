@@ -57,6 +57,9 @@ async function getAllLessonTemplates(query: GetLessonTemplatesQuery = {}) {
             id: true,
             name: true,
             description: true,
+            classes: {
+              select: { id: true, name: true },
+            },
           },
         },
       },
@@ -97,6 +100,9 @@ async function getLessonTemplate(id: string): Promise<LessonTemplate> {
           id: true,
           name: true,
           description: true,
+          classes: {
+            select: { id: true, name: true },
+          },
         },
       },
     },
@@ -164,6 +170,9 @@ async function createLessonTemplate(data: CreateLessonTemplateInput) {
           id: true,
           name: true,
           description: true,
+          classes: {
+            select: { id: true, name: true },
+          },
         },
       },
     },
@@ -243,6 +252,9 @@ async function updateLessonTemplate(id: string, data: UpdateLessonTemplateInput)
           id: true,
           name: true,
           description: true,
+          classes: {
+            select: { id: true, name: true },
+          },
         },
       },
     },
