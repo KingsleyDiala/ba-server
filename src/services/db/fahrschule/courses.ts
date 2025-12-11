@@ -30,6 +30,13 @@ async function getAllCourses() {
           instructor: true,
           chapters: { where: { deleted_at: null } },
           students: { where: { deleted_at: null }, include: { image: true } },
+          attendances: {
+            where: { deleted_at: null },
+            include: {
+              student: { include: { image: true } },
+              signature: true,
+            },
+          },
           training_course: {
             include: {
               classes: true,
@@ -71,6 +78,13 @@ async function getCourse(id: string): Promise<TrainingCourse> {
           instructor: true,
           chapters: { where: { deleted_at: null } },
           students: { where: { deleted_at: null }, include: { image: true } },
+          attendances: {
+            where: { deleted_at: null },
+            include: {
+              student: { include: { image: true } },
+              signature: true,
+            },
+          },
           training_course: {
             include: {
               classes: true,
@@ -180,6 +194,13 @@ async function createCourse({ payload }: CreateCourseInput) {
           instructor: true,
           chapters: { where: { deleted_at: null } },
           students: { where: { deleted_at: null }, include: { image: true } },
+          attendances: {
+            where: { deleted_at: null },
+            include: {
+              student: { include: { image: true } },
+              signature: true,
+            },
+          },
           training_course: {
             include: {
               classes: true,
@@ -326,6 +347,13 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
           instructor: true,
           chapters: { where: { deleted_at: null } },
           students: { where: { deleted_at: null }, include: { image: true } },
+          attendances: {
+            where: { deleted_at: null },
+            include: {
+              student: { include: { image: true } },
+              signature: true,
+            },
+          },
           training_course: {
             include: {
               classes: true,
@@ -391,6 +419,13 @@ async function getLessonChaptersService(props: { class_id: string[]; duplicate: 
         include: {
           chapters: { where: { deleted_at: null } },
           students: { where: { deleted_at: null }, include: { image: true } },
+          attendances: {
+            where: { deleted_at: null },
+            include: {
+              student: { include: { image: true } },
+              signature: true,
+            },
+          },
         },
       },
       classes: {

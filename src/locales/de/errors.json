@@ -79,7 +79,17 @@
     "student_ids_required": "Schüler-IDs-Array ist erforderlich und darf nicht leer sein",
     "student_id_required": "Schüler-ID ist erforderlich",
     "vehicle_id_required": "Fahrzeug-ID ist erforderlich",
-    "vehicle_ids_required": "Fahrzeug-IDs-Array ist erforderlich und darf nicht leer sein"
+    "vehicle_ids_required": "Fahrzeug-IDs-Array ist erforderlich und darf nicht leer sein",
+    "invalid_status": "Aktion kann nicht ausgeführt werden für {{entity}} - aktueller Status ist {{status}}",
+    "cannot_sign_absent": "Unterschrift nicht möglich - Schüler ist als abwesend markiert",
+    "cannot_sign_excused": "Unterschrift nicht möglich - Schüler ist als entschuldigt markiert",
+    "cannot_modify_signed_attendance": "Status kann nicht geändert werden - Schüler hat bereits als anwesend unterschrieben",
+    "lesson_completed_or_cancelled": "Anwesenheit kann nicht geändert werden - Unterricht ist {{status}}",
+    "cannot_sign_before_lesson_start": "Unterschrift nicht möglich vor Unterrichtsbeginn",
+    "cannot_delete_lesson_with_signatures": "Unterricht kann nicht gelöscht werden - {{count}} Schüler haben bereits ihre Anwesenheit unterschrieben",
+    "cannot_cancel_lesson_with_signatures": "Unterricht kann nicht abgesagt werden - {{count}} Schüler haben bereits ihre Anwesenheit unterschrieben",
+    "cannot_remove_signed_student": "Schüler kann nicht vom Unterricht entfernt werden - er hat bereits seine Anwesenheit unterschrieben",
+    "lesson_outside_course_dates": "Unterrichtstermine müssen innerhalb des Kurszeitraums liegen ({{courseStart}} - {{courseEnd}})"
   },
   "general": {
     "database_error": "Datenbankoperation fehlgeschlagen",
@@ -172,12 +182,24 @@
     "system_error_title": "Kritischer Systemfehler",
     "system_error_message": "Systemfehler erkannt in {{affectedResource}}: {{errorType}} - {{errorMessage}}",
     "job_failure_title": "Geplanter Job fehlgeschlagen",
-    "job_failure_message": "Job '{{jobName}}' fehlgeschlagen mit Fehler: {{errorMessage}}",
+    "job_failure_message": "Job '{{jobName}}' fehlgeschlagen mit Fehler: {{error}}",
     "security_alert_title": "Sicherheitswarnung",
     "security_alert_message": "Sicherheitswarnung: {{alertType}} - {{description}}",
     "bulk_operation_partial_failure_title": "Massenvorgang mit Fehlern abgeschlossen",
     "bulk_operation_partial_failure_message": "{{operationType}} abgeschlossen: {{successCount}} {{entityType}} erfolgreich, {{failureCount}} fehlgeschlagen",
     "payment_processing_failure_title": "Zahlungsverarbeitung fehlgeschlagen",
-    "payment_processing_failure_message": "Zahlung {{paymentId}} für {{studentName}} ({{amount}} {{currency}}) fehlgeschlagen: {{errorMessage}}"
+    "payment_processing_failure_message": "Zahlung {{paymentId}} für {{studentName}} ({{amount}} {{currency}}) fehlgeschlagen: {{errorMessage}}",
+    "file_operation_error_title": "Dateioperationsfehler",
+    "file_operation_error_message": "Datei {{operation}} für '{{fileName}}' fehlgeschlagen: {{error}}",
+    "signature_cleanup_error_title": "Fehler bei Unterschrift-Bereinigung",
+    "signature_cleanup_error_message": "Fehler beim Bereinigen der Unterschriftdatei für {{entityType}} ({{entityId}}): {{error}}",
+    "orphan_cleanup_partial_title": "Verwaiste-Dateien-Bereinigung mit Fehlern abgeschlossen",
+    "orphan_cleanup_partial_message": "Verwaiste-Dateien-Bereinigung: {{deleted}} von {{total}} Dateien gelöscht, {{failed}} fehlgeschlagen",
+    "system_startup_title": "System gestartet",
+    "system_shutdown_title": "System wird heruntergefahren",
+    "appointment_cancelled_title": "Termin storniert",
+    "appointment_cancelled_message": "{{type}}-Termin für {{studentName}} am {{date}} um {{time}} wurde storniert",
+    "credit_deducted_title": "Guthaben abgebucht",
+    "credit_deducted_message": "{{amount}} {{currency}} vom Konto von {{studentName}} abgebucht für: {{reason}}"
   }
 }

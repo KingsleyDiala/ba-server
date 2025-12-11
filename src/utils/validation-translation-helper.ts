@@ -185,5 +185,11 @@ export function createValidationMessages(language: string = "en") {
       resetTokenRequired: () => t("token.reset_token_required"),
       verificationTokenRequired: () => t("token.verification_token_required"),
     },
+
+    // Attendance messages
+    attendance: {
+      statusInvalid: (statuses: string) => t("attendance.status_invalid", { statuses }),
+      atLeastOneUpdateRequired: () => t("attendance.at_least_one_update_required"),
+    },
   };
 }

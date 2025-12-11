@@ -726,6 +726,13 @@ describe("getLessonChaptersService", () => {
           include: {
             chapters: { where: { deleted_at: null } },
             students: { where: { deleted_at: null }, include: { image: true } },
+            attendances: {
+              where: { deleted_at: null },
+              include: {
+                student: { include: { image: true } },
+                signature: true,
+              },
+            },
           },
         },
         classes: {

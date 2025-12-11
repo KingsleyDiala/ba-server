@@ -155,6 +155,15 @@ export function createResponseMessages(language: string = "en") {
       chaptersRetrieved: () => tSuccess("lesson.chapters_retrieved"),
     },
 
+    // Attendance messages
+    attendance: {
+      retrieved: () => tSuccess("attendance.retrieved"),
+      attendancesRetrieved: () => tSuccess("attendance.attendances_retrieved"),
+      updated: () => tSuccess("attendance.updated"),
+      signed: () => tSuccess("attendance.signed"),
+      bulkUpdated: () => tSuccess("attendance.bulk_updated"),
+    },
+
     // Lesson Template messages
     lessonTemplate: {
       templateCreated: () => tSuccess("lessonTemplate.templateCreated"),

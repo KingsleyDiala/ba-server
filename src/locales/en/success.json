@@ -40,6 +40,13 @@
     "lessons_retrieved": "Lessons retrieved successfully",
     "chapters_retrieved": "Lesson chapters retrieved successfully"
   },
+  "attendance": {
+    "retrieved": "Attendance retrieved successfully",
+    "attendances_retrieved": "Attendances retrieved successfully",
+    "updated": "Attendance updated successfully",
+    "signed": "Attendance signed successfully",
+    "bulk_updated": "Attendances updated successfully"
+  },
   "lessonTemplate": {
     "templateCreated": "Lesson template created successfully",
     "templateUpdated": "Lesson template updated successfully",
@@ -125,7 +132,21 @@
     "unread_count_retrieved": "Unread count retrieved successfully",
     "stats_retrieved": "Notification statistics retrieved successfully",
     "bulk_operation_success_title": "Bulk Operation Completed",
-    "bulk_operation_success_message": "{{operationType}} completed successfully: {{successCount}} {{entityType}} processed"
+    "bulk_operation_success_message": "{{operationType}} completed successfully: {{successCount}} {{entityType}} processed",
+    "appointment_booked_title": "Appointment Booked",
+    "appointment_booked_message": "{{type}} appointment booked for {{studentName}} on {{date}} at {{time}}",
+    "appointment_completed_title": "Appointment Completed",
+    "appointment_completed_message": "{{type}} appointment for {{studentName}} on {{date}} has been completed",
+    "lesson_scheduled_title": "Lesson Scheduled",
+    "lesson_scheduled_message": "{{description}} scheduled for {{date}} at {{time}}",
+    "lesson_completed_title": "Lesson Completed",
+    "lesson_completed_message": "{{description}} on {{date}} completed. {{studentName}} attended",
+    "credit_added_title": "Credit Added",
+    "credit_added_message": "{{amount}} {{currency}} added to {{studentName}}'s account",
+    "progress_update_title": "Training Progress Updated",
+    "progress_update_message": "{{studentName}}'s {{progressType}} progress: {{completed}}/{{total}} units completed",
+    "attendance_signed_title": "Attendance Confirmed",
+    "attendance_signed_message": "{{studentName}}'s attendance for {{description}} on {{date}} has been signed"
   },
   "validation": {
     "email_available": "Email address is available",

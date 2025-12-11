@@ -336,6 +336,7 @@ model Student {
   invoices            TrainingInvoice[]
   payments            TrainingPayment[]
   trainings_progress  TrainingProgress[]
+  chapter_completions ChapterCompletion[]
   benefactors         Benefactor[]           @relation("BenefactorToStudent")
   classes             Class[]                @relation("ClassToStudent")
   driving_instructors DrivingInstructor[]    @relation("DrivingInstructorToStudent")
@@ -521,6 +522,7 @@ model File {
   users                       User[]
   document_layout_logos       DocumentLayoutConfiguration[] @relation("DocumentLayoutLogo")
   document_layout_signatures  DocumentLayoutConfiguration[] @relation("DocumentLayoutSignature")
+  lesson_attendances          LessonAttendance[]
 }
 
 model FeaturedImage {
@@ -679,6 +681,7 @@ model Class {
   training_details   TrainingHours[]
   training_payments  TrainingPayment[]
   trainings_progress TrainingProgress[]
+  chapter_completions ChapterCompletion[]
   instructors        DrivingInstructor[]   @relation("ClassToDrivingInstructor")
   students           Student[]             @relation("ClassToStudent")
   testPlanners       TestPlanner[]         @relation("ClassToTestPlanner")
@@ -745,15 +748,35 @@ model LessonTemplate {
 }
 
 model Chapter {
-  id               String           @id @default(uuid()) @db.VarChar(36)
-  name             String           @db.VarChar(100)
-  description      String?          @db.VarChar(500)
-  created_at       DateTime         @default(now()) @db.Timestamp(6)
-  updated_at       DateTime         @updatedAt
-  deleted_at       DateTime?        @db.Timestamp(6)
-  classes          Class[]          @relation("ChapterToClass")
-  lessons          Lesson[]         @relation("LessonToChapter")
+  id               String              @id @default(uuid()) @db.VarChar(36)
+  name             String              @db.VarChar(100)
+  description      String?             @db.VarChar(500)
+  created_at       DateTime            @default(now()) @db.Timestamp(6)
+  updated_at       DateTime            @updatedAt
+  deleted_at       DateTime?           @db.Timestamp(6)
+  classes          Class[]             @relation("ChapterToClass")
+  lessons          Lesson[]            @relation("LessonToChapter")
   lesson_templates LessonTemplate[]
+  completions      ChapterCompletion[]
+}
+
+// Track which chapters a student has completed to prevent duplicate counting
+// A student can only get credit for a chapter once, even if they attend multiple lessons covering it
+model ChapterCompletion {
+  id                   String           @id @default(uuid()) @db.VarChar(36)
+  student_id           String
+  chapter_id           String
+  class_id             String           // The class context for this completion
+  lesson_attendance_id String           // The attendance record that triggered this completion
+  created_at           DateTime         @default(now()) @db.Timestamp(6)
+  student              Student          @relation(fields: [student_id], references: [id])
+  chapter              Chapter          @relation(fields: [chapter_id], references: [id])
+  class                Class            @relation(fields: [class_id], references: [id])
+  lesson_attendance    LessonAttendance @relation(fields: [lesson_attendance_id], references: [id])
+
+  @@unique([student_id, chapter_id, class_id]) // One completion per student per chapter per class
+  @@index([student_id])
+  @@index([lesson_attendance_id])
 }
 
 model LessonAttendance {
@@ -761,16 +784,18 @@ model LessonAttendance {
   lesson_id        String
   student_id       String
   status           AttendanceStatus @default(AUSSTEHEND)
-  signature        String?          @db.VarChar(255)
+  signature_id     String?
   signed_at        DateTime?        @db.Timestamp(6)
   created_at       DateTime         @default(now()) @db.Timestamp(6)
   updated_at       DateTime         @updatedAt
   deleted_at       DateTime?        @db.Timestamp(6)
-  progress_counted Boolean          @default(false)  // Prevent double counting
-  lesson           Lesson           @relation(fields: [lesson_id], references: [id])
-  student          Student          @relation(fields: [student_id], references: [id])
+  progress_counted Boolean          @default(false) // Prevent double counting
+  lesson              Lesson              @relation(fields: [lesson_id], references: [id])
+  student             Student             @relation(fields: [student_id], references: [id])
+  signature           File?               @relation(fields: [signature_id], references: [id])
+  chapter_completions ChapterCompletion[]
 
-  @@unique([lesson_id, student_id])  // One attendance record per student per lesson
+  @@unique([lesson_id, student_id]) // One attendance record per student per lesson
 }
 
 model StudentPaymentMethod {

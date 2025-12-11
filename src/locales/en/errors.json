@@ -79,7 +79,17 @@
     "student_ids_required": "Student IDs array is required and must not be empty",
     "student_id_required": "Student ID is required",
     "vehicle_id_required": "Vehicle ID is required",
-    "vehicle_ids_required": "Vehicle IDs array is required and must not be empty"
+    "vehicle_ids_required": "Vehicle IDs array is required and must not be empty",
+    "invalid_status": "Cannot perform action on {{entity}} - current status is {{status}}",
+    "cannot_sign_absent": "Cannot sign attendance - student is marked as absent",
+    "cannot_sign_excused": "Cannot sign attendance - student is marked as excused",
+    "cannot_modify_signed_attendance": "Cannot change attendance status - student has already signed as present",
+    "lesson_completed_or_cancelled": "Cannot modify attendance - lesson is {{status}}",
+    "cannot_sign_before_lesson_start": "Cannot sign attendance before the lesson has started",
+    "cannot_delete_lesson_with_signatures": "Cannot delete lesson - {{count}} student(s) have already signed their attendance",
+    "cannot_cancel_lesson_with_signatures": "Cannot cancel lesson - {{count}} student(s) have already signed their attendance",
+    "cannot_remove_signed_student": "Cannot remove student from lesson - they have already signed their attendance",
+    "lesson_outside_course_dates": "Lesson dates must fall within the course period ({{courseStart}} - {{courseEnd}})"
   },
   "general": {
     "database_error": "Database operation failed",
@@ -172,12 +182,24 @@
     "system_error_title": "Critical System Error",
     "system_error_message": "System error detected in {{affectedResource}}: {{errorType}} - {{errorMessage}}",
     "job_failure_title": "Scheduled Job Failed",
-    "job_failure_message": "Job '{{jobName}}' failed with error: {{errorMessage}}",
+    "job_failure_message": "Job '{{jobName}}' failed with error: {{error}}",
     "security_alert_title": "Security Alert",
     "security_alert_message": "Security alert: {{alertType}} - {{description}}",
     "bulk_operation_partial_failure_title": "Bulk Operation Completed with Errors",
     "bulk_operation_partial_failure_message": "{{operationType}} completed: {{successCount}} {{entityType}} succeeded, {{failureCount}} failed",
     "payment_processing_failure_title": "Payment Processing Failed",
-    "payment_processing_failure_message": "Payment {{paymentId}} for {{studentName}} ({{amount}} {{currency}}) failed: {{errorMessage}}"
+    "payment_processing_failure_message": "Payment {{paymentId}} for {{studentName}} ({{amount}} {{currency}}) failed: {{errorMessage}}",
+    "file_operation_error_title": "File Operation Error",
+    "file_operation_error_message": "File {{operation}} failed for '{{fileName}}': {{error}}",
+    "signature_cleanup_error_title": "Signature Cleanup Error",
+    "signature_cleanup_error_message": "Failed to cleanup signature file for {{entityType}} ({{entityId}}): {{error}}",
+    "orphan_cleanup_partial_title": "Orphan Cleanup Completed with Errors",
+    "orphan_cleanup_partial_message": "Orphan cleanup: {{deleted}} of {{total}} files deleted, {{failed}} failed",
+    "system_startup_title": "System Started",
+    "system_shutdown_title": "System Shutting Down",
+    "appointment_cancelled_title": "Appointment Cancelled",
+    "appointment_cancelled_message": "{{type}} appointment for {{studentName}} on {{date}} at {{time}} has been cancelled",
+    "credit_deducted_title": "Credit Deducted",
+    "credit_deducted_message": "{{amount}} {{currency}} deducted from {{studentName}}'s account for: {{reason}}"
   }
 }

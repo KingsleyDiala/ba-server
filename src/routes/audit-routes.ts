@@ -2,6 +2,7 @@ import express from "express";
 import {
   getEntityAuditLogsController,
   getAccountAuditLogsController,
+  getLessonHistoryController,
 } from "../controllers/audit-controller.js";
 import {
   authenticateAccount,
@@ -34,6 +35,14 @@ auditRoutes.get(
   authorizeAccountPermissions(["READ_AUDIT_LOGS"]),
   validateAccountAuditLogsRequest,
   getAccountAuditLogsController
+);
+
+// Get complete lesson history (lesson changes + attendance changes)
+auditRoutes.get(
+  "/lesson/:lesson_id/history",
+  authenticateAccount,
+  authorizeAccountPermissions(["READ_AUDIT_LOGS"]),
+  getLessonHistoryController
 );
 
 export default auditRoutes;

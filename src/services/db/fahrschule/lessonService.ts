@@ -1,4 +1,4 @@
-import { AttendanceStatus, Lesson, LessonStatus, Prisma } from "@prisma/client";
+import { Lesson, LessonStatus, Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import {
@@ -10,7 +10,9 @@ import {
 import { validateStudents } from "./students.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import { validateMultipleStudentsDocumentsForActivity } from "@/utils/document-validation-helper.js";
+import { syncLessonAttendances, countSignedAttendances } from "./lessonAttendanceService.js";
 import i18next from "i18next";
+import { format } from "date-fns";
 
 // Return all lessons
 async function getAllLessonsService() {
@@ -20,6 +22,13 @@ async function getAllLessonsService() {
       instructor: true,
       chapters: { where: { deleted_at: null } },
       students: { where: { deleted_at: null }, include: { image: true } },
+      attendances: {
+        where: { deleted_at: null },
+        include: {
+          student: { include: { image: true } },
+          signature: true,
+        },
+      },
       training_course: {
         include: {
           classes: { where: { deleted_at: null } },
@@ -44,6 +53,13 @@ async function getLessonService(id: string): Promise<Lesson> {
       instructor: true,
       chapters: { where: { deleted_at: null } },
       students: { where: { deleted_at: null }, include: { image: true } },
+      attendances: {
+        where: { deleted_at: null },
+        include: {
+          student: { include: { image: true } },
+          signature: true,
+        },
+      },
       training_course: {
         include: {
           classes: { where: { deleted_at: null } },
@@ -111,6 +127,39 @@ async function validateChaptersForCourse(
   }
 }
 
+/**
+ * Validate that lesson dates fall within the course period
+ */
+async function validateLessonDatesWithinCourse(
+  trainingCourseId: string,
+  lessonStart: string | Date,
+  lessonEnd: string | Date
+): Promise<void> {
+  const course = await prisma.trainingCourse.findUnique({
+    where: { id: trainingCourseId },
+    select: { start_date: true, end_date: true },
+  });
+
+  if (!course || !course.start_date || !course.end_date) {
+    // If course doesn't have dates, skip validation
+    return;
+  }
+
+  const lessonStartDate = new Date(lessonStart);
+  const lessonEndDate = new Date(lessonEnd);
+  const courseStartDate = new Date(course.start_date);
+  const courseEndDate = new Date(course.end_date);
+
+  // Check if lesson falls within course dates
+  if (lessonStartDate < courseStartDate || lessonEndDate > courseEndDate) {
+    const courseStart = format(courseStartDate, "dd.MM.yyyy");
+    const courseEnd = format(courseEndDate, "dd.MM.yyyy");
+    throw new BadRequestError(
+      serviceMessages.validation.lessonOutsideCourseDates(courseStart, courseEnd)
+    );
+  }
+}
+
 // Create lesson
 interface CreateLessonInput {
   payload: LessonBody & { training_course_id: string };
@@ -125,6 +174,11 @@ async function createLessonService({ payload, language = "en" }: CreateLessonInp
 
   // Validate training course
   await validateTrainingCourse(payload.training_course_id);
+
+  // Validate that lesson dates fall within course dates
+  if (payload.start && payload.end) {
+    await validateLessonDatesWithinCourse(payload.training_course_id, payload.start, payload.end);
+  }
 
   // Validate that chapters belong to classes in the course
   if (payload.chapter_id?.length) {
@@ -169,6 +223,7 @@ async function createLessonService({ payload, language = "en" }: CreateLessonInp
       instructor: true,
       chapters: { where: { deleted_at: null } },
       students: { where: { deleted_at: null }, include: { image: true } },
+      attendances: { where: { deleted_at: null } },
       training_course: {
         include: {
           classes: { where: { deleted_at: null } },
@@ -177,6 +232,11 @@ async function createLessonService({ payload, language = "en" }: CreateLessonInp
       },
     },
   });
+
+  // Sync attendance records for students assigned to the lesson
+  if (payload.students_id?.length) {
+    await syncLessonAttendances(record.id);
+  }
 
   return record;
 }
@@ -215,6 +275,23 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Lesson"));
   }
 
+  // Check if trying to cancel lesson with signed attendances
+  if (data.status === LessonStatus.ABGESAGT && existingLesson.status !== LessonStatus.ABGESAGT) {
+    const signedCount = await countSignedAttendances(id);
+    if (signedCount > 0) {
+      throw new BadRequestError(
+        serviceMessages.validation.cannotCancelLessonWithSignatures(signedCount)
+      );
+    }
+  }
+
+  // Validate that lesson dates fall within course dates (if dates are being changed)
+  if (data.start || data.end) {
+    const newStart = data.start || existingLesson.start;
+    const newEnd = data.end || existingLesson.end;
+    await validateLessonDatesWithinCourse(existingLesson.training_course_id, newStart, newEnd);
+  }
+
   // Validate that chapters belong to classes in the course
   if (data.chapter_id?.length) {
     await validateChaptersForCourse(data.chapter_id, existingLesson.training_course_id, language);
@@ -246,7 +323,6 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
     status?: LessonStatus;
     prev_start?: Date;
     prev_end?: Date;
-    progress_counted?: boolean;
   } = {};
   const startChanged =
     data.start && new Date(data.start).getTime() !== existingLesson.start.getTime();
@@ -265,30 +341,12 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
 
   // Use a transaction for the update and progress tracking
   const record = await prisma.$transaction(async tx => {
-    // --- Handle lesson completion: Update student progress ---
-    const isBeingCompleted =
-      data.status === LessonStatus.ABGESCHLOSSEN &&
-      existingLesson.status !== LessonStatus.ABGESCHLOSSEN;
-
-    if (isBeingCompleted && !existingLesson.progress_counted) {
-      await updateStudentProgressOnCompletion(tx, existingLesson);
-      statusUpdate.progress_counted = true;
-    }
-
-    // --- Handle undo: Reverse progress if lesson is being un-completed ---
-    const isBeingUncompleted =
-      data.status &&
-      data.status !== LessonStatus.ABGESCHLOSSEN &&
-      existingLesson.status === LessonStatus.ABGESCHLOSSEN &&
-      existingLesson.progress_counted;
-
-    if (isBeingUncompleted) {
-      await reverseStudentProgressOnUndo(tx, existingLesson);
-      statusUpdate.progress_counted = false;
-    }
+    // Note: Progress tracking is now handled by the attendance service
+    // when a student's attendance status is ANWESEND and they sign.
+    // Lesson completion status no longer affects progress.
 
     // Update lesson
-    return tx.lesson.update({
+    const updatedLesson = await tx.lesson.update({
       where: { id },
       data: {
         ...updateData,
@@ -312,160 +370,18 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
         },
       },
     });
+
+    // --- Sync attendances if students were modified ---
+    // This handles both adding new students and removing students
+    // If a student was removed and had progress counted, it will be reversed
+    if (students_id !== undefined) {
+      await syncLessonAttendances(id, tx);
+    }
+
+    return updatedLesson;
   });
 
   return record;
-}
-
-/**
- * Update student progress when a lesson is marked as complete.
- * For each student who attended (ANWESEND), increment their TrainingProgress
- * for all classes that have the lesson's chapters.
- */
-async function updateStudentProgressOnCompletion(
-  tx: Prisma.TransactionClient,
-  existingLesson: {
-    chapters: { id: string; classes: { id: string }[] }[];
-    attendances: {
-      id: string;
-      student_id: string;
-      status: AttendanceStatus;
-      progress_counted: boolean;
-    }[];
-  }
-) {
-  // Get chapters with their class associations
-  const chapterCount = existingLesson.chapters.length;
-  if (chapterCount === 0) return;
-
-  // Get all class IDs that have these chapters
-  const classIdsWithChapters = new Set<string>();
-  for (const chapter of existingLesson.chapters) {
-    for (const cls of chapter.classes) {
-      classIdsWithChapters.add(cls.id);
-    }
-  }
-
-  // For each student who attended (ANWESEND) and hasn't been counted yet
-  for (const attendance of existingLesson.attendances) {
-    if (attendance.status !== AttendanceStatus.ANWESEND || attendance.progress_counted) {
-      continue;
-    }
-
-    // Get student's enrolled classes
-    const student = await tx.student.findUnique({
-      where: { id: attendance.student_id },
-      select: { classes: { select: { id: true } } },
-    });
-
-    if (!student) continue;
-
-    // Find intersection of student's classes and chapter's classes
-    const studentClassIds = student.classes.map(c => c.id);
-    const classesToUpdate = studentClassIds.filter(classId => classIdsWithChapters.has(classId));
-
-    // Update progress for each matching class
-    for (const classId of classesToUpdate) {
-      // Find or create training progress for "Theorie" type
-      let trainingProgress = await tx.trainingProgress.findFirst({
-        where: {
-          student_id: attendance.student_id,
-          class_id: classId,
-          type: "Theorie",
-          deleted_at: null,
-        },
-      });
-
-      if (trainingProgress) {
-        // Increment completed hours by number of chapters (1 chapter = 1 hour)
-        await tx.trainingProgress.update({
-          where: { id: trainingProgress.id },
-          data: { completed_hours: { increment: chapterCount } },
-        });
-      }
-      // Note: If no training progress exists, we skip - it should be created when student enrolls
-    }
-
-    // Mark attendance as progress counted
-    await tx.lessonAttendance.update({
-      where: { id: attendance.id },
-      data: { progress_counted: true },
-    });
-  }
-}
-
-/**
- * Reverse student progress when a lesson is unmarked as complete (undo).
- * For each student whose progress was counted, decrement their TrainingProgress.
- */
-async function reverseStudentProgressOnUndo(
-  tx: Prisma.TransactionClient,
-  existingLesson: {
-    chapters: { id: string; classes: { id: string }[] }[];
-    attendances: {
-      id: string;
-      student_id: string;
-      status: AttendanceStatus;
-      progress_counted: boolean;
-    }[];
-  }
-) {
-  const chapterCount = existingLesson.chapters.length;
-  if (chapterCount === 0) return;
-
-  // Get all class IDs that have these chapters
-  const classIdsWithChapters = new Set<string>();
-  for (const chapter of existingLesson.chapters) {
-    for (const cls of chapter.classes) {
-      classIdsWithChapters.add(cls.id);
-    }
-  }
-
-  // For each student whose progress was counted
-  for (const attendance of existingLesson.attendances) {
-    if (!attendance.progress_counted) {
-      continue;
-    }
-
-    // Get student's enrolled classes
-    const student = await tx.student.findUnique({
-      where: { id: attendance.student_id },
-      select: { classes: { select: { id: true } } },
-    });
-
-    if (!student) continue;
-
-    // Find intersection of student's classes and chapter's classes
-    const studentClassIds = student.classes.map(c => c.id);
-    const classesToUpdate = studentClassIds.filter(classId => classIdsWithChapters.has(classId));
-
-    // Decrement progress for each matching class
-    for (const classId of classesToUpdate) {
-      const trainingProgress = await tx.trainingProgress.findFirst({
-        where: {
-          student_id: attendance.student_id,
-          class_id: classId,
-          type: "Theorie",
-          deleted_at: null,
-        },
-      });
-
-      if (trainingProgress) {
-        // Decrement completed hours (don't go below 0)
-        const newHours = Math.max(0, trainingProgress.completed_hours - chapterCount);
-        await tx.trainingProgress.update({
-          where: { id: trainingProgress.id },
-          data: { completed_hours: newHours },
-        });
-      }
-    }
-
-    // Reset attendance progress_counted flag
-    await tx.lessonAttendance.update({
-      where: { id: attendance.id },
-      data: { progress_counted: false },
-    });
-  }
 }
 
 // Delete lessons
@@ -475,6 +391,16 @@ async function deleteLessonsService(ids: string[]): Promise<Prisma.BatchPayload>
   }
 
   await checkLessonExist(ids);
+
+  // Check each lesson for signed attendances
+  for (const lessonId of ids) {
+    const signedCount = await countSignedAttendances(lessonId);
+    if (signedCount > 0) {
+      throw new BadRequestError(
+        serviceMessages.validation.cannotDeleteLessonWithSignatures(signedCount)
+      );
+    }
+  }
 
   return prisma.lesson.updateMany({
     where: { id: { in: ids } },

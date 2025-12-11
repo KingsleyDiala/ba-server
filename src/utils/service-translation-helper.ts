@@ -71,6 +71,19 @@ export function createServiceMessages(language: string = "en") {
       fieldsRequired: (fields: string) => tError("validation.fields_required", { fields }),
       invalidValue: (field: string) => tError("validation.invalid_value", { field }),
       invalidFormat: (field: string) => tError("validation.invalid_format", { field }),
+      invalidStatus: (entity: string, status: string) =>
+        tError("validation.invalid_status", { entity, status }),
+      cannotModifySignedAttendance: () => tError("validation.cannot_modify_signed_attendance"),
+      lessonCompletedOrCancelled: (status: string) =>
+        tError("validation.lesson_completed_or_cancelled", { status }),
+      cannotSignBeforeLessonStart: () => tError("validation.cannot_sign_before_lesson_start"),
+      cannotDeleteLessonWithSignatures: (count: number) =>
+        tError("validation.cannot_delete_lesson_with_signatures", { count }),
+      cannotCancelLessonWithSignatures: (count: number) =>
+        tError("validation.cannot_cancel_lesson_with_signatures", { count }),
+      cannotRemoveSignedStudent: () => tError("validation.cannot_remove_signed_student"),
+      lessonOutsideCourseDates: (courseStart: string, courseEnd: string) =>
+        tError("validation.lesson_outside_course_dates", { courseStart, courseEnd }),
       recordNotFound: (entity: string) => tError("validation.record_not_found", { entity }),
       recordsNotFound: (entities: string) => tError("validation.records_not_found", { entities }),
       invalidIds: (entity: string, ids: string) =>

@@ -133,5 +133,9 @@
   "token": {
     "reset_token_required": "Reset token is required",
     "verification_token_required": "Verification token is required"
+  },
+  "attendance": {
+    "status_invalid": "Status must be one of: {{statuses}}",
+    "at_least_one_update_required": "At least one update is required"
   }
 }

@@ -40,6 +40,13 @@
     "lessons_retrieved": "Unterrichtsstunden erfolgreich abgerufen",
     "chapters_retrieved": "Unterrichtskapitel erfolgreich abgerufen"
   },
+  "attendance": {
+    "retrieved": "Anwesenheit erfolgreich abgerufen",
+    "attendances_retrieved": "Anwesenheiten erfolgreich abgerufen",
+    "updated": "Anwesenheit erfolgreich aktualisiert",
+    "signed": "Anwesenheit erfolgreich unterschrieben",
+    "bulk_updated": "Anwesenheiten erfolgreich aktualisiert"
+  },
   "lessonTemplate": {
     "templateCreated": "Unterrichtsvorlage erfolgreich erstellt",
     "templateUpdated": "Unterrichtsvorlage erfolgreich aktualisiert",
@@ -125,7 +132,27 @@
     "unread_count_retrieved": "Anzahl ungelesener Benachrichtigungen erfolgreich abgerufen",
     "stats_retrieved": "Benachrichtigungsstatistiken erfolgreich abgerufen",
     "bulk_operation_success_title": "Massenvorgang abgeschlossen",
-    "bulk_operation_success_message": "{{operationType}} erfolgreich abgeschlossen: {{successCount}} {{entityType}} verarbeitet"
+    "bulk_operation_success_message": "{{operationType}} erfolgreich abgeschlossen: {{successCount}} {{entityType}} verarbeitet",
+    "appointment_created_title": "Termin erstellt",
+    "appointment_created_message": "Neuer {{appointmentType}}-Termin geplant für {{studentName}} am {{date}} um {{time}}",
+    "appointment_cancelled_title": "Termin storniert",
+    "appointment_cancelled_message": "{{appointmentType}}-Termin für {{studentName}} am {{date}} um {{time}} wurde storniert",
+    "appointment_completed_title": "Termin abgeschlossen",
+    "appointment_completed_message": "{{appointmentType}}-Termin für {{studentName}} am {{date}} wurde erfolgreich abgeschlossen",
+    "lesson_scheduled_title": "Unterrichtsstunde geplant",
+    "lesson_scheduled_message": "Neue {{lessonType}}-Stunde geplant für {{studentName}} am {{date}} um {{time}}",
+    "lesson_rescheduled_title": "Unterrichtsstunde verschoben",
+    "lesson_rescheduled_message": "{{lessonType}}-Stunde für {{studentName}} wurde von {{oldDate}} auf {{newDate}} verschoben",
+    "attendance_signed_title": "Anwesenheit bestätigt",
+    "attendance_signed_message": "Anwesenheit für {{lessonType}}-Stunde am {{date}} wurde erfolgreich mit Unterschrift bestätigt",
+    "credit_topup_title": "Guthaben aufgeladen",
+    "credit_topup_message": "{{amount}} {{currency}} wurden dem Konto von {{studentName}} gutgeschrieben",
+    "credit_deduction_title": "Guthaben abgebucht",
+    "credit_deduction_message": "{{amount}} {{currency}} wurden vom Konto von {{studentName}} für {{reason}} abgebucht",
+    "document_signed_title": "Dokument unterschrieben",
+    "document_signed_message": "Dokument '{{documentName}}' wurde erfolgreich von {{signerName}} unterschrieben",
+    "progress_update_title": "Ausbildungsfortschritt aktualisiert",
+    "progress_update_message": "{{studentName}} hat {{milestone}} abgeschlossen - {{percentComplete}}% des Kurses abgeschlossen"
   },
   "validation": {
     "email_available": "E-Mail-Adresse ist verfügbar",
