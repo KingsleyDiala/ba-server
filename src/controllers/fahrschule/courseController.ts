@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { TrainingCourseStatus } from "@prisma/client";
 import {
   getAllCourses,
   getCourse as getSingleCourse,
@@ -83,10 +84,10 @@ const updateCourse: RequestHandler<
   {},
   Partial<
     CreateCourseBody & {
-      status: string;
-      archived_at: string;
-      deleted_at: string;
-      lesson: LessonBody;
+      status?: TrainingCourseStatus;
+      archived_at?: string;
+      deleted_at?: string;
+      lesson?: LessonBody;
     }
   >
 > = asyncHandler(async (req, res, next) => {

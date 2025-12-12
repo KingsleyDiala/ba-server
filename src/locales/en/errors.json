@@ -89,7 +89,21 @@
     "cannot_delete_lesson_with_signatures": "Cannot delete lesson - {{count}} student(s) have already signed their attendance",
     "cannot_cancel_lesson_with_signatures": "Cannot cancel lesson - {{count}} student(s) have already signed their attendance",
     "cannot_remove_signed_student": "Cannot remove student from lesson - they have already signed their attendance",
-    "lesson_outside_course_dates": "Lesson dates must fall within the course period ({{courseStart}} - {{courseEnd}})"
+    "lesson_outside_course_dates": "Lesson dates must fall within the course period ({{courseStart}} - {{courseEnd}})",
+    "cannot_remove_chapters_with_signatures": "Cannot remove chapters from lesson - {{count}} student(s) have already signed their attendance",
+    "cannot_add_students_with_signatures": "Cannot add students to lesson - {{count}} student(s) have already signed their attendance",
+    "cannot_change_instructor_with_signatures": "Cannot change instructor - {{count}} student(s) have already signed their attendance",
+    "cannot_change_datetime_with_signatures": "Cannot change lesson date/time - {{count}} student(s) have already signed their attendance",
+    "cannot_delete_course_with_signatures": "Cannot delete course - it contains {{count}} lesson(s) with signed attendance records",
+    "cannot_delete_completed_course": "Cannot delete completed course - archive it instead if needed",
+    "cannot_delete_course_with_progress": "Cannot delete course - {{count}} student(s) have recorded progress",
+    "lessons_outside_new_course_dates": "Cannot change course dates - {{count}} lesson(s) would fall outside the new date range ({{start}} - {{end}})",
+    "cannot_remove_class_with_lesson_chapters": "Cannot remove class '{{className}}' - {{count}} lesson(s) use chapters from this class",
+    "cannot_remove_student_with_progress": "Cannot remove student '{{studentName}}' from course - they have {{count}} chapter completion(s) recorded",
+    "cannot_remove_student_with_signatures": "Cannot remove student '{{studentName}}' from course - they have signed attendance in {{count}} lesson(s)",
+    "cannot_delete_instructor_with_future_lessons": "Cannot delete instructor - they have {{count}} upcoming lesson(s) scheduled",
+    "cannot_delete_instructor_with_signatures": "Cannot delete instructor - they have {{count}} lesson(s) with signed attendance records",
+    "cannot_complete_course_with_pending_attendances": "Cannot complete course - {{count}} lesson(s) have unresolved attendance records"
   },
   "general": {
     "database_error": "Database operation failed",

@@ -1,4 +1,4 @@
-import { User } from "@prisma/client";
+import { User, UserStatus } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 import { UploadedFile } from "express-fileupload";
@@ -101,7 +101,7 @@ async function deleteUsersService(ids: string[]): Promise<boolean> {
 
   await prisma.user.updateMany({
     where: { id: { in: ids }, deleted_at: null },
-    data: { deleted_at: new Date(), status: "DEAKTIVIERT" },
+    data: { deleted_at: new Date(), status: UserStatus.DEAKTIVIERT },
   });
   return true;
 }

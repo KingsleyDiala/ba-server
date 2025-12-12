@@ -1,4 +1,10 @@
-import { LessonStatus, Prisma, TrainingCourse } from "@prisma/client";
+import {
+  AttendanceStatus,
+  LessonStatus,
+  Prisma,
+  TrainingCourse,
+  TrainingCourseStatus,
+} from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { validateClasses } from "./classes.js";
@@ -17,6 +23,7 @@ import validateLesson from "@/services/utils/course/validate-lesson.js";
 import { validateCourseDateNoOverlap } from "@/services/utils/course/validate-course-date-no-overlap.js";
 import checkCourseExist from "@/services/utils/course/check-course-exists.js";
 import getCurrentMaxParticipants from "@/services/utils/course/get-course-max-participant.js";
+import { format } from "date-fns";
 
 // Return all courses
 async function getAllCourses() {
@@ -243,7 +250,7 @@ export interface UpdateCourseInput {
   id: string;
   data: Partial<
     CreateCourseBody & {
-      status?: string;
+      status?: TrainingCourseStatus;
       archived_at?: string;
       deleted_at?: string;
       lesson?: LessonBody;
@@ -256,6 +263,173 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
     throw new BadRequestError(serviceMessages.validation.idRequired("course"));
   }
   await checkCourseExist(id);
+
+  // Get existing course data for validations
+  const existingCourse = await prisma.trainingCourse.findUnique({
+    where: { id },
+    include: {
+      classes: { where: { deleted_at: null }, select: { id: true, name: true } },
+      students: {
+        where: { deleted_at: null },
+        select: { id: true, first_name: true, last_name: true },
+      },
+      lessons: {
+        where: { deleted_at: null },
+        select: {
+          id: true,
+          start: true,
+          end: true,
+          chapters: {
+            select: { id: true, classes: { select: { id: true } } },
+          },
+        },
+      },
+    },
+  });
+
+  if (!existingCourse) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Training Course"));
+  }
+
+  // Protection Rule: Block manual completion if lessons have pending attendances
+  if (
+    data.status === TrainingCourseStatus.ABGESCHLOSSEN &&
+    existingCourse.status !== TrainingCourseStatus.ABGESCHLOSSEN
+  ) {
+    // Count lessons with AUSSTEHEND (pending) attendance records
+    const lessonsWithPendingAttendances = await prisma.lesson.count({
+      where: {
+        training_course_id: id,
+        deleted_at: null,
+        attendances: {
+          some: {
+            status: AttendanceStatus.AUSSTEHEND,
+            deleted_at: null,
+          },
+        },
+      },
+    });
+
+    if (lessonsWithPendingAttendances > 0) {
+      throw new BadRequestError(
+        serviceMessages.validation.cannotCompleteCourseWithPendingAttendances(
+          lessonsWithPendingAttendances
+        )
+      );
+    }
+  }
+
+  // Protection Rule 1: Validate course date changes don't leave lessons outside
+  if (data.start_date || data.end_date) {
+    const newStartDate = data.start_date ? new Date(data.start_date) : existingCourse.start_date;
+    const newEndDate = data.end_date ? new Date(data.end_date) : existingCourse.end_date;
+
+    // Check if any lessons would fall outside the new date range
+    const lessonsOutsideRange = existingCourse.lessons.filter(lesson => {
+      const lessonStart = new Date(lesson.start);
+      const lessonEnd = new Date(lesson.end);
+      return lessonStart < newStartDate || lessonEnd > newEndDate;
+    });
+
+    if (lessonsOutsideRange.length > 0) {
+      throw new BadRequestError(
+        serviceMessages.validation.lessonsOutsideNewCourseDates(
+          lessonsOutsideRange.length,
+          format(newStartDate, "dd.MM.yyyy"),
+          format(newEndDate, "dd.MM.yyyy")
+        )
+      );
+    }
+  }
+
+  // Protection Rule 2: Validate class removal doesn't orphan lesson chapters
+  if (data.classes !== undefined) {
+    const existingClassIds = new Set(existingCourse.classes.map(c => c.id));
+    const newClassIds = new Set(data.classes || []);
+
+    // Find classes being removed
+    const removedClassIds = [...existingClassIds].filter(id => !newClassIds.has(id));
+
+    if (removedClassIds.length > 0) {
+      // Check if any lessons have chapters that belong to removed classes
+      for (const classId of removedClassIds) {
+        const className = existingCourse.classes.find(c => c.id === classId)?.name || "Unknown";
+
+        // Count lessons that have chapters belonging to this class
+        const affectedLessons = existingCourse.lessons.filter(lesson =>
+          lesson.chapters.some(chapter => chapter.classes.some(c => c.id === classId))
+        );
+
+        if (affectedLessons.length > 0) {
+          throw new BadRequestError(
+            serviceMessages.validation.cannotRemoveClassWithLessonChapters(
+              className,
+              affectedLessons.length
+            )
+          );
+        }
+      }
+    }
+  }
+
+  // Protection Rule 3: Validate student removal doesn't orphan progress or signatures
+  if (data.students !== undefined) {
+    const existingStudentIds = new Set(existingCourse.students.map(s => s.id));
+    const newStudentIds = new Set(data.students || []);
+
+    // Find students being removed
+    const removedStudentIds = [...existingStudentIds].filter(id => !newStudentIds.has(id));
+
+    if (removedStudentIds.length > 0) {
+      const courseClassIds = existingCourse.classes.map(c => c.id);
+
+      for (const studentId of removedStudentIds) {
+        const student = existingCourse.students.find(s => s.id === studentId);
+        const studentName = student ? `${student.first_name} ${student.last_name}` : "Unknown";
+
+        // Check for signed attendance in course lessons
+        const signedAttendanceCount = await prisma.lessonAttendance.count({
+          where: {
+            student_id: studentId,
+            deleted_at: null,
+            signature_id: { not: null },
+            lesson: {
+              training_course_id: id,
+              deleted_at: null,
+            },
+          },
+        });
+
+        if (signedAttendanceCount > 0) {
+          throw new BadRequestError(
+            serviceMessages.validation.cannotRemoveStudentWithSignatures(
+              studentName,
+              signedAttendanceCount
+            )
+          );
+        }
+
+        // Check for chapter completions in course classes
+        if (courseClassIds.length > 0) {
+          const chapterCompletionCount = await prisma.chapterCompletion.count({
+            where: {
+              student_id: studentId,
+              class_id: { in: courseClassIds },
+            },
+          });
+
+          if (chapterCompletionCount > 0) {
+            throw new BadRequestError(
+              serviceMessages.validation.cannotRemoveStudentWithProgress(
+                studentName,
+                chapterCompletionCount
+              )
+            );
+          }
+        }
+      }
+    }
+  }
 
   // Validate inputs
   if (data.classes?.length) {
@@ -386,6 +560,76 @@ async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
 
   // Validate courses
   await checkCourseExist(ids);
+
+  // Protection Rule 1: Check if any course has lessons with signed attendances
+  const lessonsWithSignatures = await prisma.lesson.count({
+    where: {
+      training_course_id: { in: ids },
+      deleted_at: null,
+      attendances: {
+        some: {
+          signature_id: { not: null },
+        },
+      },
+    },
+  });
+
+  if (lessonsWithSignatures > 0) {
+    throw new BadRequestError(
+      serviceMessages.validation.cannotDeleteCourseWithSignatures(lessonsWithSignatures)
+    );
+  }
+
+  // Protection Rule 2: Check if any course is completed (status = ABGESCHLOSSEN)
+  const completedCourses = await prisma.trainingCourse.findFirst({
+    where: {
+      id: { in: ids },
+      status: TrainingCourseStatus.ABGESCHLOSSEN,
+      deleted_at: null,
+    },
+    select: { id: true },
+  });
+
+  if (completedCourses) {
+    throw new BadRequestError(serviceMessages.validation.cannotDeleteCompletedCourse());
+  }
+
+  // Protection Rule 3: Check if any student has progress (ChapterCompletion records)
+  // Find all students in these courses
+  const coursesWithStudents = await prisma.trainingCourse.findMany({
+    where: { id: { in: ids }, deleted_at: null },
+    select: {
+      students: {
+        select: { id: true },
+        where: { deleted_at: null },
+      },
+      classes: {
+        select: { id: true },
+        where: { deleted_at: null },
+      },
+    },
+  });
+
+  // Collect student IDs and class IDs from these courses
+  const studentIds = [...new Set(coursesWithStudents.flatMap(c => c.students.map(s => s.id)))];
+  const classIds = [...new Set(coursesWithStudents.flatMap(c => c.classes.map(cl => cl.id)))];
+
+  if (studentIds.length > 0 && classIds.length > 0) {
+    // Count students with any chapter completions in these classes
+    const studentsWithProgress = await prisma.chapterCompletion.groupBy({
+      by: ["student_id"],
+      where: {
+        student_id: { in: studentIds },
+        class_id: { in: classIds },
+      },
+    });
+
+    if (studentsWithProgress.length > 0) {
+      throw new BadRequestError(
+        serviceMessages.validation.cannotDeleteCourseWithProgress(studentsWithProgress.length)
+      );
+    }
+  }
 
   const deletedCourses = await prisma.trainingCourse.updateMany({
     where: { id: { in: ids } },

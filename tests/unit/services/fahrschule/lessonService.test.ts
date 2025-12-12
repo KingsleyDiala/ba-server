@@ -16,6 +16,7 @@ const mockPrisma = {
   },
   lessonAttendance: {
     update: jest.fn() as jest.Mock<any>,
+    count: jest.fn() as jest.Mock<any>,
   },
   student: {
     findUnique: jest.fn() as jest.Mock<any>,
@@ -69,6 +70,14 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
         `Cannot delete lesson - ${count} student(s) have already signed their attendance`,
       lessonOutsideCourseDates: (courseStart: string, courseEnd: string) =>
         `Lesson dates must fall within the course period (${courseStart} - ${courseEnd})`,
+      cannotRemoveChaptersWithSignatures: (count: number) =>
+        `Cannot remove chapters from lesson - ${count} student(s) have already signed their attendance`,
+      cannotAddStudentsWithSignatures: (count: number) =>
+        `Cannot add students to lesson - ${count} student(s) have already signed their attendance`,
+      cannotChangeInstructorWithSignatures: (count: number) =>
+        `Cannot change instructor - ${count} student(s) have already signed their attendance`,
+      cannotChangeDatetimeWithSignatures: (count: number) =>
+        `Cannot change lesson date/time - ${count} student(s) have already signed their attendance`,
     },
   },
 }));
@@ -77,21 +86,35 @@ jest.unstable_mockModule("../../../../src/utils/document-validation-helper.js", 
   validateMultipleStudentsDocumentsForActivity: jest.fn() as jest.Mock<any>,
 }));
 
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/lessonAttendanceService.js",
+  () => ({
+    syncLessonAttendances: jest.fn() as jest.Mock<any>,
+    countSignedAttendances: jest.fn() as jest.Mock<any>,
+  })
+);
+
 describe("Lesson Service - Chapter Validation", () => {
   let lessonService: any;
   let prisma: any;
   let i18next: any;
   let courseUtils: any;
+  let lessonAttendanceService: any;
 
   beforeAll(async () => {
     prisma = (await import("../../../../src/prismaClient.js")).default;
     i18next = (await import("i18next")).default;
     courseUtils = await import("../../../../src/utils/fahrschule/course.js");
+    lessonAttendanceService = await import(
+      "../../../../src/services/db/fahrschule/lessonAttendanceService.js"
+    );
     lessonService = await import("../../../../src/services/db/fahrschule/lessonService.js");
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Mock countSignedAttendances to return 0 by default (no signed attendances)
+    (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(0);
   });
 
   describe("validateChaptersForCourse", () => {
@@ -447,6 +470,7 @@ describe("Lesson Service - Chapter Validation", () => {
           start: true,
           end: true,
           status: true,
+          instructor_id: true,
           progress_counted: true,
           chapters: { select: { id: true, classes: { select: { id: true } } } },
           attendances: {
@@ -581,6 +605,183 @@ describe("Lesson Service - Chapter Validation", () => {
       await lessonService.createLessonService({ payload, language: "en" });
 
       expect(prisma.chapter.findMany).toHaveBeenCalled();
+    });
+  });
+
+  describe("Selective Protection with Signed Attendances", () => {
+    const mockLesson = {
+      id: "lesson-1",
+      training_course_id: "course-1",
+      start: new Date("2025-12-10T10:00:00Z"),
+      end: new Date("2025-12-10T12:00:00Z"),
+      status: "GEPLANT",
+      instructor_id: "instructor-1",
+      progress_counted: false,
+      chapters: [{ id: "chapter-1", classes: [{ id: "class-1" }] }],
+      attendances: [
+        {
+          id: "attendance-1",
+          student_id: "student-1",
+          status: "ANWESEND",
+          progress_counted: false,
+        },
+      ],
+    };
+
+    it("should block removing chapters when lesson has signed attendances", async () => {
+      (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(1); // 1 signed
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+
+      await expect(
+        lessonService.updateLessonService({
+          id: "lesson-1",
+          data: { chapter_id: [] }, // Removing all chapters
+          language: "en",
+        })
+      ).rejects.toThrow(
+        "Cannot remove chapters from lesson - 1 student(s) have already signed their attendance"
+      );
+    });
+
+    it("should allow adding chapters when lesson has signed attendances", async () => {
+      (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(1); // 1 signed
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+        id: "course-1",
+        start_date: new Date("2025-01-01"),
+        end_date: new Date("2025-12-31"),
+        classes: [{ id: "class-1" }],
+      });
+      (prisma.chapter.findMany as jest.Mock<any>).mockResolvedValue([
+        { id: "chapter-1", name: "Chapter 1", classes: [{ id: "class-1" }] },
+        { id: "chapter-2", name: "Chapter 2", classes: [{ id: "class-1" }] },
+      ]);
+      (mockPrisma.$transaction as jest.Mock<any>).mockImplementation((callback: any) =>
+        callback(mockPrisma)
+      );
+      (prisma.lesson.update as jest.Mock<any>).mockResolvedValue({
+        ...mockLesson,
+        chapters: [{ id: "chapter-1" }, { id: "chapter-2" }],
+      });
+
+      await lessonService.updateLessonService({
+        id: "lesson-1",
+        data: { chapter_id: ["chapter-1", "chapter-2"] }, // Adding chapter-2
+        language: "en",
+      });
+
+      expect(prisma.lesson.update).toHaveBeenCalled();
+    });
+
+    it("should block adding students when lesson has signed attendances", async () => {
+      (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(1); // 1 signed
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+
+      await expect(
+        lessonService.updateLessonService({
+          id: "lesson-1",
+          data: { students_id: ["student-1", "student-2"] }, // Adding student-2
+          language: "en",
+        })
+      ).rejects.toThrow(
+        "Cannot add students to lesson - 1 student(s) have already signed their attendance"
+      );
+    });
+
+    it("should allow removing students when lesson has signed attendances (handled by sync)", async () => {
+      (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(1); // 1 signed
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+        id: "course-1",
+        start_date: new Date("2025-01-01"),
+        end_date: new Date("2025-12-31"),
+      });
+      (mockPrisma.$transaction as jest.Mock<any>).mockImplementation((callback: any) =>
+        callback(mockPrisma)
+      );
+      (prisma.lesson.update as jest.Mock<any>).mockResolvedValue({
+        ...mockLesson,
+        attendances: [],
+      });
+
+      // This should pass validation (removal is blocked in syncLessonAttendances if signed)
+      await lessonService.updateLessonService({
+        id: "lesson-1",
+        data: { students_id: [] }, // Removing all students
+        language: "en",
+      });
+
+      expect(prisma.lesson.update).toHaveBeenCalled();
+    });
+
+    it("should block changing instructor when lesson has signed attendances", async () => {
+      (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(1); // 1 signed
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+
+      await expect(
+        lessonService.updateLessonService({
+          id: "lesson-1",
+          data: { instructor_id: "instructor-2" },
+          language: "en",
+        })
+      ).rejects.toThrow(
+        "Cannot change instructor - 1 student(s) have already signed their attendance"
+      );
+    });
+
+    it("should block changing lesson start time when lesson has signed attendances", async () => {
+      (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(1); // 1 signed
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+
+      await expect(
+        lessonService.updateLessonService({
+          id: "lesson-1",
+          data: { start: new Date("2025-12-11T10:00:00Z").toISOString() },
+          language: "en",
+        })
+      ).rejects.toThrow(
+        "Cannot change lesson date/time - 1 student(s) have already signed their attendance"
+      );
+    });
+
+    it("should block changing lesson end time when lesson has signed attendances", async () => {
+      (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(1); // 1 signed
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+
+      await expect(
+        lessonService.updateLessonService({
+          id: "lesson-1",
+          data: { end: new Date("2025-12-10T14:00:00Z").toISOString() },
+          language: "en",
+        })
+      ).rejects.toThrow(
+        "Cannot change lesson date/time - 1 student(s) have already signed their attendance"
+      );
+    });
+
+    it("should allow updating description when lesson has signed attendances", async () => {
+      (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(1); // 1 signed
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+        id: "course-1",
+        start_date: new Date("2025-01-01"),
+        end_date: new Date("2025-12-31"),
+      });
+      (mockPrisma.$transaction as jest.Mock<any>).mockImplementation((callback: any) =>
+        callback(mockPrisma)
+      );
+      (prisma.lesson.update as jest.Mock<any>).mockResolvedValue({
+        ...mockLesson,
+        description: "Updated description",
+      });
+
+      await lessonService.updateLessonService({
+        id: "lesson-1",
+        data: { description: "Updated description" },
+        language: "en",
+      });
+
+      expect(prisma.lesson.update).toHaveBeenCalled();
     });
   });
 

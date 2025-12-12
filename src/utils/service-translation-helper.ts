@@ -84,6 +84,33 @@ export function createServiceMessages(language: string = "en") {
       cannotRemoveSignedStudent: () => tError("validation.cannot_remove_signed_student"),
       lessonOutsideCourseDates: (courseStart: string, courseEnd: string) =>
         tError("validation.lesson_outside_course_dates", { courseStart, courseEnd }),
+      cannotRemoveChaptersWithSignatures: (count: number) =>
+        tError("validation.cannot_remove_chapters_with_signatures", { count }),
+      cannotAddStudentsWithSignatures: (count: number) =>
+        tError("validation.cannot_add_students_with_signatures", { count }),
+      cannotChangeInstructorWithSignatures: (count: number) =>
+        tError("validation.cannot_change_instructor_with_signatures", { count }),
+      cannotChangeDatetimeWithSignatures: (count: number) =>
+        tError("validation.cannot_change_datetime_with_signatures", { count }),
+      cannotDeleteCourseWithSignatures: (count: number) =>
+        tError("validation.cannot_delete_course_with_signatures", { count }),
+      cannotDeleteCompletedCourse: () => tError("validation.cannot_delete_completed_course"),
+      cannotDeleteCourseWithProgress: (count: number) =>
+        tError("validation.cannot_delete_course_with_progress", { count }),
+      lessonsOutsideNewCourseDates: (count: number, start: string, end: string) =>
+        tError("validation.lessons_outside_new_course_dates", { count, start, end }),
+      cannotRemoveClassWithLessonChapters: (className: string, count: number) =>
+        tError("validation.cannot_remove_class_with_lesson_chapters", { className, count }),
+      cannotRemoveStudentWithProgress: (studentName: string, count: number) =>
+        tError("validation.cannot_remove_student_with_progress", { studentName, count }),
+      cannotRemoveStudentWithSignatures: (studentName: string, count: number) =>
+        tError("validation.cannot_remove_student_with_signatures", { studentName, count }),
+      cannotDeleteInstructorWithFutureLessons: (count: number) =>
+        tError("validation.cannot_delete_instructor_with_future_lessons", { count }),
+      cannotDeleteInstructorWithSignatures: (count: number) =>
+        tError("validation.cannot_delete_instructor_with_signatures", { count }),
+      cannotCompleteCourseWithPendingAttendances: (count: number) =>
+        tError("validation.cannot_complete_course_with_pending_attendances", { count }),
       recordNotFound: (entity: string) => tError("validation.record_not_found", { entity }),
       recordsNotFound: (entities: string) => tError("validation.records_not_found", { entities }),
       invalidIds: (entity: string, ids: string) =>

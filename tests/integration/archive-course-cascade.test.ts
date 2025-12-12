@@ -10,6 +10,12 @@ const mockPrisma = {
   lesson: {
     updateMany: jest.fn() as jest.Mock<any>,
   },
+  lessonAttendance: {
+    count: jest.fn() as jest.Mock<any>,
+  },
+  chapterCompletion: {
+    count: jest.fn() as jest.Mock<any>,
+  },
 };
 
 jest.unstable_mockModule("../../src/prismaClient.js", () => ({
@@ -71,6 +77,15 @@ describe("Archive Course Cascade Integration", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default mock for the new validation checks in updateCourse
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course-123",
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [],
+      students: [],
+      lessons: [],
+    });
   });
 
   it("should archive all lessons when archiving a course", async () => {

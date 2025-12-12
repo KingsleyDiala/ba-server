@@ -262,7 +262,7 @@ model DrivingInstructor {
   created_at            DateTime              @default(now())
   deleted_at            DateTime?             @db.Timestamp(6)
   archived_at           DateTime?             @db.Timestamp(6)
-  status                String?               @db.VarChar(10)
+  status                InstructorStatus?     @default(AKTIV)
   country               String?               @db.VarChar(50)
   salutation            String?               @db.VarChar(10)
   additional_info       String?               @db.VarChar(500)
@@ -397,9 +397,9 @@ model PriceListItem {
   id                     String             @id @default(dbgenerated("gen_random_uuid()"))
   description            String             @db.VarChar(200)
   main_class_price       Float
-  additional_class_price Float?             @default(0.00)
-  upgrade_price          Float?             @default(0.00)
-  status                 String?            @default("Aktiv") @db.VarChar(15)
+  additional_class_price Float?              @default(0.00)
+  upgrade_price          Float?              @default(0.00)
+  status                 PriceListItemStatus? @default(AKTIV)
   archived_at            DateTime?          @db.Timestamp(6)
   deleted_at             DateTime?          @db.Timestamp(6)
   created_at             DateTime?          @default(now()) @db.Timestamp(6)
@@ -452,7 +452,7 @@ model Vehicle {
   license_plate         String                @unique @db.VarChar(20)
   chassis_no            String                @db.VarChar(50)
   transmission          String                @db.VarChar(10)
-  status                String                @db.VarChar(30)
+  status                VehicleStatus         @default(AKTIV)
   created_at            DateTime              @default(now()) @db.Timestamp(6)
   deleted_at            DateTime?             @db.Timestamp(6)
   archived_at           DateTime?             @db.Timestamp(6)
@@ -700,8 +700,8 @@ model TrainingCourse {
   created_at       DateTime  @default(now()) @db.Timestamp(6)
   deleted_at       DateTime? @db.Timestamp(6)
   archived_at      DateTime? @db.Timestamp(6)
-  overbooking      Boolean   @default(false)
-  status           String    @default("Demnächst") @db.VarChar(10)
+  overbooking      Boolean              @default(false)
+  status           TrainingCourseStatus @default(DEMNAECHST)
   branch_id        String
   updated_at       DateTime? @updatedAt
   lessons          Lesson[]
@@ -1096,6 +1096,33 @@ enum UserStatus {
   AKTIV
   DEAKTIVIERT
   AUSSTEHEND
+}
+
+// Status for training courses
+enum TrainingCourseStatus {
+  DEMNAECHST    // Upcoming - course hasn't started yet
+  LAUFEND       // In Progress - course is currently running
+  ABGESCHLOSSEN // Completed - course has ended
+  ARCHIVIERT    // Archived - course is archived
+}
+
+// Status for vehicles
+enum VehicleStatus {
+  AKTIV       // Active - vehicle is available for use
+  IN_WARTUNG  // In Maintenance - vehicle is being serviced
+  ARCHIVIERT  // Archived - vehicle is no longer in use
+}
+
+// Status for driving instructors
+enum InstructorStatus {
+  AKTIV       // Active - instructor is available
+  ARCHIVIERT  // Archived - instructor is no longer active
+}
+
+// Status for price list items
+enum PriceListItemStatus {
+  AKTIV       // Active - item is available
+  ARCHIVIERT  // Archived - item is no longer available
 }
 
 enum PriceListEntryCategory {

@@ -209,7 +209,7 @@ async function createLessonService({ payload, language = "en" }: CreateLessonInp
       end: payload.end,
       instructor_id: payload.instructor_id,
       description: payload.description,
-      status: payload.status || "GEPLANT",
+      status: payload.status || LessonStatus.GEPLANT,
       chapters: payload.chapter_id?.length
         ? {
             connect: payload.chapter_id.map((id: string) => ({ id })),
@@ -262,6 +262,7 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
       start: true,
       end: true,
       status: true,
+      instructor_id: true,
       progress_counted: true,
       chapters: { select: { id: true, classes: { select: { id: true } } } },
       attendances: {
@@ -281,6 +282,56 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
     if (signedCount > 0) {
       throw new BadRequestError(
         serviceMessages.validation.cannotCancelLessonWithSignatures(signedCount)
+      );
+    }
+  }
+
+  // Check for signed attendances to apply selective protection rules
+  const signedCount = await countSignedAttendances(id);
+  if (signedCount > 0) {
+    // Rule 1: Cannot remove chapters (but can add new ones)
+    if (data.chapter_id !== undefined) {
+      const existingChapterIds = existingLesson.chapters.map(ch => ch.id);
+      const newChapterIds = data.chapter_id || [];
+
+      // Check if any existing chapters are being removed
+      const removedChapters = existingChapterIds.filter(id => !newChapterIds.includes(id));
+      if (removedChapters.length > 0) {
+        throw new BadRequestError(
+          serviceMessages.validation.cannotRemoveChaptersWithSignatures(signedCount)
+        );
+      }
+    }
+
+    // Rule 2: Cannot add students (but removing unsigned students is handled by syncLessonAttendances)
+    if (data.students_id !== undefined) {
+      const existingStudentIds = existingLesson.attendances.map(att => att.student_id);
+      const newStudentIds = data.students_id || [];
+
+      // Check if any new students are being added
+      const addedStudents = newStudentIds.filter(id => !existingStudentIds.includes(id));
+      if (addedStudents.length > 0) {
+        throw new BadRequestError(
+          serviceMessages.validation.cannotAddStudentsWithSignatures(signedCount)
+        );
+      }
+    }
+
+    // Rule 3: Cannot change instructor
+    if (data.instructor_id && data.instructor_id !== existingLesson.instructor_id) {
+      throw new BadRequestError(
+        serviceMessages.validation.cannotChangeInstructorWithSignatures(signedCount)
+      );
+    }
+
+    // Rule 4: Cannot change date/time
+    const dateTimeChanged =
+      (data.start && new Date(data.start).getTime() !== existingLesson.start.getTime()) ||
+      (data.end && new Date(data.end).getTime() !== existingLesson.end.getTime());
+
+    if (dateTimeChanged) {
+      throw new BadRequestError(
+        serviceMessages.validation.cannotChangeDatetimeWithSignatures(signedCount)
       );
     }
   }

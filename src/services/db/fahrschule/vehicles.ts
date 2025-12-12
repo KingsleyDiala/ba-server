@@ -1,5 +1,5 @@
 import prisma from "../../../prismaClient.js";
-import { Prisma, Vehicle } from "@prisma/client";
+import { Prisma, Vehicle, VehicleStatus } from "@prisma/client";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
@@ -382,7 +382,7 @@ async function checkVehicleAvailabilityService(props: {
         },
       },
       id: props.vehicle_id,
-      status: { equals: "Aktiv" },
+      status: { equals: VehicleStatus.AKTIV },
       deleted_at: null,
       archived_at: null,
     },

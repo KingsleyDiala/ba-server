@@ -3,6 +3,7 @@ import {
   PriceListItem,
   PriceListEntryType,
   PriceListEntryCategory,
+  PriceListItemStatus,
 } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
@@ -189,7 +190,7 @@ class PriceListItemService {
     additional_class_price?: number;
     upgrade_price?: number;
     tax_rate_id: string;
-    status?: string;
+    status?: PriceListItemStatus;
     price_list_id: string;
     print_contract: boolean;
   }): Promise<PriceListItem> {
@@ -236,7 +237,7 @@ class PriceListItemService {
         main_class_price: data.main_class_price || 0,
         additional_class_price: data.additional_class_price || 0,
         upgrade_price: data.upgrade_price || 0,
-        status: data.status || "Aktiv", // Default status
+        status: data.status || PriceListItemStatus.AKTIV, // Default status
         price_list: { connect: { id: data.price_list_id } },
         tax_rate: { connect: { id: data.tax_rate_id } },
         print_contract: data.print_contract,

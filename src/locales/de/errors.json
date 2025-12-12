@@ -89,7 +89,21 @@
     "cannot_delete_lesson_with_signatures": "Unterricht kann nicht gelöscht werden - {{count}} Schüler haben bereits ihre Anwesenheit unterschrieben",
     "cannot_cancel_lesson_with_signatures": "Unterricht kann nicht abgesagt werden - {{count}} Schüler haben bereits ihre Anwesenheit unterschrieben",
     "cannot_remove_signed_student": "Schüler kann nicht vom Unterricht entfernt werden - er hat bereits seine Anwesenheit unterschrieben",
-    "lesson_outside_course_dates": "Unterrichtstermine müssen innerhalb des Kurszeitraums liegen ({{courseStart}} - {{courseEnd}})"
+    "lesson_outside_course_dates": "Unterrichtstermine müssen innerhalb des Kurszeitraums liegen ({{courseStart}} - {{courseEnd}})",
+    "cannot_remove_chapters_with_signatures": "Kapitel können nicht aus dem Unterricht entfernt werden - {{count}} Schüler haben bereits ihre Anwesenheit unterschrieben",
+    "cannot_add_students_with_signatures": "Schüler können nicht zum Unterricht hinzugefügt werden - {{count}} Schüler haben bereits ihre Anwesenheit unterschrieben",
+    "cannot_change_instructor_with_signatures": "Ausbilder kann nicht geändert werden - {{count}} Schüler haben bereits ihre Anwesenheit unterschrieben",
+    "cannot_change_datetime_with_signatures": "Unterrichtszeit kann nicht geändert werden - {{count}} Schüler haben bereits ihre Anwesenheit unterschrieben",
+    "cannot_delete_course_with_signatures": "Kurs kann nicht gelöscht werden - er enthält {{count}} Unterrichtsstunde(n) mit unterschriebenen Anwesenheitslisten",
+    "cannot_delete_completed_course": "Abgeschlossener Kurs kann nicht gelöscht werden - archivieren Sie ihn stattdessen",
+    "cannot_delete_course_with_progress": "Kurs kann nicht gelöscht werden - {{count}} Schüler haben Fortschritte verzeichnet",
+    "lessons_outside_new_course_dates": "Kursdaten können nicht geändert werden - {{count}} Unterrichtsstunde(n) würden außerhalb des neuen Zeitraums liegen ({{start}} - {{end}})",
+    "cannot_remove_class_with_lesson_chapters": "Klasse '{{className}}' kann nicht entfernt werden - {{count}} Unterrichtsstunde(n) verwenden Kapitel aus dieser Klasse",
+    "cannot_remove_student_with_progress": "Schüler '{{studentName}}' kann nicht aus dem Kurs entfernt werden - {{count}} Kapitelabschlüsse sind verzeichnet",
+    "cannot_remove_student_with_signatures": "Schüler '{{studentName}}' kann nicht aus dem Kurs entfernt werden - er hat in {{count}} Unterrichtsstunde(n) unterschrieben",
+    "cannot_delete_instructor_with_future_lessons": "Ausbilder kann nicht gelöscht werden - {{count}} zukünftige Unterrichtsstunde(n) sind geplant",
+    "cannot_delete_instructor_with_signatures": "Ausbilder kann nicht gelöscht werden - {{count}} Unterrichtsstunde(n) haben unterschriebene Anwesenheitslisten",
+    "cannot_complete_course_with_pending_attendances": "Kurs kann nicht abgeschlossen werden - {{count}} Unterrichtsstunde(n) haben unaufgelöste Anwesenheitseinträge"
   },
   "general": {
     "database_error": "Datenbankoperation fehlgeschlagen",

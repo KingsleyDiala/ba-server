@@ -1,4 +1,5 @@
 import { jest } from "@jest/globals";
+import { TrainingCourseStatus } from "@prisma/client";
 
 // Mock Prisma client
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
@@ -7,6 +8,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     trainingCourse: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
       create: jest.fn(),
@@ -15,12 +17,20 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       findUnique: jest.fn(),
       findMany: jest.fn(),
       updateMany: jest.fn(),
+      count: jest.fn(),
     },
     chapter: {
       findMany: jest.fn(),
     },
     student: {
       findUnique: jest.fn(),
+    },
+    lessonAttendance: {
+      count: jest.fn(),
+    },
+    chapterCompletion: {
+      count: jest.fn(),
+      groupBy: jest.fn(),
     },
   },
 }));
@@ -442,6 +452,15 @@ describe("updateCourse", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default mock for updateCourse's findUnique call
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [],
+      students: [],
+      lessons: [],
+    } as never);
   });
 
   it("throws BadRequestError if no id is provided", async () => {
@@ -619,6 +638,267 @@ describe("updateCourse", () => {
       },
     });
   });
+
+  // Edge Case: Course date change validation
+  it("throws BadRequestError when changing course dates would leave lessons outside", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [],
+      students: [],
+      lessons: [
+        { id: "lesson1", start: new Date("2024-06-15"), end: new Date("2024-06-15"), chapters: [] },
+        { id: "lesson2", start: new Date("2024-07-15"), end: new Date("2024-07-15"), chapters: [] },
+      ],
+    } as never);
+
+    // Try to change dates to a range that excludes the lessons
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          start_date: "2024-01-01",
+          end_date: "2024-05-31", // Lessons in June/July would be outside
+        },
+      })
+    ).rejects.toThrow(/lessons_outside_new_course_dates/i);
+  });
+
+  it("allows course date change when all lessons fit within new range", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [],
+      students: [],
+      lessons: [
+        { id: "lesson1", start: new Date("2024-03-15"), end: new Date("2024-03-15"), chapters: [] },
+      ],
+    } as never);
+    prepareCourseUpdateData.mockResolvedValue({} as never);
+    prisma.trainingCourse.update.mockResolvedValue({ id: "course1" });
+
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          start_date: "2024-01-01",
+          end_date: "2024-06-30", // Lesson in March still fits
+        },
+      })
+    ).resolves.toEqual({ id: "course1" });
+  });
+
+  // Edge Case: Class removal protection
+  it("throws BadRequestError when removing class that has chapters used in lessons", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [{ id: "class1", name: "Klasse B" }],
+      students: [],
+      lessons: [
+        {
+          id: "lesson1",
+          start: new Date("2024-06-15"),
+          end: new Date("2024-06-15"),
+          chapters: [{ id: "ch1", classes: [{ id: "class1" }] }], // Chapter belongs to class1
+        },
+      ],
+    } as never);
+
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          classes: [], // Remove class1
+        },
+      })
+    ).rejects.toThrow(/cannot_remove_class_with_lesson_chapters/i);
+  });
+
+  it("allows removing class when no lessons use chapters from that class", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [
+        { id: "class1", name: "Klasse B" },
+        { id: "class2", name: "Klasse A" },
+      ],
+      students: [],
+      lessons: [
+        {
+          id: "lesson1",
+          start: new Date("2024-06-15"),
+          end: new Date("2024-06-15"),
+          chapters: [{ id: "ch1", classes: [{ id: "class2" }] }], // Chapter belongs to class2 only
+        },
+      ],
+    } as never);
+    validateClasses.mockResolvedValue(true as never);
+    prepareCourseUpdateData.mockResolvedValue({} as never);
+    prisma.trainingCourse.update.mockResolvedValue({ id: "course1" });
+
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          classes: ["class2"], // Remove class1, keep class2
+        },
+      })
+    ).resolves.toEqual({ id: "course1" });
+  });
+
+  // Edge Case: Student removal protection - signatures
+  it("throws BadRequestError when removing student who has signed attendance", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [{ id: "class1", name: "Klasse B" }],
+      students: [{ id: "student1", first_name: "Max", last_name: "Mustermann" }],
+      lessons: [],
+    } as never);
+    (prisma.lessonAttendance.count as jest.Mock<any>).mockResolvedValue(2); // Has 2 signed attendances
+
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          students: [], // Remove student1
+        },
+      })
+    ).rejects.toThrow(/cannot_remove_student_with_signatures/i);
+  });
+
+  // Edge Case: Student removal protection - progress
+  it("throws BadRequestError when removing student who has chapter completions", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [{ id: "class1", name: "Klasse B" }],
+      students: [{ id: "student1", first_name: "Max", last_name: "Mustermann" }],
+      lessons: [],
+    } as never);
+    (prisma.lessonAttendance.count as jest.Mock<any>).mockResolvedValue(0); // No signed attendances
+    (prisma.chapterCompletion.count as jest.Mock<any>).mockResolvedValue(5); // Has 5 chapter completions
+
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          students: [], // Remove student1
+        },
+      })
+    ).rejects.toThrow(/cannot_remove_student_with_progress/i);
+  });
+
+  it("allows removing student when they have no signatures or progress", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [{ id: "class1", name: "Klasse B" }],
+      students: [{ id: "student1", first_name: "Max", last_name: "Mustermann" }],
+      lessons: [],
+    } as never);
+    (prisma.lessonAttendance.count as jest.Mock<any>).mockResolvedValue(0);
+    (prisma.chapterCompletion.count as jest.Mock<any>).mockResolvedValue(0);
+    validateStudents.mockResolvedValue(true as never);
+    prepareCourseUpdateData.mockResolvedValue({} as never);
+    prisma.trainingCourse.update.mockResolvedValue({ id: "course1" });
+
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          students: [], // Remove student1
+        },
+      })
+    ).resolves.toEqual({ id: "course1" });
+  });
+
+  // Edge Case: Course completion protection - pending attendances
+  it("throws BadRequestError when completing course with pending (AUSSTEHEND) attendances", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      status: TrainingCourseStatus.LAUFEND,
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [{ id: "class1", name: "Klasse B" }],
+      students: [],
+      lessons: [],
+    } as never);
+    // Mock lesson.count to return 3 lessons with AUSSTEHEND attendances
+    (prisma.lesson.count as jest.Mock<any>).mockResolvedValue(3);
+
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          status: TrainingCourseStatus.ABGESCHLOSSEN, // Trying to complete the course
+        },
+      })
+    ).rejects.toThrow(/cannot_complete_course_with_pending_attendances/i);
+  });
+
+  it("allows completing course when no pending attendances exist", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      status: TrainingCourseStatus.LAUFEND,
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [{ id: "class1", name: "Klasse B" }],
+      students: [],
+      lessons: [],
+    } as never);
+    // Mock lesson.count to return 0 (no pending attendances)
+    (prisma.lesson.count as jest.Mock<any>).mockResolvedValue(0);
+    prepareCourseUpdateData.mockResolvedValue({} as never);
+    prisma.trainingCourse.update.mockResolvedValue({
+      id: "course1",
+      status: TrainingCourseStatus.ABGESCHLOSSEN,
+    });
+
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          status: TrainingCourseStatus.ABGESCHLOSSEN,
+        },
+      })
+    ).resolves.toEqual({ id: "course1", status: TrainingCourseStatus.ABGESCHLOSSEN });
+  });
+
+  it("allows status changes other than completion without checking attendances", async () => {
+    (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
+      id: "course1",
+      status: TrainingCourseStatus.DEMNAECHST,
+      start_date: new Date("2024-01-01"),
+      end_date: new Date("2024-12-31"),
+      classes: [{ id: "class1", name: "Klasse B" }],
+      students: [],
+      lessons: [],
+    } as never);
+    prepareCourseUpdateData.mockResolvedValue({} as never);
+    prisma.trainingCourse.update.mockResolvedValue({
+      id: "course1",
+      status: TrainingCourseStatus.LAUFEND,
+    });
+
+    // Should NOT check for pending attendances when changing to LAUFEND
+    await expect(
+      updateCourse({
+        id: "course1",
+        data: {
+          status: TrainingCourseStatus.LAUFEND,
+        },
+      })
+    ).resolves.toEqual({ id: "course1", status: TrainingCourseStatus.LAUFEND });
+  });
 });
 
 // ===================================    TEST FOR DELETING COURSES    ======================================
@@ -626,6 +906,29 @@ describe("deleteCourses", () => {
   let deleteCourses: typeof import("../../../../src/services/db/fahrschule/courses.js").deleteCourses;
   let prisma: any;
   let validateTrainingCourse: jest.Mock;
+
+  // Helper to set up all mocks for successful deletion (no protections triggered)
+  const setupSuccessfulDeletionMocks = () => {
+    // Mock course existence check
+    jest.spyOn(prisma.trainingCourse, "findMany").mockResolvedValue([
+      { id: "id1", status: TrainingCourseStatus.DEMNAECHST, students: [], classes: [] },
+      { id: "id2", status: TrainingCourseStatus.DEMNAECHST, students: [], classes: [] },
+    ] as any);
+
+    // Mock lesson count (no signatures)
+    prisma.lesson.count = jest.fn<any>().mockResolvedValue(0);
+
+    // Mock completed course check
+    prisma.trainingCourse.findFirst = jest.fn<any>().mockResolvedValue(null);
+
+    // Mock chapter completion groupBy
+    prisma.chapterCompletion = {
+      groupBy: jest.fn<any>().mockResolvedValue([]),
+    };
+
+    // Mock update
+    prisma.trainingCourse.updateMany.mockResolvedValue({ count: 2 });
+  };
 
   beforeAll(async () => {
     prisma = (await import("../../../../src/prismaClient.js")).default;
@@ -645,22 +948,14 @@ describe("deleteCourses", () => {
     await expect(deleteCourses("" as any)).rejects.toThrow(/Invalid or missing course IDs/i);
   });
 
-  it("calls validateTrainingCourse with the ids", async () => {
-    // Refactor: Only assert business logic, not internal mock calls
-    prisma.trainingCourse.updateMany.mockResolvedValue({ count: 2 });
-    jest
-      .spyOn(prisma.trainingCourse, "findMany")
-      .mockResolvedValue([{ id: "id1" }, { id: "id2" }] as any);
+  it("successfully deletes courses when no protections are triggered", async () => {
+    setupSuccessfulDeletionMocks();
     await expect(deleteCourses(["id1", "id2"])).resolves.toEqual({ count: 2 });
   });
 
   it("calls prisma.trainingCourse.updateMany with correct arguments", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
-    prisma.trainingCourse.updateMany.mockResolvedValue({ count: 2 });
+    setupSuccessfulDeletionMocks();
     const ids = ["id1", "id2"];
-    jest
-      .spyOn(prisma.trainingCourse, "findMany")
-      .mockResolvedValue([{ id: "id1" }, { id: "id2" }] as any);
     await deleteCourses(ids);
     expect(prisma.trainingCourse.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ids } },
@@ -669,14 +964,73 @@ describe("deleteCourses", () => {
   });
 
   it("returns the result from prisma", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
-    const mockResult = { count: 2 };
+    setupSuccessfulDeletionMocks();
+    const result = await deleteCourses(["id1", "id2"]);
+    expect(result).toEqual({ count: 2 });
+  });
+
+  // Protection Rule 1: Cannot delete course with signed attendances
+  it("throws BadRequestError when course has lessons with signed attendances", async () => {
     jest
       .spyOn(prisma.trainingCourse, "findMany")
-      .mockResolvedValue([{ id: "id1" }, { id: "id2" }] as any);
-    prisma.trainingCourse.updateMany.mockResolvedValue(mockResult);
-    const result = await deleteCourses(["id1", "id2"]);
-    expect(result).toBe(mockResult);
+      .mockResolvedValue([{ id: "id1", status: TrainingCourseStatus.DEMNAECHST }] as any);
+    prisma.lesson.count = jest.fn<any>().mockResolvedValue(3); // 3 lessons with signatures
+
+    await expect(deleteCourses(["id1"])).rejects.toThrow(/cannot_delete_course_with_signatures/i);
+    expect(prisma.trainingCourse.updateMany).not.toHaveBeenCalled();
+  });
+
+  // Protection Rule 2: Cannot delete completed course
+  it("throws BadRequestError when course is completed (ABGESCHLOSSEN)", async () => {
+    jest
+      .spyOn(prisma.trainingCourse, "findMany")
+      .mockResolvedValue([{ id: "id1", status: TrainingCourseStatus.ABGESCHLOSSEN }] as any);
+    prisma.lesson.count = jest.fn<any>().mockResolvedValue(0);
+    prisma.trainingCourse.findFirst = jest.fn<any>().mockResolvedValue({ id: "id1" }); // Found completed course
+
+    await expect(deleteCourses(["id1"])).rejects.toThrow(/cannot_delete_completed_course/i);
+    expect(prisma.trainingCourse.updateMany).not.toHaveBeenCalled();
+  });
+
+  // Protection Rule 3: Cannot delete course with student progress
+  it("throws BadRequestError when students have recorded progress", async () => {
+    jest.spyOn(prisma.trainingCourse, "findMany").mockResolvedValue([
+      {
+        id: "id1",
+        status: TrainingCourseStatus.LAUFEND,
+        students: [{ id: "student1" }, { id: "student2" }],
+        classes: [{ id: "class1" }],
+      },
+    ] as any);
+    prisma.lesson.count = jest.fn<any>().mockResolvedValue(0);
+    prisma.trainingCourse.findFirst = jest.fn<any>().mockResolvedValue(null);
+    prisma.chapterCompletion = {
+      groupBy: jest
+        .fn<any>()
+        .mockResolvedValue([{ student_id: "student1" }, { student_id: "student2" }]),
+    };
+
+    await expect(deleteCourses(["id1"])).rejects.toThrow(/cannot_delete_course_with_progress/i);
+    expect(prisma.trainingCourse.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("allows deletion when course has students but no progress records", async () => {
+    jest.spyOn(prisma.trainingCourse, "findMany").mockResolvedValue([
+      {
+        id: "id1",
+        status: TrainingCourseStatus.DEMNAECHST,
+        students: [{ id: "student1" }],
+        classes: [{ id: "class1" }],
+      },
+    ] as any);
+    prisma.lesson.count = jest.fn<any>().mockResolvedValue(0);
+    prisma.trainingCourse.findFirst = jest.fn<any>().mockResolvedValue(null);
+    prisma.chapterCompletion = {
+      groupBy: jest.fn<any>().mockResolvedValue([]), // No progress
+    };
+    prisma.trainingCourse.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(deleteCourses(["id1"])).resolves.toEqual({ count: 1 });
   });
 });
 

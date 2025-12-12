@@ -1,4 +1,11 @@
-import { Availability, Class, Vehicle, DrivingInstructor, Prisma } from "@prisma/client";
+import {
+  Availability,
+  Class,
+  Vehicle,
+  DrivingInstructor,
+  Prisma,
+  InstructorStatus,
+} from "@prisma/client";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
@@ -294,7 +301,7 @@ async function createInstructor({
     id: userID,
     gender: data.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
     birthday: getFormattedDate(data.birthday),
-    status: "Aktiv",
+    status: InstructorStatus.AKTIV,
   };
 
   // Handle new_image upload
@@ -414,6 +421,41 @@ async function deleteInstructors(ids: string[]): Promise<boolean> {
     );
   }
 
+  // Protection Rule 1: Check for future lessons
+  const now = new Date();
+  const futureLessonsCount = await prisma.lesson.count({
+    where: {
+      instructor_id: { in: ids },
+      deleted_at: null,
+      start: { gt: now },
+    },
+  });
+
+  if (futureLessonsCount > 0) {
+    throw new BadRequestError(
+      serviceMessages.validation.cannotDeleteInstructorWithFutureLessons(futureLessonsCount)
+    );
+  }
+
+  // Protection Rule 2: Check for lessons with signed attendances
+  const lessonsWithSignaturesCount = await prisma.lesson.count({
+    where: {
+      instructor_id: { in: ids },
+      deleted_at: null,
+      attendances: {
+        some: {
+          signature_id: { not: null },
+        },
+      },
+    },
+  });
+
+  if (lessonsWithSignaturesCount > 0) {
+    throw new BadRequestError(
+      serviceMessages.validation.cannotDeleteInstructorWithSignatures(lessonsWithSignaturesCount)
+    );
+  }
+
   await prisma.drivingInstructor.updateMany({
     where: { id: { in: ids } },
     data: { deleted_at: new Date() },
@@ -475,7 +517,7 @@ async function getAvailableVehiclesService(props: {
   const vehicles = await prisma.drivingInstructor.findUnique({
     where: {
       id: props.instructor_id,
-      status: { equals: "Aktiv" },
+      status: { equals: InstructorStatus.AKTIV },
       deleted_at: null,
       archived_at: null,
     },
