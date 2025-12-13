@@ -215,5 +215,18 @@
     "appointment_cancelled_message": "{{type}} appointment for {{studentName}} on {{date}} at {{time}} has been cancelled",
     "credit_deducted_title": "Credit Deducted",
     "credit_deducted_message": "{{amount}} {{currency}} deducted from {{studentName}}'s account for: {{reason}}"
+  },
+  "student": {
+    "class_not_assigned": "Class '{{classId}}' is not assigned to this student",
+    "contract_exists_for_class": "A training contract already exists for class '{{className}}'",
+    "class_change_not_allowed_via_update": "Class changes are not allowed through the student update endpoint. Please use the dedicated class assignment endpoints: POST /students/:id/classes to assign classes, DELETE /students/:id/classes/:classId to remove classes.",
+    "cannot_remove_last_class": "Cannot remove the student's only class. To pause or end training, please deactivate the student instead.",
+    "no_price_list_assigned": "Student has no price list assigned. Document generation may fail.",
+    "no_pricing_for_class": "No pricing configured for class '{{className}}'. Training contract may fail to generate.",
+    "future_appointments_warning": "Student has {{count}} future appointment(s) for this class. Consider cancelling them.",
+    "document_generation_failed_warning": "{{count}} document(s) failed to generate. Check notifications.",
+    "document_generation_failed_general": "Document generation failed. Documents can be generated manually later.",
+    "no_active_contract_template": "No active training contract template found. Skipping document generation.",
+    "theory_progress_transferred": "{{count}} theory lesson(s) transferred to class '{{classN}}' from previous training ({{sourceClasses}}). These lessons don't need to be repeated."
   }
 }

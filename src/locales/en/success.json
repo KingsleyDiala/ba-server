@@ -158,5 +158,10 @@
     "student_unassigned": "Successfully unassigned student from instructor",
     "vehicles_assigned": "Successfully assigned {{count}} vehicle(s) to instructor",
     "vehicle_unassigned": "Successfully unassigned vehicle from instructor"
+  },
+  "student": {
+    "classes_assigned": "Successfully assigned {{count}} class(es) to student",
+    "class_removed": "Successfully removed class '{{className}}' from student",
+    "classes_updated": "Successfully updated student classes"
   }
 }

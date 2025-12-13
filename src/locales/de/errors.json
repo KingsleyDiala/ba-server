@@ -215,5 +215,18 @@
     "appointment_cancelled_message": "{{type}}-Termin für {{studentName}} am {{date}} um {{time}} wurde storniert",
     "credit_deducted_title": "Guthaben abgebucht",
     "credit_deducted_message": "{{amount}} {{currency}} vom Konto von {{studentName}} abgebucht für: {{reason}}"
+  },
+  "student": {
+    "class_not_assigned": "Klasse '{{classId}}' ist diesem Fahrschüler nicht zugewiesen",
+    "contract_exists_for_class": "Ein Ausbildungsvertrag für die Klasse '{{className}}' existiert bereits",
+    "class_change_not_allowed_via_update": "Klassenänderungen sind über den Fahrschüler-Update-Endpunkt nicht erlaubt. Bitte verwenden Sie die dedizierten Klassenzuweisungs-Endpunkte: POST /students/:id/classes zum Zuweisen von Klassen, DELETE /students/:id/classes/:classId zum Entfernen von Klassen.",
+    "cannot_remove_last_class": "Die einzige Klasse des Fahrschülers kann nicht entfernt werden. Um die Ausbildung zu pausieren oder zu beenden, deaktivieren Sie bitte den Fahrschüler.",
+    "no_price_list_assigned": "Dem Fahrschüler ist keine Preisliste zugewiesen. Die Dokumentenerstellung könnte fehlschlagen.",
+    "no_pricing_for_class": "Keine Preise für die Klasse '{{className}}' konfiguriert. Der Ausbildungsvertrag könnte nicht erstellt werden können.",
+    "future_appointments_warning": "Der Fahrschüler hat {{count}} zukünftige(n) Termin(e) für diese Klasse. Erwägen Sie, diese zu stornieren.",
+    "document_generation_failed_warning": "{{count}} Dokument(e) konnten nicht erstellt werden. Prüfen Sie die Benachrichtigungen.",
+    "document_generation_failed_general": "Dokumentenerstellung fehlgeschlagen. Dokumente können später manuell erstellt werden.",
+    "no_active_contract_template": "Keine aktive Ausbildungsvertragsvorlage gefunden. Dokumentenerstellung wird übersprungen.",
+    "theory_progress_transferred": "{{count}} Theoriestunde(n) wurden von vorheriger Ausbildung ({{sourceClasses}}) zur Klasse '{{classN}}' übertragen. Diese Stunden müssen nicht wiederholt werden."
   }
 }

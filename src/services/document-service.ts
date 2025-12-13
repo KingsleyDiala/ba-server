@@ -1252,6 +1252,194 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
   }
 }
 
+/**
+ * Generate a training contract document for a specific class
+ * This is used when assigning a new class to an existing student
+ */
+export async function generateDocumentForClass(
+  studentId: string,
+  templateId: string,
+  classId: string,
+  createdBy?: string,
+  language: string = "en"
+): Promise<any> {
+  const localizedSm = createServiceMessages(language);
+
+  // Get template and student data
+  const [template, student, classInfo] = await Promise.all([
+    prisma.documentTemplate.findUnique({
+      where: { id: templateId },
+      include: {
+        template_versions: {
+          where: { is_active: true },
+          take: 1,
+        },
+      },
+    }),
+    prisma.student.findUnique({
+      where: { id: studentId },
+      include: {
+        branch: true,
+        classes: true,
+      },
+    }),
+    prisma.class.findUnique({
+      where: { id: classId },
+      select: { id: true, name: true },
+    }),
+  ]);
+
+  if (!template) {
+    throw new NotFoundError(localizedSm.document.templateNotFound());
+  }
+  if (template.status !== DocumentTemplateStatus.ACTIVE) {
+    throw new BadRequestError(localizedSm.document.templateNotActiveForPreview());
+  }
+  if (!student) {
+    throw new NotFoundError(localizedSm.document.studentNotFound());
+  }
+  if (!student.branch) {
+    throw new BadRequestError(localizedSm.document.studentBranchNotFound());
+  }
+  if (!classInfo) {
+    throw new NotFoundError(localizedSm.validation.recordNotFound("Class"));
+  }
+
+  // Check if student is enrolled in this class
+  const isEnrolled = student.classes.some(c => c.id === classId);
+  if (!isEnrolled) {
+    throw new BadRequestError(
+      localizedSm.custom("student.class_not_assigned", { classId: classInfo.name })
+    );
+  }
+
+  const activeVersion = template.template_versions[0];
+  if (!activeVersion) {
+    throw new BadRequestError(localizedSm.document.noActiveTemplateVersion());
+  }
+
+  // Check for existing active document for this class
+  const existingDocument = await prisma.studentDocument.findFirst({
+    where: {
+      student_id: studentId,
+      template_id: templateId,
+      document_type: DocumentType.TRAINING_CONTRACT,
+      status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
+      archived_at: null,
+      deleted_at: null,
+      variables_data: {
+        path: ["class_id"],
+        equals: classId,
+      },
+    },
+  });
+
+  if (existingDocument) {
+    throw new BadRequestError(
+      localizedSm.custom("document.contract_exists_for_class", { className: classInfo.name })
+    );
+  }
+
+  // Generate contract variables for this specific class
+  const tempDocumentId = `temp-${Date.now()}-${classId}`;
+  const contractVariables = await getAusbildungsvertragVariables(
+    studentId,
+    classId,
+    tempDocumentId,
+    language
+  );
+
+  // Create the document record
+  const classDocument = await prisma.studentDocument.create({
+    data: {
+      student_id: studentId,
+      template_id: templateId,
+      document_name: `Ausbildungsvertrag Klasse ${classInfo.name} - ${student.first_name} ${student.last_name}`,
+      document_type: DocumentType.TRAINING_CONTRACT,
+      status: StudentDocumentStatus.DRAFT,
+      version_used: activeVersion.version,
+      signature_required: template.requires_signature,
+      created_by: createdBy,
+      variables_data: {
+        class_id: classId,
+      },
+    },
+  });
+
+  // Update variables with actual document ID
+  contractVariables.contract.id = classDocument.id;
+
+  const templateVariables = {
+    ...contractVariables,
+    ...((activeVersion.template_variables as Record<string, any>) || {}),
+    class_id: classId,
+  };
+
+  try {
+    // Render HTML content using TipTap with Handlebars
+    if (!validateTipTapJSON(activeVersion.template_content)) {
+      throw new BadRequestError(localizedSm.custom("document.invalid_tiptap_format"));
+    }
+
+    const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+    const renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
+
+    // Fetch the global layout configuration
+    const layoutConfig = await getDocumentLayoutConfigService();
+
+    // Generate PDF with layout configuration
+    const pdfBuffer = await generateDocumentPDF(renderedContent, "de", layoutConfig);
+    const fileName = `ausbildungsvertrag_klasse_${classInfo.name.toLowerCase()}_${Date.now()}.pdf`;
+    const { fileRecord } = await uploadFileService({
+      file: {
+        name: fileName,
+        data: pdfBuffer,
+        mimetype: "application/pdf",
+        size: pdfBuffer.length,
+      },
+      bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
+    });
+
+    try {
+      // Calculate expiry date
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + template.retention_period_days);
+
+      // Complete the document
+      const completedDocument = await prisma.studentDocument.update({
+        where: { id: classDocument.id },
+        data: {
+          status: StudentDocumentStatus.GENERATED,
+          variables_data: templateVariables,
+          generated_at: new Date(),
+          expires_at: expiresAt,
+          pdf_file_id: fileRecord.id,
+          gdpr_consent_given: true,
+          gdpr_consent_at: new Date(),
+        },
+        include: {
+          student: {
+            include: {
+              branch: true,
+            },
+          },
+          template: true,
+        },
+      });
+
+      return completedDocument;
+    } catch (updateError) {
+      // Clean up uploaded file if document update fails
+      await deleteFileService(fileRecord.id);
+      throw updateError;
+    }
+  } catch (processingError) {
+    // Clean up the created document on any processing failure
+    await prisma.studentDocument.delete({ where: { id: classDocument.id } });
+    throw processingError;
+  }
+}
+
 export async function signStudentDocument(
   documentId: string,
   signatureFile: DocumentSignatureFileData,

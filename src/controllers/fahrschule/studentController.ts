@@ -585,6 +585,144 @@ const validateStudentEmailController: RequestHandler = asyncHandler(async (req, 
   }
 });
 
+// ============================================================================
+// Student Class Assignment Controllers
+// ============================================================================
+
+// @desc        Assign classes to a student
+// route        POST api/v1/fahrschule/students/:id/classes
+// @access      Private
+const assignClassesToStudentController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { id } = req.params;
+    const { classIds, generateDocuments = true, reason } = req.body;
+
+    if (!classIds || !Array.isArray(classIds) || classIds.length === 0) {
+      throw new BadRequestError("Class IDs are required");
+    }
+
+    // Get account ID from authenticated user
+    const assignedBy = (req as any).account?.id;
+
+    const { assignClassesToStudent } = await import(
+      "@/services/db/fahrschule/studentClassAssignment.js"
+    );
+
+    const result = await assignClassesToStudent({
+      studentId: id,
+      classIds,
+      assignedBy,
+      generateDocuments,
+      reason,
+      language,
+    });
+
+    res.status(200).json({
+      success: result.success,
+      message: rm.student.classesAssigned(result.assignedClasses.length),
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// @desc        Remove a class from a student
+// route        DELETE api/v1/fahrschule/students/:id/classes/:classId
+// @access      Private
+const removeClassFromStudentController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { id, classId } = req.params;
+    const { archiveDocuments = true, reason } = req.body;
+
+    // Get account ID from authenticated user
+    const removedBy = (req as any).account?.id;
+
+    const { removeClassFromStudent } = await import(
+      "@/services/db/fahrschule/studentClassAssignment.js"
+    );
+
+    const result = await removeClassFromStudent({
+      studentId: id,
+      classId,
+      removedBy,
+      archiveDocuments,
+      reason,
+      language,
+    });
+
+    res.status(200).json({
+      success: result.success,
+      message: rm.student.classRemoved(result.removedClassId),
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// @desc        Get student's assigned classes
+// route        GET api/v1/fahrschule/students/:id/classes
+// @access      Private
+const getStudentClassesController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const student = await prisma.student.findUnique({
+      where: { id, deleted_at: null },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        classes: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            category: true,
+            is_active: true,
+          },
+        },
+        trainings_progress: {
+          where: { archived_at: null },
+          select: {
+            id: true,
+            class_id: true,
+            type: true,
+            mandatory_hours: true,
+            completed_hours: true,
+          },
+        },
+      },
+    });
+
+    if (!student) {
+      throw new BadRequestError("Student not found");
+    }
+
+    // Group training progress by class
+    const classesWithProgress = student.classes.map(cls => ({
+      ...cls,
+      training_progress: student.trainings_progress.filter(tp => tp.class_id === cls.id),
+    }));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        studentId: student.id,
+        studentName: `${student.first_name} ${student.last_name}`,
+        classes: classesWithProgress,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   registerStudent,
   updateStudent,
@@ -599,4 +737,7 @@ export {
   signStudentDocumentController,
   getStudentFormDependenciesController,
   validateStudentEmailController,
+  assignClassesToStudentController,
+  removeClassFromStudentController,
+  getStudentClassesController,
 };

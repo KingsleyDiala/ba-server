@@ -5,7 +5,6 @@ import { Prisma, Student } from "@prisma/client";
 import { validateClasses, getAllClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors, getAllInstructors } from "./instructors.js";
-import { compareArrays } from "@/utils/compareArrays.js";
 import { studentInclude } from "./include-objects.js";
 import { UploadedFile } from "express-fileupload";
 import { uploadFileService } from "./files-service.js";
@@ -367,101 +366,14 @@ async function updateStudentService(id: string, { new_image, ...data }: StudentU
     }),
   };
 
-  // Create or archive training hours accordingly
-  if (restData.classes) {
-    const currentClasses = (
-      await prisma.student.findUnique({
-        where: { id: id },
-        select: { classes: true },
-      })
-    ).classes.map(x => x.id);
-
-    // Compare both arrays
-    const { added, removed } = compareArrays(currentClasses, restData.classes);
-
-    // Create new training hours for the new classes
-    if (added.length > 0) {
-      // Check if class progress exists else create new
-      const trainingProgressClassId = (
-        await prisma.student.findUnique({
-          where: { id },
-          select: { trainings_progress: true },
-        })
-      ).trainings_progress.map(x => x.class_id);
-
-      if (added.some(x => trainingProgressClassId.includes(x as string))) {
-        await prisma.student.update({
-          where: { id },
-          data: {
-            trainings_progress: {
-              updateMany: {
-                where: { class_id: { in: added as string[] } },
-                data: { archived_at: null },
-              },
-            },
-          },
-        });
-      } else {
-        // Make sure the class has training hours pre-populated
-        for (const id of added) {
-          // Query all training hours related to the class
-          const records = await prisma.trainingHours.findMany({
-            where: {
-              class_id: id as string,
-              deleted_at: null,
-              archived_at: null,
-            },
-          });
-
-          // Throw error if no training hours are found
-          if (!records.length) {
-            const record = await prisma.class.findUnique({
-              where: { id: id as string },
-            });
-            throw new NotFoundError(
-              serviceMessages.custom("general.training_hours_not_found_for_class", {
-                className: record.name,
-              })
-            );
-          }
-        }
-
-        // Extract the training details
-        const records = await prisma.trainingHours.findMany({
-          where: {
-            class_id: { in: added as string[] },
-            deleted_at: null,
-            archived_at: null,
-          },
-        });
-
-        // Append to student object
-        studentData.trainings_progress = {
-          createMany: {
-            data: records.map(x => ({
-              class_id: x.class_id,
-              completed_hours: 0,
-              mandatory_hours: x.mandatory_hours,
-              type: x.type,
-              training_hour_id: x.id,
-            })),
-          },
-        };
-      }
-    }
-
-    // Archive training progress of removed classes
-    if (removed.length > 0) {
-      // Extract the training details
-      await prisma.trainingHours.updateMany({
-        where: {
-          class_id: { in: removed as string[] },
-        },
-        data: {
-          archived_at: new Date().toISOString(),
-        },
-      });
-    }
+  // Class changes are no longer allowed through the update endpoint
+  // Use the dedicated class assignment endpoints instead:
+  // POST /students/:id/classes - to assign classes
+  // DELETE /students/:id/classes/:classId - to remove classes
+  if (restData.classes !== undefined) {
+    throw new BadRequestError(
+      serviceMessages.custom("student.class_change_not_allowed_via_update")
+    );
   }
 
   // Perform the update

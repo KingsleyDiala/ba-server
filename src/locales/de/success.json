@@ -164,5 +164,10 @@
     "student_unassigned": "Student erfolgreich vom Fahrlehrer entfernt",
     "vehicles_assigned": "{{count}} Fahrzeug(e) erfolgreich dem Fahrlehrer zugewiesen",
     "vehicle_unassigned": "Fahrzeug erfolgreich vom Fahrlehrer entfernt"
+  },
+  "student": {
+    "classes_assigned": "{{count}} Klasse(n) erfolgreich dem Fahrschüler zugewiesen",
+    "class_removed": "Klasse '{{className}}' erfolgreich vom Fahrschüler entfernt",
+    "classes_updated": "Fahrschülerklassen erfolgreich aktualisiert"
   }
 }

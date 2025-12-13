@@ -13,6 +13,9 @@ import {
   signStudentDocumentController,
   getStudentFormDependenciesController,
   validateStudentEmailController,
+  assignClassesToStudentController,
+  removeClassFromStudentController,
+  getStudentClassesController,
 } from "@/controllers/fahrschule/studentController.js";
 
 // Utility type to safely cast typed handlers to Express RequestHandler
@@ -135,6 +138,36 @@ studentRoutes.post(
   validateSignatureUpload,
   auditLogMiddleware("StudentDocument"),
   asRequestHandler(signStudentDocumentController)
+);
+
+// ============================================================================
+// Student Class Assignment Routes
+// ============================================================================
+
+// Get student's assigned classes with training progress
+studentRoutes.get(
+  "/:id/classes",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_USERS"),
+  asRequestHandler(getStudentClassesController)
+);
+
+// Assign classes to a student
+studentRoutes.post(
+  "/:id/classes",
+  authenticateAccount,
+  authorizeAccountPermissions("WRITE_USERS"),
+  auditLogMiddleware("Student"),
+  asRequestHandler(assignClassesToStudentController)
+);
+
+// Remove a class from a student
+studentRoutes.delete(
+  "/:id/classes/:classId",
+  authenticateAccount,
+  authorizeAccountPermissions("WRITE_USERS"),
+  auditLogMiddleware("Student"),
+  asRequestHandler(removeClassFromStudentController)
 );
 
 export default studentRoutes;

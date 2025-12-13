@@ -68,6 +68,9 @@ export function createResponseMessages(language: string = "en") {
       documentGenerated: () => tSuccess("student.document_generated"),
       documentSigned: () => tSuccess("student.document_signed"),
       documentStatusRetrieved: () => tSuccess("student.document_status_retrieved"),
+      classesAssigned: (count: number) => tSuccess("student.classes_assigned", { count }),
+      classRemoved: (className: string) => tSuccess("student.class_removed", { className }),
+      classesUpdated: () => tSuccess("student.classes_updated"),
     },
 
     // Document messages
