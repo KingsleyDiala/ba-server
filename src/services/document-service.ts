@@ -497,7 +497,7 @@ async function generateAusbildungsvertragDocuments(
         where: {
           student_id: data.student_id,
           template_id: data.template_id,
-          document_type: DocumentType.AUSBILDUNGSVERTRAG,
+          document_type: DocumentType.TRAINING_CONTRACT,
           status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
           variables_data: {
             path: ["class_id"],
@@ -1080,24 +1080,24 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
     let templateVariables: Record<string, any>;
 
     // Use document type specific variable generators (only dynamic variables)
-    if (template.document_type === DocumentType.DATENSCHUTZ) {
+    if (template.document_type === DocumentType.DATA_PROTECTION) {
       templateVariables = {
         ...((data.variables_data as Record<string, any>) || {}),
         ...getDataProtectionVariables(student, initialDocument.id),
       };
-    } else if (template.document_type === DocumentType.EINVERSTAENDNISERKLAERUNG) {
+    } else if (template.document_type === DocumentType.CONSENT_FORM) {
       templateVariables = {
         ...((data.variables_data as Record<string, any>) || {}),
         ...getConsentDeclarationVariables(student, initialDocument.id),
       };
-    } else if (template.document_type === DocumentType.AGB) {
+    } else if (template.document_type === DocumentType.TERMS_AND_CONDITIONS) {
       templateVariables = {
         ...getAGBVariables(student, initialDocument.id),
         ...((activeVersion.template_variables as Record<string, any>) || {}),
         ...((data.variables_data as Record<string, any>) || {}),
       };
-    } else if (template.document_type === DocumentType.AUSBILDUNGSVERTRAG) {
-      // Clean up the initial document since AUSBILDUNGSVERTRAG requires special handling
+    } else if (template.document_type === DocumentType.TRAINING_CONTRACT) {
+      // Clean up the initial document since TRAINING_CONTRACT requires special handling
       await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
 
       // Delegate to specialized function for handling multiple classes
@@ -1501,7 +1501,7 @@ export async function getStudentDocuments(
     // Get all document types with their descriptions
     Promise.resolve(
       Object.values(DocumentType)
-        .filter(type => type !== DocumentType.RECHNUNG && type !== DocumentType.SONSTIGES)
+        .filter(type => type !== DocumentType.INVOICE && type !== DocumentType.OTHER)
         .map(type => ({
           value: type,
           label: getDocumentTypeLabel(type, language),

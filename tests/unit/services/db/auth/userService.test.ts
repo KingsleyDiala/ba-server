@@ -165,7 +165,7 @@ describe("User Service Tests", () => {
         email: "new@example.com",
         first_name: "New",
         last_name: "User",
-        status: "AKTIV",
+        status: "ACTIVE",
       } as any; // Using any to avoid complex type definitions
 
       const result = await createUserService(userData);
@@ -182,7 +182,7 @@ describe("User Service Tests", () => {
         email: "new@example.com",
         first_name: "New",
         last_name: "User",
-        status: "AKTIV",
+        status: "ACTIVE",
         phone: "+1234567890",
         address: "123 Main St",
         date_of_birth: new Date("1990-01-01"),
@@ -300,7 +300,7 @@ describe("User Service Tests", () => {
         where: { id: { in: userIds }, deleted_at: null },
         data: {
           deleted_at: expect.any(Date),
-          status: "DEAKTIVIERT",
+          status: "DEACTIVATED",
         },
       });
       expect(result).toBe(true);
@@ -314,7 +314,7 @@ describe("User Service Tests", () => {
         where: { id: { in: ["user-1"] }, deleted_at: null },
         data: {
           deleted_at: expect.any(Date),
-          status: "DEAKTIVIERT",
+          status: "DEACTIVATED",
         },
       });
       expect(result).toBe(true);

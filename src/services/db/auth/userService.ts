@@ -101,7 +101,7 @@ async function deleteUsersService(ids: string[]): Promise<boolean> {
 
   await prisma.user.updateMany({
     where: { id: { in: ids }, deleted_at: null },
-    data: { deleted_at: new Date(), status: UserStatus.DEAKTIVIERT },
+    data: { deleted_at: new Date(), status: UserStatus.DEACTIVATED },
   });
   return true;
 }

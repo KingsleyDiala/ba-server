@@ -259,7 +259,7 @@ export async function prepareCourseUpdateData(
                     end: data.lesson.end,
                     prev_end: lesson?.end,
                   }),
-                  status: "VERSCHOBEN",
+                  status: "RESCHEDULED",
                 }
               : {}),
             ...(data.lesson.status && { status: data.lesson.status }),

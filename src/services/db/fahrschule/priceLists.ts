@@ -237,7 +237,7 @@ class PriceListItemService {
         main_class_price: data.main_class_price || 0,
         additional_class_price: data.additional_class_price || 0,
         upgrade_price: data.upgrade_price || 0,
-        status: data.status || PriceListItemStatus.AKTIV, // Default status
+        status: data.status || PriceListItemStatus.ACTIVE, // Default status
         price_list: { connect: { id: data.price_list_id } },
         tax_rate: { connect: { id: data.tax_rate_id } },
         print_contract: data.print_contract,
@@ -323,7 +323,7 @@ class PriceListEntryTypeService {
       data: {
         name: data.name,
         description: data.description,
-        category: data.category || "SONSTIGE",
+        category: data.category || "OTHER",
       },
     });
   }

@@ -301,7 +301,7 @@ async function createInstructor({
     id: userID,
     gender: data.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
     birthday: getFormattedDate(data.birthday),
-    status: InstructorStatus.AKTIV,
+    status: InstructorStatus.ACTIVE,
   };
 
   // Handle new_image upload
@@ -333,38 +333,38 @@ async function createInstructor({
         createMany: {
           data: [
             {
-              day: "Montag",
+              day: "MONDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Dienstag",
+              day: "TUESDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Mittwoch",
+              day: "WEDNESDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Donnerstag",
+              day: "THURSDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Freitag",
+              day: "FRIDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Samstag",
+              day: "SATURDAY",
               from_time: "08:00",
               till_time: "16:30",
               is_available: false,
             },
             {
-              day: "Sonntag",
+              day: "SUNDAY",
               from_time: "08:00",
               till_time: "16:30",
               is_available: false,
@@ -517,7 +517,7 @@ async function getAvailableVehiclesService(props: {
   const vehicles = await prisma.drivingInstructor.findUnique({
     where: {
       id: props.instructor_id,
-      status: { equals: InstructorStatus.AKTIV },
+      status: { equals: InstructorStatus.ACTIVE },
       deleted_at: null,
       archived_at: null,
     },

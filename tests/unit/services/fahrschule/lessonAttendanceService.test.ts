@@ -80,7 +80,7 @@ describe("Lesson Attendance Service", () => {
           id: "att-1",
           lesson_id: "lesson-1",
           student_id: "student-1",
-          status: "AUSSTEHEND",
+          status: "PENDING",
           student: { id: "student-1", image: null },
           signature: null,
           lesson: {
@@ -88,14 +88,14 @@ describe("Lesson Attendance Service", () => {
             description: "Test",
             start: new Date(),
             end: new Date(),
-            status: "GEPLANT",
+            status: "SCHEDULED",
           },
         },
         {
           id: "att-2",
           lesson_id: "lesson-1",
           student_id: "student-2",
-          status: "ANWESEND",
+          status: "PRESENT",
           student: { id: "student-2", image: null },
           signature: null,
           lesson: {
@@ -103,7 +103,7 @@ describe("Lesson Attendance Service", () => {
             description: "Test",
             start: new Date(),
             end: new Date(),
-            status: "GEPLANT",
+            status: "SCHEDULED",
           },
         },
       ];
@@ -154,7 +154,7 @@ describe("Lesson Attendance Service", () => {
         id: "att-1",
         lesson_id: "lesson-1",
         student_id: "student-1",
-        status: "AUSSTEHEND",
+        status: "PENDING",
         student: { id: "student-1", image: null },
         signature: null,
         lesson: {
@@ -162,7 +162,7 @@ describe("Lesson Attendance Service", () => {
           description: "Test",
           start: new Date(),
           end: new Date(),
-          status: "GEPLANT",
+          status: "SCHEDULED",
         },
       };
 
@@ -195,15 +195,15 @@ describe("Lesson Attendance Service", () => {
       id: "att-1",
       lesson_id: "lesson-1",
       student_id: "student-1",
-      status: "AUSSTEHEND",
+      status: "PENDING",
       deleted_at: null,
-      lesson: { status: "GEPLANT", chapters: [] },
+      lesson: { status: "SCHEDULED", chapters: [] },
     };
 
     it("should update attendance status", async () => {
       const updatedAttendance = {
         ...mockExisting,
-        status: "ANWESEND",
+        status: "PRESENT",
         student: { id: "student-1", image: null },
         signature: null,
         lesson: {
@@ -211,7 +211,7 @@ describe("Lesson Attendance Service", () => {
           description: "Test",
           start: new Date(),
           end: new Date(),
-          status: "GEPLANT",
+          status: "SCHEDULED",
         },
       };
 
@@ -219,20 +219,20 @@ describe("Lesson Attendance Service", () => {
       (prisma.lessonAttendance.update as jest.Mock<any>).mockResolvedValue(updatedAttendance);
 
       const result = await attendanceService.updateAttendanceService("att-1", {
-        status: "ANWESEND",
+        status: "PRESENT",
       });
 
-      expect(result.status).toBe("ANWESEND");
+      expect(result.status).toBe("PRESENT");
       expect(prisma.lessonAttendance.update).toHaveBeenCalledWith({
         where: { id: "att-1" },
-        data: { status: "ANWESEND" },
+        data: { status: "PRESENT" },
         include: expect.any(Object),
       });
     });
 
     it("should throw BadRequestError when attendanceId is empty", async () => {
       await expect(
-        attendanceService.updateAttendanceService("", { status: "ANWESEND" })
+        attendanceService.updateAttendanceService("", { status: "PRESENT" })
       ).rejects.toThrow(BadRequestError);
     });
 
@@ -240,7 +240,7 @@ describe("Lesson Attendance Service", () => {
       (prisma.lessonAttendance.findUnique as jest.Mock<any>).mockResolvedValue(null);
 
       await expect(
-        attendanceService.updateAttendanceService("non-existent", { status: "ANWESEND" })
+        attendanceService.updateAttendanceService("non-existent", { status: "PRESENT" })
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -249,16 +249,16 @@ describe("Lesson Attendance Service", () => {
         id: "att-1",
         lesson_id: "lesson-1",
         student_id: "student-1",
-        status: "ANWESEND",
+        status: "PRESENT",
         signature_id: "sig-1",
         deleted_at: null,
-        lesson: { status: "GEPLANT", chapters: [] },
+        lesson: { status: "SCHEDULED", chapters: [] },
       };
 
       (prisma.lessonAttendance.findUnique as jest.Mock<any>).mockResolvedValue(signedAttendance);
 
       await expect(
-        attendanceService.updateAttendanceService("att-1", { status: "ABWESEND" })
+        attendanceService.updateAttendanceService("att-1", { status: "ABSENT" })
       ).rejects.toThrow(BadRequestError);
     });
 
@@ -267,9 +267,9 @@ describe("Lesson Attendance Service", () => {
         id: "att-1",
         lesson_id: "lesson-1",
         student_id: "student-1",
-        status: "AUSSTEHEND",
+        status: "PENDING",
         deleted_at: null,
-        lesson: { status: "ABGESCHLOSSEN", chapters: [] },
+        lesson: { status: "COMPLETED", chapters: [] },
       };
 
       (prisma.lessonAttendance.findUnique as jest.Mock<any>).mockResolvedValue(
@@ -277,7 +277,7 @@ describe("Lesson Attendance Service", () => {
       );
 
       await expect(
-        attendanceService.updateAttendanceService("att-1", { status: "ANWESEND" })
+        attendanceService.updateAttendanceService("att-1", { status: "PRESENT" })
       ).rejects.toThrow(BadRequestError);
     });
 
@@ -286,9 +286,9 @@ describe("Lesson Attendance Service", () => {
         id: "att-1",
         lesson_id: "lesson-1",
         student_id: "student-1",
-        status: "AUSSTEHEND",
+        status: "PENDING",
         deleted_at: null,
-        lesson: { status: "ABGESAGT", chapters: [] },
+        lesson: { status: "CANCELLED", chapters: [] },
       };
 
       (prisma.lessonAttendance.findUnique as jest.Mock<any>).mockResolvedValue(
@@ -296,7 +296,7 @@ describe("Lesson Attendance Service", () => {
       );
 
       await expect(
-        attendanceService.updateAttendanceService("att-1", { status: "ANWESEND" })
+        attendanceService.updateAttendanceService("att-1", { status: "PRESENT" })
       ).rejects.toThrow(BadRequestError);
     });
   });
@@ -310,14 +310,14 @@ describe("Lesson Attendance Service", () => {
       id: "att-1",
       lesson_id: "lesson-1",
       student_id: "student-1",
-      status: "AUSSTEHEND",
+      status: "PENDING",
       signature: null,
       signature_id: null,
       progress_counted: false,
       deleted_at: null,
       lesson: {
         start: pastDate,
-        status: "GEPLANT",
+        status: "SCHEDULED",
         chapters: [],
       },
     };
@@ -331,7 +331,7 @@ describe("Lesson Attendance Service", () => {
     it("should sign attendance with signature file and auto-change status from AUSSTEHEND to ANWESEND", async () => {
       const signedAttendance = {
         ...mockExisting,
-        status: "ANWESEND", // Status should change from AUSSTEHEND to ANWESEND
+        status: "PRESENT", // Status should change from AUSSTEHEND to ANWESEND
         signature_id: "file-1",
         signed_at: new Date(),
         signature: mockFile,
@@ -341,7 +341,7 @@ describe("Lesson Attendance Service", () => {
           description: "Test",
           start: pastDate,
           end: new Date(),
-          status: "GEPLANT",
+          status: "SCHEDULED",
         },
       };
 
@@ -370,7 +370,7 @@ describe("Lesson Attendance Service", () => {
       const result = await attendanceService.signAttendanceService("att-1", "file-1");
 
       expect(result.signature_id).toBe("file-1");
-      expect(result.status).toBe("ANWESEND");
+      expect(result.status).toBe("PRESENT");
       expect(result.signature).toEqual(mockFile);
       expect(prisma.$transaction).toHaveBeenCalled();
     });
@@ -378,7 +378,7 @@ describe("Lesson Attendance Service", () => {
     it("should reject signing when status is ABWESEND", async () => {
       const absentAttendance = {
         ...mockExisting,
-        status: "ABWESEND",
+        status: "ABSENT",
       };
 
       (prisma.lessonAttendance.findUnique as jest.Mock<any>).mockResolvedValue(absentAttendance);
@@ -391,7 +391,7 @@ describe("Lesson Attendance Service", () => {
     it("should reject signing when status is ENTSCHULDIGT", async () => {
       const excusedAttendance = {
         ...mockExisting,
-        status: "ENTSCHULDIGT",
+        status: "EXCUSED",
       };
 
       (prisma.lessonAttendance.findUnique as jest.Mock<any>).mockResolvedValue(excusedAttendance);
@@ -438,7 +438,7 @@ describe("Lesson Attendance Service", () => {
         ...mockExisting,
         lesson: {
           start: futureDate,
-          status: "GEPLANT",
+          status: "SCHEDULED",
           chapters: [],
         },
       };
@@ -457,7 +457,7 @@ describe("Lesson Attendance Service", () => {
         ...mockExisting,
         lesson: {
           start: pastDate,
-          status: "ABGESCHLOSSEN",
+          status: "COMPLETED",
           chapters: [],
         },
       };
@@ -476,7 +476,7 @@ describe("Lesson Attendance Service", () => {
         ...mockExisting,
         lesson: {
           start: pastDate,
-          status: "ABGESAGT",
+          status: "CANCELLED",
           chapters: [],
         },
       };
@@ -493,12 +493,12 @@ describe("Lesson Attendance Service", () => {
     it("should allow re-signing with a new signature file", async () => {
       const existingSignedAttendance = {
         ...mockExisting,
-        status: "ANWESEND",
+        status: "PRESENT",
         signature_id: "old-file-1",
         progress_counted: true,
         lesson: {
           start: pastDate,
-          status: "GEPLANT",
+          status: "SCHEDULED",
           chapters: [],
         },
       };
@@ -520,7 +520,7 @@ describe("Lesson Attendance Service", () => {
           description: "Test",
           start: pastDate,
           end: new Date(),
-          status: "GEPLANT",
+          status: "SCHEDULED",
         },
       };
 
@@ -559,7 +559,7 @@ describe("Lesson Attendance Service", () => {
       id: "att-1",
       lesson_id: "lesson-1",
       student_id: "student-1",
-      status: "AUSSTEHEND",
+      status: "PENDING",
       signature: null,
       signature_id: null,
       progress_counted: false,
@@ -578,7 +578,7 @@ describe("Lesson Attendance Service", () => {
     it("should update status and sign in one operation", async () => {
       const updatedAndSigned = {
         ...mockExisting,
-        status: "ANWESEND",
+        status: "PRESENT",
         signature_id: "file-1",
         signed_at: new Date(),
         signature: mockFile,
@@ -588,7 +588,7 @@ describe("Lesson Attendance Service", () => {
           description: "Test",
           start: new Date(),
           end: new Date(),
-          status: "GEPLANT",
+          status: "SCHEDULED",
         },
       };
 
@@ -609,11 +609,11 @@ describe("Lesson Attendance Service", () => {
 
       const result = await attendanceService.updateAndSignAttendanceService(
         "att-1",
-        { status: "ANWESEND" },
+        { status: "PRESENT" },
         "file-1"
       );
 
-      expect(result.status).toBe("ANWESEND");
+      expect(result.status).toBe("PRESENT");
       expect(result.signature_id).toBe("file-1");
       expect(prisma.$transaction).toHaveBeenCalled();
     });
@@ -621,7 +621,7 @@ describe("Lesson Attendance Service", () => {
     it("should update status without signature", async () => {
       const updatedAttendance = {
         ...mockExisting,
-        status: "ABWESEND",
+        status: "ABSENT",
         student: { id: "student-1", image: null },
         signature: null,
         lesson: {
@@ -629,7 +629,7 @@ describe("Lesson Attendance Service", () => {
           description: "Test",
           start: new Date(),
           end: new Date(),
-          status: "GEPLANT",
+          status: "SCHEDULED",
         },
       };
 
@@ -637,13 +637,13 @@ describe("Lesson Attendance Service", () => {
       (prisma.lessonAttendance.update as jest.Mock<any>).mockResolvedValue(updatedAttendance);
 
       const result = await attendanceService.updateAndSignAttendanceService("att-1", {
-        status: "ABWESEND",
+        status: "ABSENT",
       });
 
-      expect(result.status).toBe("ABWESEND");
+      expect(result.status).toBe("ABSENT");
       expect(prisma.lessonAttendance.update).toHaveBeenCalledWith({
         where: { id: "att-1" },
-        data: { status: "ABWESEND" },
+        data: { status: "ABSENT" },
         include: expect.any(Object),
       });
     });
@@ -658,14 +658,14 @@ describe("Lesson Attendance Service", () => {
         {
           id: "att-1",
           student_id: "student-1",
-          status: "AUSSTEHEND",
+          status: "PENDING",
           signature_id: null,
           progress_counted: false,
         },
         {
           id: "att-2",
           student_id: "student-2",
-          status: "AUSSTEHEND",
+          status: "PENDING",
           signature_id: null,
           progress_counted: false,
         },
@@ -676,7 +676,7 @@ describe("Lesson Attendance Service", () => {
         id: "att-1",
         lesson_id: "lesson-1",
         student_id: "student-1",
-        status: "ANWESEND",
+        status: "PRESENT",
         student: { id: "student-1", image: null },
         signature: null,
         lesson: {
@@ -684,14 +684,14 @@ describe("Lesson Attendance Service", () => {
           description: "Test",
           start: new Date(),
           end: new Date(),
-          status: "GEPLANT",
+          status: "SCHEDULED",
         },
       },
       {
         id: "att-2",
         lesson_id: "lesson-1",
         student_id: "student-2",
-        status: "ABWESEND",
+        status: "ABSENT",
         student: { id: "student-2", image: null },
         signature: null,
         lesson: {
@@ -699,7 +699,7 @@ describe("Lesson Attendance Service", () => {
           description: "Test",
           start: new Date(),
           end: new Date(),
-          status: "GEPLANT",
+          status: "SCHEDULED",
         },
       },
     ];
@@ -712,8 +712,8 @@ describe("Lesson Attendance Service", () => {
       );
 
       const updates = [
-        { studentId: "student-1", status: "ANWESEND" },
-        { studentId: "student-2", status: "ABWESEND" },
+        { studentId: "student-1", status: "PRESENT" },
+        { studentId: "student-2", status: "ABSENT" },
       ];
 
       const result = await attendanceService.bulkUpdateAttendancesService("lesson-1", updates);
@@ -725,7 +725,7 @@ describe("Lesson Attendance Service", () => {
     it("should throw BadRequestError when lessonId is empty", async () => {
       await expect(
         attendanceService.bulkUpdateAttendancesService("", [
-          { studentId: "student-1", status: "ANWESEND" },
+          { studentId: "student-1", status: "PRESENT" },
         ])
       ).rejects.toThrow(BadRequestError);
     });
@@ -741,7 +741,7 @@ describe("Lesson Attendance Service", () => {
 
       await expect(
         attendanceService.bulkUpdateAttendancesService("non-existent", [
-          { studentId: "student-1", status: "ANWESEND" },
+          { studentId: "student-1", status: "PRESENT" },
         ])
       ).rejects.toThrow(NotFoundError);
     });
@@ -749,13 +749,13 @@ describe("Lesson Attendance Service", () => {
     it("should reject updates when lesson is completed", async () => {
       const completedLesson = {
         id: "lesson-1",
-        status: "ABGESCHLOSSEN",
+        status: "COMPLETED",
         chapters: [],
         attendances: [
           {
             id: "att-1",
             student_id: "student-1",
-            status: "AUSSTEHEND",
+            status: "PENDING",
             signature_id: null,
             progress_counted: false,
           },
@@ -766,7 +766,7 @@ describe("Lesson Attendance Service", () => {
 
       await expect(
         attendanceService.bulkUpdateAttendancesService("lesson-1", [
-          { studentId: "student-1", status: "ANWESEND" },
+          { studentId: "student-1", status: "PRESENT" },
         ])
       ).rejects.toThrow(BadRequestError);
     });
@@ -774,13 +774,13 @@ describe("Lesson Attendance Service", () => {
     it("should reject updates when lesson is cancelled", async () => {
       const cancelledLesson = {
         id: "lesson-1",
-        status: "ABGESAGT",
+        status: "CANCELLED",
         chapters: [],
         attendances: [
           {
             id: "att-1",
             student_id: "student-1",
-            status: "AUSSTEHEND",
+            status: "PENDING",
             signature_id: null,
             progress_counted: false,
           },
@@ -791,7 +791,7 @@ describe("Lesson Attendance Service", () => {
 
       await expect(
         attendanceService.bulkUpdateAttendancesService("lesson-1", [
-          { studentId: "student-1", status: "ANWESEND" },
+          { studentId: "student-1", status: "PRESENT" },
         ])
       ).rejects.toThrow(BadRequestError);
     });
@@ -801,7 +801,7 @@ describe("Lesson Attendance Service", () => {
     it("should create attendance records for new students", async () => {
       const mockLesson = {
         id: "lesson-1",
-        status: "GEPLANT",
+        status: "SCHEDULED",
         chapters: [],
         students: [{ id: "student-1" }, { id: "student-2" }],
         attendances: [], // No existing attendances
@@ -816,8 +816,8 @@ describe("Lesson Attendance Service", () => {
       expect(result.removed).toBe(0);
       expect(prisma.lessonAttendance.createMany).toHaveBeenCalledWith({
         data: [
-          { lesson_id: "lesson-1", student_id: "student-1", status: "AUSSTEHEND" },
-          { lesson_id: "lesson-1", student_id: "student-2", status: "AUSSTEHEND" },
+          { lesson_id: "lesson-1", student_id: "student-1", status: "PENDING" },
+          { lesson_id: "lesson-1", student_id: "student-2", status: "PENDING" },
         ],
         skipDuplicates: true,
       });
@@ -826,14 +826,14 @@ describe("Lesson Attendance Service", () => {
     it("should not create duplicates for existing attendances", async () => {
       const mockLesson = {
         id: "lesson-1",
-        status: "GEPLANT",
+        status: "SCHEDULED",
         chapters: [],
         students: [{ id: "student-1" }, { id: "student-2" }],
         attendances: [
           {
             id: "att-1",
             student_id: "student-1",
-            status: "AUSSTEHEND",
+            status: "PENDING",
             signature_id: null,
             progress_counted: false,
           },
@@ -847,7 +847,7 @@ describe("Lesson Attendance Service", () => {
 
       expect(result.created).toBe(1); // Only student-2 should be created
       expect(prisma.lessonAttendance.createMany).toHaveBeenCalledWith({
-        data: [{ lesson_id: "lesson-1", student_id: "student-2", status: "AUSSTEHEND" }],
+        data: [{ lesson_id: "lesson-1", student_id: "student-2", status: "PENDING" }],
         skipDuplicates: true,
       });
     });
@@ -855,21 +855,21 @@ describe("Lesson Attendance Service", () => {
     it("should soft-delete attendance for removed students", async () => {
       const mockLesson = {
         id: "lesson-1",
-        status: "GEPLANT",
+        status: "SCHEDULED",
         chapters: [],
         students: [{ id: "student-1" }], // student-2 was removed
         attendances: [
           {
             id: "att-1",
             student_id: "student-1",
-            status: "AUSSTEHEND",
+            status: "PENDING",
             signature_id: null,
             progress_counted: false,
           },
           {
             id: "att-2",
             student_id: "student-2",
-            status: "AUSSTEHEND",
+            status: "PENDING",
             signature_id: null,
             progress_counted: false,
           },
@@ -895,7 +895,7 @@ describe("Lesson Attendance Service", () => {
       // (e.g., instructor marked as present without signature, or legacy data)
       const mockLesson = {
         id: "lesson-1",
-        status: "ABGESCHLOSSEN",
+        status: "COMPLETED",
         chapters: [
           {
             id: "chapter-1",
@@ -907,7 +907,7 @@ describe("Lesson Attendance Service", () => {
           {
             id: "att-1",
             student_id: "student-1",
-            status: "ANWESEND",
+            status: "PRESENT",
             signature_id: null, // No signature - can be removed
             progress_counted: true, // But progress was counted
           },
@@ -981,14 +981,14 @@ describe("Lesson Attendance Service", () => {
     it("should throw BadRequestError when trying to remove a signed student", async () => {
       const mockLesson = {
         id: "lesson-1",
-        status: "GEPLANT",
+        status: "SCHEDULED",
         chapters: [{ id: "chapter-1", classes: [{ id: "class-1" }] }],
         students: [], // No students - implies student-1 is being removed
         attendances: [
           {
             id: "att-1",
             student_id: "student-1",
-            status: "ANWESEND",
+            status: "PRESENT",
             signature_id: "sig-1", // Student has signed
             progress_counted: true,
           },

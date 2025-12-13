@@ -101,12 +101,12 @@ const updatePriceListController: RequestHandler<{ id: string }, {}, UpdatePriceL
         if (req.body?.archived_at && !priceList.archived_at) {
           await transaction.priceListItem.updateMany({
             where: { price_list_id: id },
-            data: { archived_at: new Date(), status: PriceListItemStatus.ARCHIVIERT },
+            data: { archived_at: new Date(), status: PriceListItemStatus.ARCHIVED },
           });
         } else if (!req.body?.archived_at && priceList.archived_at) {
           await transaction.priceListItem.updateMany({
             where: { price_list_id: id },
-            data: { archived_at: null, status: PriceListItemStatus.AKTIV },
+            data: { archived_at: null, status: PriceListItemStatus.ACTIVE },
           });
         }
         const newPriceList = await transaction.priceList.update({

@@ -89,7 +89,7 @@ model User {
   postcode            String?             @db.VarChar(10)
   updated_at          DateTime?           @updatedAt
   active_since        DateTime?           @default(now()) @db.Timestamp(6)
-  status              UserStatus?         @default(AKTIV)
+  status              UserStatus?         @default(ACTIVE)
   temporary_password  String?             @db.VarChar(200)
   availability        Availability[]
   instructors         DrivingInstructor?  @relation("UserToInstructor")
@@ -262,7 +262,7 @@ model DrivingInstructor {
   created_at            DateTime              @default(now())
   deleted_at            DateTime?             @db.Timestamp(6)
   archived_at           DateTime?             @db.Timestamp(6)
-  status                InstructorStatus?     @default(AKTIV)
+  status                InstructorStatus?     @default(ACTIVE)
   country               String?               @db.VarChar(50)
   salutation            String?               @db.VarChar(10)
   additional_info       String?               @db.VarChar(500)
@@ -373,7 +373,7 @@ model TestPlanner {
   date             String                @db.VarChar(40)
   seats_available  Int
   seats_booked     Int                   @default(0)
-  status           String                @default("Geplant") @db.VarChar(15)
+  status           String                @default("Scheduled") @db.VarChar(15)
   updated_at       DateTime?             @updatedAt
   test_center      Tuv                   @relation(fields: [test_center_id], references: [id])
   appointment_info TrainingAppointment[]
@@ -399,7 +399,7 @@ model PriceListItem {
   main_class_price       Float
   additional_class_price Float?              @default(0.00)
   upgrade_price          Float?              @default(0.00)
-  status                 PriceListItemStatus? @default(AKTIV)
+  status                 PriceListItemStatus? @default(ACTIVE)
   archived_at            DateTime?          @db.Timestamp(6)
   deleted_at             DateTime?          @db.Timestamp(6)
   created_at             DateTime?          @default(now()) @db.Timestamp(6)
@@ -440,7 +440,7 @@ model PriceListEntryType {
   deleted_at       DateTime?              @db.Timestamp(6)
   id               String                 @id @unique(map: "PriceListEntryType_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   updated_at       DateTime?              @updatedAt
-  category         PriceListEntryCategory @default(SONSTIGE)
+  category         PriceListEntryCategory @default(OTHER)
   price_list_items PriceListItem[]
   appointments     TrainingAppointment[]
   training_hours   TrainingHours[]
@@ -452,7 +452,7 @@ model Vehicle {
   license_plate         String                @unique @db.VarChar(20)
   chassis_no            String                @db.VarChar(50)
   transmission          String                @db.VarChar(10)
-  status                VehicleStatus         @default(AKTIV)
+  status                VehicleStatus         @default(ACTIVE)
   created_at            DateTime              @default(now()) @db.Timestamp(6)
   deleted_at            DateTime?             @db.Timestamp(6)
   archived_at           DateTime?             @db.Timestamp(6)
@@ -701,7 +701,7 @@ model TrainingCourse {
   deleted_at       DateTime? @db.Timestamp(6)
   archived_at      DateTime? @db.Timestamp(6)
   overbooking      Boolean              @default(false)
-  status           TrainingCourseStatus @default(DEMNAECHST)
+  status           TrainingCourseStatus @default(UPCOMING)
   branch_id        String
   updated_at       DateTime? @updatedAt
   lessons          Lesson[]
@@ -721,7 +721,7 @@ model Lesson {
   deleted_at         DateTime?          @db.Timestamp(6)
   archived_at        DateTime?          @db.Timestamp(6)
   updated_at         DateTime           @updatedAt
-  status             LessonStatus       @default(GEPLANT)
+  status             LessonStatus       @default(SCHEDULED)
   prev_end           DateTime?          @db.Timestamp(6)
   prev_start         DateTime?          @db.Timestamp(6)
   progress_counted   Boolean            @default(false)  // Track if progress was already updated
@@ -783,7 +783,7 @@ model LessonAttendance {
   id               String           @id @default(uuid()) @db.VarChar(36)
   lesson_id        String
   student_id       String
-  status           AttendanceStatus @default(AUSSTEHEND)
+  status           AttendanceStatus @default(PENDING)
   signature_id     String?
   signed_at        DateTime?        @db.Timestamp(6)
   created_at       DateTime         @default(now()) @db.Timestamp(6)
@@ -1033,13 +1033,13 @@ model DocumentCategory {
 }
 
 enum Day {
-  Montag
-  Dienstag
-  Mittwoch
-  Donnerstag
-  Freitag
-  Samstag
-  Sonntag
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
 }
 
 enum InvoiceStatus {
@@ -1066,19 +1066,19 @@ enum Action {
 }
 
 enum LessonStatus {
-  GEPLANT
-  ABGESCHLOSSEN
-  VERPASST
-  ABGESAGT
-  VERSCHOBEN
-  ARCHIVIERT
+  SCHEDULED
+  COMPLETED
+  MISSED
+  CANCELLED
+  RESCHEDULED
+  ARCHIVED
 }
 
 enum AttendanceStatus {
-  ANWESEND      // Present - attended the lesson
-  ABWESEND      // Absent - did not attend
-  ENTSCHULDIGT  // Excused - absent with valid reason
-  AUSSTEHEND    // Pending - not yet recorded
+  PRESENT       // Present - attended the lesson
+  ABSENT        // Absent - did not attend
+  EXCUSED       // Excused - absent with valid reason
+  PENDING       // Pending - not yet recorded
 }
 
 enum PaymentType {
@@ -1093,47 +1093,47 @@ enum CreditTransactionType {
 }
 
 enum UserStatus {
-  AKTIV
-  DEAKTIVIERT
-  AUSSTEHEND
+  ACTIVE
+  DEACTIVATED
+  PENDING
 }
 
 // Status for training courses
 enum TrainingCourseStatus {
-  DEMNAECHST    // Upcoming - course hasn't started yet
-  LAUFEND       // In Progress - course is currently running
-  ABGESCHLOSSEN // Completed - course has ended
-  ARCHIVIERT    // Archived - course is archived
+  UPCOMING      // Upcoming - course hasn't started yet
+  IN_PROGRESS   // In Progress - course is currently running
+  COMPLETED     // Completed - course has ended
+  ARCHIVED      // Archived - course is archived
 }
 
 // Status for vehicles
 enum VehicleStatus {
-  AKTIV       // Active - vehicle is available for use
-  IN_WARTUNG  // In Maintenance - vehicle is being serviced
-  ARCHIVIERT  // Archived - vehicle is no longer in use
+  ACTIVE        // Active - vehicle is available for use
+  IN_MAINTENANCE // In Maintenance - vehicle is being serviced
+  ARCHIVED      // Archived - vehicle is no longer in use
 }
 
 // Status for driving instructors
 enum InstructorStatus {
-  AKTIV       // Active - instructor is available
-  ARCHIVIERT  // Archived - instructor is no longer active
+  ACTIVE      // Active - instructor is available
+  ARCHIVED    // Archived - instructor is no longer active
 }
 
 // Status for price list items
 enum PriceListItemStatus {
-  AKTIV       // Active - item is available
-  ARCHIVIERT  // Archived - item is no longer available
+  ACTIVE      // Active - item is available
+  ARCHIVED    // Archived - item is no longer available
 }
 
 enum PriceListEntryCategory {
-  THEORIE
-  PRAXIS
-  SONDERFAHRT
-  GEBÜHR
-  VERMISST
+  THEORY
+  PRACTICE
+  SPECIAL_TRIP
+  FEE
+  MISSING
   MATERIAL
-  SONSTIGE
-  PRÜFUNG
+  OTHER
+  EXAM
 }
 
 enum EntityType {
@@ -1159,16 +1159,16 @@ enum StudentDocumentStatus {
 }
 
 enum DocumentType {
-  AUSBILDUNGSVERTRAG
-  AGB
-  AUSBILDUNGSNACHWEIS
-  PRUEFUNGSANTRAG
-  DATENSCHUTZ
-  EINVERSTAENDNISERKLAERUNG
-  KOSTENVORANSCHLAG
-  RECHNUNG
-  BESCHEINIGUNG
-  SONSTIGES
+  TRAINING_CONTRACT
+  TERMS_AND_CONDITIONS
+  TRAINING_CERTIFICATE
+  EXAM_APPLICATION
+  DATA_PROTECTION
+  CONSENT_FORM
+  COST_ESTIMATE
+  INVOICE
+  CERTIFICATE
+  OTHER
 }
 
 enum DocumentPriority {

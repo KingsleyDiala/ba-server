@@ -4,7 +4,7 @@ import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Lesson statuses that don't allow attendance modifications
-const LOCKED_LESSON_STATUSES: LessonStatus[] = [LessonStatus.ABGESCHLOSSEN, LessonStatus.ABGESAGT];
+const LOCKED_LESSON_STATUSES: LessonStatus[] = [LessonStatus.COMPLETED, LessonStatus.CANCELLED];
 
 /**
  * Check if lesson status allows attendance modifications
@@ -117,7 +117,7 @@ async function syncLessonAttendances(
       data: studentsNeedingAttendance.map(student => ({
         lesson_id: lessonId,
         student_id: student.id,
-        status: AttendanceStatus.AUSSTEHEND,
+        status: AttendanceStatus.PENDING,
       })),
       skipDuplicates: true,
     });
@@ -226,7 +226,7 @@ async function reverseProgressForRemovedStudent(
 }
 
 /**
- * Increment progress for a student when attendance is confirmed (ANWESEND + signature).
+ * Increment progress for a student when attendance is confirmed (PRESENT + signature).
  * Only counts chapters that haven't been completed before for this student/class.
  * Creates ChapterCompletion records to prevent duplicate counting.
  */
@@ -429,14 +429,14 @@ async function updateAttendanceService(
     throw new BadRequestError(serviceMessages.validation.cannotModifySignedAttendance());
   }
 
-  // Check if status is changing FROM ANWESEND to something else
-  const isChangingFromAnwesend =
+  // Check if status is changing FROM PRESENT to something else
+  const isChangingFromPresent =
     data.status &&
-    existing.status === AttendanceStatus.ANWESEND &&
-    data.status !== AttendanceStatus.ANWESEND;
+    existing.status === AttendanceStatus.PRESENT &&
+    data.status !== AttendanceStatus.PRESENT;
 
-  // If progress was counted and status is changing from ANWESEND, reverse the progress
-  if (isChangingFromAnwesend && existing.progress_counted) {
+  // If progress was counted and status is changing from PRESENT, reverse the progress
+  if (isChangingFromPresent && existing.progress_counted) {
     return prisma.$transaction(async tx => {
       // Reverse the progress
       await reverseProgressForRemovedStudent(
@@ -468,10 +468,10 @@ async function updateAttendanceService(
 }
 
 // Sign attendance with signature file
-// - If status is AUSSTEHEND (pending), auto-change to ANWESEND and sign
-// - If status is ANWESEND, just sign
-// - If status is ABWESEND or ENTSCHULDIGT, reject (explicit instructor decision)
-// - If status becomes ANWESEND + signature and progress hasn't been counted, increment progress
+// - If status is PENDING, auto-change to PRESENT and sign
+// - If status is PRESENT, just sign
+// - If status is ABSENT or EXCUSED, reject (explicit instructor decision)
+// - If status becomes PRESENT + signature and progress hasn't been counted, increment progress
 // - Allow re-signing if signature is invalid (replaces existing signature)
 async function signAttendanceService(
   attendanceId: string,
@@ -523,11 +523,8 @@ async function signAttendanceService(
   }
 
   // Check if signing is allowed based on current status
-  // ABWESEND (absent) and ENTSCHULDIGT (excused) are explicit instructor decisions - cannot be overridden
-  if (
-    existing.status === AttendanceStatus.ABWESEND ||
-    existing.status === AttendanceStatus.ENTSCHULDIGT
-  ) {
+  // ABSENT and EXCUSED are explicit instructor decisions - cannot be overridden
+  if (existing.status === AttendanceStatus.ABSENT || existing.status === AttendanceStatus.EXCUSED) {
     throw new BadRequestError(
       serviceMessages.validation.invalidStatus("attendance", existing.status)
     );
@@ -545,10 +542,10 @@ async function signAttendanceService(
   // Check if this is a re-sign (already has signature) - allowed for invalid signatures
   const isResigning = !!existing.signature_id;
 
-  // Determine if we need to change status from AUSSTEHEND to ANWESEND
-  const needsStatusChange = existing.status === AttendanceStatus.AUSSTEHEND;
+  // Determine if we need to change status from PENDING to PRESENT
+  const needsStatusChange = existing.status === AttendanceStatus.PENDING;
 
-  // After signing, status will be ANWESEND - check if we should count progress
+  // After signing, status will be PRESENT - check if we should count progress
   // Don't count again if re-signing
   const shouldCountProgress = !existing.progress_counted && !isResigning;
 
@@ -568,7 +565,7 @@ async function signAttendanceService(
     return tx.lessonAttendance.update({
       where: { id: attendanceId },
       data: {
-        ...(needsStatusChange && { status: AttendanceStatus.ANWESEND }),
+        ...(needsStatusChange && { status: AttendanceStatus.PRESENT }),
         signature: { connect: { id: signatureId } },
         signed_at: new Date(),
         progress_counted: true,
@@ -624,24 +621,24 @@ async function updateAndSignAttendanceService(
   // Determine final status after update
   const finalStatus = data.status ?? existing.status;
 
-  // Check if status is changing FROM ANWESEND to something else
-  const isChangingFromAnwesend =
+  // Check if status is changing FROM PRESENT to something else
+  const isChangingFromPresent =
     data.status &&
-    existing.status === AttendanceStatus.ANWESEND &&
-    data.status !== AttendanceStatus.ANWESEND;
+    existing.status === AttendanceStatus.PRESENT &&
+    data.status !== AttendanceStatus.PRESENT;
 
   // Check if we should count progress:
-  // - Final status is ANWESEND
+  // - Final status is PRESENT
   // - Signature is being added (or already exists)
   // - Progress not yet counted
   const willHaveSignature = signatureId || existing.signature_id;
   const shouldCountProgress =
-    finalStatus === AttendanceStatus.ANWESEND && willHaveSignature && !existing.progress_counted;
+    finalStatus === AttendanceStatus.PRESENT && willHaveSignature && !existing.progress_counted;
 
   // Check if we should reverse progress:
-  // - Status is changing FROM ANWESEND
+  // - Status is changing FROM PRESENT
   // - Progress was counted
-  const shouldReverseProgress = isChangingFromAnwesend && existing.progress_counted;
+  const shouldReverseProgress = isChangingFromPresent && existing.progress_counted;
 
   // Use transaction if we need to update progress
   if (shouldCountProgress || shouldReverseProgress) {
@@ -691,7 +688,7 @@ async function updateAndSignAttendanceService(
 }
 
 // Bulk update attendance statuses for a lesson
-// Handles progress reversal when status changes from ANWESEND
+// Handles progress reversal when status changes from PRESENT
 export interface BulkAttendanceUpdate {
   studentId: string;
   status: AttendanceStatus;
@@ -758,12 +755,11 @@ async function bulkUpdateAttendancesService(
         throw new BadRequestError(serviceMessages.validation.cannotModifySignedAttendance());
       }
 
-      // Check if status is changing FROM ANWESEND and progress was counted
-      const isChangingFromAnwesend =
-        existing.status === AttendanceStatus.ANWESEND &&
-        update.status !== AttendanceStatus.ANWESEND;
+      // Check if status is changing FROM PRESENT and progress was counted
+      const isChangingFromPresent =
+        existing.status === AttendanceStatus.PRESENT && update.status !== AttendanceStatus.PRESENT;
 
-      const shouldReverseProgress = isChangingFromAnwesend && existing.progress_counted;
+      const shouldReverseProgress = isChangingFromPresent && existing.progress_counted;
 
       if (shouldReverseProgress) {
         // Reverse progress for this student

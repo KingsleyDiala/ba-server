@@ -5,7 +5,7 @@ import { createAuditLogService } from "@/services/db/auth/session-service.js";
 
 /**
  * Course Status Update Job
- * Updates training course status to ABGESCHLOSSEN (Completed) when end_date has passed
+ * Updates training course status to COMPLETED when end_date has passed
  * Runs daily at midnight UTC
  */
 
@@ -32,7 +32,7 @@ export async function executeCourseStatusUpdate(): Promise<{
           lte: now,
         },
         status: {
-          not: TrainingCourseStatus.ABGESCHLOSSEN,
+          not: TrainingCourseStatus.COMPLETED,
         },
         deleted_at: null, // Only active courses
       },
@@ -56,7 +56,7 @@ export async function executeCourseStatusUpdate(): Promise<{
       prisma.trainingCourse.update({
         where: { id: course.id },
         data: {
-          status: TrainingCourseStatus.ABGESCHLOSSEN,
+          status: TrainingCourseStatus.COMPLETED,
           updated_at: new Date(),
         },
       })
@@ -77,7 +77,7 @@ export async function executeCourseStatusUpdate(): Promise<{
             id: c.id,
             name: c.name,
             previous_status: c.status,
-            new_status: TrainingCourseStatus.ABGESCHLOSSEN,
+            new_status: TrainingCourseStatus.COMPLETED,
             end_date: c.end_date,
           })),
           execution_time: new Date().toISOString(),

@@ -209,7 +209,7 @@ async function createLessonService({ payload, language = "en" }: CreateLessonInp
       end: payload.end,
       instructor_id: payload.instructor_id,
       description: payload.description,
-      status: payload.status || LessonStatus.GEPLANT,
+      status: payload.status || LessonStatus.SCHEDULED,
       chapters: payload.chapter_id?.length
         ? {
             connect: payload.chapter_id.map((id: string) => ({ id })),
@@ -277,7 +277,7 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
   }
 
   // Check if trying to cancel lesson with signed attendances
-  if (data.status === LessonStatus.ABGESAGT && existingLesson.status !== LessonStatus.ABGESAGT) {
+  if (data.status === LessonStatus.CANCELLED && existingLesson.status !== LessonStatus.CANCELLED) {
     const signedCount = await countSignedAttendances(id);
     if (signedCount > 0) {
       throw new BadRequestError(
@@ -369,7 +369,7 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
     await validateStudentAvailability({ ...data, id: id }, lessonForAvailability);
   }
 
-  // Check if date/time has changed - if so, set status to VERSCHOBEN
+  // Check if date/time has changed - if so, set status to RESCHEDULED
   let statusUpdate: {
     status?: LessonStatus;
     prev_start?: Date;
@@ -381,7 +381,7 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
 
   if (startChanged || endChanged) {
     statusUpdate = {
-      status: LessonStatus.VERSCHOBEN,
+      status: LessonStatus.RESCHEDULED,
       prev_start: existingLesson.start,
       prev_end: existingLesson.end,
     };
@@ -393,7 +393,7 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
   // Use a transaction for the update and progress tracking
   const record = await prisma.$transaction(async tx => {
     // Note: Progress tracking is now handled by the attendance service
-    // when a student's attendance status is ANWESEND and they sign.
+    // when a student's attendance status is PRESENT and they sign.
     // Lesson completion status no longer affects progress.
 
     // Update lesson

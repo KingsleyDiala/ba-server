@@ -469,16 +469,16 @@ export const validateDocumentQuery = expressAsyncHandler(
         template_id: z.string().uuid().optional(),
         document_type: z
           .enum([
-            "AUSBILDUNGSVERTRAG",
-            "AGB",
-            "AUSBILDUNGSNACHWEIS",
-            "PRUEFUNGSANTRAG",
-            "DATENSCHUTZ",
-            "EINVERSTAENDNISERKLAERUNG",
-            "KOSTENVORANSCHLAG",
-            "RECHNUNG",
-            "BESCHEINIGUNG",
-            "SONSTIGES",
+            "TRAINING_CONTRACT",
+            "TERMS_AND_CONDITIONS",
+            "TRAINING_CERTIFICATE",
+            "EXAM_APPLICATION",
+            "DATA_PROTECTION",
+            "CONSENT_FORM",
+            "COST_ESTIMATE",
+            "INVOICE",
+            "CERTIFICATE",
+            "OTHER",
           ])
           .optional(),
         status: z

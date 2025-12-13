@@ -382,7 +382,7 @@ async function checkVehicleAvailabilityService(props: {
         },
       },
       id: props.vehicle_id,
-      status: { equals: VehicleStatus.AKTIV },
+      status: { equals: VehicleStatus.ACTIVE },
       deleted_at: null,
       archived_at: null,
     },

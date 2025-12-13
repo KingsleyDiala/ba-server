@@ -822,24 +822,24 @@ describe("updateCourse", () => {
   });
 
   // Edge Case: Course completion protection - pending attendances
-  it("throws BadRequestError when completing course with pending (AUSSTEHEND) attendances", async () => {
+  it("throws BadRequestError when completing course with pending (PENDING) attendances", async () => {
     (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
       id: "course1",
-      status: TrainingCourseStatus.LAUFEND,
+      status: TrainingCourseStatus.IN_PROGRESS,
       start_date: new Date("2024-01-01"),
       end_date: new Date("2024-12-31"),
       classes: [{ id: "class1", name: "Klasse B" }],
       students: [],
       lessons: [],
     } as never);
-    // Mock lesson.count to return 3 lessons with AUSSTEHEND attendances
+    // Mock lesson.count to return 3 lessons with PENDING attendances
     (prisma.lesson.count as jest.Mock<any>).mockResolvedValue(3);
 
     await expect(
       updateCourse({
         id: "course1",
         data: {
-          status: TrainingCourseStatus.ABGESCHLOSSEN, // Trying to complete the course
+          status: TrainingCourseStatus.COMPLETED, // Trying to complete the course
         },
       })
     ).rejects.toThrow(/cannot_complete_course_with_pending_attendances/i);
@@ -848,7 +848,7 @@ describe("updateCourse", () => {
   it("allows completing course when no pending attendances exist", async () => {
     (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
       id: "course1",
-      status: TrainingCourseStatus.LAUFEND,
+      status: TrainingCourseStatus.IN_PROGRESS,
       start_date: new Date("2024-01-01"),
       end_date: new Date("2024-12-31"),
       classes: [{ id: "class1", name: "Klasse B" }],
@@ -860,23 +860,23 @@ describe("updateCourse", () => {
     prepareCourseUpdateData.mockResolvedValue({} as never);
     prisma.trainingCourse.update.mockResolvedValue({
       id: "course1",
-      status: TrainingCourseStatus.ABGESCHLOSSEN,
+      status: TrainingCourseStatus.COMPLETED,
     });
 
     await expect(
       updateCourse({
         id: "course1",
         data: {
-          status: TrainingCourseStatus.ABGESCHLOSSEN,
+          status: TrainingCourseStatus.COMPLETED,
         },
       })
-    ).resolves.toEqual({ id: "course1", status: TrainingCourseStatus.ABGESCHLOSSEN });
+    ).resolves.toEqual({ id: "course1", status: TrainingCourseStatus.COMPLETED });
   });
 
   it("allows status changes other than completion without checking attendances", async () => {
     (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
       id: "course1",
-      status: TrainingCourseStatus.DEMNAECHST,
+      status: TrainingCourseStatus.UPCOMING,
       start_date: new Date("2024-01-01"),
       end_date: new Date("2024-12-31"),
       classes: [{ id: "class1", name: "Klasse B" }],
@@ -886,18 +886,18 @@ describe("updateCourse", () => {
     prepareCourseUpdateData.mockResolvedValue({} as never);
     prisma.trainingCourse.update.mockResolvedValue({
       id: "course1",
-      status: TrainingCourseStatus.LAUFEND,
+      status: TrainingCourseStatus.IN_PROGRESS,
     });
 
-    // Should NOT check for pending attendances when changing to LAUFEND
+    // Should NOT check for pending attendances when changing to IN_PROGRESS
     await expect(
       updateCourse({
         id: "course1",
         data: {
-          status: TrainingCourseStatus.LAUFEND,
+          status: TrainingCourseStatus.IN_PROGRESS,
         },
       })
-    ).resolves.toEqual({ id: "course1", status: TrainingCourseStatus.LAUFEND });
+    ).resolves.toEqual({ id: "course1", status: TrainingCourseStatus.IN_PROGRESS });
   });
 });
 
@@ -911,8 +911,8 @@ describe("deleteCourses", () => {
   const setupSuccessfulDeletionMocks = () => {
     // Mock course existence check
     jest.spyOn(prisma.trainingCourse, "findMany").mockResolvedValue([
-      { id: "id1", status: TrainingCourseStatus.DEMNAECHST, students: [], classes: [] },
-      { id: "id2", status: TrainingCourseStatus.DEMNAECHST, students: [], classes: [] },
+      { id: "id1", status: TrainingCourseStatus.UPCOMING, students: [], classes: [] },
+      { id: "id2", status: TrainingCourseStatus.UPCOMING, students: [], classes: [] },
     ] as any);
 
     // Mock lesson count (no signatures)
@@ -973,7 +973,7 @@ describe("deleteCourses", () => {
   it("throws BadRequestError when course has lessons with signed attendances", async () => {
     jest
       .spyOn(prisma.trainingCourse, "findMany")
-      .mockResolvedValue([{ id: "id1", status: TrainingCourseStatus.DEMNAECHST }] as any);
+      .mockResolvedValue([{ id: "id1", status: TrainingCourseStatus.UPCOMING }] as any);
     prisma.lesson.count = jest.fn<any>().mockResolvedValue(3); // 3 lessons with signatures
 
     await expect(deleteCourses(["id1"])).rejects.toThrow(/cannot_delete_course_with_signatures/i);
@@ -981,10 +981,10 @@ describe("deleteCourses", () => {
   });
 
   // Protection Rule 2: Cannot delete completed course
-  it("throws BadRequestError when course is completed (ABGESCHLOSSEN)", async () => {
+  it("throws BadRequestError when course is completed (COMPLETED)", async () => {
     jest
       .spyOn(prisma.trainingCourse, "findMany")
-      .mockResolvedValue([{ id: "id1", status: TrainingCourseStatus.ABGESCHLOSSEN }] as any);
+      .mockResolvedValue([{ id: "id1", status: TrainingCourseStatus.COMPLETED }] as any);
     prisma.lesson.count = jest.fn<any>().mockResolvedValue(0);
     prisma.trainingCourse.findFirst = jest.fn<any>().mockResolvedValue({ id: "id1" }); // Found completed course
 
@@ -997,7 +997,7 @@ describe("deleteCourses", () => {
     jest.spyOn(prisma.trainingCourse, "findMany").mockResolvedValue([
       {
         id: "id1",
-        status: TrainingCourseStatus.LAUFEND,
+        status: TrainingCourseStatus.IN_PROGRESS,
         students: [{ id: "student1" }, { id: "student2" }],
         classes: [{ id: "class1" }],
       },
@@ -1018,7 +1018,7 @@ describe("deleteCourses", () => {
     jest.spyOn(prisma.trainingCourse, "findMany").mockResolvedValue([
       {
         id: "id1",
-        status: TrainingCourseStatus.DEMNAECHST,
+        status: TrainingCourseStatus.UPCOMING,
         students: [{ id: "student1" }],
         classes: [{ id: "class1" }],
       },

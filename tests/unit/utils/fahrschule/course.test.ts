@@ -269,7 +269,7 @@ describe("prepareCourseUpdateData", () => {
         description: "Updated lesson",
         start: "2023-06-10T10:00:00Z",
         end: "2023-06-10T11:00:00Z",
-        status: "VERSCHOBEN",
+        status: "RESCHEDULED",
         archived_at: null,
         deleted_at: null,
       },
@@ -288,7 +288,7 @@ describe("prepareCourseUpdateData", () => {
       description: "Updated lesson",
       start: "2023-06-10T10:00:00Z",
       end: "2023-06-10T11:00:00Z",
-      status: "VERSCHOBEN",
+      status: "RESCHEDULED",
       archived_at: null,
       deleted_at: null,
     });

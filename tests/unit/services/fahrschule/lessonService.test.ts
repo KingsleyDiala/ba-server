@@ -429,7 +429,7 @@ describe("Lesson Service - Chapter Validation", () => {
       training_course_id: "course-1",
       start: new Date("2025-12-10T10:00:00Z"),
       end: new Date("2025-12-10T11:00:00Z"),
-      status: "GEPLANT",
+      status: "SCHEDULED",
       progress_counted: false,
       chapters: [],
       attendances: [],
@@ -515,7 +515,7 @@ describe("Lesson Service - Chapter Validation", () => {
       (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
       (prisma.lesson.update as jest.Mock<any>).mockResolvedValue({
         ...mockLesson,
-        status: "GEPLANT",
+        status: "SCHEDULED",
       });
 
       await lessonService.updateLessonService({
@@ -614,7 +614,7 @@ describe("Lesson Service - Chapter Validation", () => {
       training_course_id: "course-1",
       start: new Date("2025-12-10T10:00:00Z"),
       end: new Date("2025-12-10T12:00:00Z"),
-      status: "GEPLANT",
+      status: "SCHEDULED",
       instructor_id: "instructor-1",
       progress_counted: false,
       chapters: [{ id: "chapter-1", classes: [{ id: "class-1" }] }],
@@ -622,7 +622,7 @@ describe("Lesson Service - Chapter Validation", () => {
         {
           id: "attendance-1",
           student_id: "student-1",
-          status: "ANWESEND",
+          status: "PRESENT",
           progress_counted: false,
         },
       ],

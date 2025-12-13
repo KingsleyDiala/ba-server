@@ -79,7 +79,7 @@ async function syncMissingAttendances(): Promise<SyncStats> {
         data: studentsNeedingAttendance.map(student => ({
           lesson_id: lesson.id,
           student_id: student.id,
-          status: AttendanceStatus.AUSSTEHEND,
+          status: AttendanceStatus.PENDING,
         })),
         skipDuplicates: true,
       });

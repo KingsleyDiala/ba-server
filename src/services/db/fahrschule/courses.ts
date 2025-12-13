@@ -293,8 +293,8 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
 
   // Protection Rule: Block manual completion if lessons have pending attendances
   if (
-    data.status === TrainingCourseStatus.ABGESCHLOSSEN &&
-    existingCourse.status !== TrainingCourseStatus.ABGESCHLOSSEN
+    data.status === TrainingCourseStatus.COMPLETED &&
+    existingCourse.status !== TrainingCourseStatus.COMPLETED
   ) {
     // Count lessons with AUSSTEHEND (pending) attendance records
     const lessonsWithPendingAttendances = await prisma.lesson.count({
@@ -303,7 +303,7 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
         deleted_at: null,
         attendances: {
           some: {
-            status: AttendanceStatus.AUSSTEHEND,
+            status: AttendanceStatus.PENDING,
             deleted_at: null,
           },
         },
@@ -584,7 +584,7 @@ async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
   const completedCourses = await prisma.trainingCourse.findFirst({
     where: {
       id: { in: ids },
-      status: TrainingCourseStatus.ABGESCHLOSSEN,
+      status: TrainingCourseStatus.COMPLETED,
       deleted_at: null,
     },
     select: { id: true },
