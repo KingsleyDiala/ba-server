@@ -1,0 +1,762 @@
+/**
+ * Student License Service
+ *
+ * Service for managing student license-related data:
+ * - Existing licenses (licenses student already holds)
+ * - Compliance documents (First Aid, Eye Test, Medical, Photo)
+ * - Exams (Theory and Practical)
+ * - License applications (Führerscheinantrag)
+ */
+
+import prisma from "@/prismaClient.js";
+import { env } from "@/config/env.js";
+import type {
+  LicenseVerificationStatus,
+  ComplianceDocumentType,
+  ComplianceDocumentStatus,
+  ExamType,
+  ExamResult,
+  ApplicationStatus,
+  Prisma,
+} from "@prisma/client";
+import type { UploadedFile } from "express-fileupload";
+import { performFullValidation } from "./licenseValidationService.js";
+import { uploadWithCleanup, robustDeleteFile } from "@/services/files/robustFileOps.js";
+
+// ============================================================================
+// Student Existing Licenses
+// ============================================================================
+
+/**
+ * Get all existing licenses for a student
+ */
+export async function getStudentExistingLicenses(studentId: string, _language?: string) {
+  return prisma.studentExistingLicense.findMany({
+    where: {
+      student_id: studentId,
+      deleted_at: null,
+    },
+    include: {
+      class: true,
+      file: true,
+      verifier: {
+        select: {
+          id: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: { created_at: "desc" },
+  });
+}
+
+/**
+ * Get a single existing license
+ */
+export async function getStudentExistingLicenseById(id: string) {
+  return prisma.studentExistingLicense.findFirst({
+    where: {
+      id,
+      deleted_at: null,
+    },
+    include: {
+      class: true,
+      file: true,
+      verifier: {
+        select: {
+          id: true,
+          email: true,
+        },
+      },
+    },
+  });
+}
+
+interface CreateExistingLicenseData {
+  student_id: string;
+  class_id: string;
+  license_number?: string | null;
+  issue_date: Date;
+  expiry_date?: Date | null;
+  issuing_authority?: string | null;
+  is_bf17?: boolean;
+  restrictions?: string | null;
+  file_id?: string | null;
+  proof_file?: UploadedFile; // Optional file upload for proof document
+}
+
+/**
+ * Create a new existing license record
+ * If a rejected license already exists for this student/class, it will be updated instead
+ * Accepts either file_id (already uploaded) or proof_file (to be uploaded)
+ */
+export async function createStudentExistingLicense(
+  data: CreateExistingLicenseData,
+  verifierId?: string
+) {
+  // Handle file upload if proof_file is provided (to private bucket for sensitive documents)
+  let fileId = data.file_id;
+  if (data.proof_file && !fileId) {
+    fileId = await uploadWithCleanup(data.proof_file, {
+      bucket: env.AWS_S3_PRIVATE_BUCKET_NAME,
+    });
+  }
+
+  // Check if license already exists for this student/class
+  const existing = await prisma.studentExistingLicense.findFirst({
+    where: {
+      student_id: data.student_id,
+      class_id: data.class_id,
+      deleted_at: null,
+    },
+  });
+
+  if (existing) {
+    // If the existing license was rejected, allow re-submission by updating it
+    if (existing.status === "REJECTED") {
+      return prisma.studentExistingLicense.update({
+        where: { id: existing.id },
+        data: {
+          license_number: data.license_number,
+          issue_date: data.issue_date,
+          expiry_date: data.expiry_date,
+          issuing_authority: data.issuing_authority,
+          is_bf17: data.is_bf17 ?? false,
+          restrictions: data.restrictions,
+          file_id: fileId,
+          status: "PENDING", // Reset to pending for re-verification
+          rejection_reason: null, // Clear previous rejection reason
+          verified_by: null,
+          verified_at: null,
+        },
+        include: {
+          class: true,
+          file: true,
+        },
+      });
+    }
+    throw new Error("License for this class already exists for this student");
+  }
+
+  return prisma.studentExistingLicense.create({
+    data: {
+      student_id: data.student_id,
+      class_id: data.class_id,
+      license_number: data.license_number,
+      issue_date: data.issue_date,
+      expiry_date: data.expiry_date,
+      issuing_authority: data.issuing_authority,
+      is_bf17: data.is_bf17 ?? false,
+      restrictions: data.restrictions,
+      file_id: fileId,
+      status: "PENDING",
+      verified_by: verifierId,
+      verified_at: verifierId ? new Date() : null,
+    },
+    include: {
+      class: true,
+      file: true,
+    },
+  });
+}
+
+interface UpdateExistingLicenseData {
+  license_number?: string | null;
+  issue_date?: Date;
+  expiry_date?: Date | null;
+  issuing_authority?: string | null;
+  is_bf17?: boolean;
+  restrictions?: string | null;
+  file_id?: string | null;
+  proof_file?: UploadedFile; // Optional file upload for proof document
+  status?: LicenseVerificationStatus;
+  rejection_reason?: string | null;
+}
+
+/**
+ * Update an existing license
+ * If updated by a non-trusted role (not admin/manager/owner/super_admin),
+ * the status resets to PENDING for re-verification
+ * Accepts either file_id (already uploaded) or proof_file (to be uploaded)
+ */
+export async function updateStudentExistingLicense(
+  id: string,
+  data: UpdateExistingLicenseData,
+  updaterId?: string,
+  verifierId?: string
+) {
+  const existing = await prisma.studentExistingLicense.findFirst({
+    where: { id, deleted_at: null },
+  });
+
+  if (!existing) {
+    throw new Error("License not found");
+  }
+
+  // Track old file for cleanup if being replaced
+  const oldFileId = existing.file_id;
+
+  // Handle file upload if proof_file is provided (to private bucket for sensitive documents)
+  let fileId = data.file_id;
+  if (data.proof_file && fileId === undefined) {
+    fileId = await uploadWithCleanup(data.proof_file, {
+      bucket: env.AWS_S3_PRIVATE_BUCKET_NAME,
+    });
+  }
+
+  // Determine if we need to delete the old file after update
+  const shouldDeleteOldFile = oldFileId && fileId && fileId !== oldFileId;
+
+  // Check if updater is a trusted role
+  const trustedRoles = ["admin", "manager", "owner", "super_admin"];
+  let isTrustedRole = false;
+
+  if (updaterId) {
+    const updaterRoles = await prisma.accountRole.findMany({
+      where: {
+        account_id: updaterId,
+        deleted_at: null,
+      },
+      include: {
+        role: { select: { name: true } },
+      },
+    });
+    isTrustedRole = updaterRoles.some(ar => trustedRoles.includes(ar.role.name));
+  }
+
+  const updateData: Prisma.StudentExistingLicenseUpdateInput = {
+    license_number: data.license_number,
+    issue_date: data.issue_date,
+    expiry_date: data.expiry_date,
+    issuing_authority: data.issuing_authority,
+    is_bf17: data.is_bf17,
+    restrictions: data.restrictions,
+    status: data.status,
+    rejection_reason: data.rejection_reason,
+  };
+
+  // Handle file relation update
+  if (fileId !== undefined) {
+    if (fileId) {
+      updateData.file = { connect: { id: fileId } };
+    } else {
+      updateData.file = { disconnect: true };
+    }
+  }
+
+  // If updated by non-trusted role, reset to PENDING for re-verification
+  // (unless they're not changing any license data fields)
+  const isChangingLicenseData =
+    data.license_number !== undefined ||
+    data.issue_date !== undefined ||
+    data.expiry_date !== undefined ||
+    data.issuing_authority !== undefined ||
+    data.is_bf17 !== undefined ||
+    data.restrictions !== undefined ||
+    fileId !== undefined ||
+    data.proof_file !== undefined;
+
+  if (!isTrustedRole && isChangingLicenseData && existing.status === "VERIFIED") {
+    updateData.status = "PENDING";
+    updateData.verifier = { disconnect: true };
+    updateData.verified_at = null;
+    updateData.rejection_reason = null;
+  }
+
+  // If status is being changed by a trusted role and verifier is provided
+  if (data.status && verifierId && isTrustedRole) {
+    updateData.verifier = { connect: { id: verifierId } };
+    updateData.verified_at = new Date();
+  }
+
+  const updatedLicense = await prisma.studentExistingLicense.update({
+    where: { id },
+    data: updateData,
+    include: {
+      class: true,
+      file: true,
+    },
+  });
+
+  // Delete old file from S3 and database after successful update
+  if (shouldDeleteOldFile && oldFileId) {
+    try {
+      await robustDeleteFile(oldFileId);
+    } catch (error) {
+      // Log error but don't fail the update - old file cleanup is not critical
+      console.error(`Failed to delete old proof file ${oldFileId}:`, error);
+    }
+  }
+
+  return updatedLicense;
+}
+
+/**
+ * Soft delete an existing license
+ * Prevents deletion if the student is enrolled in a class that depends on this license
+ */
+export async function deleteStudentExistingLicense(id: string, _language?: string) {
+  const existing = await prisma.studentExistingLicense.findFirst({
+    where: { id, deleted_at: null },
+    include: {
+      class: true,
+      student: {
+        include: {
+          classes: {
+            where: { deleted_at: null },
+            select: { id: true, name: true },
+          },
+        },
+      },
+    },
+  });
+
+  if (!existing) {
+    throw new Error("License not found");
+  }
+
+  // Check if any of the student's enrolled classes require this license as a prerequisite
+  if (existing.student.classes.length > 0) {
+    const dependentClasses = await prisma.licensePrerequisite.findMany({
+      where: {
+        required_class_id: existing.class_id,
+        target_class_id: { in: existing.student.classes.map(c => c.id) },
+        is_active: true,
+        deleted_at: null,
+      },
+      include: {
+        target_class: { select: { name: true } },
+      },
+    });
+
+    if (dependentClasses.length > 0) {
+      const dependentClassNames = dependentClasses.map(d => d.target_class.name).join(", ");
+      throw new Error(
+        `Cannot delete this license. The student is enrolled in class(es) that require it: ${dependentClassNames}`
+      );
+    }
+  }
+
+  return prisma.studentExistingLicense.update({
+    where: { id },
+    data: { deleted_at: new Date() },
+  });
+}
+
+// ============================================================================
+// Student Compliance Documents
+// ============================================================================
+
+/**
+ * Get all compliance documents for a student
+ */
+export async function getStudentComplianceDocuments(studentId: string, _language?: string) {
+  return prisma.studentComplianceDocument.findMany({
+    where: {
+      student_id: studentId,
+      deleted_at: null,
+    },
+    include: {
+      file: true,
+      verifier: {
+        select: {
+          id: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: { created_at: "desc" },
+  });
+}
+
+/**
+ * Get a single compliance document
+ */
+export async function getStudentComplianceDocumentById(id: string) {
+  return prisma.studentComplianceDocument.findFirst({
+    where: {
+      id,
+      deleted_at: null,
+    },
+    include: {
+      file: true,
+      verifier: {
+        select: {
+          id: true,
+          email: true,
+        },
+      },
+    },
+  });
+}
+
+interface CreateComplianceDocumentData {
+  student_id: string;
+  document_type: ComplianceDocumentType;
+  issue_date: Date;
+  expiry_date?: Date | null;
+  issuer_name?: string | null;
+  certificate_number?: string | null;
+  file_id?: string | null;
+  notes?: string | null;
+}
+
+/**
+ * Create a new compliance document
+ */
+export async function createStudentComplianceDocument(data: CreateComplianceDocumentData) {
+  return prisma.studentComplianceDocument.create({
+    data: {
+      student_id: data.student_id,
+      document_type: data.document_type,
+      issue_date: data.issue_date,
+      expiry_date: data.expiry_date,
+      issuer_name: data.issuer_name,
+      certificate_number: data.certificate_number,
+      file_id: data.file_id,
+      notes: data.notes,
+      status: "PENDING_SUBMISSION",
+    },
+    include: {
+      file: true,
+    },
+  });
+}
+
+interface UpdateComplianceDocumentData {
+  issue_date?: Date;
+  expiry_date?: Date | null;
+  issuer_name?: string | null;
+  certificate_number?: string | null;
+  file_id?: string | null;
+  notes?: string | null;
+  status?: ComplianceDocumentStatus;
+  rejection_reason?: string | null;
+}
+
+/**
+ * Update a compliance document
+ */
+export async function updateStudentComplianceDocument(
+  id: string,
+  data: UpdateComplianceDocumentData,
+  verifierId?: string
+) {
+  const existing = await prisma.studentComplianceDocument.findFirst({
+    where: { id, deleted_at: null },
+  });
+
+  if (!existing) {
+    throw new Error("Document not found");
+  }
+
+  const updateData: Prisma.StudentComplianceDocumentUpdateInput = {
+    issue_date: data.issue_date,
+    expiry_date: data.expiry_date,
+    issuer_name: data.issuer_name,
+    certificate_number: data.certificate_number,
+    notes: data.notes,
+    status: data.status,
+    rejection_reason: data.rejection_reason,
+  };
+
+  // Handle file relation update
+  if (data.file_id !== undefined) {
+    if (data.file_id) {
+      updateData.file = { connect: { id: data.file_id } };
+    } else {
+      updateData.file = { disconnect: true };
+    }
+  }
+
+  if (data.status && verifierId) {
+    updateData.verifier = { connect: { id: verifierId } };
+    updateData.verified_at = new Date();
+  }
+
+  return prisma.studentComplianceDocument.update({
+    where: { id },
+    data: updateData,
+    include: {
+      file: true,
+    },
+  });
+}
+
+/**
+ * Soft delete a compliance document
+ */
+export async function deleteStudentComplianceDocument(id: string) {
+  const existing = await prisma.studentComplianceDocument.findFirst({
+    where: { id, deleted_at: null },
+  });
+
+  if (!existing) {
+    throw new Error("Document not found");
+  }
+
+  return prisma.studentComplianceDocument.update({
+    where: { id },
+    data: { deleted_at: new Date() },
+  });
+}
+
+// ============================================================================
+// Student Exams
+// ============================================================================
+
+/**
+ * Get all exams for a student
+ */
+export async function getStudentExams(studentId: string, _language?: string) {
+  return prisma.studentExam.findMany({
+    where: {
+      student_id: studentId,
+      deleted_at: null,
+    },
+    include: {
+      class: true,
+    },
+    orderBy: { scheduled_date: "desc" },
+  });
+}
+
+/**
+ * Get a single exam
+ */
+export async function getStudentExamById(id: string) {
+  return prisma.studentExam.findFirst({
+    where: {
+      id,
+      deleted_at: null,
+    },
+    include: {
+      class: true,
+    },
+  });
+}
+
+interface CreateExamData {
+  student_id: string;
+  class_id: string;
+  exam_type: ExamType;
+  scheduled_date: Date;
+  examiner_name?: string | null;
+  exam_location?: string | null;
+  notes?: string | null;
+  fee_amount?: number | null;
+}
+
+/**
+ * Create a new exam record
+ */
+export async function createStudentExam(data: CreateExamData) {
+  // Determine attempt number
+  const previousAttempts = await prisma.studentExam.count({
+    where: {
+      student_id: data.student_id,
+      class_id: data.class_id,
+      exam_type: data.exam_type,
+      deleted_at: null,
+    },
+  });
+
+  return prisma.studentExam.create({
+    data: {
+      student_id: data.student_id,
+      class_id: data.class_id,
+      exam_type: data.exam_type,
+      scheduled_date: data.scheduled_date,
+      examiner_name: data.examiner_name,
+      exam_location: data.exam_location,
+      notes: data.notes,
+      fee_amount: data.fee_amount,
+      attempt_number: previousAttempts + 1,
+    },
+    include: {
+      class: true,
+    },
+  });
+}
+
+interface UpdateExamData {
+  scheduled_date?: Date;
+  actual_date?: Date | null;
+  result?: ExamResult | null;
+  examiner_name?: string | null;
+  exam_location?: string | null;
+  notes?: string | null;
+  fee_amount?: number | null;
+  fee_paid?: boolean;
+}
+
+/**
+ * Update an exam
+ */
+export async function updateStudentExam(id: string, data: UpdateExamData) {
+  const existing = await prisma.studentExam.findFirst({
+    where: { id, deleted_at: null },
+  });
+
+  if (!existing) {
+    throw new Error("Exam not found");
+  }
+
+  return prisma.studentExam.update({
+    where: { id },
+    data,
+    include: {
+      class: true,
+    },
+  });
+}
+
+/**
+ * Soft delete an exam
+ */
+export async function deleteStudentExam(id: string) {
+  const existing = await prisma.studentExam.findFirst({
+    where: { id, deleted_at: null },
+  });
+
+  if (!existing) {
+    throw new Error("Exam not found");
+  }
+
+  return prisma.studentExam.update({
+    where: { id },
+    data: { deleted_at: new Date() },
+  });
+}
+
+// ============================================================================
+// License Applications
+// ============================================================================
+
+/**
+ * Get all license applications for a student
+ */
+export async function getStudentLicenseApplications(studentId: string, _language?: string) {
+  return prisma.licenseApplication.findMany({
+    where: {
+      student_id: studentId,
+      deleted_at: null,
+    },
+    include: {
+      class: true,
+    },
+    orderBy: { created_at: "desc" },
+  });
+}
+
+/**
+ * Get a single license application
+ */
+export async function getStudentLicenseApplicationById(id: string) {
+  return prisma.licenseApplication.findFirst({
+    where: {
+      id,
+      deleted_at: null,
+    },
+    include: {
+      class: true,
+    },
+  });
+}
+
+interface CreateApplicationData {
+  student_id: string;
+  class_id: string;
+  notes?: string | null;
+}
+
+/**
+ * Create a new license application
+ */
+export async function createLicenseApplication(data: CreateApplicationData) {
+  // Check if application already exists for this student/class
+  const existing = await prisma.licenseApplication.findFirst({
+    where: {
+      student_id: data.student_id,
+      class_id: data.class_id,
+      deleted_at: null,
+    },
+  });
+
+  if (existing) {
+    throw new Error("Application for this class already exists for this student");
+  }
+
+  return prisma.licenseApplication.create({
+    data: {
+      student_id: data.student_id,
+      class_id: data.class_id,
+      status: "NOT_STARTED",
+      notes: data.notes,
+    },
+    include: {
+      class: true,
+    },
+  });
+}
+
+interface UpdateApplicationData {
+  status?: ApplicationStatus;
+  submission_date?: Date | null;
+  approval_date?: Date | null;
+  expiry_date?: Date | null;
+  rejection_reason?: string | null;
+  authority_reference?: string | null;
+  notes?: string | null;
+}
+
+/**
+ * Update a license application
+ */
+export async function updateLicenseApplication(id: string, data: UpdateApplicationData) {
+  const existing = await prisma.licenseApplication.findFirst({
+    where: { id, deleted_at: null },
+  });
+
+  if (!existing) {
+    throw new Error("Application not found");
+  }
+
+  return prisma.licenseApplication.update({
+    where: { id },
+    data,
+    include: {
+      class: true,
+    },
+  });
+}
+
+/**
+ * Soft delete a license application
+ */
+export async function deleteLicenseApplication(id: string) {
+  const existing = await prisma.licenseApplication.findFirst({
+    where: { id, deleted_at: null },
+  });
+
+  if (!existing) {
+    throw new Error("Application not found");
+  }
+
+  return prisma.licenseApplication.update({
+    where: { id },
+    data: { deleted_at: new Date() },
+  });
+}
+
+// ============================================================================
+// Validation Helper
+// ============================================================================
+
+/**
+ * Validate a student for a specific class
+ * Returns validation results for all checks
+ */
+export async function validateStudentForClass(studentId: string, classId: string) {
+  return performFullValidation(studentId, classId);
+}

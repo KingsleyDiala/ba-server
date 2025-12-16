@@ -168,6 +168,35 @@
   "student": {
     "classes_assigned": "{{count}} Klasse(n) erfolgreich dem Fahrschüler zugewiesen",
     "class_removed": "Klasse '{{className}}' erfolgreich vom Fahrschüler entfernt",
-    "classes_updated": "Fahrschülerklassen erfolgreich aktualisiert"
+    "classes_updated": "Fahrschülerklassen erfolgreich aktualisiert",
+    "form_dependencies_retrieved": "Formularabhängigkeiten erfolgreich abgerufen"
+  },
+  "license": {
+    "existing_licenses_retrieved": "Vorhandene Führerscheine erfolgreich abgerufen",
+    "existing_license_created": "Vorhandener Führerschein erfolgreich hinzugefügt",
+    "existing_license_updated": "Vorhandener Führerschein erfolgreich aktualisiert",
+    "existing_license_deleted": "Vorhandener Führerschein erfolgreich gelöscht",
+    "compliance_docs_retrieved": "Konformitätsdokumente erfolgreich abgerufen",
+    "compliance_doc_created": "Konformitätsdokument erfolgreich erstellt",
+    "compliance_doc_updated": "Konformitätsdokument erfolgreich aktualisiert",
+    "compliance_doc_deleted": "Konformitätsdokument erfolgreich gelöscht",
+    "exams_retrieved": "Prüfungen erfolgreich abgerufen",
+    "exam_created": "Prüfung erfolgreich erstellt",
+    "exam_updated": "Prüfung erfolgreich aktualisiert",
+    "exam_deleted": "Prüfung erfolgreich gelöscht",
+    "applications_retrieved": "Anträge erfolgreich abgerufen",
+    "application_created": "Antrag erfolgreich erstellt",
+    "application_updated": "Antrag erfolgreich aktualisiert",
+    "application_deleted": "Antrag erfolgreich gelöscht",
+    "prerequisites_retrieved": "Voraussetzungen erfolgreich abgerufen",
+    "prerequisite_created": "Voraussetzung erfolgreich erstellt",
+    "prerequisite_updated": "Voraussetzung erfolgreich aktualisiert",
+    "prerequisite_deleted": "Voraussetzung erfolgreich gelöscht",
+    "credit_rules_retrieved": "Anrechnungsregeln erfolgreich abgerufen",
+    "credit_rule_created": "Anrechnungsregel erfolgreich erstellt",
+    "credit_rule_updated": "Anrechnungsregel erfolgreich aktualisiert",
+    "credit_rule_deleted": "Anrechnungsregel erfolgreich gelöscht",
+    "eligibility_validated": "Berechtigung erfolgreich validiert",
+    "form_dependencies_retrieved": "Formularabhängigkeiten erfolgreich abgerufen"
   }
 }

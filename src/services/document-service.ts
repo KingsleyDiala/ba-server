@@ -375,46 +375,26 @@ export async function getAusbildungsvertragVariables(
     },
   });
 
-  if (trainingHours.length === 0) {
-    throw new BadRequestError(
-      localizedSm.validation.recordNotFound(`Training hours for class ${classInfo.name}`)
-    );
-  }
-
-  // Collect training hours validation errors
-  const trainingErrors: string[] = [];
+  // Note: Some classes (like B96, AM, etc.) may not have all training hour types
+  // as they don't require Sonderfahrten by German regulations.
+  // We return 0 for missing types instead of throwing an error.
 
   const getTrainingHours = (type: string): number => {
     const trainingHour = trainingHours.find(th => th.type === type);
-    if (!trainingHour) {
-      const availableTypes = trainingHours.map(th => th.type).join(", ");
-      trainingErrors.push(
-        localizedSm.custom("document.missing_training_hours", {
-          type,
-          licenseClass: classInfo.name,
-          availableTypes,
-        })
-      );
-      return 0; // Return 0 as fallback to continue validation
-    }
-    return trainingHour.mandatory_hours;
+    // Return 0 if training hour type doesn't exist for this class
+    // This is valid for classes that don't require certain training types
+    return trainingHour?.mandatory_hours ?? 0;
   };
 
-  // Map training hours - these should match the types in TrainingHours model
+  // Map training hours - these use the TrainingHoursType enum values
   const training = {
-    night_hours: getTrainingHours("Nachtfahrt/Beleuchtungsfahrt"),
-    highway_hours: getTrainingHours("Autobahnfahrt"),
-    overland_hours: getTrainingHours("Überlandfahrt"),
-    theory_basic_hours: getTrainingHours("Theorie"),
-    special_drives_hours: getTrainingHours("Grundfahraufgabe"),
+    night_hours: getTrainingHours("SPECIAL_NIGHT"),
+    highway_hours: getTrainingHours("SPECIAL_HIGHWAY"),
+    overland_hours: getTrainingHours("SPECIAL_RURAL"),
+    theory_basic_hours: getTrainingHours("THEORY"),
+    special_drives_hours: getTrainingHours("PRACTICAL"),
     theory_additional_hours: 2, // This might be a fixed value or another training type
   };
-
-  // Check if any training hours are missing and throw comprehensive error
-  if (trainingErrors.length > 0) {
-    const errorMessage = `${localizedSm.custom("document.training_hours_config_incomplete", { licenseClass: classInfo.name })}:\n${trainingErrors.map(err => `• ${err}`).join("\n")}`;
-    throw new BadRequestError(errorMessage);
-  }
 
   // Generate current date and time
   const now = new Date();

@@ -85,10 +85,16 @@ class PriceListService {
 export default new PriceListService();
 
 class PriceListItemService {
-  // Fetch all price list items with related data
+  // Fetch all price list items with related data (only for active classes)
   async getAll(): Promise<PriceListItem[]> {
     return await prisma.priceListItem.findMany({
-      where: { deleted_at: null },
+      where: {
+        deleted_at: null,
+        class: {
+          is_active: true,
+          deleted_at: null,
+        },
+      },
       orderBy: { created_at: "desc" },
       include: {
         class: true,

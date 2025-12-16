@@ -854,8 +854,8 @@ describe("Theory Progress Transfer", () => {
     mockTx.class.findMany = jest.fn<any>().mockResolvedValue([{ id: "class-b", name: "Class B" }]);
     mockTx.class.findUnique = jest.fn<any>().mockResolvedValue(mockNewClassWithSharedChapters);
     mockTx.trainingHours.findMany = jest.fn<any>().mockResolvedValue([
-      { id: "th-1", class_id: "class-b", type: "Theorie", mandatory_hours: 14 },
-      { id: "th-2", class_id: "class-b", type: "Praxis", mandatory_hours: 12 },
+      { id: "th-1", class_id: "class-b", type: "THEORY", mandatory_hours: 14 },
+      { id: "th-2", class_id: "class-b", type: "PRACTICAL", mandatory_hours: 12 },
     ]);
     mockTx.trainingProgress.findMany = jest.fn<any>().mockResolvedValue([]);
     mockTx.trainingProgress.updateMany = jest.fn<any>().mockResolvedValue({ count: 1 });
@@ -929,7 +929,7 @@ describe("Theory Progress Transfer", () => {
         where: expect.objectContaining({
           student_id: "student-1",
           class_id: "class-b",
-          type: "Theorie",
+          type: "THEORY",
         }),
         data: {
           completed_hours: { increment: 2 },

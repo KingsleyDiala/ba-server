@@ -4,6 +4,8 @@
  * Handles all operations related to assigning/removing license classes to/from students.
  * This includes:
  * - Validation (price list compatibility, training hours existence)
+ * - License validation (age, prerequisites, compliance documents)
+ * - Credit calculation (training hour reductions for upgrades)
  * - Training progress creation/archival
  * - Document generation (training contracts)
  * - Audit logging with specific actions
@@ -16,9 +18,14 @@ import {
   serviceMessages,
   createServiceMessages,
 } from "../../../utils/service-translation-helper.js";
-import { Prisma } from "@prisma/client";
+import { Prisma, TrainingHoursType } from "@prisma/client";
 import { validateClasses } from "./classes.js";
 import { generateDocumentForClass } from "../../document-service.js";
+import {
+  performFullValidation,
+  type FullValidationResult,
+  type CreditCalculationResult,
+} from "./licenseValidationService.js";
 
 // Helper to get localized service messages
 function getMessages(language?: string) {
@@ -36,6 +43,12 @@ export interface AssignClassRequest {
   generateDocuments?: boolean; // default: true
   reason?: string;
   language?: string; // for localized messages
+  // License validation options (all disabled by default for backward compatibility)
+  validateAge?: boolean; // default: false - check minimum age requirements
+  validatePrerequisites?: boolean; // default: false - check for required existing licenses
+  validateCompliance?: boolean; // default: false - check for compliance documents
+  applyCredits?: boolean; // default: false - apply training hour reductions
+  skipValidationErrors?: boolean; // default: false - continue despite validation errors
 }
 
 export interface RemoveClassRequest {
@@ -72,6 +85,9 @@ export interface ClassAssignmentResult {
   documentsGenerated: number;
   documentsFailed: number;
   warnings: string[];
+  // License validation results
+  validationResults?: Map<string, FullValidationResult>;
+  creditsApplied?: Map<string, CreditCalculationResult[]>;
 }
 
 export interface ClassRemovalResult {
@@ -355,22 +371,70 @@ async function transferTheoryProgressFromExistingClasses(
  * 1. Validates the student and classes exist
  * 2. Validates training hours are configured
  * 3. Checks price list compatibility (warning only)
- * 4. Creates training progress records
- * 5. Triggers document generation for new classes
- * 6. Creates audit log entry
+ * 4. Validates license requirements (age, prerequisites, compliance)
+ * 5. Calculates and applies training hour credits
+ * 6. Creates training progress records
+ * 7. Triggers document generation for new classes
+ * 8. Creates audit log entry
  */
 export async function assignClassesToStudent(
   request: AssignClassRequest
 ): Promise<ClassAssignmentResult> {
-  const { studentId, classIds, assignedBy, generateDocuments = true, reason, language } = request;
+  const {
+    studentId,
+    classIds,
+    assignedBy,
+    generateDocuments = true,
+    reason,
+    language,
+    validateAge = false,
+    validatePrerequisites = false,
+    validateCompliance = false,
+    applyCredits: _applyCredits = false,
+    skipValidationErrors = false,
+  } = request;
 
   const warnings: string[] = [];
   let trainingProgressCreated = 0;
   let documentsGenerated = 0;
   let documentsFailed = 0;
+  const validationResults = new Map<string, FullValidationResult>();
+  const creditsApplied = new Map<string, CreditCalculationResult[]>();
 
   // Validate classes exist
   await validateClasses(classIds);
+
+  // Perform license validation for each class if enabled
+  if (validateAge || validatePrerequisites || validateCompliance) {
+    for (const classId of classIds) {
+      const validation = await performFullValidation(studentId, classId, {
+        language,
+        skipPrerequisiteCheck: !validatePrerequisites,
+        skipComplianceCheck: !validateCompliance,
+      });
+
+      validationResults.set(classId, validation);
+
+      // Add warnings from validation
+      warnings.push(...validation.warnings);
+
+      // Check for blocking errors
+      if (!validation.isValid && !skipValidationErrors) {
+        const classRecord = await prisma.class.findUnique({
+          where: { id: classId },
+          select: { name: true },
+        });
+        throw new BadRequestError(
+          `Cannot assign class ${classRecord?.name || classId}: ${validation.errors.join(", ")}`
+        );
+      }
+
+      // Store credit calculations
+      if (validation.creditCalculations.length > 0) {
+        creditsApplied.set(classId, validation.creditCalculations);
+      }
+    }
+  }
 
   // Run validations and core operations in a transaction
   const result = await prisma.$transaction(async tx => {
@@ -429,7 +493,7 @@ export async function assignClassesToStudent(
     // Get training hours for classes needing new progress
     let trainingHoursToCreate: {
       class_id: string;
-      type: string;
+      type: TrainingHoursType;
       mandatory_hours: number;
       id: string;
     }[] = [];
@@ -451,22 +515,36 @@ export async function assignClassesToStudent(
     }
 
     // Connect classes to student and create training progress
+    // Apply credit reductions if available
+    const trainingProgressData = trainingHoursToCreate.map(th => {
+      // Check if we have credits for this class and training type
+      const classCredits = creditsApplied.get(th.class_id);
+      const credit = classCredits?.find(c => c.trainingType === th.type);
+
+      // Apply credit reduction to mandatory hours
+      const effectiveMandatoryHours = credit
+        ? Math.max(0, th.mandatory_hours - credit.creditApplied)
+        : th.mandatory_hours;
+
+      return {
+        class_id: th.class_id,
+        completed_hours: 0,
+        mandatory_hours: effectiveMandatoryHours,
+        type: th.type,
+        training_hour_id: th.id,
+      };
+    });
+
     await tx.student.update({
       where: { id: studentId },
       data: {
         classes: {
           connect: newClassIds.map(id => ({ id })),
         },
-        ...(trainingHoursToCreate.length > 0 && {
+        ...(trainingProgressData.length > 0 && {
           trainings_progress: {
             createMany: {
-              data: trainingHoursToCreate.map(th => ({
-                class_id: th.class_id,
-                completed_hours: 0,
-                mandatory_hours: th.mandatory_hours,
-                type: th.type,
-                training_hour_id: th.id,
-              })),
+              data: trainingProgressData,
             },
           },
         }),
@@ -489,7 +567,7 @@ export async function assignClassesToStudent(
           where: {
             student_id: studentId,
             class_id: newClassId,
-            type: "Theorie",
+            type: "THEORY",
             deleted_at: null,
             archived_at: null,
           },
@@ -601,6 +679,8 @@ export async function assignClassesToStudent(
     documentsGenerated,
     documentsFailed,
     warnings,
+    validationResults: validationResults.size > 0 ? validationResults : undefined,
+    creditsApplied: creditsApplied.size > 0 ? creditsApplied : undefined,
   };
 }
 

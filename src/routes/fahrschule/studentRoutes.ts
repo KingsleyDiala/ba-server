@@ -13,6 +13,7 @@ import {
   signStudentDocumentController,
   getStudentFormDependenciesController,
   validateStudentEmailController,
+  validateEligibilityController,
   assignClassesToStudentController,
   removeClassFromStudentController,
   getStudentClassesController,
@@ -57,6 +58,14 @@ studentRoutes.get(
   authorizeAccountPermissions("READ_USERS"),
   validateStudentEmail,
   validateStudentEmailController
+);
+
+// Validate student eligibility for license classes before registration
+studentRoutes.post(
+  "/validate-eligibility",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_USERS"),
+  validateEligibilityController
 );
 
 studentRoutes

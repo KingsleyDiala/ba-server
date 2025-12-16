@@ -211,6 +211,36 @@ export function createServiceMessages(language: string = "en") {
       vehicleUnassigned: () => tSuccess("instructor.vehicle_unassigned"),
     },
 
+    // License validation service messages
+    license: {
+      classNotFound: () => tError("license.class_not_found"),
+      noAgeRestrictions: () => tError("license.no_age_restrictions"),
+      ageRequirementNotMet: (minAge: number, studentAge: number) =>
+        tError("license.age_requirement_not_met", { minAge, studentAge }),
+      examAgeNotMet: (minAge: number, studentAge: number) =>
+        tError("license.exam_age_not_met", { minAge, studentAge }),
+      noPrerequisitesRequired: () => tError("license.no_prerequisites_required"),
+      missingPrerequisites: (classes: string) =>
+        tError("license.missing_prerequisites", { classes }),
+      holdingPeriodNotMet: (className: string, minMonths: number, currentMonths: number) =>
+        tError("license.holding_period_not_met", { className, minMonths, currentMonths }),
+      missingOrExpiredDocuments: (documents: string) =>
+        tError("license.missing_or_expired_documents", { documents }),
+      pendingLicenseVerification: (classes: string) =>
+        tError("license.pending_license_verification", { classes }),
+      rejectedLicenseVerification: (classes: string) =>
+        tError("license.rejected_license_verification", { classes }),
+      bf17Eligible: () => tError("license.bf17_eligible"),
+      trainingCreditsApply: (creditInfo: string) =>
+        tError("license.training_credits_apply", { creditInfo }),
+      canStartTraining: (className: string) =>
+        tSuccess("license.can_start_training", { className }),
+      cannotStartTraining: (className: string) =>
+        tError("license.cannot_start_training", { className }),
+      prerequisiteCheckSkipped: (message: string) =>
+        tError("license.prerequisite_check_skipped", { message }),
+    },
+
     // Custom error (fallback for specific cases)
     custom: (key: string, options?: any) => tError(key, options),
   };

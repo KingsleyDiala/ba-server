@@ -928,7 +928,7 @@ describe("Lesson Attendance Service", () => {
         id: "progress-1",
         student_id: "student-1",
         class_id: "class-1",
-        type: "Theorie",
+        type: "THEORY",
         completed_hours: 5,
       };
 

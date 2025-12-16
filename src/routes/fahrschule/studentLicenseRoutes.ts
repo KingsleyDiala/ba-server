@@ -1,0 +1,183 @@
+/**
+ * Student License Routes
+ *
+ * Routes for managing student license-related data:
+ * - GET/POST   /students/:studentId/existing-licenses
+ * - PATCH/DELETE /students/:studentId/existing-licenses/:id
+ * - GET/POST   /students/:studentId/compliance-documents
+ * - PATCH/DELETE /students/:studentId/compliance-documents/:id
+ * - GET/POST   /students/:studentId/exams
+ * - PATCH/DELETE /students/:studentId/exams/:id
+ * - GET/POST   /students/:studentId/license-applications
+ * - PATCH/DELETE /students/:studentId/license-applications/:id
+ * - GET        /students/:studentId/validate/:classId
+ */
+
+import express from "express";
+import {
+  getExistingLicenses,
+  createExistingLicense,
+  updateExistingLicense,
+  removeExistingLicense,
+  getComplianceDocuments,
+  createComplianceDocument,
+  updateComplianceDocument,
+  removeComplianceDocument,
+  getExams,
+  createExam,
+  updateExam,
+  removeExam,
+  getLicenseApplications,
+  createApplication,
+  updateApplication,
+  removeApplication,
+  validateForClass,
+} from "@/controllers/fahrschule/studentLicenseController.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+
+const studentLicenseRoutes = express.Router();
+
+// Note: fileUpload() is already applied via studentRoutes which shares the same base path
+// No need to apply it again here
+
+// ============================================================================
+// Existing Licenses
+// ============================================================================
+
+// GET /students/:studentId/existing-licenses
+studentLicenseRoutes.get("/:studentId/existing-licenses", authenticateAccount, getExistingLicenses);
+
+// POST /students/:studentId/existing-licenses
+studentLicenseRoutes.post(
+  "/:studentId/existing-licenses",
+  authenticateAccount,
+  auditLogMiddleware("StudentExistingLicense"),
+  createExistingLicense
+);
+
+// PATCH /students/:studentId/existing-licenses/:id
+studentLicenseRoutes.patch(
+  "/:studentId/existing-licenses/:id",
+  authenticateAccount,
+  auditLogMiddleware("StudentExistingLicense"),
+  updateExistingLicense
+);
+
+// DELETE /students/:studentId/existing-licenses/:id
+studentLicenseRoutes.delete(
+  "/:studentId/existing-licenses/:id",
+  authenticateAccount,
+  auditLogMiddleware("StudentExistingLicense"),
+  removeExistingLicense
+);
+
+// ============================================================================
+// Compliance Documents
+// ============================================================================
+
+// GET /students/:studentId/compliance-documents
+studentLicenseRoutes.get(
+  "/:studentId/compliance-documents",
+  authenticateAccount,
+  getComplianceDocuments
+);
+
+// POST /students/:studentId/compliance-documents
+studentLicenseRoutes.post(
+  "/:studentId/compliance-documents",
+  authenticateAccount,
+  auditLogMiddleware("StudentComplianceDocument"),
+  createComplianceDocument
+);
+
+// PATCH /students/:studentId/compliance-documents/:id
+studentLicenseRoutes.patch(
+  "/:studentId/compliance-documents/:id",
+  authenticateAccount,
+  auditLogMiddleware("StudentComplianceDocument"),
+  updateComplianceDocument
+);
+
+// DELETE /students/:studentId/compliance-documents/:id
+studentLicenseRoutes.delete(
+  "/:studentId/compliance-documents/:id",
+  authenticateAccount,
+  auditLogMiddleware("StudentComplianceDocument"),
+  removeComplianceDocument
+);
+
+// ============================================================================
+// Exams
+// ============================================================================
+
+// GET /students/:studentId/exams
+studentLicenseRoutes.get("/:studentId/exams", authenticateAccount, getExams);
+
+// POST /students/:studentId/exams
+studentLicenseRoutes.post(
+  "/:studentId/exams",
+  authenticateAccount,
+  auditLogMiddleware("StudentExam"),
+  createExam
+);
+
+// PATCH /students/:studentId/exams/:id
+studentLicenseRoutes.patch(
+  "/:studentId/exams/:id",
+  authenticateAccount,
+  auditLogMiddleware("StudentExam"),
+  updateExam
+);
+
+// DELETE /students/:studentId/exams/:id
+studentLicenseRoutes.delete(
+  "/:studentId/exams/:id",
+  authenticateAccount,
+  auditLogMiddleware("StudentExam"),
+  removeExam
+);
+
+// ============================================================================
+// License Applications
+// ============================================================================
+
+// GET /students/:studentId/license-applications
+studentLicenseRoutes.get(
+  "/:studentId/license-applications",
+  authenticateAccount,
+  getLicenseApplications
+);
+
+// POST /students/:studentId/license-applications
+studentLicenseRoutes.post(
+  "/:studentId/license-applications",
+  authenticateAccount,
+  auditLogMiddleware("LicenseApplication"),
+  createApplication
+);
+
+// PATCH /students/:studentId/license-applications/:id
+studentLicenseRoutes.patch(
+  "/:studentId/license-applications/:id",
+  authenticateAccount,
+  auditLogMiddleware("LicenseApplication"),
+  updateApplication
+);
+
+// DELETE /students/:studentId/license-applications/:id
+studentLicenseRoutes.delete(
+  "/:studentId/license-applications/:id",
+  authenticateAccount,
+  auditLogMiddleware("LicenseApplication"),
+  removeApplication
+);
+
+// ============================================================================
+// Validation
+// ============================================================================
+
+// GET /students/:studentId/validate/:classId
+studentLicenseRoutes.get("/:studentId/validate/:classId", authenticateAccount, validateForClass);
+
+export default studentLicenseRoutes;

@@ -37,6 +37,8 @@ import taxRateRoutes from "@/routes/fahrschule/static-data/taxRateRoutes.js";
 import priceListEntryTypeRoutes from "@/routes/fahrschule/static-data/priceListEntryTypesRoutes.js";
 import trainingDetailRoutes from "@/routes/fahrschule/trainingDetailsRoutes.js";
 import creditTransactionRoutes from "@/routes/fahrschule/creditTransactionRoutes.js";
+import studentLicenseRoutes from "@/routes/fahrschule/studentLicenseRoutes.js";
+import licenseRulesRoutes from "@/routes/fahrschule/licenseRulesRoutes.js";
 import { errorHandler, notFound } from "@/middleware/errorMiddleware.js";
 import * as dotenv from "dotenv";
 import invoiceRoutes from "@/routes/fahrschule/invoice-routes.js";
@@ -150,6 +152,8 @@ export function createServer() {
   app.use("/api/v1/fahrschule/training-details", customLimiter, trainingDetailRoutes);
   app.use("/api/v1/fahrschule/featured-images", customLimiter, featuredImageRouter);
   app.use("/api/v1/fahrschule/credit-transactions", customLimiter, creditTransactionRoutes);
+  app.use("/api/v1/fahrschule/students", customLimiter, studentLicenseRoutes);
+  app.use("/api/v1/fahrschule/license-rules", customLimiter, licenseRulesRoutes);
 
   app.get("/", (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });

@@ -1,4 +1,4 @@
-import { Prisma, TrainingHours } from "@prisma/client";
+import { Prisma, TrainingHours, TrainingHoursType } from "@prisma/client";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
@@ -6,10 +6,50 @@ import prisma from "../../../prismaClient.js";
 import { checkClassExist } from "./classes.js";
 import { priceListEntryTypeService } from "./priceLists.js";
 
-// Return all training details
+/**
+ * Maps a product name to a TrainingHoursType enum value.
+ * This is used to maintain backward compatibility with the old string-based type system.
+ */
+function mapProductNameToTrainingType(productName: string): TrainingHoursType {
+  const lowerName = productName.toLowerCase();
+
+  if (lowerName.includes("theorie") || lowerName.includes("theory")) {
+    return TrainingHoursType.THEORY;
+  }
+  if (lowerName.includes("autobahn") || lowerName.includes("highway")) {
+    return TrainingHoursType.SPECIAL_HIGHWAY;
+  }
+  if (
+    lowerName.includes("überland") ||
+    lowerName.includes("uberland") ||
+    lowerName.includes("rural")
+  ) {
+    return TrainingHoursType.SPECIAL_RURAL;
+  }
+  if (
+    lowerName.includes("nacht") ||
+    lowerName.includes("night") ||
+    lowerName.includes("beleuchtung")
+  ) {
+    return TrainingHoursType.SPECIAL_NIGHT;
+  }
+  if (lowerName.includes("simulator")) {
+    return TrainingHoursType.SIMULATOR;
+  }
+  // Default to PRACTICAL for all driving-related types
+  return TrainingHoursType.PRACTICAL;
+}
+
+// Return all training details (only for active classes)
 async function getAllTrainingDetailsService() {
   const record = await prisma.trainingHours.findMany({
-    where: { deleted_at: null },
+    where: {
+      deleted_at: null,
+      class: {
+        is_active: true,
+        deleted_at: null,
+      },
+    },
     include: {
       class: true,
       product: true,
@@ -86,20 +126,22 @@ async function createTrainingDetailService(
   }
 
   // Validate type
+  // Get product info early to determine the training type
+  const product = await priceListEntryTypeService.getById(props.type);
+  const trainingType = mapProductNameToTrainingType(product.name);
+
   if (!props.duplicate_class_details) {
     const records = await prisma.trainingHours.findFirst({
-      where: { class_id: props.class_id, type: props.type, deleted_at: null },
+      where: { class_id: props.class_id, type: trainingType, deleted_at: null },
       include: { class: true },
     });
     if (records) {
       throw new ConflictError(
-        `Die Klasse ${records.class.name} hat bereits der ${props.type}. Wähle eine andere Ausbildungsart.`,
+        `Die Klasse ${records.class.name} hat bereits der ${product.name}. Wähle eine andere Ausbildungsart.`,
         { duplicate: records }
       );
     }
   }
-
-  const product = await priceListEntryTypeService.getById(props.type);
 
   // Ensure that type which is Ausbildungsart and class_id are not existing simultaneously in a record
   const existing = await prisma.trainingHours.findFirst({
@@ -122,7 +164,7 @@ async function createTrainingDetailService(
       data: {
         class: { connect: { id: props.class_id } },
         mandatory_hours: props.mandatory_hours,
-        type: product.name,
+        type: trainingType,
         mins_per_hour: props.mins_per_hour,
         product: { connect: { id: props.type } },
       },
@@ -224,18 +266,23 @@ async function updateTrainingDetailsService(
   }
 
   // Insure new type does not a duplicate in the class category
+  let newTrainingType: TrainingHoursType | undefined;
   if (payload.type) {
+    const productForType = await priceListEntryTypeService.getById(payload.type);
+    newTrainingType = mapProductNameToTrainingType(productForType.name);
+
     const records = await prisma.trainingHours.findFirst({
       where: {
         class_id: trainingToUpdate.class_id,
-        type: payload.type,
+        type: newTrainingType,
         deleted_at: null,
+        id: { not: id },
       },
       include: { class: true },
     });
     if (records) {
       throw new ConflictError(
-        `Die Klasse ${records.class.name} hat bereits der ${payload.type}. Wähle eine andere Ausbildungsart.`,
+        `Die Klasse ${records.class.name} hat bereits der ${productForType.name}. Wähle eine andere Ausbildungsart.`,
         { duplicate: records }
       );
     }
@@ -246,34 +293,35 @@ async function updateTrainingDetailsService(
   // If payload.type or payload.class_id exist, ensure that it will not cause a duplicate
   if ((payload.type || payload.class_id) && product) {
     const newClassId = payload.class_id ?? trainingToUpdate.class_id;
-    const newType = payload.type ? payload.type : trainingToUpdate.product_id;
+    const typeToCheck = newTrainingType ?? trainingToUpdate.type;
 
     const duplicate = await prisma.trainingHours.findFirst({
       where: {
         id: { not: id },
         class_id: newClassId,
-        type: newType,
+        type: typeToCheck,
         deleted_at: null,
       },
     });
 
     if (duplicate) {
       throw new ConflictError(
-        `Die Klasse hat bereits der ${newType}. Wähle eine andere Ausbildungsart oder Klasse.`,
+        `Die Klasse hat bereits der ${product.name}. Wähle eine andere Ausbildungsart oder Klasse.`,
         { duplicate }
       );
     }
   }
 
-  const data: Prisma.TrainingHoursUpdateInput = { ...payload };
+  // Build update data without spreading payload.type (which is product ID, not TrainingHoursType)
+  const data: Prisma.TrainingHoursUpdateInput = {};
   if (payload.class_id !== undefined) {
     data.class = { connect: { id: payload.class_id } };
   }
   if (payload.mandatory_hours !== undefined) {
     data.mandatory_hours = payload.mandatory_hours;
   }
-  if (product !== undefined && payload.type) {
-    data.type = product.name;
+  if (product !== undefined && payload.type && newTrainingType) {
+    data.type = newTrainingType;
     data.product = { connect: { id: payload.type } };
   }
   if (payload.mins_per_hour !== undefined) {

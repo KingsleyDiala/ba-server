@@ -201,7 +201,7 @@ async function reverseProgressForRemovedStudent(
       where: {
         student_id: studentId,
         class_id: classId,
-        type: "Theorie",
+        type: "THEORY",
         deleted_at: null,
       },
     });
@@ -286,7 +286,7 @@ async function incrementProgressForStudent(
         where: {
           student_id: studentId,
           class_id: cls.id,
-          type: "Theorie",
+          type: "THEORY",
           deleted_at: null,
         },
       });

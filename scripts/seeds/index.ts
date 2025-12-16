@@ -5,6 +5,8 @@ import { seedLicenseClasses } from "./classes.js";
 import { seedBranchesAndVehicles } from "./branches-and-vehicles.js";
 import { seedPaymentMethods } from "./payment-methods.js";
 import { seedDocumentLayoutConfig } from "./document-layout-config.js";
+import { seedTrainingHoursData } from "./training-hours.js";
+import { seedDefaultPriceList } from "./default-price-list.js";
 
 // Initialize Prisma Client
 const prisma = new PrismaClient();
@@ -37,6 +39,12 @@ export async function runAllSeeds() {
     console.log("\n6. Seeding document layout configuration...");
     await seedDocumentLayoutConfig();
 
+    console.log("\n7. Seeding training hours (regulatory requirements)...");
+    await seedTrainingHoursData();
+
+    console.log("\n8. Seeding default price list...");
+    await seedDefaultPriceList();
+
     console.log("\n==========================================");
     console.log("All seeds completed successfully!");
     console.log("==========================================");
@@ -68,6 +76,9 @@ async function printSummary() {
       prisma.class.count({ where: { is_active: true } }),
       prisma.branch.count({ where: { is_active: true } }),
       prisma.vehicle.count(),
+      prisma.trainingHours.count(),
+      prisma.priceList.count({ where: { deleted_at: null } }),
+      prisma.priceListItem.count({ where: { deleted_at: null } }),
     ]);
 
     const [
@@ -78,6 +89,9 @@ async function printSummary() {
       licenseClasses,
       activeBranches,
       vehicles,
+      trainingHours,
+      priceLists,
+      priceListItems,
     ] = counts;
 
     console.log(`Tax Rates: ${taxRates}`);
@@ -87,6 +101,9 @@ async function printSummary() {
     console.log(`License Classes: ${licenseClasses}`);
     console.log(`Active Branches: ${activeBranches}`);
     console.log(`Vehicles: ${vehicles}`);
+    console.log(`Training Hours Configs: ${trainingHours}`);
+    console.log(`Price Lists: ${priceLists}`);
+    console.log(`Price List Items: ${priceListItems}`);
 
     console.log("-------------------");
   } catch (error) {

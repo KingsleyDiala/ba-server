@@ -131,6 +131,10 @@ model Account {
   refresh_tokens         RefreshToken[]
   sessions               Session[]
   notifications          Notification[]
+  
+  // License training system relations (as verifier)
+  verified_licenses      StudentExistingLicense[]    @relation("LicenseVerifier")
+  verified_compliance    StudentComplianceDocument[] @relation("ComplianceVerifier")
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -345,6 +349,12 @@ model Student {
   tests               TestPlanner[]          @relation("StudentToTestPlanner")
   courses             TrainingCourse[]       @relation("StudentToTrainingCourse")
   tuvs                Tuv[]                  @relation("StudentToTuv")
+  
+  // License training system relations
+  existing_licenses       StudentExistingLicense[]
+  compliance_documents    StudentComplianceDocument[]
+  exams                   StudentExam[]
+  license_applications    LicenseApplication[]
 }
 
 model Availability {
@@ -523,6 +533,8 @@ model File {
   document_layout_logos       DocumentLayoutConfiguration[] @relation("DocumentLayoutLogo")
   document_layout_signatures  DocumentLayoutConfiguration[] @relation("DocumentLayoutSignature")
   lesson_attendances          LessonAttendance[]
+  compliance_documents        StudentComplianceDocument[]   @relation("ComplianceDocumentFile")
+  existing_licenses           StudentExistingLicense[]      @relation("ExistingLicenseFile")
 }
 
 model FeaturedImage {
@@ -618,7 +630,7 @@ model TrainingAppointment {
 model TrainingHours {
   id                String              @id @default(uuid())
   class_id          String
-  type              String              @db.VarChar(50)
+  type              TrainingHoursType   // Standardized to enum
   mandatory_hours   Int
   created_at        DateTime            @default(now()) @db.Timestamp(6)
   deleted_at        DateTime?           @db.Timestamp(6)
@@ -632,20 +644,21 @@ model TrainingHours {
 }
 
 model TrainingProgress {
-  id               String         @id @default(uuid())
+  id               String                 @id @default(uuid())
   mandatory_hours  Int
   completed_hours  Int
-  created_at       DateTime       @default(now()) @db.Timestamp(6)
-  deleted_at       DateTime?      @db.Timestamp(6)
+  created_at       DateTime               @default(now()) @db.Timestamp(6)
+  deleted_at       DateTime?              @db.Timestamp(6)
   student_id       String
   class_id         String
-  archived_at      DateTime?      @db.Timestamp(6)
-  updated_at       DateTime       @updatedAt
-  type             String         @db.VarChar(50)
+  archived_at      DateTime?              @db.Timestamp(6)
+  updated_at       DateTime               @updatedAt
+  type             TrainingHoursType      // Standardized to enum
+  status           TrainingProgressStatus @default(NOT_STARTED)
   training_hour_id String?
-  class            Class          @relation(fields: [class_id], references: [id])
-  student          Student        @relation(fields: [student_id], references: [id])
-  training_hour    TrainingHours? @relation(fields: [training_hour_id], references: [id])
+  class            Class                  @relation(fields: [class_id], references: [id])
+  student          Student                @relation(fields: [student_id], references: [id])
+  training_hour    TrainingHours?         @relation(fields: [training_hour_id], references: [id])
 }
 
 model Tuv {
@@ -687,6 +700,15 @@ model Class {
   testPlanners       TestPlanner[]         @relation("ClassToTestPlanner")
   trainingCourses    TrainingCourse[]      @relation("ClassToTrainingCourse")
   vehicles           Vehicle[]             @relation("ClassToVehicle")
+  
+  // License training system relations
+  prerequisites_for       LicensePrerequisite[]    @relation("PrerequisiteTarget")
+  prerequisite_of         LicensePrerequisite[]    @relation("PrerequisiteRequired")
+  credit_rules_source     LicenseCreditRule[]      @relation("CreditRuleSource")
+  credit_rules_target     LicenseCreditRule[]      @relation("CreditRuleTarget")
+  existing_licenses       StudentExistingLicense[] @relation("ExistingLicenseClass")
+  exams                   StudentExam[]            @relation("ExamClass")
+  license_applications    LicenseApplication[]     @relation("ApplicationClass")
 }
 
 model TrainingCourse {
@@ -1269,3 +1291,267 @@ enum NotificationPriority {
   HIGH
   URGENT
 }
+
+// ============================================================================
+// LICENSE TRAINING SYSTEM - Prerequisites, Credits, Compliance
+// ============================================================================
+
+// Training hours types (standardized for German driving schools)
+enum TrainingHoursType {
+  // Core types
+  THEORY                    // Theory lessons (Theorie / Unterweisung)
+  PRACTICAL                 // Generic practical driving (Übungsfahrt)
+  SIMULATOR                 // Simulator hours (Simulatorstunde)
+  
+  // Special drives (legally mandated)
+  SPECIAL_HIGHWAY           // Highway special drive (Autobahnfahrt)
+  SPECIAL_RURAL             // Cross-country special drive (Überlandfahrt)
+  SPECIAL_NIGHT             // Night special drive (Nachtfahrt)
+  
+  // Specific practical types
+  BASIC_DRIVING_TASK        // Basic driving task (Grundfahraufgabe)
+  PRACTICE_TYPE1            // Practice drive type 1 (Übungsfahrt Typ 1)
+  PRACTICE_TYPE2            // Practice drive type 2 (Übungsfahrt Typ 2)
+  MANUAL_TRANSMISSION       // Manual transmission lesson (Schaltstunde)
+  MANUAL_COMPETENCY         // Manual competency test for B197 (Schaltkompetenz)
+  TEST_DRIVE                // Test drive (Testfahrt)
+  OBSERVATION               // Observation drive (Beobachtungsfahrt)
+  PRACTICAL_EXERCISE        // Practical exercise (Praktische Übung)
+  EXAM_DRIVE                // Exam drive (Prüfungsfahrt)
+  
+  // Other
+  MISSED_LESSON             // Missed lesson / no-show (Fehlstunde)
+  OTHER                     // Other (Sonstige)
+}
+
+// Training progress status for sequencing
+enum TrainingProgressStatus {
+  PREREQUISITE_PENDING  // Waiting for prerequisite class to complete
+  NOT_STARTED           // Prerequisites met, but training not yet started
+  IN_PROGRESS           // Currently in training
+  READY_FOR_EXAM        // Training complete, ready for exam
+  EXAM_SCHEDULED        // Exam date set
+  COMPLETED             // All exams passed, license obtained
+  ARCHIVED              // Archived (e.g., student left school)
+}
+
+// Compliance document types (First Aid, Eye Test, etc.)
+enum ComplianceDocumentType {
+  FIRST_AID             // Erste Hilfe Kurs (9 units, lifetime validity)
+  EYE_TEST_GROUP1       // Sehtest for B, BE, A, etc. (2 year validity)
+  EYE_TEST_GROUP2       // Full medical exam for C, D (5 year validity)
+  MEDICAL_EXAM          // Full medical assessment for C, D classes
+  BIOMETRIC_PHOTO       // Photo for license application
+}
+
+// Status for compliance documents
+enum ComplianceDocumentStatus {
+  PENDING_SUBMISSION    // Not yet submitted
+  PENDING_VERIFICATION  // Submitted, awaiting admin verification
+  VERIFIED              // Admin verified
+  REJECTED              // Admin rejected (invalid document)
+  EXPIRED               // Document has expired
+}
+
+// Exam types
+enum ExamType {
+  THEORY                // Theory exam
+  PRACTICAL             // Practical driving exam
+}
+
+// Exam result
+enum ExamResult {
+  PASSED
+  FAILED
+  CANCELLED             // Student cancelled before exam
+  NO_SHOW               // Student didn't appear
+}
+
+// Credit rule types
+enum CreditRuleType {
+  REDUCE_HOURS          // Reduce by fixed number of hours
+  REDUCE_PERCENT        // Reduce by percentage
+  WAIVE                 // Completely waive requirement
+}
+
+// License application (TÜV Führerscheinantrag) status
+enum ApplicationStatus {
+  NOT_STARTED           // Haven't started application
+  DOCUMENTS_PENDING     // Gathering required documents
+  SUBMITTED             // Submitted to authority
+  APPROVED              // Approved, can schedule exam
+  REJECTED              // Rejected (missing documents, etc.)
+  EXPIRED               // Application expired (needs renewal)
+}
+
+// Existing license verification status
+enum LicenseVerificationStatus {
+  PENDING               // Awaiting verification
+  VERIFIED              // Admin verified
+  REJECTED              // Admin rejected
+}
+
+// License prerequisites: What's needed to train for a class
+model LicensePrerequisite {
+  id                String   @id @default(uuid()) @db.VarChar(36)
+  target_class_id   String   // The class student wants to get
+  required_class_id String?  // Required existing license (null if none required)
+  min_age           Int      // Minimum age to START training
+  exam_min_age      Int      // Minimum age to TAKE exam
+  min_months_held   Int?     // How long required_class must be held (for upgrades)
+  allows_bf17       Boolean  @default(false) // Begleitetes Fahren mit 17
+  notes             String?  @db.VarChar(500)
+  is_active         Boolean  @default(true)
+  created_at        DateTime @default(now()) @db.Timestamp(6)
+  updated_at        DateTime @updatedAt @db.Timestamp(6)
+  deleted_at        DateTime? @db.Timestamp(6)
+
+  target_class      Class    @relation("PrerequisiteTarget", fields: [target_class_id], references: [id])
+  required_class    Class?   @relation("PrerequisiteRequired", fields: [required_class_id], references: [id])
+
+  @@unique([target_class_id, required_class_id])
+  @@index([target_class_id])
+  @@index([is_active])
+  @@map("license_prerequisites")
+}
+
+// License credit rules: Reductions when upgrading licenses
+model LicenseCreditRule {
+  id                String          @id @default(uuid()) @db.VarChar(36)
+  source_class_id   String          // Class student already has
+  target_class_id   String          // Class student is training for
+  training_type     TrainingHoursType // Which training type gets credit
+  credit_type       CreditRuleType  // How to apply the credit
+  credit_value      Float           // Hours or percentage depending on credit_type
+  min_months_held   Int?            // Source class must be held for X months
+  description       String?         @db.VarChar(500)
+  is_active         Boolean         @default(true)
+  created_at        DateTime        @default(now()) @db.Timestamp(6)
+  updated_at        DateTime        @updatedAt @db.Timestamp(6)
+  deleted_at        DateTime?       @db.Timestamp(6)
+
+  source_class      Class           @relation("CreditRuleSource", fields: [source_class_id], references: [id])
+  target_class      Class           @relation("CreditRuleTarget", fields: [target_class_id], references: [id])
+
+  @@unique([source_class_id, target_class_id, training_type])
+  @@index([source_class_id])
+  @@index([target_class_id])
+  @@index([is_active])
+  @@map("license_credit_rules")
+}
+
+// Student's existing licenses (before joining the school)
+model StudentExistingLicense {
+  id                  String                    @id @default(uuid()) @db.VarChar(36)
+  student_id          String
+  class_id            String
+  license_number      String?                   @db.VarChar(50)
+  issue_date          DateTime                  @db.Date
+  expiry_date         DateTime?                 @db.Date // For C, D classes that expire
+  issuing_authority   String?                   @db.VarChar(100) // e.g., "Landratsamt München"
+  is_bf17             Boolean                   @default(false) // Was this a BF17 license?
+  restrictions        String?                   @db.VarChar(200) // e.g., "Brille erforderlich"
+  file_id             String?                   // Optional proof document (scan of license)
+  status              LicenseVerificationStatus @default(PENDING)
+  verified_by         String?                   // Account ID of verifier
+  verified_at         DateTime?                 @db.Timestamp(6)
+  rejection_reason    String?                   @db.VarChar(500)
+  created_at          DateTime                  @default(now()) @db.Timestamp(6)
+  updated_at          DateTime                  @updatedAt @db.Timestamp(6)
+  deleted_at          DateTime?                 @db.Timestamp(6)
+
+  student             Student                   @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  class               Class                     @relation("ExistingLicenseClass", fields: [class_id], references: [id])
+  verifier            Account?                  @relation("LicenseVerifier", fields: [verified_by], references: [id])
+  file                File?                     @relation("ExistingLicenseFile", fields: [file_id], references: [id])
+
+  @@unique([student_id, class_id])
+  @@index([student_id])
+  @@index([status])
+  @@map("student_existing_licenses")
+}
+
+// Compliance documents (First Aid, Eye Test, Medical, Photo)
+model StudentComplianceDocument {
+  id                  String                    @id @default(uuid()) @db.VarChar(36)
+  student_id          String
+  document_type       ComplianceDocumentType
+  issue_date          DateTime                  @db.Date
+  expiry_date         DateTime?                 @db.Date // null for First Aid (lifetime)
+  issuer_name         String?                   @db.VarChar(100) // "DRK München", "Fielmann"
+  certificate_number  String?                   @db.VarChar(50)
+  file_id             String?                   // Scanned document
+  status              ComplianceDocumentStatus  @default(PENDING_SUBMISSION)
+  verified_by         String?
+  verified_at         DateTime?                 @db.Timestamp(6)
+  rejection_reason    String?                   @db.VarChar(500)
+  notes               String?                   @db.VarChar(500)
+  created_at          DateTime                  @default(now()) @db.Timestamp(6)
+  updated_at          DateTime                  @updatedAt @db.Timestamp(6)
+  deleted_at          DateTime?                 @db.Timestamp(6)
+
+  student             Student                   @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  file                File?                     @relation("ComplianceDocumentFile", fields: [file_id], references: [id])
+  verifier            Account?                  @relation("ComplianceVerifier", fields: [verified_by], references: [id])
+
+  @@index([student_id])
+  @@index([document_type])
+  @@index([status])
+  @@index([expiry_date])
+  @@map("student_compliance_documents")
+}
+
+// Student exams (Theory and Practical)
+model StudentExam {
+  id                  String          @id @default(uuid()) @db.VarChar(36)
+  student_id          String
+  class_id            String
+  exam_type           ExamType
+  scheduled_date      DateTime        @db.Timestamp(6)
+  actual_date         DateTime?       @db.Timestamp(6) // When it actually happened
+  result              ExamResult?     // null if not yet taken
+  attempt_number      Int             @default(1) // 1st, 2nd, 3rd attempt
+  examiner_name       String?         @db.VarChar(100)
+  exam_location       String?         @db.VarChar(200) // TÜV location
+  notes               String?         @db.VarChar(500)
+  fee_amount          Decimal?        @db.Decimal(10, 2)
+  fee_paid            Boolean         @default(false)
+  created_at          DateTime        @default(now()) @db.Timestamp(6)
+  updated_at          DateTime        @updatedAt @db.Timestamp(6)
+  deleted_at          DateTime?       @db.Timestamp(6)
+
+  student             Student         @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  class               Class           @relation("ExamClass", fields: [class_id], references: [id])
+
+  @@index([student_id])
+  @@index([class_id])
+  @@index([exam_type])
+  @@index([scheduled_date])
+  @@map("student_exams")
+}
+
+// License Application (Führerscheinantrag / TÜV application tracking)
+model LicenseApplication {
+  id                  String            @id @default(uuid()) @db.VarChar(36)
+  student_id          String
+  class_id            String            // Can have multiple applications for different classes
+  status              ApplicationStatus @default(NOT_STARTED)
+  submission_date     DateTime?         @db.Date
+  approval_date       DateTime?         @db.Date
+  expiry_date         DateTime?         @db.Date // Application expires if exam not taken
+  rejection_reason    String?           @db.VarChar(500)
+  authority_reference String?           @db.VarChar(50) // TÜV/authority reference number
+  notes               String?           @db.VarChar(500)
+  created_at          DateTime          @default(now()) @db.Timestamp(6)
+  updated_at          DateTime          @updatedAt @db.Timestamp(6)
+  deleted_at          DateTime?         @db.Timestamp(6)
+
+  student             Student           @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  class               Class             @relation("ApplicationClass", fields: [class_id], references: [id])
+
+  @@unique([student_id, class_id])
+  @@index([student_id])
+  @@index([status])
+  @@map("license_applications")
+}
+

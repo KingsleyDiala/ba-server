@@ -162,6 +162,36 @@
   "student": {
     "classes_assigned": "Successfully assigned {{count}} class(es) to student",
     "class_removed": "Successfully removed class '{{className}}' from student",
-    "classes_updated": "Successfully updated student classes"
+    "classes_updated": "Successfully updated student classes",
+    "form_dependencies_retrieved": "Student form dependencies retrieved successfully"
+  },
+  "license": {
+    "existing_licenses_retrieved": "Existing licenses retrieved successfully",
+    "existing_license_created": "Existing license created successfully",
+    "existing_license_updated": "Existing license updated successfully",
+    "existing_license_deleted": "Existing license deleted successfully",
+    "compliance_documents_retrieved": "Compliance documents retrieved successfully",
+    "compliance_document_created": "Compliance document created successfully",
+    "compliance_document_updated": "Compliance document updated successfully",
+    "compliance_document_deleted": "Compliance document deleted successfully",
+    "exams_retrieved": "Exams retrieved successfully",
+    "exam_created": "Exam created successfully",
+    "exam_updated": "Exam updated successfully",
+    "exam_deleted": "Exam deleted successfully",
+    "applications_retrieved": "License applications retrieved successfully",
+    "application_created": "License application created successfully",
+    "application_updated": "License application updated successfully",
+    "application_deleted": "License application deleted successfully",
+    "eligibility_validated": "Eligibility validated successfully",
+    "validation_completed": "Validation completed successfully",
+    "prerequisites_retrieved": "License prerequisites retrieved successfully",
+    "prerequisite_created": "License prerequisite created successfully",
+    "prerequisite_updated": "License prerequisite updated successfully",
+    "prerequisite_deleted": "License prerequisite deleted successfully",
+    "credit_rules_retrieved": "Credit rules retrieved successfully",
+    "credit_rule_created": "Credit rule created successfully",
+    "credit_rule_updated": "Credit rule updated successfully",
+    "credit_rule_deleted": "Credit rule deleted successfully",
+    "default_rules_imported": "Default German license rules imported successfully"
   }
 }

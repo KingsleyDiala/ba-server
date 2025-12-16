@@ -12,6 +12,7 @@ import {
   validateStudentEmailService,
 } from "@/services/db/fahrschule/students.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { createServiceMessages } from "@/utils/service-translation-helper.js";
 import { UploadedFile } from "express-fileupload";
 import { BadRequestError } from "@/middleware/appError.js";
 import prisma from "@/prismaClient.js";
@@ -46,8 +47,9 @@ const getStudent: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { email }: { id?: string; email?: string } = req.query;
     const { id } = req.params;
+    const language = getLanguageFromReq(req);
 
-    const record = await getStudentService({ id: id, email: email });
+    const record = await getStudentService({ id: id, email: email, language });
 
     res.status(200).json(record);
   } catch (error) {
@@ -64,6 +66,7 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 
     // Get account ID from authenticated user for document creation
     const created_by = (req as any).account?.id;
+    const language = getLanguageFromReq(req);
 
     // Create student with data and auto-generate required documents
     // Document generation happens atomically - if it fails, student creation is rolled back
@@ -71,6 +74,7 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res, next) => {
       ...req.body,
       new_image,
       created_by,
+      language,
     });
 
     res.status(201).json(student);
@@ -85,7 +89,8 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 const updateStudent: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const new_image = req.files?.new_image as UploadedFile | undefined;
-    const data = { ...req.body, ...(new_image && { new_image }) };
+    const language = getLanguageFromReq(req);
+    const data = { ...req.body, ...(new_image && { new_image }), language };
     const { id } = req.params;
 
     // Patch student with new data
@@ -103,9 +108,10 @@ const updateStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 const deleteStudent: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const idsArray = JSON.parse(req.body.ids);
+    const language = getLanguageFromReq(req);
 
     // Delete Record
-    const deletedRecord = await deleteStudentsService(idsArray);
+    const deletedRecord = await deleteStudentsService(idsArray, language);
 
     res.status(200).json(deletedRecord);
   } catch (error) {
@@ -192,8 +198,10 @@ const generateStudentDocumentsController: RequestHandler<
       forceRegenerate = false,
       customVariables = {},
     } = req.body;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
 
-    await validateStudents(studentId);
+    await validateStudents(studentId, language);
     await validateTemplateExists(templateIds);
 
     // Get account ID from authenticated user
@@ -215,7 +223,7 @@ const generateStudentDocumentsController: RequestHandler<
 
       res.status(201).json({
         success: true,
-        message: `Document generation completed`,
+        message: rm.student.documentsGenerated(),
         data: {
           studentId,
           type: "specific",
@@ -244,7 +252,7 @@ const generateStudentDocumentsController: RequestHandler<
 
       res.status(201).json({
         success: true,
-        message: `Successfully generated ${generatedDocuments.length} documents for student`,
+        message: rm.student.documentsGenerated(),
         data: {
           studentId,
           type: "bulk",
@@ -275,6 +283,9 @@ const generateSpecificStudentDocumentController: RequestHandler<
   try {
     const { studentId, templateId } = req.params;
     const { forceRegenerate = false, customVariables = {} } = req.body;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const sm = createServiceMessages(language);
 
     // Get account ID from authenticated user
     const accountId = (req as any).account?.id;
@@ -297,9 +308,7 @@ const generateSpecificStudentDocumentController: RequestHandler<
       const document = results.generatedDocuments[0];
       res.status(201).json({
         success: true,
-        message: forceRegenerate
-          ? "Document regenerated successfully"
-          : "Document generated successfully",
+        message: rm.document.documentGenerated(),
         data: {
           studentId,
           templateId,
@@ -317,7 +326,7 @@ const generateSpecificStudentDocumentController: RequestHandler<
       const skipped = results.skippedDocuments[0];
       res.status(200).json({
         success: true,
-        message: "Document already exists",
+        message: sm.document.activeDocumentExists(),
         data: {
           studentId,
           templateId,
@@ -325,14 +334,13 @@ const generateSpecificStudentDocumentController: RequestHandler<
             reason: skipped.reason,
             existingDocumentId: skipped.existingDocumentId,
           },
-          hint: "Use forceRegenerate: true in request body to regenerate existing document",
         },
       });
     } else if (results.errors.length > 0) {
       const error = results.errors[0];
       res.status(400).json({
         success: false,
-        message: "Failed to generate document",
+        message: sm.document.generationFailed(),
         error: error.error,
         data: {
           studentId,
@@ -342,7 +350,7 @@ const generateSpecificStudentDocumentController: RequestHandler<
     } else if (results.missingTemplates.length > 0) {
       res.status(404).json({
         success: false,
-        message: "Template not found",
+        message: sm.document.templateNotFound(),
         data: {
           studentId,
           templateId,
@@ -351,7 +359,7 @@ const generateSpecificStudentDocumentController: RequestHandler<
     } else {
       res.status(500).json({
         success: false,
-        message: "Unexpected error during document generation",
+        message: sm.general.operationFailed(),
         data: {
           studentId,
           templateId,
@@ -370,8 +378,10 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
   asyncHandler(async (req, res, next) => {
     try {
       const { studentId } = req.params;
+      const language = getLanguageFromReq(req);
+      const sm = createServiceMessages(language);
 
-      await validateStudents(studentId);
+      await validateStudents(studentId, language);
 
       // Import required services
       const { getStudentDocuments } = await import("../../services/document-service.js");
@@ -383,7 +393,7 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
           page: 1,
           limit: 100, // Get all documents
         },
-        (req as any).getLanguage?.() || "en"
+        language
       );
 
       // Get student info with classes and branch
@@ -398,7 +408,7 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
       if (!student) {
         res.status(404).json({
           success: false,
-          message: "Student not found",
+          message: sm.document.studentNotFound(),
         });
         return;
       }
@@ -491,11 +501,13 @@ const signStudentDocumentController: RequestHandler<SignDocumentParams, any, {}>
   async (req, res, next) => {
     try {
       const { documentId } = req.params;
+      const language = getLanguageFromReq(req);
+      const sm = createServiceMessages(language);
 
       await validateDocumentExists(documentId);
 
       if (!req.files || !req.files.signature) {
-        throw new BadRequestError("Signature file is required");
+        throw new BadRequestError(sm.document.signatureFileRequired());
       }
 
       const signatureFile = Array.isArray(req.files.signature)
@@ -520,9 +532,7 @@ const signStudentDocumentController: RequestHandler<SignDocumentParams, any, {}>
       if (signatureType) {
         const VALID_SIGNATURE_TYPES = ["student", "instructor", "guardian"];
         if (!VALID_SIGNATURE_TYPES.includes(signatureType)) {
-          throw new BadRequestError(
-            `Invalid signature type: ${signatureType}. Must be one of: ${VALID_SIGNATURE_TYPES.join(", ")}`
-          );
+          throw new BadRequestError(sm.validation.invalidValue("signatureType"));
         }
       }
 
@@ -541,19 +551,23 @@ const signStudentDocumentController: RequestHandler<SignDocumentParams, any, {}>
 // @desc        Get all student form dependencies in one call
 // route        GET api/v1/fahrschule/students/form-dependencies
 // @access      Private
-const getStudentFormDependenciesController: RequestHandler = asyncHandler(async (_, res, next) => {
-  try {
-    const dependencies = await getStudentFormDependenciesService();
+const getStudentFormDependenciesController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const dependencies = await getStudentFormDependenciesService();
 
-    res.status(200).json({
-      success: true,
-      data: dependencies,
-      message: "Student form dependencies retrieved successfully",
-    });
-  } catch (error) {
-    next(error);
+      res.status(200).json({
+        success: true,
+        data: dependencies,
+        message: rm.student.formDependenciesRetrieved(),
+      });
+    } catch (error) {
+      next(error);
+    }
   }
-});
+);
 
 // @desc        Validate student email availability
 // route        GET api/v1/students/validate-email?email=test@example.com
@@ -561,14 +575,14 @@ const getStudentFormDependenciesController: RequestHandler = asyncHandler(async 
 const validateStudentEmailController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
+    const sm = createServiceMessages(language);
     const { email } = req.query;
 
     if (!email || typeof email !== "string") {
-      throw new BadRequestError(rm.error.general("validation.email_required"));
+      throw new BadRequestError(sm.validation.fieldRequired("email"));
     }
 
-    const result = await validateStudentEmailService(email);
+    const result = await validateStudentEmailService(email, language);
 
     // Return appropriate status code based on result
     const statusCode = result.available && result.valid ? 200 : 400;
@@ -585,6 +599,60 @@ const validateStudentEmailController: RequestHandler = asyncHandler(async (req, 
   }
 });
 
+// @desc        Validate student eligibility before registration
+// route        POST api/v1/students/validate-eligibility
+// @access      Private
+interface ValidateEligibilityBody {
+  birthday: string;
+  class_ids: string[];
+  existing_licenses?: {
+    class_id: string;
+    issue_date: string;
+  }[];
+}
+
+const validateEligibilityController: RequestHandler<{}, any, ValidateEligibilityBody> =
+  asyncHandler(async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const { birthday, class_ids, existing_licenses } = req.body;
+
+      if (!birthday) {
+        throw new BadRequestError(
+          rm.error.general("validation.birthday_required") || "Birthday is required"
+        );
+      }
+
+      if (!class_ids || !Array.isArray(class_ids) || class_ids.length === 0) {
+        throw new BadRequestError(
+          rm.error.general("validation.class_ids_required") || "Class IDs are required"
+        );
+      }
+
+      const { validatePreRegistrationEligibility } = await import(
+        "@/services/db/fahrschule/licenseValidationService.js"
+      );
+
+      const result = await validatePreRegistrationEligibility(
+        birthday,
+        class_ids,
+        existing_licenses || [],
+        language
+      );
+
+      res.status(200).json({
+        success: true,
+        eligible: result.eligible,
+        classes: result.classes,
+        warnings: result.warnings,
+        errors: result.errors,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
 // ============================================================================
 // Student Class Assignment Controllers
 // ============================================================================
@@ -596,11 +664,12 @@ const assignClassesToStudentController: RequestHandler = asyncHandler(async (req
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const sm = createServiceMessages(language);
     const { id } = req.params;
     const { classIds, generateDocuments = true, reason } = req.body;
 
     if (!classIds || !Array.isArray(classIds) || classIds.length === 0) {
-      throw new BadRequestError("Class IDs are required");
+      throw new BadRequestError(sm.validation.idsRequired("class"));
     }
 
     // Get account ID from authenticated user
@@ -671,6 +740,8 @@ const removeClassFromStudentController: RequestHandler = asyncHandler(async (req
 const getStudentClassesController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { id } = req.params;
+    const language = getLanguageFromReq(req);
+    const sm = createServiceMessages(language);
 
     const student = await prisma.student.findUnique({
       where: { id, deleted_at: null },
@@ -697,11 +768,42 @@ const getStudentClassesController: RequestHandler = asyncHandler(async (req, res
             completed_hours: true,
           },
         },
+        existing_licenses: {
+          where: { deleted_at: null },
+          select: {
+            id: true,
+            class_id: true,
+            issue_date: true,
+            expiry_date: true,
+            license_number: true,
+            issuing_authority: true,
+            status: true,
+            verified_at: true,
+            verified_by: true,
+            file_id: true,
+            file: {
+              select: {
+                id: true,
+                original_name: true,
+                type: true,
+                size: true,
+              },
+            },
+            class: {
+              select: {
+                id: true,
+                name: true,
+                description: true,
+                category: true,
+              },
+            },
+          },
+        },
       },
     });
 
     if (!student) {
-      throw new BadRequestError("Student not found");
+      throw new BadRequestError(sm.document.studentNotFound());
     }
 
     // Group training progress by class
@@ -716,6 +818,9 @@ const getStudentClassesController: RequestHandler = asyncHandler(async (req, res
         studentId: student.id,
         studentName: `${student.first_name} ${student.last_name}`,
         classes: classesWithProgress,
+        // Existing licenses - already obtained elsewhere (e.g. previous driving school, foreign license exchange)
+        // Display separately from training classes - these don't need training progress
+        existing_licenses: student.existing_licenses,
       },
     });
   } catch (error) {
@@ -737,6 +842,7 @@ export {
   signStudentDocumentController,
   getStudentFormDependenciesController,
   validateStudentEmailController,
+  validateEligibilityController,
   assignClassesToStudentController,
   removeClassFromStudentController,
   getStudentClassesController,

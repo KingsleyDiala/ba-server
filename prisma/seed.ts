@@ -1,4 +1,4 @@
-import { PrismaClient, VehicleStatus } from "@prisma/client";
+import { PrismaClient, VehicleStatus, TrainingHoursType, CreditRuleType } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -69,7 +69,7 @@ async function PriceListTypes() {
       description: "Basisgebühr für Lehrmaterialien.",
     },
     {
-      name: "Grundfahraufgabe",
+      name: "PRACTICAL",
       description: "Gebühr für die Grundfahraufgabe.",
     },
     {
@@ -83,8 +83,8 @@ async function PriceListTypes() {
     { name: "Übungsfahrt", description: "Gebühr für die Übungsfahrt." },
     { name: "Übungsfahrt Typ 1", description: "Gebühr für Übungsfahrt Typ 1." },
     { name: "Übungsfahrt Typ 2", description: "Gebühr für Übungsfahrt Typ 2." },
-    { name: "Überlandfahrt", description: "Gebühr für die Überlandfahrt." },
-    { name: "Autobahnfahrt", description: "Gebühr für die Autobahnfahrt." },
+    { name: "SPECIAL_RURAL", description: "Gebühr für die Überlandfahrt." },
+    { name: "SPECIAL_HIGHWAY", description: "Gebühr für die Autobahnfahrt." },
     {
       name: "Nachtfahrt/Beleuchtungsfahrt",
       description: "Gebühr für die Beleuchtungsfahrt.",
@@ -145,19 +145,35 @@ async function PriceListTypes() {
   console.log("Price List Item Types seeded.");
 }
 
+interface ClassSeedData {
+  name: string;
+  description: string;
+  category: string;
+  is_active: boolean;
+  training_details: {
+    type: TrainingHoursType;
+    mandatory_hours: number;
+    mins_per_hour: number;
+  }[];
+  chapters: {
+    name: string;
+    description: string;
+  }[];
+}
+
 async function seedClasses() {
-  const classes = [
+  const classes: ClassSeedData[] = [
     {
       name: "A",
       description: "Motorradführerschein für unbegrenzte Leistung",
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 16, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -216,11 +232,11 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 16, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Same as Class A (12 basic + 4 specific)
@@ -287,11 +303,11 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 16, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Same as Class A
@@ -355,8 +371,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 18, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 18, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -387,9 +403,9 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 14, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -449,8 +465,8 @@ async function seedClasses() {
       category: "Seminar",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "Beobachtungsfahrt", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 8, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Einführung ASF", description: "Ziele des Seminars" },
@@ -465,12 +481,12 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Autobahnfahrt", mandatory_hours: 3, mins_per_hour: 0 },
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 0 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 0 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 0 },
-        { type: "Fehlstunde", mandatory_hours: 0, mins_per_hour: 0 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 0 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 3, mins_per_hour: 0 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 0 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 0 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 3, mins_per_hour: 0 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 0 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 0 },
       ],
       chapters: [
         // Basic (12)
@@ -530,10 +546,10 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Autobahnfahrt", mandatory_hours: 3, mins_per_hour: 90 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 3, mins_per_hour: 90 },
-        { type: "Theorie", mandatory_hours: 4, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 3, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 3, mins_per_hour: 90 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 4, mins_per_hour: 90 },
       ],
       chapters: [
         {
@@ -554,13 +570,13 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Schaltstunde", mandatory_hours: 10, mins_per_hour: 0 },
-        { type: "Fehlstunde", mandatory_hours: 0, mins_per_hour: 0 },
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 0 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 0 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 0 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 0 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 0 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 10, mins_per_hour: 0 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 0 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 14, mins_per_hour: 0 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 0 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 0 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 3, mins_per_hour: 0 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 0 },
       ],
       chapters: [
         // Same as Class B
@@ -619,9 +635,9 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 7, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 7, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -642,11 +658,11 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 14, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Same as Class B
@@ -708,11 +724,11 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 1, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 10, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -734,11 +750,11 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 14, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Same as Class B
@@ -794,8 +810,8 @@ async function seedClasses() {
       category: "Seminar",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 10, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -819,9 +835,9 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -842,11 +858,11 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 20, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 20, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -909,11 +925,11 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 1, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 16, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -969,10 +985,10 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (8)
@@ -1018,10 +1034,10 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 16, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -1080,11 +1096,11 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 20, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 6, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 20, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 6, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -1153,8 +1169,8 @@ async function seedClasses() {
       category: "Drohne",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 4, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 4, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Luftfahrtrecht", description: "Drohnenvorschriften" },
@@ -1168,8 +1184,8 @@ async function seedClasses() {
       category: "Drohne",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 6, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 6, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Luftfahrtrecht A2", description: "Erweiterte Vorschriften" },
@@ -1184,11 +1200,11 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 1, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 16, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_NIGHT, mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -1244,10 +1260,10 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (8)
@@ -1293,10 +1309,10 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 16, mins_per_hour: 90 },
+        { type: TrainingHoursType.SPECIAL_RURAL, mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -1355,8 +1371,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 10, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -1373,7 +1389,7 @@ async function seedClasses() {
       description: "Erste-Hilfe-Kurs",
       category: "Seminar",
       is_active: true,
-      training_details: [{ type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 }],
+      training_details: [{ type: TrainingHoursType.THEORY, mandatory_hours: 8, mins_per_hour: 90 }],
       chapters: [
         {
           name: "Grundlagen Erste Hilfe",
@@ -1390,8 +1406,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 4, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -1409,8 +1425,8 @@ async function seedClasses() {
       category: "Seminar",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "Beobachtungsfahrt", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 8, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Einführung FES", description: "Ziele des Seminars" },
@@ -1425,8 +1441,8 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 35, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 35, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 5, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Verkehrsrecht LKW", description: "Berufskraftfahrerrecht" },
@@ -1447,8 +1463,8 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 35, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 35, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 5, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Verkehrsrecht Bus", description: "Berufskraftfahrerrecht" },
@@ -1472,8 +1488,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 4, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Hebebühnenbedienung", description: "Grundlagen, Steuerung" },
@@ -1488,9 +1504,9 @@ async function seedClasses() {
       category: "Traktor",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -1550,8 +1566,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 10, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 3, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Ladebedienung", description: "Grundlagen, Steuerung" },
@@ -1566,8 +1582,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 14, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Ladungssicherung", description: "Techniken, Vorschriften" },
@@ -1585,8 +1601,8 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 10, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Funkrecht", description: "Vorschriften für Funk" },
@@ -1601,9 +1617,9 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -1663,8 +1679,8 @@ async function seedClasses() {
       category: "Seminar",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Beobachtungsfahrt", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 10, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Einführung MPU", description: "Ziele der Untersuchung" },
@@ -1679,8 +1695,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 35, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 35, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 5, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Fortgeschrittene Fahrtechniken", description: "Optimierung" },
@@ -1698,8 +1714,8 @@ async function seedClasses() {
       category: "Sonstiges",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 4, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 4, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Grundlagen Sonstiges", description: "Allgemeine Schulung" },
@@ -1712,9 +1728,9 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 1, mins_per_hour: 90 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 10, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -1735,9 +1751,9 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 2, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Schifffahrtsrecht See", description: "Regeln für See" },
@@ -1755,8 +1771,8 @@ async function seedClasses() {
       category: "Sonstiges",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 4, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 4, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Grundlagen Sonstiges", description: "Allgemeine Schulung" },
@@ -1769,8 +1785,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 8, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Funkrecht", description: "Vorschriften für Funk" },
@@ -1784,8 +1800,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 12, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 4, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Staplerbedienung", description: "Grundlagen, Steuerung" },
@@ -1800,9 +1816,9 @@ async function seedClasses() {
       category: "Traktor",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 14, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 3, mins_per_hour: 45 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -1859,8 +1875,8 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: TrainingHoursType.THEORY, mandatory_hours: 8, mins_per_hour: 90 },
+        { type: TrainingHoursType.PRACTICAL, mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Funkrecht", description: "Vorschriften für UKW-Funk" },
@@ -2257,6 +2273,480 @@ async function seedVehicles() {
   console.log("Vehicles seeded successfully!");
 }
 
+// ============================================================================
+// License Rules Seeding
+// ============================================================================
+
+/**
+ * German License Classes with their minimum ages and prerequisites
+ * Based on Fahrerlaubnisverordnung (FeV)
+ */
+const LICENSE_PREREQUISITES = [
+  // MOTORCYCLE CLASSES
+  {
+    targetClass: "AM",
+    requiredClass: null,
+    minAge: 15,
+    examMinAge: 15,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "Moped bis 45 km/h",
+  },
+  {
+    targetClass: "A1",
+    requiredClass: null,
+    minAge: 16,
+    examMinAge: 16,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "Leichtkrafträder bis 125 ccm",
+  },
+  {
+    targetClass: "A2",
+    requiredClass: null,
+    minAge: 18,
+    examMinAge: 18,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "Motorräder bis 35 kW",
+  },
+  {
+    targetClass: "A2",
+    requiredClass: "A1",
+    minAge: 18,
+    examMinAge: 18,
+    minMonthsHeld: 24,
+    allowsBf17: false,
+    notes: "Nach 2 Jahren A1",
+  },
+  {
+    targetClass: "A",
+    requiredClass: null,
+    minAge: 24,
+    examMinAge: 24,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "Direkteinstieg",
+  },
+  {
+    targetClass: "A",
+    requiredClass: "A2",
+    minAge: 20,
+    examMinAge: 20,
+    minMonthsHeld: 24,
+    allowsBf17: false,
+    notes: "Nach 2 Jahren A2",
+  },
+  // CAR CLASSES
+  {
+    targetClass: "B",
+    requiredClass: null,
+    minAge: 17,
+    examMinAge: 17,
+    minMonthsHeld: 0,
+    allowsBf17: true,
+    notes: "BF17",
+  },
+  {
+    targetClass: "B197",
+    requiredClass: null,
+    minAge: 17,
+    examMinAge: 17,
+    minMonthsHeld: 0,
+    allowsBf17: true,
+    notes: "Automatik mit Schaltkompetenz",
+  },
+  {
+    targetClass: "BE",
+    requiredClass: "B",
+    minAge: 17,
+    examMinAge: 17,
+    minMonthsHeld: 0,
+    allowsBf17: true,
+    notes: "Anhänger über 750 kg",
+  },
+  {
+    targetClass: "B96",
+    requiredClass: "B",
+    minAge: 17,
+    examMinAge: 17,
+    minMonthsHeld: 0,
+    allowsBf17: true,
+    notes: "Nur Schulung",
+  },
+  // TRUCK CLASSES
+  {
+    targetClass: "C1",
+    requiredClass: "B",
+    minAge: 18,
+    examMinAge: 18,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "LKW 3.5-7.5 t",
+  },
+  {
+    targetClass: "C1E",
+    requiredClass: "C1",
+    minAge: 18,
+    examMinAge: 18,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "C1 mit Anhänger",
+  },
+  {
+    targetClass: "C",
+    requiredClass: "B",
+    minAge: 21,
+    examMinAge: 21,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "LKW über 7.5 t",
+  },
+  {
+    targetClass: "CE",
+    requiredClass: "C",
+    minAge: 21,
+    examMinAge: 21,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "LKW mit Anhänger",
+  },
+  // BUS CLASSES
+  {
+    targetClass: "D1",
+    requiredClass: "B",
+    minAge: 21,
+    examMinAge: 21,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "Kleinbusse",
+  },
+  {
+    targetClass: "D1E",
+    requiredClass: "D1",
+    minAge: 21,
+    examMinAge: 21,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "D1 mit Anhänger",
+  },
+  {
+    targetClass: "D",
+    requiredClass: "B",
+    minAge: 24,
+    examMinAge: 24,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "Busse",
+  },
+  {
+    targetClass: "DE",
+    requiredClass: "D",
+    minAge: 24,
+    examMinAge: 24,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "Bus mit Anhänger",
+  },
+  // SPECIAL CLASSES
+  {
+    targetClass: "L",
+    requiredClass: null,
+    minAge: 16,
+    examMinAge: 16,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "Land- und forstwirtschaftliche Zugmaschinen",
+  },
+  {
+    targetClass: "T",
+    requiredClass: null,
+    minAge: 16,
+    examMinAge: 16,
+    minMonthsHeld: 0,
+    allowsBf17: false,
+    notes: "Zugmaschinen bis 60 km/h",
+  },
+];
+
+const LICENSE_CREDIT_RULES = [
+  // Motorcycle step-ups: A1→A2, A2→A
+  {
+    sourceClass: "A1",
+    targetClass: "A2",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.WAIVE,
+    creditValue: 0,
+    minMonthsHeld: 24,
+    notes: "Keine Theorie nach 2 Jahren A1",
+  },
+  {
+    sourceClass: "A1",
+    targetClass: "A2",
+    trainingType: TrainingHoursType.PRACTICAL,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 6,
+    minMonthsHeld: 24,
+    notes: "Reduzierte Praxis",
+  },
+  {
+    sourceClass: "A2",
+    targetClass: "A",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.WAIVE,
+    creditValue: 0,
+    minMonthsHeld: 24,
+    notes: "Keine Theorie nach 2 Jahren A2",
+  },
+  {
+    sourceClass: "A2",
+    targetClass: "A",
+    trainingType: TrainingHoursType.PRACTICAL,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 6,
+    minMonthsHeld: 24,
+    notes: "Reduzierte Praxis",
+  },
+  // B→A: Cross-category credit
+  {
+    sourceClass: "B",
+    targetClass: "A1",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 6,
+    minMonthsHeld: null,
+    notes: "Grundstoff entfällt",
+  },
+  {
+    sourceClass: "B",
+    targetClass: "A2",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 6,
+    minMonthsHeld: null,
+    notes: "Grundstoff entfällt",
+  },
+  {
+    sourceClass: "B",
+    targetClass: "A",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 6,
+    minMonthsHeld: null,
+    notes: "Grundstoff entfällt",
+  },
+  // B197→B: Only gear competency needed
+  {
+    sourceClass: "B197",
+    targetClass: "B",
+    trainingType: TrainingHoursType.PRACTICAL,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 10,
+    minMonthsHeld: null,
+    notes: "Nur Schaltkompetenz",
+  },
+  {
+    sourceClass: "B197",
+    targetClass: "B",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.WAIVE,
+    creditValue: 0,
+    minMonthsHeld: null,
+    notes: "Keine Theorie",
+  },
+  // Truck upgrades
+  {
+    sourceClass: "C1",
+    targetClass: "C",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 4,
+    minMonthsHeld: null,
+    notes: "Reduzierte Theorie",
+  },
+  {
+    sourceClass: "C1",
+    targetClass: "C",
+    trainingType: TrainingHoursType.PRACTICAL,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 6,
+    minMonthsHeld: null,
+    notes: "Reduzierte Praxis",
+  },
+  {
+    sourceClass: "C",
+    targetClass: "CE",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.WAIVE,
+    creditValue: 0,
+    minMonthsHeld: null,
+    notes: "Kombinierte Ausbildung",
+  },
+  // Bus upgrades
+  {
+    sourceClass: "D1",
+    targetClass: "D",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 6,
+    minMonthsHeld: null,
+    notes: "Reduzierte Theorie",
+  },
+  {
+    sourceClass: "D1",
+    targetClass: "D",
+    trainingType: TrainingHoursType.PRACTICAL,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 8,
+    minMonthsHeld: null,
+    notes: "Reduzierte Praxis",
+  },
+  // Cross-category C↔D
+  {
+    sourceClass: "C",
+    targetClass: "D",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 8,
+    minMonthsHeld: null,
+    notes: "Vorbesitz C",
+  },
+  {
+    sourceClass: "C",
+    targetClass: "D",
+    trainingType: TrainingHoursType.PRACTICAL,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 14,
+    minMonthsHeld: null,
+    notes: "Vorbesitz C",
+  },
+  {
+    sourceClass: "D",
+    targetClass: "C",
+    trainingType: TrainingHoursType.THEORY,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 8,
+    minMonthsHeld: null,
+    notes: "Vorbesitz D",
+  },
+  {
+    sourceClass: "D",
+    targetClass: "C",
+    trainingType: TrainingHoursType.PRACTICAL,
+    creditType: CreditRuleType.REDUCE_HOURS,
+    creditValue: 14,
+    minMonthsHeld: null,
+    notes: "Vorbesitz D",
+  },
+];
+
+async function seedLicensePrerequisites() {
+  console.log("Seeding license prerequisites...");
+  let created = 0;
+  let skipped = 0;
+
+  for (const prereq of LICENSE_PREREQUISITES) {
+    const targetClass = await prisma.class.findFirst({
+      where: { name: prereq.targetClass, deleted_at: null },
+    });
+    if (!targetClass) {
+      console.log(`  ⚠️  Target class ${prereq.targetClass} not found`);
+      skipped++;
+      continue;
+    }
+
+    let requiredClassId: string | null = null;
+    if (prereq.requiredClass) {
+      const requiredClass = await prisma.class.findFirst({
+        where: { name: prereq.requiredClass, deleted_at: null },
+      });
+      if (!requiredClass) {
+        console.log(`  ⚠️  Required class ${prereq.requiredClass} not found`);
+        skipped++;
+        continue;
+      }
+      requiredClassId = requiredClass.id;
+    }
+
+    const existing = await prisma.licensePrerequisite.findFirst({
+      where: {
+        target_class_id: targetClass.id,
+        required_class_id: requiredClassId,
+        deleted_at: null,
+      },
+    });
+
+    if (existing) {
+      skipped++;
+      continue;
+    }
+
+    await prisma.licensePrerequisite.create({
+      data: {
+        target_class_id: targetClass.id,
+        required_class_id: requiredClassId,
+        min_age: prereq.minAge,
+        exam_min_age: prereq.examMinAge,
+        min_months_held: prereq.minMonthsHeld > 0 ? prereq.minMonthsHeld : null,
+        allows_bf17: prereq.allowsBf17,
+        description: prereq.notes,
+      },
+    });
+    created++;
+  }
+
+  console.log(`License prerequisites: ${created} created, ${skipped} skipped.`);
+}
+
+async function seedLicenseCreditRules() {
+  console.log("Seeding license credit rules...");
+  let created = 0;
+  let skipped = 0;
+
+  for (const rule of LICENSE_CREDIT_RULES) {
+    const sourceClass = await prisma.class.findFirst({
+      where: { name: rule.sourceClass, deleted_at: null },
+    });
+    const targetClass = await prisma.class.findFirst({
+      where: { name: rule.targetClass, deleted_at: null },
+    });
+
+    if (!sourceClass || !targetClass) {
+      skipped++;
+      continue;
+    }
+
+    const existing = await prisma.licenseCreditRule.findFirst({
+      where: {
+        source_class_id: sourceClass.id,
+        target_class_id: targetClass.id,
+        training_type: rule.trainingType,
+        deleted_at: null,
+      },
+    });
+
+    if (existing) {
+      skipped++;
+      continue;
+    }
+
+    await prisma.licenseCreditRule.create({
+      data: {
+        source_class_id: sourceClass.id,
+        target_class_id: targetClass.id,
+        training_type: rule.trainingType,
+        credit_type: rule.creditType,
+        credit_value: rule.creditValue,
+        min_months_held: rule.minMonthsHeld,
+        description: rule.notes,
+      },
+    });
+    created++;
+  }
+
+  console.log(`License credit rules: ${created} created, ${skipped} skipped.`);
+}
+
 async function main() {
   await taxRates();
   await PriceListTypes();
@@ -2264,6 +2754,8 @@ async function main() {
   await seedPaymentMethods();
   await seedBranches();
   await seedVehicles();
+  await seedLicensePrerequisites();
+  await seedLicenseCreditRules();
 }
 
 main()

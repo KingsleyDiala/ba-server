@@ -21,7 +21,7 @@ import {
   revokeAllSessionsService,
   createAuditLogService,
 } from "../services/db/auth/session-service.js";
-import { getAccountPermissions } from "../services/db/auth/role-service.js";
+import { getAccountPermissions, getAccountRolesService } from "../services/db/auth/role-service.js";
 import { sendAccountPasswordResetEmail } from "../utils/sendGrid.js";
 import { BadRequestError, UnauthorizedError } from "../middleware/appError.js";
 import {
@@ -669,8 +669,10 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
         const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
         const { account } = await verifyAccessToken(accessToken);
 
-        // Get user permissions
+        // Get user permissions and roles
         const permissions = await getAccountPermissions(account.id);
+        const accountRolesData = await getAccountRolesService(account.id);
+        const roles = accountRolesData?.roles?.map((r: any) => r.name) ?? [];
 
         // Access token is valid, return user data
         res.status(200).json({
@@ -684,6 +686,7 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
               entity_id: account.entity_id,
               is_active: account.is_active,
               email_verified: account.email_verified,
+              roles,
             },
             permissions,
             tokenInfo: {
@@ -733,8 +736,10 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
       const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
       const { account } = await verifyAccessToken(newTokens.accessToken);
 
-      // Get user permissions
+      // Get user permissions and roles
       const permissions = await getAccountPermissions(account.id);
+      const accountRolesData = await getAccountRolesService(account.id);
+      const roles = accountRolesData?.roles?.map((r: any) => r.name) ?? [];
 
       res.status(200).json({
         success: true,
@@ -747,6 +752,7 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
             entity_id: account.entity_id,
             is_active: account.is_active,
             email_verified: account.email_verified,
+            roles,
           },
           permissions,
           tokenInfo: {

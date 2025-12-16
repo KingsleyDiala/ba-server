@@ -71,6 +71,7 @@ export function createResponseMessages(language: string = "en") {
       classesAssigned: (count: number) => tSuccess("student.classes_assigned", { count }),
       classRemoved: (className: string) => tSuccess("student.class_removed", { className }),
       classesUpdated: () => tSuccess("student.classes_updated"),
+      formDependenciesRetrieved: () => tSuccess("student.form_dependencies_retrieved"),
     },
 
     // Document messages
@@ -199,6 +200,43 @@ export function createResponseMessages(language: string = "en") {
       statsRetrieved: () => tSuccess("notification.stats_retrieved"),
     },
 
+    // License messages
+    license: {
+      // Existing licenses
+      existingLicensesRetrieved: () => tSuccess("license.existing_licenses_retrieved"),
+      existingLicenseCreated: () => tSuccess("license.existing_license_created"),
+      existingLicenseUpdated: () => tSuccess("license.existing_license_updated"),
+      existingLicenseDeleted: () => tSuccess("license.existing_license_deleted"),
+      // Compliance documents
+      complianceDocumentsRetrieved: () => tSuccess("license.compliance_documents_retrieved"),
+      complianceDocumentCreated: () => tSuccess("license.compliance_document_created"),
+      complianceDocumentUpdated: () => tSuccess("license.compliance_document_updated"),
+      complianceDocumentDeleted: () => tSuccess("license.compliance_document_deleted"),
+      // Exams
+      examsRetrieved: () => tSuccess("license.exams_retrieved"),
+      examCreated: () => tSuccess("license.exam_created"),
+      examUpdated: () => tSuccess("license.exam_updated"),
+      examDeleted: () => tSuccess("license.exam_deleted"),
+      // Applications
+      applicationsRetrieved: () => tSuccess("license.applications_retrieved"),
+      applicationCreated: () => tSuccess("license.application_created"),
+      applicationUpdated: () => tSuccess("license.application_updated"),
+      applicationDeleted: () => tSuccess("license.application_deleted"),
+      // Validation
+      eligibilityValidated: () => tSuccess("license.eligibility_validated"),
+      validationCompleted: () => tSuccess("license.validation_completed"),
+      // Prerequisites & Rules
+      prerequisitesRetrieved: () => tSuccess("license.prerequisites_retrieved"),
+      prerequisiteCreated: () => tSuccess("license.prerequisite_created"),
+      prerequisiteUpdated: () => tSuccess("license.prerequisite_updated"),
+      prerequisiteDeleted: () => tSuccess("license.prerequisite_deleted"),
+      creditRulesRetrieved: () => tSuccess("license.credit_rules_retrieved"),
+      creditRuleCreated: () => tSuccess("license.credit_rule_created"),
+      creditRuleUpdated: () => tSuccess("license.credit_rule_updated"),
+      creditRuleDeleted: () => tSuccess("license.credit_rule_deleted"),
+      defaultRulesImported: () => tSuccess("license.default_rules_imported"),
+    },
+
     // Error messages (for consistency)
     error: {
       auth: {
@@ -259,6 +297,30 @@ export function createResponseMessages(language: string = "en") {
         invalidFileType: () => tError("file.invalid_file_type"),
         fileNotFound: () => tError("file.file_not_found"),
         noFileUploaded: () => tError("file.no_file_uploaded"),
+      },
+      license: {
+        licenseNotFound: () => tError("license.license_not_found"),
+        existingLicenseNotFound: () => tError("license.existing_license_not_found"),
+        prerequisiteNotFound: () => tError("license.prerequisite_not_found"),
+        creditRuleNotFound: () => tError("license.credit_rule_not_found"),
+        examNotFound: () => tError("license.exam_not_found"),
+        applicationNotFound: () => tError("license.application_not_found"),
+        complianceDocumentNotFound: () => tError("license.compliance_document_not_found"),
+        alreadyExists: () => tError("license.already_exists"),
+        duplicatePrerequisite: () => tError("license.duplicate_prerequisite"),
+        duplicateCreditRule: () => tError("license.duplicate_credit_rule"),
+        classIdRequired: () => tError("license.class_id_required"),
+        issueDateRequired: () => tError("license.issue_date_required"),
+        documentTypeRequired: () => tError("license.document_type_required"),
+        examTypeRequired: () => tError("license.exam_type_required"),
+        scheduledDateRequired: () => tError("license.scheduled_date_required"),
+        birthdayRequired: () => tError("license.birthday_required"),
+        classIdsRequired: () => tError("license.class_ids_required"),
+        targetClassIdRequired: () => tError("license.target_class_id_required"),
+        minAgeRequired: () => tError("license.min_age_required"),
+        creditTypeRequired: () => tError("license.credit_type_required"),
+        creditValueRequired: () => tError("license.credit_value_required"),
+        trainingTypeRequired: () => tError("license.training_type_required"),
       },
       general: (key: string, options?: any) => tError(key, options),
     },

@@ -114,6 +114,28 @@ function getErrorFallback(key: string, options?: any): string {
       "No price list configured for this student. Please configure pricing before generating the contract.",
     "document.pricing_not_configured": (opts: any) =>
       `Pricing for '${opts?.entryType}' not configured for license class '${opts?.licenseClass}'. Please configure pricing before generating the contract.`,
+
+    // License validation errors
+    "license.class_not_found": "License class not found",
+    "license.no_age_restrictions": "No age restrictions defined for this class",
+    "license.age_requirement_not_met": (opts: any) =>
+      `Student must be at least ${opts?.minAge} years old to start training. Current age: ${opts?.studentAge}`,
+    "license.exam_age_not_met": (opts: any) =>
+      `Student must be at least ${opts?.minAge} years old to take the exam. Current age: ${opts?.studentAge}`,
+    "license.no_prerequisites_required": "No prerequisite licenses required",
+    "license.missing_prerequisites": (opts: any) => `Missing required licenses: ${opts?.classes}`,
+    "license.holding_period_not_met": (opts: any) =>
+      `License ${opts?.className} must be held for at least ${opts?.minMonths} months. Currently held: ${opts?.currentMonths} months`,
+    "license.missing_or_expired_documents": (opts: any) =>
+      `Missing or expired documents: ${opts?.documents}`,
+    "license.bf17_eligible": "Student is eligible for BF17 (Begleitetes Fahren mit 17)",
+    "license.training_credits_apply": (opts: any) => `Training credits apply - ${opts?.creditInfo}`,
+    "license.can_start_training": (opts: any) =>
+      `Student can start training for class ${opts?.className}`,
+    "license.cannot_start_training": (opts: any) =>
+      `Student cannot start training for class ${opts?.className}`,
+    "license.prerequisite_check_skipped": (opts: any) =>
+      `Prerequisite check skipped: ${opts?.message}`,
   };
 
   const fallback = fallbackMessages[key];
