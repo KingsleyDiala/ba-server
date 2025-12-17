@@ -23,6 +23,11 @@ import {
   serviceMessages,
   createServiceMessages,
 } from "../../../utils/service-translation-helper.js";
+import {
+  localizeComplianceDocumentType,
+  localizeTrainingHoursType,
+  localizeComplianceDocumentTypes,
+} from "@/utils/enum-localization.js";
 
 // ============================================================================
 // Types
@@ -66,6 +71,7 @@ export interface PrerequisiteValidationResult {
 
 export interface CreditCalculationResult {
   trainingType: TrainingHoursType;
+  trainingTypeName: string; // Localized name
   originalHours: number;
   creditApplied: number;
   finalHours: number;
@@ -81,13 +87,16 @@ export interface ComplianceValidationResult {
   isValid: boolean;
   documents: {
     type: ComplianceDocumentType;
+    typeName: string; // Localized name
     required: boolean;
     status: "missing" | "pending" | "verified" | "expired" | "rejected";
     expiryDate?: Date | null;
     isExpired?: boolean;
   }[];
   missingDocuments: ComplianceDocumentType[];
+  missingDocumentNames: string[]; // Localized names
   expiredDocuments: ComplianceDocumentType[];
+  expiredDocumentNames: string[]; // Localized names
   message?: string;
 }
 
@@ -453,8 +462,10 @@ export async function validatePrerequisites(
 export async function calculateCreditReductions(
   studentId: string,
   classId: string,
-  _language?: string
+  language?: string
 ): Promise<CreditCalculationResult[]> {
+  const lang = (language === "de" ? "de" : "en") as "en" | "de";
+
   // Get training hours for the target class
   const trainingHours = await prisma.trainingHours.findMany({
     where: {
@@ -539,6 +550,7 @@ export async function calculateCreditReductions(
       creditApplied,
       finalHours: Math.max(0, th.mandatory_hours - creditApplied),
       creditRule,
+      trainingTypeName: localizeTrainingHoursType(th.type, lang),
     });
   }
 
@@ -632,6 +644,7 @@ export async function validateComplianceDocuments(
   const documentResults: ComplianceValidationResult["documents"] = [];
   const missingDocuments: ComplianceDocumentType[] = [];
   const expiredDocuments: ComplianceDocumentType[] = [];
+  const lang = (language === "de" ? "de" : "en") as "en" | "de";
 
   for (const docType of requiredDocuments) {
     const studentDoc = studentDocuments.find(d => d.document_type === docType);
@@ -639,6 +652,7 @@ export async function validateComplianceDocuments(
     if (!studentDoc) {
       documentResults.push({
         type: docType,
+        typeName: localizeComplianceDocumentType(docType, lang),
         required: true,
         status: "missing",
       });
@@ -661,6 +675,7 @@ export async function validateComplianceDocuments(
 
       documentResults.push({
         type: docType,
+        typeName: localizeComplianceDocumentType(docType, lang),
         required: true,
         status,
         expiryDate: studentDoc.expiry_date,
@@ -670,16 +685,20 @@ export async function validateComplianceDocuments(
   }
 
   const isValid = missingDocuments.length === 0 && expiredDocuments.length === 0;
+  const missingDocumentNames = localizeComplianceDocumentTypes(missingDocuments, lang);
+  const expiredDocumentNames = localizeComplianceDocumentTypes(expiredDocuments, lang);
 
   return {
     isValid,
     documents: documentResults,
     missingDocuments,
+    missingDocumentNames,
     expiredDocuments,
+    expiredDocumentNames,
     message: isValid
       ? undefined
       : messages.license.missingOrExpiredDocuments(
-          [...missingDocuments, ...expiredDocuments].join(", ")
+          [...missingDocumentNames, ...expiredDocumentNames].join(", ")
         ),
   };
 }
