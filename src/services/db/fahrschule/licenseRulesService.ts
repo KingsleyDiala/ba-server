@@ -76,16 +76,35 @@ interface CreatePrerequisiteData {
  * Create a new license prerequisite
  */
 export async function createLicensePrerequisite(data: CreatePrerequisiteData) {
-  // Check if prerequisite already exists
+  // Check if prerequisite already exists (including soft-deleted)
   const existing = await prisma.licensePrerequisite.findFirst({
     where: {
       target_class_id: data.target_class_id,
       required_class_id: data.required_class_id ?? null,
-      deleted_at: null,
     },
   });
 
   if (existing) {
+    // If the existing record is soft-deleted, restore and update it
+    if (existing.deleted_at !== null) {
+      return prisma.licensePrerequisite.update({
+        where: { id: existing.id },
+        data: {
+          min_age: data.min_age,
+          exam_min_age: data.exam_min_age,
+          min_months_held: data.min_months_held,
+          allows_bf17: data.allows_bf17 ?? false,
+          notes: data.notes,
+          is_active: true,
+          deleted_at: null,
+        },
+        include: {
+          target_class: true,
+          required_class: true,
+        },
+      });
+    }
+    // Active record exists - throw duplicate error
     throw new Error(`Prerequisite already exists for this class combination`);
   }
 
@@ -181,7 +200,6 @@ export async function deleteLicensePrerequisite(id: string) {
 export async function getLicenseCreditRules() {
   return prisma.licenseCreditRule.findMany({
     where: {
-      is_active: true,
       deleted_at: null,
     },
     include: {
@@ -199,7 +217,6 @@ export async function getLicenseCreditRuleById(id: string) {
   return prisma.licenseCreditRule.findFirst({
     where: {
       id,
-      is_active: true,
       deleted_at: null,
     },
     include: {
@@ -237,17 +254,35 @@ interface CreateCreditRuleData {
  * Create a new license credit rule
  */
 export async function createLicenseCreditRule(data: CreateCreditRuleData) {
-  // Check if rule already exists for this combination
+  // Check if rule already exists for this combination (including soft-deleted)
   const existing = await prisma.licenseCreditRule.findFirst({
     where: {
       source_class_id: data.source_class_id,
       target_class_id: data.target_class_id,
       training_type: data.training_type,
-      deleted_at: null,
     },
   });
 
   if (existing) {
+    // If the existing record is soft-deleted, restore and update it
+    if (existing.deleted_at !== null) {
+      return prisma.licenseCreditRule.update({
+        where: { id: existing.id },
+        data: {
+          credit_type: data.credit_type,
+          credit_value: data.credit_value,
+          min_months_held: data.min_months_held,
+          description: data.description,
+          is_active: true,
+          deleted_at: null,
+        },
+        include: {
+          source_class: true,
+          target_class: true,
+        },
+      });
+    }
+    // Active record exists - throw duplicate error
     throw new Error(`Credit rule already exists for this class/training type combination`);
   }
 
