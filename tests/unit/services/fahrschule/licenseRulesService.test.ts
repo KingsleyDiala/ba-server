@@ -202,6 +202,7 @@ describe("License Prerequisites", () => {
       prisma.licensePrerequisite.findFirst.mockResolvedValue({
         id: "existing-prereq",
         target_class_id: "class-B",
+        deleted_at: null,
       });
 
       await expect(
@@ -367,7 +368,6 @@ describe("License Credit Rules", () => {
       expect(result).toEqual(mockRules);
       expect(prisma.licenseCreditRule.findMany).toHaveBeenCalledWith({
         where: {
-          is_active: true,
           deleted_at: null,
         },
         include: {
@@ -463,6 +463,7 @@ describe("License Credit Rules", () => {
     it("should throw error when rule already exists", async () => {
       prisma.licenseCreditRule.findFirst.mockResolvedValue({
         id: "existing-rule",
+        deleted_at: null,
       });
 
       await expect(
