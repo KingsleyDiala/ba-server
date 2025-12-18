@@ -9,35 +9,53 @@ import {
   UpdateTestPlanBody,
   createTestPlanBody,
 } from "@/services/db/fahrschule/testPlanner.js";
-import { Prisma, PrismaClient, TestPlanner } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { ExamStatus } from "@/services/Types/index.js";
 import { capitalize } from "@/utils/capitalize.js";
 import { checkStudentExist } from "@/services/db/fahrschule/students.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
-import { NotFoundError } from "@/middleware/appError.js";
+import { NotFoundError, BadRequestError } from "@/middleware/appError.js";
 
 const prisma = new PrismaClient();
 
 // @desc        Get test plans
 // route        GET api/v1/test_plans
 // @access      Private
-const getTestPlans: RequestHandler = asyncHandler(async (_, res, next) => {
+const getTestPlans: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const record = await getAllTestPlans();
-    res.status(200).json(record);
+    res.status(200).json({
+      success: true,
+      message: rm.testPlan.testPlansRetrieved(),
+      data: record,
+    });
   } catch (error) {
     next(error);
   }
 });
 
 // @desc        Get test plans
-// route        GET api/v1/test_plans/test_plan/id
+// route        GET api/v1/test_plans/:id
 // @access      Private
 const getTestPlan: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const { id }: { id?: string } = req.query;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { id } = req.params;
+
+    if (!id) {
+      throw new BadRequestError("ID is required");
+    }
+
     const record = await getSingleTestPlan(id);
-    res.status(200).json(record[0]);
+    res.status(200).json({
+      success: true,
+      message: rm.testPlan.retrieved(),
+      data: record,
+    });
   } catch (error) {
     next(error);
   }
@@ -51,9 +69,11 @@ interface IQuery {
 // @desc        Get available test that can be booked.
 // route        GET api/v1/test-plans/available-plans
 // @access      Private
-const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> = asyncHandler(
+const getAvailableTestPlans: RequestHandler<{}, any, {}, IQuery> = asyncHandler(
   async (req, res, next) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
       const { student_id, type, id } = req.query;
 
       // Validate student_id if provided
@@ -107,7 +127,11 @@ const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> = asy
       // Return only tests that are available for booking
       const filteredTests = availableTests.filter(x => x.seats_available > x.seats_booked);
 
-      res.status(200).json(filteredTests);
+      res.status(200).json({
+        success: true,
+        message: rm.testPlan.availablePlansRetrieved(),
+        data: filteredTests,
+      });
     } catch (error) {
       next(error);
     }
@@ -121,12 +145,18 @@ const getAvailableTestPlans: RequestHandler<{}, TestPlanner[], {}, IQuery> = asy
 const registerTestPlan: RequestHandler<{ id: string }, {}, createTestPlanBody> = asyncHandler(
   async (req, res, next) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
       const payload = req.body;
 
       // Create plan with data
-      const updatedTestPlan = await createTestPlan(payload);
+      const newTestPlan = await createTestPlan(payload);
 
-      res.status(201).json(updatedTestPlan);
+      res.status(201).json({
+        success: true,
+        message: rm.testPlan.created(),
+        data: newTestPlan,
+      });
     } catch (error) {
       next(error);
     }
@@ -139,11 +169,17 @@ const registerTestPlan: RequestHandler<{ id: string }, {}, createTestPlanBody> =
 const updateTestPlan: RequestHandler<{ id: string }, {}, UpdateTestPlanBody> = asyncHandler(
   async (req, res, next) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
       const id = req.params.id;
 
       const plan = await patchTestPlan(id, req.body);
 
-      res.status(200).json(plan);
+      res.status(200).json({
+        success: true,
+        message: rm.testPlan.updated(),
+        data: plan,
+      });
     } catch (error) {
       next(error);
     }
@@ -164,8 +200,9 @@ const deleteTestPlan: RequestHandler = asyncHandler(async (req, res, next) => {
     const deletedRecord = await deleteTestPlans(idsArray);
 
     res.status(200).json({
-      deleted: deletedRecord,
-      message: idsArray.length > 1 ? rm.general.recordsDeleted() : rm.general.recordDeleted(),
+      success: true,
+      message: idsArray.length > 1 ? rm.testPlan.testPlansDeleted() : rm.testPlan.deleted(),
+      data: deletedRecord,
     });
   } catch (error) {
     next(error);

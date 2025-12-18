@@ -187,6 +187,17 @@ export function createResponseMessages(language: string = "en") {
       coursesDeleted: () => tSuccess("course.courses_deleted"),
     },
 
+    // Test Plan messages
+    testPlan: {
+      retrieved: () => tSuccess("testPlan.retrieved"),
+      testPlansRetrieved: () => tSuccess("testPlan.test_plans_retrieved"),
+      availablePlansRetrieved: () => tSuccess("testPlan.available_plans_retrieved"),
+      created: () => tSuccess("testPlan.created"),
+      updated: () => tSuccess("testPlan.updated"),
+      deleted: () => tSuccess("testPlan.deleted"),
+      testPlansDeleted: () => tSuccess("testPlan.test_plans_deleted"),
+    },
+
     // Notification messages
     notification: {
       retrieved: () => tSuccess("notification.retrieved"),

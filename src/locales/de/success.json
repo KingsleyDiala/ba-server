@@ -198,5 +198,14 @@
     "credit_rule_deleted": "Anrechnungsregel erfolgreich gelöscht",
     "eligibility_validated": "Berechtigung erfolgreich validiert",
     "form_dependencies_retrieved": "Formularabhängigkeiten erfolgreich abgerufen"
+  },
+  "testPlan": {
+    "retrieved": "Prüfungsplan erfolgreich abgerufen",
+    "test_plans_retrieved": "Prüfungspläne erfolgreich abgerufen",
+    "available_plans_retrieved": "Verfügbare Prüfungspläne erfolgreich abgerufen",
+    "created": "Prüfungsplan erfolgreich erstellt",
+    "updated": "Prüfungsplan erfolgreich aktualisiert",
+    "deleted": "Prüfungsplan erfolgreich gelöscht",
+    "test_plans_deleted": "Prüfungspläne erfolgreich gelöscht"
   }
 }

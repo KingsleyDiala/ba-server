@@ -12,6 +12,7 @@ import {
 import { BadRequestError } from "@/middleware/appError.js";
 import { getFileSignedUrl, downloadFileFromS3 } from "@/services/files/signedUrlService.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { env } from "@/config/env.js";
 
 // Endpoint to get a signed URL for a file
 export const getSignedFileUrlController = asyncHandler(async (req, res, next) => {
@@ -95,6 +96,11 @@ export const uploadFileController = asyncHandler(
         });
         return;
       }
+
+      // Check if private bucket should be used
+      const isPrivate = req.body.private === true || req.body.private === "true";
+      const bucket = isPrivate ? env.AWS_S3_PRIVATE_BUCKET_NAME! : env.AWS_S3_BUCKET_NAME!;
+
       // Handle multiple files
       if (Array.isArray(file)) {
         const files = file.map(f => ({
@@ -103,7 +109,7 @@ export const uploadFileController = asyncHandler(
           mimetype: f.mimetype,
           size: f.size,
         }));
-        const results = await uploadMultipleFilesService({ files });
+        const results = await uploadMultipleFilesService({ files, bucket });
         res.status(201).json({
           success: true,
           message: rm.file.filesUploaded(),
@@ -118,6 +124,7 @@ export const uploadFileController = asyncHandler(
             mimetype: file.mimetype,
             size: file.size,
           },
+          bucket,
         });
         res.status(201).json({
           success: true,

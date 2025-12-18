@@ -193,5 +193,14 @@
     "credit_rule_updated": "Credit rule updated successfully",
     "credit_rule_deleted": "Credit rule deleted successfully",
     "default_rules_imported": "Default German license rules imported successfully"
+  },
+  "testPlan": {
+    "retrieved": "Test plan retrieved successfully",
+    "test_plans_retrieved": "Test plans retrieved successfully",
+    "available_plans_retrieved": "Available test plans retrieved successfully",
+    "created": "Test plan created successfully",
+    "updated": "Test plan updated successfully",
+    "deleted": "Test plan deleted successfully",
+    "test_plans_deleted": "Test plans deleted successfully"
   }
 }

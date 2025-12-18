@@ -50,6 +50,19 @@ export const studentInclude: Prisma.StudentInclude = {
     where: { deleted_at: null },
     orderBy: { created_at: "desc" },
   },
+  compliance_documents: {
+    where: { deleted_at: null },
+    include: {
+      file: true,
+      verifier: {
+        select: {
+          id: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: { created_at: "desc" },
+  },
   branch: true,
   image: true,
 };
