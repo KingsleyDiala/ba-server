@@ -217,6 +217,7 @@
     "credit_deducted_message": "{{amount}} {{currency}} deducted from {{studentName}}'s account for: {{reason}}"
   },
   "student": {
+    "not_found": "Student not found",
     "class_not_assigned": "Class '{{classId}}' is not assigned to this student",
     "contract_exists_for_class": "A training contract already exists for class '{{className}}'",
     "class_change_not_allowed_via_update": "Class changes are not allowed through the student update endpoint. Please use the dedicated class assignment endpoints: POST /students/:id/classes to assign classes, DELETE /students/:id/classes/:classId to remove classes.",
@@ -253,6 +254,7 @@
     "credit_type_required": "Credit type is required",
     "credit_value_required": "Credit value is required",
     "training_type_required": "Training type is required",
+    "cannot_delete_license_has_dependents": "Cannot delete this license. The student is enrolled in class(es) that require it: {{dependentClasses}}",
     "class_not_found": "License class not found",
     "no_age_restrictions": "No age restrictions defined for this class",
     "age_requirement_not_met": "Student must be at least {{minAge}} years old to start training. Current age: {{studentAge}}",
@@ -267,6 +269,13 @@
     "training_credits_apply": "Training credits apply - {{creditInfo}}",
     "can_start_training": "Student can start training for class {{className}}",
     "cannot_start_training": "Student cannot start training for class {{className}}",
-    "prerequisite_check_skipped": "Prerequisite check skipped: {{message}}"
+    "prerequisite_check_skipped": "Prerequisite check skipped: {{message}}",
+    "duplicate_exam_booking": "{{examType}} exam already scheduled for {{className}} on {{date}}",
+    "no_license_application": "No license application submitted for this class",
+    "application_not_approved": "License application status: {{status}}. Must be APPROVED to book exam.",
+    "training_not_completed": "Training not completed: {{details}}",
+    "theory_exam_required": "Theory exam must be passed before practical exam",
+    "documents_not_signed": "Required documents not signed: {{documents}}",
+    "student_not_found": "Student not found"
   }
 }

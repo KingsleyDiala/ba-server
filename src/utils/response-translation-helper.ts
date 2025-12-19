@@ -72,6 +72,7 @@ export function createResponseMessages(language: string = "en") {
       classRemoved: (className: string) => tSuccess("student.class_removed", { className }),
       classesUpdated: () => tSuccess("student.classes_updated"),
       formDependenciesRetrieved: () => tSuccess("student.form_dependencies_retrieved"),
+      notFound: () => tError("student.not_found"),
     },
 
     // Document messages
@@ -225,6 +226,8 @@ export function createResponseMessages(language: string = "en") {
       complianceDocumentDeleted: () => tSuccess("license.compliance_document_deleted"),
       // Exams
       examsRetrieved: () => tSuccess("license.exams_retrieved"),
+      examRetrieved: () => tSuccess("license.exam_retrieved"),
+      examStatsRetrieved: () => tSuccess("license.exam_stats_retrieved"),
       examCreated: () => tSuccess("license.exam_created"),
       examUpdated: () => tSuccess("license.exam_updated"),
       examDeleted: () => tSuccess("license.exam_deleted"),
@@ -317,6 +320,8 @@ export function createResponseMessages(language: string = "en") {
         examNotFound: () => tError("license.exam_not_found"),
         applicationNotFound: () => tError("license.application_not_found"),
         complianceDocumentNotFound: () => tError("license.compliance_document_not_found"),
+        cannotDeleteLicenseHasDependents: (dependentClasses: string) =>
+          tError("license.cannot_delete_license_has_dependents", { dependentClasses }),
         alreadyExists: () => tError("license.already_exists"),
         duplicatePrerequisite: () => tError("license.duplicate_prerequisite"),
         duplicateCreditRule: () => tError("license.duplicate_credit_rule"),

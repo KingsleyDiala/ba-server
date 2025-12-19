@@ -389,6 +389,7 @@ model TestPlanner {
   appointment_info TrainingAppointment[]
   classes          Class[]               @relation("ClassToTestPlanner")
   students         Student[]             @relation("StudentToTestPlanner")
+  exams            StudentExam[]
 }
 
 model PriceList {
@@ -1506,6 +1507,7 @@ model StudentExam {
   id                  String          @id @default(uuid()) @db.VarChar(36)
   student_id          String
   class_id            String
+  test_planner_id     String?         @db.VarChar(20)
   exam_type           ExamType
   scheduled_date      DateTime        @db.Timestamp(6)
   actual_date         DateTime?       @db.Timestamp(6) // When it actually happened
@@ -1522,11 +1524,13 @@ model StudentExam {
 
   student             Student         @relation(fields: [student_id], references: [id], onDelete: Cascade)
   class               Class           @relation("ExamClass", fields: [class_id], references: [id])
+  test_planner        TestPlanner?    @relation(fields: [test_planner_id], references: [id])
 
   @@index([student_id])
   @@index([class_id])
   @@index([exam_type])
   @@index([scheduled_date])
+  @@index([test_planner_id])
   @@map("student_exams")
 }
 

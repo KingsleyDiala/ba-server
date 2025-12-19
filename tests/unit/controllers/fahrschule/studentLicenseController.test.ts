@@ -25,6 +25,8 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/studentLicenseS
   updateStudentComplianceDocument: jest.fn() as jest.Mock<any>,
   deleteStudentComplianceDocument: jest.fn() as jest.Mock<any>,
   getStudentExams: jest.fn() as jest.Mock<any>,
+  getStudentExamById: jest.fn() as jest.Mock<any>,
+  getStudentExamStats: jest.fn() as jest.Mock<any>,
   createStudentExam: jest.fn() as jest.Mock<any>,
   updateStudentExam: jest.fn() as jest.Mock<any>,
   deleteStudentExam: jest.fn() as jest.Mock<any>,
@@ -50,6 +52,8 @@ jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js",
       complianceDocumentUpdated: () => "Compliance document updated",
       complianceDocumentDeleted: () => "Compliance document deleted",
       examsRetrieved: () => "Exams retrieved",
+      examRetrieved: () => "Exam retrieved",
+      examStatsRetrieved: () => "Exam statistics retrieved",
       examCreated: () => "Exam created",
       examUpdated: () => "Exam updated",
       examDeleted: () => "Exam deleted",
@@ -64,6 +68,7 @@ jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js",
         classIdsRequired: () => "Class IDs required",
         duplicatePrerequisite: () => "Duplicate prerequisite",
         existingLicenseNotFound: () => "Existing license not found",
+        cannotDeleteLicenseHasDependents: (deps: string) => `Cannot delete license: ${deps}`,
         documentTypeRequired: () => "Document type required",
         complianceDocumentNotFound: () => "Compliance document not found",
         examTypeRequired: () => "Exam type required",
@@ -254,6 +259,22 @@ describe("Existing Licenses Controller", () => {
 
       expect(res.status).toHaveBeenCalledWith(404);
     });
+
+    it("should return 409 when license has dependent classes", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { id: "license-1" };
+
+      (service.deleteStudentExistingLicense as jest.Mock<any>).mockRejectedValue(
+        new Error(
+          "Cannot delete this license. The student is enrolled in class(es) that require it: BE, CE"
+        )
+      );
+
+      await controller.removeExistingLicense(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
+    });
   });
 });
 
@@ -357,6 +378,115 @@ describe("Exams Controller", () => {
     });
   });
 
+  describe("getExam", () => {
+    it("should return 200 with single exam", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1", id: "exam-1" };
+
+      const mockExam = {
+        id: "exam-1",
+        student_id: "student-1",
+        exam_type: "THEORY",
+        result: "PASSED",
+        test_planner: { id: "plan-1", date: "2024-03-15" },
+      };
+      (service.getStudentExamById as jest.Mock<any>).mockResolvedValue(mockExam);
+
+      await controller.getExam(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: mockExam })
+      );
+    });
+
+    it("should return 404 when exam not found", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1", id: "non-existent" };
+
+      (service.getStudentExamById as jest.Mock<any>).mockResolvedValue(null);
+
+      await controller.getExam(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
+    });
+
+    it("should return 404 when exam belongs to different student", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1", id: "exam-1" };
+
+      const mockExam = {
+        id: "exam-1",
+        student_id: "student-2", // Different student
+        exam_type: "THEORY",
+      };
+      (service.getStudentExamById as jest.Mock<any>).mockResolvedValue(mockExam);
+
+      await controller.getExam(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+  });
+
+  describe("getExamStats", () => {
+    it("should return 200 with exam statistics", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1" };
+
+      const mockStats = {
+        total: 5,
+        passed: 3,
+        failed: 1,
+        cancelled: 0,
+        noShow: 0,
+        pending: 1,
+        passRate: 75,
+        byType: { THEORY: 3, PRACTICAL: 2 },
+        byClass: [
+          { classId: "class-B", count: 3, maxAttempts: 2 },
+          { classId: "class-A", count: 2, maxAttempts: 1 },
+        ],
+      };
+      (service.getStudentExamStats as jest.Mock<any>).mockResolvedValue(mockStats);
+
+      await controller.getExamStats(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: mockStats })
+      );
+    });
+
+    it("should return stats with null passRate when no completed exams", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1" };
+
+      const mockStats = {
+        total: 2,
+        passed: 0,
+        failed: 0,
+        cancelled: 0,
+        noShow: 0,
+        pending: 2,
+        passRate: null,
+        byType: { THEORY: 1, PRACTICAL: 1 },
+        byClass: [],
+      };
+      (service.getStudentExamStats as jest.Mock<any>).mockResolvedValue(mockStats);
+
+      await controller.getExamStats(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: true,
+          data: expect.objectContaining({ passRate: null }),
+        })
+      );
+    });
+  });
+
   describe("createExam", () => {
     it("should return 201 on success", async () => {
       const { req, res, next } = createMockReqRes();
@@ -375,6 +505,39 @@ describe("Exams Controller", () => {
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ success: true, data: mockExam })
+      );
+    });
+
+    it("should return 201 with test_planner_id", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1" };
+      req.body = {
+        class_id: "class-B",
+        exam_type: "THEORY",
+        scheduled_date: "2024-03-15",
+        test_planner_id: "plan-123",
+      };
+
+      const mockExam = {
+        id: "new-exam",
+        exam_type: "THEORY",
+        attempt_number: 1,
+        test_planner_id: "plan-123",
+        test_planner: { id: "plan-123", date: "2024-03-15", test_center: { name: "TÜV" } },
+      };
+      (service.createStudentExam as jest.Mock<any>).mockResolvedValue(mockExam);
+
+      await controller.createExam(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(service.createStudentExam).toHaveBeenCalledWith(
+        expect.objectContaining({ test_planner_id: "plan-123" })
+      );
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: true,
+          data: expect.objectContaining({ test_planner_id: "plan-123" }),
+        })
       );
     });
 

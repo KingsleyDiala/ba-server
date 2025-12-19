@@ -16,6 +16,7 @@ import {
   ComplianceDocumentType,
   ComplianceDocumentStatus,
   LicenseVerificationStatus,
+  DocumentType,
 } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "@/middleware/appError.js";
@@ -1032,6 +1033,285 @@ export async function performFullValidation(
 }
 
 // ============================================================================
+// Exam Booking Eligibility
+// ============================================================================
+
+/**
+ * Result for exam booking eligibility check
+ */
+export interface ExamEligibilityResult {
+  canBook: boolean;
+  reasons: string[];
+  checks: {
+    ageCheck: { passed: boolean; message?: string };
+    complianceCheck: { passed: boolean; message?: string };
+    prerequisiteCheck: { passed: boolean; message?: string };
+    duplicateCheck: { passed: boolean; message?: string };
+    applicationCheck: { passed: boolean; message?: string };
+    trainingProgressCheck: { passed: boolean; message?: string };
+    documentSignatureCheck: { passed: boolean; message?: string };
+  };
+}
+
+/**
+ * Check if a student is eligible to book an exam for a specific class and exam type.
+ * This performs all required checks:
+ * - Age validation (must meet exam_min_age)
+ * - Compliance documents (First Aid, Eye Test, Biometric Photo)
+ * - Prerequisites (required prior licenses)
+ * - Duplicate booking check (no pending exam for same class/type)
+ * - License application status (must be approved for exam)
+ * - Training progress (must have completed required training)
+ * - Document signature check (required documents must be signed)
+ *
+ * @param studentId - The student's ID
+ * @param classId - The license class ID
+ * @param examType - The exam type (THEORY or PRACTICAL)
+ * @param language - Optional language for messages
+ * @returns ExamEligibilityResult with canBook status and reasons
+ */
+export async function checkExamEligibility(
+  studentId: string,
+  classId: string,
+  examType: "THEORY" | "PRACTICAL",
+  language?: string
+): Promise<ExamEligibilityResult> {
+  const messages = getMessages(language);
+  const reasons: string[] = [];
+
+  const checks: ExamEligibilityResult["checks"] = {
+    ageCheck: { passed: true },
+    complianceCheck: { passed: true },
+    prerequisiteCheck: { passed: true },
+    duplicateCheck: { passed: true },
+    applicationCheck: { passed: true },
+    trainingProgressCheck: { passed: true },
+    documentSignatureCheck: { passed: true },
+  };
+
+  // Get class info for display
+  const licenseClass = await prisma.class.findUnique({
+    where: { id: classId },
+    select: { id: true, name: true },
+  });
+
+  if (!licenseClass) {
+    return {
+      canBook: false,
+      reasons: [messages.license.classNotFound()],
+      checks,
+    };
+  }
+
+  // 1. Age Check
+  try {
+    const ageValidation = await validateStudentAge(studentId, classId, language);
+    if (!ageValidation.canTakeExam) {
+      checks.ageCheck = {
+        passed: false,
+        message: messages.license.examAgeNotMet(
+          ageValidation.minAgeForExam,
+          ageValidation.studentAge
+        ),
+      };
+      reasons.push(checks.ageCheck.message);
+    }
+  } catch (error) {
+    checks.ageCheck = { passed: false, message: String(error) };
+    reasons.push(checks.ageCheck.message);
+  }
+
+  // 2. Compliance Documents Check
+  try {
+    const complianceValidation = await validateComplianceDocuments(studentId, classId, language);
+    if (!complianceValidation.isValid) {
+      checks.complianceCheck = {
+        passed: false,
+        message:
+          complianceValidation.message ||
+          messages.license.missingOrExpiredDocuments(
+            [
+              ...complianceValidation.missingDocumentNames,
+              ...complianceValidation.expiredDocumentNames,
+            ].join(", ")
+          ),
+      };
+      reasons.push(checks.complianceCheck.message!);
+    }
+  } catch (error) {
+    checks.complianceCheck = { passed: false, message: String(error) };
+    reasons.push(checks.complianceCheck.message);
+  }
+
+  // 3. Prerequisites Check
+  try {
+    const prereqValidation = await validatePrerequisites(studentId, classId, language);
+    if (!prereqValidation.isValid) {
+      checks.prerequisiteCheck = {
+        passed: false,
+        message:
+          prereqValidation.message ||
+          messages.license.missingPrerequisites(
+            prereqValidation.missingPrerequisites.map(p => p.className).join(", ")
+          ),
+      };
+      reasons.push(checks.prerequisiteCheck.message!);
+    }
+  } catch (error) {
+    checks.prerequisiteCheck = { passed: false, message: String(error) };
+    reasons.push(checks.prerequisiteCheck.message);
+  }
+
+  // 4. Duplicate Booking Check - no pending exam for same class/type
+  const pendingExam = await prisma.studentExam.findFirst({
+    where: {
+      student_id: studentId,
+      class_id: classId,
+      exam_type: examType,
+      result: null, // No result yet = pending
+      deleted_at: null,
+    },
+    select: { id: true, scheduled_date: true },
+  });
+
+  if (pendingExam) {
+    const examTypeName = examType === "THEORY" ? "Theory" : "Practical";
+    const dateStr = pendingExam.scheduled_date.toISOString().split("T")[0];
+    checks.duplicateCheck = {
+      passed: false,
+      message: messages.license.duplicateExamBooking(examTypeName, licenseClass.name, dateStr),
+    };
+    reasons.push(checks.duplicateCheck.message);
+  }
+
+  // 5. License Application Check - must have approved application for exam
+  const application = await prisma.licenseApplication.findFirst({
+    where: {
+      student_id: studentId,
+      class_id: classId,
+      deleted_at: null,
+    },
+    select: { status: true },
+  });
+
+  if (!application || application.status !== "APPROVED") {
+    const statusMsg = !application
+      ? messages.license.noLicenseApplication()
+      : messages.license.applicationNotApproved(application.status);
+    checks.applicationCheck = {
+      passed: false,
+      message: statusMsg,
+    };
+    reasons.push(checks.applicationCheck.message);
+  }
+
+  // 6. Training Progress Check
+  // For THEORY: check theory training completion
+  // For PRACTICAL: check driving training + theory exam passed
+  // Using actual TrainingHoursType enum values from schema
+  const trainingTypes: TrainingHoursType[] =
+    examType === "THEORY"
+      ? [TrainingHoursType.THEORY]
+      : [
+          TrainingHoursType.PRACTICAL,
+          TrainingHoursType.SPECIAL_HIGHWAY,
+          TrainingHoursType.SPECIAL_RURAL,
+          TrainingHoursType.SPECIAL_NIGHT,
+        ];
+
+  const trainingProgress = await prisma.trainingProgress.findMany({
+    where: {
+      student_id: studentId,
+      class_id: classId,
+      type: { in: trainingTypes },
+      deleted_at: null,
+    },
+    select: { type: true, status: true, completed_hours: true, mandatory_hours: true },
+  });
+
+  // Check if training is complete or has sufficient hours
+  const incompleteTraining = trainingProgress.filter(
+    tp => tp.status !== "COMPLETED" && tp.completed_hours < tp.mandatory_hours
+  );
+
+  if (incompleteTraining.length > 0) {
+    const incomplete = incompleteTraining
+      .map(tp => `${tp.type}: ${tp.completed_hours}/${tp.mandatory_hours}h`)
+      .join(", ");
+    checks.trainingProgressCheck = {
+      passed: false,
+      message: messages.license.trainingNotCompleted(incomplete),
+    };
+    reasons.push(checks.trainingProgressCheck.message);
+  }
+
+  // For practical exam, also check that theory exam is passed
+  if (examType === "PRACTICAL") {
+    const theoryExamPassed = await prisma.studentExam.findFirst({
+      where: {
+        student_id: studentId,
+        class_id: classId,
+        exam_type: "THEORY",
+        result: "PASSED",
+        deleted_at: null,
+      },
+    });
+
+    if (!theoryExamPassed) {
+      const msg = messages.license.theoryExamRequired();
+      if (checks.trainingProgressCheck.passed) {
+        checks.trainingProgressCheck = { passed: false, message: msg };
+        reasons.push(msg);
+      } else {
+        checks.trainingProgressCheck.message += `; ${msg}`;
+      }
+    }
+  }
+
+  // 7. Document Signature Check - required documents must be signed
+  const requiredTemplateTypes: DocumentType[] = [
+    DocumentType.TRAINING_CONTRACT,
+    DocumentType.DATA_PROTECTION,
+    DocumentType.TERMS_AND_CONDITIONS,
+  ];
+  const unsignedDocuments = await prisma.studentDocument.findMany({
+    where: {
+      student_id: studentId,
+      status: { not: "SIGNED" },
+      deleted_at: null,
+      template: {
+        document_type: { in: requiredTemplateTypes },
+      },
+    },
+    include: {
+      template: {
+        select: { document_type: true, name: true },
+      },
+    },
+  });
+
+  if (unsignedDocuments.length > 0) {
+    const unsignedTypes = unsignedDocuments
+      .map(d => d.template?.name || d.template?.document_type)
+      .filter(Boolean)
+      .join(", ");
+    checks.documentSignatureCheck = {
+      passed: false,
+      message: messages.license.documentsNotSigned(unsignedTypes),
+    };
+    reasons.push(checks.documentSignatureCheck.message);
+  }
+
+  const canBook = reasons.length === 0;
+
+  return {
+    canBook,
+    reasons,
+    checks,
+  };
+}
+
+// ============================================================================
 // Service Export
 // ============================================================================
 
@@ -1042,6 +1322,7 @@ export const licenseValidationService = {
   validateComplianceDocuments,
   performFullValidation,
   validatePreRegistrationEligibility,
+  checkExamEligibility,
   // Utility exports
   calculateAge,
   monthsBetween,

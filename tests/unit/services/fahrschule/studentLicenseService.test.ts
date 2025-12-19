@@ -35,6 +35,10 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       create: jest.fn(),
       update: jest.fn(),
       count: jest.fn(),
+      groupBy: jest.fn(),
+    },
+    testPlanner: {
+      update: jest.fn(),
     },
     licenseApplication: {
       findMany: jest.fn(),
@@ -48,6 +52,17 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     accountRole: {
       findMany: jest.fn(),
     },
+    $transaction: jest.fn((fn: any) =>
+      fn({
+        studentExam: {
+          create: jest.fn(),
+          update: jest.fn(),
+        },
+        testPlanner: {
+          update: jest.fn(),
+        },
+      })
+    ),
   },
 }));
 
@@ -627,6 +642,8 @@ describe("Student Compliance Documents", () => {
 describe("Student Exams", () => {
   let prisma: any;
   let getStudentExams: any;
+  let getStudentExamById: any;
+  let getStudentExamStats: any;
   let createStudentExam: any;
   let updateStudentExam: any;
   let deleteStudentExam: any;
@@ -636,6 +653,8 @@ describe("Student Exams", () => {
     prisma = (await import("../../../../src/prismaClient.js")).default;
     const service = await import("../../../../src/services/db/fahrschule/studentLicenseService.js");
     getStudentExams = service.getStudentExams;
+    getStudentExamById = service.getStudentExamById;
+    getStudentExamStats = service.getStudentExamStats;
     createStudentExam = service.createStudentExam;
     updateStudentExam = service.updateStudentExam;
     deleteStudentExam = service.deleteStudentExam;
@@ -650,6 +669,7 @@ describe("Student Exams", () => {
           exam_type: "THEORY",
           result: "PASSED",
           class: { id: "class-B", name: "B" },
+          test_planner: null,
         },
         {
           id: "exam-2",
@@ -657,6 +677,7 @@ describe("Student Exams", () => {
           exam_type: "PRACTICAL",
           result: null,
           class: { id: "class-B", name: "B" },
+          test_planner: { id: "plan-1", date: "2024-03-15", test_center: { name: "TÜV" } },
         },
       ];
 
@@ -672,9 +693,109 @@ describe("Student Exams", () => {
         },
         include: {
           class: true,
+          test_planner: {
+            include: {
+              test_center: true,
+            },
+          },
         },
         orderBy: { scheduled_date: "desc" },
       });
+    });
+  });
+
+  describe("getStudentExamById", () => {
+    it("should return a single exam by id", async () => {
+      const mockExam = {
+        id: "exam-1",
+        student_id: "student-1",
+        exam_type: "THEORY",
+        result: "PASSED",
+        class: { id: "class-B", name: "B" },
+        test_planner: { id: "plan-1", test_center: { name: "TÜV" } },
+      };
+
+      prisma.studentExam.findFirst.mockResolvedValue(mockExam);
+
+      const result = await getStudentExamById("exam-1");
+
+      expect(result).toEqual(mockExam);
+      expect(prisma.studentExam.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: "exam-1",
+          deleted_at: null,
+        },
+        include: {
+          class: true,
+          test_planner: {
+            include: {
+              test_center: true,
+            },
+          },
+        },
+      });
+    });
+
+    it("should return null when exam not found", async () => {
+      prisma.studentExam.findFirst.mockResolvedValue(null);
+
+      const result = await getStudentExamById("non-existent");
+
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("getStudentExamStats", () => {
+    it("should return comprehensive exam statistics", async () => {
+      prisma.studentExam.count.mockResolvedValue(5);
+      prisma.studentExam.groupBy.mockImplementation((args: any) => {
+        if (args.by[0] === "exam_type") {
+          return Promise.resolve([
+            { exam_type: "THEORY", _count: 3 },
+            { exam_type: "PRACTICAL", _count: 2 },
+          ]);
+        }
+        if (args.by[0] === "result") {
+          return Promise.resolve([
+            { result: "PASSED", _count: 3 },
+            { result: "FAILED", _count: 1 },
+          ]);
+        }
+        if (args.by[0] === "class_id") {
+          return Promise.resolve([
+            { class_id: "class-B", _count: 3, _max: { attempt_number: 2 } },
+            { class_id: "class-A", _count: 2, _max: { attempt_number: 1 } },
+          ]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await getStudentExamStats("student-1");
+
+      expect(result.total).toBe(5);
+      expect(result.passed).toBe(3);
+      expect(result.failed).toBe(1);
+      expect(result.passRate).toBe(75); // 3/(3+1) = 75%
+      expect(result.byType).toEqual({ THEORY: 3, PRACTICAL: 2 });
+      expect(result.byClass).toHaveLength(2);
+    });
+
+    it("should return null passRate when no completed exams", async () => {
+      prisma.studentExam.count.mockResolvedValue(2);
+      prisma.studentExam.groupBy.mockImplementation((args: any) => {
+        if (args.by[0] === "exam_type") {
+          return Promise.resolve([{ exam_type: "THEORY", _count: 2 }]);
+        }
+        if (args.by[0] === "result") {
+          return Promise.resolve([]); // No results yet
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await getStudentExamStats("student-1");
+
+      expect(result.passRate).toBeNull();
+      expect(result.pending).toBe(2);
     });
   });
 

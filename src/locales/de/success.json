@@ -181,6 +181,8 @@
     "compliance_doc_updated": "Konformitätsdokument erfolgreich aktualisiert",
     "compliance_doc_deleted": "Konformitätsdokument erfolgreich gelöscht",
     "exams_retrieved": "Prüfungen erfolgreich abgerufen",
+    "exam_retrieved": "Prüfung erfolgreich abgerufen",
+    "exam_stats_retrieved": "Prüfungsstatistiken erfolgreich abgerufen",
     "exam_created": "Prüfung erfolgreich erstellt",
     "exam_updated": "Prüfung erfolgreich aktualisiert",
     "exam_deleted": "Prüfung erfolgreich gelöscht",

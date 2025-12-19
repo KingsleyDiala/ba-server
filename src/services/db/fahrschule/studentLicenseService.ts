@@ -516,6 +516,11 @@ export async function getStudentExams(studentId: string, _language?: string) {
     },
     include: {
       class: true,
+      test_planner: {
+        include: {
+          test_center: true,
+        },
+      },
     },
     orderBy: { scheduled_date: "desc" },
   });
@@ -532,6 +537,11 @@ export async function getStudentExamById(id: string) {
     },
     include: {
       class: true,
+      test_planner: {
+        include: {
+          test_center: true,
+        },
+      },
     },
   });
 }
@@ -541,6 +551,7 @@ interface CreateExamData {
   class_id: string;
   exam_type: ExamType;
   scheduled_date: Date;
+  test_planner_id?: string | null;
   examiner_name?: string | null;
   exam_location?: string | null;
   notes?: string | null;
@@ -549,6 +560,7 @@ interface CreateExamData {
 
 /**
  * Create a new exam record
+ * If test_planner_id is provided, also increments seats_booked on the test plan
  */
 export async function createStudentExam(data: CreateExamData) {
   // Determine attempt number
@@ -560,6 +572,42 @@ export async function createStudentExam(data: CreateExamData) {
       deleted_at: null,
     },
   });
+
+  // Use transaction if test_planner_id is provided to ensure atomic update
+  if (data.test_planner_id) {
+    return prisma.$transaction(async tx => {
+      const exam = await tx.studentExam.create({
+        data: {
+          student_id: data.student_id,
+          class_id: data.class_id,
+          exam_type: data.exam_type,
+          scheduled_date: data.scheduled_date,
+          test_planner_id: data.test_planner_id,
+          examiner_name: data.examiner_name,
+          exam_location: data.exam_location,
+          notes: data.notes,
+          fee_amount: data.fee_amount,
+          attempt_number: previousAttempts + 1,
+        },
+        include: {
+          class: true,
+          test_planner: {
+            include: {
+              test_center: true,
+            },
+          },
+        },
+      });
+
+      // Increment seats_booked on the test plan
+      await tx.testPlanner.update({
+        where: { id: data.test_planner_id! },
+        data: { seats_booked: { increment: 1 } },
+      });
+
+      return exam;
+    });
+  }
 
   return prisma.studentExam.create({
     data: {
@@ -575,6 +623,11 @@ export async function createStudentExam(data: CreateExamData) {
     },
     include: {
       class: true,
+      test_planner: {
+        include: {
+          test_center: true,
+        },
+      },
     },
   });
 }
@@ -583,6 +636,7 @@ interface UpdateExamData {
   scheduled_date?: Date;
   actual_date?: Date | null;
   result?: ExamResult | null;
+  test_planner_id?: string | null;
   examiner_name?: string | null;
   exam_location?: string | null;
   notes?: string | null;
@@ -607,12 +661,18 @@ export async function updateStudentExam(id: string, data: UpdateExamData) {
     data,
     include: {
       class: true,
+      test_planner: {
+        include: {
+          test_center: true,
+        },
+      },
     },
   });
 }
 
 /**
  * Soft delete an exam
+ * If exam was linked to a test_planner, decrements seats_booked
  */
 export async function deleteStudentExam(id: string) {
   const existing = await prisma.studentExam.findFirst({
@@ -623,10 +683,82 @@ export async function deleteStudentExam(id: string) {
     throw new Error("Exam not found");
   }
 
+  // If exam was linked to a test planner, decrement seats_booked
+  if (existing.test_planner_id) {
+    return prisma.$transaction(async tx => {
+      const deletedExam = await tx.studentExam.update({
+        where: { id },
+        data: { deleted_at: new Date() },
+      });
+
+      await tx.testPlanner.update({
+        where: { id: existing.test_planner_id! },
+        data: { seats_booked: { decrement: 1 } },
+      });
+
+      return deletedExam;
+    });
+  }
+
   return prisma.studentExam.update({
     where: { id },
     data: { deleted_at: new Date() },
   });
+}
+
+/**
+ * Get exam statistics for a student
+ */
+export async function getStudentExamStats(studentId: string) {
+  const [total, byType, byResult, byClass] = await Promise.all([
+    prisma.studentExam.count({
+      where: { student_id: studentId, deleted_at: null },
+    }),
+    prisma.studentExam.groupBy({
+      by: ["exam_type"],
+      where: { student_id: studentId, deleted_at: null },
+      _count: true,
+    }),
+    prisma.studentExam.groupBy({
+      by: ["result"],
+      where: { student_id: studentId, deleted_at: null, result: { not: null } },
+      _count: true,
+    }),
+    prisma.studentExam.groupBy({
+      by: ["class_id"],
+      where: { student_id: studentId, deleted_at: null },
+      _count: true,
+      _max: { attempt_number: true },
+    }),
+  ]);
+
+  const passed = byResult.find(r => r.result === "PASSED")?._count || 0;
+  const failed = byResult.find(r => r.result === "FAILED")?._count || 0;
+  const cancelled = byResult.find(r => r.result === "CANCELLED")?._count || 0;
+  const noShow = byResult.find(r => r.result === "NO_SHOW")?._count || 0;
+  const completed = passed + failed + cancelled + noShow;
+
+  return {
+    total,
+    passed,
+    failed,
+    cancelled,
+    noShow,
+    pending: total - completed,
+    passRate: completed > 0 ? Math.round((passed / completed) * 100) : null,
+    byType: byType.reduce(
+      (acc, item) => {
+        acc[item.exam_type] = item._count;
+        return acc;
+      },
+      {} as Record<string, number>
+    ),
+    byClass: byClass.map(c => ({
+      classId: c.class_id,
+      count: c._count,
+      maxAttempts: c._max.attempt_number,
+    })),
+  };
 }
 
 // ============================================================================

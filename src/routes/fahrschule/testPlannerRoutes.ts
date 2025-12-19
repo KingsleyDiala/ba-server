@@ -46,6 +46,15 @@ testPlannerRoutes
     registerTestPlan
   );
 
+// Available test plans route - must come BEFORE /:id to avoid "available" being matched as an ID
+const allowedQueryFields = ["student_id", "type", "id", "include_eligibility"];
+testPlannerRoutes.get(
+  "/available",
+  authenticateAccount,
+  validateExactQueryFields(allowedQueryFields),
+  getAvailableTestPlans
+);
+
 testPlannerRoutes
   .route("/:id")
   .get(authenticateAccount, getTestPlan)
@@ -57,7 +66,7 @@ testPlannerRoutes
     updateTestPlan
   );
 
-const allowed = ["student_id", "type", "id"];
+const allowed = ["student_id", "type", "id", "include_eligibility"];
 availableTestPlansRoutes.get(
   "/",
   authenticateAccount,

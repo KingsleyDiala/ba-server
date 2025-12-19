@@ -22,6 +22,8 @@ import {
   updateStudentComplianceDocument,
   deleteStudentComplianceDocument,
   getStudentExams,
+  getStudentExamById,
+  getStudentExamStats,
   createStudentExam,
   updateStudentExam,
   deleteStudentExam,
@@ -188,14 +190,26 @@ export const removeExistingLicense: RequestHandler = asyncHandler(async (req, re
       message: rm.license.existingLicenseDeleted(),
     });
   } catch (error) {
-    if (error instanceof Error && error.message.includes("not found")) {
-      const language = getLanguageFromReq(req);
-      const rm = createResponseMessages(language);
-      res.status(404).json({
-        success: false,
-        message: rm.error.license.existingLicenseNotFound(),
-      });
-      return;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    if (error instanceof Error) {
+      if (error.message.includes("not found")) {
+        res.status(404).json({
+          success: false,
+          message: rm.error.license.existingLicenseNotFound(),
+        });
+        return;
+      }
+      // Handle "Cannot delete this license. The student is enrolled in class(es) that require it:" error
+      const dependentsMatch = error.message.match(/enrolled in class\(es\) that require it: (.+)$/);
+      if (dependentsMatch) {
+        res.status(409).json({
+          success: false,
+          message: rm.error.license.cannotDeleteLicenseHasDependents(dependentsMatch[1]),
+        });
+        return;
+      }
     }
     next(error);
   }
@@ -363,13 +377,65 @@ export const getExams: RequestHandler = asyncHandler(async (req, res, next) => {
   }
 });
 
+export const getExam: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { studentId, id } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const exam = await getStudentExamById(id);
+
+    if (!exam || exam.student_id !== studentId) {
+      res.status(404).json({
+        success: false,
+        message: rm.error.license.examNotFound(),
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: rm.license.examRetrieved(),
+      data: exam,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+export const getExamStats: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { studentId } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const stats = await getStudentExamStats(studentId);
+
+    res.status(200).json({
+      success: true,
+      message: rm.license.examStatsRetrieved(),
+      data: stats,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export const createExam: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { studentId } = req.params;
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
-    const { class_id, exam_type, scheduled_date, examiner_name, exam_location, notes, fee_amount } =
-      req.body;
+    const {
+      class_id,
+      exam_type,
+      scheduled_date,
+      test_planner_id,
+      examiner_name,
+      exam_location,
+      notes,
+      fee_amount,
+    } = req.body;
 
     if (!class_id || !exam_type || !scheduled_date) {
       res.status(400).json({
@@ -384,6 +450,7 @@ export const createExam: RequestHandler = asyncHandler(async (req, res, next) =>
       class_id,
       exam_type,
       scheduled_date: new Date(scheduled_date),
+      test_planner_id,
       examiner_name,
       exam_location,
       notes,
@@ -409,6 +476,7 @@ export const updateExam: RequestHandler = asyncHandler(async (req, res, next) =>
       scheduled_date,
       actual_date,
       result,
+      test_planner_id,
       examiner_name,
       exam_location,
       notes,
@@ -420,6 +488,7 @@ export const updateExam: RequestHandler = asyncHandler(async (req, res, next) =>
       scheduled_date: scheduled_date ? new Date(scheduled_date) : undefined,
       actual_date: actual_date ? new Date(actual_date) : undefined,
       result,
+      test_planner_id,
       examiner_name,
       exam_location,
       notes,

@@ -73,6 +73,17 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/students.js", (
   checkStudentExist: jest.fn() as jest.Mock<any>,
 }));
 
+// Mock license validation service
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/licenseValidationService.js",
+  () => ({
+    __esModule: true,
+    checkExamEligibility: jest.fn() as jest.Mock<any>,
+    licenseValidationService: {
+      checkExamEligibility: jest.fn() as jest.Mock<any>,
+    },
+  })
+);
 // Mock the translation helper
 jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js", () => ({
   __esModule: true,
@@ -86,6 +97,9 @@ jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js",
       updated: () => "Test plan updated",
       deleted: () => "Test plan deleted",
       testPlansDeleted: () => "Test plans deleted",
+    },
+    student: {
+      notFound: () => "Student not found",
     },
     general: {
       operationCompleted: () => "Operation completed",
@@ -128,12 +142,16 @@ function createMockReqRes() {
 describe("TestPlanController", () => {
   let service: any;
   let studentService: any;
+  let licenseValidationService: any;
   let controller: any;
 
   beforeEach(async () => {
     jest.clearAllMocks();
     service = await import("../../../../src/services/db/fahrschule/testPlanner.js");
     studentService = await import("../../../../src/services/db/fahrschule/students.js");
+    licenseValidationService = await import(
+      "../../../../src/services/db/fahrschule/licenseValidationService.js"
+    );
     controller = await import("../../../../src/controllers/fahrschule/testPlanController.js");
   });
 
@@ -645,6 +663,207 @@ describe("TestPlanController", () => {
       const responseData = calls[0][0].data;
       expect(responseData).toHaveLength(2);
       expect(responseData.every((p: any) => p.seats_available > p.seats_booked)).toBe(true);
+    });
+
+    // Eligibility tests
+    it("should include eligibility info when include_eligibility=true and student_id provided", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.query = { student_id: "student-1", include_eligibility: "true" };
+
+      (studentService.checkStudentExist as jest.Mock<any>).mockResolvedValue(true);
+      mockFindUnique.mockResolvedValue({
+        id: "student-1",
+        classes: [{ id: "class-B", name: "B" }],
+        tuvs: [{ id: "tuv-1" }],
+      });
+
+      const mockAvailablePlans = [
+        {
+          id: "plan-1",
+          type: "Theory",
+          date: "2025-06-01",
+          seats_available: 10,
+          seats_booked: 3,
+          classes: [{ id: "class-B", name: "B" }],
+        },
+      ];
+      mockFindMany.mockResolvedValue(mockAvailablePlans);
+
+      // Mock eligibility check - student can book
+      (licenseValidationService.checkExamEligibility as jest.Mock<any>).mockResolvedValue({
+        canBook: true,
+        reasons: [],
+        checks: {
+          ageCheck: { passed: true },
+          complianceCheck: { passed: true },
+          prerequisiteCheck: { passed: true },
+          duplicateCheck: { passed: true },
+          applicationCheck: { passed: true },
+          trainingProgressCheck: { passed: true },
+          documentSignatureCheck: { passed: true },
+        },
+      });
+
+      await controller.getAvailableTestPlans(req, res, next);
+
+      expect(licenseValidationService.checkExamEligibility).toHaveBeenCalledWith(
+        "student-1",
+        "class-B",
+        "THEORY",
+        "de"
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      const jsonMock = res.json as jest.Mock<any>;
+      const calls = jsonMock.mock.calls as any[][];
+      const responseData = calls[0][0].data;
+      expect(responseData[0].eligibility).toBeDefined();
+      expect(responseData[0].eligibility["class-B"].canBook).toBe(true);
+    });
+
+    it("should not include eligibility info when include_eligibility is not set", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.query = { student_id: "student-1" };
+
+      (studentService.checkStudentExist as jest.Mock<any>).mockResolvedValue(true);
+      mockFindUnique.mockResolvedValue({
+        id: "student-1",
+        classes: [{ id: "class-B", name: "B" }],
+        tuvs: [{ id: "tuv-1" }],
+      });
+
+      const mockAvailablePlans = [
+        {
+          id: "plan-1",
+          type: "Theory",
+          seats_available: 10,
+          seats_booked: 3,
+          classes: [{ id: "class-B", name: "B" }],
+        },
+      ];
+      mockFindMany.mockResolvedValue(mockAvailablePlans);
+
+      await controller.getAvailableTestPlans(req, res, next);
+
+      expect(licenseValidationService.checkExamEligibility).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(200);
+      const jsonMock = res.json as jest.Mock<any>;
+      const calls = jsonMock.mock.calls as any[][];
+      const responseData = calls[0][0].data;
+      expect(responseData[0].eligibility).toBeUndefined();
+    });
+
+    it("should show eligibility issues when student cannot book", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.query = { student_id: "student-1", include_eligibility: "true" };
+
+      (studentService.checkStudentExist as jest.Mock<any>).mockResolvedValue(true);
+      mockFindUnique.mockResolvedValue({
+        id: "student-1",
+        classes: [{ id: "class-B", name: "B" }],
+        tuvs: [{ id: "tuv-1" }],
+      });
+
+      const mockAvailablePlans = [
+        {
+          id: "plan-1",
+          type: "Theory",
+          seats_available: 10,
+          seats_booked: 3,
+          classes: [{ id: "class-B", name: "B" }],
+        },
+      ];
+      mockFindMany.mockResolvedValue(mockAvailablePlans);
+
+      // Mock eligibility check - student has issues
+      (licenseValidationService.checkExamEligibility as jest.Mock<any>).mockResolvedValue({
+        canBook: false,
+        reasons: ["Training not completed", "No license application submitted"],
+        checks: {
+          ageCheck: { passed: true },
+          complianceCheck: { passed: true },
+          prerequisiteCheck: { passed: true },
+          duplicateCheck: { passed: true },
+          applicationCheck: { passed: false, message: "No license application submitted" },
+          trainingProgressCheck: { passed: false, message: "Training not completed" },
+          documentSignatureCheck: { passed: true },
+        },
+      });
+
+      await controller.getAvailableTestPlans(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      const jsonMock = res.json as jest.Mock<any>;
+      const calls = jsonMock.mock.calls as any[][];
+      const responseData = calls[0][0].data;
+      expect(responseData[0].eligibility["class-B"].canBook).toBe(false);
+      expect(responseData[0].eligibility["class-B"].reasons).toHaveLength(2);
+    });
+
+    it("should check eligibility for multiple classes in a test plan", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.query = { student_id: "student-1", include_eligibility: "true" };
+
+      (studentService.checkStudentExist as jest.Mock<any>).mockResolvedValue(true);
+      mockFindUnique.mockResolvedValue({
+        id: "student-1",
+        classes: [
+          { id: "class-B", name: "B" },
+          { id: "class-BE", name: "BE" },
+        ],
+        tuvs: [{ id: "tuv-1" }],
+      });
+
+      const mockAvailablePlans = [
+        {
+          id: "plan-1",
+          type: "Theory",
+          seats_available: 10,
+          seats_booked: 3,
+          classes: [
+            { id: "class-B", name: "B" },
+            { id: "class-BE", name: "BE" },
+          ],
+        },
+      ];
+      mockFindMany.mockResolvedValue(mockAvailablePlans);
+
+      // Mock eligibility check - different results for each class
+      (licenseValidationService.checkExamEligibility as jest.Mock<any>)
+        .mockResolvedValueOnce({
+          canBook: true,
+          reasons: [],
+          checks: {
+            ageCheck: { passed: true },
+            complianceCheck: { passed: true },
+            prerequisiteCheck: { passed: true },
+            duplicateCheck: { passed: true },
+            applicationCheck: { passed: true },
+            trainingProgressCheck: { passed: true },
+            documentSignatureCheck: { passed: true },
+          },
+        })
+        .mockResolvedValueOnce({
+          canBook: false,
+          reasons: ["Prerequisites not met"],
+          checks: {
+            ageCheck: { passed: true },
+            complianceCheck: { passed: true },
+            prerequisiteCheck: { passed: false, message: "Prerequisites not met" },
+            duplicateCheck: { passed: true },
+            applicationCheck: { passed: true },
+            trainingProgressCheck: { passed: true },
+            documentSignatureCheck: { passed: true },
+          },
+        });
+
+      await controller.getAvailableTestPlans(req, res, next);
+
+      expect(licenseValidationService.checkExamEligibility).toHaveBeenCalledTimes(2);
+      const jsonMock = res.json as jest.Mock<any>;
+      const calls = jsonMock.mock.calls as any[][];
+      const responseData = calls[0][0].data;
+      expect(responseData[0].eligibility["class-B"].canBook).toBe(true);
+      expect(responseData[0].eligibility["class-BE"].canBook).toBe(false);
     });
   });
 });

@@ -175,6 +175,8 @@
     "compliance_document_updated": "Compliance document updated successfully",
     "compliance_document_deleted": "Compliance document deleted successfully",
     "exams_retrieved": "Exams retrieved successfully",
+    "exam_retrieved": "Exam retrieved successfully",
+    "exam_stats_retrieved": "Exam statistics retrieved successfully",
     "exam_created": "Exam created successfully",
     "exam_updated": "Exam updated successfully",
     "exam_deleted": "Exam deleted successfully",

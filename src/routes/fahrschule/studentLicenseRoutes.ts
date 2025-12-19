@@ -24,6 +24,8 @@ import {
   updateComplianceDocument,
   removeComplianceDocument,
   getExams,
+  getExam,
+  getExamStats,
   createExam,
   updateExam,
   removeExam,
@@ -113,6 +115,12 @@ studentLicenseRoutes.delete(
 
 // GET /students/:studentId/exams
 studentLicenseRoutes.get("/:studentId/exams", authenticateAccount, getExams);
+
+// GET /students/:studentId/exam-stats
+studentLicenseRoutes.get("/:studentId/exam-stats", authenticateAccount, getExamStats);
+
+// GET /students/:studentId/exams/:id
+studentLicenseRoutes.get("/:studentId/exams/:id", authenticateAccount, getExam);
 
 // POST /students/:studentId/exams
 studentLicenseRoutes.post(

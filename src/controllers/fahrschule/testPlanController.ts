@@ -15,6 +15,10 @@ import { capitalize } from "@/utils/capitalize.js";
 import { checkStudentExist } from "@/services/db/fahrschule/students.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 import { NotFoundError, BadRequestError } from "@/middleware/appError.js";
+import {
+  checkExamEligibility,
+  ExamEligibilityResult,
+} from "@/services/db/fahrschule/licenseValidationService.js";
 
 const prisma = new PrismaClient();
 
@@ -65,7 +69,22 @@ interface IQuery {
   type?: string;
   id?: string;
   student_id?: string;
+  include_eligibility?: string;
 }
+
+// Response type for available test plans with eligibility
+interface AvailableTestPlanWithEligibility {
+  id: string;
+  type: string;
+  date: string;
+  seats_available: number;
+  seats_booked: number;
+  classes: Array<{ id: string; name: string }>;
+  eligibility?: {
+    [classId: string]: ExamEligibilityResult;
+  };
+}
+
 // @desc        Get available test that can be booked.
 // route        GET api/v1/test-plans/available-plans
 // @access      Private
@@ -74,18 +93,19 @@ const getAvailableTestPlans: RequestHandler<{}, any, {}, IQuery> = asyncHandler(
     try {
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);
-      const { student_id, type, id } = req.query;
+      const { student_id, type, id, include_eligibility } = req.query;
+      const shouldIncludeEligibility = include_eligibility === "true";
 
       // Validate student_id if provided
       let student = null;
       if (student_id) {
         const studentExists = await checkStudentExist({ id: student_id });
         if (!studentExists) {
-          throw new NotFoundError("Student not found");
+          throw new NotFoundError(rm.student.notFound());
         }
         student = await prisma.student.findUnique({
           where: { id: student_id },
-          select: { classes: true, tuvs: true },
+          select: { id: true, classes: true, tuvs: true },
         });
       }
 
@@ -126,6 +146,42 @@ const getAvailableTestPlans: RequestHandler<{}, any, {}, IQuery> = asyncHandler(
 
       // Return only tests that are available for booking
       const filteredTests = availableTests.filter(x => x.seats_available > x.seats_booked);
+
+      // If student_id is provided and eligibility check requested, include eligibility info
+      if (student && shouldIncludeEligibility) {
+        const testsWithEligibility: AvailableTestPlanWithEligibility[] = await Promise.all(
+          filteredTests.map(async test => {
+            const eligibilityByClass: { [classId: string]: ExamEligibilityResult } = {};
+
+            // Check eligibility for each class in the test plan that matches student's classes
+            const studentClassIds = student.classes.map(c => c.id);
+            const matchingClasses = test.classes.filter(c => studentClassIds.includes(c.id));
+
+            for (const licenseClass of matchingClasses) {
+              const examType = test.type.toUpperCase() as "THEORY" | "PRACTICAL";
+              const eligibility = await checkExamEligibility(
+                student.id,
+                licenseClass.id,
+                examType,
+                language
+              );
+              eligibilityByClass[licenseClass.id] = eligibility;
+            }
+
+            return {
+              ...test,
+              eligibility: eligibilityByClass,
+            } as AvailableTestPlanWithEligibility;
+          })
+        );
+
+        res.status(200).json({
+          success: true,
+          message: rm.testPlan.availablePlansRetrieved(),
+          data: testsWithEligibility,
+        });
+        return;
+      }
 
       res.status(200).json({
         success: true,

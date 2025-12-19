@@ -239,6 +239,18 @@ export function createServiceMessages(language: string = "en") {
         tError("license.cannot_start_training", { className }),
       prerequisiteCheckSkipped: (message: string) =>
         tError("license.prerequisite_check_skipped", { message }),
+      // Exam eligibility errors
+      duplicateExamBooking: (examType: string, className: string, date: string) =>
+        tError("license.duplicate_exam_booking", { examType, className, date }),
+      noLicenseApplication: () => tError("license.no_license_application"),
+      applicationNotApproved: (status: string) =>
+        tError("license.application_not_approved", { status }),
+      trainingNotCompleted: (details: string) =>
+        tError("license.training_not_completed", { details }),
+      theoryExamRequired: () => tError("license.theory_exam_required"),
+      documentsNotSigned: (documents: string) =>
+        tError("license.documents_not_signed", { documents }),
+      studentNotFound: () => tError("license.student_not_found"),
     },
 
     // Custom error (fallback for specific cases)
