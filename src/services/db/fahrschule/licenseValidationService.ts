@@ -28,7 +28,10 @@ import {
   localizeComplianceDocumentType,
   localizeTrainingHoursType,
   localizeComplianceDocumentTypes,
+  localizeDocumentType,
+  normalizeLanguage,
 } from "@/utils/enum-localization.js";
+import { formatDate } from "@/utils/format-date.js";
 
 // ============================================================================
 // Types
@@ -1162,7 +1165,8 @@ export async function checkExamEligibility(
     reasons.push(checks.prerequisiteCheck.message);
   }
 
-  // 4. Duplicate Booking Check - no pending exam for same class/type
+  // 4. Duplicate Booking Check - no pending or already passed exam for same class/type
+  // Check for pending exam (result: null)
   const pendingExam = await prisma.studentExam.findFirst({
     where: {
       student_id: studentId,
@@ -1176,12 +1180,36 @@ export async function checkExamEligibility(
 
   if (pendingExam) {
     const examTypeName = examType === "THEORY" ? "Theory" : "Practical";
-    const dateStr = pendingExam.scheduled_date.toISOString().split("T")[0];
+    const dateStr = formatDate(pendingExam.scheduled_date);
     checks.duplicateCheck = {
       passed: false,
       message: messages.license.duplicateExamBooking(examTypeName, licenseClass.name, dateStr),
     };
     reasons.push(checks.duplicateCheck.message);
+  }
+
+  // Check for already passed exam - student cannot retake an exam they already passed
+  if (checks.duplicateCheck.passed) {
+    const passedExam = await prisma.studentExam.findFirst({
+      where: {
+        student_id: studentId,
+        class_id: classId,
+        exam_type: examType,
+        result: "PASSED",
+        deleted_at: null,
+      },
+      select: { id: true, actual_date: true, scheduled_date: true },
+    });
+
+    if (passedExam) {
+      const examTypeName = examType === "THEORY" ? "Theory" : "Practical";
+      const passedDate = formatDate(passedExam.actual_date || passedExam.scheduled_date);
+      checks.duplicateCheck = {
+        passed: false,
+        message: messages.license.examAlreadyPassed(examTypeName, licenseClass.name, passedDate),
+      };
+      reasons.push(checks.duplicateCheck.message);
+    }
   }
 
   // 5. License Application Check - must have approved application for exam
@@ -1234,9 +1262,14 @@ export async function checkExamEligibility(
     tp => tp.status !== "COMPLETED" && tp.completed_hours < tp.mandatory_hours
   );
 
+  const lang = normalizeLanguage(language);
+
   if (incompleteTraining.length > 0) {
     const incomplete = incompleteTraining
-      .map(tp => `${tp.type}: ${tp.completed_hours}/${tp.mandatory_hours}h`)
+      .map(
+        tp =>
+          `${localizeTrainingHoursType(tp.type, lang)}: ${tp.completed_hours}/${tp.mandatory_hours}h`
+      )
       .join(", ");
     checks.trainingProgressCheck = {
       passed: false,
@@ -1292,7 +1325,16 @@ export async function checkExamEligibility(
 
   if (unsignedDocuments.length > 0) {
     const unsignedTypes = unsignedDocuments
-      .map(d => d.template?.name || d.template?.document_type)
+      .map(d => {
+        // Prefer template name, but fall back to localized document type
+        if (d.template?.name) {
+          return d.template.name;
+        }
+        if (d.template?.document_type) {
+          return localizeDocumentType(d.template.document_type as DocumentType, lang);
+        }
+        return null;
+      })
       .filter(Boolean)
       .join(", ");
     checks.documentSignatureCheck = {

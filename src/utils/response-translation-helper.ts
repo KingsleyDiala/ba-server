@@ -337,6 +337,7 @@ export function createResponseMessages(language: string = "en") {
         creditTypeRequired: () => tError("license.credit_type_required"),
         creditValueRequired: () => tError("license.credit_value_required"),
         trainingTypeRequired: () => tError("license.training_type_required"),
+        examBookingNotEligible: () => tError("license.exam_booking_not_eligible"),
       },
       general: (key: string, options?: any) => tError(key, options),
     },

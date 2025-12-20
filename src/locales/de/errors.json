@@ -271,11 +271,13 @@
     "cannot_start_training": "Der Schüler kann die Ausbildung für Klasse {{className}} nicht beginnen",
     "prerequisite_check_skipped": "Voraussetzungsprüfung übersprungen: {{message}}",
     "duplicate_exam_booking": "{{examType}}-Prüfung bereits für {{className}} am {{date}} geplant",
+    "exam_already_passed": "{{examType}}-Prüfung für {{className}} wurde bereits am {{date}} bestanden. Kann nicht erneut gebucht werden.",
     "no_license_application": "Kein Führerscheinantrag für diese Klasse eingereicht",
     "application_not_approved": "Antragsstatus: {{status}}. Muss GENEHMIGT sein, um Prüfung zu buchen.",
     "training_not_completed": "Ausbildung nicht abgeschlossen: {{details}}",
     "theory_exam_required": "Theorieprüfung muss vor der praktischen Prüfung bestanden werden",
     "documents_not_signed": "Erforderliche Dokumente nicht unterschrieben: {{documents}}",
-    "student_not_found": "Schüler nicht gefunden"
+    "student_not_found": "Schüler nicht gefunden",
+    "exam_booking_not_eligible": "Prüfung kann nicht gebucht werden. Der Fahrschüler erfüllt nicht alle Voraussetzungen."
   }
 }

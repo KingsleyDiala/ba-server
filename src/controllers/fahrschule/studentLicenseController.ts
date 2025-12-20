@@ -33,6 +33,7 @@ import {
   deleteLicenseApplication,
   validateStudentForClass,
 } from "@/services/db/fahrschule/studentLicenseService.js";
+import { checkExamEligibility } from "@/services/db/fahrschule/licenseValidationService.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
 // ============================================================================
@@ -441,6 +442,18 @@ export const createExam: RequestHandler = asyncHandler(async (req, res, next) =>
       res.status(400).json({
         success: false,
         message: rm.error.license.examTypeRequired(),
+      });
+      return;
+    }
+
+    // Validate exam eligibility before booking
+    const eligibility = await checkExamEligibility(studentId, class_id, exam_type, language);
+    if (!eligibility.canBook) {
+      res.status(400).json({
+        success: false,
+        message: rm.error.license.examBookingNotEligible(),
+        reasons: eligibility.reasons,
+        checks: eligibility.checks,
       });
       return;
     }

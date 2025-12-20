@@ -271,11 +271,13 @@
     "cannot_start_training": "Student cannot start training for class {{className}}",
     "prerequisite_check_skipped": "Prerequisite check skipped: {{message}}",
     "duplicate_exam_booking": "{{examType}} exam already scheduled for {{className}} on {{date}}",
+    "exam_already_passed": "{{examType}} exam for {{className}} was already passed on {{date}}. Cannot book again.",
     "no_license_application": "No license application submitted for this class",
     "application_not_approved": "License application status: {{status}}. Must be APPROVED to book exam.",
     "training_not_completed": "Training not completed: {{details}}",
     "theory_exam_required": "Theory exam must be passed before practical exam",
     "documents_not_signed": "Required documents not signed: {{documents}}",
-    "student_not_found": "Student not found"
+    "student_not_found": "Student not found",
+    "exam_booking_not_eligible": "Cannot book exam. Student does not meet all eligibility requirements."
   }
 }

@@ -1450,10 +1450,14 @@ describe("checkExamEligibility", () => {
       { type: "SPECIAL_RURAL", status: "COMPLETED", completed_hours: 4, mandatory_hours: 4 },
       { type: "SPECIAL_NIGHT", status: "COMPLETED", completed_hours: 3, mandatory_hours: 3 },
     ]);
-    // Theory exam passed - mock the second call for the theory check
+    // Mock studentExam.findFirst calls in order:
+    // 1. Check for pending practical exam (none)
+    // 2. Check for already passed practical exam (none - for duplicate check)
+    // 3. Check if theory exam is passed (yes)
     prisma.studentExam.findFirst
       .mockResolvedValueOnce(null) // First call: no pending practical exam
-      .mockResolvedValueOnce({ id: "theory-exam", result: "PASSED" }); // Second call: theory exam passed
+      .mockResolvedValueOnce(null) // Second call: no already passed practical exam
+      .mockResolvedValueOnce({ id: "theory-exam", result: "PASSED" }); // Third call: theory exam passed
 
     const result = await checkExamEligibility("student-1", "class-B", "PRACTICAL", "en");
 

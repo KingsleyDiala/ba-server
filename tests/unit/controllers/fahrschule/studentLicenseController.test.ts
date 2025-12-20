@@ -37,6 +37,15 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/studentLicenseS
   validateStudentForClass: jest.fn() as jest.Mock<any>,
 }));
 
+// Mock the license validation service
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/licenseValidationService.js",
+  () => ({
+    __esModule: true,
+    checkExamEligibility: jest.fn() as jest.Mock<any>,
+  })
+);
+
 // Mock the translation helper
 jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js", () => ({
   __esModule: true,
@@ -74,6 +83,8 @@ jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js",
         examTypeRequired: () => "Exam type required",
         examNotFound: () => "Exam not found",
         applicationNotFound: () => "Application not found",
+        examBookingNotEligible: () =>
+          "Cannot book exam. Student does not meet all eligibility requirements.",
       },
     },
   }),
@@ -350,12 +361,31 @@ describe("Compliance Documents Controller", () => {
 
 describe("Exams Controller", () => {
   let service: any;
+  let validationService: any;
   let controller: any;
 
   beforeEach(async () => {
     jest.clearAllMocks();
     service = await import("../../../../src/services/db/fahrschule/studentLicenseService.js");
+    validationService = await import(
+      "../../../../src/services/db/fahrschule/licenseValidationService.js"
+    );
     controller = await import("../../../../src/controllers/fahrschule/studentLicenseController.js");
+
+    // Default mock for eligibility check - passes by default
+    (validationService.checkExamEligibility as jest.Mock<any>).mockResolvedValue({
+      canBook: true,
+      reasons: [],
+      checks: {
+        ageCheck: { passed: true },
+        complianceCheck: { passed: true },
+        prerequisiteCheck: { passed: true },
+        duplicateCheck: { passed: true },
+        applicationCheck: { passed: true },
+        trainingProgressCheck: { passed: true },
+        documentSignatureCheck: { passed: true },
+      },
+    });
   });
 
   describe("getExams", () => {
@@ -549,6 +579,204 @@ describe("Exams Controller", () => {
       await controller.createExam(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it("should return 400 when student is not eligible to book exam", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1" };
+      req.body = {
+        class_id: "class-B",
+        exam_type: "THEORY",
+        scheduled_date: "2024-03-15",
+      };
+
+      // Mock eligibility check failure
+      (validationService.checkExamEligibility as jest.Mock<any>).mockResolvedValue({
+        canBook: false,
+        reasons: [
+          "Ausbildung nicht abgeschlossen: Theorieunterricht: 0/14h",
+          "Erforderliche Dokumente nicht unterschrieben: Ausbildungsvertrag",
+        ],
+        checks: {
+          ageCheck: { passed: true },
+          complianceCheck: { passed: true },
+          prerequisiteCheck: { passed: true },
+          duplicateCheck: { passed: true },
+          applicationCheck: { passed: true },
+          trainingProgressCheck: {
+            passed: false,
+            message: "Ausbildung nicht abgeschlossen: Theorieunterricht: 0/14h",
+          },
+          documentSignatureCheck: {
+            passed: false,
+            message: "Erforderliche Dokumente nicht unterschrieben: Ausbildungsvertrag",
+          },
+        },
+      });
+
+      await controller.createExam(req, res, next);
+
+      expect(validationService.checkExamEligibility).toHaveBeenCalledWith(
+        "student-1",
+        "class-B",
+        "THEORY",
+        "de"
+      );
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          message: "Cannot book exam. Student does not meet all eligibility requirements.",
+          reasons: expect.arrayContaining([
+            expect.stringContaining("Ausbildung nicht abgeschlossen"),
+          ]),
+        })
+      );
+      // Should NOT call createStudentExam when eligibility fails
+      expect(service.createStudentExam).not.toHaveBeenCalled();
+    });
+
+    it("should return 400 when student has pending exam for same class/type", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1" };
+      req.body = {
+        class_id: "class-B",
+        exam_type: "PRACTICAL",
+        scheduled_date: "2024-03-15",
+      };
+
+      // Mock duplicate booking failure
+      (validationService.checkExamEligibility as jest.Mock<any>).mockResolvedValue({
+        canBook: false,
+        reasons: ["Practical-Prüfung bereits für B am 15.03.2024 geplant"],
+        checks: {
+          ageCheck: { passed: true },
+          complianceCheck: { passed: true },
+          prerequisiteCheck: { passed: true },
+          duplicateCheck: {
+            passed: false,
+            message: "Practical-Prüfung bereits für B am 15.03.2024 geplant",
+          },
+          applicationCheck: { passed: true },
+          trainingProgressCheck: { passed: true },
+          documentSignatureCheck: { passed: true },
+        },
+      });
+
+      await controller.createExam(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          reasons: expect.arrayContaining([
+            expect.stringContaining("bereits für B am 15.03.2024 geplant"),
+          ]),
+        })
+      );
+      expect(service.createStudentExam).not.toHaveBeenCalled();
+    });
+
+    it("should return 400 when student fails age check for exam", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1" };
+      req.body = {
+        class_id: "class-B",
+        exam_type: "THEORY",
+        scheduled_date: "2024-03-15",
+      };
+
+      // Mock age check failure
+      (validationService.checkExamEligibility as jest.Mock<any>).mockResolvedValue({
+        canBook: false,
+        reasons: [
+          "Der Schüler muss mindestens 17 Jahre alt sein, um die Prüfung abzulegen. Aktuelles Alter: 16",
+        ],
+        checks: {
+          ageCheck: {
+            passed: false,
+            message:
+              "Der Schüler muss mindestens 17 Jahre alt sein, um die Prüfung abzulegen. Aktuelles Alter: 16",
+          },
+          complianceCheck: { passed: true },
+          prerequisiteCheck: { passed: true },
+          duplicateCheck: { passed: true },
+          applicationCheck: { passed: true },
+          trainingProgressCheck: { passed: true },
+          documentSignatureCheck: { passed: true },
+        },
+      });
+
+      await controller.createExam(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(service.createStudentExam).not.toHaveBeenCalled();
+    });
+
+    it("should call checkExamEligibility with correct parameters", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-123" };
+      req.body = {
+        class_id: "class-A",
+        exam_type: "PRACTICAL",
+        scheduled_date: "2024-06-20",
+      };
+
+      const mockExam = { id: "new-exam", exam_type: "PRACTICAL", attempt_number: 1 };
+      (service.createStudentExam as jest.Mock<any>).mockResolvedValue(mockExam);
+
+      await controller.createExam(req, res, next);
+
+      expect(validationService.checkExamEligibility).toHaveBeenCalledWith(
+        "student-123",
+        "class-A",
+        "PRACTICAL",
+        "de"
+      );
+    });
+
+    it("should return 400 when student has already passed exam for same class/type", async () => {
+      const { req, res, next } = createMockReqRes();
+      req.params = { studentId: "student-1" };
+      req.body = {
+        class_id: "class-B",
+        exam_type: "THEORY",
+        scheduled_date: "2024-03-15",
+      };
+
+      // Mock exam already passed failure
+      (validationService.checkExamEligibility as jest.Mock<any>).mockResolvedValue({
+        canBook: false,
+        reasons: [
+          "Theory-Prüfung für B wurde bereits am 01.02.2024 bestanden. Kann nicht erneut gebucht werden.",
+        ],
+        checks: {
+          ageCheck: { passed: true },
+          complianceCheck: { passed: true },
+          prerequisiteCheck: { passed: true },
+          duplicateCheck: {
+            passed: false,
+            message:
+              "Theory-Prüfung für B wurde bereits am 01.02.2024 bestanden. Kann nicht erneut gebucht werden.",
+          },
+          applicationCheck: { passed: true },
+          trainingProgressCheck: { passed: true },
+          documentSignatureCheck: { passed: true },
+        },
+      });
+
+      await controller.createExam(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          reasons: expect.arrayContaining([
+            expect.stringContaining("bereits am 01.02.2024 bestanden"),
+          ]),
+        })
+      );
+      expect(service.createStudentExam).not.toHaveBeenCalled();
     });
   });
 

@@ -1,9 +1,9 @@
 /**
  * Utility functions for localizing enum values
- * Provides translations for ComplianceDocumentType, TrainingHoursType, and other enums
+ * Provides translations for ComplianceDocumentType, TrainingHoursType, DocumentType and other enums
  */
 
-import type { ComplianceDocumentType, TrainingHoursType } from "@prisma/client";
+import type { ComplianceDocumentType, TrainingHoursType, DocumentType } from "@prisma/client";
 
 // ============================================================================
 // Compliance Document Type Translations
@@ -107,4 +107,63 @@ export function localizeTrainingHoursTypes(
   language: "en" | "de" = "en"
 ): string[] {
   return types.map(type => localizeTrainingHoursType(type, language));
+}
+
+// ============================================================================
+// Document Type Translations
+// ============================================================================
+
+const documentTypeTranslations = {
+  en: {
+    TRAINING_CONTRACT: "Training Contract",
+    TERMS_AND_CONDITIONS: "Terms and Conditions",
+    TRAINING_CERTIFICATE: "Training Certificate",
+    EXAM_APPLICATION: "Exam Application",
+    DATA_PROTECTION: "Data Protection",
+    CONSENT_FORM: "Consent Form",
+    COST_ESTIMATE: "Cost Estimate",
+    INVOICE: "Invoice",
+    CERTIFICATE: "Certificate",
+    OTHER: "Other",
+  },
+  de: {
+    TRAINING_CONTRACT: "Ausbildungsvertrag",
+    TERMS_AND_CONDITIONS: "AGB",
+    TRAINING_CERTIFICATE: "Ausbildungsbescheinigung",
+    EXAM_APPLICATION: "Prüfungsantrag",
+    DATA_PROTECTION: "Datenschutzerklärung",
+    CONSENT_FORM: "Einwilligungserklärung",
+    COST_ESTIMATE: "Kostenvoranschlag",
+    INVOICE: "Rechnung",
+    CERTIFICATE: "Zertifikat",
+    OTHER: "Sonstige",
+  },
+} as const;
+
+export function localizeDocumentType(type: DocumentType, language: "en" | "de" = "en"): string {
+  return documentTypeTranslations[language][type] || type;
+}
+
+/**
+ * Localize an array of document types
+ */
+export function localizeDocumentTypes(
+  types: DocumentType[],
+  language: "en" | "de" = "en"
+): string[] {
+  return types.map(type => localizeDocumentType(type, language));
+}
+
+// ============================================================================
+// Helper to normalize language string
+// ============================================================================
+
+/**
+ * Normalize a language string to a supported language code
+ * Defaults to 'en' if language is not recognized
+ */
+export function normalizeLanguage(language?: string): "en" | "de" {
+  if (!language) return "en";
+  const normalized = language.toLowerCase().split("-")[0];
+  return normalized === "de" ? "de" : "en";
 }

@@ -242,6 +242,8 @@ export function createServiceMessages(language: string = "en") {
       // Exam eligibility errors
       duplicateExamBooking: (examType: string, className: string, date: string) =>
         tError("license.duplicate_exam_booking", { examType, className, date }),
+      examAlreadyPassed: (examType: string, className: string, date: string) =>
+        tError("license.exam_already_passed", { examType, className, date }),
       noLicenseApplication: () => tError("license.no_license_application"),
       applicationNotApproved: (status: string) =>
         tError("license.application_not_approved", { status }),
