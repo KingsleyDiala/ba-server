@@ -319,6 +319,30 @@ async function createStudentService({
     }
   }
 
+  // Auto-create license applications for all assigned classes
+  // This runs synchronously but doesn't block on errors
+  if (data.classes && data.classes.length > 0) {
+    try {
+      const { autoCreateLicenseApplicationsForClasses } = await import(
+        "./studentLicenseService.js"
+      );
+      const appResult = await autoCreateLicenseApplicationsForClasses(record.id, data.classes);
+
+      if (appResult.errors.length > 0) {
+        console.warn(
+          `⚠️  Some license applications failed to create for student ${record.id}:`,
+          appResult.errors
+        );
+      }
+    } catch (appError) {
+      // Log error but don't fail student creation
+      console.error(
+        `Failed to auto-create license applications for student ${record.id}:`,
+        appError instanceof Error ? appError.message : appError
+      );
+    }
+  }
+
   // Auto-generate required documents for the student AFTER student is created
   // This runs asynchronously and won't block student creation
   // Errors are logged but don't interrupt the student creation process

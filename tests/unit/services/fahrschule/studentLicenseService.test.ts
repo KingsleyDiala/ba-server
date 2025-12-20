@@ -16,6 +16,9 @@ afterAll(() => {
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,
   default: {
+    student: {
+      findFirst: jest.fn(),
+    },
     studentExistingLicense: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
@@ -1006,6 +1009,7 @@ describe("License Applications", () => {
 
   describe("createLicenseApplication", () => {
     it("should create a new application", async () => {
+      prisma.student.findFirst.mockResolvedValue({ id: "student-1" }); // Student is enrolled
       prisma.licenseApplication.findFirst.mockResolvedValue(null);
       prisma.licenseApplication.create.mockResolvedValue({
         id: "new-app-1",
@@ -1024,7 +1028,19 @@ describe("License Applications", () => {
       expect(result.status).toBe("NOT_STARTED");
     });
 
+    it("should throw error when student is not enrolled in class", async () => {
+      prisma.student.findFirst.mockResolvedValue(null); // Student not enrolled
+
+      await expect(
+        createLicenseApplication({
+          student_id: "student-1",
+          class_id: "class-B",
+        })
+      ).rejects.toThrow("Student is not enrolled in this class");
+    });
+
     it("should throw error when application already exists", async () => {
+      prisma.student.findFirst.mockResolvedValue({ id: "student-1" }); // Student is enrolled
       prisma.licenseApplication.findFirst.mockResolvedValue({
         id: "existing-app",
         student_id: "student-1",
@@ -1040,6 +1056,7 @@ describe("License Applications", () => {
     });
 
     it("should create application with notes", async () => {
+      prisma.student.findFirst.mockResolvedValue({ id: "student-1" }); // Student is enrolled
       prisma.licenseApplication.findFirst.mockResolvedValue(null);
       prisma.licenseApplication.create.mockResolvedValue({
         id: "new-app-1",
@@ -1192,5 +1209,101 @@ describe("validateStudentForClass", () => {
 
     expect(performFullValidation).toHaveBeenCalledWith("student-1", "class-B");
     expect(result.isValid).toBe(true);
+  });
+});
+
+// ============================================================================
+// Auto-Create License Applications Tests
+// ============================================================================
+
+describe("autoCreateLicenseApplicationsForClasses", () => {
+  let autoCreateLicenseApplicationsForClasses: any;
+  let prisma: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import("../../../../src/services/db/fahrschule/studentLicenseService.js");
+    autoCreateLicenseApplicationsForClasses = service.autoCreateLicenseApplicationsForClasses;
+  });
+
+  it("should create new applications for classes without existing applications", async () => {
+    prisma.licenseApplication.findMany.mockResolvedValue([]); // No existing applications
+    prisma.licenseApplication.create.mockResolvedValue({ id: "new-app" });
+
+    const result = await autoCreateLicenseApplicationsForClasses("student-1", [
+      "class-B",
+      "class-A1",
+    ]);
+
+    expect(result.created).toEqual(["class-B", "class-A1"]);
+    expect(result.restored).toEqual([]);
+    expect(result.existing).toEqual([]);
+    expect(result.errors).toEqual([]);
+    expect(prisma.licenseApplication.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("should skip classes that already have active applications", async () => {
+    prisma.licenseApplication.findMany.mockResolvedValue([
+      { id: "app-1", class_id: "class-B", deleted_at: null }, // Active application
+    ]);
+
+    const result = await autoCreateLicenseApplicationsForClasses("student-1", ["class-B"]);
+
+    expect(result.created).toEqual([]);
+    expect(result.restored).toEqual([]);
+    expect(result.existing).toEqual(["class-B"]);
+    expect(result.errors).toEqual([]);
+    expect(prisma.licenseApplication.create).not.toHaveBeenCalled();
+  });
+
+  it("should restore archived applications instead of creating new ones", async () => {
+    const pastDate = new Date("2024-01-01");
+    prisma.licenseApplication.findMany.mockResolvedValue([
+      { id: "archived-app", class_id: "class-B", deleted_at: pastDate }, // Archived
+    ]);
+    prisma.licenseApplication.update.mockResolvedValue({ id: "archived-app", deleted_at: null });
+
+    const result = await autoCreateLicenseApplicationsForClasses("student-1", ["class-B"]);
+
+    expect(result.created).toEqual([]);
+    expect(result.restored).toEqual(["class-B"]);
+    expect(result.existing).toEqual([]);
+    expect(result.errors).toEqual([]);
+    expect(prisma.licenseApplication.update).toHaveBeenCalledWith({
+      where: { id: "archived-app" },
+      data: { deleted_at: null },
+    });
+  });
+
+  it("should return empty result for empty class list", async () => {
+    const result = await autoCreateLicenseApplicationsForClasses("student-1", []);
+
+    expect(result.created).toEqual([]);
+    expect(result.restored).toEqual([]);
+    expect(result.existing).toEqual([]);
+    expect(result.errors).toEqual([]);
+    expect(prisma.licenseApplication.findMany).not.toHaveBeenCalled();
+  });
+
+  it("should handle mixed scenarios (create, restore, skip)", async () => {
+    const pastDate = new Date("2024-01-01");
+    prisma.licenseApplication.findMany.mockResolvedValue([
+      { id: "active-app", class_id: "class-A", deleted_at: null }, // Active - skip
+      { id: "archived-app", class_id: "class-B", deleted_at: pastDate }, // Archived - restore
+    ]);
+    prisma.licenseApplication.update.mockResolvedValue({ id: "archived-app" });
+    prisma.licenseApplication.create.mockResolvedValue({ id: "new-app" });
+
+    const result = await autoCreateLicenseApplicationsForClasses("student-1", [
+      "class-A", // Skip (active)
+      "class-B", // Restore (archived)
+      "class-C", // Create (new)
+    ]);
+
+    expect(result.existing).toEqual(["class-A"]);
+    expect(result.restored).toEqual(["class-B"]);
+    expect(result.created).toEqual(["class-C"]);
+    expect(result.errors).toEqual([]);
   });
 });

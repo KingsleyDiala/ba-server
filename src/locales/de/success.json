@@ -187,6 +187,7 @@
     "exam_updated": "Prüfung erfolgreich aktualisiert",
     "exam_deleted": "Prüfung erfolgreich gelöscht",
     "applications_retrieved": "Anträge erfolgreich abgerufen",
+    "application_retrieved": "Antrag erfolgreich abgerufen",
     "application_created": "Antrag erfolgreich erstellt",
     "application_updated": "Antrag erfolgreich aktualisiert",
     "application_deleted": "Antrag erfolgreich gelöscht",

@@ -247,6 +247,8 @@ export function createServiceMessages(language: string = "en") {
       noLicenseApplication: () => tError("license.no_license_application"),
       applicationNotApproved: (status: string) =>
         tError("license.application_not_approved", { status }),
+      applicationExpired: (date: string) => tError("license.application_expired", { date }),
+      studentNotEnrolled: () => tError("license.student_not_enrolled"),
       trainingNotCompleted: (details: string) =>
         tError("license.training_not_completed", { details }),
       theoryExamRequired: () => tError("license.theory_exam_required"),

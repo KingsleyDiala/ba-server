@@ -804,8 +804,22 @@ interface CreateApplicationData {
 
 /**
  * Create a new license application
+ * Validates that student is enrolled in the class before creating
  */
 export async function createLicenseApplication(data: CreateApplicationData) {
+  // Check if student is enrolled in the class
+  const studentEnrolled = await prisma.student.findFirst({
+    where: {
+      id: data.student_id,
+      classes: { some: { id: data.class_id } },
+      deleted_at: null,
+    },
+  });
+
+  if (!studentEnrolled) {
+    throw new Error("Student is not enrolled in this class");
+  }
+
   // Check if application already exists for this student/class
   const existing = await prisma.licenseApplication.findFirst({
     where: {
@@ -879,6 +893,107 @@ export async function deleteLicenseApplication(id: string) {
     where: { id },
     data: { deleted_at: new Date() },
   });
+}
+
+// ============================================================================
+// Auto-Creation Helper
+// ============================================================================
+
+export interface AutoCreateApplicationsResult {
+  created: string[]; // Class IDs where new applications were created
+  restored: string[]; // Class IDs where archived applications were restored
+  existing: string[]; // Class IDs that already had active applications
+  errors: Array<{ classId: string; error: string }>; // Any errors encountered
+}
+
+/**
+ * Auto-create license applications for a student when assigned to classes.
+ *
+ * This function:
+ * 1. Creates new applications for classes without any application record
+ * 2. Restores (un-deletes) archived applications for classes that had them before
+ * 3. Skips classes that already have active applications
+ *
+ * This should be called:
+ * - After student creation (if classes are assigned)
+ * - After class assignment via assignClassesToStudent
+ *
+ * @param studentId - The student ID
+ * @param classIds - Array of class IDs the student is being enrolled in
+ * @returns Summary of what was created, restored, or skipped
+ */
+export async function autoCreateLicenseApplicationsForClasses(
+  studentId: string,
+  classIds: string[]
+): Promise<AutoCreateApplicationsResult> {
+  const result: AutoCreateApplicationsResult = {
+    created: [],
+    restored: [],
+    existing: [],
+    errors: [],
+  };
+
+  if (!classIds || classIds.length === 0) {
+    return result;
+  }
+
+  // Get all license applications for this student (including deleted ones)
+  const allApplications = await prisma.licenseApplication.findMany({
+    where: {
+      student_id: studentId,
+      class_id: { in: classIds },
+    },
+    select: {
+      id: true,
+      class_id: true,
+      deleted_at: true,
+    },
+  });
+
+  // Categorize existing applications
+  const activeApplications = new Map<string, string>(); // classId -> applicationId
+  const archivedApplications = new Map<string, string>(); // classId -> applicationId
+
+  for (const app of allApplications) {
+    if (app.deleted_at === null) {
+      activeApplications.set(app.class_id, app.id);
+    } else {
+      archivedApplications.set(app.class_id, app.id);
+    }
+  }
+
+  for (const classId of classIds) {
+    try {
+      if (activeApplications.has(classId)) {
+        // Application already exists and is active - skip
+        result.existing.push(classId);
+      } else if (archivedApplications.has(classId)) {
+        // Application was previously archived - restore it
+        await prisma.licenseApplication.update({
+          where: { id: archivedApplications.get(classId)! },
+          data: { deleted_at: null },
+        });
+        result.restored.push(classId);
+      } else {
+        // No application exists - create new one
+        await prisma.licenseApplication.create({
+          data: {
+            student_id: studentId,
+            class_id: classId,
+            status: "NOT_STARTED",
+          },
+        });
+        result.created.push(classId);
+      }
+    } catch (error) {
+      result.errors.push({
+        classId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  return result;
 }
 
 // ============================================================================

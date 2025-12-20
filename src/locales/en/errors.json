@@ -229,7 +229,10 @@
     "document_generation_failed_warning": "{{count}} document(s) failed to generate. Check notifications.",
     "document_generation_failed_general": "Document generation failed. Documents can be generated manually later.",
     "no_active_contract_template": "No active training contract template found. Skipping document generation.",
-    "theory_progress_transferred": "{{count}} theory lesson(s) transferred to class '{{classN}}' from previous training ({{sourceClasses}}). These lessons don't need to be repeated."
+    "theory_progress_transferred": "{{count}} theory lesson(s) transferred to class '{{classN}}' from previous training ({{sourceClasses}}). These lessons don't need to be repeated.",
+    "license_application_creation_failed": "{{count}} license application(s) failed to create. These can be created manually.",
+    "license_application_creation_failed_general": "License application creation failed. Applications can be created manually.",
+    "license_applications_restored": "{{count}} previous license application(s) restored from archive."
   },
   "license": {
     "license_not_found": "License not found",
@@ -274,6 +277,8 @@
     "exam_already_passed": "{{examType}} exam for {{className}} was already passed on {{date}}. Cannot book again.",
     "no_license_application": "No license application submitted for this class",
     "application_not_approved": "License application status: {{status}}. Must be APPROVED to book exam.",
+    "application_expired": "License application expired on {{date}}. Please renew your application.",
+    "student_not_enrolled": "Student is not enrolled in this class. Please enroll before creating an application.",
     "training_not_completed": "Training not completed: {{details}}",
     "theory_exam_required": "Theory exam must be passed before practical exam",
     "documents_not_signed": "Required documents not signed: {{documents}}",

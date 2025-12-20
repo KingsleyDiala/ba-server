@@ -1212,14 +1212,14 @@ export async function checkExamEligibility(
     }
   }
 
-  // 5. License Application Check - must have approved application for exam
+  // 5. License Application Check - must have approved and non-expired application for exam
   const application = await prisma.licenseApplication.findFirst({
     where: {
       student_id: studentId,
       class_id: classId,
       deleted_at: null,
     },
-    select: { status: true },
+    select: { status: true, expiry_date: true },
   });
 
   if (!application || application.status !== "APPROVED") {
@@ -1229,6 +1229,14 @@ export async function checkExamEligibility(
     checks.applicationCheck = {
       passed: false,
       message: statusMsg,
+    };
+    reasons.push(checks.applicationCheck.message);
+  } else if (application.expiry_date && new Date(application.expiry_date) < new Date()) {
+    // Application is approved but expired
+    const expiryDate = formatDate(application.expiry_date);
+    checks.applicationCheck = {
+      passed: false,
+      message: messages.license.applicationExpired(expiryDate),
     };
     reasons.push(checks.applicationCheck.message);
   }

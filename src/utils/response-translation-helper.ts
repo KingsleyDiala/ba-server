@@ -233,6 +233,7 @@ export function createResponseMessages(language: string = "en") {
       examDeleted: () => tSuccess("license.exam_deleted"),
       // Applications
       applicationsRetrieved: () => tSuccess("license.applications_retrieved"),
+      applicationRetrieved: () => tSuccess("license.application_retrieved"),
       applicationCreated: () => tSuccess("license.application_created"),
       applicationUpdated: () => tSuccess("license.application_updated"),
       applicationDeleted: () => tSuccess("license.application_deleted"),
@@ -338,6 +339,7 @@ export function createResponseMessages(language: string = "en") {
         creditValueRequired: () => tError("license.credit_value_required"),
         trainingTypeRequired: () => tError("license.training_type_required"),
         examBookingNotEligible: () => tError("license.exam_booking_not_eligible"),
+        studentNotEnrolled: () => tError("license.student_not_enrolled"),
       },
       general: (key: string, options?: any) => tError(key, options),
     },

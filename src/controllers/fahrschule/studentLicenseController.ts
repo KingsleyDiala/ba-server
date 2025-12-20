@@ -28,6 +28,7 @@ import {
   updateStudentExam,
   deleteStudentExam,
   getStudentLicenseApplications,
+  getStudentLicenseApplicationById,
   createLicenseApplication,
   updateLicenseApplication,
   deleteLicenseApplication,
@@ -574,6 +575,31 @@ export const getLicenseApplications: RequestHandler = asyncHandler(async (req, r
   }
 });
 
+export const getLicenseApplication: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const application = await getStudentLicenseApplicationById(id);
+    if (!application) {
+      res.status(404).json({
+        success: false,
+        message: rm.error.license.applicationNotFound(),
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: rm.license.applicationRetrieved(),
+      data: application,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export const createApplication: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { studentId } = req.params;
@@ -601,6 +627,15 @@ export const createApplication: RequestHandler = asyncHandler(async (req, res, n
       data: application,
     });
   } catch (error) {
+    if (error instanceof Error && error.message.includes("not enrolled")) {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      res.status(400).json({
+        success: false,
+        message: rm.error.license.studentNotEnrolled(),
+      });
+      return;
+    }
     if (error instanceof Error && error.message.includes("already exists")) {
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);

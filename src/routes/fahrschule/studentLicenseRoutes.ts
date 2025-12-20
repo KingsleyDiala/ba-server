@@ -9,7 +9,7 @@
  * - GET/POST   /students/:studentId/exams
  * - PATCH/DELETE /students/:studentId/exams/:id
  * - GET/POST   /students/:studentId/license-applications
- * - PATCH/DELETE /students/:studentId/license-applications/:id
+ * - GET/PATCH/DELETE /students/:studentId/license-applications/:id
  * - GET        /students/:studentId/validate/:classId
  */
 
@@ -30,6 +30,7 @@ import {
   updateExam,
   removeExam,
   getLicenseApplications,
+  getLicenseApplication,
   createApplication,
   updateApplication,
   removeApplication,
@@ -155,6 +156,13 @@ studentLicenseRoutes.get(
   "/:studentId/license-applications",
   authenticateAccount,
   getLicenseApplications
+);
+
+// GET /students/:studentId/license-applications/:id
+studentLicenseRoutes.get(
+  "/:studentId/license-applications/:id",
+  authenticateAccount,
+  getLicenseApplication
 );
 
 // POST /students/:studentId/license-applications

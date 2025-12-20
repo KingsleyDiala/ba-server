@@ -181,6 +181,7 @@
     "exam_updated": "Exam updated successfully",
     "exam_deleted": "Exam deleted successfully",
     "applications_retrieved": "License applications retrieved successfully",
+    "application_retrieved": "License application retrieved successfully",
     "application_created": "License application created successfully",
     "application_updated": "License application updated successfully",
     "application_deleted": "License application deleted successfully",

@@ -1407,12 +1407,27 @@ describe("checkExamEligibility", () => {
   });
 
   it("should return canBook=false when license application is not approved", async () => {
-    prisma.licenseApplication.findFirst.mockResolvedValue({ status: "PENDING" });
+    prisma.licenseApplication.findFirst.mockResolvedValue({ status: "PENDING", expiry_date: null });
 
     const result = await checkExamEligibility("student-1", "class-B", "THEORY", "en");
 
     expect(result.canBook).toBe(false);
     expect(result.checks.applicationCheck.passed).toBe(false);
+  });
+
+  it("should return canBook=false when license application is expired", async () => {
+    const pastDate = new Date();
+    pastDate.setDate(pastDate.getDate() - 30); // 30 days in the past
+    prisma.licenseApplication.findFirst.mockResolvedValue({
+      status: "APPROVED",
+      expiry_date: pastDate,
+    });
+
+    const result = await checkExamEligibility("student-1", "class-B", "THEORY", "en");
+
+    expect(result.canBook).toBe(false);
+    expect(result.checks.applicationCheck.passed).toBe(false);
+    expect(result.reasons.some(r => r.toLowerCase().includes("expired"))).toBe(true);
   });
 
   it("should return canBook=false when training is not completed", async () => {

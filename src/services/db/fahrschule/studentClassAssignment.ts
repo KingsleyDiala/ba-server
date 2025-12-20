@@ -646,6 +646,44 @@ export async function assignClassesToStudent(
     }
   }
 
+  // Auto-create license applications for new classes
+  // This creates NOT_STARTED applications or restores archived ones
+  if (result.newClassIds.length > 0) {
+    try {
+      const { autoCreateLicenseApplicationsForClasses } = await import(
+        "./studentLicenseService.js"
+      );
+      const appResult = await autoCreateLicenseApplicationsForClasses(
+        studentId,
+        result.newClassIds
+      );
+
+      if (appResult.errors.length > 0) {
+        console.warn(
+          `⚠️  Some license applications failed to create for student ${studentId}:`,
+          appResult.errors
+        );
+        warnings.push(
+          messages.custom("student.license_application_creation_failed", {
+            count: appResult.errors.length,
+          })
+        );
+      }
+
+      // Add info about restored applications
+      if (appResult.restored.length > 0) {
+        warnings.push(
+          messages.custom("student.license_applications_restored", {
+            count: appResult.restored.length,
+          })
+        );
+      }
+    } catch (error) {
+      console.error("Failed to auto-create license applications for new classes:", error);
+      warnings.push(messages.custom("student.license_application_creation_failed_general"));
+    }
+  }
+
   // Send notification about class assignment
   if (result.newClassIds.length > 0 && assignedBy) {
     sendClassAssignmentNotification(
