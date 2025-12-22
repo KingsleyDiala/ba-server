@@ -202,9 +202,64 @@
         font-weight: bold;
         color: #dc3545;
       }
+
+      /* STORNIERT Watermark styles */
+      .watermark-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1000;
+      }
+
+      .watermark {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-45deg);
+        font-size: 120px;
+        font-weight: bold;
+        color: rgba(220, 53, 69, 0.25);
+        text-transform: uppercase;
+        letter-spacing: 15px;
+        white-space: nowrap;
+        user-select: none;
+      }
+
+      .void-banner {
+        background-color: #dc3545;
+        color: white;
+        text-align: center;
+        padding: 15px;
+        font-size: 18px;
+        font-weight: bold;
+        margin-bottom: 20px;
+        border-radius: 5px;
+      }
+
+      .void-info {
+        background-color: #f8d7da;
+        border: 2px solid #dc3545;
+        padding: 15px;
+        margin: 20px 0;
+        border-radius: 5px;
+      }
+
+      .void-info strong {
+        color: #721c24;
+      }
     </style>
   </head>
   <body>
+    {{#if invoice.is_void}}
+    <div class="watermark-container">
+      <div class="watermark">STORNIERT</div>
+    </div>
+    <div class="void-banner">⚠️ DIESE RECHNUNG WURDE STORNIERT ⚠️</div>
+    {{/if}}
+
     <div class="header">
       <h1>RECHNUNG</h1>
       <div class="invoice-number">Nr. {{invoice.number}}</div>
@@ -224,13 +279,9 @@
       {{customer.first_name}} {{customer.last_name}}<br />
       {{customer.address}}<br />
       {{customer.postcode}} {{customer.city}}<br />
-      {{#if customer.company}}
-        {{customer.company}}<br />
-      {{/if}}
-      {{#if customer.vat_number}}
-        USt-IdNr.: {{customer.vat_number}}<br />
-      {{/if}}
-      Kundennummer: {{customer.number}}
+      {{#if customer.company}} {{customer.company}}<br />
+      {{/if}} {{#if customer.vat_number}} USt-IdNr.: {{customer.vat_number}}<br />
+      {{/if}} Kundennummer: {{customer.number}}
     </div>
 
     <div class="invoice-details">
@@ -251,6 +302,19 @@
       ⚠ ÜBERFÄLLIG seit {{invoice.overdue_days}} Tagen {{else}} ⏰ ZAHLUNGSEINGANG AUSSTEHEND
       {{/if}}
     </div>
+
+    {{#if invoice.is_void}}
+    <div class="void-info">
+      <strong>⚠️ Stornierungsinformation:</strong><br />
+      Diese Rechnung wurde am <strong>{{invoice.voided_at}}</strong> storniert.<br />
+      {{#if invoice.void_reason}}
+      <strong>Grund:</strong> {{invoice.void_reason}}<br />
+      {{/if}} {{#if invoice.credit_note_number}}
+      <strong>Zugehörige Gutschrift:</strong> {{invoice.credit_note_number}}<br />
+      {{/if}}
+      <em>Diese Rechnung hat keine rechtliche Gültigkeit mehr.</em>
+    </div>
+    {{/if}}
 
     <table class="invoice-table">
       <thead>

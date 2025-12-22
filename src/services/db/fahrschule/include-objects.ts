@@ -17,8 +17,6 @@ export const studentInclude: Prisma.StudentInclude = {
   },
   classes: true,
   courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-  tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-  orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
   invoices: {
     where: { deleted_at: null },
     orderBy: { created_at: "desc" },
@@ -37,7 +35,6 @@ export const studentInclude: Prisma.StudentInclude = {
     where: { deleted_at: null },
     include: {
       student: true,
-      payments: true,
       product: true,
       test_info: true,
       instructor: true,
@@ -45,10 +42,6 @@ export const studentInclude: Prisma.StudentInclude = {
       vehicle: true,
     },
     orderBy: { start: "desc" },
-  },
-  payments: {
-    where: { deleted_at: null },
-    orderBy: { created_at: "desc" },
   },
   compliance_documents: {
     where: { deleted_at: null },
@@ -82,7 +75,6 @@ export const benefactorInclude: Prisma.BenefactorInclude = {
 
 export const trainingAppointmentInclude: Prisma.TrainingAppointmentInclude = {
   test_info: true,
-  payments: true,
   instructor: true,
   student: true,
   class: true,

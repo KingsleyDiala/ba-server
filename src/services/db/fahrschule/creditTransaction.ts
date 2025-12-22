@@ -2,8 +2,9 @@ import { Decimal } from "@prisma/client/runtime/library";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import prisma from "../../../prismaClient.js";
-import { File, PaymentType, Prisma } from "@prisma/client";
-import { getInvoicePDFService, validateInvoice } from "./invoiceServcie.js";
+import { File, PaymentType, Prisma, InvoiceType } from "@prisma/client";
+import { getInvoicePDFService, validateInvoice } from "./invoiceService.js";
+import { generateInvoiceNumber } from "./paymentService.js";
 import { uploadFileService, updateFileService, deleteFileService } from "./files-service.js";
 import dotenv from "dotenv";
 import { env } from "@/config/env.js";
@@ -80,9 +81,18 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
     throw new BadRequestError(serviceMessages.validation.invalidValue("transaction type"));
   }
 
+  // Calculate amount with VAT for proper invoice totals
+  const grossAmount = new Decimal(data.amount);
+  const vatRate = new Decimal(0.19); // 19% German VAT
+  const netAmount = grossAmount.dividedBy(new Decimal(1).plus(vatRate));
+  const taxAmount = grossAmount.minus(netAmount);
+
+  // Generate German-compliant invoice number
+  const invoiceNumberData = await generateInvoiceNumber(InvoiceType.SERVICE);
+
   // Prepare transaction data
   const transactionData: Prisma.CreditTransactionCreateInput = {
-    amount: new Decimal(data.amount),
+    amount: grossAmount,
     type: data.type,
     description: data.description,
     ...(data.student_id && { student: { connect: { id: data.student_id } } }),
@@ -102,6 +112,19 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
         issue_date: data.date,
         status: "PAID",
         payment_type: PaymentType.CREDIT,
+        invoice_type: InvoiceType.SERVICE,
+        // German-compliant invoice numbering
+        invoice_prefix: invoiceNumberData.prefix,
+        invoice_year: invoiceNumberData.year,
+        invoice_sequence: invoiceNumberData.sequence,
+        invoice_number_formatted: invoiceNumberData.formatted,
+        // Invoice totals
+        subtotal: netAmount,
+        tax_amount: taxAmount,
+        total_amount: grossAmount,
+        amount_paid: grossAmount, // Already paid
+        balance_due: new Decimal(0),
+        paid_at: new Date(),
         ...(data.student_id && {
           student: { connect: { id: data.student_id } },
         }),
@@ -114,7 +137,7 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
   };
 
   // Calculate updates based on transaction type
-  const amount = new Decimal(data.amount);
+  const amount = grossAmount;
   const isTopUp = data.type === "TOP_UP";
   const isDeduction = data.type === "DEDUCTION";
 
@@ -191,7 +214,9 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
   // Generate PDF and upload to S3, then save file metadata and connect to invoice
   if (transaction.invoice?.id) {
     const pdfBuffer = await getInvoicePDFService(transaction.invoice.id);
-    const fileName = `Rechnung-${transaction.invoice.id}.pdf`;
+    // Use the formatted invoice number in the filename
+    const invoiceNumber = invoiceNumberData.formatted;
+    const fileName = `Rechnung-${invoiceNumber}.pdf`;
     const file = {
       name: fileName,
       data: pdfBuffer,

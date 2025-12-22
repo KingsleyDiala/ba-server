@@ -284,5 +284,22 @@
     "documents_not_signed": "Erforderliche Dokumente nicht unterschrieben: {{documents}}",
     "student_not_found": "Schüler nicht gefunden",
     "exam_booking_not_eligible": "Prüfung kann nicht gebucht werden. Der Fahrschüler erfüllt nicht alle Voraussetzungen."
+  },
+  "invoice": {
+    "not_found": "Rechnung nicht gefunden",
+    "only_draft_editable": "Nur Entwurfsrechnungen können bearbeitet werden",
+    "already_finalized": "Rechnung wurde bereits abgeschlossen",
+    "already_voided": "Rechnung wurde bereits storniert",
+    "already_paid": "Rechnung wurde bereits bezahlt",
+    "missing_pdf": "Rechnungs-PDF wurde nicht generiert",
+    "invalid_status_transition": "Ungültiger Statusübergang von {{from}} zu {{to}}",
+    "student_required": "Schüler ist erforderlich",
+    "line_items_required": "Mindestens eine Position ist erforderlich",
+    "void_reason_required": "Stornierungsgrund ist erforderlich",
+    "cannot_void_draft": "Entwurfsrechnungen können nicht storniert werden. Bitte löschen Sie sie stattdessen.",
+    "cannot_create_credit_note_for_draft": "Gutschriften können nur für versendete oder bezahlte Rechnungen erstellt werden",
+    "original_invoice_required": "Originalrechnung für Gutschrift erforderlich",
+    "invalid_invoice_type": "Ungültiger Rechnungstyp",
+    "missing_required_fields": "Fehlende erforderliche Felder gemäß §14 UStG"
   }
 }

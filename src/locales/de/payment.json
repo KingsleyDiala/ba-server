@@ -1,0 +1,39 @@
+{
+  "invoice": {
+    "created": "Rechnung erfolgreich erstellt",
+    "updated": "Rechnung erfolgreich aktualisiert",
+    "deleted": "Rechnung erfolgreich gelöscht",
+    "retrieved": "Rechnung erfolgreich abgerufen",
+    "invoices_retrieved": "Rechnungen erfolgreich abgerufen",
+    "pdf_generated": "Rechnungs-PDF erfolgreich erstellt",
+    "line_item_added": "Position zur Rechnung hinzugefügt",
+    "line_item_created": "Position erfolgreich erstellt",
+    "line_item_updated": "Position erfolgreich aktualisiert",
+    "line_item_deleted": "Position erfolgreich gelöscht"
+  },
+  "payment": {
+    "processed": "Zahlung erfolgreich verarbeitet",
+    "top_up_success": "Konto mit €{{amount}} aufgeladen",
+    "refund_processed": "Erstattung von €{{amount}} erfolgreich verarbeitet",
+    "auto_applied": "Zahlung automatisch auf {{count}} offene Rechnung(en) angewendet",
+    "restriction_lifted": "Buchungssperre wurde aufgehoben"
+  },
+  "coupon": {
+    "created": "Gutschein erfolgreich erstellt",
+    "updated": "Gutschein erfolgreich aktualisiert",
+    "deleted": "Gutschein erfolgreich deaktiviert",
+    "validated": "Gutschein ist gültig für einen Rabatt von €{{amount}}",
+    "redeemed": "Gutschein erfolgreich eingelöst - €{{amount}} Rabatt angewendet"
+  },
+  "benefactor": {
+    "config_created": "Kostenträger-Deckungskonfiguration erstellt",
+    "config_updated": "Kostenträger-Deckungskonfiguration aktualisiert",
+    "config_deleted": "Kostenträger-Deckungskonfiguration entfernt",
+    "statement_generated": "Kontoauszug erfolgreich erstellt"
+  },
+  "reminder": {
+    "sent": "Zahlungserinnerung erfolgreich gesendet",
+    "reminder_created": "Zahlungserinnerung erfolgreich erstellt",
+    "reminders_processed": "{{processed}} Rechnungen verarbeitet, {{sent}} Erinnerungen gesendet"
+  }
+}

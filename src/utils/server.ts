@@ -12,7 +12,6 @@ import roleRoutes from "@/routes/role-routes.js";
 import appThemeRoutes from "@/routes/appTheme.js";
 import countriesRoute from "@/routes/countries.js";
 import healthRoutes from "@/routes/health-routes.js";
-import ticketRoutes from "@/routes/fahrschule/ticketRoutes.js";
 import studentRoutes from "@/routes/fahrschule/studentRoutes.js";
 import instructorRoutes from "@/routes/fahrschule/instructorRoutes.js";
 import branchRoutes from "@/routes/fahrschule/branchRoutes.js";
@@ -39,6 +38,11 @@ import trainingDetailRoutes from "@/routes/fahrschule/trainingDetailsRoutes.js";
 import creditTransactionRoutes from "@/routes/fahrschule/creditTransactionRoutes.js";
 import studentLicenseRoutes from "@/routes/fahrschule/studentLicenseRoutes.js";
 import licenseRulesRoutes from "@/routes/fahrschule/licenseRulesRoutes.js";
+import paymentRoutes from "@/routes/fahrschule/payment-routes.js";
+import {
+  studentBenefactorConfigRoutes,
+  benefactorConfigRoutes,
+} from "@/routes/fahrschule/benefactor-config-routes.js";
 import { errorHandler, notFound } from "@/middleware/errorMiddleware.js";
 import * as dotenv from "dotenv";
 import invoiceRoutes from "@/routes/fahrschule/invoice-routes.js";
@@ -127,12 +131,12 @@ export function createServer() {
   app.use("/api/v1/notifications", customLimiter, notificationRoutes);
 
   // Fahrschule Routes
-  app.use("/api/v1/fahrschule/tickets", customLimiter, ticketRoutes);
   app.use("/api/v1/fahrschule/students", customLimiter, studentRoutes);
   app.use("/api/v1/fahrschule/instructors", customLimiter, instructorRoutes);
   app.use("/api/v1/fahrschule/branches", customLimiter, branchRoutes);
   app.use("/api/v1/fahrschule/classes", customLimiter, classRoutes);
   app.use("/api/v1/fahrschule/payment-methods", customLimiter, studentPaymentMethodRoutes);
+  app.use("/api/v1/fahrschule/payments", customLimiter, paymentRoutes);
   app.use("/api/v1/fahrschule/tuvs", customLimiter, tuvRoutes);
   app.use("/api/v1/fahrschule/invoices", customLimiter, invoiceRoutes);
   app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
@@ -140,6 +144,8 @@ export function createServer() {
   app.use("/api/v1/fahrschule", customLimiter, lessonAttendanceRoutes);
   app.use("/api/v1/fahrschule/lesson-templates", customLimiter, lessonTemplateRoutes);
   app.use("/api/v1/fahrschule/benefactors", customLimiter, benefactorRoutes);
+  app.use("/api/v1/fahrschule/students/:studentId", customLimiter, studentBenefactorConfigRoutes);
+  app.use("/api/v1/fahrschule/benefactor-configs", customLimiter, benefactorConfigRoutes);
   app.use("/api/v1/fahrschule/vehicles", customLimiter, vehicleRoutes);
   app.use("/api/v1/fahrschule/test-plans", customLimiter, testPlannerRoutes);
   app.use("/api/v1/fahrschule/available-test-plans", customLimiter, availableTestPlansRoutes);

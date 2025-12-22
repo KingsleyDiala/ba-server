@@ -94,7 +94,8 @@
     "at_least_one_field": "Mindestens ein Feld muss für die Aktualisierung angegeben werden",
     "max_length": "Darf höchstens {{max}} Zeichen lang sein",
     "min_length": "Muss mindestens {{min}} Zeichen lang sein",
-    "numeric_required": "Muss ein numerischer Wert sein"
+    "numeric_required": "Muss ein numerischer Wert sein",
+    "positive_number": "Muss eine positive Zahl sein"
   },
   "student": {
     "gender_max": "Geschlecht darf nicht länger als {{max}} Zeichen sein",
@@ -122,7 +123,8 @@
     "unit_required": "Einheitsname ist erforderlich",
     "price_required": "Preis ist erforderlich",
     "drive_type_required": "Fahrtyp ist erforderlich",
-    "payment_method_required": "Zahlungsmethode ist erforderlich"
+    "payment_method_required": "Zahlungsmethode ist erforderlich",
+    "amount_positive": "Betrag muss positiv sein"
   },
   "query": {
     "page_must_be_number": "Seite muss eine Zahl sein",
@@ -137,5 +139,26 @@
   "attendance": {
     "status_invalid": "Status muss einer der folgenden sein: {{statuses}}",
     "at_least_one_update_required": "Mindestens eine Aktualisierung ist erforderlich"
+  },
+  "invoice": {
+    "student_id_required": "Schüler-ID ist erforderlich",
+    "student_id_must_be_uuid": "Schüler-ID muss eine gültige UUID sein",
+    "invoice_type_required": "Rechnungstyp ist erforderlich",
+    "invoice_type_invalid": "Rechnungstyp muss einer der folgenden sein: {{types}}",
+    "status_invalid": "Status muss einer der folgenden sein: {{statuses}}",
+    "line_items_required": "Mindestens eine Position ist erforderlich",
+    "line_items_must_be_array": "Positionen müssen ein Array sein",
+    "line_item_description_required": "Positionsbeschreibung ist erforderlich",
+    "line_item_quantity_required": "Positionsmenge ist erforderlich",
+    "line_item_quantity_must_be_positive": "Positionsmenge muss positiv sein",
+    "line_item_unit_price_required": "Stückpreis ist erforderlich",
+    "line_item_unit_price_must_be_positive": "Stückpreis muss positiv sein",
+    "void_reason_required": "Stornierungsgrund ist erforderlich",
+    "void_reason_min_length": "Stornierungsgrund muss mindestens {{min}} Zeichen lang sein",
+    "original_invoice_id_required": "Original-Rechnungs-ID ist erforderlich für Gutschriften",
+    "notes_max_length": "Notizen dürfen nicht länger als {{max}} Zeichen sein",
+    "payment_method_invalid": "Zahlungsmethode muss einer der folgenden sein: {{methods}}",
+    "service_period_required": "Leistungszeitraum ist erforderlich",
+    "date_must_be_iso": "Datum muss im ISO-Format sein"
   }
 }

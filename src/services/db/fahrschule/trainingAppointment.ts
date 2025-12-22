@@ -9,7 +9,7 @@ import {
   TrainingAppointment,
   TrainingAppointmentStatus,
   TrainingHours,
-  TrainingPayment,
+  // TrainingPayment, // Model removed
 } from "@prisma/client";
 import {
   IRegisterDriveAppointment,
@@ -77,7 +77,7 @@ async function updateTestAppointment(
 ): Promise<
   TrainingAppointment & {
     student: Student;
-    payments?: TrainingPayment[];
+
     instructor?: DrivingInstructor;
     test_info?: TestPlanner;
   }
@@ -145,7 +145,7 @@ export type TrainingAppointmentBody = {
 async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
   TrainingAppointment & {
     student: Student;
-    payments?: TrainingPayment[];
+
     instructor?: DrivingInstructor;
     test_info?: TestPlanner;
   }
