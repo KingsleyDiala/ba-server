@@ -122,6 +122,9 @@ model Account {
   temporary_password     String?                     @db.VarChar(200)
   password_reset_token   String?                     @db.VarChar(500)
   password_reset_expires DateTime?                   @db.Timestamp(6)
+  push_token             String?                     @db.VarChar(200)
+  push_token_platform    String?                     @db.VarChar(20)
+  push_token_updated_at  DateTime?                   @db.Timestamp(6)
   userId                 String?
   account_roles          AccountRole[]
   User                   User?                       @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -133,6 +136,7 @@ model Account {
   sessions               Session[]
   verified_compliance    StudentComplianceDocument[] @relation("ComplianceVerifier")
   verified_licenses      StudentExistingLicense[]    @relation("LicenseVerifier")
+  push_tokens            PushToken[]
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -1781,4 +1785,26 @@ enum CancellationRequestStatus {
 enum AvailabilityOverrideType {
   BLOCK
   ADDITION
+}
+
+// ==========================================
+// Push Notification Models (Multi-Device Support)
+// ==========================================
+
+model PushToken {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  account_id String
+  token      String   @db.VarChar(200)
+  platform   String?  @db.VarChar(20) // "ios" | "android"
+  device_id  String?  @db.VarChar(100) // unique device identifier
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@unique([account_id, token])
+  @@index([account_id, is_active])
+  @@index([token])
+  @@map("push_tokens")
 }

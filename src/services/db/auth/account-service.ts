@@ -7,6 +7,7 @@ import {
   LoginLog,
   AuditLog,
   Prisma,
+  PushToken,
 } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import {
@@ -474,6 +475,309 @@ async function createAccountForEntityService({
   });
 }
 
+// Update push token for account
+async function updatePushTokenService({
+  accountId,
+  pushToken,
+  platform,
+}: {
+  accountId: string;
+  pushToken: string | null;
+  platform?: string;
+}): Promise<Pick<Account, "id" | "push_token" | "push_token_platform" | "push_token_updated_at">> {
+  if (!accountId) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("Account"));
+  }
+
+  const recordExist = await checkAccountExist({ id: accountId });
+
+  if (!recordExist) {
+    throw new NotFoundError(serviceMessages.validation.notFound(`Account with id ${accountId}`));
+  }
+
+  // Update the push token
+  const updatedAccount = await prisma.account.update({
+    where: { id: accountId },
+    data: {
+      push_token: pushToken,
+      push_token_platform: platform || null,
+      push_token_updated_at: new Date(),
+    },
+    select: {
+      id: true,
+      push_token: true,
+      push_token_platform: true,
+      push_token_updated_at: true,
+    },
+  });
+
+  return updatedAccount;
+}
+
+// Get accounts with push tokens for notifications (multi-device support)
+async function getAccountsWithPushTokensService(
+  accountIds: string[]
+): Promise<Array<{ id: string; tokens: Array<Pick<PushToken, "token" | "platform">> }>> {
+  if (!accountIds || accountIds.length === 0) {
+    return [];
+  }
+
+  // First get from the new push_tokens table
+  const pushTokens = await prisma.pushToken.findMany({
+    where: {
+      account_id: { in: accountIds },
+      is_active: true,
+      account: {
+        deleted_at: null,
+        is_active: true,
+      },
+    },
+    select: {
+      account_id: true,
+      token: true,
+      platform: true,
+    },
+  });
+
+  // Group tokens by account
+  const tokensByAccount = new Map<string, Array<Pick<PushToken, "token" | "platform">>>();
+
+  for (const pt of pushTokens) {
+    if (!tokensByAccount.has(pt.account_id)) {
+      tokensByAccount.set(pt.account_id, []);
+    }
+    tokensByAccount.get(pt.account_id)!.push({
+      token: pt.token,
+      platform: pt.platform,
+    });
+  }
+
+  // Also check legacy push_token field on accounts for backward compatibility
+  const accountsWithLegacyTokens = await prisma.account.findMany({
+    where: {
+      id: { in: accountIds },
+      deleted_at: null,
+      is_active: true,
+      push_token: { not: null },
+    },
+    select: {
+      id: true,
+      push_token: true,
+      push_token_platform: true,
+    },
+  });
+
+  // Merge legacy tokens (avoid duplicates)
+  for (const account of accountsWithLegacyTokens) {
+    if (account.push_token) {
+      if (!tokensByAccount.has(account.id)) {
+        tokensByAccount.set(account.id, []);
+      }
+      const existingTokens = tokensByAccount.get(account.id)!;
+      const alreadyExists = existingTokens.some(t => t.token === account.push_token);
+      if (!alreadyExists) {
+        existingTokens.push({
+          token: account.push_token,
+          platform: account.push_token_platform,
+        });
+      }
+    }
+  }
+
+  // Convert to result array
+  return Array.from(tokensByAccount.entries()).map(([id, tokens]) => ({
+    id,
+    tokens,
+  }));
+}
+
+// Register push token for multi-device support
+async function registerPushTokenService({
+  accountId,
+  token,
+  platform,
+  deviceId,
+}: {
+  accountId: string;
+  token: string;
+  platform?: string;
+  deviceId?: string;
+}): Promise<PushToken> {
+  if (!accountId) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("Account"));
+  }
+
+  if (!token) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Push token"));
+  }
+
+  // Validate token format (Expo push token format)
+  const expoTokenRegex = /^Expo(nent)?PushToken\[[a-zA-Z0-9_-]+\]$/;
+  if (!expoTokenRegex.test(token)) {
+    throw new BadRequestError("Invalid push token format. Must be a valid Expo push token.");
+  }
+
+  // Sanitize token (trim whitespace)
+  const sanitizedToken = token.trim();
+
+  // Validate token length
+  if (sanitizedToken.length > 200) {
+    throw new BadRequestError("Push token exceeds maximum length of 200 characters");
+  }
+
+  const accountExists = await checkAccountExist({ id: accountId });
+  if (!accountExists) {
+    throw new NotFoundError(serviceMessages.validation.notFound(`Account with id ${accountId}`));
+  }
+
+  // If deviceId is provided, remove any existing token for this device
+  if (deviceId) {
+    await prisma.pushToken.deleteMany({
+      where: {
+        account_id: accountId,
+        device_id: deviceId,
+      },
+    });
+  }
+
+  // Sanitize device_id if provided
+  const sanitizedDeviceId = deviceId ? deviceId.trim() : null;
+
+  // Upsert the push token (update if same token exists, create otherwise)
+  const pushToken = await prisma.pushToken.upsert({
+    where: {
+      account_id_token: {
+        account_id: accountId,
+        token: sanitizedToken,
+      },
+    },
+    update: {
+      platform: platform || null,
+      device_id: sanitizedDeviceId,
+      is_active: true,
+      updated_at: new Date(),
+    },
+    create: {
+      account_id: accountId,
+      token: sanitizedToken,
+      platform: platform || null,
+      device_id: sanitizedDeviceId,
+      is_active: true,
+    },
+  });
+
+  // Also update legacy field for backward compatibility
+  await prisma.account.update({
+    where: { id: accountId },
+    data: {
+      push_token: sanitizedToken,
+      push_token_platform: platform || null,
+      push_token_updated_at: new Date(),
+    },
+  });
+
+  return pushToken;
+}
+
+// Remove push token (for logout or unregister)
+async function removePushTokenService({
+  accountId,
+  token,
+  deviceId,
+}: {
+  accountId: string;
+  token?: string;
+  deviceId?: string;
+}): Promise<number> {
+  if (!accountId) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("Account"));
+  }
+
+  // Build where clause
+  const whereClause: Prisma.PushTokenWhereInput = {
+    account_id: accountId,
+  };
+
+  if (token) {
+    whereClause.token = token;
+  }
+
+  if (deviceId) {
+    whereClause.device_id = deviceId;
+  }
+
+  // Remove from push_tokens table
+  const result = await prisma.pushToken.deleteMany({
+    where: whereClause,
+  });
+
+  // Also clear legacy field if removing all tokens or specific token matches
+  if (!token && !deviceId) {
+    // Removing all tokens for account
+    await prisma.account.update({
+      where: { id: accountId },
+      data: {
+        push_token: null,
+        push_token_platform: null,
+        push_token_updated_at: new Date(),
+      },
+    });
+  } else if (token) {
+    // Check if removed token was the legacy token
+    const account = await prisma.account.findUnique({
+      where: { id: accountId },
+      select: { push_token: true },
+    });
+
+    if (account?.push_token === token) {
+      await prisma.account.update({
+        where: { id: accountId },
+        data: {
+          push_token: null,
+          push_token_platform: null,
+          push_token_updated_at: new Date(),
+        },
+      });
+    }
+  }
+
+  return result.count;
+}
+
+// Get all push tokens for an account
+async function getAccountPushTokensService(accountId: string): Promise<PushToken[]> {
+  if (!accountId) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("Account"));
+  }
+
+  return prisma.pushToken.findMany({
+    where: {
+      account_id: accountId,
+      is_active: true,
+    },
+    orderBy: {
+      updated_at: "desc",
+    },
+  });
+}
+
+// Deactivate stale/invalid push tokens
+async function deactivatePushTokenService(token: string): Promise<void> {
+  await prisma.pushToken.updateMany({
+    where: { token },
+    data: { is_active: false },
+  });
+
+  // Also clear from legacy field if matches
+  await prisma.account.updateMany({
+    where: { push_token: token },
+    data: {
+      push_token: null,
+      push_token_platform: null,
+    },
+  });
+}
+
 // Change account password (for authenticated users)
 async function changePasswordService({
   accountId,
@@ -562,6 +866,13 @@ export {
   getAccountByEntityService,
   createAccountForEntityService,
   validateEntity,
+  updatePushTokenService,
+  getAccountsWithPushTokensService,
+  // Multi-device push token support
+  registerPushTokenService,
+  removePushTokenService,
+  getAccountPushTokensService,
+  deactivatePushTokenService,
   type AccountWithRelations,
   type CreateAccountData,
   type UpdateAccountData,

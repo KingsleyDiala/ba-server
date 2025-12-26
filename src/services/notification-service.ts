@@ -2,6 +2,7 @@ import prisma from "../prismaClient.js";
 import { Notification, NotificationType, NotificationPriority, Prisma } from "@prisma/client";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { logger } from "@/utils/logger.js";
 
 // Types
 export interface CreateNotificationData {
@@ -60,7 +61,7 @@ export async function createNotification(data: CreateNotificationData): Promise<
 
     return notification;
   } catch (error) {
-    console.error("Failed to create notification:", error);
+    logger.error("Failed to create notification", error instanceof Error ? error : { error });
     throw new BadRequestError(serviceMessages.general.recordCreationFailed());
   }
 }
@@ -75,7 +76,7 @@ export async function createBulkNotifications(
     const notifications = await Promise.all(dataArray.map(data => createNotification(data)));
     return notifications;
   } catch (error) {
-    console.error("Failed to create bulk notifications:", error);
+    logger.error("Failed to create bulk notifications", error instanceof Error ? error : { error });
     throw new BadRequestError(serviceMessages.general.recordCreationFailed());
   }
 }
@@ -261,7 +262,7 @@ export async function cleanupExpiredNotifications(): Promise<{ count: number }> 
     },
   });
 
-  console.log(`🗑️  Cleaned up ${result.count} expired notifications`);
+  logger.info(`Cleaned up ${result.count} expired notifications`);
   return { count: result.count };
 }
 

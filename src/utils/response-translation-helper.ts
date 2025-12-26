@@ -39,6 +39,8 @@ export function createResponseMessages(language: string = "en") {
       accountRetrieved: () => tSuccess("auth.account_retrieved"),
       accountsRetrieved: () => tSuccess("auth.accounts_retrieved"),
       accountsDeleted: () => tSuccess("auth.accounts_deleted"),
+      pushTokenRegistered: () => tSuccess("auth.push_token_registered"),
+      pushTokenRemoved: () => tSuccess("auth.push_token_removed"),
     },
 
     // User messages

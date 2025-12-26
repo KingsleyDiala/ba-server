@@ -14,6 +14,11 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { Request } from "express";
 import { generateTokenPair, revokeSessionTokens, TokenPair } from "./token-service.js";
+import {
+  generateDeviceIdFromRequest,
+  extractIpAddress,
+  extractUserAgent,
+} from "../../../utils/device-id.js";
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 const UAParser = require("ua-parser-js");
@@ -527,10 +532,10 @@ async function completeLoginFlowService(
   device_session: DeviceSession;
   login_log: LoginLog;
 }> {
-  // Generate device ID consistently (same as in token-service.ts)
-  const ip_address = req.ip || req.connection.remoteAddress || "unknown";
-  const user_agent = req.get("User-Agent") || "unknown";
-  const device_id = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
+  // Generate device ID consistently using utility function
+  const device_id = generateDeviceIdFromRequest(req);
+  const ip_address = extractIpAddress(req);
+  const user_agent = extractUserAgent(req);
 
   // Extract device and location info
   const deviceInfo = extractDeviceInfo(user_agent);

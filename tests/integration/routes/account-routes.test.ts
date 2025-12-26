@@ -79,6 +79,12 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   changePassword: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, message: "Password changed" })
   ),
+  updatePushToken: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Push token updated" })
+  ),
+  validateSession: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, valid: true })
+  ),
 }));
 
 // Mock middleware
@@ -92,12 +98,14 @@ jest.unstable_mockModule("../../../src/middleware/account-auth-middleware.js", (
     req.account = { id: "account-1" };
     next();
   }),
+  requireAdmin: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 jest.unstable_mockModule("../../../src/middleware/rateLimiterMiddlware.js", () => ({
   __esModule: true,
   passwordResetLimiter: jest.fn((req: any, res: any, next: any) => next()),
   refreshTokenLimiter: jest.fn((req: any, res: any, next: any) => next()),
+  pushTokenLimiter: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 jest.unstable_mockModule("../../../src/middleware/validators/zod-validation.js", () => ({
@@ -116,6 +124,7 @@ jest.unstable_mockModule("../../../src/middleware/validators/account-validation.
   validateRoleAssignment: jest.fn((req: any, res: any, next: any) => next()),
   validateBulkRoleAssignment: jest.fn((req: any, res: any, next: any) => next()),
   validateEntityDeletion: jest.fn((req: any, res: any, next: any) => next()),
+  validatePushToken: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 // Import mocked controllers

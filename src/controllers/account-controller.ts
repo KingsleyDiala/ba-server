@@ -1,6 +1,7 @@
 import expressAsyncHandler from "express-async-handler";
-import crypto from "crypto";
 import { EntityType } from "@prisma/client";
+import { generateDeviceIdFromRequest } from "../utils/device-id.js";
+import { logger } from "../utils/logger.js";
 import {
   getAllAccountsService,
   getAccountService,
@@ -14,6 +15,9 @@ import {
   verifyEmailService,
   getAccountByEntityService,
   createAccountForEntityService,
+  updatePushTokenService,
+  registerPushTokenService,
+  removePushTokenService,
 } from "../services/db/auth/account-service.js";
 import {
   completeLoginFlowService,
@@ -83,6 +87,12 @@ interface CreateAccountForEntityBody {
 
 interface DeleteAccountsBody {
   account_ids: string[];
+}
+
+interface UpdatePushTokenBody {
+  push_token: string | null;
+  platform?: "ios" | "android";
+  device_id?: string;
 }
 
 // Register new account
@@ -251,10 +261,7 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
 
     // If no device ID in cookies/headers, generate it consistently
     if (!deviceId) {
-      // Generate device ID consistently (same as in session-service.ts)
-      const ip_address = req.ip || req.connection.remoteAddress || "unknown";
-      const user_agent = req.get("User-Agent") || "unknown";
-      deviceId = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
+      deviceId = generateDeviceIdFromRequest(req);
     }
 
     // Try to authenticate the user to get account info for session cleanup
@@ -271,7 +278,7 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
         account = tokenData.account;
       } catch (_error) {
         // Token invalid, but that's okay for logout
-        console.log("Invalid token during logout, but continuing with logout process");
+        logger.debug("Invalid token during logout, but continuing with logout process");
       }
     }
 
@@ -292,7 +299,9 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
   } catch (error) {
     // Don't fail logout if there are issues with session cleanup
     // Cookies are already cleared, which is the most important part
-    console.warn("Logout session cleanup failed, but cookies cleared:", error);
+    logger.warn("Logout session cleanup failed, but cookies cleared", {
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 
   // Always return success - logout should be idempotent
@@ -319,9 +328,7 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
     // Get device ID from existing cookies or generate if missing
     let deviceId = req.cookies.deviceId;
     if (!deviceId) {
-      const ip_address = req.ip || req.connection.remoteAddress || "unknown";
-      const user_agent = req.get("User-Agent") || "unknown";
-      deviceId = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
+      deviceId = generateDeviceIdFromRequest(req);
     }
 
     // Set new tokens and device ID as HTTP-only cookies
@@ -463,7 +470,9 @@ const requestPasswordReset = expressAsyncHandler(
         }
       } catch (auditError) {
         // Don't fail the request if audit logging fails
-        console.warn("Failed to log password reset request:", auditError);
+        logger.warn("Failed to log password reset request", {
+          error: auditError instanceof Error ? auditError.message : String(auditError),
+        });
       }
 
       // Always return success message to prevent email enumeration attacks
@@ -531,7 +540,7 @@ const changePassword = expressAsyncHandler(async (req: Request, res: Response) =
       message:
         "Das Passwort wurde erfolgreich geändert. Bitte meld dich erneut mit deinem neuen Passwort an.",
     });
-  } catch {
+  } catch (error) {
     // Create audit log for failed password change attempt
     await createAuditLogService({
       account_id: accountId,
@@ -540,6 +549,9 @@ const changePassword = expressAsyncHandler(async (req: Request, res: Response) =
       ip_address: (req.ip || req.socket?.remoteAddress || "unknown") as string,
       user_agent: req.get("User-Agent") || "unknown",
     });
+
+    // Re-throw the error to be handled by the global error handler
+    throw error;
   }
 });
 
@@ -636,10 +648,23 @@ const getAllAccounts = expressAsyncHandler(async (req: Request, res: Response) =
 
   const accounts = await getAllAccountsService();
 
+  // Filter sensitive data from response
+  const sanitizedAccounts = accounts.map(account => ({
+    id: account.id,
+    email: account.email,
+    entity_type: account.entity_type,
+    entity_id: account.entity_id,
+    is_active: account.is_active,
+    email_verified: account.email_verified,
+    created_at: account.created_at,
+    last_login_at: account.last_login_at,
+    // Do not expose: password, push_token, password_reset_token, sessions, etc.
+  }));
+
   res.status(200).json({
     success: true,
     message: rm.auth.accountsRetrieved(),
-    data: accounts,
+    data: sanitizedAccounts,
   });
 });
 
@@ -718,7 +743,7 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
         return;
       } catch {
         // Access token is invalid/expired, try to refresh
-        console.log("Access token invalid, attempting refresh...");
+        logger.debug("Access token invalid, attempting refresh");
       }
     }
 
@@ -739,12 +764,7 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
       // Get device ID from existing cookies or generate if missing
       let deviceId = req.cookies.deviceId;
       if (!deviceId) {
-        const ip_address = req.ip || req.connection.remoteAddress || "unknown";
-        const user_agent = req.get("User-Agent") || "unknown";
-        deviceId = require("crypto")
-          .createHash("md5")
-          .update(`${user_agent}-${ip_address}`)
-          .digest("hex");
+        deviceId = generateDeviceIdFromRequest(req);
       }
 
       // Set new tokens and device ID as HTTP-only cookies
@@ -805,7 +825,7 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
       });
     }
   } catch (error: any) {
-    console.error("Session validation error:", error);
+    logger.error("Session validation error", error instanceof Error ? error : { error });
     res.status(401).json({
       success: false,
       error: "SESSION_VALIDATION_FAILED",
@@ -813,6 +833,59 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
     });
   }
 });
+
+// Update push token for push notifications (multi-device support)
+const updatePushToken = expressAsyncHandler(
+  async (req: Request<{}, {}, UpdatePushTokenBody>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const account = req.account;
+
+    const { push_token, platform, device_id } = req.body;
+
+    if (push_token) {
+      // Register or update push token (multi-device)
+      await registerPushTokenService({
+        accountId: account.id,
+        token: push_token,
+        platform,
+        deviceId: device_id,
+      });
+
+      // Also update legacy field for backward compatibility
+      await updatePushTokenService({
+        accountId: account.id,
+        pushToken: push_token,
+        platform,
+      });
+    } else {
+      // Remove push token(s)
+      await removePushTokenService({
+        accountId: account.id,
+        deviceId: device_id,
+      });
+    }
+
+    // Log push token update
+    await createAuditLogService({
+      account_id: account.id,
+      action: push_token ? "PUSH_TOKEN_REGISTERED" : "PUSH_TOKEN_REMOVED",
+      entity: "Account",
+      entity_id: account.id,
+      new_values: { platform, device_id, has_token: !!push_token },
+      ip_address: req.ip,
+      user_agent: req.get("User-Agent"),
+    });
+
+    res.status(200).json({
+      success: true,
+      message: push_token ? rm.auth.pushTokenRegistered() : rm.auth.pushTokenRemoved(),
+      data: {
+        push_token_updated_at: new Date(),
+      },
+    });
+  }
+);
 
 export {
   registerAccount,
@@ -832,4 +905,5 @@ export {
   getAllAccounts,
   deleteAccounts,
   validateSession,
+  updatePushToken,
 };

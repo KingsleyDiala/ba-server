@@ -14,7 +14,9 @@
     "entity_account_created": "Entity account created successfully",
     "account_retrieved": "Account retrieved successfully",
     "accounts_retrieved": "Accounts retrieved successfully",
-    "accounts_deleted": "Accounts deleted successfully"
+    "accounts_deleted": "Accounts deleted successfully",
+    "push_token_registered": "Push notification token registered successfully",
+    "push_token_removed": "Push notification token removed successfully"
   },
   "user": {
     "profile_updated": "Profile updated successfully",

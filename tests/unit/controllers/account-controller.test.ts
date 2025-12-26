@@ -27,6 +27,13 @@ jest.unstable_mockModule("../../../src/services/db/auth/account-service.js", () 
   getAccountByEntityService: jest.fn(),
   createAccountForEntityService: jest.fn(),
   changePasswordService: jest.fn(),
+  updatePushTokenService: jest.fn(),
+  getAccountsWithPushTokensService: jest.fn(),
+  // Multi-device push token support
+  registerPushTokenService: jest.fn(),
+  removePushTokenService: jest.fn(),
+  getAccountPushTokensService: jest.fn(),
+  deactivatePushTokenService: jest.fn(),
 }));
 
 // Mock session service
@@ -90,6 +97,8 @@ jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", ()
       accountRetrieved: () => "Account retrieved successfully",
       accountsRetrieved: () => "Accounts retrieved successfully",
       accountsDeleted: () => "Accounts deleted successfully",
+      pushTokenRegistered: () => "Push notification token registered successfully",
+      pushTokenRemoved: () => "Push notification token removed successfully",
     },
     error: {
       auth: {

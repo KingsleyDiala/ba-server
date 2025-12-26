@@ -16,9 +16,18 @@ import {
   getAccountByEntity,
   getAllAccounts,
   deleteAccounts,
+  updatePushToken,
 } from "../controllers/account-controller.js";
-import { authenticate, authenticateAccount } from "../middleware/account-auth-middleware.js";
-import { passwordResetLimiter, refreshTokenLimiter } from "../middleware/rateLimiterMiddlware.js";
+import {
+  authenticate,
+  authenticateAccount,
+  requireAdmin,
+} from "../middleware/account-auth-middleware.js";
+import {
+  passwordResetLimiter,
+  refreshTokenLimiter,
+  pushTokenLimiter,
+} from "../middleware/rateLimiterMiddlware.js";
 import {
   validateAccountRegistration,
   validateLogin,
@@ -29,6 +38,7 @@ import {
   validateRoleAssignment,
   validateBulkRoleAssignment,
   validateEntityDeletion,
+  validatePushToken,
 } from "../middleware/validators/account-validation.js";
 
 const router = express.Router();
@@ -74,6 +84,9 @@ router.post(
 router.post("/verify-email", authenticate, validateEmailUpdate, verifyEmail);
 router.get("/sessions", authenticate, getActiveSessions);
 
+// Push notification token management
+router.patch("/push-token", authenticate, pushTokenLimiter, validatePushToken, updatePushToken);
+
 // Entity-related routes
 router.post("/entity", authenticate, validateRoleAssignment, createAccountForEntity);
 router.get(
@@ -83,9 +96,15 @@ router.get(
   getAccountByEntity
 );
 
-// Admin routes (additional authorization middleware would be needed)
-router.get("/admin/accounts", authenticate, getAllAccounts);
-router.delete("/admin/accounts", authenticate, validateBulkRoleAssignment, deleteAccounts);
+// Admin routes (requires ADMIN role)
+router.get("/admin/accounts", authenticate, requireAdmin, getAllAccounts);
+router.delete(
+  "/admin/accounts",
+  authenticate,
+  requireAdmin,
+  validateBulkRoleAssignment,
+  deleteAccounts
+);
 
 // Health check
 router.get("/health", (_req, res) => {

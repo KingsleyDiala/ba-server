@@ -88,6 +88,46 @@ export function createAccountValidationSchemas(language: string = "en") {
     id: cuidSchema,
   });
 
+  // Push token schema (multi-device support)
+  const pushTokenSchema = z
+    .object({
+      push_token: z
+        .string()
+        .max(200, vm.general.maxLength(200))
+        .nullable()
+        .refine(
+          token => {
+            if (!token) {
+              return true;
+            } // Allow null tokens (for removal)
+            // Validate Expo push token format: ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]
+            // Must start with 'ExponentPushToken[' or 'ExpoPushToken[' and end with ']'
+            const expoTokenRegex = /^Expo(nent)?PushToken\[[a-zA-Z0-9_-]+\]$/;
+            return expoTokenRegex.test(token);
+          },
+          {
+            message: vm.general.invalidFormat
+              ? vm.general.invalidFormat()
+              : "Invalid push token format. Must be a valid Expo push token.",
+          }
+        ),
+      platform: z.enum(["ios", "android"]).optional(),
+      device_id: z.string().max(100, vm.general.maxLength(100)).trim().optional(),
+    })
+    .refine(
+      data => {
+        // If push_token is provided, platform should also be provided
+        if (data.push_token && !data.platform) {
+          return false;
+        }
+        return true;
+      },
+      {
+        message: "Platform is required when registering a push token",
+        path: ["platform"],
+      }
+    );
+
   return {
     accountRegistrationSchema,
     emailUpdateSchema,
@@ -98,6 +138,7 @@ export function createAccountValidationSchemas(language: string = "en") {
     roleAssignmentSchema,
     bulkRoleAssignmentSchema,
     entityDeletionSchema,
+    pushTokenSchema,
     emailSchema,
     passwordSchema,
     entityTypeSchema,
@@ -278,6 +319,25 @@ export const validateEntityDeletion = (req: any, res: any, next: any) => {
 
   try {
     entityDeletionSchema.parse(req.params);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validatePushToken = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { pushTokenSchema } = createAccountValidationSchemas(language);
+
+  try {
+    pushTokenSchema.parse(req.body);
     next();
   } catch (error) {
     if (error instanceof z.ZodError) {

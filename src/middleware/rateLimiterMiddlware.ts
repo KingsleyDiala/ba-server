@@ -136,3 +136,29 @@ export const passwordResetLimiter = isDev
         return email ? `pwd_reset_${email}` : req.ip;
       },
     });
+
+// Rate limiter for push token operations: 20 requests per 15 minutes per account
+export const pushTokenLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: 20, // Limit each account to 20 push token updates per window
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
+          "Too many push token update attempts, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+      // Use account ID from authenticated user for rate limiting
+      keyGenerator: req => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const accountId = (req as any).account?.id || req.ip;
+        return `push_token_${accountId}`;
+      },
+    });
