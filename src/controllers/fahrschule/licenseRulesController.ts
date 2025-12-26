@@ -275,11 +275,21 @@ export const createCreditRule = asyncHandler(async (req: Request, res: Response)
     credit_value === undefined
   ) {
     const missingFields = [];
-    if (!source_class_id) missingFields.push("source_class_id");
-    if (!target_class_id) missingFields.push("target_class_id");
-    if (!training_type) missingFields.push("training_type");
-    if (!credit_type) missingFields.push("credit_type");
-    if (credit_value === undefined) missingFields.push("credit_value");
+    if (!source_class_id) {
+      missingFields.push("source_class_id");
+    }
+    if (!target_class_id) {
+      missingFields.push("target_class_id");
+    }
+    if (!training_type) {
+      missingFields.push("training_type");
+    }
+    if (!credit_type) {
+      missingFields.push("credit_type");
+    }
+    if (credit_value === undefined) {
+      missingFields.push("credit_value");
+    }
 
     res.status(400).json({
       success: false,

@@ -102,7 +102,7 @@ export function startPaymentReminderJob(): void {
   scheduledTask = cron.schedule(SCHEDULE, async () => {
     try {
       await executePaymentReminderJob();
-    } catch (error) {
+    } catch {
       // Error is already logged in executePaymentReminderJob
     }
   });

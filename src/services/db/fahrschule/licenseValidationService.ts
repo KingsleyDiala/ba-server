@@ -379,7 +379,9 @@ export async function validatePrerequisites(
   const rejectedPrerequisites: PrerequisiteValidationResult["rejectedPrerequisites"] = [];
 
   for (const prereq of prerequisites) {
-    if (!prereq.required_class) continue;
+    if (!prereq.required_class) {
+      continue;
+    }
 
     // Check if student has this prerequisite license (verified)
     const verifiedLicense = verifiedLicenses.find(l => l.class_id === prereq.required_class_id);

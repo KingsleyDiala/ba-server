@@ -34,7 +34,8 @@
     "jwt_secret_not_set": "JWT_SECRET environment variable is not set.",
     "invalid_token": "Not authorized. Invalid Access Token.",
     "authentication_required": "Not authorized. No Access Token.",
-    "access_denied": "Access denied"
+    "access_denied": "Access denied",
+    "role_mismatch": "You selected {{expected}} login, but this account is registered as {{actual}}. Please go back and select the correct account type."
   },
   "database": {
     "connection_failed": "Database connection failed",

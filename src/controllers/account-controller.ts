@@ -1,4 +1,5 @@
 import expressAsyncHandler from "express-async-handler";
+import crypto from "crypto";
 import { EntityType } from "@prisma/client";
 import {
   getAllAccountsService,
@@ -50,6 +51,8 @@ interface RegisterAccountBody {
 interface LoginAccountBody {
   email: string;
   password: string;
+  /** Expected role for mobile app login - validates account type matches before creating session */
+  login_as?: "STUDENT" | "INSTRUCTOR";
 }
 
 interface ResetPasswordBody {
@@ -131,11 +134,22 @@ const loginAccount = expressAsyncHandler(
   async (req: Request<{}, {}, LoginAccountBody>, res: Response) => {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
-    const { email, password } = req.body;
+    const { email, password, login_as } = req.body;
 
     try {
-      // Authenticate account
+      // Authenticate account (validates credentials only, doesn't create session yet)
       const account = await authenticateAccountService({ email, password });
+
+      // If login_as is specified (mobile app), validate that account type matches BEFORE creating session
+      // This prevents orphaned sessions when user selects wrong login type
+      if (login_as && account.entity_type !== login_as) {
+        res.status(403).json({
+          success: false,
+          error: "ROLE_MISMATCH",
+          message: rm.error.auth.roleMismatch(login_as, account.entity_type),
+        });
+        return;
+      }
 
       // Complete login flow (create session, device session, login log, generate tokens)
       const loginData = await completeLoginFlowService(req, account.id);
@@ -156,6 +170,9 @@ const loginAccount = expressAsyncHandler(
       // Set tokens and device ID as HTTP-only cookies
       setTokenCookies(res, loginData.tokens, loginData.device_session.device_id);
 
+      // Check if client is mobile (React Native) - return tokens in body since cookies don't work
+      const isMobileClient = req.get("X-Client-Type") === "mobile";
+
       res.status(200).json({
         success: true,
         message: rm.auth.loginSuccess(),
@@ -175,6 +192,13 @@ const loginAccount = expressAsyncHandler(
             accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
             refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY).toISOString(),
           },
+          // Include tokens in response body for mobile clients (cookies don't work in React Native)
+          ...(isMobileClient && {
+            tokens: {
+              accessToken: loginData.tokens.accessToken,
+              refreshToken: loginData.tokens.refreshToken,
+            },
+          }),
         },
       });
     } catch (error: any) {
@@ -230,10 +254,7 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
       // Generate device ID consistently (same as in session-service.ts)
       const ip_address = req.ip || req.connection.remoteAddress || "unknown";
       const user_agent = req.get("User-Agent") || "unknown";
-      deviceId = require("crypto")
-        .createHash("md5")
-        .update(`${user_agent}-${ip_address}`)
-        .digest("hex");
+      deviceId = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
     }
 
     // Try to authenticate the user to get account info for session cleanup
@@ -300,10 +321,7 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
     if (!deviceId) {
       const ip_address = req.ip || req.connection.remoteAddress || "unknown";
       const user_agent = req.get("User-Agent") || "unknown";
-      deviceId = require("crypto")
-        .createHash("md5")
-        .update(`${user_agent}-${ip_address}`)
-        .digest("hex");
+      deviceId = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
     }
 
     // Set new tokens and device ID as HTTP-only cookies

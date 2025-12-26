@@ -38,14 +38,18 @@ async function getAllInvoicesService(props: { id?: string }) {
 
 // Format a number as German currency string (without € symbol)
 function formatGermanNumber(value: number | Decimal | null | undefined): string {
-  if (value === null || value === undefined) return "0,00";
+  if (value === null || value === undefined) {
+    return "0,00";
+  }
   const num = typeof value === "number" ? value : Number(value);
   return num.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 // Format a German date string
 function formatGermanDate(date: Date | null | undefined): string {
-  if (!date) return "";
+  if (!date) {
+    return "";
+  }
   return new Date(date).toLocaleDateString("de-DE", {
     day: "2-digit",
     month: "2-digit",

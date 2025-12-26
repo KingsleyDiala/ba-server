@@ -8,12 +8,21 @@ import {
   deleteInvoicesController,
   checkInvoiceExistController,
 } from "@/controllers/fahrschule/invoice-controller.js";
+import {
+  finalizeInvoiceController,
+  voidInvoiceController,
+  createCreditNoteController,
+} from "@/controllers/fahrschule/invoice-lifecycle-controller.js";
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
   createInvoiceValidatorMiddleware,
   updateInvoiceValidatorMiddleware,
   deleteInvoiceValidatorMiddleware,
 } from "@/middleware/validators/fahrschule/invoice-validation-middleware.js";
+import {
+  voidInvoiceValidatorMiddleware,
+  createCreditNoteValidatorMiddleware,
+} from "@/middleware/validators/fahrschule/invoice-lifecycle-validation-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const invoiceRoutes = Router();
@@ -56,5 +65,31 @@ invoiceRoutes.delete(
 
 // GET /invoices/:id/exists
 invoiceRoutes.get("/:id/exists", authenticateAccount, checkInvoiceExistController);
+
+// POST /invoices/:id/finalize - Finalize invoice (DRAFT -> SENT)
+invoiceRoutes.post(
+  "/:id/finalize",
+  authenticateAccount,
+  auditLogMiddleware("TrainingInvoice"),
+  finalizeInvoiceController
+);
+
+// POST /invoices/:id/void - Void an invoice
+invoiceRoutes.post(
+  "/:id/void",
+  authenticateAccount,
+  voidInvoiceValidatorMiddleware,
+  auditLogMiddleware("TrainingInvoice"),
+  voidInvoiceController
+);
+
+// POST /invoices/:id/credit-note - Create credit note for invoice
+invoiceRoutes.post(
+  "/:id/credit-note",
+  authenticateAccount,
+  createCreditNoteValidatorMiddleware,
+  auditLogMiddleware("TrainingInvoice"),
+  createCreditNoteController
+);
 
 export default invoiceRoutes;

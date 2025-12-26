@@ -60,11 +60,14 @@ export function createAccountValidationSchemas(language: string = "en") {
     new_password: passwordSchema,
   });
 
-  // Login schema
+  // Login schema - only validate presence, not complexity
+  // Password complexity should only be validated during registration/password reset
   const loginSchema = z.object({
     email: emailSchema,
-    password: passwordSchema,
+    password: z.string().min(1, vm.password.required()),
     entity_type: entityTypeSchema.optional(),
+    // Expected role for mobile app login - validates account type matches before creating session
+    login_as: z.enum(["STUDENT", "INSTRUCTOR"]).optional(),
   });
 
   // Role assignment schema

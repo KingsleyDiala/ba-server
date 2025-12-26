@@ -245,43 +245,47 @@ model VerificationToken {
 }
 
 model DrivingInstructor {
-  id                    String                @id @db.VarChar(10)
-  first_name            String                @db.VarChar(25)
-  last_name             String                @db.VarChar(25)
-  middle_name           String?               @db.VarChar(25)
-  gender                String                @db.VarChar(15)
-  birthday              String                @db.VarChar(10)
-  email                 String                @unique @db.VarChar(50)
-  telephone             String                @db.VarChar(20)
-  address               String?               @db.VarChar(80)
-  city                  String?               @db.VarChar(30)
-  postcode              String?               @db.VarChar(10)
-  training_classes      String[]
-  active_since          DateTime?             @default(now())
-  active_till           DateTime?
-  also_active_at        String?               @db.VarChar(50)
-  password              String?               @db.VarChar(200)
-  created_at            DateTime              @default(now())
-  deleted_at            DateTime?             @db.Timestamp(6)
-  archived_at           DateTime?             @db.Timestamp(6)
-  country               String?               @db.VarChar(50)
-  salutation            String?               @db.VarChar(10)
-  additional_info       String?               @db.VarChar(500)
-  image_id              String?
-  branch_Id             String?
-  user_id               String?               @unique @db.VarChar(191)
-  updated_at            DateTime?             @updatedAt
-  status                InstructorStatus?     @default(ACTIVE)
-  availability          Availability[]
-  branch                Branch?               @relation(fields: [branch_Id], references: [id])
-  image                 File?                 @relation(fields: [image_id], references: [id], onUpdate: NoAction)
-  user                  User?                 @relation("UserToInstructor", fields: [user_id], references: [id], onDelete: Cascade)
-  lessons               Lesson[]
-  lesson_templates      LessonTemplate[]
-  training_appointments TrainingAppointment[]
-  classes               Class[]               @relation("ClassToDrivingInstructor")
-  students              Student[]             @relation("DrivingInstructorToStudent")
-  vehicles              Vehicle[]             @relation("DrivingInstructorToVehicle")
+  id                     String                     @id @db.VarChar(10)
+  first_name             String                     @db.VarChar(25)
+  last_name              String                     @db.VarChar(25)
+  middle_name            String?                    @db.VarChar(25)
+  gender                 String                     @db.VarChar(15)
+  birthday               String                     @db.VarChar(10)
+  email                  String                     @unique @db.VarChar(50)
+  telephone              String                     @db.VarChar(20)
+  address                String?                    @db.VarChar(80)
+  city                   String?                    @db.VarChar(30)
+  postcode               String?                    @db.VarChar(10)
+  training_classes       String[]
+  active_since           DateTime?                  @default(now())
+  active_till            DateTime?
+  also_active_at         String?                    @db.VarChar(50)
+  password               String?                    @db.VarChar(200)
+  created_at             DateTime                   @default(now())
+  deleted_at             DateTime?                  @db.Timestamp(6)
+  archived_at            DateTime?                  @db.Timestamp(6)
+  country                String?                    @db.VarChar(50)
+  salutation             String?                    @db.VarChar(10)
+  additional_info        String?                    @db.VarChar(500)
+  image_id               String?
+  branch_Id              String?
+  user_id                String?                    @unique @db.VarChar(191)
+  updated_at             DateTime?                  @updatedAt
+  status                 InstructorStatus?          @default(ACTIVE)
+  availability           Availability[]
+  branch                 Branch?                    @relation(fields: [branch_Id], references: [id])
+  image                  File?                      @relation(fields: [image_id], references: [id], onUpdate: NoAction)
+  user                   User?                      @relation("UserToInstructor", fields: [user_id], references: [id], onDelete: Cascade)
+  lessons                Lesson[]
+  lesson_templates       LessonTemplate[]
+  training_appointments  TrainingAppointment[]
+  classes                Class[]                    @relation("ClassToDrivingInstructor")
+  students               Student[]                  @relation("DrivingInstructorToStudent")
+  vehicles               Vehicle[]                  @relation("DrivingInstructorToVehicle")
+  // Booking system relations
+  booking_settings       InstructorBookingSettings?
+  availability_overrides AvailabilityOverride[]
+  booking_requests       BookingRequest[]
 }
 
 model Student {
@@ -354,6 +358,8 @@ model Student {
   tests                      TestPlanner[]                @relation("StudentToTestPlanner")
   courses                    TrainingCourse[]             @relation("StudentToTrainingCourse")
   tuvs                       Tuv[]                        @relation("StudentToTuv")
+  // Booking system relations
+  booking_requests           BookingRequest[]
 }
 
 model Availability {
@@ -454,6 +460,8 @@ model PriceListEntryType {
   price_list_items PriceListItem[]
   appointments     TrainingAppointment[]
   training_hours   TrainingHours[]
+  // Booking system relations
+  booking_requests BookingRequest[]
 }
 
 model Vehicle {
@@ -486,6 +494,8 @@ model Vehicle {
   appointments         TrainingAppointment[]
   classes              Class[]               @relation("ClassToVehicle")
   driving_instructors  DrivingInstructor[]   @relation("DrivingInstructorToVehicle")
+  // Booking system relations
+  booking_requests     BookingRequest[]
 }
 
 model Branch {
@@ -572,44 +582,47 @@ model CreditTransaction {
 }
 
 model TrainingAppointment {
-  type                String                    @db.VarChar(50)
-  price               Decimal?                  @db.Decimal(65, 2)
-  instructor_id       String?
-  created_at          DateTime                  @default(now()) @db.Timestamp(6)
-  deleted_at          DateTime?                 @db.Timestamp(6)
-  student_id          String
-  archived_at         DateTime?                 @db.Timestamp(6)
-  vehicle_id          String?
-  notes               String?                   @db.VarChar(500)
-  test_info_id        String?
-  class_id            String
-  units               Int?
-  end                 DateTime                  @db.Timestamp(6)
-  is_paid             Boolean                   @default(false)
-  start               DateTime                  @db.Timestamp(6)
-  updated_at          DateTime?                 @updatedAt
-  id                  String                    @id @unique(map: "TrainingAppointment_new_id_key") @default(dbgenerated("gen_random_uuid()"))
-  payment_type        PaymentType?
-  product_id          String?
-  payer_benefactor_id String?
-  payer_student_id    String?
-  status              TrainingAppointmentStatus @default(PLANNED)
-  is_payment_refunded Boolean?
-  signature_id        String?
-  instructor_notes    String?
-  vehicle_mileage     String?                   @db.VarChar(10)
-  signed_at           DateTime?
-  progress_counted    Boolean                   @default(false)
-  credit_transaction  CreditTransaction[]
-  class               Class                     @relation(fields: [class_id], references: [id])
-  instructor          DrivingInstructor?        @relation(fields: [instructor_id], references: [id])
-  payer_benefactor    Benefactor?               @relation("PayerBenefactor", fields: [payer_benefactor_id], references: [id])
-  payer_student       Student?                  @relation("PayerStudent", fields: [payer_student_id], references: [id])
-  product             PriceListEntryType?       @relation(fields: [product_id], references: [id])
-  signature           File?                     @relation(fields: [signature_id], references: [id])
-  student             Student                   @relation(fields: [student_id], references: [id])
-  test_info           TestPlanner?              @relation(fields: [test_info_id], references: [id])
-  vehicle             Vehicle?                  @relation(fields: [vehicle_id], references: [id])
+  type                  String                    @db.VarChar(50)
+  price                 Decimal?                  @db.Decimal(65, 2)
+  instructor_id         String?
+  created_at            DateTime                  @default(now()) @db.Timestamp(6)
+  deleted_at            DateTime?                 @db.Timestamp(6)
+  student_id            String
+  archived_at           DateTime?                 @db.Timestamp(6)
+  vehicle_id            String?
+  notes                 String?                   @db.VarChar(500)
+  test_info_id          String?
+  class_id              String
+  units                 Int?
+  end                   DateTime                  @db.Timestamp(6)
+  is_paid               Boolean                   @default(false)
+  start                 DateTime                  @db.Timestamp(6)
+  updated_at            DateTime?                 @updatedAt
+  id                    String                    @id @unique(map: "TrainingAppointment_new_id_key") @default(dbgenerated("gen_random_uuid()"))
+  payment_type          PaymentType?
+  product_id            String?
+  payer_benefactor_id   String?
+  payer_student_id      String?
+  status                TrainingAppointmentStatus @default(PLANNED)
+  is_payment_refunded   Boolean?
+  signature_id          String?
+  instructor_notes      String?
+  vehicle_mileage       String?                   @db.VarChar(10)
+  signed_at             DateTime?
+  progress_counted      Boolean                   @default(false)
+  credit_transaction    CreditTransaction[]
+  class                 Class                     @relation(fields: [class_id], references: [id])
+  instructor            DrivingInstructor?        @relation(fields: [instructor_id], references: [id])
+  payer_benefactor      Benefactor?               @relation("PayerBenefactor", fields: [payer_benefactor_id], references: [id])
+  payer_student         Student?                  @relation("PayerStudent", fields: [payer_student_id], references: [id])
+  product               PriceListEntryType?       @relation(fields: [product_id], references: [id])
+  signature             File?                     @relation(fields: [signature_id], references: [id])
+  student               Student                   @relation(fields: [student_id], references: [id])
+  test_info             TestPlanner?              @relation(fields: [test_info_id], references: [id])
+  vehicle               Vehicle?                  @relation(fields: [vehicle_id], references: [id])
+  // Booking system relations
+  booking_request       BookingRequest?
+  cancellation_requests CancellationRequest[]
 }
 
 model TrainingHours {
@@ -691,6 +704,8 @@ model Class {
   testPlanners         TestPlanner[]            @relation("ClassToTestPlanner")
   trainingCourses      TrainingCourse[]         @relation("ClassToTrainingCourse")
   vehicles             Vehicle[]                @relation("ClassToVehicle")
+  // Booking system relations
+  booking_requests     BookingRequest[]
 }
 
 model TrainingCourse {
@@ -1348,6 +1363,108 @@ model student_benefactor_configs {
   @@index([student_id, is_active])
 }
 
+// ==========================================
+// Booking System Models
+// ==========================================
+
+model InstructorBookingSettings {
+  id                   String            @id @default(uuid()) @db.VarChar(36)
+  instructor_id        String            @unique
+  auto_approve         Boolean           @default(false)
+  request_expiry_hours Int               @default(24)
+  booking_window_days  Int               @default(14)
+  min_notice_hours     Int               @default(0)
+  created_at           DateTime          @default(now()) @db.Timestamp(6)
+  updated_at           DateTime          @updatedAt @db.Timestamp(6)
+  deleted_at           DateTime?         @db.Timestamp(6)
+  instructor           DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+
+  @@index([instructor_id])
+  @@map("instructor_booking_settings")
+}
+
+model AvailabilityOverride {
+  id            String                   @id @default(uuid()) @db.VarChar(36)
+  instructor_id String
+  date          DateTime                 @db.Date
+  type          AvailabilityOverrideType
+  from_time     String?                  @db.VarChar(10)
+  till_time     String?                  @db.VarChar(10)
+  reason        String?                  @db.VarChar(500)
+  created_at    DateTime                 @default(now()) @db.Timestamp(6)
+  updated_at    DateTime                 @updatedAt @db.Timestamp(6)
+  deleted_at    DateTime?                @db.Timestamp(6)
+  instructor    DrivingInstructor        @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+
+  @@index([instructor_id, date])
+  @@index([date, type])
+  @@map("availability_overrides")
+}
+
+model BookingRequest {
+  id              String               @id @default(uuid()) @db.VarChar(36)
+  student_id      String
+  instructor_id   String
+  class_id        String
+  product_id      String?
+  lesson_type     String               @db.VarChar(50)
+  requested_start DateTime             @db.Timestamp(6)
+  requested_end   DateTime             @db.Timestamp(6)
+  pickup_location String?              @db.VarChar(200)
+  notes           String?              @db.VarChar(500)
+  status          BookingRequestStatus @default(PENDING)
+  price           Decimal              @db.Decimal(10, 2)
+  expires_at      DateTime             @db.Timestamp(6)
+
+  // Instructor modifications on approval
+  approved_start       DateTime? @db.Timestamp(6)
+  approved_end         DateTime? @db.Timestamp(6)
+  approved_lesson_type String?   @db.VarChar(50)
+  vehicle_id           String?
+  instructor_notes     String?   @db.VarChar(500)
+  rejection_reason     String?   @db.VarChar(500)
+
+  responded_at   DateTime? @db.Timestamp(6)
+  appointment_id String?   @unique
+  created_at     DateTime  @default(now()) @db.Timestamp(6)
+  updated_at     DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at     DateTime? @db.Timestamp(6)
+
+  // Relations
+  student     Student              @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  instructor  DrivingInstructor    @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+  class       Class                @relation(fields: [class_id], references: [id])
+  product     PriceListEntryType?  @relation(fields: [product_id], references: [id])
+  vehicle     Vehicle?             @relation(fields: [vehicle_id], references: [id])
+  appointment TrainingAppointment? @relation(fields: [appointment_id], references: [id])
+
+  @@index([student_id, status])
+  @@index([instructor_id, status])
+  @@index([status, expires_at])
+  @@index([created_at])
+  @@map("booking_requests")
+}
+
+model CancellationRequest {
+  id                  String                    @id @default(uuid()) @db.VarChar(36)
+  appointment_id      String
+  requested_by_id     String
+  reason              String                    @db.VarChar(500)
+  status              CancellationRequestStatus @default(PENDING)
+  instructor_response String?                   @db.VarChar(500)
+  refund_granted      Boolean?
+  responded_at        DateTime?                 @db.Timestamp(6)
+  created_at          DateTime                  @default(now()) @db.Timestamp(6)
+  updated_at          DateTime                  @updatedAt @db.Timestamp(6)
+  deleted_at          DateTime?                 @db.Timestamp(6)
+  appointment         TrainingAppointment       @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
+
+  @@index([appointment_id])
+  @@index([requested_by_id])
+  @@index([status])
+  @@map("cancellation_requests")
+}
+
 enum Day {
   MONDAY
   TUESDAY
@@ -1641,4 +1758,27 @@ enum ReminderType {
   SECOND_REMINDER
   THIRD_REMINDER
   FINAL_NOTICE
+}
+
+// ==========================================
+// Booking System Enums
+// ==========================================
+
+enum BookingRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum CancellationRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AvailabilityOverrideType {
+  BLOCK
+  ADDITION
 }

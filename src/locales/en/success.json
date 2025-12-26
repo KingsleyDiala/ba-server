@@ -205,5 +205,15 @@
     "updated": "Test plan updated successfully",
     "deleted": "Test plan deleted successfully",
     "test_plans_deleted": "Test plans deleted successfully"
+  },
+  "invoice": {
+    "created": "Invoice created successfully",
+    "updated": "Invoice updated successfully",
+    "retrieved": "Invoice retrieved successfully",
+    "invoices_retrieved": "Invoices retrieved successfully",
+    "deleted": "Invoice deleted successfully",
+    "finalized": "Invoice finalized and sent successfully",
+    "voided": "Invoice voided successfully",
+    "credit_note_created": "Credit note created successfully"
   }
 }

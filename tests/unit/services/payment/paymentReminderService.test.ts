@@ -1,6 +1,13 @@
 import { jest } from "@jest/globals";
 import { Decimal } from "@prisma/client/runtime/library";
 
+// Mock email service
+jest.unstable_mockModule("../../../../src/services/email/invoiceEmailService.js", () => ({
+  __esModule: true,
+  sendPaymentReminderEmail: jest.fn().mockResolvedValue({ success: true }),
+  isConfigured: jest.fn().mockReturnValue(false), // Disable emails in tests
+}));
+
 // Mock prisma
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,

@@ -261,6 +261,8 @@ export function createResponseMessages(language: string = "en") {
         authenticationRequired: () => tError("auth.authentication_required"),
         invalidToken: () => tError("auth.invalid_token"),
         accessDenied: () => tError("auth.access_denied"),
+        roleMismatch: (expected: string, actual: string) =>
+          tError("auth.role_mismatch", { expected, actual }),
       },
       admin: {
         invalidDaysParameter: () => tError("admin.invalid_days_parameter"),

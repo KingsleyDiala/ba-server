@@ -52,6 +52,8 @@ import { env } from "@/config/env.js";
 import documentRoutes from "@/routes/document-routes.js";
 import auditRoutes from "@/routes/audit-routes.js";
 import notificationRoutes from "@/routes/notification-routes.js";
+import bookingRequestRoutes from "@/routes/fahrschule/bookingRequestRoutes.js";
+import studentLessonsRoutes from "@/routes/fahrschule/studentLessonsRoutes.js";
 
 export function createServer() {
   dotenv.config();
@@ -160,6 +162,8 @@ export function createServer() {
   app.use("/api/v1/fahrschule/credit-transactions", customLimiter, creditTransactionRoutes);
   app.use("/api/v1/fahrschule/students", customLimiter, studentLicenseRoutes);
   app.use("/api/v1/fahrschule/license-rules", customLimiter, licenseRulesRoutes);
+  app.use("/api/v1/fahrschule/booking-requests", customLimiter, bookingRequestRoutes);
+  app.use("/api/v1/fahrschule/students/:studentId/lessons", customLimiter, studentLessonsRoutes);
 
   app.get("/", (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });

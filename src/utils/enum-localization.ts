@@ -163,7 +163,9 @@ export function localizeDocumentTypes(
  * Defaults to 'en' if language is not recognized
  */
 export function normalizeLanguage(language?: string): "en" | "de" {
-  if (!language) return "en";
+  if (!language) {
+    return "en";
+  }
   const normalized = language.toLowerCase().split("-")[0];
   return normalized === "de" ? "de" : "en";
 }

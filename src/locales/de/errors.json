@@ -34,7 +34,8 @@
     "jwt_secret_not_set": "JWT-Secret-Umgebungsvariable ist nicht gesetzt",
     "invalid_token": "Ungültiger oder abgelaufener Token",
     "authentication_required": "Benutzerauthentifizierung erforderlich",
-    "access_denied": "Zugriff verweigert"
+    "access_denied": "Zugriff verweigert",
+    "role_mismatch": "Sie haben die {{expected}}-Anmeldung ausgewählt, aber dieses Konto ist als {{actual}} registriert. Bitte gehen Sie zurück und wählen Sie den richtigen Kontotyp."
   },
   "database": {
     "connection_failed": "Datenbankverbindung fehlgeschlagen",

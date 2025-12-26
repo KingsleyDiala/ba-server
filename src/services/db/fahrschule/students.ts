@@ -141,7 +141,7 @@ async function createStudentService({
   instructors,
   created_by,
   existing_licenses,
-  register_bf17, // Extract but don't use - not in schema
+  register_bf17: _register_bf17, // Extract but don't use - not in schema
   registration_date, // Registration date for the student
   language, // Language for localized messages
   ...data
@@ -192,7 +192,7 @@ async function createStudentService({
   }
 
   // Remove image_id from data since it's a relation
-  const { image_id, ...restData } = data;
+  const { image_id: _image_id, ...restData } = data;
 
   // Prepare data object
   const studentData: Prisma.StudentCreateInput = {
@@ -468,7 +468,7 @@ async function updateStudentService(
   }
 
   // Remove image_id from data since it's a relation
-  const { image_id, ...restData } = data;
+  const { image_id: _imageId, ...restData } = data;
 
   // Helper function to map IDs to Prisma format; returns [] for empty array to remove all connections
   const mapIds = (ids?: string[]) => ids?.map(id => ({ id })) || [];

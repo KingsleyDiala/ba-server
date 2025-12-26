@@ -158,7 +158,9 @@ async function calculateBenefactorCoverage(
   let remainingAmount = amount;
 
   for (const config of configs) {
-    if (remainingAmount.isZero() || remainingAmount.isNegative()) break;
+    if (remainingAmount.isZero() || remainingAmount.isNegative()) {
+      break;
+    }
 
     let coverageAmount = new Decimal(0);
 

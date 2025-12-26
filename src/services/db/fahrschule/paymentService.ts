@@ -204,8 +204,12 @@ async function autoApplyTopUpToInvoices(
   });
 
   for (const invoice of unpaidInvoices) {
-    if (remainingAmount.isZero() || remainingAmount.isNegative()) break;
-    if (!invoice.balance_due) continue;
+    if (remainingAmount.isZero() || remainingAmount.isNegative()) {
+      break;
+    }
+    if (!invoice.balance_due) {
+      continue;
+    }
 
     const paymentAmount = Decimal.min(remainingAmount, invoice.balance_due);
     const newAmountPaid = (invoice.amount_paid ?? new Decimal(0)).plus(paymentAmount);

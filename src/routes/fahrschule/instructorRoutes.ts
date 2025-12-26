@@ -15,6 +15,28 @@ import {
   unassignVehicleFromInstructorController,
 } from "@/controllers/fahrschule/instructorController.js";
 import {
+  getBookingSettings,
+  patchBookingSettings,
+} from "@/controllers/fahrschule/bookingSettingsController.js";
+import {
+  getAvailabilityOverrides,
+  getAvailabilityOverride,
+  createAvailabilityOverride,
+  patchAvailabilityOverride,
+  deleteAvailabilityOverride,
+} from "@/controllers/fahrschule/availabilityOverrideController.js";
+import { getAvailableSlots } from "@/controllers/fahrschule/availableSlotsController.js";
+import {
+  getInstructorCancellationRequestsHandler,
+  approveCancellationRequestHandler,
+  rejectCancellationRequestHandler,
+} from "@/controllers/fahrschule/studentLessonsController.js";
+import { updateBookingSettingsValidatorMiddleware } from "@/middleware/validators/fahrschule/booking-settings-validation-middleware.js";
+import {
+  createOverrideValidatorMiddleware,
+  updateOverrideValidatorMiddleware,
+} from "@/middleware/validators/fahrschule/availability-override-validation-middleware.js";
+import {
   authenticateAccount,
   authorizeAccountPermissions,
 } from "@/middleware/account-auth-middleware.js";
@@ -128,6 +150,67 @@ instructorRoutes.delete(
 );
 
 instructorRoutes.get("/appointments/:id", authenticateAccount, getInstructorAppointmentsController);
+
+// Booking settings routes
+instructorRoutes
+  .route("/:instructorId/booking-settings")
+  .get(authenticateAccount, getBookingSettings)
+  .patch(
+    authenticateAccount,
+    updateBookingSettingsValidatorMiddleware,
+    auditLogMiddleware("InstructorBookingSettings"),
+    patchBookingSettings
+  );
+
+// Availability override routes
+instructorRoutes
+  .route("/:instructorId/availability-overrides")
+  .get(authenticateAccount, getAvailabilityOverrides)
+  .post(
+    authenticateAccount,
+    createOverrideValidatorMiddleware,
+    auditLogMiddleware("AvailabilityOverride"),
+    createAvailabilityOverride
+  );
+
+instructorRoutes
+  .route("/:instructorId/availability-overrides/:overrideId")
+  .get(authenticateAccount, getAvailabilityOverride)
+  .patch(
+    authenticateAccount,
+    updateOverrideValidatorMiddleware,
+    auditLogMiddleware("AvailabilityOverride"),
+    patchAvailabilityOverride
+  )
+  .delete(
+    authenticateAccount,
+    auditLogMiddleware("AvailabilityOverride"),
+    deleteAvailabilityOverride
+  );
+
+// Available slots route (enhanced with overrides)
+instructorRoutes.get("/:instructorId/available-slots", authenticateAccount, getAvailableSlots);
+
+// Cancellation requests routes for instructor
+instructorRoutes.get(
+  "/:instructorId/cancellation-requests",
+  authenticateAccount,
+  getInstructorCancellationRequestsHandler
+);
+
+instructorRoutes.patch(
+  "/:instructorId/cancellation-requests/:requestId/approve",
+  authenticateAccount,
+  auditLogMiddleware("CancellationRequest"),
+  approveCancellationRequestHandler
+);
+
+instructorRoutes.patch(
+  "/:instructorId/cancellation-requests/:requestId/reject",
+  authenticateAccount,
+  auditLogMiddleware("CancellationRequest"),
+  rejectCancellationRequestHandler
+);
 
 instructorRoutes
   .route("/:id")

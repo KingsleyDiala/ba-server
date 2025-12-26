@@ -172,7 +172,9 @@ async function reverseProgressForRemovedStudent(
   attendanceId: string,
   chapters: { id: string; classes: { id: string }[] }[]
 ): Promise<void> {
-  if (chapters.length === 0) return;
+  if (chapters.length === 0) {
+    return;
+  }
 
   // Find all chapter completions linked to this attendance
   const completions = await client.chapterCompletion.findMany({
@@ -187,7 +189,9 @@ async function reverseProgressForRemovedStudent(
     },
   });
 
-  if (completions.length === 0) return;
+  if (completions.length === 0) {
+    return;
+  }
 
   // Group completions by class to know how many hours to decrement per class
   const hoursPerClass = new Map<string, number>();
@@ -236,7 +240,9 @@ async function incrementProgressForStudent(
   attendanceId: string,
   chapters: { id: string; classes: { id: string }[] }[]
 ): Promise<number> {
-  if (chapters.length === 0) return 0;
+  if (chapters.length === 0) {
+    return 0;
+  }
 
   // Get student's enrolled classes
   const student = await client.student.findUnique({
@@ -244,7 +250,9 @@ async function incrementProgressForStudent(
     select: { classes: { select: { id: true } } },
   });
 
-  if (!student) return 0;
+  if (!student) {
+    return 0;
+  }
 
   const studentClassIds = new Set(student.classes.map(c => c.id));
   let totalChaptersCountedAcrossClasses = 0;
@@ -745,10 +753,14 @@ async function bulkUpdateAttendancesService(
   await prisma.$transaction(async tx => {
     for (const update of updates) {
       const existing = attendanceMap.get(update.studentId);
-      if (!existing) continue;
+      if (!existing) {
+        continue;
+      }
 
       // Skip if status is not changing
-      if (existing.status === update.status) continue;
+      if (existing.status === update.status) {
+        continue;
+      }
 
       // Check if attendance has been signed - cannot change status after signature
       if (existing.signature_id) {

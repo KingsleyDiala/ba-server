@@ -425,8 +425,12 @@ export async function embedSchoolSignatureInPreview(
       const widthMatch = htmlContent.match(/data-type="drivingSchool"[^>]*data-width="(\d+)"/);
       const heightMatch = htmlContent.match(/data-type="drivingSchool"[^>]*data-height="(\d+)"/);
 
-      if (widthMatch) signatureWidth = parseInt(widthMatch[1], 10);
-      if (heightMatch) signatureHeight = parseInt(heightMatch[1], 10);
+      if (widthMatch) {
+        signatureWidth = parseInt(widthMatch[1], 10);
+      }
+      if (heightMatch) {
+        signatureHeight = parseInt(heightMatch[1], 10);
+      }
     }
 
     // Since we can't easily extract exact position from PDF without complex parsing,

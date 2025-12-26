@@ -4,6 +4,10 @@ import { NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import prisma from "../../../prismaClient.js";
 import { Prisma, ReminderType } from "@prisma/client";
+import {
+  sendPaymentReminderEmail,
+  isConfigured as isEmailConfigured,
+} from "@/services/email/invoiceEmailService.js";
 
 /**
  * Payment Reminder Service
@@ -157,6 +161,7 @@ async function processPaymentRemindersService(
   const results: PaymentReminderProcessResult = {
     processed: 0,
     remindersCreated: 0,
+    emailsSent: 0,
     bookingsRestricted: 0,
     errors: [],
   };
@@ -166,7 +171,7 @@ async function processPaymentRemindersService(
       const { invoice, nextReminderType, shouldRestrictBooking } = item;
 
       // Create the reminder record
-      await createPaymentReminderService({
+      const reminder = await createPaymentReminderService({
         invoice_id: invoice.id,
         student_id: invoice.student_id || undefined,
         reminder_type: nextReminderType,
@@ -176,6 +181,33 @@ async function processPaymentRemindersService(
       });
 
       results.remindersCreated++;
+
+      // Send email if configured
+      if (isEmailConfigured()) {
+        try {
+          const emailResult = await sendPaymentReminderEmail(invoice.id, nextReminderType);
+          if (emailResult.success) {
+            await updatePaymentReminderService(reminder.id, {
+              email_sent: true,
+              email_error: null,
+            });
+            results.emailsSent++;
+          } else {
+            await updatePaymentReminderService(reminder.id, {
+              email_sent: false,
+              email_error: emailResult.error || "Unknown email error",
+            });
+          }
+        } catch (emailError) {
+          const errorMessage =
+            emailError instanceof Error ? emailError.message : "Email sending failed";
+          await updatePaymentReminderService(reminder.id, {
+            email_sent: false,
+            email_error: errorMessage,
+          });
+          console.error(`Failed to send reminder email for invoice ${invoice.id}:`, errorMessage);
+        }
+      }
 
       // Restrict booking if final notice
       if (shouldRestrictBooking && invoice.student_id) {
@@ -279,6 +311,7 @@ export type OverdueInvoiceWithNextReminder = {
 export type PaymentReminderProcessResult = {
   processed: number;
   remindersCreated: number;
+  emailsSent: number;
   bookingsRestricted: number;
   errors: { invoiceId: string; error: string }[];
 };

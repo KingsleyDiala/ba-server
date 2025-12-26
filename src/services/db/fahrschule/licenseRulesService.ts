@@ -328,11 +328,21 @@ export async function updateLicenseCreditRule(id: string, data: UpdateCreditRule
 
   const updateData: Prisma.LicenseCreditRuleUpdateInput = {};
 
-  if (data.credit_type !== undefined) updateData.credit_type = data.credit_type;
-  if (data.credit_value !== undefined) updateData.credit_value = data.credit_value;
-  if (data.min_months_held !== undefined) updateData.min_months_held = data.min_months_held;
-  if (data.description !== undefined) updateData.description = data.description;
-  if (data.is_active !== undefined) updateData.is_active = data.is_active;
+  if (data.credit_type !== undefined) {
+    updateData.credit_type = data.credit_type;
+  }
+  if (data.credit_value !== undefined) {
+    updateData.credit_value = data.credit_value;
+  }
+  if (data.min_months_held !== undefined) {
+    updateData.min_months_held = data.min_months_held;
+  }
+  if (data.description !== undefined) {
+    updateData.description = data.description;
+  }
+  if (data.is_active !== undefined) {
+    updateData.is_active = data.is_active;
+  }
 
   return prisma.licenseCreditRule.update({
     where: { id },

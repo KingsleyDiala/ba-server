@@ -2,6 +2,10 @@ import { startSessionCleanupJob, stopSessionCleanupJob } from "./session-cleanup
 import { startCourseStatusUpdateJob, stopCourseStatusUpdateJob } from "./course-status-update.js";
 import { startLoginLogCleanupJob, stopLoginLogCleanupJob } from "./login-log-cleanup.js";
 import { startNotificationCleanupJob, stopNotificationCleanupJob } from "./notification-cleanup.js";
+import {
+  startBookingRequestExpirationJob,
+  stopBookingRequestExpirationJob,
+} from "./booking-request-expiration.js";
 
 /**
  * Central cron job manager
@@ -58,6 +62,9 @@ export function startAllJobs(): void {
 
     // Start notification cleanup job
     startNotificationCleanupJob();
+
+    // Start booking request expiration job
+    startBookingRequestExpirationJob();
   } catch (error) {
     console.error("Failed to start cron jobs:", error);
     throw error;
@@ -86,6 +93,9 @@ export function stopAllJobs(): void {
 
     // Stop notification cleanup job
     stopNotificationCleanupJob();
+
+    // Stop booking request expiration job
+    stopBookingRequestExpirationJob();
   } catch (error) {
     console.error("Failed to stop cron jobs:", error);
     throw error;
@@ -96,3 +106,4 @@ export function stopAllJobs(): void {
 export * from "./session-cleanup.js";
 export * from "./course-status-update.js";
 export * from "./login-log-cleanup.js";
+export * from "./booking-request-expiration.js";
