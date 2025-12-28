@@ -49,11 +49,13 @@ const getAvailableSlots: RequestHandler = asyncHandler(async (req, res, next) =>
     const startDate = start_date ? new Date(start_date as string) : new Date();
     const endDate = end_date ? new Date(end_date as string) : addDays(new Date(), 14); // Default to 2 weeks
 
-    const daySlots = await getAvailableSlotsForRange(instructorId, startDate, endDate);
+    const { days, settings } = await getAvailableSlotsForRange(instructorId, startDate, endDate);
 
     res.status(200).json({
       success: true,
-      data: daySlots,
+      instructor_id: instructorId,
+      data: days,
+      settings,
     });
   } catch (error) {
     next(error);

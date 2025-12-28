@@ -286,6 +286,23 @@
     "student_not_found": "Schüler nicht gefunden",
     "exam_booking_not_eligible": "Prüfung kann nicht gebucht werden. Der Fahrschüler erfüllt nicht alle Voraussetzungen."
   },
+  "availabilityOverride": {
+    "not_found": "Verfügbarkeitsausnahme nicht gefunden",
+    "past_date_not_allowed": "Vergangene Tage können nicht blockiert werden",
+    "block_reason_required": "Sperrgrund ist für BLOCK-Typ erforderlich",
+    "custom_reason_required": "Benutzerdefinierter Grund ist erforderlich, wenn Sperrgrund 'SONSTIGES' ist",
+    "times_required_for_addition": "Startzeit und Endzeit sind für ADDITION-Typ erforderlich",
+    "end_time_before_start": "Endzeit muss nach Startzeit liegen",
+    "max_dates_exceeded": "Es können maximal 90 Tage auf einmal blockiert werden",
+    "date_range_exceeded": "Der Datumsbereich darf 90 Tage nicht überschreiten",
+    "recurrence_weeks_invalid": "Wiederholungswochen müssen zwischen 1 und 12 liegen",
+    "instructor_day_blocked": "{{instructorName}} hat diesen Tag blockiert.",
+    "has_conflicts": "An den ausgewählten Tagen gibt es bestehende Termine oder ausstehende Anfragen",
+    "pending_requests_rejected": "{{count}} ausstehende Buchungsanfrage(n) wurden automatisch abgelehnt",
+    "additions_deleted": "{{count}} vorhandene Zeitergänzung(en) wurden entfernt",
+    "bulk_partial_success": "{{created}} Sperren erstellt, {{failed}} fehlgeschlagen",
+    "bulk_complete_failure": "Alle Sperren konnten nicht erstellt werden"
+  },
   "invoice": {
     "not_found": "Rechnung nicht gefunden",
     "only_draft_editable": "Nur Entwurfsrechnungen können bearbeitet werden",

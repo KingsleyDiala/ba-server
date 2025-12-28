@@ -22,8 +22,10 @@ import {
   getAvailabilityOverrides,
   getAvailabilityOverride,
   createAvailabilityOverride,
+  createBulkAvailabilityOverrides,
   patchAvailabilityOverride,
   deleteAvailabilityOverride,
+  checkAvailabilityConflicts,
 } from "@/controllers/fahrschule/availabilityOverrideController.js";
 import { getAvailableSlots } from "@/controllers/fahrschule/availableSlotsController.js";
 import {
@@ -35,6 +37,7 @@ import { updateBookingSettingsValidatorMiddleware } from "@/middleware/validator
 import {
   createOverrideValidatorMiddleware,
   updateOverrideValidatorMiddleware,
+  bulkCreateOverrideValidatorMiddleware,
 } from "@/middleware/validators/fahrschule/availability-override-validation-middleware.js";
 import {
   authenticateAccount,
@@ -172,6 +175,22 @@ instructorRoutes
     auditLogMiddleware("AvailabilityOverride"),
     createAvailabilityOverride
   );
+
+// Bulk create overrides (must come before :overrideId route)
+instructorRoutes.post(
+  "/:instructorId/availability-overrides/bulk",
+  authenticateAccount,
+  bulkCreateOverrideValidatorMiddleware,
+  auditLogMiddleware("AvailabilityOverride"),
+  createBulkAvailabilityOverrides
+);
+
+// Check for conflicts before blocking (must come before :overrideId route)
+instructorRoutes.post(
+  "/:instructorId/availability-overrides/check-conflicts",
+  authenticateAccount,
+  checkAvailabilityConflicts
+);
 
 instructorRoutes
   .route("/:instructorId/availability-overrides/:overrideId")

@@ -8,7 +8,17 @@ import {
   approveBookingRequest,
   rejectBookingRequest,
   getPendingRequestsCount,
+  createLessonOffer,
+  acceptLessonOffer,
+  declineLessonOffer,
+  getStudentLessonOffers,
+  getStudentLessonOffersCount,
 } from "@/services/db/fahrschule/bookingRequest.js";
+import {
+  calculateBookingPrice,
+  getStudentBookingInfo,
+  getAvailableLessonTypes,
+} from "@/services/db/fahrschule/bookingPricing.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 import { BookingRequestStatus } from "@prisma/client";
 
@@ -236,6 +246,7 @@ const approveBookingRequestHandler: RequestHandler = asyncHandler(async (req, re
       data: approved,
     });
   } catch (error: any) {
+    // Handle not found errors
     if (error.message?.includes("not found") || error.message?.includes("not in pending")) {
       res.status(404).json({
         success: false,
@@ -243,6 +254,20 @@ const approveBookingRequestHandler: RequestHandler = asyncHandler(async (req, re
       });
       return;
     }
+
+    // Handle validation errors (vehicle required, vehicle not owned, conflicts)
+    if (
+      error.message?.includes("Fahrzeug") ||
+      error.message?.includes("Terminkonflikt") ||
+      error.message?.includes("gehört nicht zu Ihnen")
+    ) {
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
     next(error);
   }
 });
@@ -251,6 +276,9 @@ const approveBookingRequestHandler: RequestHandler = asyncHandler(async (req, re
  * Reject a booking request (Instructor)
  * @route PATCH /api/v1/fahrschule/booking-requests/:id/reject
  * @access Private (Instructor only)
+ *
+ * @body rejection_reason_enum - Required enum value from RejectionReason
+ * @body rejection_reason - Optional custom text (required when enum is OTHER)
  */
 const rejectBookingRequestHandler: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
@@ -268,9 +296,12 @@ const rejectBookingRequestHandler: RequestHandler = asyncHandler(async (req, res
       return;
     }
 
-    const { reason } = req.body;
+    const { rejection_reason_enum, rejection_reason } = req.body;
 
-    const rejected = await rejectBookingRequest(id, instructorId, reason);
+    const rejected = await rejectBookingRequest(id, instructorId, {
+      rejection_reason_enum,
+      rejection_reason,
+    });
 
     if (!rejected) {
       res.status(404).json({
@@ -285,7 +316,15 @@ const rejectBookingRequestHandler: RequestHandler = asyncHandler(async (req, res
       message: rm.general.dataSaved(),
       data: rejected,
     });
-  } catch (error) {
+  } catch (error: any) {
+    // Handle validation errors
+    if (error.message?.includes("individueller Grund")) {
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
     next(error);
   }
 });
@@ -321,6 +360,529 @@ const getPendingCountHandler: RequestHandler = asyncHandler(async (req, res, nex
   }
 });
 
+/**
+ * Calculate price for a booking
+ * @route POST /api/v1/fahrschule/booking-requests/calculate-price
+ * @access Private (Student only)
+ */
+const calculatePriceHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const { product_id, lesson_type, duration_minutes, class_id } = req.body;
+
+    // Require either product_id (preferred) or lesson_type (deprecated fallback)
+    if (!product_id && !lesson_type) {
+      res.status(400).json({
+        success: false,
+        message:
+          language === "de"
+            ? "product_id oder lesson_type muss angegeben werden"
+            : "product_id or lesson_type is required",
+      });
+      return;
+    }
+
+    if (!duration_minutes) {
+      res.status(400).json({
+        success: false,
+        message:
+          language === "de" ? "duration_minutes ist erforderlich" : "duration_minutes is required",
+      });
+      return;
+    }
+
+    const priceBreakdown = await calculateBookingPrice({
+      student_id: studentId,
+      product_id,
+      lesson_type,
+      duration_minutes: parseInt(duration_minutes),
+      class_id,
+      language,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: priceBreakdown,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Calculate price for a booking (Instructor version)
+ * Allows instructors to calculate price for a specific student
+ * @route POST /api/v1/fahrschule/booking-requests/calculate-price-for-student
+ * @access Private (Instructor only)
+ */
+const calculatePriceForStudentHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Verify instructor is authenticated
+    const instructorId = (req as any).account?.entity_id;
+    if (!instructorId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const { student_id, product_id, lesson_type, duration_minutes, class_id } = req.body;
+
+    // Require student_id for instructor endpoint
+    if (!student_id) {
+      res.status(400).json({
+        success: false,
+        message: language === "de" ? "student_id ist erforderlich" : "student_id is required",
+      });
+      return;
+    }
+
+    // Require either product_id (preferred) or lesson_type (deprecated fallback)
+    if (!product_id && !lesson_type) {
+      res.status(400).json({
+        success: false,
+        message:
+          language === "de"
+            ? "product_id oder lesson_type muss angegeben werden"
+            : "product_id or lesson_type is required",
+      });
+      return;
+    }
+
+    if (!duration_minutes) {
+      res.status(400).json({
+        success: false,
+        message:
+          language === "de" ? "duration_minutes ist erforderlich" : "duration_minutes is required",
+      });
+      return;
+    }
+
+    const priceBreakdown = await calculateBookingPrice({
+      student_id,
+      product_id,
+      lesson_type,
+      duration_minutes: parseInt(duration_minutes),
+      class_id,
+      language,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: priceBreakdown,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get student booking info (restrictions, classes, price list)
+ * @route GET /api/v1/fahrschule/booking-requests/student-info
+ * @access Private (Student only)
+ */
+const getStudentBookingInfoHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const info = await getStudentBookingInfo(studentId, language);
+
+    res.status(200).json({
+      success: true,
+      data: info,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get available lesson types for a student
+ * @route GET /api/v1/fahrschule/booking-requests/lesson-types
+ * @access Private (Student only)
+ */
+const getAvailableLessonTypesHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const { class_id } = req.query;
+
+    const lessonTypes = await getAvailableLessonTypes(
+      studentId,
+      class_id as string | undefined,
+      language
+    );
+
+    res.status(200).json({
+      success: true,
+      data: lessonTypes,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get available lesson types for a specific student (Instructor)
+ * @route GET /api/v1/fahrschule/booking-requests/lesson-types-for-student
+ * @access Private (Instructor only)
+ */
+const getAvailableLessonTypesForStudentHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      // Verify instructor is authenticated
+      const instructorId = (req as any).account?.entity_id;
+      if (!instructorId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const { student_id, class_id } = req.query;
+
+      if (!student_id) {
+        res.status(400).json({
+          success: false,
+          message: language === "de" ? "student_id ist erforderlich" : "student_id is required",
+        });
+        return;
+      }
+
+      const lessonTypes = await getAvailableLessonTypes(
+        student_id as string,
+        class_id as string | undefined,
+        language
+      );
+
+      res.status(200).json({
+        success: true,
+        data: lessonTypes,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * Create a lesson offer (Instructor)
+ * @route POST /api/v1/fahrschule/lesson-offers
+ * @access Private (Instructor only)
+ */
+const createLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get instructor ID from authenticated account
+    const instructorId = (req as any).account?.entity_id;
+    if (!instructorId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const {
+      student_id,
+      class_id,
+      product_id,
+      lesson_type,
+      requested_start,
+      requested_end,
+      pickup_location,
+      notes,
+      price,
+      vehicle_id,
+    } = req.body;
+
+    // DEBUG: Log incoming request data
+    console.log("[DEBUG] createLessonOffer - Request body:", {
+      student_id,
+      class_id,
+      product_id,
+      lesson_type,
+      requested_start,
+      requested_end,
+      pickup_location,
+      notes,
+      price,
+      vehicle_id,
+      instructor_id: instructorId,
+    });
+
+    const lessonOffer = await createLessonOffer({
+      instructor_id: instructorId,
+      student_id,
+      class_id,
+      product_id,
+      lesson_type,
+      requested_start: new Date(requested_start),
+      requested_end: new Date(requested_end),
+      pickup_location,
+      notes,
+      price,
+      vehicle_id,
+    });
+
+    res.status(201).json({
+      success: true,
+      message:
+        language === "de"
+          ? "Fahrstundenangebot wurde erstellt und an den Fahrschüler gesendet"
+          : "Lesson offer has been created and sent to the student",
+      data: lessonOffer,
+    });
+  } catch (error: any) {
+    // DEBUG: Log the error
+    console.error("[DEBUG] createLessonOffer - Error:", {
+      message: error.message,
+      stack: error.stack,
+    });
+
+    // Handle conflict errors
+    if (
+      error.message?.includes("Terminkonflikt") ||
+      error.message?.includes("bereits") ||
+      error.message?.includes("Fahrzeug")
+    ) {
+      res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    // Handle validation errors
+    if (
+      error.message?.includes("erforderlich") ||
+      error.message?.includes("mindestens") ||
+      error.message?.includes("gehört nicht")
+    ) {
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+/**
+ * Get lesson offers for a student
+ * @route GET /api/v1/fahrschule/lesson-offers
+ * @access Private (Student only)
+ */
+const getStudentLessonOffersHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const result = await getStudentLessonOffers(studentId);
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      count: result.count,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get lesson offers count for a student
+ * @route GET /api/v1/fahrschule/lesson-offers/count
+ * @access Private (Student only)
+ */
+const getStudentLessonOffersCountHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const count = await getStudentLessonOffersCount(studentId);
+
+    res.status(200).json({
+      success: true,
+      data: { count },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Accept a lesson offer (Student)
+ * @route PATCH /api/v1/fahrschule/lesson-offers/:id/accept
+ * @access Private (Student only)
+ */
+const acceptLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const accepted = await acceptLessonOffer(id, studentId);
+
+    res.status(200).json({
+      success: true,
+      message:
+        language === "de"
+          ? "Fahrstundenangebot wurde angenommen"
+          : "Lesson offer has been accepted",
+      data: accepted,
+    });
+  } catch (error: any) {
+    // Handle not found / expired errors
+    if (
+      error.message?.includes("nicht gefunden") ||
+      error.message?.includes("abgelaufen") ||
+      error.message?.includes("nicht mehr verfügbar")
+    ) {
+      res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    // Handle conflict errors
+    if (error.message?.includes("Terminkonflikt")) {
+      res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+/**
+ * Decline a lesson offer (Student)
+ * @route PATCH /api/v1/fahrschule/lesson-offers/:id/decline
+ * @access Private (Student only)
+ */
+const declineLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const { reason } = req.body;
+
+    const declined = await declineLessonOffer(id, studentId, reason);
+
+    res.status(200).json({
+      success: true,
+      message:
+        language === "de" ? "Fahrstundenangebot wurde abgelehnt" : "Lesson offer has been declined",
+      data: declined,
+    });
+  } catch (error: any) {
+    // Handle not found errors
+    if (
+      error.message?.includes("nicht gefunden") ||
+      error.message?.includes("nicht mehr verfügbar")
+    ) {
+      res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+});
+
 export {
   createBookingRequestHandler,
   getBookingRequestsHandler,
@@ -329,4 +891,14 @@ export {
   approveBookingRequestHandler,
   rejectBookingRequestHandler,
   getPendingCountHandler,
+  calculatePriceHandler,
+  calculatePriceForStudentHandler,
+  getStudentBookingInfoHandler,
+  getAvailableLessonTypesHandler,
+  getAvailableLessonTypesForStudentHandler,
+  createLessonOfferHandler,
+  getStudentLessonOffersHandler,
+  getStudentLessonOffersCountHandler,
+  acceptLessonOfferHandler,
+  declineLessonOfferHandler,
 };

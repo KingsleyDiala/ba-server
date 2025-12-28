@@ -4,6 +4,13 @@ import path from "path";
 // Ensure test environment variables are loaded before any modules
 dotenv.config({ path: path.resolve(process.cwd(), ".env.test") });
 
+// Silence console output during tests to reduce noise
+// Using direct assignment instead of jest.spyOn to avoid module resolution issues
+const noop = () => {};
+console.log = noop;
+console.error = noop;
+console.warn = noop;
+
 // Set NODE_ENV to test to ensure proper test configuration
 (process.env as any).NODE_ENV = "test";
 

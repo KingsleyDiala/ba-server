@@ -525,13 +525,15 @@ function extractLocationInfo(ip: string): {
 // Complete login flow - creates session, device session, and login log
 async function completeLoginFlowService(
   req: Request,
-  account_id: string
+  account_id: string,
+  options: { isMobile?: boolean } = {}
 ): Promise<{
   session: Session;
   tokens: TokenPair;
   device_session: DeviceSession;
   login_log: LoginLog;
 }> {
+  const { isMobile = false } = options;
   // Generate device ID consistently using utility function
   const device_id = generateDeviceIdFromRequest(req);
   const ip_address = extractIpAddress(req);
@@ -550,7 +552,8 @@ async function completeLoginFlowService(
   });
 
   // Generate token pair (access + refresh tokens)
-  const tokens = await generateTokenPair(account_id, session.id);
+  // Mobile clients get 30-day refresh tokens, web clients get 6-hour tokens
+  const tokens = await generateTokenPair(account_id, session.id, { isMobile });
 
   // Create or update device session
   const device_session = await createOrUpdateDeviceSessionService({

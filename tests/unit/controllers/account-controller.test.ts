@@ -105,6 +105,9 @@ jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", ()
         accountNotFound: () => "No account found with this email address",
         accountDeactivated: () => "Account has been deactivated. Please contact administrator.",
         invalidCredentials: () => "Invalid email or password",
+        roleMismatch: (expected: string, actual: string) =>
+          `Account type mismatch. Expected ${expected} but account is ${actual}`,
+        authenticationRequired: () => "Authentication required",
       },
     },
   })),
@@ -315,13 +318,19 @@ describe("Account Controller Tests", () => {
         password: "password123",
       });
 
-      expect(sessionService.completeLoginFlowService).toHaveBeenCalledWith(mockReq, "account-1");
+      // Web client (no X-Client-Type header) should pass isMobile: false
+      expect(sessionService.completeLoginFlowService).toHaveBeenCalledWith(
+        mockReq,
+        "account-1",
+        { isMobile: false }
+      );
 
-      // Should call setTokenCookies instead of individual cookie calls
+      // Should call setTokenCookies with isMobile option
       expect(tokenService.setTokenCookies).toHaveBeenCalledWith(
         mockRes,
         mockLoginData.tokens,
-        mockLoginData.device_session.device_id
+        mockLoginData.device_session.device_id,
+        { isMobile: false }
       );
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
@@ -333,7 +342,7 @@ describe("Account Controller Tests", () => {
           permissions: [],
           tokenInfo: {
             accessTokenExpiresIn: 15 * 60 * 1000, // 15 minutes
-            refreshTokenExpiresIn: 6 * 60 * 60 * 1000, // 6 hours
+            refreshTokenExpiresIn: 6 * 60 * 60 * 1000, // 6 hours for web
             accessTokenExpiresAt: expect.any(String),
             refreshTokenExpiresAt: expect.any(String),
           },
@@ -366,7 +375,8 @@ describe("Account Controller Tests", () => {
           accessToken: "access-token",
           refreshToken: "refresh-token",
         },
-        "test-device-id"
+        "test-device-id",
+        { isMobile: false }
       );
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
@@ -448,7 +458,8 @@ describe("Account Controller Tests", () => {
       expect(tokenService.setTokenCookies).toHaveBeenCalledWith(
         mockRes,
         mockLoginData.tokens,
-        mockLoginData.device_session.device_id
+        mockLoginData.device_session.device_id,
+        { isMobile: false }
       );
     });
   });
@@ -515,12 +526,14 @@ describe("Account Controller Tests", () => {
     it("should refresh tokens successfully", async () => {
       await refreshTokens(mockReq, mockRes, mockNext);
 
-      expect(tokenService.refreshTokens).toHaveBeenCalledWith("old-refresh-token");
+      // Web client (no X-Client-Type header) should pass isMobile: false
+      expect(tokenService.refreshTokens).toHaveBeenCalledWith("old-refresh-token", false);
 
       expect(tokenService.setTokenCookies).toHaveBeenCalledWith(
         mockRes,
         mockTokens,
-        "test-device-id"
+        "test-device-id",
+        { isMobile: false }
       );
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
@@ -530,7 +543,7 @@ describe("Account Controller Tests", () => {
         data: {
           tokenInfo: {
             accessTokenExpiresIn: 15 * 60 * 1000, // 15 minutes
-            refreshTokenExpiresIn: 6 * 60 * 60 * 1000, // 6 hours
+            refreshTokenExpiresIn: 6 * 60 * 60 * 1000, // 6 hours for web
             accessTokenExpiresAt: expect.any(String),
             refreshTokenExpiresAt: expect.any(String),
           },
@@ -852,6 +865,295 @@ describe("Account Controller Tests", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         message: "Accounts deleted successfully",
+      });
+    });
+  });
+
+  describe("Mobile Client Detection and Token Handling", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "test@example.com",
+      entity_type: "STUDENT",
+      entity_id: "student-1",
+      is_active: true,
+      email_verified: true,
+    };
+
+    const mockLoginData = {
+      session: { id: "session-1" },
+      tokens: {
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+      },
+      device_session: { id: "device-session-1", device_id: "test-device-id" },
+      login_log: { id: "login-log-1" },
+    };
+
+    beforeEach(() => {
+      accountService.authenticateAccountService.mockResolvedValue(mockAccount);
+      sessionService.completeLoginFlowService.mockResolvedValue(mockLoginData);
+      sessionService.createAuditLogService.mockResolvedValue({});
+      roleService.getAccountPermissions.mockResolvedValue([]);
+    });
+
+    describe("loginAccount - Mobile Client", () => {
+      it("should detect mobile client via X-Client-Type header", async () => {
+        mockReq.body = {
+          email: "test@example.com",
+          password: "password123",
+        };
+        mockReq.get = jest.fn((header: string) => {
+          if (header === "X-Client-Type") return "mobile";
+          return "Mozilla/5.0";
+        });
+
+        await loginAccount(mockReq, mockRes, mockNext);
+
+        // Should pass isMobile: true to completeLoginFlowService
+        expect(sessionService.completeLoginFlowService).toHaveBeenCalledWith(
+          mockReq,
+          "account-1",
+          { isMobile: true }
+        );
+
+        // Should pass isMobile option to setTokenCookies
+        expect(tokenService.setTokenCookies).toHaveBeenCalledWith(
+          mockRes,
+          mockLoginData.tokens,
+          mockLoginData.device_session.device_id,
+          { isMobile: true }
+        );
+      });
+
+      it("should include tokens in response body for mobile clients", async () => {
+        mockReq.body = {
+          email: "test@example.com",
+          password: "password123",
+        };
+        mockReq.get = jest.fn((header: string) => {
+          if (header === "X-Client-Type") return "mobile";
+          return "Mozilla/5.0";
+        });
+
+        await loginAccount(mockReq, mockRes, mockNext);
+
+        expect(mockRes.status).toHaveBeenCalledWith(200);
+        const jsonCall = mockRes.json.mock.calls[0][0];
+
+        // Should include tokens in response for mobile
+        expect(jsonCall.data.tokens).toBeDefined();
+        expect(jsonCall.data.tokens.accessToken).toBe("access-token");
+        expect(jsonCall.data.tokens.refreshToken).toBe("refresh-token");
+      });
+
+      it("should return 30-day refresh token expiry for mobile clients", async () => {
+        mockReq.body = {
+          email: "test@example.com",
+          password: "password123",
+        };
+        mockReq.get = jest.fn((header: string) => {
+          if (header === "X-Client-Type") return "mobile";
+          return "Mozilla/5.0";
+        });
+
+        await loginAccount(mockReq, mockRes, mockNext);
+
+        const jsonCall = mockRes.json.mock.calls[0][0];
+
+        // Mobile should get 30-day refresh token expiry (in milliseconds)
+        expect(jsonCall.data.tokenInfo.refreshTokenExpiresIn).toBe(30 * 24 * 60 * 60 * 1000);
+      });
+
+      it("should validate login_as role for mobile clients", async () => {
+        // Account is STUDENT but trying to login as INSTRUCTOR
+        mockReq.body = {
+          email: "test@example.com",
+          password: "password123",
+          login_as: "INSTRUCTOR",
+        };
+        mockReq.get = jest.fn((header: string) => {
+          if (header === "X-Client-Type") return "mobile";
+          return "Mozilla/5.0";
+        });
+
+        await loginAccount(mockReq, mockRes, mockNext);
+
+        expect(mockRes.status).toHaveBeenCalledWith(403);
+        expect(mockRes.json).toHaveBeenCalledWith({
+          success: false,
+          error: "ROLE_MISMATCH",
+          message: expect.any(String),
+        });
+
+        // Should NOT create a session when role mismatches
+        expect(sessionService.completeLoginFlowService).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("loginAccount - Web Client", () => {
+      it("should NOT include tokens in response body for web clients", async () => {
+        mockReq.body = {
+          email: "test@example.com",
+          password: "password123",
+        };
+        // No X-Client-Type header = web client
+        mockReq.get = jest.fn().mockReturnValue("Mozilla/5.0");
+
+        await loginAccount(mockReq, mockRes, mockNext);
+
+        expect(mockRes.status).toHaveBeenCalledWith(200);
+        const jsonCall = mockRes.json.mock.calls[0][0];
+
+        // Should NOT include tokens in response for web
+        expect(jsonCall.data.tokens).toBeUndefined();
+      });
+
+      it("should return 6-hour refresh token expiry for web clients", async () => {
+        mockReq.body = {
+          email: "test@example.com",
+          password: "password123",
+        };
+        mockReq.get = jest.fn().mockReturnValue("Mozilla/5.0");
+
+        await loginAccount(mockReq, mockRes, mockNext);
+
+        const jsonCall = mockRes.json.mock.calls[0][0];
+
+        // Web should get 6-hour refresh token expiry (in milliseconds)
+        expect(jsonCall.data.tokenInfo.refreshTokenExpiresIn).toBe(6 * 60 * 60 * 1000);
+      });
+
+      it("should pass isMobile: false to session service for web clients", async () => {
+        mockReq.body = {
+          email: "test@example.com",
+          password: "password123",
+        };
+        mockReq.get = jest.fn().mockReturnValue("Mozilla/5.0");
+
+        await loginAccount(mockReq, mockRes, mockNext);
+
+        expect(sessionService.completeLoginFlowService).toHaveBeenCalledWith(
+          mockReq,
+          "account-1",
+          { isMobile: false }
+        );
+      });
+    });
+
+    describe("refreshTokens - Mobile Client", () => {
+      const mockNewTokens = {
+        accessToken: "new-access-token",
+        refreshToken: "new-refresh-token",
+      };
+
+      beforeEach(() => {
+        tokenService.refreshTokens.mockResolvedValue(mockNewTokens);
+      });
+
+      it("should accept refresh token from request body for mobile clients", async () => {
+        mockReq.cookies = {}; // No cookies
+        mockReq.body = { refreshToken: "mobile-refresh-token" };
+        mockReq.get = jest.fn((header: string) => {
+          if (header === "X-Client-Type") return "mobile";
+          return "Mozilla/5.0";
+        });
+        (mockReq as any).headers = { "x-device-id": "mobile-device-1" };
+
+        await refreshTokens(mockReq, mockRes, mockNext);
+
+        // Should use refresh token from body for mobile clients
+        expect(tokenService.refreshTokens).toHaveBeenCalledWith("mobile-refresh-token", true);
+      });
+
+      it("should include tokens in response body for mobile clients", async () => {
+        mockReq.cookies = { refreshToken: "old-refresh-token", deviceId: "device-1" };
+        mockReq.get = jest.fn((header: string) => {
+          if (header === "X-Client-Type") return "mobile";
+          return "Mozilla/5.0";
+        });
+
+        await refreshTokens(mockReq, mockRes, mockNext);
+
+        const jsonCall = mockRes.json.mock.calls[0][0];
+
+        expect(jsonCall.data.tokens).toBeDefined();
+        expect(jsonCall.data.tokens.accessToken).toBe("new-access-token");
+        expect(jsonCall.data.tokens.refreshToken).toBe("new-refresh-token");
+      });
+
+      it("should return 30-day expiry for mobile clients", async () => {
+        mockReq.cookies = { refreshToken: "old-refresh-token", deviceId: "device-1" };
+        mockReq.get = jest.fn((header: string) => {
+          if (header === "X-Client-Type") return "mobile";
+          return "Mozilla/5.0";
+        });
+
+        await refreshTokens(mockReq, mockRes, mockNext);
+
+        const jsonCall = mockRes.json.mock.calls[0][0];
+        expect(jsonCall.data.tokenInfo.refreshTokenExpiresIn).toBe(30 * 24 * 60 * 60 * 1000);
+      });
+
+      it("should return 409 for race condition errors", async () => {
+        const raceError = new Error("REFRESH_TOKEN_RACE_CONDITION");
+        tokenService.refreshTokens.mockRejectedValue(raceError);
+
+        mockReq.cookies = { refreshToken: "old-refresh-token", deviceId: "device-1" };
+        mockReq.get = jest.fn().mockReturnValue("Mozilla/5.0");
+
+        await refreshTokens(mockReq, mockRes, mockNext);
+
+        expect(mockRes.status).toHaveBeenCalledWith(409);
+        expect(mockRes.json).toHaveBeenCalledWith({
+          success: false,
+          error: "REFRESH_TOKEN_RACE_CONDITION",
+          message: "Token refresh already in progress. Please retry your original request.",
+          retryable: true,
+          retryAfter: 1000,
+        });
+
+        // Should NOT clear cookies for race conditions
+        expect(tokenService.clearTokenCookies).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("refreshTokens - Web Client", () => {
+      const mockNewTokens = {
+        accessToken: "new-access-token",
+        refreshToken: "new-refresh-token",
+      };
+
+      beforeEach(() => {
+        tokenService.refreshTokens.mockResolvedValue(mockNewTokens);
+      });
+
+      it("should NOT include tokens in response body for web clients", async () => {
+        mockReq.cookies = { refreshToken: "old-refresh-token", deviceId: "device-1" };
+        mockReq.get = jest.fn().mockReturnValue("Mozilla/5.0");
+
+        await refreshTokens(mockReq, mockRes, mockNext);
+
+        const jsonCall = mockRes.json.mock.calls[0][0];
+        expect(jsonCall.data.tokens).toBeUndefined();
+      });
+
+      it("should return 6-hour expiry for web clients", async () => {
+        mockReq.cookies = { refreshToken: "old-refresh-token", deviceId: "device-1" };
+        mockReq.get = jest.fn().mockReturnValue("Mozilla/5.0");
+
+        await refreshTokens(mockReq, mockRes, mockNext);
+
+        const jsonCall = mockRes.json.mock.calls[0][0];
+        expect(jsonCall.data.tokenInfo.refreshTokenExpiresIn).toBe(6 * 60 * 60 * 1000);
+      });
+
+      it("should pass isMobile: false to refreshTokens service", async () => {
+        mockReq.cookies = { refreshToken: "old-refresh-token", deviceId: "device-1" };
+        mockReq.get = jest.fn().mockReturnValue("Mozilla/5.0");
+
+        await refreshTokens(mockReq, mockRes, mockNext);
+
+        expect(tokenService.refreshTokens).toHaveBeenCalledWith("old-refresh-token", false);
       });
     });
   });

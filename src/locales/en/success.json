@@ -161,6 +161,15 @@
     "vehicles_assigned": "Successfully assigned {{count}} vehicle(s) to instructor",
     "vehicle_unassigned": "Successfully unassigned vehicle from instructor"
   },
+  "availabilityOverride": {
+    "retrieved": "Availability overrides retrieved successfully",
+    "created": "Availability override created successfully",
+    "updated": "Availability override updated successfully",
+    "deleted": "Availability override deleted successfully",
+    "bulk_created": "{{count}} availability override(s) created successfully",
+    "conflicts_checked": "Conflict check completed successfully",
+    "no_conflicts": "No conflicts found"
+  },
   "student": {
     "classes_assigned": "Successfully assigned {{count}} class(es) to student",
     "class_removed": "Successfully removed class '{{className}}' from student",

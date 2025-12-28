@@ -11,7 +11,11 @@ import {
   endOfDay,
 } from "date-fns";
 import { de } from "date-fns/locale";
-import { getBlockOverrides, getAdditionOverrides } from "./availabilityOverride.js";
+import {
+  getBlockOverrides,
+  getBlockOverridesWithReasons,
+  getAdditionOverrides,
+} from "./availabilityOverride.js";
 import { getOrCreateSettings } from "./instructorBookingSettings.js";
 
 // Type for a time slot
@@ -26,7 +30,24 @@ export interface DaySlots {
   date: string; // YYYY-MM-DD format
   slots: TimeSlot[];
   is_blocked: boolean;
+  block_reason?: string; // BlockReason enum value when is_blocked is true
+  block_reason_text?: string; // Custom text for OTHER reason
   has_additions: boolean;
+}
+
+// Type for instructor booking settings (subset exposed to students)
+export interface InstructorBookingSettingsPublic {
+  slot_duration_mins: number;
+  booking_window_days: number;
+  min_notice_hours: number;
+  auto_approve: boolean;
+  request_expiry_hours: number;
+}
+
+// Type for the available slots response with settings
+export interface AvailableSlotsResult {
+  days: DaySlots[];
+  settings: InstructorBookingSettingsPublic;
 }
 
 /**
@@ -224,13 +245,14 @@ async function getAvailableSlotsForDate(
 
 /**
  * Get available slots for an instructor over a date range
+ * Returns both the day slots and instructor booking settings
  */
 async function getAvailableSlotsForRange(
   instructorId: string,
   startDate: Date,
   endDate: Date,
   tx?: Prisma.TransactionClient
-): Promise<DaySlots[]> {
+): Promise<AvailableSlotsResult> {
   const client = tx || prisma;
   const result: DaySlots[] = [];
 
@@ -241,7 +263,7 @@ async function getAvailableSlotsForRange(
   const maxBookingDate = addDays(new Date(), settings.booking_window_days);
   const effectiveEndDate = isBefore(endDate, maxBookingDate) ? endDate : maxBookingDate;
 
-  // Get all block overrides in range
+  // Get all block overrides in range with reasons
   const allDates: Date[] = [];
   let currentDate = startDate;
   while (!isAfter(currentDate, effectiveEndDate)) {
@@ -249,8 +271,15 @@ async function getAvailableSlotsForRange(
     currentDate = addDays(currentDate, 1);
   }
 
-  const blockOverrides = await getBlockOverrides(instructorId, allDates, client);
-  const blockedDateStrings = new Set(blockOverrides.map(d => format(d, "yyyy-MM-dd")));
+  const blockOverrides = await getBlockOverridesWithReasons(instructorId, allDates, client);
+  // Create a map of date string -> block info for easy lookup
+  const blockInfoMap = new Map<string, { block_reason: string | null; reason: string | null }>();
+  blockOverrides.forEach(o => {
+    blockInfoMap.set(format(o.date, "yyyy-MM-dd"), {
+      block_reason: o.block_reason,
+      reason: o.reason,
+    });
+  });
 
   // Get all addition overrides in range
   const additionOverrides = await getAdditionOverrides(
@@ -264,7 +293,8 @@ async function getAvailableSlotsForRange(
   // Generate slots for each day
   for (const date of allDates) {
     const dateStr = format(date, "yyyy-MM-dd");
-    const isBlocked = blockedDateStrings.has(dateStr);
+    const blockInfo = blockInfoMap.get(dateStr);
+    const isBlocked = !!blockInfo;
     const hasAdditions = additionDateStrings.has(dateStr);
 
     if (isBlocked) {
@@ -272,6 +302,8 @@ async function getAvailableSlotsForRange(
         date: dateStr,
         slots: [],
         is_blocked: true,
+        block_reason: blockInfo?.block_reason ?? undefined,
+        block_reason_text: blockInfo?.reason ?? undefined,
         has_additions: false,
       });
     } else {
@@ -285,7 +317,17 @@ async function getAvailableSlotsForRange(
     }
   }
 
-  return result;
+  // Return both days and settings
+  return {
+    days: result,
+    settings: {
+      slot_duration_mins: 45, // Default slot duration (TODO: make configurable per instructor)
+      booking_window_days: settings.booking_window_days,
+      min_notice_hours: settings.min_notice_hours,
+      auto_approve: settings.auto_approve,
+      request_expiry_hours: settings.request_expiry_hours,
+    },
+  };
 }
 
 /**

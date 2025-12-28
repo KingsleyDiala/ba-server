@@ -937,7 +937,21 @@ describe("Session Service Tests", () => {
       const result = await completeLoginFlowService(mockRequest, "account-1");
 
       expect(crypto.createHash).toHaveBeenCalledWith("md5");
-      expect(generateTokenPair).toHaveBeenCalledWith("account-1", "session-1");
+      // generateTokenPair now accepts options object with isMobile flag
+      expect(generateTokenPair).toHaveBeenCalledWith("account-1", "session-1", { isMobile: false });
+
+      expect(result).toEqual({
+        session: mockSession,
+        tokens: mockTokens,
+        device_session: mockDeviceSession,
+        login_log: mockLoginLog,
+      });
+    });
+
+    it("should pass isMobile flag to generateTokenPair", async () => {
+      const result = await completeLoginFlowService(mockRequest, "account-1", { isMobile: true });
+
+      expect(generateTokenPair).toHaveBeenCalledWith("account-1", "session-1", { isMobile: true });
 
       expect(result).toEqual({
         session: mockSession,

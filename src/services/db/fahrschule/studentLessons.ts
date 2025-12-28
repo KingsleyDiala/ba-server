@@ -19,6 +19,10 @@ export interface StudentLesson {
     last_name: string;
     email: string;
     telephone: string | null;
+    image?: {
+      id: string;
+      url: string;
+    } | null;
   } | null;
   class: {
     id: string;
@@ -106,6 +110,7 @@ async function getStudentLessons(
             last_name: true,
             email: true,
             telephone: true,
+            image: true,
           },
         },
         class: {

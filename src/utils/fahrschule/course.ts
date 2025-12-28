@@ -5,6 +5,7 @@ import prisma from "@/prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { UpdateCourseInput } from "@/services/db/fahrschule/courses.js";
 import { customAlphabet } from "nanoid";
+import { getBlockOverrides } from "@/services/db/fahrschule/availabilityOverride.js";
 
 // Types
 export interface LessonBody {
@@ -72,6 +73,15 @@ export async function validateInstructorAvailability(
     throw new ConflictError(
       `${instructor.first_name} ${instructor.last_name} ist am ${slotDay} nicht verfügbar`,
       { unavailable: true, title: "Unverfügbarer Dozent" }
+    );
+  }
+
+  // Check for block overrides on this date
+  const blockedDates = await getBlockOverrides(instructorId, [payloadStart]);
+  if (blockedDates.length > 0) {
+    throw new ConflictError(
+      `${instructor.first_name} ${instructor.last_name} hat diesen Tag blockiert.`,
+      { isBlocked: true, title: "Tag blockiert" }
     );
   }
 

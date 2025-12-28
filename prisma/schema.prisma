@@ -454,6 +454,7 @@ model TaxRate {
 
 model PriceListEntryType {
   name             String                 @unique @db.VarChar(255)
+  name_en          String?                @db.VarChar(255) // English translation of the name
   description      String?                @db.VarChar(255)
   created_at       DateTime               @default(now())
   archived_at      DateTime?              @db.Timestamp(6)
@@ -516,6 +517,7 @@ model Branch {
   updated_at         DateTime?           @updatedAt
   email              String?             @db.VarChar(80)
   phone              String?             @db.VarChar(80)
+  payment_timing     PaymentTiming       @default(IMMEDIATE) // When to charge for appointments
   benefactors        Benefactor[]
   instructors        DrivingInstructor[]
   students           Student[]
@@ -614,6 +616,8 @@ model TrainingAppointment {
   vehicle_mileage       String?                   @db.VarChar(10)
   signed_at             DateTime?
   progress_counted      Boolean                   @default(false)
+  payment_timing        PaymentTiming?            @default(IMMEDIATE) // When to charge for this appointment
+  is_charged            Boolean                   @default(false) // Whether payment has been charged
   credit_transaction    CreditTransaction[]
   class                 Class                     @relation(fields: [class_id], references: [id])
   instructor            DrivingInstructor?        @relation(fields: [instructor_id], references: [id])
@@ -1392,9 +1396,10 @@ model AvailabilityOverride {
   instructor_id String
   date          DateTime                 @db.Date
   type          AvailabilityOverrideType
+  block_reason  BlockReason? // Structured reason for BLOCK type
   from_time     String?                  @db.VarChar(10)
   till_time     String?                  @db.VarChar(10)
-  reason        String?                  @db.VarChar(500)
+  reason        String?                  @db.VarChar(500) // Custom text for OTHER or additional notes
   created_at    DateTime                 @default(now()) @db.Timestamp(6)
   updated_at    DateTime                 @updatedAt @db.Timestamp(6)
   deleted_at    DateTime?                @db.Timestamp(6)
@@ -1406,19 +1411,20 @@ model AvailabilityOverride {
 }
 
 model BookingRequest {
-  id              String               @id @default(uuid()) @db.VarChar(36)
+  id              String                  @id @default(uuid()) @db.VarChar(36)
   student_id      String
   instructor_id   String
   class_id        String
   product_id      String?
-  lesson_type     String               @db.VarChar(50)
-  requested_start DateTime             @db.Timestamp(6)
-  requested_end   DateTime             @db.Timestamp(6)
-  pickup_location String?              @db.VarChar(200)
-  notes           String?              @db.VarChar(500)
-  status          BookingRequestStatus @default(PENDING)
-  price           Decimal              @db.Decimal(10, 2)
-  expires_at      DateTime             @db.Timestamp(6)
+  lesson_type     String                  @db.VarChar(50)
+  requested_start DateTime                @db.Timestamp(6)
+  requested_end   DateTime                @db.Timestamp(6)
+  pickup_location String?                 @db.VarChar(200)
+  notes           String?                 @db.VarChar(500)
+  status          BookingRequestStatus    @default(PENDING)
+  price           Decimal                 @db.Decimal(10, 2)
+  expires_at      DateTime                @db.Timestamp(6)
+  initiated_by    BookingRequestInitiator @default(STUDENT)
 
   // Instructor modifications on approval
   approved_start       DateTime? @db.Timestamp(6)
@@ -1426,7 +1432,10 @@ model BookingRequest {
   approved_lesson_type String?   @db.VarChar(50)
   vehicle_id           String?
   instructor_notes     String?   @db.VarChar(500)
-  rejection_reason     String?   @db.VarChar(500)
+
+  // Rejection fields
+  rejection_reason_enum RejectionReason? // Structured rejection reason enum
+  rejection_reason      String?          @db.VarChar(500) // Custom text for OTHER or additional details
 
   responded_at   DateTime? @db.Timestamp(6)
   appointment_id String?   @unique
@@ -1776,6 +1785,11 @@ enum BookingRequestStatus {
   CANCELLED
 }
 
+enum BookingRequestInitiator {
+  STUDENT
+  INSTRUCTOR
+}
+
 enum CancellationRequestStatus {
   PENDING
   APPROVED
@@ -1785,6 +1799,31 @@ enum CancellationRequestStatus {
 enum AvailabilityOverrideType {
   BLOCK
   ADDITION
+}
+
+enum BlockReason {
+  VACATION
+  SICK_LEAVE
+  PERSONAL_DAY
+  TRAINING
+  PUBLIC_HOLIDAY
+  OTHER
+}
+
+enum RejectionReason {
+  NOT_AVAILABLE // Instructor not available at this time
+  CHOOSE_DIFFERENT_TIME // Student should pick a different time slot
+  VEHICLE_NOT_AVAILABLE // No vehicle available for this lesson
+  OTHER_PRIORITY // Another appointment has priority
+  STUDENT_NOT_READY // Student not ready for this lesson type
+  WEATHER_CONDITIONS // Bad weather conditions expected
+  PERSONAL_REASONS // Personal reasons (no details required)
+  OTHER // Custom reason - requires text in rejection_reason field
+}
+
+enum PaymentTiming {
+  IMMEDIATE // Charge when booking is approved (default - current behavior)
+  DEFERRED // Charge when appointment is completed
 }
 
 // ==========================================

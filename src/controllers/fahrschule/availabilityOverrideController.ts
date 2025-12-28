@@ -4,11 +4,13 @@ import {
   getOverrides,
   getOverrideById,
   createOverride,
+  createBulkOverrides,
   updateOverride,
   deleteOverride,
+  checkConflictsForDates,
 } from "@/services/db/fahrschule/availabilityOverride.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
-import { AvailabilityOverrideType } from "@prisma/client";
+import { AvailabilityOverrideType, BlockReason } from "@prisma/client";
 
 /**
  * Get availability overrides for an instructor
@@ -93,7 +95,7 @@ const getAvailabilityOverride: RequestHandler = asyncHandler(async (req, res, ne
 const createAvailabilityOverride: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { instructorId } = req.params;
-    const { date, type, from_time, till_time, reason } = req.body;
+    const { date, type, block_reason, from_time, till_time, reason } = req.body;
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
@@ -109,6 +111,7 @@ const createAvailabilityOverride: RequestHandler = asyncHandler(async (req, res,
       instructor_id: instructorId,
       date: new Date(date),
       type: type as AvailabilityOverrideType,
+      block_reason: block_reason as BlockReason | undefined,
       from_time,
       till_time,
       reason,
@@ -132,6 +135,72 @@ const createAvailabilityOverride: RequestHandler = asyncHandler(async (req, res,
 });
 
 /**
+ * Bulk create availability overrides for multiple dates
+ * @route POST /api/v1/fahrschule/instructors/:instructorId/availability-overrides/bulk
+ * @access Private (Instructor only)
+ */
+const createBulkAvailabilityOverrides: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { instructorId } = req.params;
+    const { dates, type, block_reason, from_time, till_time, reason, recurrence } = req.body;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    if (!instructorId) {
+      res.status(400).json({
+        success: false,
+        message: rm.error.general("instructor_id_required"),
+      });
+      return;
+    }
+
+    if (!Array.isArray(dates) || dates.length === 0) {
+      res.status(400).json({
+        success: false,
+        message: rm.error.general("dates_required"),
+      });
+      return;
+    }
+
+    const result = await createBulkOverrides({
+      instructor_id: instructorId,
+      dates: dates.map((d: string) => new Date(d)),
+      type: type as AvailabilityOverrideType,
+      block_reason: block_reason as BlockReason | undefined,
+      from_time,
+      till_time,
+      reason,
+      recurrence,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: rm.general.dataSaved(),
+      data: {
+        created: result.created,
+        created_count: result.created.length,
+        failed: result.failed.map(f => ({
+          date: f.date.toISOString().split("T")[0],
+          error: f.error,
+        })),
+        failed_count: result.failed.length,
+        rejected_requests_count: result.rejectedRequestsCount,
+        deleted_additions_count: result.deletedAdditionsCount,
+      },
+    });
+  } catch (error: any) {
+    if (error.message?.includes("required")) {
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+    next(error);
+  }
+});
+
+/**
  * Update an existing availability override
  * @route PATCH /api/v1/fahrschule/instructors/:instructorId/availability-overrides/:overrideId
  * @access Private (Instructor only)
@@ -139,7 +208,7 @@ const createAvailabilityOverride: RequestHandler = asyncHandler(async (req, res,
 const patchAvailabilityOverride: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { overrideId } = req.params;
-    const { date, type, from_time, till_time, reason } = req.body;
+    const { date, type, block_reason, from_time, till_time, reason } = req.body;
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
@@ -154,6 +223,7 @@ const patchAvailabilityOverride: RequestHandler = asyncHandler(async (req, res, 
     const override = await updateOverride(overrideId, {
       ...(date && { date: new Date(date) }),
       ...(type && { type: type as AvailabilityOverrideType }),
+      ...(block_reason !== undefined && { block_reason: block_reason as BlockReason }),
       ...(from_time !== undefined && { from_time }),
       ...(till_time !== undefined && { till_time }),
       ...(reason !== undefined && { reason }),
@@ -215,10 +285,52 @@ const deleteAvailabilityOverride: RequestHandler = asyncHandler(async (req, res,
   }
 });
 
+/**
+ * Check for conflicts (existing appointments and pending requests) on specified dates
+ * @route POST /api/v1/fahrschule/instructors/:instructorId/availability-overrides/check-conflicts
+ * @access Private (Instructor only)
+ */
+const checkAvailabilityConflicts: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { instructorId } = req.params;
+    const { dates } = req.body;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    if (!instructorId) {
+      res.status(400).json({
+        success: false,
+        message: rm.error.general("instructor_id_required"),
+      });
+      return;
+    }
+
+    if (!Array.isArray(dates) || dates.length === 0) {
+      res.status(400).json({
+        success: false,
+        message: rm.error.general("dates_required"),
+      });
+      return;
+    }
+
+    const parsedDates = dates.map((d: string) => new Date(d));
+    const conflicts = await checkConflictsForDates(instructorId, parsedDates);
+
+    res.status(200).json({
+      success: true,
+      data: conflicts,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   getAvailabilityOverrides,
   getAvailabilityOverride,
   createAvailabilityOverride,
+  createBulkAvailabilityOverrides,
   patchAvailabilityOverride,
   deleteAvailabilityOverride,
+  checkAvailabilityConflicts,
 };

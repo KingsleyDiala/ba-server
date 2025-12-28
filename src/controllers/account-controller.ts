@@ -42,7 +42,22 @@ import { Request, Response } from "express";
 
 // Token expiry constants
 const ACCESS_TOKEN_EXPIRY = 15 * 60 * 1000; // 15 minutes
-const REFRESH_TOKEN_EXPIRY = 6 * 60 * 60 * 1000; // 6 hours
+const REFRESH_TOKEN_EXPIRY_WEB = 6 * 60 * 60 * 1000; // 6 hours for web (admin panel)
+const REFRESH_TOKEN_EXPIRY_MOBILE = 30 * 24 * 60 * 60 * 1000; // 30 days for mobile app
+
+/**
+ * Check if request is from mobile client based on X-Client-Type header
+ */
+function isMobileClient(req: Request): boolean {
+  return req.get("X-Client-Type") === "mobile";
+}
+
+/**
+ * Get appropriate refresh token expiry based on client type
+ */
+function getRefreshTokenExpiry(isMobile: boolean): number {
+  return isMobile ? REFRESH_TOKEN_EXPIRY_MOBILE : REFRESH_TOKEN_EXPIRY_WEB;
+}
 
 // Request body interfaces
 interface RegisterAccountBody {
@@ -161,8 +176,13 @@ const loginAccount = expressAsyncHandler(
         return;
       }
 
+      // Check if client is mobile (React Native)
+      const isMobile = isMobileClient(req);
+      const refreshTokenExpiry = getRefreshTokenExpiry(isMobile);
+
       // Complete login flow (create session, device session, login log, generate tokens)
-      const loginData = await completeLoginFlowService(req, account.id);
+      // Mobile clients get 30-day refresh tokens, web clients get 6-hour tokens
+      const loginData = await completeLoginFlowService(req, account.id, { isMobile });
 
       // Get user permissions for frontend
       const permissions = await getAccountPermissions(account.id);
@@ -178,10 +198,7 @@ const loginAccount = expressAsyncHandler(
       });
 
       // Set tokens and device ID as HTTP-only cookies
-      setTokenCookies(res, loginData.tokens, loginData.device_session.device_id);
-
-      // Check if client is mobile (React Native) - return tokens in body since cookies don't work
-      const isMobileClient = req.get("X-Client-Type") === "mobile";
+      setTokenCookies(res, loginData.tokens, loginData.device_session.device_id, { isMobile });
 
       res.status(200).json({
         success: true,
@@ -198,12 +215,12 @@ const loginAccount = expressAsyncHandler(
           permissions,
           tokenInfo: {
             accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY, // milliseconds
-            refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY, // milliseconds
+            refreshTokenExpiresIn: refreshTokenExpiry, // milliseconds (6h web / 30d mobile)
             accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
-            refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY).toISOString(),
+            refreshTokenExpiresAt: new Date(Date.now() + refreshTokenExpiry).toISOString(),
           },
           // Include tokens in response body for mobile clients (cookies don't work in React Native)
-          ...(isMobileClient && {
+          ...(isMobile && {
             tokens: {
               accessToken: loginData.tokens.accessToken,
               refreshToken: loginData.tokens.refreshToken,
@@ -315,24 +332,35 @@ const logoutAccount = expressAsyncHandler(async (req: Request, res: Response) =>
 const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
-  const refreshToken = req.cookies.refreshToken;
+
+  // Check if client is mobile (React Native)
+  const isMobile = isMobileClient(req);
+  const refreshTokenExpiry = getRefreshTokenExpiry(isMobile);
+
+  // Get refresh token from cookies or Authorization header (for mobile)
+  let refreshToken = req.cookies?.refreshToken;
+
+  // Mobile clients may send refresh token in request body or Authorization header
+  if (!refreshToken && isMobile) {
+    refreshToken = req.body?.refreshToken;
+  }
 
   if (!refreshToken) {
     throw new BadRequestError("Refresh token not provided");
   }
 
   try {
-    // Refresh the tokens
-    const newTokens = await refreshTokensService(refreshToken);
+    // Refresh the tokens (mobile clients get 30-day refresh tokens)
+    const newTokens = await refreshTokensService(refreshToken, isMobile);
 
     // Get device ID from existing cookies or generate if missing
-    let deviceId = req.cookies.deviceId;
+    let deviceId = req.cookies?.deviceId || (req.headers["x-device-id"] as string);
     if (!deviceId) {
       deviceId = generateDeviceIdFromRequest(req);
     }
 
     // Set new tokens and device ID as HTTP-only cookies
-    setTokenCookies(res, newTokens, deviceId);
+    setTokenCookies(res, newTokens, deviceId, { isMobile });
 
     res.status(200).json({
       success: true,
@@ -340,10 +368,17 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
       data: {
         tokenInfo: {
           accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY, // milliseconds
-          refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY, // milliseconds
+          refreshTokenExpiresIn: refreshTokenExpiry, // milliseconds (6h web / 30d mobile)
           accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
-          refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY).toISOString(),
+          refreshTokenExpiresAt: new Date(Date.now() + refreshTokenExpiry).toISOString(),
         },
+        // Include tokens in response body for mobile clients
+        ...(isMobile && {
+          tokens: {
+            accessToken: newTokens.accessToken,
+            refreshToken: newTokens.refreshToken,
+          },
+        }),
       },
     });
   } catch (error: any) {
@@ -702,8 +737,17 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
 
-  const accessToken = req.cookies.accessToken;
-  const refreshToken = req.cookies.refreshToken;
+  // Check if client is mobile (React Native)
+  const isMobile = isMobileClient(req);
+  const refreshTokenExpiry = getRefreshTokenExpiry(isMobile);
+
+  const accessToken = req.cookies?.accessToken;
+  let refreshToken = req.cookies?.refreshToken;
+
+  // Mobile clients may send tokens in request body
+  if (isMobile && !refreshToken) {
+    refreshToken = req.body?.refreshToken;
+  }
 
   try {
     // First, try to validate the access token
@@ -734,9 +778,9 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
             permissions,
             tokenInfo: {
               accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY,
-              refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY,
+              refreshTokenExpiresIn: refreshTokenExpiry,
               accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
-              refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY).toISOString(),
+              refreshTokenExpiresAt: new Date(Date.now() + refreshTokenExpiry).toISOString(),
             },
           },
         });
@@ -758,17 +802,17 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
     }
 
     try {
-      // Attempt to refresh tokens
-      const newTokens = await refreshTokensService(refreshToken);
+      // Attempt to refresh tokens (mobile clients get 30-day refresh tokens)
+      const newTokens = await refreshTokensService(refreshToken, isMobile);
 
       // Get device ID from existing cookies or generate if missing
-      let deviceId = req.cookies.deviceId;
+      let deviceId = req.cookies?.deviceId || (req.headers["x-device-id"] as string);
       if (!deviceId) {
         deviceId = generateDeviceIdFromRequest(req);
       }
 
       // Set new tokens and device ID as HTTP-only cookies
-      setTokenCookies(res, newTokens, deviceId);
+      setTokenCookies(res, newTokens, deviceId, { isMobile });
 
       // Get user data from the new access token
       const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
@@ -795,11 +839,18 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
           permissions,
           tokenInfo: {
             accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY,
-            refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRY,
+            refreshTokenExpiresIn: refreshTokenExpiry,
             accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_EXPIRY).toISOString(),
-            refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY).toISOString(),
+            refreshTokenExpiresAt: new Date(Date.now() + refreshTokenExpiry).toISOString(),
           },
           refreshed: true, // Indicate that tokens were refreshed
+          // Include tokens in response body for mobile clients
+          ...(isMobile && {
+            tokens: {
+              accessToken: newTokens.accessToken,
+              refreshToken: newTokens.refreshToken,
+            },
+          }),
         },
       });
     } catch (refreshError: any) {

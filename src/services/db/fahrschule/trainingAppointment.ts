@@ -1,6 +1,7 @@
 import {
   Class,
   DrivingInstructor,
+  PaymentTiming,
   PriceListEntryType,
   PriceListItem,
   Prisma,
@@ -999,6 +1000,53 @@ async function updateDriveAppointment(
               await tx.trainingAppointment.update({
                 where: { id },
                 data: { progress_counted: true },
+              });
+            }
+          }
+        }
+
+        // --- Handle deferred payment charging on completion ---
+        // Only charge if payment_timing is DEFERRED and not already charged
+        if (current.payment_timing === PaymentTiming.DEFERRED && !current.is_charged) {
+          const priceValue = current.price;
+          if (priceValue && new Prisma.Decimal(priceValue).greaterThan(0)) {
+            // Fetch the student with benefactors for charging
+            const studentForCharging = await tx.student.findUnique({
+              where: { id: current.student_id },
+              include: { benefactors: true },
+            });
+
+            if (studentForCharging) {
+              // Calculate hours from appointment duration
+              const appointmentStart =
+                typeof current.start === "string" ? parseISO(current.start) : current.start;
+              const appointmentEnd =
+                typeof current.end === "string" ? parseISO(current.end) : current.end;
+              const durationMin = differenceInMinutes(appointmentEnd, appointmentStart);
+
+              // Get training hours config
+              const trainingHourForCharging = await tx.trainingHours.findFirst({
+                where: {
+                  class_id: current.class_id,
+                  product_id: current.product_id,
+                },
+              });
+              const minsPerHour = trainingHourForCharging?.mins_per_hour || 45;
+              const chargingHours = durationMin / minsPerHour;
+
+              // Charge the student or benefactor
+              await chargeStudentOrBenefactorOnCreate(
+                tx,
+                studentForCharging,
+                studentForCharging.benefactors,
+                new Prisma.Decimal(priceValue),
+                chargingHours
+              );
+
+              // Mark as charged
+              await tx.trainingAppointment.update({
+                where: { id },
+                data: { is_charged: true },
               });
             }
           }

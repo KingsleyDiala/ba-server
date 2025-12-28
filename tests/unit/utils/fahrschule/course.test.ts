@@ -9,6 +9,13 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     student: {
       findUnique: jest.fn(),
     },
+    availabilityOverride: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    trainingCourse: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+    },
   },
 }));
 
@@ -30,6 +37,30 @@ jest.unstable_mockModule("@/middleware/appError.js", () => ({
       super(message);
       this.name = "NotFoundError";
     }
+  },
+  UnauthorizedError: class UnauthorizedError extends Error {
+    constructor(message: string, meta?: any) {
+      super(message);
+      this.name = "UnauthorizedError";
+    }
+  },
+  ForbiddenError: class ForbiddenError extends Error {
+    constructor(message: string, meta?: any) {
+      super(message);
+      this.name = "ForbiddenError";
+    }
+  },
+  // ErrorFactory is used by account-service which is in the import chain
+  ErrorFactory: {
+    accountDeactivated: (id: string) => new Error(`Account ${id} is deactivated`),
+    accountNotFound: (id: string) => new Error(`Account ${id} not found`),
+    invalidCredentials: () => new Error("Invalid credentials"),
+    emailNotVerified: () => new Error("Email not verified"),
+    sessionExpired: () => new Error("Session expired"),
+    tokenInvalid: () => new Error("Token invalid"),
+    tokenExpired: () => new Error("Token expired"),
+    refreshTokenReused: () => new Error("Refresh token reused"),
+    insufficientPermissions: () => new Error("Insufficient permissions"),
   },
 }));
 

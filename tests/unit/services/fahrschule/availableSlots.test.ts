@@ -25,6 +25,7 @@ jest.unstable_mockModule(
   () => ({
     __esModule: true,
     getBlockOverrides: jest.fn(),
+    getBlockOverridesWithReasons: jest.fn(),
     getAdditionOverrides: jest.fn(),
   })
 );
@@ -42,6 +43,7 @@ describe("AvailableSlots Service", () => {
   let availableSlotsService: typeof import("../../../../src/services/db/fahrschule/availableSlots.js");
   let prisma: any;
   let getBlockOverrides: jest.Mock<any>;
+  let getBlockOverridesWithReasons: jest.Mock<any>;
   let getAdditionOverrides: jest.Mock<any>;
   let getOrCreateSettings: jest.Mock<any>;
 
@@ -70,6 +72,8 @@ describe("AvailableSlots Service", () => {
       "../../../../src/services/db/fahrschule/availabilityOverride.js"
     );
     getBlockOverrides = overrideModule.getBlockOverrides as jest.Mock<any>;
+    getBlockOverridesWithReasons =
+      overrideModule.getBlockOverridesWithReasons as jest.Mock<any>;
     getAdditionOverrides = overrideModule.getAdditionOverrides as jest.Mock<any>;
 
     const settingsModule = await import(
@@ -86,6 +90,8 @@ describe("AvailableSlots Service", () => {
     jest.clearAllMocks();
     getOrCreateSettings.mockResolvedValue(mockSettings);
     getBlockOverrides.mockResolvedValue([]);
+    // getBlockOverridesWithReasons returns an array of { date, block_reason, reason }
+    getBlockOverridesWithReasons.mockResolvedValue([]);
     getAdditionOverrides.mockResolvedValue([]);
     prisma.trainingAppointment.findMany.mockResolvedValue([]);
     prisma.bookingRequest.findMany.mockResolvedValue([]);
@@ -96,7 +102,10 @@ describe("AvailableSlots Service", () => {
   describe("getAvailableSlotsForDate", () => {
     it("should return empty array for blocked day", async () => {
       const testDate = addDays(new Date(), 1);
-      getBlockOverrides.mockResolvedValue([testDate]);
+      // getBlockOverridesWithReasons returns array of { date, block_reason, reason }
+      getBlockOverridesWithReasons.mockResolvedValue([
+        { date: testDate, block_reason: "VACATION", reason: null },
+      ]);
 
       const result = await availableSlotsService.getAvailableSlotsForDate(
         "instructor-1",
@@ -267,17 +276,21 @@ describe("AvailableSlots Service", () => {
         endDate
       );
 
-      // Should have 3 days of results
-      expect(result.length).toBe(3);
-      expect(result[0].date).toBeDefined();
-      expect(result[0].slots).toBeDefined();
+      // Should have 3 days of results - access .days property
+      expect(result.days.length).toBe(3);
+      expect(result.days[0].date).toBeDefined();
+      expect(result.days[0].slots).toBeDefined();
     });
 
     it("should mark blocked days correctly", async () => {
       const startDate = addDays(new Date(), 1);
       const endDate = addDays(new Date(), 3);
+      const blockedDate = addDays(new Date(), 2);
 
-      getBlockOverrides.mockResolvedValue([addDays(new Date(), 2)]); // Block day 2
+      // getBlockOverridesWithReasons returns array of { date, block_reason, reason }
+      getBlockOverridesWithReasons.mockResolvedValue([
+        { date: blockedDate, block_reason: "VACATION", reason: null },
+      ]);
 
       prisma.drivingInstructor.findUnique.mockResolvedValue({
         id: "instructor-1",
@@ -290,7 +303,8 @@ describe("AvailableSlots Service", () => {
         endDate
       );
 
-      const blockedDay = result.find((d) => d.is_blocked);
+      // Access .days property for the array
+      const blockedDay = result.days.find((d) => d.is_blocked);
       expect(blockedDay).toBeDefined();
       expect(blockedDay?.slots).toEqual([]);
     });
@@ -315,8 +329,8 @@ describe("AvailableSlots Service", () => {
         endDate
       );
 
-      // Should be limited to 7 days from now
-      expect(result.length).toBeLessThanOrEqual(7);
+      // Should be limited to 7 days from now - access .days property
+      expect(result.days.length).toBeLessThanOrEqual(7);
     });
   });
 
@@ -344,6 +358,7 @@ describe("AvailableSlots Service", () => {
       const startTime = addDays(new Date(), 2);
       const endTime = new Date(startTime.getTime() + 45 * 60 * 1000);
 
+      // getBlockOverrides still returns array of dates for isSlotAvailable
       getBlockOverrides.mockResolvedValue([startTime]);
 
       const result = await availableSlotsService.isSlotAvailable(

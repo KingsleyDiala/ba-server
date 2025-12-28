@@ -235,6 +235,23 @@
     "license_application_creation_failed_general": "License application creation failed. Applications can be created manually.",
     "license_applications_restored": "{{count}} previous license application(s) restored from archive."
   },
+  "availabilityOverride": {
+    "not_found": "Availability override not found",
+    "past_date_not_allowed": "Cannot block dates in the past",
+    "block_reason_required": "Block reason is required for BLOCK type",
+    "custom_reason_required": "Custom reason is required when block reason is 'OTHER'",
+    "times_required_for_addition": "Start time and end time are required for ADDITION type",
+    "end_time_before_start": "End time must be after start time",
+    "max_dates_exceeded": "Cannot block more than 90 days at once",
+    "date_range_exceeded": "Date range cannot exceed 90 days",
+    "recurrence_weeks_invalid": "Recurrence weeks must be between 1 and 12",
+    "instructor_day_blocked": "{{instructorName}} has blocked this day.",
+    "has_conflicts": "The selected dates have existing appointments or pending requests",
+    "pending_requests_rejected": "{{count}} pending booking request(s) were automatically rejected",
+    "additions_deleted": "{{count}} existing time addition(s) were removed",
+    "bulk_partial_success": "{{created}} blocks created, {{failed}} failed",
+    "bulk_complete_failure": "All blocks failed to create"
+  },
   "license": {
     "license_not_found": "License not found",
     "existing_license_not_found": "Existing license not found",

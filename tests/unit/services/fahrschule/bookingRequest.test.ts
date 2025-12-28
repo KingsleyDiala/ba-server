@@ -1,5 +1,28 @@
 import { jest, describe, it, expect, beforeAll, beforeEach } from "@jest/globals";
 
+/**
+ * Helper to create a mock Decimal-like object for tests
+ * Mimics Prisma.Decimal behavior for greaterThan and toNumber
+ */
+function mockDecimal(value: number) {
+  return {
+    toNumber: () => value,
+    toString: () => value.toString(),
+    greaterThan: (other: number | { toNumber: () => number }) => {
+      const otherValue = typeof other === "number" ? other : other.toNumber();
+      return value > otherValue;
+    },
+    lessThan: (other: number | { toNumber: () => number }) => {
+      const otherValue = typeof other === "number" ? other : other.toNumber();
+      return value < otherValue;
+    },
+    equals: (other: number | { toNumber: () => number }) => {
+      const otherValue = typeof other === "number" ? other : other.toNumber();
+      return value === otherValue;
+    },
+  };
+}
+
 // Mock Prisma client
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,
@@ -15,10 +38,20 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     trainingAppointment: {
       create: jest.fn(),
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     instructorBookingSettings: {
       findUnique: jest.fn(),
       create: jest.fn(),
+    },
+    drivingInstructor: {
+      findFirst: jest.fn(),
+    },
+    vehicle: {
+      findMany: jest.fn(),
+    },
+    trainingHours: {
+      findFirst: jest.fn(),
     },
   },
 }));
@@ -29,6 +62,18 @@ jest.unstable_mockModule(
   () => ({
     __esModule: true,
     getOrCreateSettings: jest.fn(),
+  })
+);
+
+// Mock the training-appointment utils to avoid Prisma.Decimal issues
+jest.unstable_mockModule(
+  "../../../../src/services/utils/training-appointment/index.js",
+  () => ({
+    __esModule: true,
+    chargeStudentOrBenefactorOnCreate: jest.fn().mockResolvedValue({
+      payer_student_id: "student-1",
+      payer_benefactor_id: null,
+    }),
   })
 );
 
@@ -53,7 +98,7 @@ describe("BookingRequest Service", () => {
     lesson_type: "NORMAL",
     requested_start: new Date(Date.now() + 24 * 60 * 60 * 1000), // Tomorrow
     requested_end: new Date(Date.now() + 24 * 60 * 60 * 1000 + 45 * 60 * 1000), // Tomorrow + 45min
-    price: 50,
+    price: mockDecimal(50),
   };
 
   beforeAll(async () => {
@@ -70,6 +115,8 @@ describe("BookingRequest Service", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     getOrCreateSettings.mockResolvedValue(mockSettings);
+    // Default mock for trainingHours - returns null (will use fallback calculation)
+    prisma.trainingHours.findFirst.mockResolvedValue(null);
   });
 
   // ============= createBookingRequest Tests =============
@@ -146,11 +193,17 @@ describe("BookingRequest Service", () => {
     it("should auto-approve when instructor settings have auto_approve enabled", async () => {
       getOrCreateSettings.mockResolvedValue({ ...mockSettings, auto_approve: true });
 
+      // Use THEORY lesson type which doesn't require vehicle
+      const theoryBookingData = {
+        ...mockBookingRequestData,
+        lesson_type: "THEORY",
+      };
+
       const pendingRequest = {
         id: "request-1",
-        ...mockBookingRequestData,
+        ...theoryBookingData,
         status: "PENDING",
-        student: { id: "student-1" },
+        student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
         class: { id: "class-1" },
       };
 
@@ -163,11 +216,12 @@ describe("BookingRequest Service", () => {
         .mockResolvedValueOnce(null) // No existing pending
         .mockResolvedValueOnce(pendingRequest); // For approval
       prisma.trainingAppointment.findFirst.mockResolvedValue(null);
+      prisma.trainingAppointment.findMany.mockResolvedValue([]); // No conflicts
       prisma.bookingRequest.create.mockResolvedValue(pendingRequest);
       prisma.trainingAppointment.create.mockResolvedValue({ id: "appointment-1" });
       prisma.bookingRequest.update.mockResolvedValue(approvedRequest);
 
-      const result = await bookingRequestService.createBookingRequest(mockBookingRequestData);
+      const result = await bookingRequestService.createBookingRequest(theoryBookingData);
 
       expect(result.status).toBe("APPROVED");
     });
@@ -223,6 +277,81 @@ describe("BookingRequest Service", () => {
         })
       );
     });
+
+    it("should default to STUDENT-initiated requests only", async () => {
+      prisma.bookingRequest.findMany.mockResolvedValue([]);
+      prisma.bookingRequest.count.mockResolvedValue(0);
+
+      await bookingRequestService.getBookingRequests({ instructor_id: "instructor-1" });
+
+      expect(prisma.bookingRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            initiated_by: "STUDENT",
+          }),
+        })
+      );
+    });
+
+    it("should filter by initiated_by when explicitly provided", async () => {
+      prisma.bookingRequest.findMany.mockResolvedValue([]);
+      prisma.bookingRequest.count.mockResolvedValue(0);
+
+      await bookingRequestService.getBookingRequests({
+        instructor_id: "instructor-1",
+        initiated_by: "INSTRUCTOR",
+      });
+
+      expect(prisma.bookingRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            initiated_by: "INSTRUCTOR",
+          }),
+        })
+      );
+    });
+
+    it("should separate student booking requests from instructor lesson offers", async () => {
+      const studentRequest = {
+        id: "request-1",
+        status: "PENDING",
+        initiated_by: "STUDENT",
+        student_id: "student-1",
+        instructor_id: "instructor-1",
+      };
+
+      const instructorOffer = {
+        id: "request-2",
+        status: "PENDING",
+        initiated_by: "INSTRUCTOR",
+        student_id: "student-1",
+        instructor_id: "instructor-1",
+      };
+
+      // When filtering for STUDENT-initiated (booking requests)
+      prisma.bookingRequest.findMany.mockResolvedValueOnce([studentRequest]);
+      prisma.bookingRequest.count.mockResolvedValueOnce(1);
+
+      const studentRequests = await bookingRequestService.getBookingRequests({
+        instructor_id: "instructor-1",
+        initiated_by: "STUDENT",
+      });
+
+      expect(studentRequests.data).toHaveLength(1);
+      expect(studentRequests.data[0].initiated_by).toBe("STUDENT");
+
+      // When filtering for INSTRUCTOR-initiated (lesson offers)
+      prisma.bookingRequest.findMany.mockResolvedValueOnce([instructorOffer]);
+      prisma.bookingRequest.count.mockResolvedValueOnce(1);
+
+      const instructorOffers = await bookingRequestService.getBookingRequests({
+        student_id: "student-1",
+        initiated_by: "INSTRUCTOR",
+      });
+
+      expect(instructorOffers.data).toHaveLength(1);
+      expect(instructorOffers.data[0].initiated_by).toBe("INSTRUCTOR");
+    });
   });
 
   // ============= cancelBookingRequest Tests =============
@@ -260,18 +389,24 @@ describe("BookingRequest Service", () => {
   // ============= approveBookingRequest Tests =============
 
   describe("approveBookingRequest", () => {
-    it("should approve a booking request and create appointment", async () => {
+    beforeEach(() => {
+      // Mock no conflicts by default
+      prisma.trainingAppointment.findMany.mockResolvedValue([]);
+      prisma.drivingInstructor.findFirst.mockResolvedValue({ id: "instructor-1" });
+    });
+
+    it("should approve a THEORY lesson without vehicle", async () => {
       const pendingRequest = {
         id: "request-1",
         student_id: "student-1",
         instructor_id: "instructor-1",
         class_id: "class-1",
-        lesson_type: "NORMAL",
+        lesson_type: "THEORY", // THEORY doesn't require vehicle
         requested_start: new Date(),
         requested_end: new Date(),
-        price: 50,
+        price: mockDecimal(50),
         status: "PENDING",
-        student: { id: "student-1" },
+        student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
         class: { id: "class-1" },
       };
 
@@ -292,6 +427,117 @@ describe("BookingRequest Service", () => {
       expect(prisma.trainingAppointment.create).toHaveBeenCalled();
     });
 
+    it("should throw error for NORMAL lesson without vehicle", async () => {
+      const pendingRequest = {
+        id: "request-1",
+        student_id: "student-1",
+        instructor_id: "instructor-1",
+        class_id: "class-1",
+        lesson_type: "NORMAL", // NORMAL requires vehicle
+        requested_start: new Date(),
+        requested_end: new Date(),
+        price: mockDecimal(50),
+        status: "PENDING",
+        student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
+        class: { id: "class-1" },
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
+
+      await expect(
+        bookingRequestService.approveBookingRequest("request-1", "instructor-1", {})
+      ).rejects.toThrow(/Fahrzeug.*erforderlich/i);
+    });
+
+    it("should throw error if vehicle does not belong to instructor", async () => {
+      const pendingRequest = {
+        id: "request-1",
+        student_id: "student-1",
+        instructor_id: "instructor-1",
+        class_id: "class-1",
+        lesson_type: "NORMAL",
+        requested_start: new Date(),
+        requested_end: new Date(),
+        price: mockDecimal(50),
+        status: "PENDING",
+        student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
+        class: { id: "class-1" },
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
+      prisma.drivingInstructor.findFirst.mockResolvedValue(null); // Vehicle not owned
+
+      await expect(
+        bookingRequestService.approveBookingRequest("request-1", "instructor-1", {
+          vehicle_id: "vehicle-1",
+        })
+      ).rejects.toThrow(/gehört nicht zu Ihnen/i);
+    });
+
+    it("should throw error if vehicle is already booked", async () => {
+      const pendingRequest = {
+        id: "request-1",
+        student_id: "student-1",
+        instructor_id: "instructor-1",
+        class_id: "class-1",
+        lesson_type: "NORMAL",
+        requested_start: new Date(),
+        requested_end: new Date(),
+        price: mockDecimal(50),
+        status: "PENDING",
+        student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
+        class: { id: "class-1" },
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
+      prisma.drivingInstructor.findFirst.mockResolvedValue({ id: "instructor-1" });
+      // First call is for instructor conflict check (via checkAppointmentConflicts)
+      // Second call is for vehicle availability check
+      prisma.trainingAppointment.findFirst.mockResolvedValue({ id: "existing-appointment" });
+
+      await expect(
+        bookingRequestService.approveBookingRequest("request-1", "instructor-1", {
+          vehicle_id: "vehicle-1",
+        })
+      ).rejects.toThrow(/bereits gebucht/i);
+    });
+
+    it("should throw error if there is a scheduling conflict", async () => {
+      const pendingRequest = {
+        id: "request-1",
+        student_id: "student-1",
+        instructor_id: "instructor-1",
+        class_id: "class-1",
+        lesson_type: "NORMAL",
+        requested_start: new Date(),
+        requested_end: new Date(),
+        price: mockDecimal(50),
+        status: "PENDING",
+        student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
+        class: { id: "class-1" },
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
+      prisma.drivingInstructor.findFirst.mockResolvedValue({ id: "instructor-1" });
+      prisma.trainingAppointment.findFirst.mockResolvedValue(null); // No vehicle conflict
+
+      // Return a conflicting appointment for checkAppointmentConflicts
+      prisma.trainingAppointment.findMany.mockResolvedValue([
+        {
+          id: "existing-appointment",
+          start: new Date(),
+          end: new Date(),
+          student: { first_name: "Anna", last_name: "Schmidt" },
+        },
+      ]);
+
+      await expect(
+        bookingRequestService.approveBookingRequest("request-1", "instructor-1", {
+          vehicle_id: "vehicle-1",
+        })
+      ).rejects.toThrow(/Terminkonflikt/i);
+    });
+
     it("should throw error if request not found or not pending", async () => {
       prisma.bookingRequest.findFirst.mockResolvedValue(null);
 
@@ -306,12 +552,12 @@ describe("BookingRequest Service", () => {
         student_id: "student-1",
         instructor_id: "instructor-1",
         class_id: "class-1",
-        lesson_type: "NORMAL",
+        lesson_type: "THEORY", // Use THEORY which doesn't require vehicle
         requested_start: new Date(),
         requested_end: new Date(),
-        price: 50,
+        price: mockDecimal(50),
         status: "PENDING",
-        student: { id: "student-1" },
+        student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
         class: { id: "class-1" },
       };
 
@@ -320,7 +566,6 @@ describe("BookingRequest Service", () => {
       prisma.bookingRequest.update.mockResolvedValue({ ...pendingRequest, status: "APPROVED" });
 
       const modifications = {
-        vehicle_id: "vehicle-1",
         instructor_notes: "Bring documents",
       };
 
@@ -329,8 +574,45 @@ describe("BookingRequest Service", () => {
       expect(prisma.trainingAppointment.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            vehicle_id: "vehicle-1",
             instructor_notes: "Bring documents",
+          }),
+        })
+      );
+    });
+
+    it("should approve NORMAL lesson with vehicle and create appointment", async () => {
+      const pendingRequest = {
+        id: "request-1",
+        student_id: "student-1",
+        instructor_id: "instructor-1",
+        class_id: "class-1",
+        lesson_type: "NORMAL",
+        requested_start: new Date(),
+        requested_end: new Date(),
+        price: mockDecimal(50),
+        status: "PENDING",
+        student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
+        class: { id: "class-1" },
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
+      prisma.drivingInstructor.findFirst.mockResolvedValue({ id: "instructor-1" });
+      prisma.trainingAppointment.findFirst.mockResolvedValue(null); // Vehicle is available
+      prisma.trainingAppointment.findMany.mockResolvedValue([]); // No conflicts
+      prisma.trainingAppointment.create.mockResolvedValue({ id: "appointment-1" });
+      prisma.bookingRequest.update.mockResolvedValue({ ...pendingRequest, status: "APPROVED" });
+
+      const result = await bookingRequestService.approveBookingRequest(
+        "request-1",
+        "instructor-1",
+        { vehicle_id: "vehicle-1" }
+      );
+
+      expect(result.status).toBe("APPROVED");
+      expect(prisma.trainingAppointment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            vehicle_id: "vehicle-1",
           }),
         })
       );
@@ -340,40 +622,87 @@ describe("BookingRequest Service", () => {
   // ============= rejectBookingRequest Tests =============
 
   describe("rejectBookingRequest", () => {
-    it("should reject a booking request with reason", async () => {
+    it("should reject a booking request with enum reason", async () => {
       const pendingRequest = {
         id: "request-1",
         instructor_id: "instructor-1",
+        student_id: "student-1",
         status: "PENDING",
+        instructor: { first_name: "Max", last_name: "Mustermann" },
       };
 
       const rejectedRequest = {
         ...pendingRequest,
         status: "REJECTED",
-        rejection_reason: "Not available",
+        rejection_reason_enum: "NOT_AVAILABLE",
+        rejection_reason: null,
       };
 
       prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
       prisma.bookingRequest.update.mockResolvedValue(rejectedRequest);
 
-      const result = await bookingRequestService.rejectBookingRequest(
-        "request-1",
-        "instructor-1",
-        "Not available"
-      );
+      const result = await bookingRequestService.rejectBookingRequest("request-1", "instructor-1", {
+        rejection_reason_enum: "NOT_AVAILABLE",
+      });
 
       expect(result?.status).toBe("REJECTED");
-      expect(result?.rejection_reason).toBe("Not available");
+      expect(result?.rejection_reason_enum).toBe("NOT_AVAILABLE");
+    });
+
+    it("should reject with custom reason when enum is OTHER", async () => {
+      const pendingRequest = {
+        id: "request-1",
+        instructor_id: "instructor-1",
+        student_id: "student-1",
+        status: "PENDING",
+        instructor: { first_name: "Max", last_name: "Mustermann" },
+      };
+
+      const rejectedRequest = {
+        ...pendingRequest,
+        status: "REJECTED",
+        rejection_reason_enum: "OTHER",
+        rejection_reason: "I have a personal appointment at this time",
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
+      prisma.bookingRequest.update.mockResolvedValue(rejectedRequest);
+
+      const result = await bookingRequestService.rejectBookingRequest("request-1", "instructor-1", {
+        rejection_reason_enum: "OTHER",
+        rejection_reason: "I have a personal appointment at this time",
+      });
+
+      expect(result?.status).toBe("REJECTED");
+      expect(result?.rejection_reason_enum).toBe("OTHER");
+      expect(result?.rejection_reason).toBe("I have a personal appointment at this time");
+    });
+
+    it("should throw error when OTHER is selected without custom reason", async () => {
+      const pendingRequest = {
+        id: "request-1",
+        instructor_id: "instructor-1",
+        student_id: "student-1",
+        status: "PENDING",
+        instructor: { first_name: "Max", last_name: "Mustermann" },
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
+
+      await expect(
+        bookingRequestService.rejectBookingRequest("request-1", "instructor-1", {
+          rejection_reason_enum: "OTHER",
+          rejection_reason: "",
+        })
+      ).rejects.toThrow(/individueller Grund/i);
     });
 
     it("should return null if request not found", async () => {
       prisma.bookingRequest.findFirst.mockResolvedValue(null);
 
-      const result = await bookingRequestService.rejectBookingRequest(
-        "request-1",
-        "instructor-1",
-        "reason"
-      );
+      const result = await bookingRequestService.rejectBookingRequest("request-1", "instructor-1", {
+        rejection_reason_enum: "NOT_AVAILABLE",
+      });
 
       expect(result).toBeNull();
     });
@@ -416,6 +745,42 @@ describe("BookingRequest Service", () => {
           where: expect.objectContaining({
             instructor_id: "instructor-1",
             status: "PENDING",
+          }),
+        })
+      );
+    });
+
+    it("should only count STUDENT-initiated requests (not instructor's own offers)", async () => {
+      prisma.bookingRequest.count.mockResolvedValue(2);
+
+      const result = await bookingRequestService.getPendingRequestsCount("instructor-1");
+
+      expect(result).toBe(2);
+      expect(prisma.bookingRequest.count).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            instructor_id: "instructor-1",
+            status: "PENDING",
+            initiated_by: "STUDENT",
+            deleted_at: null,
+          }),
+        })
+      );
+    });
+
+    it("should not include instructor lesson offers in the count", async () => {
+      // When there are 2 student requests and 3 instructor offers,
+      // the count should only return 2
+      prisma.bookingRequest.count.mockResolvedValue(2);
+
+      const result = await bookingRequestService.getPendingRequestsCount("instructor-1");
+
+      expect(result).toBe(2);
+      // Verify that initiated_by: "STUDENT" is in the query
+      expect(prisma.bookingRequest.count).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            initiated_by: "STUDENT",
           }),
         })
       );

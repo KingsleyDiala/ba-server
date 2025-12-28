@@ -30,6 +30,7 @@ async function getAllInstructors() {
         include: {
           image: true,
           classes: { where: { deleted_at: null } },
+          branch: { select: { id: true, name: true, address: true, city: true, postcode: true } },
         },
       },
       training_appointments: {
@@ -65,6 +66,7 @@ async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClie
         include: {
           image: true,
           classes: { where: { deleted_at: null } },
+          branch: { select: { id: true, name: true, address: true, city: true, postcode: true } },
         },
       },
       training_appointments: {

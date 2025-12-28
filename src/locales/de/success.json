@@ -167,6 +167,15 @@
     "vehicles_assigned": "{{count}} Fahrzeug(e) erfolgreich dem Fahrlehrer zugewiesen",
     "vehicle_unassigned": "Fahrzeug erfolgreich vom Fahrlehrer entfernt"
   },
+  "availabilityOverride": {
+    "retrieved": "Verfügbarkeitsausnahmen erfolgreich abgerufen",
+    "created": "Verfügbarkeitsausnahme erfolgreich erstellt",
+    "updated": "Verfügbarkeitsausnahme erfolgreich aktualisiert",
+    "deleted": "Verfügbarkeitsausnahme erfolgreich gelöscht",
+    "bulk_created": "{{count}} Verfügbarkeitsausnahme(n) erfolgreich erstellt",
+    "conflicts_checked": "Konfliktprüfung erfolgreich abgeschlossen",
+    "no_conflicts": "Keine Konflikte gefunden"
+  },
   "student": {
     "classes_assigned": "{{count}} Klasse(n) erfolgreich dem Fahrschüler zugewiesen",
     "class_removed": "Klasse '{{className}}' erfolgreich vom Fahrschüler entfernt",

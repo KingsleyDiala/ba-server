@@ -7,6 +7,11 @@ import {
   approveBookingRequestHandler,
   rejectBookingRequestHandler,
   getPendingCountHandler,
+  calculatePriceHandler,
+  calculatePriceForStudentHandler,
+  getStudentBookingInfoHandler,
+  getAvailableLessonTypesHandler,
+  getAvailableLessonTypesForStudentHandler,
 } from "@/controllers/fahrschule/bookingRequestController.js";
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
@@ -17,6 +22,30 @@ import {
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const bookingRequestRoutes = express.Router();
+
+// Pricing and booking info endpoints (must be before /:id route)
+// Calculate price for a booking request (Student)
+bookingRequestRoutes.post("/calculate-price", authenticateAccount, calculatePriceHandler);
+
+// Calculate price for a student (Instructor)
+bookingRequestRoutes.post(
+  "/calculate-price-for-student",
+  authenticateAccount,
+  calculatePriceForStudentHandler
+);
+
+// Get student booking info (restrictions, available classes)
+bookingRequestRoutes.get("/student-info", authenticateAccount, getStudentBookingInfoHandler);
+
+// Get available lesson types for student (Student)
+bookingRequestRoutes.get("/lesson-types", authenticateAccount, getAvailableLessonTypesHandler);
+
+// Get available lesson types for a specific student (Instructor)
+bookingRequestRoutes.get(
+  "/lesson-types-for-student",
+  authenticateAccount,
+  getAvailableLessonTypesForStudentHandler
+);
 
 // Get pending count for instructor (must be before /:id route)
 bookingRequestRoutes.get("/pending-count", authenticateAccount, getPendingCountHandler);

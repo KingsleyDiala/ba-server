@@ -368,6 +368,45 @@ export const notificationTemplates = {
       entityType: "TrainingAppointment",
     },
   }),
+
+  bookingCancelledByStudent: (studentName: string, lessonDate: string, lessonTime: string) => ({
+    title: "Buchungsanfrage storniert",
+    body: `${studentName} hat die Buchungsanfrage für ${lessonDate} um ${lessonTime} storniert.`,
+    data: {
+      type: "booking_cancelled",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Instructor-initiated lesson offer (sent to student)
+  newLessonOffer: (instructorName: string, lessonDate: string, lessonTime: string) => ({
+    title: "Neues Fahrstundenangebot 🚗",
+    body: `${instructorName} bietet dir eine Fahrstunde am ${lessonDate} um ${lessonTime} an.`,
+    data: {
+      type: "new_lesson_offer",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Student accepted lesson offer (sent to instructor)
+  lessonOfferAccepted: (studentName: string, lessonDate: string, lessonTime: string) => ({
+    title: "Angebot angenommen! ✅",
+    body: `${studentName} hat dein Fahrstundenangebot für ${lessonDate} um ${lessonTime} angenommen.`,
+    data: {
+      type: "lesson_offer_accepted",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Student declined lesson offer (sent to instructor)
+  lessonOfferDeclined: (studentName: string, lessonDate: string) => ({
+    title: "Angebot abgelehnt",
+    body: `${studentName} hat dein Fahrstundenangebot für ${lessonDate} abgelehnt.`,
+    data: {
+      type: "lesson_offer_declined",
+      entityType: "BookingRequest",
+    },
+  }),
 };
 
 export { expo };

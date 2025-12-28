@@ -352,7 +352,36 @@ export function createResponseMessages(language: string = "en") {
 
 /**
  * Get language from request object (with fallback)
+ * Prioritizes Accept-Language header for mobile clients, then falls back to middleware/cookies
  */
 export function getLanguageFromReq(req: any): string {
-  return req?.getLanguage?.() || req?.language || "en";
+  // 1. PRIORITY: Check Accept-Language header first (mobile clients explicitly send this)
+  // This takes precedence because mobile clients set their locale directly in the header
+  const acceptLanguage = req?.headers?.["accept-language"];
+  if (acceptLanguage) {
+    // Extract first language code (e.g., "en-US,en;q=0.9" -> "en")
+    const lang = acceptLanguage.split(",")[0]?.split("-")[0]?.toLowerCase();
+    if (lang === "de" || lang === "en") {
+      return lang;
+    }
+  }
+
+  // 2. Try i18next middleware method (for web clients with proper cookies)
+  if (req?.getLanguage) {
+    return req.getLanguage();
+  }
+
+  // 3. Try language property (set by middleware)
+  if (req?.language) {
+    return req.language;
+  }
+
+  // 4. Try language cookie
+  const cookieLanguage = req?.cookies?.language;
+  if (cookieLanguage === "de" || cookieLanguage === "en") {
+    return cookieLanguage;
+  }
+
+  // 5. Default to German (primary app language)
+  return "de";
 }

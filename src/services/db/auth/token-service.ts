@@ -52,9 +52,11 @@ interface TokenVerificationResult {
 
 // Configuration constants
 const ACCESS_TOKEN_EXPIRY = "15m"; // 15 minutes
-const REFRESH_TOKEN_EXPIRY = "6h"; // 6 hours
+const REFRESH_TOKEN_EXPIRY_WEB = "6h"; // 6 hours for web (admin panel)
+const REFRESH_TOKEN_EXPIRY_MOBILE = "30d"; // 30 days for mobile app
 const ACCESS_TOKEN_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes in milliseconds
-const REFRESH_TOKEN_EXPIRY_MS = 6 * 60 * 60 * 1000; // 6 hours in milliseconds
+const REFRESH_TOKEN_EXPIRY_MS_WEB = 6 * 60 * 60 * 1000; // 6 hours in milliseconds
+const REFRESH_TOKEN_EXPIRY_MS_MOBILE = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
 
 // Generate JWT secret for refresh tokens (can be different from access token secret)
 const REFRESH_TOKEN_SECRET = env.JWT_SECRET + "_REFRESH";
@@ -67,13 +69,26 @@ function generateTokenFamily(): string {
 }
 
 /**
+ * Options for token generation
+ */
+interface GenerateTokenOptions {
+  /** Whether this is a mobile client (gets longer refresh token) */
+  isMobile?: boolean;
+  /** Existing token family for rotation */
+  tokenFamily?: string;
+}
+
+/**
  * Generate access and refresh token pair
+ * Mobile clients get 30-day refresh tokens, web clients get 6-hour tokens
  */
 export async function generateTokenPair(
   account_id: string,
   session_id: string,
-  tokenFamily?: string
+  options: GenerateTokenOptions = {}
 ): Promise<TokenPair> {
+  const { isMobile = false, tokenFamily } = options;
+
   // Get account details
   const account = await prisma.account.findFirst({
     where: { id: account_id, deleted_at: null, is_active: true },
@@ -85,6 +100,12 @@ export async function generateTokenPair(
 
   // Generate new token family if not provided (for new login)
   const token_family = tokenFamily || generateTokenFamily();
+
+  // Select expiry based on client type
+  const refreshTokenExpiry = isMobile ? REFRESH_TOKEN_EXPIRY_MOBILE : REFRESH_TOKEN_EXPIRY_WEB;
+  const refreshTokenExpiryMs = isMobile
+    ? REFRESH_TOKEN_EXPIRY_MS_MOBILE
+    : REFRESH_TOKEN_EXPIRY_MS_WEB;
 
   // Access token payload
   const accessPayload: AccessTokenPayload = {
@@ -110,13 +131,13 @@ export async function generateTokenPair(
   });
 
   const refreshToken = jwt.sign(refreshPayload, REFRESH_TOKEN_SECRET, {
-    expiresIn: REFRESH_TOKEN_EXPIRY,
+    expiresIn: refreshTokenExpiry,
   });
 
   // Calculate expiration dates
   const now = new Date();
   const accessTokenExpiresAt = new Date(now.getTime() + ACCESS_TOKEN_EXPIRY_MS);
-  const refreshTokenExpiresAt = new Date(now.getTime() + REFRESH_TOKEN_EXPIRY_MS);
+  const refreshTokenExpiresAt = new Date(now.getTime() + refreshTokenExpiryMs);
 
   // Store refresh token in database
   await prisma.refreshToken.create({
@@ -192,8 +213,13 @@ export async function verifyAccessToken(token: string): Promise<TokenVerificatio
 
 /**
  * Verify refresh token and generate new token pair
+ * @param refreshTokenString - The refresh token to verify
+ * @param isMobile - Whether this is a mobile client (gets longer refresh token)
  */
-export async function refreshTokens(refreshTokenString: string): Promise<TokenPair> {
+export async function refreshTokens(
+  refreshTokenString: string,
+  isMobile: boolean = false
+): Promise<TokenPair> {
   try {
     // Verify refresh token
     const payload = jwt.verify(refreshTokenString, REFRESH_TOKEN_SECRET) as RefreshTokenPayload;
@@ -261,7 +287,10 @@ export async function refreshTokens(refreshTokenString: string): Promise<TokenPa
     });
 
     // Generate new token pair with same token family
-    return await generateTokenPair(payload.account_id, payload.session_id, payload.token_family);
+    return await generateTokenPair(payload.account_id, payload.session_id, {
+      tokenFamily: payload.token_family,
+      isMobile,
+    });
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {
       throw new UnauthorizedError(serviceMessages.auth.invalidRefreshToken());
@@ -322,9 +351,15 @@ export function setTokenCookies(
   res: Response,
   tokens: TokenPair,
   deviceId: string,
-  domain?: string
+  options: { domain?: string; isMobile?: boolean } = {}
 ): void {
+  const { domain, isMobile = false } = options;
   const isProduction = process.env.NODE_ENV === "production";
+
+  // Select refresh token expiry based on client type
+  const refreshTokenExpiryMs = isMobile
+    ? REFRESH_TOKEN_EXPIRY_MS_MOBILE
+    : REFRESH_TOKEN_EXPIRY_MS_WEB;
 
   // CRITICAL: Use lowercase 'none' not 'None'
   // For production cross-origin requests (e.g., Vercel frontend), use 'none'
@@ -348,13 +383,13 @@ export function setTokenCookies(
   // Set refresh token cookie
   res.cookie("refreshToken", tokens.refreshToken, {
     ...cookieOptions,
-    maxAge: REFRESH_TOKEN_EXPIRY_MS,
+    maxAge: refreshTokenExpiryMs,
   });
 
   // Set device ID cookie
   res.cookie("deviceId", deviceId, {
     ...cookieOptions,
-    maxAge: REFRESH_TOKEN_EXPIRY_MS, // Same as refresh token
+    maxAge: refreshTokenExpiryMs, // Same as refresh token
   });
 }
 
