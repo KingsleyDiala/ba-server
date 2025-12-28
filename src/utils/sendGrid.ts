@@ -8,11 +8,10 @@ export const sendAccountPasswordResetEmail = async (email: string, resetToken: s
   if (!env.SENDGRID_API_KEY) {
     console.warn("SENDGRID_API_KEY not configured. Password reset email not sent.");
 
-    // In development, log the reset link for testing
+    // In development, inform that email is skipped (DO NOT log reset tokens)
     if (process.env.NODE_ENV === "development") {
-      const resetUrl = `${env.CLIENT_URL}/auth/reset-password?token=${resetToken}`;
-      console.log("🔗 Development Mode - Password Reset Link:", resetUrl);
-      console.log("📧 Recipient:", email);
+      console.log("📧 Development Mode - Password reset email would be sent to:", email);
+      console.log("🔑 Reset token generated (check database for actual token)");
     }
 
     return { status: "skipped" };
@@ -92,10 +91,10 @@ export const sendAccountPasswordResetEmail = async (email: string, resetToken: s
 
     return response;
   } catch (error: any) {
-    // In development, still show the reset link for testing even if email fails
+    // In development, log email failure (DO NOT log reset tokens)
     if (process.env.NODE_ENV === "development") {
-      console.log("🔗 Development Mode - Email failed but here's the reset link:", resetUrl);
-      console.log("📧 Intended recipient:", email);
+      console.log("📧 Development Mode - Email send failed for:", email);
+      console.log("🔑 Reset token was generated (check database if needed)");
     }
 
     // Log the full error for debugging

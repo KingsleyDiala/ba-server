@@ -157,7 +157,6 @@ export const pushTokenLimiter = isDev
       skipFailedRequests: false,
       // Use account ID from authenticated user for rate limiting
       keyGenerator: req => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const accountId = (req as any).account?.id || req.ip;
         return `push_token_${accountId}`;
       },
