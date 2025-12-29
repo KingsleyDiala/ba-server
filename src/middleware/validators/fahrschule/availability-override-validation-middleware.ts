@@ -6,11 +6,22 @@ const timeRegex = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/;
 
 // BlockReason enum values (must match Prisma enum)
 const blockReasonEnum = z.enum([
+  // Full day blocking reasons
   "VACATION",
   "SICK_LEAVE",
   "PERSONAL_DAY",
   "TRAINING",
   "PUBLIC_HOLIDAY",
+  // Time slot blocking reasons (partial day blocks)
+  "LUNCH_BREAK",
+  "APPOINTMENT",
+  "BREAK",
+  // Schedule adjustment reasons (partial day availability)
+  "LATE_START",
+  "EARLY_FINISH",
+  // Lesson type restriction reasons (full day, restricts lesson types)
+  "VEHICLE_UNAVAILABLE",
+  "THEORY_ONLY",
   "OTHER",
 ]);
 

@@ -16,6 +16,7 @@ import {
   createNewLessonOfferNotification,
   createLessonOfferAcceptedNotification,
   createLessonOfferDeclinedNotification,
+  createLessonOfferWithdrawnNotification,
 } from "../../booking-notification-helper.js";
 import { format, differenceInMinutes, parseISO } from "date-fns";
 import { de } from "date-fns/locale";
@@ -25,7 +26,10 @@ import {
   checkVehicleBelongsToInstructor,
   isVehicleAvailable,
 } from "./appointmentConflict.js";
+import { getLessonTypeRestrictions } from "./availabilityOverride.js";
 import { chargeStudentOrBenefactorOnCreate } from "@/services/utils/training-appointment/index.js";
+import { createServiceMessages } from "@/utils/service-translation-helper.js";
+import { validateStudentDocumentsForActivity } from "@/utils/document-validation-helper.js";
 
 // Type for creating a booking request
 export interface CreateBookingRequestData {
@@ -39,6 +43,7 @@ export interface CreateBookingRequestData {
   pickup_location?: string;
   notes?: string;
   price: number;
+  language?: string; // For localized error messages
 }
 
 // Type for approving a booking request
@@ -48,6 +53,7 @@ export interface ApproveBookingRequestData {
   approved_lesson_type?: string;
   vehicle_id?: string;
   instructor_notes?: string;
+  language?: string; // For localized error messages
 }
 
 // Type for rejecting a booking request
@@ -69,6 +75,7 @@ export interface CreateLessonOfferData {
   notes?: string;
   price: number;
   vehicle_id?: string;
+  language?: string; // For localized error messages
 }
 
 // Type for booking request with relations
@@ -144,6 +151,10 @@ async function createBookingRequest(
   tx?: Prisma.TransactionClient
 ): Promise<BookingRequest> {
   const client = tx || prisma;
+  const messages = createServiceMessages(data.language || "en");
+
+  // Validate that student has all required documents signed
+  await validateStudentDocumentsForActivity(data.student_id, "lesson");
 
   // Derive lesson type from product category if not provided
   let effectiveLessonType = data.lesson_type;
@@ -191,6 +202,26 @@ async function createBookingRequest(
     throw new Error(
       `Booking request does not meet minimum notice requirement of ${settings.min_notice_hours} hours`
     );
+  }
+
+  // Check for lesson type restrictions on the requested date
+  const lessonRestrictions = await getLessonTypeRestrictions(
+    data.instructor_id,
+    [data.requested_start],
+    client
+  );
+
+  if (lessonRestrictions.length > 0) {
+    const restriction = lessonRestrictions[0];
+    if (restriction.blocked_lesson_types.includes(effectiveLessonType)) {
+      // Use specific error message based on restriction type
+      if (restriction.block_reason === "VEHICLE_UNAVAILABLE") {
+        throw new Error(messages.booking.vehicleUnavailableDay());
+      } else {
+        // Theory only day
+        throw new Error(messages.booking.theoryOnlyDay());
+      }
+    }
   }
 
   // Check for existing pending request for same time slot
@@ -308,7 +339,7 @@ async function createBookingRequest(
           data: {
             ...notification.data,
             entityId: bookingRequest.id,
-            screen: "/(instructor)/requests",
+            screen: "/(instructor)/requests-offers?tab=requests",
           },
         }).catch(err =>
           console.error("Failed to send push notification for new booking request:", err)
@@ -539,7 +570,7 @@ async function cancelBookingRequest(
         data: {
           ...notification.data,
           entityId: updatedRequest.id,
-          screen: "/(instructor)/requests",
+          screen: "/(instructor)/requests-offers?tab=requests",
         },
       }).catch(err =>
         console.error("Failed to send push notification for cancelled booking:", err)
@@ -563,6 +594,7 @@ async function approveBookingRequest(
   tx?: Prisma.TransactionClient
 ): Promise<BookingRequest> {
   const client = tx || prisma;
+  const messages = createServiceMessages(modifications.language || "en");
 
   const request = await client.bookingRequest.findFirst({
     where: {
@@ -598,11 +630,26 @@ async function approveBookingRequest(
   const finalEnd = modifications.approved_end || request.requested_end;
   const finalLessonType = modifications.approved_lesson_type || request.lesson_type;
 
+  // Check for lesson type restrictions on the approved date
+  const lessonRestrictions = await getLessonTypeRestrictions(instructorId, [finalStart], client);
+
+  if (lessonRestrictions.length > 0) {
+    const restriction = lessonRestrictions[0];
+    if (restriction.blocked_lesson_types.includes(finalLessonType)) {
+      // Use specific error message based on restriction type
+      if (restriction.block_reason === "VEHICLE_UNAVAILABLE") {
+        throw new Error(messages.booking.vehicleUnavailableDay());
+      } else {
+        // Theory only day
+        throw new Error(messages.booking.theoryOnlyDay());
+      }
+    }
+  }
+
   // Validate vehicle requirement based on lesson type
   if (lessonTypeRequiresVehicle(finalLessonType) && !modifications.vehicle_id) {
-    throw new Error(
-      `Ein Fahrzeug ist für ${finalLessonType} erforderlich. Bitte wählen Sie ein Fahrzeug aus.`
-    );
+    const translatedType = messages.booking.translateLessonType(finalLessonType);
+    throw new Error(messages.booking.vehicleRequired(translatedType));
   }
 
   // Validate vehicle ownership if vehicle is specified
@@ -613,7 +660,7 @@ async function approveBookingRequest(
       client
     );
     if (!vehicleOwned) {
-      throw new Error("Das ausgewählte Fahrzeug gehört nicht zu Ihnen");
+      throw new Error(messages.booking.vehicleNotOwned());
     }
 
     // Check vehicle availability
@@ -625,7 +672,7 @@ async function approveBookingRequest(
       client
     );
     if (!vehicleAvailable) {
-      throw new Error("Das Fahrzeug ist zu diesem Zeitpunkt bereits gebucht");
+      throw new Error(messages.booking.vehicleAlreadyBooked());
     }
   }
 
@@ -855,7 +902,7 @@ async function rejectBookingRequest(
         data: {
           ...notification.data,
           entityId: updatedRequest.id,
-          screen: "/(student)/requests",
+          screen: "/(student)/requests-offers?tab=requests",
         },
       }).catch(err => console.error("Failed to send push notification for rejected booking:", err));
     }
@@ -934,6 +981,12 @@ async function createLessonOffer(
   tx?: Prisma.TransactionClient
 ): Promise<BookingRequest> {
   const client = tx || prisma;
+  const messages = createServiceMessages(data.language || "en");
+
+  // Validate that student has all required documents signed
+  await validateStudentDocumentsForActivity(data.student_id, "lesson", {
+    includeStudentName: true,
+  });
 
   // Derive lesson type from product category if not provided
   let effectiveLessonType = data.lesson_type;
@@ -956,11 +1009,30 @@ async function createLessonOffer(
   // Default to NORMAL if still not determined
   effectiveLessonType = effectiveLessonType || "NORMAL";
 
+  // Check for lesson type restrictions on the requested date
+  const lessonRestrictions = await getLessonTypeRestrictions(
+    data.instructor_id,
+    [data.requested_start],
+    client
+  );
+
+  if (lessonRestrictions.length > 0) {
+    const restriction = lessonRestrictions[0];
+    if (restriction.blocked_lesson_types.includes(effectiveLessonType)) {
+      // Use specific error message based on restriction type
+      if (restriction.block_reason === "VEHICLE_UNAVAILABLE") {
+        throw new Error(messages.booking.vehicleUnavailableDay());
+      } else {
+        // Theory only day - clear message without raw lesson type
+        throw new Error(messages.booking.theoryOnlyDay());
+      }
+    }
+  }
+
   // Validate vehicle requirement based on lesson type
   if (lessonTypeRequiresVehicle(effectiveLessonType) && !data.vehicle_id) {
-    throw new Error(
-      `Ein Fahrzeug ist für ${effectiveLessonType} erforderlich. Bitte wählen Sie ein Fahrzeug aus.`
-    );
+    const translatedType = messages.booking.translateLessonType(effectiveLessonType);
+    throw new Error(messages.booking.vehicleRequired(translatedType));
   }
 
   // Validate vehicle ownership if vehicle is specified
@@ -971,7 +1043,7 @@ async function createLessonOffer(
       client
     );
     if (!vehicleOwned) {
-      throw new Error("Das ausgewählte Fahrzeug gehört nicht zu Ihnen");
+      throw new Error(messages.booking.vehicleNotOwned());
     }
 
     // Check vehicle availability
@@ -983,7 +1055,7 @@ async function createLessonOffer(
       client
     );
     if (!vehicleAvailable) {
-      throw new Error("Das Fahrzeug ist zu diesem Zeitpunkt bereits gebucht");
+      throw new Error(messages.booking.vehicleAlreadyBooked());
     }
   }
 
@@ -1132,7 +1204,7 @@ async function createLessonOffer(
           data: {
             ...notification.data,
             entityId: bookingRequest.id,
-            screen: "/(student)/offers",
+            screen: "/(student)/requests-offers?tab=offers",
           },
         }).catch(err => console.error("Failed to send push notification for lesson offer:", err));
       }
@@ -1155,6 +1227,10 @@ async function acceptLessonOffer(
   tx?: Prisma.TransactionClient
 ): Promise<BookingRequest> {
   const client = tx || prisma;
+
+  // Validate that student has all required documents signed
+  // (Documents may have changed since the offer was created)
+  await validateStudentDocumentsForActivity(studentId, "lesson");
 
   const request = await client.bookingRequest.findFirst({
     where: {
@@ -1419,6 +1495,84 @@ async function declineLessonOffer(
 }
 
 /**
+ * Withdraw a lesson offer (Instructor cancels their own offer)
+ * Only pending offers can be withdrawn
+ */
+async function withdrawLessonOffer(
+  id: string,
+  instructorId: string,
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+
+  const request = await client.bookingRequest.findFirst({
+    where: {
+      id,
+      instructor_id: instructorId,
+      status: "PENDING",
+      initiated_by: "INSTRUCTOR",
+      deleted_at: null,
+    },
+    include: {
+      student: true,
+      instructor: true,
+    },
+  });
+
+  if (!request) {
+    throw new Error("Angebot nicht gefunden oder nicht mehr verfügbar");
+  }
+
+  // Update the booking request to cancelled (instructor withdrew)
+  const updatedRequest = await client.bookingRequest.update({
+    where: { id },
+    data: {
+      status: "CANCELLED",
+      rejection_reason: "Vom Fahrlehrer zurückgezogen",
+      responded_at: new Date(),
+      updated_at: new Date(),
+    },
+  });
+
+  // Send push notification and create in-app notification for student
+  try {
+    const studentAccountId = await getAccountId("STUDENT", request.student_id, client);
+    if (studentAccountId) {
+      const instructorName = `${request.instructor.first_name} ${request.instructor.last_name}`;
+      const lessonDate = formatDateDE(request.requested_start);
+      const lessonTime = formatTimeDE(request.requested_start);
+
+      // Create in-app notification
+      createLessonOfferWithdrawnNotification({
+        accountId: studentAccountId,
+        bookingRequestId: updatedRequest.id,
+        instructorName,
+        lessonDate,
+        lessonTime,
+      }).catch(err =>
+        console.error("Failed to create in-app notification for withdrawn offer:", err)
+      );
+
+      // Send push notification
+      const notification = notificationTemplates.lessonOfferWithdrawn(instructorName, lessonDate);
+
+      sendPushNotification(studentAccountId, {
+        ...notification,
+        data: {
+          ...notification.data,
+          entityId: updatedRequest.id,
+          screen: "/(student)/requests-offers?tab=offers",
+        },
+      }).catch(err => console.error("Failed to send push notification for withdrawn offer:", err));
+    }
+  } catch (notificationError) {
+    console.error("Error sending offer withdrawn notification:", notificationError);
+  }
+
+  return updatedRequest;
+}
+
+/**
  * Get pending lesson offers for a student
  */
 async function getStudentLessonOffers(
@@ -1433,7 +1587,7 @@ async function getStudentLessonOffers(
     initiated_by: "INSTRUCTOR",
     deleted_at: null,
     // Only show non-expired offers
-    OR: [{ expires_at: null }, { expires_at: { gt: new Date() } }],
+    expires_at: { gt: new Date() },
   };
 
   const [data, count] = await Promise.all([
@@ -1501,9 +1655,95 @@ async function getStudentLessonOffersCount(
       status: "PENDING",
       initiated_by: "INSTRUCTOR",
       deleted_at: null,
-      OR: [{ expires_at: null }, { expires_at: { gt: new Date() } }],
+      // Only count non-expired offers
+      expires_at: { gt: new Date() },
     },
   });
+}
+
+/**
+ * Get lesson offers sent by an instructor (instructor-initiated)
+ * Shows all statuses: pending, approved (accepted), rejected (declined), expired
+ */
+async function getInstructorLessonOffers(
+  instructorId: string,
+  filters: {
+    status?: BookingRequestStatus | BookingRequestStatus[];
+  } = {},
+  tx?: Prisma.TransactionClient
+): Promise<{ data: BookingRequestWithRelations[]; total: number; counts: Record<string, number> }> {
+  const client = tx || prisma;
+
+  // Build where clause
+  const baseWhere: Prisma.BookingRequestWhereInput = {
+    instructor_id: instructorId,
+    initiated_by: "INSTRUCTOR",
+    deleted_at: null,
+  };
+
+  // Add status filter if provided
+  const where: Prisma.BookingRequestWhereInput = {
+    ...baseWhere,
+    ...(filters.status && {
+      status: Array.isArray(filters.status) ? { in: filters.status } : filters.status,
+    }),
+  };
+
+  // Get data and counts in parallel
+  const [data, total, pendingCount, approvedCount, rejectedCount, expiredCount] = await Promise.all(
+    [
+      client.bookingRequest.findMany({
+        where,
+        include: {
+          student: {
+            select: {
+              id: true,
+              first_name: true,
+              last_name: true,
+              email: true,
+              telephone: true,
+              image: { select: { url: true } },
+            },
+          },
+          instructor: {
+            select: {
+              id: true,
+              first_name: true,
+              last_name: true,
+              email: true,
+              image: { select: { url: true } },
+            },
+          },
+          class: {
+            select: { id: true, name: true },
+          },
+          vehicle: {
+            select: { id: true, name: true, brand: true, model: true, license_plate: true },
+          },
+          product: {
+            select: { id: true, name: true, category: true },
+          },
+        },
+        orderBy: { requested_start: "desc" },
+      }),
+      client.bookingRequest.count({ where }),
+      client.bookingRequest.count({ where: { ...baseWhere, status: "PENDING" } }),
+      client.bookingRequest.count({ where: { ...baseWhere, status: "APPROVED" } }),
+      client.bookingRequest.count({ where: { ...baseWhere, status: "REJECTED" } }),
+      client.bookingRequest.count({ where: { ...baseWhere, status: "EXPIRED" } }),
+    ]
+  );
+
+  return {
+    data: data as BookingRequestWithRelations[],
+    total,
+    counts: {
+      pending: pendingCount,
+      approved: approvedCount,
+      rejected: rejectedCount,
+      expired: expiredCount,
+    },
+  };
 }
 
 export {
@@ -1519,6 +1759,8 @@ export {
   createLessonOffer,
   acceptLessonOffer,
   declineLessonOffer,
+  withdrawLessonOffer,
   getStudentLessonOffers,
   getStudentLessonOffersCount,
+  getInstructorLessonOffers,
 };

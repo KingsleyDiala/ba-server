@@ -4,16 +4,46 @@ import {
   getStudentLessonHandler,
   requestCancellationHandler,
 } from "@/controllers/fahrschule/studentLessonsController.js";
+import {
+  getStudentTheoryLessonsController,
+  getStudentTheoryLessonDetailController,
+} from "@/controllers/fahrschule/lessonController.js";
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
+// Router configured with mergeParams to access parent route parameters
 const studentLessonsRoutes = express.Router({ mergeParams: true });
 
-// Get all lessons for a student
+// =============================================================================
+// DRIVING LESSONS ENDPOINTS
+// Get driving lessons from TrainingAppointment table
+// =============================================================================
+
+// Get all driving lessons for a student
 studentLessonsRoutes.get("/", authenticateAccount, getStudentLessonsHandler);
 
-// Get a single lesson
+// Get a single driving lesson by ID
 studentLessonsRoutes.get("/:lessonId", authenticateAccount, getStudentLessonHandler);
+
+// =============================================================================
+// THEORY LESSONS ENDPOINTS
+// Get theory lessons from Lesson table via LessonAttendance
+// =============================================================================
+
+// Get all theory lessons for a student
+studentLessonsRoutes.get("/theory", authenticateAccount, getStudentTheoryLessonsController);
+
+// Get a single theory lesson detail
+studentLessonsRoutes.get(
+  "/theory/:lessonId",
+  authenticateAccount,
+  getStudentTheoryLessonDetailController
+);
+
+// =============================================================================
+// CANCELLATION ENDPOINTS
+// Request lesson cancellations
+// =============================================================================
 
 // Request cancellation for a lesson
 studentLessonsRoutes.post(

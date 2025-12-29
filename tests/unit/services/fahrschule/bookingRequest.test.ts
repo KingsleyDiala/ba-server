@@ -77,10 +77,33 @@ jest.unstable_mockModule(
   })
 );
 
+// Mock the availabilityOverride module to avoid Prisma issues
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/availabilityOverride.js",
+  () => ({
+    __esModule: true,
+    getLessonTypeRestrictions: jest.fn().mockResolvedValue([]),
+    getScheduleAdjustments: jest.fn().mockResolvedValue([]),
+    isTimeSlotBlockReason: jest.fn().mockReturnValue(false),
+    isScheduleAdjustmentReason: jest.fn().mockReturnValue(false),
+    isLessonTypeRestrictionReason: jest.fn().mockReturnValue(false),
+    isFullDayBlockReason: jest.fn().mockReturnValue(true),
+    getBlockReasonCategory: jest.fn().mockReturnValue("full_day"),
+    getOverridesByDateRange: jest.fn().mockResolvedValue([]),
+  })
+);
+
+// Mock the document-validation-helper module
+jest.unstable_mockModule("../../../../src/utils/document-validation-helper.js", () => ({
+  __esModule: true,
+  validateStudentDocumentsForActivity: jest.fn().mockResolvedValue(undefined),
+}));
+
 describe("BookingRequest Service", () => {
   let bookingRequestService: typeof import("../../../../src/services/db/fahrschule/bookingRequest.js");
   let prisma: any;
   let getOrCreateSettings: jest.Mock<any>;
+  let validateStudentDocumentsForActivity: jest.Mock<any>;
 
   const mockSettings = {
     id: "settings-1",
@@ -107,6 +130,11 @@ describe("BookingRequest Service", () => {
       "../../../../src/services/db/fahrschule/instructorBookingSettings.js"
     );
     getOrCreateSettings = settingsModule.getOrCreateSettings as jest.Mock<any>;
+    const documentValidationModule = await import(
+      "../../../../src/utils/document-validation-helper.js"
+    );
+    validateStudentDocumentsForActivity =
+      documentValidationModule.validateStudentDocumentsForActivity as jest.Mock<any>;
     bookingRequestService = await import(
       "../../../../src/services/db/fahrschule/bookingRequest.js"
     );
@@ -117,6 +145,8 @@ describe("BookingRequest Service", () => {
     getOrCreateSettings.mockResolvedValue(mockSettings);
     // Default mock for trainingHours - returns null (will use fallback calculation)
     prisma.trainingHours.findFirst.mockResolvedValue(null);
+    // Default mock for document validation - passes validation
+    validateStudentDocumentsForActivity.mockResolvedValue(undefined);
   });
 
   // ============= createBookingRequest Tests =============
@@ -224,6 +254,48 @@ describe("BookingRequest Service", () => {
       const result = await bookingRequestService.createBookingRequest(theoryBookingData);
 
       expect(result.status).toBe("APPROVED");
+    });
+
+    it("should throw error if student has unsigned documents", async () => {
+      // Mock document validation to throw error
+      const { BadRequestError } = await import("../../../../src/middleware/appError.js");
+      validateStudentDocumentsForActivity.mockRejectedValue(
+        new BadRequestError(
+          "Cannot book appointment. The following documents must be signed first: Training Contract"
+        )
+      );
+
+      await expect(
+        bookingRequestService.createBookingRequest(mockBookingRequestData)
+      ).rejects.toThrow(/documents must be signed/i);
+
+      // Verify document validation was called with correct params
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalledWith(
+        mockBookingRequestData.student_id,
+        "lesson"
+      );
+    });
+
+    it("should call document validation before processing booking request", async () => {
+      const createdRequest = {
+        id: "request-1",
+        ...mockBookingRequestData,
+        status: "PENDING",
+        expires_at: expect.any(Date),
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+      prisma.trainingAppointment.findFirst.mockResolvedValue(null);
+      prisma.bookingRequest.create.mockResolvedValue(createdRequest);
+
+      await bookingRequestService.createBookingRequest(mockBookingRequestData);
+
+      // Verify document validation was called first
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalledWith(
+        mockBookingRequestData.student_id,
+        "lesson"
+      );
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -446,7 +518,7 @@ describe("BookingRequest Service", () => {
 
       await expect(
         bookingRequestService.approveBookingRequest("request-1", "instructor-1", {})
-      ).rejects.toThrow(/Fahrzeug.*erforderlich/i);
+      ).rejects.toThrow(/vehicle.*required|Fahrzeug.*erforderlich/i);
     });
 
     it("should throw error if vehicle does not belong to instructor", async () => {
@@ -471,7 +543,7 @@ describe("BookingRequest Service", () => {
         bookingRequestService.approveBookingRequest("request-1", "instructor-1", {
           vehicle_id: "vehicle-1",
         })
-      ).rejects.toThrow(/gehört nicht zu Ihnen/i);
+      ).rejects.toThrow(/does not belong|gehört nicht zu Ihnen|vehicle_not_owned/i);
     });
 
     it("should throw error if vehicle is already booked", async () => {
@@ -499,7 +571,7 @@ describe("BookingRequest Service", () => {
         bookingRequestService.approveBookingRequest("request-1", "instructor-1", {
           vehicle_id: "vehicle-1",
         })
-      ).rejects.toThrow(/bereits gebucht/i);
+      ).rejects.toThrow(/already booked|bereits gebucht|vehicle_already_booked/i);
     });
 
     it("should throw error if there is a scheduling conflict", async () => {
@@ -781,6 +853,304 @@ describe("BookingRequest Service", () => {
         expect.objectContaining({
           where: expect.objectContaining({
             initiated_by: "STUDENT",
+          }),
+        })
+      );
+    });
+  });
+
+  // ============= createLessonOffer Tests (Document Validation) =============
+
+  describe("createLessonOffer - Document Validation", () => {
+    const mockLessonOfferData = {
+      instructor_id: "instructor-1",
+      student_id: "student-1",
+      class_id: "class-1",
+      lesson_type: "THEORY",
+      requested_start: new Date(Date.now() + 24 * 60 * 60 * 1000), // Tomorrow
+      requested_end: new Date(Date.now() + 24 * 60 * 60 * 1000 + 45 * 60 * 1000),
+      price: mockDecimal(50),
+    };
+
+    beforeEach(() => {
+      // Mock no conflicts by default
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+      prisma.trainingAppointment.findFirst.mockResolvedValue(null);
+      prisma.trainingAppointment.findMany.mockResolvedValue([]);
+      prisma.drivingInstructor.findFirst.mockResolvedValue({ id: "instructor-1" });
+    });
+
+    it("should throw error if student has unsigned documents", async () => {
+      // Mock document validation to throw error
+      const { BadRequestError } = await import("../../../../src/middleware/appError.js");
+      validateStudentDocumentsForActivity.mockRejectedValue(
+        new BadRequestError(
+          "Cannot assign student to lesson. The following documents must be signed first: Training Contract (Student: Max Mustermann)"
+        )
+      );
+
+      await expect(bookingRequestService.createLessonOffer(mockLessonOfferData)).rejects.toThrow(
+        /documents must be signed/i
+      );
+
+      // Verify document validation was called with correct params (including student name)
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalledWith(
+        mockLessonOfferData.student_id,
+        "lesson",
+        { includeStudentName: true }
+      );
+    });
+
+    it("should call document validation before creating lesson offer", async () => {
+      const createdOffer = {
+        id: "offer-1",
+        ...mockLessonOfferData,
+        status: "PENDING",
+        initiated_by: "INSTRUCTOR",
+        expires_at: expect.any(Date),
+      };
+
+      prisma.bookingRequest.create.mockResolvedValue(createdOffer);
+
+      await bookingRequestService.createLessonOffer(mockLessonOfferData);
+
+      // Verify document validation was called with correct params
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalledWith(
+        mockLessonOfferData.student_id,
+        "lesson",
+        { includeStudentName: true }
+      );
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // ============= acceptLessonOffer Tests (Document Validation) =============
+
+  describe("acceptLessonOffer - Document Validation", () => {
+    const mockPendingOffer = {
+      id: "offer-1",
+      student_id: "student-1",
+      instructor_id: "instructor-1",
+      class_id: "class-1",
+      lesson_type: "THEORY",
+      requested_start: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      requested_end: new Date(Date.now() + 24 * 60 * 60 * 1000 + 45 * 60 * 1000),
+      price: mockDecimal(50),
+      status: "PENDING",
+      initiated_by: "INSTRUCTOR",
+      expires_at: new Date(Date.now() + 23 * 60 * 60 * 1000), // Not expired
+      student: {
+        id: "student-1",
+        first_name: "Max",
+        last_name: "Mustermann",
+        benefactors: [],
+        branch: { payment_timing: "IMMEDIATE" },
+      },
+      instructor: { id: "instructor-1", first_name: "Hans", last_name: "Fahrer" },
+      class: { id: "class-1" },
+    };
+
+    beforeEach(() => {
+      // Mock no conflicts by default
+      prisma.trainingAppointment.findMany.mockResolvedValue([]);
+    });
+
+    it("should throw error if student has unsigned documents when accepting", async () => {
+      // Mock document validation to throw error
+      const { BadRequestError } = await import("../../../../src/middleware/appError.js");
+      validateStudentDocumentsForActivity.mockRejectedValue(
+        new BadRequestError(
+          "Cannot assign student to lesson. The following documents must be signed first: Training Contract"
+        )
+      );
+
+      await expect(
+        bookingRequestService.acceptLessonOffer("offer-1", "student-1")
+      ).rejects.toThrow(/documents must be signed/i);
+
+      // Verify document validation was called before checking the offer
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalledWith("student-1", "lesson");
+    });
+
+    it("should validate documents even if documents became unsigned after offer was sent", async () => {
+      // This tests the scenario where:
+      // 1. Instructor sends an offer (documents were signed)
+      // 2. Documents were revoked/unsigned somehow
+      // 3. Student tries to accept the offer
+      // 4. Should fail validation
+
+      const { BadRequestError } = await import("../../../../src/middleware/appError.js");
+      validateStudentDocumentsForActivity.mockRejectedValue(
+        new BadRequestError("Cannot assign student to lesson. Documents must be signed first")
+      );
+
+      await expect(
+        bookingRequestService.acceptLessonOffer("offer-1", "student-1")
+      ).rejects.toThrow(/documents/i);
+
+      // Document validation should be called first, before even fetching the offer
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalled();
+      // Prisma findFirst should NOT be called because validation failed first
+      expect(prisma.bookingRequest.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("should call document validation before processing acceptance", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue(mockPendingOffer);
+      prisma.trainingAppointment.create.mockResolvedValue({ id: "appointment-1" });
+      prisma.bookingRequest.update.mockResolvedValue({
+        ...mockPendingOffer,
+        status: "APPROVED",
+      });
+
+      await bookingRequestService.acceptLessonOffer("offer-1", "student-1");
+
+      // Verify document validation was called
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalledWith("student-1", "lesson");
+      expect(validateStudentDocumentsForActivity).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // ============= withdrawLessonOffer Tests =============
+
+  describe("withdrawLessonOffer", () => {
+    const mockPendingOffer = {
+      id: "offer-1",
+      student_id: "student-1",
+      instructor_id: "instructor-1",
+      class_id: "class-1",
+      lesson_type: "THEORY",
+      requested_start: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      requested_end: new Date(Date.now() + 24 * 60 * 60 * 1000 + 45 * 60 * 1000),
+      price: mockDecimal(50),
+      status: "PENDING",
+      initiated_by: "INSTRUCTOR",
+      expires_at: new Date(Date.now() + 23 * 60 * 60 * 1000),
+      student: {
+        id: "student-1",
+        first_name: "Max",
+        last_name: "Mustermann",
+      },
+      instructor: {
+        id: "instructor-1",
+        first_name: "Hans",
+        last_name: "Fahrer",
+      },
+    };
+
+    it("should withdraw a pending lesson offer successfully", async () => {
+      const withdrawnOffer = {
+        ...mockPendingOffer,
+        status: "CANCELLED",
+        rejection_reason: "Vom Fahrlehrer zurückgezogen",
+        responded_at: expect.any(Date),
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(mockPendingOffer);
+      prisma.bookingRequest.update.mockResolvedValue(withdrawnOffer);
+
+      const result = await bookingRequestService.withdrawLessonOffer("offer-1", "instructor-1");
+
+      expect(result.status).toBe("CANCELLED");
+      expect(result.rejection_reason).toBe("Vom Fahrlehrer zurückgezogen");
+      expect(prisma.bookingRequest.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "offer-1" },
+          data: expect.objectContaining({
+            status: "CANCELLED",
+            rejection_reason: "Vom Fahrlehrer zurückgezogen",
+            responded_at: expect.any(Date),
+          }),
+        })
+      );
+    });
+
+    it("should throw error if offer is not found", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+
+      await expect(
+        bookingRequestService.withdrawLessonOffer("non-existent-offer", "instructor-1")
+      ).rejects.toThrow(/nicht gefunden|nicht mehr verfügbar/i);
+    });
+
+    it("should throw error if offer does not belong to instructor", async () => {
+      // findFirst returns null when instructor_id doesn't match
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+
+      await expect(
+        bookingRequestService.withdrawLessonOffer("offer-1", "different-instructor")
+      ).rejects.toThrow(/nicht gefunden|nicht mehr verfügbar/i);
+
+      // Verify the query included instructor_id check
+      expect(prisma.bookingRequest.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            instructor_id: "different-instructor",
+          }),
+        })
+      );
+    });
+
+    it("should throw error if offer is not in PENDING status", async () => {
+      // findFirst returns null when status is not PENDING
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+
+      await expect(
+        bookingRequestService.withdrawLessonOffer("offer-1", "instructor-1")
+      ).rejects.toThrow(/nicht gefunden|nicht mehr verfügbar/i);
+
+      // Verify the query included status: "PENDING" check
+      expect(prisma.bookingRequest.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: "PENDING",
+          }),
+        })
+      );
+    });
+
+    it("should only withdraw INSTRUCTOR-initiated offers", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue(mockPendingOffer);
+      prisma.bookingRequest.update.mockResolvedValue({
+        ...mockPendingOffer,
+        status: "CANCELLED",
+      });
+
+      await bookingRequestService.withdrawLessonOffer("offer-1", "instructor-1");
+
+      // Verify the query required initiated_by: "INSTRUCTOR"
+      expect(prisma.bookingRequest.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            initiated_by: "INSTRUCTOR",
+          }),
+        })
+      );
+    });
+
+    it("should not allow withdrawing a student-initiated booking request", async () => {
+      // Student-initiated requests have initiated_by: "STUDENT"
+      // The query will not find them because it requires initiated_by: "INSTRUCTOR"
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+
+      await expect(
+        bookingRequestService.withdrawLessonOffer("student-request-1", "instructor-1")
+      ).rejects.toThrow(/nicht gefunden|nicht mehr verfügbar/i);
+    });
+
+    it("should not include deleted offers", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue(mockPendingOffer);
+      prisma.bookingRequest.update.mockResolvedValue({
+        ...mockPendingOffer,
+        status: "CANCELLED",
+      });
+
+      await bookingRequestService.withdrawLessonOffer("offer-1", "instructor-1");
+
+      // Verify the query excludes soft-deleted records
+      expect(prisma.bookingRequest.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            deleted_at: null,
           }),
         })
       );

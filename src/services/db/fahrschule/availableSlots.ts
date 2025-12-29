@@ -15,6 +15,10 @@ import {
   getBlockOverrides,
   getBlockOverridesWithReasons,
   getAdditionOverrides,
+  getTimeSlotBlocks,
+  getScheduleAdjustments,
+  getLessonTypeRestrictions,
+  isLessonTypeRestrictionReason,
 } from "./availabilityOverride.js";
 import { getOrCreateSettings } from "./instructorBookingSettings.js";
 
@@ -33,6 +37,12 @@ export interface DaySlots {
   block_reason?: string; // BlockReason enum value when is_blocked is true
   block_reason_text?: string; // Custom text for OTHER reason
   has_additions: boolean;
+  // Lesson type restriction info (for VEHICLE_UNAVAILABLE, THEORY_ONLY)
+  lesson_type_restriction?: {
+    type: string; // VEHICLE_UNAVAILABLE or THEORY_ONLY
+    allowed_lesson_types: string[];
+    blocked_lesson_types: string[];
+  };
 }
 
 // Type for instructor booking settings (subset exposed to students)
@@ -165,6 +175,22 @@ async function getAvailableSlotsForDate(
     },
   });
 
+  // Get time slot blocks for this date (LUNCH_BREAK, APPOINTMENT, BREAK)
+  const timeSlotBlocks = await getTimeSlotBlocks(
+    instructorId,
+    startOfDay(date),
+    endOfDay(date),
+    client
+  );
+
+  // Get schedule adjustments for this date (LATE_START, EARLY_FINISH)
+  const scheduleAdjustments = await getScheduleAdjustments(
+    instructorId,
+    startOfDay(date),
+    endOfDay(date),
+    client
+  );
+
   // Generate 15-minute slots
   const slots: TimeSlot[] = [];
   const now = new Date();
@@ -222,6 +248,40 @@ async function getAvailableSlotsForDate(
         continue;
       }
 
+      // Check if slot overlaps with a time slot block (LUNCH_BREAK, APPOINTMENT, BREAK)
+      const isTimeSlotBlocked = timeSlotBlocks.some(block => {
+        const blockStart = parseISO(`${dateStr}T${block.from_time}`);
+        const blockEnd = parseISO(`${dateStr}T${block.till_time}`);
+        return currentTime < blockEnd && nextTime > blockStart;
+      });
+
+      if (isTimeSlotBlocked) {
+        slots.push({
+          time: timeStr,
+          available: false,
+          reason: "blocked",
+        });
+        currentTime = nextTime;
+        continue;
+      }
+
+      // Check if slot overlaps with a schedule adjustment (LATE_START, EARLY_FINISH)
+      const isScheduleAdjusted = scheduleAdjustments.some(adj => {
+        const adjStart = parseISO(`${dateStr}T${adj.from_time}`);
+        const adjEnd = parseISO(`${dateStr}T${adj.till_time}`);
+        return currentTime < adjEnd && nextTime > adjStart;
+      });
+
+      if (isScheduleAdjusted) {
+        slots.push({
+          time: timeStr,
+          available: false,
+          reason: "blocked",
+        });
+        currentTime = nextTime;
+        continue;
+      }
+
       // Slot is available
       slots.push({
         time: timeStr,
@@ -273,11 +333,30 @@ async function getAvailableSlotsForRange(
 
   const blockOverrides = await getBlockOverridesWithReasons(instructorId, allDates, client);
   // Create a map of date string -> block info for easy lookup
+  // Separate full blocks from lesson type restrictions
   const blockInfoMap = new Map<string, { block_reason: string | null; reason: string | null }>();
   blockOverrides.forEach(o => {
-    blockInfoMap.set(format(o.date, "yyyy-MM-dd"), {
-      block_reason: o.block_reason,
-      reason: o.reason,
+    // Only add to block map if it's NOT a lesson type restriction
+    // Lesson type restrictions should still show slots (with restrictions)
+    if (!isLessonTypeRestrictionReason(o.block_reason)) {
+      blockInfoMap.set(format(o.date, "yyyy-MM-dd"), {
+        block_reason: o.block_reason,
+        reason: o.reason,
+      });
+    }
+  });
+
+  // Get lesson type restrictions for all dates
+  const lessonTypeRestrictions = await getLessonTypeRestrictions(instructorId, allDates, client);
+  const restrictionMap = new Map<
+    string,
+    { type: string; allowed_lesson_types: string[]; blocked_lesson_types: string[] }
+  >();
+  lessonTypeRestrictions.forEach(r => {
+    restrictionMap.set(format(r.date, "yyyy-MM-dd"), {
+      type: r.block_reason,
+      allowed_lesson_types: r.allowed_lesson_types,
+      blocked_lesson_types: r.blocked_lesson_types,
     });
   });
 
@@ -296,6 +375,7 @@ async function getAvailableSlotsForRange(
     const blockInfo = blockInfoMap.get(dateStr);
     const isBlocked = !!blockInfo;
     const hasAdditions = additionDateStrings.has(dateStr);
+    const lessonRestriction = restrictionMap.get(dateStr);
 
     if (isBlocked) {
       result.push({
@@ -313,6 +393,8 @@ async function getAvailableSlotsForRange(
         slots,
         is_blocked: false,
         has_additions: hasAdditions,
+        // Include lesson type restriction if present
+        lesson_type_restriction: lessonRestriction,
       });
     }
   }
@@ -400,7 +482,91 @@ async function isSlotAvailable(
     return { available: false, reason: "A booking request is pending for this time" };
   }
 
+  // Check for time slot blocks (LUNCH_BREAK, APPOINTMENT, BREAK)
+  const timeSlotBlocks = await getTimeSlotBlocks(
+    instructorId,
+    startOfDay(start),
+    endOfDay(start),
+    client
+  );
+
+  const dateStr = format(start, "yyyy-MM-dd");
+  const hasTimeSlotBlock = timeSlotBlocks.some(block => {
+    const blockStart = parseISO(`${dateStr}T${block.from_time}`);
+    const blockEnd = parseISO(`${dateStr}T${block.till_time}`);
+    // Check for overlap: start < blockEnd AND end > blockStart
+    return start < blockEnd && end > blockStart;
+  });
+
+  if (hasTimeSlotBlock) {
+    return { available: false, reason: "Time slot is blocked" };
+  }
+
+  // Check for schedule adjustments (LATE_START, EARLY_FINISH)
+  const scheduleAdjustments = await getScheduleAdjustments(
+    instructorId,
+    startOfDay(start),
+    endOfDay(start),
+    client
+  );
+
+  const hasScheduleAdjustment = scheduleAdjustments.some(adj => {
+    const adjStart = parseISO(`${dateStr}T${adj.from_time}`);
+    const adjEnd = parseISO(`${dateStr}T${adj.till_time}`);
+    return start < adjEnd && end > adjStart;
+  });
+
+  if (hasScheduleAdjustment) {
+    return { available: false, reason: "Time slot is blocked due to schedule adjustment" };
+  }
+
   return { available: true };
 }
 
-export { getAvailableSlotsForDate, getAvailableSlotsForRange, isSlotAvailable };
+/**
+ * Check if a specific time slot is available for a given lesson type
+ * Enhanced version that also validates against lesson type restrictions
+ */
+async function isSlotAvailableForLessonType(
+  instructorId: string,
+  start: Date,
+  end: Date,
+  lessonType: string,
+  tx?: Prisma.TransactionClient
+): Promise<{ available: boolean; reason?: string }> {
+  // First check basic availability
+  const basicAvailability = await isSlotAvailable(instructorId, start, end, tx);
+  if (!basicAvailability.available) {
+    return basicAvailability;
+  }
+
+  // Check for lesson type restrictions on this date
+  const client = tx || prisma;
+  const restrictions = await getLessonTypeRestrictions(instructorId, [start], client);
+
+  if (restrictions.length > 0) {
+    const restriction = restrictions[0];
+
+    // Check if the requested lesson type is blocked
+    if (restriction.blocked_lesson_types.includes(lessonType)) {
+      const restrictionType =
+        restriction.block_reason === "VEHICLE_UNAVAILABLE"
+          ? "Kein Fahrzeug verfügbar"
+          : "Nur Theorieunterricht";
+
+      return {
+        available: false,
+        reason: `${restrictionType} - ${lessonType} nicht möglich an diesem Tag`,
+      };
+    }
+  }
+
+  return { available: true };
+}
+
+export {
+  getAvailableSlotsForDate,
+  getAvailableSlotsForRange,
+  isSlotAvailable,
+  isSlotAvailableForLessonType,
+};

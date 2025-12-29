@@ -1,4 +1,4 @@
-import { Lesson, LessonStatus, Prisma } from "@prisma/client";
+import { Lesson, LessonStatus, Prisma, AttendanceStatus } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import {
@@ -491,6 +491,316 @@ async function checkLessonExist(id: string | string[]): Promise<boolean> {
   }
 }
 
+/**
+ * Student theory lesson response type
+ */
+export interface StudentTheoryLesson {
+  id: string;
+  description: string | null;
+  start: Date;
+  end: Date;
+  status: LessonStatus;
+  instructor: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    telephone: string | null;
+    image?: {
+      id: string;
+      url: string;
+    } | null;
+  } | null;
+  class: {
+    id: string;
+    name: string;
+  } | null;
+  chapters: {
+    id: string;
+    name: string;
+  }[];
+  attendance_status: string;
+  signed_at: Date | null;
+  is_past: boolean;
+  progress_counted: boolean;
+}
+
+export interface StudentTheoryLessonsResult {
+  data: StudentTheoryLesson[];
+  total: number;
+  upcoming_count: number;
+  past_count: number;
+  completed_count: number;
+}
+
+/**
+ * Get student's theory lessons from Lesson table via LessonAttendance
+ * @param studentId - Student ID
+ * @param filters - Optional filters
+ * @param pagination - Pagination options
+ */
+async function getStudentTheoryLessonsService(
+  studentId: string,
+  filters: {
+    status?: "upcoming" | "past" | "all";
+    class_id?: string;
+  } = {},
+  pagination: {
+    page?: number;
+    limit?: number;
+  } = {}
+): Promise<StudentTheoryLessonsResult> {
+  const page = pagination.page || 1;
+  const limit = pagination.limit || 50;
+  const skip = (page - 1) * limit;
+  const now = new Date();
+
+  // Base where clause for attendances
+  const baseWhere: Prisma.LessonAttendanceWhereInput = {
+    student_id: studentId,
+    deleted_at: null,
+    lesson: {
+      deleted_at: null,
+      ...(filters.class_id && {
+        training_course: {
+          classes: {
+            some: { id: filters.class_id },
+          },
+        },
+      }),
+    },
+  };
+
+  // Add time filter based on status
+  let where: Prisma.LessonAttendanceWhereInput = baseWhere;
+  if (filters.status === "upcoming") {
+    where = {
+      ...baseWhere,
+      lesson: {
+        ...(baseWhere.lesson as object),
+        start: { gte: now },
+      },
+    };
+  } else if (filters.status === "past") {
+    where = {
+      ...baseWhere,
+      lesson: {
+        ...(baseWhere.lesson as object),
+        end: { lt: now },
+      },
+    };
+  }
+
+  // Fetch attendances with lesson data
+  const [attendances, total, upcomingCount, pastCount, completedCount] = await Promise.all([
+    prisma.lessonAttendance.findMany({
+      where,
+      include: {
+        lesson: {
+          include: {
+            instructor: {
+              select: {
+                id: true,
+                first_name: true,
+                last_name: true,
+                email: true,
+                telephone: true,
+                image: true,
+              },
+            },
+            chapters: {
+              where: { deleted_at: null },
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+            training_course: {
+              include: {
+                classes: {
+                  where: { deleted_at: null },
+                  select: {
+                    id: true,
+                    name: true,
+                  },
+                  take: 1,
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        lesson: {
+          start: filters.status === "past" ? "desc" : "asc",
+        },
+      },
+      skip,
+      take: limit,
+    }),
+    prisma.lessonAttendance.count({ where }),
+    prisma.lessonAttendance.count({
+      where: {
+        ...baseWhere,
+        lesson: {
+          ...(baseWhere.lesson as object),
+          start: { gte: now },
+        },
+      },
+    }),
+    prisma.lessonAttendance.count({
+      where: {
+        ...baseWhere,
+        lesson: {
+          ...(baseWhere.lesson as object),
+          end: { lt: now },
+        },
+      },
+    }),
+    prisma.lessonAttendance.count({
+      where: {
+        ...baseWhere,
+        status: AttendanceStatus.PRESENT,
+      },
+    }),
+  ]);
+
+  // Transform to StudentTheoryLesson format
+  const data: StudentTheoryLesson[] = attendances.map(att => {
+    const lesson = att.lesson;
+    const isPast = new Date(lesson.end) < now;
+    const firstClass = lesson.training_course?.classes?.[0] || null;
+
+    return {
+      id: lesson.id,
+      description: lesson.description,
+      start: lesson.start,
+      end: lesson.end,
+      status: lesson.status,
+      instructor: lesson.instructor
+        ? {
+            id: lesson.instructor.id,
+            first_name: lesson.instructor.first_name,
+            last_name: lesson.instructor.last_name,
+            email: lesson.instructor.email,
+            telephone: lesson.instructor.telephone,
+            image: lesson.instructor.image
+              ? { id: lesson.instructor.image.id, url: lesson.instructor.image.url }
+              : null,
+          }
+        : null,
+      class: firstClass,
+      chapters: lesson.chapters,
+      attendance_status: att.status,
+      signed_at: att.signed_at,
+      is_past: isPast,
+      progress_counted: att.progress_counted,
+    };
+  });
+
+  return {
+    data,
+    total,
+    upcoming_count: upcomingCount,
+    past_count: pastCount,
+    completed_count: completedCount,
+  };
+}
+
+/**
+ * Get a single theory lesson detail for a student
+ * @param lessonId - Lesson ID
+ * @param studentId - Student ID (to verify attendance)
+ */
+async function getStudentTheoryLessonDetailService(
+  lessonId: string,
+  studentId: string
+): Promise<StudentTheoryLesson | null> {
+  const now = new Date();
+
+  // Find the lesson with the student's attendance
+  const attendance = await prisma.lessonAttendance.findFirst({
+    where: {
+      lesson_id: lessonId,
+      student_id: studentId,
+      deleted_at: null,
+      lesson: {
+        deleted_at: null,
+      },
+    },
+    include: {
+      lesson: {
+        include: {
+          instructor: {
+            select: {
+              id: true,
+              first_name: true,
+              last_name: true,
+              email: true,
+              telephone: true,
+              image: true,
+            },
+          },
+          chapters: {
+            where: { deleted_at: null },
+            select: {
+              id: true,
+              name: true,
+              description: true,
+            },
+          },
+          training_course: {
+            include: {
+              classes: {
+                where: { deleted_at: null },
+                select: {
+                  id: true,
+                  name: true,
+                },
+                take: 1,
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!attendance) {
+    return null;
+  }
+
+  const lesson = attendance.lesson;
+  const isPast = new Date(lesson.end) < now;
+  const firstClass = lesson.training_course?.classes?.[0] || null;
+
+  return {
+    id: lesson.id,
+    description: lesson.description,
+    start: lesson.start,
+    end: lesson.end,
+    status: lesson.status,
+    instructor: lesson.instructor
+      ? {
+          id: lesson.instructor.id,
+          first_name: lesson.instructor.first_name,
+          last_name: lesson.instructor.last_name,
+          email: lesson.instructor.email,
+          telephone: lesson.instructor.telephone,
+          image: lesson.instructor.image
+            ? { id: lesson.instructor.image.id, url: lesson.instructor.image.url }
+            : null,
+        }
+      : null,
+    class: firstClass,
+    chapters: lesson.chapters,
+    attendance_status: attendance.status,
+    signed_at: attendance.signed_at,
+    is_past: isPast,
+    progress_counted: attendance.progress_counted,
+  };
+}
+
 export {
   getAllLessonsService,
   getLessonService,
@@ -498,4 +808,6 @@ export {
   updateLessonService,
   deleteLessonsService,
   checkLessonExist,
+  getStudentTheoryLessonsService,
+  getStudentTheoryLessonDetailService,
 };

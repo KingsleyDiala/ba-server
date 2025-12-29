@@ -497,56 +497,73 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
 // @desc        Sign student document
 // route        POST api/v1/students/:studentId/documents/:documentId/sign
 // @access      Private
-const signStudentDocumentController: RequestHandler<SignDocumentParams, any, {}> = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const { documentId } = req.params;
-      const language = getLanguageFromReq(req);
-      const sm = createServiceMessages(language);
+const signStudentDocumentController: RequestHandler<
+  SignDocumentParams,
+  any,
+  { signature?: string; signatureType?: "student" | "instructor" | "guardian" }
+> = asyncHandler(async (req, res, next) => {
+  try {
+    const { documentId } = req.params;
+    const language = getLanguageFromReq(req);
+    const sm = createServiceMessages(language);
 
-      await validateDocumentExists(documentId);
+    await validateDocumentExists(documentId);
 
-      if (!req.files || !req.files.signature) {
-        throw new BadRequestError(sm.document.signatureFileRequired());
-      }
+    let fileData: { name: string; data: Buffer; mimetype: string; size: number };
 
+    // Support both file upload and base64 in JSON body (for React Native)
+    if (req.files && req.files.signature) {
+      // File upload approach
       const signatureFile = Array.isArray(req.files.signature)
         ? req.files.signature[0]
         : req.files.signature;
 
-      const fileData = {
+      fileData = {
         name: signatureFile.name,
         data: signatureFile.data,
         mimetype: signatureFile.mimetype,
         size: signatureFile.size,
       };
+    } else if (req.body.signature && typeof req.body.signature === "string") {
+      // Base64 approach (for React Native)
+      const base64Data = req.body.signature.replace(/^data:image\/\w+;base64,/, "");
+      const buffer = Buffer.from(base64Data, "base64");
 
-      // Extract signature type from request body
-      const signatureType = (req.body as any).signatureType as
-        | "student"
-        | "instructor"
-        | "guardian"
-        | undefined;
-
-      // Validate signature type if provided
-      if (signatureType) {
-        const VALID_SIGNATURE_TYPES = ["student", "instructor", "guardian"];
-        if (!VALID_SIGNATURE_TYPES.includes(signatureType)) {
-          throw new BadRequestError(sm.validation.invalidValue("signatureType"));
-        }
-      }
-
-      // Import the document service function
-      const { signStudentDocument } = await import("../../services/document-service.js");
-
-      const document = await signStudentDocument(documentId, fileData, signatureType || "student");
-
-      res.status(200).json(document);
-    } catch (error) {
-      next(error);
+      fileData = {
+        name: "signature.png",
+        data: buffer,
+        mimetype: "image/png",
+        size: buffer.length,
+      };
+    } else {
+      throw new BadRequestError(sm.document.signatureFileRequired());
     }
+
+    // Extract signature type from request body
+    const signatureType = (req.body as any).signatureType as
+      | "student"
+      | "instructor"
+      | "guardian"
+      | undefined;
+
+    // Validate signature type if provided
+    if (signatureType) {
+      const VALID_SIGNATURE_TYPES = ["student", "instructor", "guardian"];
+      if (!VALID_SIGNATURE_TYPES.includes(signatureType)) {
+        throw new BadRequestError(sm.validation.invalidValue("signatureType"));
+      }
+    }
+
+    // Import the document service function
+    const { signStudentDocument } = await import("../../services/document-service.js");
+
+    const document = await signStudentDocument(documentId, fileData, signatureType || "student");
+
+    res.status(200).json(document);
+  } catch (error) {
+    next(error);
   }
-);
+});
 
 // @desc        Get all student form dependencies in one call
 // route        GET api/v1/fahrschule/students/form-dependencies

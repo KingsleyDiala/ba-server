@@ -7,6 +7,8 @@ import prisma from "../../../prismaClient.js";
 import { Prisma, PriceListEntryCategory } from "@prisma/client";
 import { NotFoundError, BadRequestError } from "@/middleware/appError.js";
 import { createServiceMessages } from "@/utils/service-translation-helper.js";
+import { canStudentBookAppointments } from "@/services/document-service.js";
+import { translateDocumentTypes } from "@/utils/document-validation-helper.js";
 
 // Categories that are valid for booking lessons (excludes FEE, MISSING, MATERIAL, OTHER)
 const BOOKABLE_CATEGORIES: PriceListEntryCategory[] = [
@@ -68,10 +70,17 @@ export interface StudentBookingInfo {
     id: string;
     name: string;
   } | null;
+  // Document eligibility for booking
+  documents_signed: boolean;
+  missing_documents?: string[];
+  missing_documents_message?: string;
+  // Combined eligibility check
+  can_book: boolean;
+  cannot_book_reason?: string;
 }
 
 /**
- * Get student booking info including restrictions and available classes
+ * Get student booking info including restrictions, available classes, and document eligibility
  */
 export async function getStudentBookingInfo(
   studentId: string,
@@ -107,6 +116,32 @@ export async function getStudentBookingInfo(
     throw new NotFoundError(messages.validation.notFound("Student"));
   }
 
+  // Check document eligibility
+  const { canBook: documentsSigned, missingDocuments } =
+    await canStudentBookAppointments(studentId);
+
+  // Translate missing document types for user-friendly display
+  const translatedMissingDocs =
+    missingDocuments.length > 0 ? translateDocumentTypes(missingDocuments, messages) : undefined;
+
+  // Determine overall booking eligibility
+  let canBook = true;
+  let cannotBookReason: string | undefined;
+
+  if (student.booking_restricted) {
+    canBook = false;
+    cannotBookReason = student.restriction_reason || messages.custom("student.booking_restricted");
+  } else if (!documentsSigned) {
+    canBook = false;
+    cannotBookReason = messages.custom("appointment.student_documents_must_be_signed", {
+      documentTypes: translatedMissingDocs || "",
+    });
+  } else if (student.classes.length === 0) {
+    canBook = false;
+    cannotBookReason =
+      language === "de" ? "Keine Führerscheinklasse zugewiesen" : "No license class assigned";
+  }
+
   return {
     student_id: student.id,
     student_name: `${student.first_name} ${student.last_name}`,
@@ -114,6 +149,14 @@ export async function getStudentBookingInfo(
     restriction_reason: student.restriction_reason,
     available_classes: student.classes,
     price_list: student.price_list,
+    // Document eligibility
+    documents_signed: documentsSigned,
+    missing_documents:
+      missingDocuments.length > 0 ? missingDocuments.map(d => d.document_type) : undefined,
+    missing_documents_message: translatedMissingDocs,
+    // Combined eligibility
+    can_book: canBook,
+    cannot_book_reason: cannotBookReason,
   };
 }
 

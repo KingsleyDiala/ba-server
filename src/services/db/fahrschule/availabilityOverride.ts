@@ -480,6 +480,271 @@ async function getAdditionOverrides(
 }
 
 /**
+ * Time slot block info for partial-day blocking
+ */
+interface TimeSlotBlockInfo {
+  date: Date;
+  from_time: string;
+  till_time: string;
+  block_reason: BlockReason | null;
+  reason: string | null;
+}
+
+// Block reasons that indicate a time slot block (partial day) vs full day block
+const TIME_SLOT_BLOCK_REASONS: BlockReason[] = ["LUNCH_BREAK", "APPOINTMENT", "BREAK"];
+
+// Block reasons that indicate schedule adjustments (require time range)
+const SCHEDULE_ADJUSTMENT_REASONS: BlockReason[] = ["LATE_START", "EARLY_FINISH"];
+
+// Block reasons that restrict lesson types (full day, but allows some lesson types)
+const LESSON_TYPE_RESTRICTION_REASONS: BlockReason[] = ["VEHICLE_UNAVAILABLE", "THEORY_ONLY"];
+
+// Full day blocking reasons (no lessons at all)
+const FULL_DAY_BLOCK_REASONS: BlockReason[] = [
+  "VACATION",
+  "SICK_LEAVE",
+  "PERSONAL_DAY",
+  "TRAINING",
+  "PUBLIC_HOLIDAY",
+  "OTHER",
+];
+
+/**
+ * Check if a block reason indicates a time slot (partial day) block
+ */
+function isTimeSlotBlockReason(reason: BlockReason | null): boolean {
+  return reason !== null && TIME_SLOT_BLOCK_REASONS.includes(reason);
+}
+
+/**
+ * Check if a block reason indicates a schedule adjustment
+ */
+function isScheduleAdjustmentReason(reason: BlockReason | null): boolean {
+  return reason !== null && SCHEDULE_ADJUSTMENT_REASONS.includes(reason);
+}
+
+/**
+ * Check if a block reason restricts lesson types instead of fully blocking
+ */
+function isLessonTypeRestrictionReason(reason: BlockReason | null): boolean {
+  return reason !== null && LESSON_TYPE_RESTRICTION_REASONS.includes(reason);
+}
+
+/**
+ * Check if a block reason is a full day block (no lessons allowed)
+ */
+function isFullDayBlockReason(reason: BlockReason | null): boolean {
+  return reason !== null && FULL_DAY_BLOCK_REASONS.includes(reason);
+}
+
+/**
+ * Get the category of a block reason
+ */
+type BlockReasonCategory = "full_day" | "time_slot" | "schedule_adjustment" | "lesson_restriction";
+
+function getBlockReasonCategory(reason: BlockReason | null): BlockReasonCategory | null {
+  if (reason === null) return null;
+  if (isFullDayBlockReason(reason)) return "full_day";
+  if (isTimeSlotBlockReason(reason)) return "time_slot";
+  if (isScheduleAdjustmentReason(reason)) return "schedule_adjustment";
+  if (isLessonTypeRestrictionReason(reason)) return "lesson_restriction";
+  return null;
+}
+
+/**
+ * Get time slot blocks (partial day blocks) for specific dates
+ * These are BLOCK type overrides that have from_time and till_time set
+ * Used for slot generation to exclude specific time windows
+ */
+async function getTimeSlotBlocks(
+  instructorId: string,
+  startDate: Date,
+  endDate: Date,
+  tx?: Prisma.TransactionClient
+): Promise<TimeSlotBlockInfo[]> {
+  const client = tx || prisma;
+
+  const overrides = await client.availabilityOverride.findMany({
+    where: {
+      instructor_id: instructorId,
+      type: "BLOCK",
+      deleted_at: null,
+      date: {
+        gte: startDate,
+        lte: endDate,
+      },
+      // Time slot blocks have from_time and till_time set
+      from_time: { not: null },
+      till_time: { not: null },
+      // Only include time slot block reasons
+      block_reason: { in: TIME_SLOT_BLOCK_REASONS },
+    },
+    orderBy: [{ date: "asc" }, { from_time: "asc" }],
+    select: {
+      date: true,
+      from_time: true,
+      till_time: true,
+      block_reason: true,
+      reason: true,
+    },
+  });
+
+  return overrides
+    .filter(
+      (o): o is typeof o & { from_time: string; till_time: string } =>
+        o.from_time !== null && o.till_time !== null
+    )
+    .map(o => ({
+      date: o.date,
+      from_time: o.from_time,
+      till_time: o.till_time,
+      block_reason: o.block_reason,
+      reason: o.reason,
+    }));
+}
+
+/**
+ * Lesson type restriction info for a date
+ */
+interface LessonTypeRestrictionInfo {
+  date: Date;
+  block_reason: BlockReason;
+  allowed_lesson_types: string[];
+  blocked_lesson_types: string[];
+  reason: string | null;
+}
+
+/**
+ * Get lesson type restrictions for specific dates
+ * Returns information about which lesson types are allowed/blocked on each date
+ * Used for slot generation and booking validation
+ */
+async function getLessonTypeRestrictions(
+  instructorId: string,
+  dates: Date[],
+  tx?: Prisma.TransactionClient
+): Promise<LessonTypeRestrictionInfo[]> {
+  const client = tx || prisma;
+
+  if (dates.length === 0) {
+    return [];
+  }
+
+  const minDate = dates.reduce((min, d) => (d < min ? d : min), dates[0]);
+  const maxDate = dates.reduce((max, d) => (d > max ? d : max), dates[0]);
+
+  const overrides = await client.availabilityOverride.findMany({
+    where: {
+      instructor_id: instructorId,
+      type: "BLOCK",
+      deleted_at: null,
+      date: {
+        gte: minDate,
+        lte: maxDate,
+      },
+      // Only include lesson type restriction reasons
+      block_reason: { in: LESSON_TYPE_RESTRICTION_REASONS },
+    },
+    select: {
+      date: true,
+      block_reason: true,
+      reason: true,
+    },
+  });
+
+  return overrides
+    .filter((o): o is typeof o & { block_reason: BlockReason } => o.block_reason !== null)
+    .map(o => {
+      // Determine allowed/blocked lesson types based on the restriction
+      let allowedTypes: string[];
+      let blockedTypes: string[];
+
+      switch (o.block_reason) {
+        case "VEHICLE_UNAVAILABLE":
+          // Only lessons that don't require a vehicle are allowed
+          allowedTypes = ["THEORY", "SIMULATOR"];
+          blockedTypes = ["NORMAL", "HIGHWAY", "OVERLAND", "NIGHT", "SPECIAL", "EXAM"];
+          break;
+        case "THEORY_ONLY":
+          // Only theory lessons are allowed
+          allowedTypes = ["THEORY"];
+          blockedTypes = ["NORMAL", "HIGHWAY", "OVERLAND", "NIGHT", "SPECIAL", "EXAM", "SIMULATOR"];
+          break;
+        default:
+          allowedTypes = [];
+          blockedTypes = [];
+      }
+
+      return {
+        date: o.date,
+        block_reason: o.block_reason,
+        allowed_lesson_types: allowedTypes,
+        blocked_lesson_types: blockedTypes,
+        reason: o.reason,
+      };
+    });
+}
+
+/**
+ * Get schedule adjustments (LATE_START, EARLY_FINISH) for specific dates
+ * Returns time ranges that are blocked due to schedule changes
+ */
+interface ScheduleAdjustmentInfo {
+  date: Date;
+  block_reason: BlockReason;
+  from_time: string;
+  till_time: string;
+  reason: string | null;
+}
+
+async function getScheduleAdjustments(
+  instructorId: string,
+  startDate: Date,
+  endDate: Date,
+  tx?: Prisma.TransactionClient
+): Promise<ScheduleAdjustmentInfo[]> {
+  const client = tx || prisma;
+
+  const overrides = await client.availabilityOverride.findMany({
+    where: {
+      instructor_id: instructorId,
+      type: "BLOCK",
+      deleted_at: null,
+      date: {
+        gte: startDate,
+        lte: endDate,
+      },
+      // Only include schedule adjustment reasons
+      block_reason: { in: SCHEDULE_ADJUSTMENT_REASONS },
+      // Must have time range
+      from_time: { not: null },
+      till_time: { not: null },
+    },
+    orderBy: [{ date: "asc" }, { from_time: "asc" }],
+    select: {
+      date: true,
+      block_reason: true,
+      from_time: true,
+      till_time: true,
+      reason: true,
+    },
+  });
+
+  return overrides
+    .filter(
+      (o): o is typeof o & { block_reason: BlockReason; from_time: string; till_time: string } =>
+        o.block_reason !== null && o.from_time !== null && o.till_time !== null
+    )
+    .map(o => ({
+      date: o.date,
+      block_reason: o.block_reason,
+      from_time: o.from_time,
+      till_time: o.till_time,
+      reason: o.reason,
+    }));
+}
+
+/**
  * Appointment summary for conflict check response
  */
 interface AppointmentSummary {
@@ -507,6 +772,100 @@ interface ConflictCheckResult {
   }[];
   totalAppointments: number;
   totalPendingRequests: number;
+}
+
+/**
+ * Time slot conflict check result
+ */
+interface TimeSlotConflictResult {
+  hasConflicts: boolean;
+  appointments: AppointmentSummary[];
+  pendingRequests: {
+    id: string;
+    studentName: string;
+    startTime: string;
+    endTime: string;
+  }[];
+  totalAppointments: number;
+  totalPendingRequests: number;
+}
+
+/**
+ * Check for existing appointments and pending booking requests within a specific time slot
+ * Used before blocking a time slot to warn the instructor about overlapping items
+ */
+async function checkConflictsForTimeSlot(
+  instructorId: string,
+  date: Date,
+  fromTime: string,
+  tillTime: string,
+  tx?: Prisma.TransactionClient
+): Promise<TimeSlotConflictResult> {
+  const client = tx || prisma;
+
+  // Parse time strings to create date ranges for the specific time slot
+  const dateStr = format(date, "yyyy-MM-dd");
+  const slotStart = new Date(`${dateStr}T${fromTime}:00`);
+  const slotEnd = new Date(`${dateStr}T${tillTime}:00`);
+
+  // Find appointments that overlap with the time slot
+  // An appointment overlaps if: appointment.start < slotEnd AND appointment.end > slotStart
+  const appointments = await client.trainingAppointment.findMany({
+    where: {
+      instructor_id: instructorId,
+      deleted_at: null,
+      AND: [{ start: { lt: slotEnd } }, { end: { gt: slotStart } }],
+    },
+    include: {
+      student: {
+        select: {
+          first_name: true,
+          last_name: true,
+        },
+      },
+    },
+  });
+
+  const appointmentDetails: AppointmentSummary[] = appointments.map(apt => ({
+    id: apt.id,
+    studentName: `${apt.student.first_name} ${apt.student.last_name}`,
+    startTime: format(apt.start, "HH:mm"),
+    endTime: format(apt.end, "HH:mm"),
+    type: apt.type,
+  }));
+
+  // Find pending booking requests that overlap with the time slot
+  const pendingRequests = await client.bookingRequest.findMany({
+    where: {
+      instructor_id: instructorId,
+      status: "PENDING",
+      deleted_at: null,
+      AND: [{ requested_start: { lt: slotEnd } }, { requested_end: { gt: slotStart } }],
+    },
+    include: {
+      student: {
+        select: {
+          first_name: true,
+          last_name: true,
+        },
+      },
+    },
+  });
+
+  const requestDetails = pendingRequests.map(req => ({
+    id: req.id,
+    studentName: `${req.student.first_name} ${req.student.last_name}`,
+    startTime: format(req.requested_start, "HH:mm"),
+    endTime: format(req.requested_end, "HH:mm"),
+  }));
+
+  return {
+    hasConflicts: appointments.length > 0 || pendingRequests.length > 0,
+    appointments: appointmentDetails,
+    pendingRequests: requestDetails,
+    totalAppointments: appointments.length,
+    totalPendingRequests: pendingRequests.length,
+  };
 }
 
 /**
@@ -718,7 +1077,7 @@ async function rejectPendingRequestsForDates(
               type: "booking_rejected",
               entityType: "BookingRequest",
               entityId: request.id,
-              screen: "/(student)/requests",
+              screen: "/(student)/requests-offers?tab=requests",
             },
           });
 
@@ -781,7 +1140,30 @@ export {
   getBlockOverrides,
   getBlockOverridesWithReasons,
   getAdditionOverrides,
+  getTimeSlotBlocks,
+  getLessonTypeRestrictions,
+  getScheduleAdjustments,
+  // Categorization helpers
+  isTimeSlotBlockReason,
+  isScheduleAdjustmentReason,
+  isLessonTypeRestrictionReason,
+  isFullDayBlockReason,
+  getBlockReasonCategory,
+  // Constants
+  TIME_SLOT_BLOCK_REASONS,
+  SCHEDULE_ADJUSTMENT_REASONS,
+  LESSON_TYPE_RESTRICTION_REASONS,
+  FULL_DAY_BLOCK_REASONS,
+  // Conflict checking
   checkConflictsForDates,
+  checkConflictsForTimeSlot,
   rejectPendingRequestsForDates,
   deleteAdditionsForDate,
+};
+export type {
+  TimeSlotBlockInfo,
+  TimeSlotConflictResult,
+  LessonTypeRestrictionInfo,
+  ScheduleAdjustmentInfo,
+  BlockReasonCategory,
 };

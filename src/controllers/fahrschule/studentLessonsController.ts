@@ -18,7 +18,7 @@ import { getLanguageFromReq, createResponseMessages } from "@/utils/response-tra
 const getStudentLessonsHandler: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { studentId } = req.params;
-    const { status, lesson_type, page, limit } = req.query;
+    const { status, lesson_type, class_id, page, limit } = req.query;
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
@@ -35,6 +35,7 @@ const getStudentLessonsHandler: RequestHandler = asyncHandler(async (req, res, n
       {
         status: status as "upcoming" | "past" | "all",
         lesson_type: lesson_type as string,
+        class_id: class_id as string,
       },
       {
         page: page ? parseInt(page as string) : 1,

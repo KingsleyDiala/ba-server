@@ -6,6 +6,8 @@ import {
   createLessonService,
   updateLessonService,
   deleteLessonsService,
+  getStudentTheoryLessonsService,
+  getStudentTheoryLessonDetailService,
 } from "@/services/db/fahrschule/lessonService.js";
 import { LessonBody } from "@/services/db/fahrschule/courses.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
@@ -115,10 +117,97 @@ const deleteLessonController: RequestHandler<{}, {}, { ids: string[] }> = asyncH
   }
 );
 
+// @desc    Get student's theory lessons
+// @route   GET /api/v1/fahrschule/students/:studentId/theory-lessons
+// @access  Private (Student or Admin)
+const getStudentTheoryLessonsController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { studentId } = req.params;
+    const { status, class_id, page, limit } = req.query;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    if (!studentId) {
+      res.status(400).json({
+        success: false,
+        message: rm.error.general("student_id_required"),
+      });
+      return;
+    }
+
+    const result = await getStudentTheoryLessonsService(
+      studentId,
+      {
+        status: status as "upcoming" | "past" | "all",
+        class_id: class_id as string,
+      },
+      {
+        page: page ? parseInt(page as string) : 1,
+        limit: limit ? parseInt(limit as string) : 50,
+      }
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      meta: {
+        total: result.total,
+        upcoming_count: result.upcoming_count,
+        past_count: result.past_count,
+        completed_count: result.completed_count,
+        page: page ? parseInt(page as string) : 1,
+        limit: limit ? parseInt(limit as string) : 50,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// @desc    Get a single theory lesson detail for a student
+// @route   GET /api/v1/fahrschule/students/:studentId/lessons/theory/:lessonId
+// @access  Private (Student or Admin)
+const getStudentTheoryLessonDetailController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { studentId, lessonId } = req.params;
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      if (!studentId || !lessonId) {
+        res.status(400).json({
+          success: false,
+          message: rm.error.general("missing_required_params"),
+        });
+        return;
+      }
+
+      const lesson = await getStudentTheoryLessonDetailService(lessonId, studentId);
+
+      if (!lesson) {
+        res.status(404).json({
+          success: false,
+          message: rm.error.general("lesson_not_found"),
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        data: lesson,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
   getLessonsController,
   getLessonController,
   registerLesson,
   updateLessonController,
   deleteLessonController,
+  getStudentTheoryLessonsController,
+  getStudentTheoryLessonDetailController,
 };

@@ -62,6 +62,45 @@ export interface CreateCancellationRequestData {
   reason: string;
 }
 
+// Map lesson types to their possible stored values (handles legacy German names)
+const LESSON_TYPE_ALIASES: Record<string, string[]> = {
+  THEORY: ["THEORY", "Theorie", "theorie", "THEORIE"],
+  NORMAL: ["NORMAL", "Übungsfahrt", "übungsfahrt", "ÜBUNGSFAHRT", "Normal"],
+  HIGHWAY: ["HIGHWAY", "Autobahnfahrt", "autobahnfahrt", "AUTOBAHNFAHRT", "Highway"],
+  OVERLAND: [
+    "OVERLAND",
+    "Überlandfahrt",
+    "überlandfahrt",
+    "ÜBERLANDFAHRT",
+    "Overland",
+    "CountryDrive",
+  ],
+  NIGHT: ["NIGHT", "Nachtfahrt", "nachtfahrt", "NACHTFAHRT", "Night"],
+  SPECIAL: ["SPECIAL", "Sonderfahrt", "sonderfahrt", "SONDERFAHRT", "Special"],
+  EXAM: ["EXAM", "Prüfung", "prüfung", "PRÜFUNG", "Exam"],
+};
+
+/**
+ * Get lesson type filter condition
+ * Handles case-insensitive matching and German/English variants
+ */
+function getLessonTypeFilter(lessonType: string): Prisma.TrainingAppointmentWhereInput {
+  const upperType = lessonType.toUpperCase();
+  const aliases = LESSON_TYPE_ALIASES[upperType];
+
+  if (aliases && aliases.length > 0) {
+    // Use OR condition to match any of the aliases
+    return {
+      type: { in: aliases },
+    };
+  }
+
+  // Fallback to case-insensitive matching
+  return {
+    type: { equals: lessonType, mode: "insensitive" },
+  };
+}
+
 /**
  * Get student lessons (training appointments) with filters
  */
@@ -70,6 +109,7 @@ async function getStudentLessons(
   filters: {
     status?: "upcoming" | "past" | "all";
     lesson_type?: string;
+    class_id?: string;
   } = {},
   pagination: {
     page?: number;
@@ -83,11 +123,12 @@ async function getStudentLessons(
   const skip = (page - 1) * limit;
   const now = new Date();
 
-  // Build where clause
+  // Build where clause with lesson type filter that handles aliases
   const baseWhere: Prisma.TrainingAppointmentWhereInput = {
     student_id: studentId,
     deleted_at: null,
-    ...(filters.lesson_type && { type: filters.lesson_type }),
+    ...(filters.lesson_type && getLessonTypeFilter(filters.lesson_type)),
+    ...(filters.class_id && { class_id: filters.class_id }),
   };
 
   // Add time filter based on status

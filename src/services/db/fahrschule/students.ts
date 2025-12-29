@@ -647,17 +647,40 @@ async function getStudentInstructorsService(id: string, options: { start?: strin
               }
             : {}),
         },
-        // Include relevant instructor fields
-        include: {
-          classes: { where: { deleted_at: null } },
-          vehicles: { where: { deleted_at: null } },
+        // Include relevant instructor fields for student dashboard and detail view
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+          email: true,
+          telephone: true,
+          status: true,
+          training_classes: true,
+          additional_info: true,
+          active_since: true,
           image: true,
+          classes: {
+            where: { deleted_at: null },
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+          availability: {
+            select: {
+              id: true,
+              day: true,
+              from_time: true,
+              till_time: true,
+              is_available: true,
+            },
+          },
         },
       },
     },
   });
 
-  return student.driving_instructors;
+  return student?.driving_instructors ?? [];
 }
 
 /**
