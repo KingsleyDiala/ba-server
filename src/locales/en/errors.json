@@ -167,16 +167,43 @@
     "class_error_format": "Class '{{className}}': {{errorMessage}}",
     "school_signature_required_but_not_configured": "This document requires a school signature, but no signature has been configured. Please upload a school signature in the document layout settings before generating this document."
   },
+  "booking": {
+    "theory_only_day": "This day is restricted to theory lessons only. Practical driving lessons cannot be scheduled on this date.",
+    "vehicle_unavailable_day": "No vehicle is available on this day. Please choose a different date.",
+    "lesson_type_blocked": "{{lessonType}} cannot be scheduled on this day due to instructor availability restrictions.",
+    "vehicle_required": "A vehicle is required for {{lessonType}}. Please select a vehicle.",
+    "vehicle_not_owned": "The selected vehicle does not belong to you",
+    "vehicle_already_booked": "The vehicle is already booked at this time",
+    "instructor_conflict": "The instructor already has an appointment at this time",
+    "student_conflict": "The student already has an appointment at this time",
+    "lesson_types": {
+      "NORMAL": "driving lessons",
+      "SPECIAL": "special trips",
+      "THEORY": "theory lessons",
+      "EXAM": "exam appointments",
+      "NIGHT": "night driving",
+      "HIGHWAY": "highway driving",
+      "COUNTRY": "country road driving"
+    }
+  },
   "lesson": {
     "invalid_chapters_for_course": "The following chapters do not belong to any class in this course: {{chapterNames}}. Please select chapters that belong to the course classes."
   },
   "appointment": {
-    "documents_must_be_signed": "Cannot book appointment. The following documents must be signed first: {{documentTypes}}. Please sign these documents before booking an appointment.",
-    "test_documents_must_be_signed": "Cannot book exam appointment. The following documents must be signed first: {{documentTypes}}. Please sign these documents before booking an exam appointment.",
-    "lesson_documents_must_be_signed": "Cannot assign student to lesson. The following documents must be signed first: {{documentTypes}}. Please sign these documents before joining lessons.",
+    "documents_must_be_signed": "You must sign the following documents before booking: {{documentTypes}}",
+    "test_documents_must_be_signed": "You must sign the following documents before booking an exam: {{documentTypes}}",
+    "lesson_documents_must_be_signed": "The student must sign the following documents first: {{documentTypes}}",
+    "student_documents_must_be_signed": "You must sign the following documents first: {{documentTypes}}",
     "training_contract_required": "Training Contract",
     "data_protection_required": "Data Protection Agreement",
     "terms_conditions_required": "Terms and Conditions",
+    "training_certificate_required": "Training Certificate",
+    "exam_application_required": "Exam Application",
+    "consent_form_required": "Consent Form",
+    "cost_estimate_required": "Cost Estimate",
+    "invoice_required": "Invoice",
+    "certificate_required": "Certificate",
+    "other_document_required": "Document",
     "appointment_conflict": "The appointment overlaps with another appointment: {{appointmentType}} scheduled for {{date}} from {{startTime}} to {{endTime}}. Please choose another time.",
     "already_cancelled": "This appointment has already been cancelled and cannot be cancelled again.",
     "already_refunded": "This appointment has already been refunded and cannot be cancelled again.",
@@ -302,5 +329,13 @@
     "documents_not_signed": "Required documents not signed: {{documents}}",
     "student_not_found": "Student not found",
     "exam_booking_not_eligible": "Cannot book exam. Student does not meet all eligibility requirements."
+  },
+  "studentRequest": {
+    "not_found": "Student request not found",
+    "already_assigned": "This student is already assigned to you",
+    "pending_request_exists": "There is already a pending request for this student",
+    "cannot_request_own_student": "You cannot request a student who is already assigned to you",
+    "not_authorized": "You are not authorized to perform this action",
+    "invalid_status": "This action cannot be performed for the current request status"
   }
 }

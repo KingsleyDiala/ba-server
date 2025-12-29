@@ -5,6 +5,7 @@ import prisma from "@/prismaClient.js";
 
 /**
  * Translate document types using the proper translation system
+ * Handles both old German enum values and new English enum values
  */
 export function translateDocumentTypes(
   missingDocuments: Array<{ document_type: string }>,
@@ -13,6 +14,28 @@ export function translateDocumentTypes(
   return missingDocuments
     .map(doc => {
       switch (doc.document_type) {
+        // Current English enum values (from DocumentType enum)
+        case "TRAINING_CONTRACT":
+          return serviceMessages.custom("appointment.training_contract_required");
+        case "DATA_PROTECTION":
+          return serviceMessages.custom("appointment.data_protection_required");
+        case "TERMS_AND_CONDITIONS":
+          return serviceMessages.custom("appointment.terms_conditions_required");
+        case "TRAINING_CERTIFICATE":
+          return serviceMessages.custom("appointment.training_certificate_required");
+        case "EXAM_APPLICATION":
+          return serviceMessages.custom("appointment.exam_application_required");
+        case "CONSENT_FORM":
+          return serviceMessages.custom("appointment.consent_form_required");
+        case "COST_ESTIMATE":
+          return serviceMessages.custom("appointment.cost_estimate_required");
+        case "INVOICE":
+          return serviceMessages.custom("appointment.invoice_required");
+        case "CERTIFICATE":
+          return serviceMessages.custom("appointment.certificate_required");
+        case "OTHER":
+          return serviceMessages.custom("appointment.other_document_required");
+        // Old German enum values (legacy support)
         case "AUSBILDUNGSVERTRAG":
           return serviceMessages.custom("appointment.training_contract_required");
         case "DATENSCHUTZ":
@@ -20,6 +43,7 @@ export function translateDocumentTypes(
         case "AGB":
           return serviceMessages.custom("appointment.terms_conditions_required");
         default:
+          // For any unknown document type, return the raw value as fallback
           return doc.document_type;
       }
     })

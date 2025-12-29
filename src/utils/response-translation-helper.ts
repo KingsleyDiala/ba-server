@@ -1,28 +1,85 @@
 import { Request } from "express";
-import { translateSuccess, translateError, getLanguageFromRequest } from "./translate.js";
+import {
+  translateSuccess,
+  translateError,
+  getLanguageFromRequest,
+  SupportedLanguage,
+  TranslationOptions,
+  DEFAULT_LANGUAGE,
+  PRIMARY_LANGUAGE,
+} from "./translate.js";
 
 /**
- * Helper to create translated response messages
+ * Response Translation Helper
+ *
+ * Provides pre-built translation message factories for HTTP response messages.
+ * Used primarily in controllers to generate localized success and error messages.
+ *
+ * @example
+ * ```typescript
+ * const messages = createResponseMessages(getLanguageFromReq(req));
+ * res.json({ message: messages.user.profileUpdated() });
+ * ```
  */
-export function createResponseTranslator(req?: Request) {
-  const language = req ? getLanguageFromRequest(req) : "en";
+
+// =============================================================================
+// Types
+// =============================================================================
+
+/** Response translator with convenience methods */
+export interface ResponseTranslator {
+  /** Current language code */
+  language: SupportedLanguage;
+  /** Translate a success message */
+  success: (key: string, options?: TranslationOptions) => string;
+  /** Translate an error message */
+  error: (key: string, options?: TranslationOptions) => string;
+}
+
+// =============================================================================
+// Response Translator Factory
+// =============================================================================
+
+/**
+ * Create a response translator for a specific request
+ *
+ * @param req - Express request object (optional)
+ * @returns Translator with success and error methods
+ */
+export function createResponseTranslator(req?: Request): ResponseTranslator {
+  const language = req ? getLanguageFromRequest(req) : DEFAULT_LANGUAGE;
 
   return {
     language,
-    success: (key: string, options?: any) => translateSuccess(key, language, options),
-    error: (key: string, options?: any) => translateError(key, language, options),
+    success: (key: string, options?: TranslationOptions) =>
+      translateSuccess(key, language, options),
+    error: (key: string, options?: TranslationOptions) => translateError(key, language, options),
   };
 }
 
+// =============================================================================
+// Response Messages Factory
+// =============================================================================
+
 /**
- * Create response messages object for a specific language
+ * Create pre-built response messages for a specific language
+ *
+ * Provides a structured object with all common success and error messages
+ * organized by domain (auth, user, student, etc.).
+ *
+ * @param language - Language code (defaults to English)
+ * @returns Object with categorized message functions
  */
-export function createResponseMessages(language: string = "en") {
-  const tSuccess = (key: string, options?: any) => translateSuccess(key, language, options);
-  const tError = (key: string, options?: any) => translateError(key, language, options);
+export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
+  const tSuccess = (key: string, options?: TranslationOptions) =>
+    translateSuccess(key, language, options);
+  const tError = (key: string, options?: TranslationOptions) =>
+    translateError(key, language, options);
 
   return {
-    // Authentication messages
+    // =========================================================================
+    // Authentication Messages
+    // =========================================================================
     auth: {
       loginSuccess: () => tSuccess("auth.login_success"),
       logoutSuccess: () => tSuccess("auth.logout_success"),
@@ -43,7 +100,9 @@ export function createResponseMessages(language: string = "en") {
       pushTokenRemoved: () => tSuccess("auth.push_token_removed"),
     },
 
-    // User messages
+    // =========================================================================
+    // User Messages
+    // =========================================================================
     user: {
       profileUpdated: () => tSuccess("user.profile_updated"),
       accountActivated: () => tSuccess("user.account_activated"),
@@ -56,7 +115,9 @@ export function createResponseMessages(language: string = "en") {
       usersDeleted: () => tSuccess("user.users_deleted"),
     },
 
-    // Student messages
+    // =========================================================================
+    // Student Messages
+    // =========================================================================
     student: {
       studentsRetrieved: () => tSuccess("student.students_retrieved"),
       studentRetrieved: () => tSuccess("student.student_retrieved"),
@@ -77,7 +138,9 @@ export function createResponseMessages(language: string = "en") {
       notFound: () => tError("student.not_found"),
     },
 
-    // Document messages
+    // =========================================================================
+    // Document Messages
+    // =========================================================================
     document: {
       templateCreated: () => tSuccess("document.template_created"),
       templateUpdated: () => tSuccess("document.template_updated"),
@@ -91,7 +154,9 @@ export function createResponseMessages(language: string = "en") {
       expiringDocumentsRetrieved: () => tSuccess("document.expiring_documents_retrieved"),
     },
 
-    // General messages
+    // =========================================================================
+    // General Messages
+    // =========================================================================
     general: {
       operationCompleted: () => tSuccess("general.operation_completed"),
       dataSaved: () => tSuccess("general.data_saved"),
@@ -105,7 +170,9 @@ export function createResponseMessages(language: string = "en") {
       emailSent: () => tSuccess("general.email_sent"),
     },
 
-    // Admin messages
+    // =========================================================================
+    // Admin Messages
+    // =========================================================================
     admin: {
       cronJobsStatusRetrieved: () => tSuccess("admin.cron_jobs_status_retrieved"),
       sessionStatisticsRetrieved: () => tSuccess("admin.session_statistics_retrieved"),
@@ -121,14 +188,18 @@ export function createResponseMessages(language: string = "en") {
       loginLogCleanupError: () => tSuccess("admin.login_log_cleanup_error"),
     },
 
-    // Role messages
+    // =========================================================================
+    // Role Messages
+    // =========================================================================
     role: {
       assigned: () => tSuccess("role.assigned"),
       removed: () => tSuccess("role.removed"),
       created: () => tSuccess("role.created"),
     },
 
-    // File messages
+    // =========================================================================
+    // File Messages
+    // =========================================================================
     file: {
       fileUploaded: () => tSuccess("file.fileUploaded"),
       filesUploaded: () => tSuccess("file.filesUploaded"),
@@ -138,12 +209,14 @@ export function createResponseMessages(language: string = "en") {
       fileDeleted: () => tSuccess("file.fileDeleted"),
       filesDeleted: () => tSuccess("file.filesDeleted"),
       analyticsRetrieved: () => tSuccess("file.analyticsRetrieved"),
-      // Legacy support
+      // Legacy aliases
       uploaded: () => tSuccess("file.fileUploaded"),
       deleted: () => tSuccess("file.fileDeleted"),
     },
 
-    // Appointment messages
+    // =========================================================================
+    // Appointment Messages
+    // =========================================================================
     appointment: {
       created: () => tSuccess("appointment.created"),
       updated: () => tSuccess("appointment.updated"),
@@ -153,7 +226,9 @@ export function createResponseMessages(language: string = "en") {
       deletedMultiple: () => tSuccess("appointment.deleted_multiple"),
     },
 
-    // Lesson messages
+    // =========================================================================
+    // Lesson Messages
+    // =========================================================================
     lesson: {
       created: () => tSuccess("lesson.created"),
       updated: () => tSuccess("lesson.updated"),
@@ -162,7 +237,9 @@ export function createResponseMessages(language: string = "en") {
       chaptersRetrieved: () => tSuccess("lesson.chapters_retrieved"),
     },
 
-    // Attendance messages
+    // =========================================================================
+    // Attendance Messages
+    // =========================================================================
     attendance: {
       retrieved: () => tSuccess("attendance.retrieved"),
       attendancesRetrieved: () => tSuccess("attendance.attendances_retrieved"),
@@ -171,7 +248,9 @@ export function createResponseMessages(language: string = "en") {
       bulkUpdated: () => tSuccess("attendance.bulk_updated"),
     },
 
-    // Lesson Template messages
+    // =========================================================================
+    // Lesson Template Messages
+    // =========================================================================
     lessonTemplate: {
       templateCreated: () => tSuccess("lessonTemplate.templateCreated"),
       templateUpdated: () => tSuccess("lessonTemplate.templateUpdated"),
@@ -180,7 +259,9 @@ export function createResponseMessages(language: string = "en") {
       templateDeleted: () => tSuccess("lessonTemplate.templateDeleted"),
     },
 
-    // Course messages
+    // =========================================================================
+    // Course Messages
+    // =========================================================================
     course: {
       created: () => tSuccess("course.created"),
       updated: () => tSuccess("course.updated"),
@@ -190,7 +271,9 @@ export function createResponseMessages(language: string = "en") {
       coursesDeleted: () => tSuccess("course.courses_deleted"),
     },
 
-    // Test Plan messages
+    // =========================================================================
+    // Test Plan Messages
+    // =========================================================================
     testPlan: {
       retrieved: () => tSuccess("testPlan.retrieved"),
       testPlansRetrieved: () => tSuccess("testPlan.test_plans_retrieved"),
@@ -201,7 +284,9 @@ export function createResponseMessages(language: string = "en") {
       testPlansDeleted: () => tSuccess("testPlan.test_plans_deleted"),
     },
 
-    // Notification messages
+    // =========================================================================
+    // Notification Messages
+    // =========================================================================
     notification: {
       retrieved: () => tSuccess("notification.retrieved"),
       retrievedSingle: () => tSuccess("notification.retrieved_single"),
@@ -214,7 +299,20 @@ export function createResponseMessages(language: string = "en") {
       statsRetrieved: () => tSuccess("notification.stats_retrieved"),
     },
 
-    // License messages
+    // =========================================================================
+    // Student Request Messages
+    // =========================================================================
+    studentRequest: {
+      created: () => tSuccess("studentRequest.created"),
+      autoApproved: () => tSuccess("studentRequest.autoApproved"),
+      approved: () => tSuccess("studentRequest.approved"),
+      rejected: () => tSuccess("studentRequest.rejected"),
+      cancelled: () => tSuccess("studentRequest.cancelled"),
+    },
+
+    // =========================================================================
+    // License Messages
+    // =========================================================================
     license: {
       // Existing licenses
       existingLicensesRetrieved: () => tSuccess("license.existing_licenses_retrieved"),
@@ -254,7 +352,9 @@ export function createResponseMessages(language: string = "en") {
       defaultRulesImported: () => tSuccess("license.default_rules_imported"),
     },
 
-    // Error messages (for consistency)
+    // =========================================================================
+    // Error Messages
+    // =========================================================================
     error: {
       auth: {
         invalidCredentials: () => tError("auth.invalid_credentials"),
@@ -345,43 +445,78 @@ export function createResponseMessages(language: string = "en") {
         examBookingNotEligible: () => tError("license.exam_booking_not_eligible"),
         studentNotEnrolled: () => tError("license.student_not_enrolled"),
       },
-      general: (key: string, options?: any) => tError(key, options),
+      studentRequest: {
+        notFound: () => tError("studentRequest.not_found"),
+        alreadyAssigned: () => tError("studentRequest.already_assigned"),
+        pendingRequestExists: () => tError("studentRequest.pending_request_exists"),
+        cannotRequestOwnStudent: () => tError("studentRequest.cannot_request_own_student"),
+        notAuthorized: () => tError("studentRequest.not_authorized"),
+        invalidStatus: () => tError("studentRequest.invalid_status"),
+        missingFields: () => tError("validation.missingFields"),
+        invalidReason: () => tError("validation.invalidField", { field: "reason" }),
+        invalidRejectionReason: () =>
+          tError("validation.invalidField", { field: "rejection_reason" }),
+      },
+      /** Generic error translation for custom keys */
+      general: (key: string, options?: TranslationOptions) => tError(key, options),
     },
   };
 }
 
+// =============================================================================
+// Language Extraction Utilities
+// =============================================================================
+
 /**
- * Get language from request object (with fallback)
- * Prioritizes Accept-Language header for mobile clients, then falls back to middleware/cookies
+ * Get language from request object with comprehensive fallback chain
+ *
+ * Priority order:
+ * 1. Accept-Language header (mobile clients explicitly send this)
+ * 2. i18next middleware method
+ * 3. req.language property
+ * 4. Language cookie
+ * 5. Default to German (primary app language)
+ *
+ * @param req - Request object (can be partial)
+ * @returns Language code
  */
-export function getLanguageFromReq(req: any): string {
-  // 1. PRIORITY: Check Accept-Language header first (mobile clients explicitly send this)
-  // This takes precedence because mobile clients set their locale directly in the header
-  const acceptLanguage = req?.headers?.["accept-language"];
+export function getLanguageFromReq(req: unknown): SupportedLanguage {
+  const request = req as Record<string, unknown> | undefined;
+
+  // 1. Check Accept-Language header first (mobile clients explicitly send this)
+  const headers = request?.headers as Record<string, string> | undefined;
+  const acceptLanguage = headers?.["accept-language"];
   if (acceptLanguage) {
-    // Extract first language code (e.g., "en-US,en;q=0.9" -> "en")
     const lang = acceptLanguage.split(",")[0]?.split("-")[0]?.toLowerCase();
     if (lang === "de" || lang === "en") {
       return lang;
     }
   }
 
-  // 2. Try i18next middleware method (for web clients with proper cookies)
-  if (req?.getLanguage) {
-    return req.getLanguage();
+  // 2. Try i18next middleware method
+  if (typeof request?.getLanguage === "function") {
+    const lang = (request.getLanguage as () => string)();
+    if (lang === "de" || lang === "en") {
+      return lang;
+    }
   }
 
   // 3. Try language property (set by middleware)
-  if (req?.language) {
-    return req.language;
+  const langProp = request?.language;
+  if (langProp === "de" || langProp === "en") {
+    return langProp;
   }
 
   // 4. Try language cookie
-  const cookieLanguage = req?.cookies?.language;
+  const cookies = request?.cookies as Record<string, string> | undefined;
+  const cookieLanguage = cookies?.language;
   if (cookieLanguage === "de" || cookieLanguage === "en") {
     return cookieLanguage;
   }
 
   // 5. Default to German (primary app language)
-  return "de";
+  return PRIMARY_LANGUAGE;
 }
+
+// Re-export types for convenience
+export type { SupportedLanguage, TranslationOptions };

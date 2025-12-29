@@ -226,5 +226,12 @@
     "finalized": "Invoice finalized and sent successfully",
     "voided": "Invoice voided successfully",
     "credit_note_created": "Credit note created successfully"
+  },
+  "studentRequest": {
+    "created": "Student request created successfully",
+    "autoApproved": "Student assigned successfully",
+    "approved": "Transfer request approved",
+    "rejected": "Transfer request rejected",
+    "cancelled": "Transfer request cancelled"
   }
 }

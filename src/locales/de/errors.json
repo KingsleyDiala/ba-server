@@ -167,16 +167,43 @@
     "class_error_format": "Klasse '{{className}}': {{errorMessage}}",
     "school_signature_required_but_not_configured": "Dieses Dokument erfordert eine Fahrschul-Unterschrift, aber es wurde keine Unterschrift konfiguriert. Bitte laden Sie eine Fahrschul-Unterschrift in den Dokumentlayout-Einstellungen hoch, bevor Sie dieses Dokument generieren."
   },
+  "booking": {
+    "theory_only_day": "Dieser Tag ist nur für Theorieunterricht vorgesehen. Praktische Fahrstunden können an diesem Datum nicht geplant werden.",
+    "vehicle_unavailable_day": "An diesem Tag ist kein Fahrzeug verfügbar. Bitte wählen Sie ein anderes Datum.",
+    "lesson_type_blocked": "{{lessonType}} können an diesem Tag aufgrund von Verfügbarkeitsbeschränkungen des Fahrlehrers nicht geplant werden.",
+    "vehicle_required": "Für {{lessonType}} ist ein Fahrzeug erforderlich. Bitte wählen Sie ein Fahrzeug aus.",
+    "vehicle_not_owned": "Das ausgewählte Fahrzeug gehört nicht zu Ihnen",
+    "vehicle_already_booked": "Das Fahrzeug ist zu diesem Zeitpunkt bereits gebucht",
+    "instructor_conflict": "Der Fahrlehrer hat bereits einen Termin zu dieser Zeit",
+    "student_conflict": "Der Fahrschüler hat bereits einen Termin zu dieser Zeit",
+    "lesson_types": {
+      "NORMAL": "Fahrstunden",
+      "SPECIAL": "Sonderfahrten",
+      "THEORY": "Theorieunterricht",
+      "EXAM": "Prüfungstermine",
+      "NIGHT": "Nachtfahrten",
+      "HIGHWAY": "Autobahnfahrten",
+      "COUNTRY": "Überlandfahrten"
+    }
+  },
   "lesson": {
     "invalid_chapters_for_course": "Die folgenden Kapitel gehören zu keiner Klasse in diesem Kurs: {{chapterNames}}. Bitte wählen Sie Kapitel aus, die zu den Kursklassen gehören."
   },
   "appointment": {
-    "documents_must_be_signed": "Der Termin kann nicht gebucht werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie einen Termin buchen.",
-    "test_documents_must_be_signed": "Der Prüfungstermin kann nicht gebucht werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie einen Prüfungstermin buchen.",
-    "lesson_documents_must_be_signed": "Der Schüler kann nicht zur Unterrichtsstunde hinzugefügt werden. Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}. Bitte unterschreiben Sie diese Dokumente, bevor Sie am Unterricht teilnehmen.",
+    "documents_must_be_signed": "Folgende Dokumente müssen vor der Buchung unterschrieben werden: {{documentTypes}}",
+    "test_documents_must_be_signed": "Folgende Dokumente müssen vor der Prüfungsbuchung unterschrieben werden: {{documentTypes}}",
+    "lesson_documents_must_be_signed": "Der Schüler muss folgende Dokumente zuerst unterschreiben: {{documentTypes}}",
+    "student_documents_must_be_signed": "Folgende Dokumente müssen zuerst unterschrieben werden: {{documentTypes}}",
     "training_contract_required": "Ausbildungsvertrag",
     "data_protection_required": "Datenschutzvereinbarung",
     "terms_conditions_required": "Allgemeine Geschäftsbedingungen",
+    "training_certificate_required": "Ausbildungsbescheinigung",
+    "exam_application_required": "Prüfungsantrag",
+    "consent_form_required": "Einverständniserklärung",
+    "cost_estimate_required": "Kostenvoranschlag",
+    "invoice_required": "Rechnung",
+    "certificate_required": "Zertifikat",
+    "other_document_required": "Dokument",
     "appointment_conflict": "Der Termin überschneidet sich mit einem anderen Termin: {{appointmentType}} der für den {{date}} von {{startTime}} bis {{endTime}} Uhr angesetzt ist. Wähle einen anderen Termin.",
     "already_cancelled": "Dieser Termin wurde bereits storniert und kann nicht erneut storniert werden.",
     "already_refunded": "Dieser Termin wurde bereits erstattet und kann nicht erneut storniert werden.",
@@ -319,5 +346,13 @@
     "original_invoice_required": "Originalrechnung für Gutschrift erforderlich",
     "invalid_invoice_type": "Ungültiger Rechnungstyp",
     "missing_required_fields": "Fehlende erforderliche Felder gemäß §14 UStG"
+  },
+  "studentRequest": {
+    "not_found": "Fahrschüler-Anfrage nicht gefunden",
+    "already_assigned": "Dieser Fahrschüler ist bereits Ihnen zugewiesen",
+    "pending_request_exists": "Es gibt bereits eine ausstehende Anfrage für diesen Fahrschüler",
+    "cannot_request_own_student": "Sie können keinen Fahrschüler anfordern, der bereits Ihnen zugewiesen ist",
+    "not_authorized": "Sie sind nicht berechtigt, diese Aktion auszuführen",
+    "invalid_status": "Diese Aktion kann für den aktuellen Anfragestatus nicht ausgeführt werden"
   }
 }

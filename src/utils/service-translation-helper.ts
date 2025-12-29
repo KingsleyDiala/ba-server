@@ -1,15 +1,54 @@
-import { translateError, translateSuccess } from "./translate.js";
+import {
+  translateError,
+  translateSuccess,
+  TranslationOptions,
+  DEFAULT_LANGUAGE,
+} from "./translate.js";
 
 /**
- * Service-level translation helper for backend services
- * Uses default language (English) since services don't have access to request context
+ * Service Translation Helper
+ *
+ * Provides pre-built translation message factories for backend services.
+ * Unlike the response helper (which extracts language from requests),
+ * this helper is used in services that don't have access to request context.
+ *
+ * @example
+ * ```typescript
+ * const sm = createServiceMessages(student.language || "de");
+ * throw new BadRequestError(sm.validation.notFound("Student"));
+ * ```
  */
-export function createServiceMessages(language: string = "en") {
-  const tError = (key: string, options?: any) => translateError(key, language, options);
-  const tSuccess = (key: string, options?: any) => translateSuccess(key, language, options);
+
+// =============================================================================
+// Types
+// =============================================================================
+
+/** Service messages factory return type */
+export type ServiceMessages = ReturnType<typeof createServiceMessages>;
+
+// =============================================================================
+// Service Messages Factory
+// =============================================================================
+
+/**
+ * Create pre-built service messages for a specific language
+ *
+ * Provides a structured object with all common error and success messages
+ * organized by domain, designed for use in service layer code.
+ *
+ * @param language - Language code (defaults to English)
+ * @returns Object with categorized message functions
+ */
+export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
+  const tError = (key: string, options?: TranslationOptions) =>
+    translateError(key, language, options);
+  const tSuccess = (key: string, options?: TranslationOptions) =>
+    translateSuccess(key, language, options);
 
   return {
-    // Server/General errors
+    // =========================================================================
+    // Server/General Errors
+    // =========================================================================
     server: {
       internalError: () => tError("server.internal_error"),
       notFound: () => tError("server.not_found"),
@@ -19,7 +58,9 @@ export function createServiceMessages(language: string = "en") {
       conflict: () => tError("server.conflict"),
     },
 
-    // Authentication service errors
+    // =========================================================================
+    // Authentication Service Errors
+    // =========================================================================
     auth: {
       accountNotFound: () => tError("auth.account_not_found"),
       invalidCredentials: () => tError("auth.invalid_credentials"),
@@ -44,7 +85,9 @@ export function createServiceMessages(language: string = "en") {
       authenticationRequired: () => tError("auth.authentication_required"),
     },
 
-    // Database service errors
+    // =========================================================================
+    // Database Service Errors
+    // =========================================================================
     database: {
       connectionFailed: () => tError("database.connection_failed"),
       queryFailed: () => tError("database.query_failed"),
@@ -52,7 +95,9 @@ export function createServiceMessages(language: string = "en") {
       recordNotFound: () => tError("database.record_not_found"),
     },
 
-    // File service errors
+    // =========================================================================
+    // File Service Errors
+    // =========================================================================
     file: {
       uploadFailed: () => tError("file.upload_failed"),
       fileTooLarge: () => tError("file.file_too_large"),
@@ -63,8 +108,11 @@ export function createServiceMessages(language: string = "en") {
       noFileIdProvided: () => tError("file.no_file_id_provided"),
     },
 
-    // Validation service errors
+    // =========================================================================
+    // Validation Service Errors
+    // =========================================================================
     validation: {
+      // Field requirements
       idRequired: (entity: string) => tError("validation.id_required", { entity }),
       idsRequired: (entity: string) => tError("validation.ids_required", { entity }),
       fieldRequired: (field: string) => tError("validation.field_required", { field }),
@@ -73,10 +121,14 @@ export function createServiceMessages(language: string = "en") {
       invalidFormat: (field: string) => tError("validation.invalid_format", { field }),
       invalidStatus: (entity: string, status: string) =>
         tError("validation.invalid_status", { entity, status }),
+
+      // Attendance validation
       cannotModifySignedAttendance: () => tError("validation.cannot_modify_signed_attendance"),
       lessonCompletedOrCancelled: (status: string) =>
         tError("validation.lesson_completed_or_cancelled", { status }),
       cannotSignBeforeLessonStart: () => tError("validation.cannot_sign_before_lesson_start"),
+
+      // Lesson deletion/modification constraints
       cannotDeleteLessonWithSignatures: (count: number) =>
         tError("validation.cannot_delete_lesson_with_signatures", { count }),
       cannotCancelLessonWithSignatures: (count: number) =>
@@ -84,6 +136,8 @@ export function createServiceMessages(language: string = "en") {
       cannotRemoveSignedStudent: () => tError("validation.cannot_remove_signed_student"),
       lessonOutsideCourseDates: (courseStart: string, courseEnd: string) =>
         tError("validation.lesson_outside_course_dates", { courseStart, courseEnd }),
+
+      // Chapter/Student modification constraints
       cannotRemoveChaptersWithSignatures: (count: number) =>
         tError("validation.cannot_remove_chapters_with_signatures", { count }),
       cannotAddStudentsWithSignatures: (count: number) =>
@@ -92,6 +146,8 @@ export function createServiceMessages(language: string = "en") {
         tError("validation.cannot_change_instructor_with_signatures", { count }),
       cannotChangeDatetimeWithSignatures: (count: number) =>
         tError("validation.cannot_change_datetime_with_signatures", { count }),
+
+      // Course constraints
       cannotDeleteCourseWithSignatures: (count: number) =>
         tError("validation.cannot_delete_course_with_signatures", { count }),
       cannotDeleteCompletedCourse: () => tError("validation.cannot_delete_completed_course"),
@@ -105,31 +161,40 @@ export function createServiceMessages(language: string = "en") {
         tError("validation.cannot_remove_student_with_progress", { studentName, count }),
       cannotRemoveStudentWithSignatures: (studentName: string, count: number) =>
         tError("validation.cannot_remove_student_with_signatures", { studentName, count }),
+
+      // Instructor constraints
       cannotDeleteInstructorWithFutureLessons: (count: number) =>
         tError("validation.cannot_delete_instructor_with_future_lessons", { count }),
       cannotDeleteInstructorWithSignatures: (count: number) =>
         tError("validation.cannot_delete_instructor_with_signatures", { count }),
       cannotCompleteCourseWithPendingAttendances: (count: number) =>
         tError("validation.cannot_complete_course_with_pending_attendances", { count }),
+
+      // Record lookup
       recordNotFound: (entity: string) => tError("validation.record_not_found", { entity }),
       recordsNotFound: (entities: string) => tError("validation.records_not_found", { entities }),
       invalidIds: (entity: string, ids: string) =>
         tError("validation.invalid_ids", { entity, ids }),
       alreadyExists: (entity: string) => tError("validation.already_exists", { entity }),
       notFound: (entity: string) => tError("validation.not_found", { entity }),
+
+      // Email validation
       emailAlreadyInUse: () => tError("validation.email_already_in_use"),
       emailInvalidFormat: () => tError("validation.email_invalid_format"),
       emailDisposable: () => tError("validation.email_disposable"),
       emailUndeliverable: () => tError("validation.email_undeliverable"),
       emailValidationWarning: (reason: string) =>
         tError("validation.email_validation_warning", { reason }),
-      // Success messages
+
+      // Email validation success
       emailAvailable: () => tSuccess("validation.email_available"),
       emailValid: () => tSuccess("validation.email_valid"),
       emailAvailableBasic: () => tSuccess("validation.email_available_basic"),
     },
 
-    // General service errors
+    // =========================================================================
+    // General Service Errors
+    // =========================================================================
     general: {
       databaseError: () => tError("general.database_error"),
       recordCreationFailed: () => tError("general.record_creation_failed"),
@@ -143,20 +208,27 @@ export function createServiceMessages(language: string = "en") {
       prismaError: () => tError("general.prisma_error"),
     },
 
-    // Admin service errors
+    // =========================================================================
+    // Admin Service Errors
+    // =========================================================================
     admin: {
       invalidDaysParameter: () => tError("admin.invalid_days_parameter"),
     },
 
-    // Role service errors
+    // =========================================================================
+    // Role Service Errors
+    // =========================================================================
     role: {
       accountIdRequired: () => tError("role.account_id_required"),
       accountIdAndRoleIdRequired: () => tError("role.account_id_and_role_id_required"),
       roleNameRequired: () => tError("role.role_name_required"),
     },
 
-    // Document service errors
+    // =========================================================================
+    // Document Service Messages
+    // =========================================================================
     document: {
+      // Template errors
       templateCreationFailed: () => tError("document.template_creation_failed"),
       templateUpdateFailed: () => tError("document.template_update_failed"),
       templateDeletionFailed: () => tError("document.template_deletion_failed"),
@@ -172,6 +244,8 @@ export function createServiceMessages(language: string = "en") {
       templateNotFound: () => tError("document.template_not_found"),
       templateHasActiveDocuments: () => tError("document.template_has_active_documents"),
       noActiveTemplateVersion: () => tError("document.no_active_template_version"),
+
+      // Document errors
       generationFailed: () => tError("document.generation_failed"),
       signingFailed: () => tError("document.signing_failed"),
       documentNotFound: () => tError("document.document_not_found"),
@@ -190,8 +264,9 @@ export function createServiceMessages(language: string = "en") {
       noPriceListConfigured: () => tError("document.no_price_list_configured"),
       pricingNotConfigured: (entryType: string, licenseClass: string) =>
         tError("document.pricing_not_configured", { entryType, licenseClass }),
+
+      // Document success messages
       autoGeneratedNote: () => tSuccess("document.auto_generated_note"),
-      // Success messages
       templateCreated: () => tSuccess("document.template_created"),
       templateUpdated: () => tSuccess("document.template_updated"),
       templateDeleted: () => tSuccess("document.template_deleted"),
@@ -203,7 +278,9 @@ export function createServiceMessages(language: string = "en") {
       autoGenerated: () => tSuccess("document.auto_generated"),
     },
 
-    // Instructor service messages
+    // =========================================================================
+    // Instructor Service Messages
+    // =========================================================================
     instructor: {
       studentsAssigned: (count: number) => tSuccess("instructor.students_assigned", { count }),
       studentUnassigned: () => tSuccess("instructor.student_unassigned"),
@@ -211,25 +288,56 @@ export function createServiceMessages(language: string = "en") {
       vehicleUnassigned: () => tSuccess("instructor.vehicle_unassigned"),
     },
 
-    // License validation service messages
+    // =========================================================================
+    // Booking Service Messages
+    // =========================================================================
+    booking: {
+      /** Translate a lesson type code to human-readable text */
+      translateLessonType: (lessonType: string) =>
+        tError(`booking.lesson_types.${lessonType}`) || lessonType,
+      theoryOnlyDay: () => tError("booking.theory_only_day"),
+      vehicleUnavailableDay: () => tError("booking.vehicle_unavailable_day"),
+      /** Lesson type blocked - pass already translated lesson type */
+      lessonTypeBlocked: (translatedLessonType: string) =>
+        tError("booking.lesson_type_blocked", { lessonType: translatedLessonType }),
+      vehicleRequired: (translatedLessonType: string) =>
+        tError("booking.vehicle_required", { lessonType: translatedLessonType }),
+      vehicleNotOwned: () => tError("booking.vehicle_not_owned"),
+      vehicleAlreadyBooked: () => tError("booking.vehicle_already_booked"),
+      instructorConflict: () => tError("booking.instructor_conflict"),
+      studentConflict: () => tError("booking.student_conflict"),
+    },
+
+    // =========================================================================
+    // License Validation Service Messages
+    // =========================================================================
     license: {
+      // Class validation
       classNotFound: () => tError("license.class_not_found"),
       noAgeRestrictions: () => tError("license.no_age_restrictions"),
       ageRequirementNotMet: (minAge: number, studentAge: number) =>
         tError("license.age_requirement_not_met", { minAge, studentAge }),
       examAgeNotMet: (minAge: number, studentAge: number) =>
         tError("license.exam_age_not_met", { minAge, studentAge }),
+
+      // Prerequisites
       noPrerequisitesRequired: () => tError("license.no_prerequisites_required"),
       missingPrerequisites: (classes: string) =>
         tError("license.missing_prerequisites", { classes }),
       holdingPeriodNotMet: (className: string, minMonths: number, currentMonths: number) =>
         tError("license.holding_period_not_met", { className, minMonths, currentMonths }),
+
+      // Documents
       missingOrExpiredDocuments: (documents: string) =>
         tError("license.missing_or_expired_documents", { documents }),
+
+      // Verification status
       pendingLicenseVerification: (classes: string) =>
         tError("license.pending_license_verification", { classes }),
       rejectedLicenseVerification: (classes: string) =>
         tError("license.rejected_license_verification", { classes }),
+
+      // Special cases
       bf17Eligible: () => tError("license.bf17_eligible"),
       trainingCreditsApply: (creditInfo: string) =>
         tError("license.training_credits_apply", { creditInfo }),
@@ -239,7 +347,8 @@ export function createServiceMessages(language: string = "en") {
         tError("license.cannot_start_training", { className }),
       prerequisiteCheckSkipped: (message: string) =>
         tError("license.prerequisite_check_skipped", { message }),
-      // Exam eligibility errors
+
+      // Exam eligibility
       duplicateExamBooking: (examType: string, className: string, date: string) =>
         tError("license.duplicate_exam_booking", { examType, className, date }),
       examAlreadyPassed: (examType: string, className: string, date: string) =>
@@ -257,12 +366,31 @@ export function createServiceMessages(language: string = "en") {
       studentNotFound: () => tError("license.student_not_found"),
     },
 
-    // Custom error (fallback for specific cases)
-    custom: (key: string, options?: any) => tError(key, options),
+    // =========================================================================
+    // Custom Translation (Fallback)
+    // =========================================================================
+
+    /**
+     * Translate a custom error key
+     * Use this for specific cases not covered by the structured messages
+     */
+    custom: (key: string, options?: TranslationOptions) => tError(key, options),
+
+    /**
+     * Translate a custom success key
+     */
+    customSuccess: (key: string, options?: TranslationOptions) => tSuccess(key, options),
   };
 }
 
+// =============================================================================
+// Default Instance
+// =============================================================================
+
 /**
- * Default service messages (English)
+ * Default service messages instance (English)
+ *
+ * Use this when you don't have access to a specific language preference.
+ * For user-facing messages, prefer creating a new instance with the user's language.
  */
-export const serviceMessages = createServiceMessages("en");
+export const serviceMessages = createServiceMessages(DEFAULT_LANGUAGE);
