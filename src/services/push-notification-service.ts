@@ -407,6 +407,16 @@ export const notificationTemplates = {
       entityType: "BookingRequest",
     },
   }),
+
+  // Instructor withdrew lesson offer (sent to student)
+  lessonOfferWithdrawn: (instructorName: string, lessonDate: string) => ({
+    title: "Angebot zurückgezogen",
+    body: `${instructorName} hat das Fahrstundenangebot für ${lessonDate} zurückgezogen.`,
+    data: {
+      type: "lesson_offer_withdrawn",
+      entityType: "BookingRequest",
+    },
+  }),
 };
 
 export { expo };

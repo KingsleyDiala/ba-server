@@ -249,47 +249,50 @@ model VerificationToken {
 }
 
 model DrivingInstructor {
-  id                     String                     @id @db.VarChar(10)
-  first_name             String                     @db.VarChar(25)
-  last_name              String                     @db.VarChar(25)
-  middle_name            String?                    @db.VarChar(25)
-  gender                 String                     @db.VarChar(15)
-  birthday               String                     @db.VarChar(10)
-  email                  String                     @unique @db.VarChar(50)
-  telephone              String                     @db.VarChar(20)
-  address                String?                    @db.VarChar(80)
-  city                   String?                    @db.VarChar(30)
-  postcode               String?                    @db.VarChar(10)
-  training_classes       String[]
-  active_since           DateTime?                  @default(now())
-  active_till            DateTime?
-  also_active_at         String?                    @db.VarChar(50)
-  password               String?                    @db.VarChar(200)
-  created_at             DateTime                   @default(now())
-  deleted_at             DateTime?                  @db.Timestamp(6)
-  archived_at            DateTime?                  @db.Timestamp(6)
-  country                String?                    @db.VarChar(50)
-  salutation             String?                    @db.VarChar(10)
-  additional_info        String?                    @db.VarChar(500)
-  image_id               String?
-  branch_Id              String?
-  user_id                String?                    @unique @db.VarChar(191)
-  updated_at             DateTime?                  @updatedAt
-  status                 InstructorStatus?          @default(ACTIVE)
-  availability           Availability[]
-  branch                 Branch?                    @relation(fields: [branch_Id], references: [id])
-  image                  File?                      @relation(fields: [image_id], references: [id], onUpdate: NoAction)
-  user                   User?                      @relation("UserToInstructor", fields: [user_id], references: [id], onDelete: Cascade)
-  lessons                Lesson[]
-  lesson_templates       LessonTemplate[]
-  training_appointments  TrainingAppointment[]
-  classes                Class[]                    @relation("ClassToDrivingInstructor")
-  students               Student[]                  @relation("DrivingInstructorToStudent")
-  vehicles               Vehicle[]                  @relation("DrivingInstructorToVehicle")
+  id                        String                     @id @db.VarChar(10)
+  first_name                String                     @db.VarChar(25)
+  last_name                 String                     @db.VarChar(25)
+  middle_name               String?                    @db.VarChar(25)
+  gender                    String                     @db.VarChar(15)
+  birthday                  String                     @db.VarChar(10)
+  email                     String                     @unique @db.VarChar(50)
+  telephone                 String                     @db.VarChar(20)
+  address                   String?                    @db.VarChar(80)
+  city                      String?                    @db.VarChar(30)
+  postcode                  String?                    @db.VarChar(10)
+  training_classes          String[]
+  active_since              DateTime?                  @default(now())
+  active_till               DateTime?
+  also_active_at            String?                    @db.VarChar(50)
+  password                  String?                    @db.VarChar(200)
+  created_at                DateTime                   @default(now())
+  deleted_at                DateTime?                  @db.Timestamp(6)
+  archived_at               DateTime?                  @db.Timestamp(6)
+  country                   String?                    @db.VarChar(50)
+  salutation                String?                    @db.VarChar(10)
+  additional_info           String?                    @db.VarChar(500)
+  image_id                  String?
+  branch_Id                 String?
+  user_id                   String?                    @unique @db.VarChar(191)
+  updated_at                DateTime?                  @updatedAt
+  status                    InstructorStatus?          @default(ACTIVE)
+  availability              Availability[]
+  branch                    Branch?                    @relation(fields: [branch_Id], references: [id])
+  image                     File?                      @relation(fields: [image_id], references: [id], onUpdate: NoAction)
+  user                      User?                      @relation("UserToInstructor", fields: [user_id], references: [id], onDelete: Cascade)
+  lessons                   Lesson[]
+  lesson_templates          LessonTemplate[]
+  training_appointments     TrainingAppointment[]
+  classes                   Class[]                    @relation("ClassToDrivingInstructor")
+  students                  Student[]                  @relation("DrivingInstructorToStudent")
+  vehicles                  Vehicle[]                  @relation("DrivingInstructorToVehicle")
   // Booking system relations
-  booking_settings       InstructorBookingSettings?
-  availability_overrides AvailabilityOverride[]
-  booking_requests       BookingRequest[]
+  booking_settings          InstructorBookingSettings?
+  availability_overrides    AvailabilityOverride[]
+  booking_requests          BookingRequest[]
+  // Student instructor request relations
+  outgoing_student_requests StudentInstructorRequest[] @relation("RequestingInstructor")
+  incoming_student_requests StudentInstructorRequest[] @relation("CurrentInstructor")
 }
 
 model Student {
@@ -364,6 +367,8 @@ model Student {
   tuvs                       Tuv[]                        @relation("StudentToTuv")
   // Booking system relations
   booking_requests           BookingRequest[]
+  // Student instructor request relations
+  student_requests           StudentInstructorRequest[]   @relation("StudentRequests")
 }
 
 model Availability {
@@ -1807,6 +1812,16 @@ enum BlockReason {
   PERSONAL_DAY
   TRAINING
   PUBLIC_HOLIDAY
+  // Time slot blocking reasons (partial day blocks)
+  LUNCH_BREAK
+  APPOINTMENT
+  BREAK
+  // Schedule adjustment reasons (partial day availability)
+  LATE_START // Instructor starts later than usual
+  EARLY_FINISH // Instructor ends earlier than usual
+  // Lesson type restriction reasons (full day, restricts lesson types)
+  VEHICLE_UNAVAILABLE // No vehicle - only theory/simulator lessons allowed
+  THEORY_ONLY // Only theory lessons allowed (e.g., exam prep day)
   OTHER
 }
 
@@ -1846,4 +1861,73 @@ model PushToken {
   @@index([account_id, is_active])
   @@index([token])
   @@map("push_tokens")
+}
+
+// ==========================================
+// Student Instructor Request Model
+// ==========================================
+
+model StudentInstructorRequest {
+  id                       String                         @id @default(uuid()) @db.VarChar(36)
+  student_id               String
+  requesting_instructor_id String // Instructor making the request
+  current_instructor_id    String? // If student already has an instructor
+  reason                   StudentRequestReason
+  reason_text              String?                        @db.VarChar(500) // Custom text for OTHER or additional notes
+  status                   StudentInstructorRequestStatus @default(PENDING)
+
+  // Response fields
+  responded_by     String? // Account ID of who responded (instructor or admin)
+  responded_at     DateTime?                @db.Timestamp(6)
+  rejection_reason StudentRequestRejection?
+  rejection_text   String?                  @db.VarChar(500)
+
+  // Escalation tracking
+  escalated_at      DateTime? @db.Timestamp(6) // When request was escalated to admin
+  escalation_reason String?   @db.VarChar(200) // e.g., "No response after 7 days"
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  student               Student            @relation("StudentRequests", fields: [student_id], references: [id], onDelete: Cascade)
+  requesting_instructor DrivingInstructor  @relation("RequestingInstructor", fields: [requesting_instructor_id], references: [id], onDelete: Cascade)
+  current_instructor    DrivingInstructor? @relation("CurrentInstructor", fields: [current_instructor_id], references: [id])
+
+  @@index([student_id, status])
+  @@index([requesting_instructor_id, status])
+  @@index([current_instructor_id, status])
+  @@index([status, created_at])
+  @@index([escalated_at])
+  @@map("student_instructor_requests")
+}
+
+enum StudentInstructorRequestStatus {
+  PENDING // Waiting for response
+  APPROVED // Request approved
+  REJECTED // Request rejected
+  CANCELLED // Requesting instructor cancelled
+  ESCALATED // Escalated to admin after 7 days
+}
+
+enum StudentRequestReason {
+  SCHEDULE_CONFLICT // Current instructor's schedule doesn't fit student
+  STUDENT_PREFERENCE // Student prefers this instructor
+  LANGUAGE_BARRIER // Communication issues with current instructor
+  TEACHING_STYLE // Student prefers different teaching approach
+  LOCATION_PROXIMITY // Instructor is closer to student's location
+  AVAILABILITY // Instructor has more availability
+  SPECIALIZATION // Instructor specializes in student's needed class
+  OTHER // Custom reason
+}
+
+enum StudentRequestRejection {
+  WORKLOAD_FULL // Instructor has too many students
+  SCHEDULE_CONFLICT // Cannot accommodate student's schedule
+  CLASS_MISMATCH // Instructor doesn't teach student's class
+  STUDENT_NOT_READY // Student needs more time with current instructor
+  PERSONAL_REASONS // Personal reasons (no details required)
+  OTHER // Custom rejection reason
 }
