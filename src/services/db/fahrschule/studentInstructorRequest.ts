@@ -229,7 +229,7 @@ async function getAvailableStudentsForInstructor(
     take: 50, // Limit results
   });
 
-  return students.map((student) => ({
+  return students.map(student => ({
     id: student.id,
     first_name: student.first_name,
     last_name: student.last_name,
@@ -289,7 +289,7 @@ async function createStudentRequest(
   }
 
   // Verify instructor teaches at least one of student's classes
-  const commonClasses = student.classes.filter((c) =>
+  const commonClasses = student.classes.filter(c =>
     requestingInstructor.training_classes.includes(c.name)
   );
 
@@ -300,7 +300,7 @@ async function createStudentRequest(
   }
 
   // Check if student is already assigned to this instructor
-  if (student.driving_instructors.some((i) => i.id === data.requesting_instructor_id)) {
+  if (student.driving_instructors.some(i => i.id === data.requesting_instructor_id)) {
     throw new Error("Der Fahrschüler ist bereits Ihnen zugewiesen");
   }
 
@@ -381,7 +381,7 @@ async function createStudentRequest(
           entity_id: request.id,
           screen: "/(instructor)/requests-offers?tab=student-requests",
         },
-      }).catch((err) => console.error("Failed to send push notification:", err));
+      }).catch(err => console.error("Failed to send push notification:", err));
     }
   } catch (notificationError) {
     console.error("Error sending student request notification:", notificationError);
@@ -462,7 +462,7 @@ async function autoApproveRequest(
           entity_id: request.student_id,
           screen: "/(instructor)/(tabs)/students",
         },
-      }).catch((err) => console.error("Failed to send push notification:", err));
+      }).catch(err => console.error("Failed to send push notification:", err));
     }
 
     // Notify student
@@ -490,7 +490,7 @@ async function autoApproveRequest(
           entity_id: request.requesting_instructor_id,
           screen: "/(student)/(tabs)/home",
         },
-      }).catch((err) => console.error("Failed to send push notification:", err));
+      }).catch(err => console.error("Failed to send push notification:", err));
     }
   } catch (notificationError) {
     console.error("Error sending auto-approve notifications:", notificationError);
@@ -584,7 +584,7 @@ async function approveStudentRequest(
           entity_id: request.student_id,
           screen: "/(instructor)/(tabs)/students",
         },
-      }).catch((err) => console.error("Failed to send push notification:", err));
+      }).catch(err => console.error("Failed to send push notification:", err));
     }
 
     // Notify student
@@ -610,7 +610,7 @@ async function approveStudentRequest(
           entity_id: request.requesting_instructor_id,
           screen: "/(student)/(tabs)/home",
         },
-      }).catch((err) => console.error("Failed to send push notification:", err));
+      }).catch(err => console.error("Failed to send push notification:", err));
     }
   } catch (notificationError) {
     console.error("Error sending approval notifications:", notificationError);
@@ -704,7 +704,7 @@ async function rejectStudentRequest(
           entity_id: request.id,
           screen: "/(instructor)/requests-offers?tab=student-requests",
         },
-      }).catch((err) => console.error("Failed to send push notification:", err));
+      }).catch(err => console.error("Failed to send push notification:", err));
     }
   } catch (notificationError) {
     console.error("Error sending rejection notification:", notificationError);
@@ -1002,7 +1002,7 @@ async function escalatePendingRequests(tx?: Prisma.TransactionClient): Promise<n
   // Update status to ESCALATED
   await client.studentInstructorRequest.updateMany({
     where: {
-      id: { in: requestsToEscalate.map((r) => r.id) },
+      id: { in: requestsToEscalate.map(r => r.id) },
     },
     data: {
       status: "ESCALATED",
@@ -1064,7 +1064,10 @@ async function escalatePendingRequests(tx?: Prisma.TransactionClient): Promise<n
         `Escalated student request ${request.id}: ${requestingName} -> ${studentName} (was with ${currentName})`
       );
     } catch (notificationError) {
-      console.error(`Error sending escalation notification for request ${request.id}:`, notificationError);
+      console.error(
+        `Error sending escalation notification for request ${request.id}:`,
+        notificationError
+      );
     }
   }
 

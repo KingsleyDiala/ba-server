@@ -42,7 +42,10 @@ export const getAvailableStudents: RequestHandler = asyncHandler(async (req, res
     return;
   }
 
-  const students = await getAvailableStudentsForInstructor(instructorId, search as string | undefined);
+  const students = await getAvailableStudentsForInstructor(
+    instructorId,
+    search as string | undefined
+  );
 
   res.json({
     success: true,
@@ -126,7 +129,9 @@ export const getIncoming: RequestHandler = asyncHandler(async (req, res) => {
   }
 
   const statusFilter = status
-    ? ((Array.isArray(status) ? status : [status]).filter(Boolean) as StudentInstructorRequestStatus[])
+    ? ((Array.isArray(status) ? status : [status]).filter(
+        Boolean
+      ) as StudentInstructorRequestStatus[])
     : undefined;
 
   const result = await getIncomingStudentRequests(instructorId, statusFilter);
@@ -160,7 +165,9 @@ export const getOutgoing: RequestHandler = asyncHandler(async (req, res) => {
   }
 
   const statusFilter = status
-    ? ((Array.isArray(status) ? status : [status]).filter(Boolean) as StudentInstructorRequestStatus[])
+    ? ((Array.isArray(status) ? status : [status]).filter(
+        Boolean
+      ) as StudentInstructorRequestStatus[])
     : undefined;
 
   const result = await getOutgoingStudentRequests(instructorId, statusFilter);
