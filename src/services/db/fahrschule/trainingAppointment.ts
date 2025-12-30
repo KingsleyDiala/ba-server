@@ -1140,6 +1140,402 @@ async function updateDriveAppointment(
   );
 }
 
+// =============================================================================
+// Appointment Action Functions (Start, Complete, No-Show, Cancel)
+// =============================================================================
+
+const START_LESSON_WINDOW_MINUTES = 15;
+const COMPLETE_LESSON_WINDOW_MINUTES = 15;
+
+interface StartLessonResult {
+  success: boolean;
+  message: string;
+  appointment: TrainingAppointment | null;
+}
+
+interface CompleteLessonResult {
+  success: boolean;
+  message: string;
+  appointment: TrainingAppointment | null;
+}
+
+interface MarkNoShowResult {
+  success: boolean;
+  message: string;
+  appointment: TrainingAppointment | null;
+  feeApplied?: boolean;
+  feePercent?: number;
+}
+
+interface CancelAppointmentResult {
+  success: boolean;
+  message: string;
+  appointment: TrainingAppointment | null;
+  isLateCancellation: boolean;
+  feePercent?: number;
+}
+
+/**
+ * Start a driving lesson appointment
+ * - Validates appointment exists and belongs to instructor
+ * - Validates status is PLANNED
+ * - Validates within 15 minutes of start time
+ * - Validates student documents are signed
+ * - Updates status to IN_PROGRESS
+ */
+async function startLesson(
+  appointmentId: string,
+  instructorId: string,
+  language: string = "de"
+): Promise<StartLessonResult> {
+  const localizedSm = createServiceMessages(language);
+
+  return await prisma.$transaction(async tx => {
+    // Fetch appointment with student and documents
+    const appointment = await tx.trainingAppointment.findUnique({
+      where: { id: appointmentId, deleted_at: null },
+      include: {
+        student: {
+          include: {
+            documents: {
+              where: { deleted_at: null },
+              include: { template: true },
+            },
+          },
+        },
+        instructor: true,
+      },
+    });
+
+    if (!appointment) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Appointment"));
+    }
+
+    // Validate instructor owns this appointment
+    if (appointment.instructor_id !== instructorId) {
+      throw new BadRequestError(serviceMessages.validation.recordNotFound("Appointment"));
+    }
+
+    // Validate status is PLANNED
+    if (appointment.status !== TrainingAppointmentStatus.PLANNED) {
+      throw new BadRequestError(localizedSm.booking.cannotStartNotPlanned(appointment.status));
+    }
+
+    // Validate within start window (15 minutes before start time)
+    const now = new Date();
+    const appointmentStart = new Date(appointment.start);
+    const minutesUntilStart = differenceInMinutes(appointmentStart, now);
+
+    if (minutesUntilStart > START_LESSON_WINDOW_MINUTES) {
+      throw new BadRequestError(
+        localizedSm.booking.cannotStartTooEarly(START_LESSON_WINDOW_MINUTES)
+      );
+    }
+
+    // Validate student documents are signed
+    const unsignedDocs = appointment.student.documents.filter(
+      doc =>
+        doc.template?.requires_signature &&
+        doc.status !== "SIGNED" &&
+        doc.template?.status === "ACTIVE"
+    );
+
+    if (unsignedDocs.length > 0) {
+      const docNames = unsignedDocs.map(d => d.template?.name || "Unknown").join(", ");
+      throw new BadRequestError(localizedSm.booking.documentsNotSigned(docNames));
+    }
+
+    // Update appointment to IN_PROGRESS
+    const updatedAppointment = await tx.trainingAppointment.update({
+      where: { id: appointmentId },
+      data: {
+        status: TrainingAppointmentStatus.IN_PROGRESS,
+        started_at: now,
+      },
+      include: trainingAppointmentInclude,
+    });
+
+    return {
+      success: true,
+      message: localizedSm.booking.lessonStarted(),
+      appointment: updatedAppointment,
+    };
+  });
+}
+
+/**
+ * Complete a driving lesson appointment
+ * - Validates appointment exists and belongs to instructor
+ * - Validates status is IN_PROGRESS
+ * - Validates within 15 minutes of end time
+ * - Updates status to COMPLETED
+ */
+async function completeLesson(
+  appointmentId: string,
+  instructorId: string,
+  notes?: string,
+  language: string = "de"
+): Promise<CompleteLessonResult> {
+  const localizedSm = createServiceMessages(language);
+
+  return await prisma.$transaction(async tx => {
+    const appointment = await tx.trainingAppointment.findUnique({
+      where: { id: appointmentId, deleted_at: null },
+      include: { instructor: true },
+    });
+
+    if (!appointment) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Appointment"));
+    }
+
+    // Validate instructor owns this appointment
+    if (appointment.instructor_id !== instructorId) {
+      throw new BadRequestError(serviceMessages.validation.recordNotFound("Appointment"));
+    }
+
+    // Validate status is IN_PROGRESS
+    if (appointment.status !== TrainingAppointmentStatus.IN_PROGRESS) {
+      throw new BadRequestError(
+        localizedSm.booking.cannotCompleteNotInProgress(appointment.status)
+      );
+    }
+
+    // Validate within completion window (15 minutes before scheduled end time)
+    const now = new Date();
+    const appointmentEnd = new Date(appointment.end);
+    const minutesUntilEnd = differenceInMinutes(appointmentEnd, now);
+
+    if (minutesUntilEnd > COMPLETE_LESSON_WINDOW_MINUTES) {
+      throw new BadRequestError(
+        localizedSm.booking.cannotCompleteTooEarly(COMPLETE_LESSON_WINDOW_MINUTES)
+      );
+    }
+
+    // Update appointment to COMPLETED
+    const updatedAppointment = await tx.trainingAppointment.update({
+      where: { id: appointmentId },
+      data: {
+        status: TrainingAppointmentStatus.COMPLETED,
+        completed_at: now,
+        ...(notes && { instructor_notes: notes }),
+      },
+      include: trainingAppointmentInclude,
+    });
+
+    return {
+      success: true,
+      message: localizedSm.booking.lessonCompleted(),
+      appointment: updatedAppointment,
+    };
+  });
+}
+
+/**
+ * Mark student as no-show for an appointment
+ * - Validates appointment exists and belongs to instructor
+ * - Validates status is IN_PROGRESS
+ * - Applies no-show fee if configured
+ * - Updates status to NO_SHOW
+ */
+async function markNoShow(
+  appointmentId: string,
+  instructorId: string,
+  notes?: string,
+  language: string = "de"
+): Promise<MarkNoShowResult> {
+  const localizedSm = createServiceMessages(language);
+
+  return await prisma.$transaction(async tx => {
+    const appointment = await tx.trainingAppointment.findUnique({
+      where: { id: appointmentId, deleted_at: null },
+      include: {
+        instructor: {
+          include: {
+            branch: true,
+          },
+        },
+        student: {
+          include: {
+            benefactors: true,
+          },
+        },
+      },
+    });
+
+    if (!appointment) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Appointment"));
+    }
+
+    // Validate instructor owns this appointment
+    if (appointment.instructor_id !== instructorId) {
+      throw new BadRequestError(serviceMessages.validation.recordNotFound("Appointment"));
+    }
+
+    // Validate status is IN_PROGRESS
+    if (appointment.status !== TrainingAppointmentStatus.IN_PROGRESS) {
+      throw new BadRequestError(
+        localizedSm.booking.cannotMarkNoShowNotInProgress(appointment.status)
+      );
+    }
+
+    // Get no-show fee configuration from branch
+    const noShowFeePercent = appointment.instructor?.branch?.no_show_fee_percent ?? 100;
+
+    // Apply no-show fee if configured and appointment has a price
+    let feeApplied = false;
+    if (noShowFeePercent > 0 && appointment.price && !appointment.price.isZero()) {
+      // Fee is kept (not refunded) - the student already paid when booking
+      // If fee is < 100%, we refund the difference
+      if (noShowFeePercent < 100) {
+        const refundPercent = 100 - noShowFeePercent;
+        const refundAmount = new Prisma.Decimal(appointment.price).mul(refundPercent).div(100);
+        await refundToOriginalPayer(tx, appointmentId, refundAmount);
+      }
+      feeApplied = true;
+    }
+
+    // Update appointment to NO_SHOW
+    const updatedAppointment = await tx.trainingAppointment.update({
+      where: { id: appointmentId },
+      data: {
+        status: TrainingAppointmentStatus.NO_SHOW,
+        completed_at: new Date(),
+        ...(notes && { instructor_notes: notes }),
+      },
+      include: trainingAppointmentInclude,
+    });
+
+    return {
+      success: true,
+      message: localizedSm.booking.studentMarkedNoShow(),
+      appointment: updatedAppointment,
+      feeApplied,
+      feePercent: noShowFeePercent,
+    };
+  });
+}
+
+/**
+ * Cancel an appointment (by instructor or student)
+ * - Validates appointment exists
+ * - Validates status allows cancellation (PLANNED only)
+ * - Validates appointment is not in the past
+ * - Handles late cancellation fee if within cancellation window
+ * - Updates status to CANCELLED
+ */
+async function cancelAppointment(
+  appointmentId: string,
+  userId: string,
+  role: "INSTRUCTOR" | "STUDENT",
+  reason?: string,
+  language: string = "de"
+): Promise<CancelAppointmentResult> {
+  const localizedSm = createServiceMessages(language);
+
+  return await prisma.$transaction(async tx => {
+    const appointment = await tx.trainingAppointment.findUnique({
+      where: { id: appointmentId, deleted_at: null },
+      include: {
+        instructor: {
+          include: {
+            branch: true,
+            user: true,
+          },
+        },
+        student: {
+          include: {
+            benefactors: true,
+            user: true,
+          },
+        },
+      },
+    });
+
+    if (!appointment) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Appointment"));
+    }
+
+    // Validate the user has permission to cancel
+    if (role === "INSTRUCTOR" && appointment.instructor?.user?.id !== userId) {
+      throw new BadRequestError(serviceMessages.validation.recordNotFound("Appointment"));
+    }
+    if (role === "STUDENT" && appointment.student?.user?.id !== userId) {
+      throw new BadRequestError(serviceMessages.validation.recordNotFound("Appointment"));
+    }
+
+    // Validate status allows cancellation
+    if (
+      appointment.status !== TrainingAppointmentStatus.PLANNED &&
+      appointment.status !== TrainingAppointmentStatus.PENDING
+    ) {
+      throw new BadRequestError(localizedSm.booking.cannotCancelStatus(appointment.status));
+    }
+
+    // Validate appointment is not in the past
+    const now = new Date();
+    const appointmentStart = new Date(appointment.start);
+    if (appointmentStart < now) {
+      throw new BadRequestError(localizedSm.booking.cannotCancelPastAppointment());
+    }
+
+    // Get cancellation window configuration from branch
+    const cancellationWindowHours = appointment.instructor?.branch?.cancellation_window_hours ?? 24;
+    const lateCancellationFeePercent =
+      appointment.instructor?.branch?.late_cancellation_fee_percent ?? 100;
+
+    // Check if this is a late cancellation
+    const hoursUntilStart = differenceInMinutes(appointmentStart, now) / 60;
+    const isLateCancellation = hoursUntilStart < cancellationWindowHours;
+
+    // Handle refund/fee based on cancellation timing
+    let feePercent = 0;
+    if (appointment.price && !appointment.price.isZero()) {
+      if (isLateCancellation && lateCancellationFeePercent > 0) {
+        // Late cancellation - apply fee
+        feePercent = lateCancellationFeePercent;
+        if (lateCancellationFeePercent < 100) {
+          // Partial refund
+          const refundPercent = 100 - lateCancellationFeePercent;
+          const refundAmount = new Prisma.Decimal(appointment.price).mul(refundPercent).div(100);
+          await refundToOriginalPayer(tx, appointmentId, refundAmount);
+        }
+        // If fee is 100%, no refund needed - amount is already charged
+      } else {
+        // Normal cancellation - full refund
+        await refundToOriginalPayer(tx, appointmentId, appointment.price);
+      }
+    }
+
+    // Update appointment to CANCELLED
+    const updatedAppointment = await tx.trainingAppointment.update({
+      where: { id: appointmentId },
+      data: {
+        status: TrainingAppointmentStatus.CANCELLED,
+        cancelled_at: now,
+        cancelled_by: role === "INSTRUCTOR" ? "INSTRUCTOR" : "STUDENT",
+        cancellation_reason: reason,
+        is_late_cancellation: isLateCancellation,
+        is_payment_refunded: !isLateCancellation || lateCancellationFeePercent < 100,
+      },
+      include: trainingAppointmentInclude,
+    });
+
+    // Build response message
+    const message =
+      isLateCancellation && feePercent > 0
+        ? localizedSm.booking.appointmentCancelledWithFee(feePercent)
+        : localizedSm.booking.appointmentCancelled();
+
+    return {
+      success: true,
+      message,
+      appointment: updatedAppointment,
+      isLateCancellation,
+      feePercent: isLateCancellation ? feePercent : undefined,
+    };
+  });
+}
+
 export {
   getAllTrainingAppointments,
   createDriveAppointment,
@@ -1150,4 +1546,12 @@ export {
   deleteTrainingAppointments,
   checkTrainingAppointmentExist,
   validateTrainingAppointmentExist,
+  // Appointment action functions
+  startLesson,
+  completeLesson,
+  markNoShow,
+  cancelAppointment,
+  // Constants
+  START_LESSON_WINDOW_MINUTES,
+  COMPLETE_LESSON_WINDOW_MINUTES,
 };

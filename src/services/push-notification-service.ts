@@ -9,6 +9,7 @@ import {
   deactivatePushTokenService,
 } from "./db/auth/account-service.js";
 import { logger } from "../utils/logger.js";
+import { isNotificationEnabled } from "./notification-preference-service.js";
 
 // Create a new Expo SDK client
 const expo = new Expo();
@@ -55,6 +56,7 @@ export function isValidExpoPushToken(token: string | null | undefined): boolean 
 /**
  * Send a push notification to a single account (multi-device support)
  * Sends to all registered devices for the account
+ * Respects user notification preferences - will not send if disabled
  * @param accountId - The account ID to send the notification to
  * @param notification - The notification data
  * @returns Result indicating success or failure
@@ -64,6 +66,22 @@ export async function sendPushNotification(
   notification: PushNotificationData
 ): Promise<PushNotificationResult> {
   try {
+    // Check user notification preferences before sending
+    const notificationType = notification.data?.type || "";
+    const isEnabled = await isNotificationEnabled(accountId, notificationType);
+
+    if (!isEnabled) {
+      logger.info(`Push notification skipped - disabled by user preference`, {
+        accountId,
+        notificationType,
+      });
+      return {
+        success: true, // Not an error, just user preference
+        accountId,
+        error: "Notification disabled by user preference",
+      };
+    }
+
     // Get the account's push tokens (multi-device)
     const accounts = await getAccountsWithPushTokensService([accountId]);
 
@@ -151,6 +169,7 @@ export async function sendPushNotification(
 /**
  * Send push notifications to multiple accounts (multi-device support)
  * Sends to all registered devices for each account
+ * Respects user notification preferences - will not send to users who disabled them
  * @param notifications - Array of account IDs and notification data
  * @returns Array of results for each notification (one per account)
  */
@@ -162,8 +181,48 @@ export async function sendBulkPushNotifications(
   }
 
   try {
-    // Get all account IDs
-    const accountIds = notifications.map(n => n.accountId);
+    // Check notification preferences for all accounts in parallel
+    const preferenceChecks = await Promise.all(
+      notifications.map(async ({ accountId, data }) => {
+        const notificationType = data.data?.type || "";
+        const isEnabled = await isNotificationEnabled(accountId, notificationType);
+        return { accountId, isEnabled, notificationType };
+      })
+    );
+
+    // Create a map of account preferences
+    const preferenceMap = new Map(preferenceChecks.map(p => [p.accountId, p]));
+
+    // Filter out accounts that have disabled notifications
+    const enabledNotifications = notifications.filter(n => {
+      const pref = preferenceMap.get(n.accountId);
+      return pref?.isEnabled !== false;
+    });
+
+    // Create results for disabled accounts
+    const disabledResults: PushNotificationResult[] = notifications
+      .filter(n => preferenceMap.get(n.accountId)?.isEnabled === false)
+      .map(n => ({
+        success: true, // Not an error, just user preference
+        accountId: n.accountId,
+        error: "Notification disabled by user preference",
+      }));
+
+    // Log disabled notifications
+    if (disabledResults.length > 0) {
+      logger.info(`Push notifications skipped - disabled by user preference`, {
+        count: disabledResults.length,
+        accountIds: disabledResults.map(r => r.accountId),
+      });
+    }
+
+    // If all notifications are disabled, return early
+    if (enabledNotifications.length === 0) {
+      return disabledResults;
+    }
+
+    // Get all account IDs for enabled notifications
+    const accountIds = enabledNotifications.map(n => n.accountId);
 
     // Fetch all push tokens at once (multi-device)
     const accounts = await getAccountsWithPushTokensService(accountIds);
@@ -176,7 +235,7 @@ export async function sendBulkPushNotifications(
     const messageToAccount: Array<{ accountId: string; token: string }> = [];
     const accountsWithNoTokens = new Set<string>();
 
-    for (const { accountId, data } of notifications) {
+    for (const { accountId, data } of enabledNotifications) {
       const tokens = tokenMap.get(accountId) || [];
 
       if (tokens.length === 0) {
@@ -221,7 +280,7 @@ export async function sendBulkPushNotifications(
     }
 
     if (messages.length === 0) {
-      return Array.from(resultsByAccount.values());
+      return [...disabledResults, ...Array.from(resultsByAccount.values())];
     }
 
     // Chunk messages (Expo recommends max 100 per request)
@@ -269,13 +328,14 @@ export async function sendBulkPushNotifications(
       }
     }
 
-    return Array.from(resultsByAccount.values());
+    // Combine disabled results with actual send results
+    return [...disabledResults, ...Array.from(resultsByAccount.values())];
   } catch (error) {
     logger.error(
       "Failed to send bulk push notifications",
       error instanceof Error ? error : { error }
     );
-    // Return failure for all notifications
+    // Return failure for all notifications (except disabled ones which already have results)
     return notifications.map(({ accountId }) => ({
       success: false,
       accountId,
@@ -414,6 +474,124 @@ export const notificationTemplates = {
     body: `${instructorName} hat das Fahrstundenangebot für ${lessonDate} zurückgezogen.`,
     data: {
       type: "lesson_offer_withdrawn",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Reschedule request (instructor to student)
+  rescheduleRequest: (
+    instructorName: string,
+    originalDate: string,
+    originalTime: string,
+    proposedDate: string,
+    proposedTime: string
+  ) => ({
+    title: "Verschiebungsanfrage 📅",
+    body: `${instructorName} möchte deine Fahrstunde verschieben: ${originalDate} ${originalTime} → ${proposedDate} ${proposedTime}`,
+    data: {
+      type: "reschedule_request",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Student approved reschedule (sent to instructor)
+  rescheduleApproved: (studentName: string, proposedDate: string, proposedTime: string) => ({
+    title: "Verschiebung bestätigt! ✅",
+    body: `${studentName} hat die Verschiebung auf ${proposedDate} um ${proposedTime} akzeptiert.`,
+    data: {
+      type: "reschedule_approved",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Student rejected reschedule (sent to instructor)
+  rescheduleRejected: (studentName: string, originalDate: string, originalTime: string) => ({
+    title: "Verschiebung abgelehnt",
+    body: `${studentName} hat die Verschiebung abgelehnt. Ursprünglicher Termin bleibt: ${originalDate} ${originalTime}`,
+    data: {
+      type: "reschedule_rejected",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Instructor withdrew reschedule request (sent to student)
+  rescheduleWithdrawn: (instructorName: string, originalDate: string, originalTime: string) => ({
+    title: "Verschiebungsanfrage zurückgezogen",
+    body: `${instructorName} hat die Verschiebungsanfrage zurückgezogen. Dein Termin am ${originalDate} um ${originalTime} bleibt bestehen.`,
+    data: {
+      type: "reschedule_withdrawn",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Reschedule request expired (sent to instructor)
+  rescheduleExpired: (studentName: string, originalDate: string, originalTime: string) => ({
+    title: "Verschiebungsanfrage abgelaufen",
+    body: `${studentName} hat nicht reagiert. Ursprünglicher Termin bleibt: ${originalDate} ${originalTime}`,
+    data: {
+      type: "reschedule_expired",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // ============================================================================
+  // Student-Initiated Reschedule Request Templates
+  // ============================================================================
+
+  // Student requests to reschedule (sent to instructor)
+  studentRescheduleRequest: (
+    studentName: string,
+    originalDate: string,
+    originalTime: string,
+    proposedDate: string,
+    proposedTime: string
+  ) => ({
+    title: "Verschiebungsanfrage 📅",
+    body: `${studentName} möchte die Fahrstunde vom ${originalDate} ${originalTime} auf ${proposedDate} ${proposedTime} verschieben.`,
+    data: {
+      type: "student_reschedule_request",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Instructor approved student reschedule (sent to student)
+  studentRescheduleApproved: (
+    instructorName: string,
+    proposedDate: string,
+    proposedTime: string
+  ) => ({
+    title: "Verschiebung genehmigt! ✅",
+    body: `${instructorName} hat deine Verschiebungsanfrage genehmigt. Neuer Termin: ${proposedDate} um ${proposedTime}.`,
+    data: {
+      type: "student_reschedule_approved",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Instructor rejected student reschedule (sent to student)
+  studentRescheduleRejected: (
+    instructorName: string,
+    originalDate: string,
+    originalTime: string
+  ) => ({
+    title: "Verschiebung abgelehnt",
+    body: `${instructorName} hat deine Verschiebungsanfrage abgelehnt. Ursprünglicher Termin bleibt: ${originalDate} ${originalTime}.`,
+    data: {
+      type: "student_reschedule_rejected",
+      entityType: "BookingRequest",
+    },
+  }),
+
+  // Student withdrew their own reschedule request (sent to instructor)
+  studentRescheduleWithdrawn: (
+    studentName: string,
+    originalDate: string,
+    originalTime: string
+  ) => ({
+    title: "Verschiebungsanfrage zurückgezogen",
+    body: `${studentName} hat die Verschiebungsanfrage für den ${originalDate} um ${originalTime} zurückgezogen.`,
+    data: {
+      type: "student_reschedule_withdrawn",
       entityType: "BookingRequest",
     },
   }),

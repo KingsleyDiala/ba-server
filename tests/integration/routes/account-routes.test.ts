@@ -64,6 +64,9 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   getActiveSessions: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, data: [] })
   ),
+  revokeSessionController: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Session revoked" })
+  ),
   createAccountForEntity: jest.fn((req: any, res: any) =>
     res.status(201).json({ success: true, message: "Entity account created" })
   ),

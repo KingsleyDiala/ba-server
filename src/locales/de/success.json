@@ -11,12 +11,20 @@
     "profile_retrieved": "Kontoprofil erfolgreich abgerufen",
     "profile_updated": "Kontoprofil erfolgreich aktualisiert",
     "sessions_retrieved": "Aktive Sitzungen erfolgreich abgerufen",
+    "session_revoked": "Sitzung erfolgreich beendet",
     "entity_account_created": "Entitätskonto erfolgreich erstellt",
     "account_retrieved": "Konto erfolgreich abgerufen",
     "accounts_retrieved": "Konten erfolgreich abgerufen",
     "accounts_deleted": "Konten erfolgreich gelöscht",
     "push_token_registered": "Push-Benachrichtigungs-Token erfolgreich registriert",
-    "push_token_removed": "Push-Benachrichtigungs-Token erfolgreich entfernt"
+    "push_token_removed": "Push-Benachrichtigungs-Token erfolgreich entfernt",
+    "two_factor_required": "Zwei-Faktor-Authentifizierung erforderlich",
+    "two_factor_setup_initiated": "Zwei-Faktor-Setup gestartet",
+    "two_factor_enabled": "Zwei-Faktor-Authentifizierung erfolgreich aktiviert",
+    "two_factor_verified": "Code erfolgreich verifiziert",
+    "two_factor_email_sent": "Bestätigungscode wurde per E-Mail gesendet",
+    "two_factor_disabled": "Zwei-Faktor-Authentifizierung erfolgreich deaktiviert",
+    "backup_codes_regenerated": "Backup-Codes erfolgreich neu generiert"
   },
   "user": {
     "profile_updated": "Profil erfolgreich aktualisiert",
@@ -99,7 +107,11 @@
     "cancelled": "Termin erfolgreich storniert",
     "confirmed": "Termin erfolgreich bestätigt",
     "deleted": "Termin erfolgreich gelöscht",
-    "deleted_multiple": "Termine erfolgreich gelöscht"
+    "deleted_multiple": "Termine erfolgreich gelöscht",
+    "lesson_started": "Fahrstunde erfolgreich gestartet",
+    "lesson_completed": "Fahrstunde erfolgreich abgeschlossen",
+    "student_marked_no_show": "Schüler als nicht erschienen markiert",
+    "cancelled_with_fee": "Termin storniert. Eine Gebühr von {{feePercent}}% wurde berechnet."
   },
   "document": {
     "auto_generated_note": "Automatisch für neuen Schüler generiert",
@@ -238,5 +250,9 @@
     "approved": "Übernahme-Anfrage genehmigt",
     "rejected": "Übernahme-Anfrage abgelehnt",
     "cancelled": "Übernahme-Anfrage zurückgezogen"
+  },
+  "rating": {
+    "created": "Vielen Dank für Ihre Bewertung!",
+    "skipped": "Wir erinnern Sie später noch einmal"
   }
 }

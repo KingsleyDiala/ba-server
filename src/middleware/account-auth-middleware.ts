@@ -169,3 +169,54 @@ export const ensureDeviceId = expressAsyncHandler(
 
 // Export authenticate as an alias for authenticateAccount (for backward compatibility)
 export const authenticate = authenticateAccount;
+
+/**
+ * Authenticate partial token for 2FA verification
+ * Partial tokens are issued after password verification when 2FA is enabled
+ * They have limited scope and short expiry (5 minutes)
+ */
+export const authenticatePartialToken = expressAsyncHandler(
+  async (req: Request, _res: Response, next: NextFunction) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Extract token from Authorization header only (no cookies for partial tokens)
+    const authHeader = req.headers.authorization;
+    let token: string | undefined;
+
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      token = authHeader.substring(7);
+    }
+
+    if (!token) {
+      throw new UnauthorizedError(rm.error.auth.authenticationRequired());
+    }
+
+    try {
+      // Verify the partial token
+      const { payload, account } = await verifyAccessToken(token);
+
+      // Check if this is a partial token (has 2fa_pending flag)
+      if (!payload.two_factor_pending) {
+        throw new UnauthorizedError("Invalid token type. Expected partial 2FA token.");
+      }
+
+      // Set account info for controllers
+      req.user = {
+        id: payload.account_id,
+        email: payload.email,
+        entity_type: payload.entity_type,
+        entity_id: payload.entity_id,
+      };
+      req.account = account;
+      req.token = token;
+
+      next();
+    } catch (error) {
+      if (error instanceof UnauthorizedError) {
+        throw error;
+      }
+      throw new UnauthorizedError(rm.error.auth.invalidToken());
+    }
+  }
+);

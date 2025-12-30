@@ -35,7 +35,23 @@
     "invalid_token": "Not authorized. Invalid Access Token.",
     "authentication_required": "Not authorized. No Access Token.",
     "access_denied": "Access denied",
-    "role_mismatch": "You selected {{expected}} login, but this account is registered as {{actual}}. Please go back and select the correct account type."
+    "role_mismatch": "You selected {{expected}} login, but this account is registered as {{actual}}. Please go back and select the correct account type.",
+    "session_not_found": "Session not found or does not belong to this account",
+    "cannot_revoke_current_session": "Cannot end the current session. Please use logout instead.",
+    "no_password": "No password set for this account"
+  },
+  "twoFactor": {
+    "not_enabled": "Two-factor authentication is not enabled",
+    "already_enabled": "Two-factor authentication is already enabled",
+    "invalid_code": "Invalid verification code",
+    "code_expired": "Verification code has expired",
+    "setup_required": "Two-factor setup is required",
+    "too_many_attempts": "Too many attempts. Please try again later.",
+    "no_backup_codes": "No backup codes available",
+    "backup_code_used": "This backup code has already been used",
+    "invalid_backup_code": "Invalid backup code",
+    "email_send_failed": "Failed to send verification code email",
+    "not_found": "Two-factor configuration not found"
   },
   "database": {
     "connection_failed": "Database connection failed",
@@ -176,6 +192,15 @@
     "vehicle_already_booked": "The vehicle is already booked at this time",
     "instructor_conflict": "The instructor already has an appointment at this time",
     "student_conflict": "The student already has an appointment at this time",
+    "conflict_error": "Schedule conflict",
+    "appointment_not_found": "Appointment not found or you are not authorized to modify this appointment",
+    "cannot_reschedule_status": "Appointments with status '{{status}}' cannot be rescheduled",
+    "cannot_reschedule_to_past": "The new appointment cannot be in the past",
+    "appointment_already_started": "This appointment has already started and cannot be rescheduled",
+    "reschedule_request_exists": "There is already a pending reschedule request for this appointment",
+    "reschedule_not_found": "Reschedule request not found or no longer available",
+    "reschedule_expired": "This reschedule request has already expired",
+    "original_appointment_not_found": "The original appointment no longer exists",
     "lesson_types": {
       "NORMAL": "driving lessons",
       "SPECIAL": "special trips",
@@ -210,7 +235,16 @@
     "price_list_item_not_found": "No price list entry has been created yet for the training class {{className}} for the product type \"{{productName}}\" (ID: {{productId}}). Please create a price list entry for this class and product type first.",
     "training_hours_not_configured": "No training hours have been configured for the training class {{className}} and product type \"{{productName}}\" (ID: {{productId}}). Please configure the training hours for this class and product type first.",
     "time_slot_not_divisible": "The selected time slot ({{minutes}} minutes) is not divisible by the training hour length configured for this class and product type ({{minsPerHour}} minutes).",
-    "instructor_unavailable": "{{instructorName}} is not available on {{day}}."
+    "instructor_unavailable": "{{instructorName}} is not available on {{day}}.",
+    "cannot_start_too_early": "Lesson cannot be started more than {{minutes}} minutes before the scheduled start time",
+    "cannot_start_not_planned": "Cannot start lesson - current status is {{status}}. Only PLANNED appointments can be started.",
+    "cannot_complete_too_early": "Lesson cannot be completed more than {{minutes}} minutes before the scheduled end time",
+    "cannot_complete_not_in_progress": "Cannot complete lesson - current status is {{status}}. Only IN_PROGRESS appointments can be completed.",
+    "cannot_mark_no_show_not_in_progress": "Cannot mark as no-show - current status is {{status}}. Only IN_PROGRESS appointments can be marked as no-show.",
+    "cannot_cancel_status": "Cannot cancel appointment - current status is {{status}}",
+    "cannot_cancel_past": "Cannot cancel an appointment that has already passed",
+    "late_cancellation_warning": "This is a late cancellation. A {{feePercent}}% fee will be charged.",
+    "documents_not_signed": "The following documents must be signed before proceeding: {{documents}}"
   },
   "notification": {
     "document_generation_failed_title": "Document Generation Failed",
@@ -337,5 +371,13 @@
     "cannot_request_own_student": "You cannot request a student who is already assigned to you",
     "not_authorized": "You are not authorized to perform this action",
     "invalid_status": "This action cannot be performed for the current request status"
+  },
+  "rating": {
+    "invalid_rating": "Rating must be between 1 and 5",
+    "feedback_required": "Feedback with at least 20 characters is required for ratings below 3 stars",
+    "already_rated": "This lesson has already been rated",
+    "not_your_lesson": "You can only rate your own lessons",
+    "appointment_not_found": "Lesson not found",
+    "no_instructor": "No instructor assigned to this lesson"
   }
 }

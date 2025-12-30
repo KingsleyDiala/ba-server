@@ -13,6 +13,7 @@ import {
   unassignStudentFromInstructorController,
   assignVehiclesToInstructorController,
   unassignVehicleFromInstructorController,
+  getInstructorSuccessRateController,
 } from "@/controllers/fahrschule/instructorController.js";
 import {
   getBookingSettings,
@@ -230,6 +231,9 @@ instructorRoutes.patch(
   auditLogMiddleware("CancellationRequest"),
   rejectCancellationRequestHandler
 );
+
+// Success rate route (must come before /:id to prevent matching)
+instructorRoutes.get("/:id/success-rate", authenticateAccount, getInstructorSuccessRateController);
 
 instructorRoutes
   .route("/:id")

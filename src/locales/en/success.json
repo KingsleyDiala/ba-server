@@ -11,12 +11,20 @@
     "profile_retrieved": "Account profile retrieved successfully",
     "profile_updated": "Account profile updated successfully",
     "sessions_retrieved": "Active sessions retrieved successfully",
+    "session_revoked": "Session ended successfully",
     "entity_account_created": "Entity account created successfully",
     "account_retrieved": "Account retrieved successfully",
     "accounts_retrieved": "Accounts retrieved successfully",
     "accounts_deleted": "Accounts deleted successfully",
     "push_token_registered": "Push notification token registered successfully",
-    "push_token_removed": "Push notification token removed successfully"
+    "push_token_removed": "Push notification token removed successfully",
+    "two_factor_required": "Two-factor authentication required",
+    "two_factor_setup_initiated": "Two-factor setup initiated",
+    "two_factor_enabled": "Two-factor authentication enabled successfully",
+    "two_factor_verified": "Code verified successfully",
+    "two_factor_email_sent": "Verification code sent to your email",
+    "two_factor_disabled": "Two-factor authentication disabled successfully",
+    "backup_codes_regenerated": "Backup codes regenerated successfully"
   },
   "user": {
     "profile_updated": "Profile updated successfully",
@@ -99,7 +107,11 @@
     "cancelled": "Appointment cancelled successfully",
     "confirmed": "Appointment confirmed successfully",
     "deleted": "Appointment deleted successfully",
-    "deleted_multiple": "Appointments deleted successfully"
+    "deleted_multiple": "Appointments deleted successfully",
+    "lesson_started": "Driving lesson started successfully",
+    "lesson_completed": "Driving lesson completed successfully",
+    "student_marked_no_show": "Student marked as no-show",
+    "cancelled_with_fee": "Appointment cancelled. A {{feePercent}}% fee has been charged."
   },
   "document": {
     "auto_generated_note": "Auto-generated for new student",
@@ -233,5 +245,9 @@
     "approved": "Transfer request approved",
     "rejected": "Transfer request rejected",
     "cancelled": "Transfer request cancelled"
+  },
+  "rating": {
+    "created": "Thank you for your rating!",
+    "skipped": "We'll remind you again later"
   }
 }

@@ -41,9 +41,25 @@ jest.unstable_mockModule("../../../src/services/db/auth/session-service.js", () 
   __esModule: true,
   completeLoginFlowService: jest.fn(),
   getActiveSessionsService: jest.fn(),
+  getActiveSessionsWithDeviceInfoService: jest.fn(),
+  revokeSessionService: jest.fn(),
   revokeSessionByDeviceService: jest.fn(),
   revokeAllSessionsService: jest.fn(),
   createAuditLogService: jest.fn(),
+}));
+
+// Mock two-factor service
+jest.unstable_mockModule("../../../src/services/db/auth/two-factor-service.js", () => ({
+  __esModule: true,
+  hasTwoFactorEnabled: jest.fn().mockResolvedValue(false),
+  verifyTotpCode: jest.fn(),
+  verifyBackupCode: jest.fn(),
+  generateTotpSecret: jest.fn(),
+  enableTwoFactor: jest.fn(),
+  disableTwoFactor: jest.fn(),
+  generateBackupCodes: jest.fn(),
+  sendEmailOtp: jest.fn(),
+  verifyEmailOtp: jest.fn(),
 }));
 
 // Mock token service
@@ -52,6 +68,13 @@ jest.unstable_mockModule("../../../src/services/db/auth/token-service.js", () =>
   refreshTokens: jest.fn(),
   setTokenCookies: jest.fn(),
   clearTokenCookies: jest.fn(),
+  generatePartialToken: jest.fn().mockResolvedValue({
+    token: "partial-token",
+    expiresAt: new Date(Date.now() + 300000),
+  }),
+  generateTokenPair: jest.fn(),
+  verifyAccessToken: jest.fn(),
+  generateDeviceId: jest.fn().mockReturnValue("test-device-id"),
 }));
 
 // Mock role service
@@ -718,25 +741,54 @@ describe("Account Controller Tests", () => {
 
   describe("getActiveSessions", () => {
     const mockSessions = [
-      { id: "session-1", device_id: "device-1" },
-      { id: "session-2", device_id: "device-2" },
+      {
+        id: "session-1",
+        device_id: "device-1",
+        device: "iPhone",
+        browser: "Safari",
+        os: "iOS",
+        location: "Berlin, Germany",
+        ip_address: "1.2.3.4",
+        created_at: "2024-01-01T00:00:00Z",
+        last_active_at: "2024-01-01T00:00:00Z",
+        is_current: true,
+      },
+      {
+        id: "session-2",
+        device_id: "device-2",
+        device: "Desktop",
+        browser: "Chrome",
+        os: "Windows",
+        location: "Munich, Germany",
+        ip_address: "5.6.7.8",
+        created_at: "2024-01-01T00:00:00Z",
+        last_active_at: "2024-01-01T00:00:00Z",
+        is_current: false,
+      },
     ];
 
     beforeEach(() => {
-      sessionService.getActiveSessionsService.mockResolvedValue(mockSessions);
+      sessionService.getActiveSessionsWithDeviceInfoService.mockResolvedValue({
+        sessions: mockSessions,
+        total: mockSessions.length,
+      });
       (mockReq as any).account = { id: "account-1" };
+      (mockReq as any).session = { id: "session-1" };
     });
 
     it("should get active sessions successfully", async () => {
       await getActiveSessions(mockReq, mockRes, mockNext);
 
-      expect(sessionService.getActiveSessionsService).toHaveBeenCalledWith("account-1");
+      expect(sessionService.getActiveSessionsWithDeviceInfoService).toHaveBeenCalledWith(
+        "account-1",
+        "session-1"
+      );
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         message: "Active sessions retrieved successfully",
-        data: mockSessions,
+        data: { sessions: mockSessions, total: mockSessions.length },
       });
     });
   });

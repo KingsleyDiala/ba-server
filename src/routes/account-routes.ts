@@ -12,12 +12,17 @@ import {
   changePassword,
   verifyEmail,
   getActiveSessions,
+  revokeSessionController,
   createAccountForEntity,
   getAccountByEntity,
   getAllAccounts,
   deleteAccounts,
   updatePushToken,
 } from "../controllers/account-controller.js";
+import {
+  getNotificationPreferences,
+  updateNotificationPreferences,
+} from "../controllers/notification-preference-controller.js";
 import {
   authenticate,
   authenticateAccount,
@@ -83,9 +88,14 @@ router.post(
 );
 router.post("/verify-email", authenticate, validateEmailUpdate, verifyEmail);
 router.get("/sessions", authenticate, getActiveSessions);
+router.delete("/sessions/:sessionId", authenticate, revokeSessionController);
 
 // Push notification token management
 router.patch("/push-token", authenticate, pushTokenLimiter, validatePushToken, updatePushToken);
+
+// Notification preferences
+router.get("/notification-preferences", authenticate, getNotificationPreferences);
+router.put("/notification-preferences", authenticate, updateNotificationPreferences);
 
 // Entity-related routes
 router.post("/entity", authenticate, validateRoleAssignment, createAccountForEntity);

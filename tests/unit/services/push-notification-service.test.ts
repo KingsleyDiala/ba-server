@@ -33,9 +33,17 @@ jest.unstable_mockModule("../../../src/services/db/auth/account-service.js", () 
   deactivatePushTokenService: mockDeactivatePushTokenService,
 }));
 
+// Mock the notification preference service
+const mockIsNotificationEnabled = jest.fn();
+jest.unstable_mockModule("../../../src/services/notification-preference-service.js", () => ({
+  isNotificationEnabled: mockIsNotificationEnabled,
+}));
+
 describe("Push Notification Service", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default: notifications are enabled
+    mockIsNotificationEnabled.mockResolvedValue(true);
   });
 
   describe("isValidExpoPushToken", () => {
@@ -249,6 +257,28 @@ describe("Push Notification Service", () => {
       expect(result.success).toBe(true);
       expect(result.ticketId).toBe("ticket-2");
     });
+
+    it("should skip notification when disabled by user preference", async () => {
+      const { sendPushNotification } = await import(
+        "../../../src/services/push-notification-service.js"
+      );
+
+      // User has disabled notifications
+      mockIsNotificationEnabled.mockResolvedValueOnce(false);
+
+      const result = await sendPushNotification("account-123", {
+        title: "Test",
+        body: "Test",
+        data: { type: "booking_approved" },
+      });
+
+      // Should return success (not an error) but with a skip message
+      expect(result.success).toBe(true);
+      expect(result.error).toBe("Notification disabled by user preference");
+      // Should NOT call the push service
+      expect(mockGetAccountsWithPushTokensService).not.toHaveBeenCalled();
+      expect(mockSendPushNotificationsAsync).not.toHaveBeenCalled();
+    });
   });
 
   describe("sendBulkPushNotifications (multi-device)", () => {
@@ -347,6 +377,42 @@ describe("Push Notification Service", () => {
       // Should return 2 results (one per account)
       expect(results).toHaveLength(2);
       expect(results.every((r) => r.success)).toBe(true);
+    });
+
+    it("should skip notifications for accounts with disabled preferences", async () => {
+      const { sendBulkPushNotifications } = await import(
+        "../../../src/services/push-notification-service.js"
+      );
+
+      // account-1 has notifications enabled, account-2 has them disabled
+      mockIsNotificationEnabled
+        .mockResolvedValueOnce(true) // account-1
+        .mockResolvedValueOnce(false); // account-2
+
+      // Only account-1 should have its tokens fetched
+      mockGetAccountsWithPushTokensService.mockResolvedValueOnce([
+        { id: "account-1", tokens: [{ token: "ExponentPushToken[token1]", platform: "ios" }] },
+      ]);
+
+      mockSendPushNotificationsAsync.mockResolvedValueOnce([{ status: "ok", id: "ticket-1" }]);
+
+      const results = await sendBulkPushNotifications([
+        { accountId: "account-1", data: { title: "Test 1", body: "Body 1" } },
+        { accountId: "account-2", data: { title: "Test 2", body: "Body 2" } },
+      ]);
+
+      expect(results).toHaveLength(2);
+
+      const account1Result = results.find((r) => r.accountId === "account-1");
+      const account2Result = results.find((r) => r.accountId === "account-2");
+
+      // account-1 should succeed
+      expect(account1Result?.success).toBe(true);
+      expect(account1Result?.ticketId).toBe("ticket-1");
+
+      // account-2 should be skipped (still success, but with skip message)
+      expect(account2Result?.success).toBe(true);
+      expect(account2Result?.error).toBe("Notification disabled by user preference");
     });
   });
 

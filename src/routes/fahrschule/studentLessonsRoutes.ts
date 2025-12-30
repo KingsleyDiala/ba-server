@@ -4,6 +4,7 @@ import {
   getStudentLessonHandler,
   requestCancellationHandler,
 } from "@/controllers/fahrschule/studentLessonsController.js";
+import { getUnratedLessonHandler } from "@/controllers/fahrschule/lessonRatingController.js";
 import {
   getStudentTheoryLessonsController,
   getStudentTheoryLessonDetailController,
@@ -21,6 +22,9 @@ const studentLessonsRoutes = express.Router({ mergeParams: true });
 
 // Get all driving lessons for a student
 studentLessonsRoutes.get("/", authenticateAccount, getStudentLessonsHandler);
+
+// Get most recent unrated completed lesson
+studentLessonsRoutes.get("/unrated", authenticateAccount, getUnratedLessonHandler);
 
 // Get a single driving lesson by ID
 studentLessonsRoutes.get("/:lessonId", authenticateAccount, getStudentLessonHandler);

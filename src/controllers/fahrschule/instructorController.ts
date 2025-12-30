@@ -14,6 +14,7 @@ import {
   unassignStudentFromInstructorService,
   assignVehiclesToInstructorService,
   unassignVehicleFromInstructorService,
+  getInstructorSuccessRateService,
 } from "@/services/db/fahrschule/instructors.js";
 import { UploadedFile } from "express-fileupload";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
@@ -263,6 +264,22 @@ const unassignVehicleFromInstructorController: RequestHandler = asyncHandler(
   }
 );
 
+// @desc        Get instructor success rate
+// route        GET api/v1/fahrschule/instructors/:id/success-rate
+// @access      Private
+const getInstructorSuccessRateController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const result = await getInstructorSuccessRateService(id);
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   getAvailableVehicleController,
   getInstructorAvailabilityDaysController,
@@ -277,4 +294,5 @@ export {
   unassignStudentFromInstructorController,
   assignVehiclesToInstructorController,
   unassignVehicleFromInstructorController,
+  getInstructorSuccessRateController,
 };

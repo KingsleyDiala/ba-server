@@ -26,7 +26,7 @@ vehicleRoutes.post(
   registerVehicle
 );
 vehicleRoutes.get("/", authenticateAccount, getVehicles);
-vehicleRoutes.get("/availability/:id", checkVehicleAvailabilityController);
+vehicleRoutes.get("/availability/:id", authenticateAccount, checkVehicleAvailabilityController);
 vehicleRoutes.post(
   "/delete",
   authenticateAccount,

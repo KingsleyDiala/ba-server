@@ -1,24 +1,23 @@
 import { jest } from "@jest/globals";
 
-// Mock the env config to ensure we control the SENDGRID_API_KEY value
-jest.unstable_mockModule("../../../src/config/env.js", () => ({
-  env: {
-    SENDGRID_API_KEY: "test_sendgrid_key",
-    CLIENT_URL: "http://localhost:3000",
-  },
+// Mock Resend
+const mockResendSend = jest.fn<() => Promise<{ data: { id: string } | null; error: any }>>()
+  .mockResolvedValue({ data: { id: "test-message-id" }, error: null });
+
+jest.unstable_mockModule("resend", () => ({
+  Resend: jest.fn().mockImplementation(() => ({
+    emails: {
+      send: mockResendSend,
+    },
+  })),
 }));
 
-// Mock all dependencies before importing the function
-jest.unstable_mockModule("@sendgrid/mail", () => ({
-  default: {
-    setApiKey: jest.fn(),
-    send: jest.fn(),
-  },
-  MailDataRequired: {},
+// Mock email-utils
+jest.unstable_mockModule("../../../src/utils/email-utils.js", () => ({
+  getRecipientEmail: jest.fn((email: string) => email),
 }));
-jest.unstable_mockModule("nanoid", () => ({
-  nanoid: jest.fn(() => "mocked-token"),
-}));
+
+// Mock user service
 jest.unstable_mockModule("../../../src/services/db/auth/userService.js", () => ({
   getUserService: jest.fn(async () => ({
     id: "user-id",
@@ -26,26 +25,28 @@ jest.unstable_mockModule("../../../src/services/db/auth/userService.js", () => (
     email: "test@example.com",
   })),
 }));
-jest.unstable_mockModule("../../../src/services/db/auth/index.js", () => ({
-  createTokenRecord: jest.fn(async () => ({})),
+
+// Mock account service
+jest.unstable_mockModule("../../../src/services/db/auth/account-service.js", () => ({
+  getAccountService: jest.fn(async () => ({
+    id: "account-id",
+    entity_id: "user-id",
+    email: "test@example.com",
+  })),
 }));
 
 let sendResetPasswordEmail: typeof import("../../../src/utils/sendGrid").sendResetPasswordEmail;
-let sgMail: any;
-let getUserService: any;
-let createTokenRecord: any;
+let sendAccountPasswordResetEmail: typeof import("../../../src/utils/sendGrid").sendAccountPasswordResetEmail;
 
 beforeAll(async () => {
-  sgMail = (await import("@sendgrid/mail")).default;
-  getUserService = (await import("../../../src/services/db/auth/userService")).getUserService;
-  // createTokenRecord import removed; no index file found
-  sendResetPasswordEmail = (await import("../../../src/utils/sendGrid")).sendResetPasswordEmail;
+  const module = await import("../../../src/utils/sendGrid.js");
+  sendResetPasswordEmail = module.sendResetPasswordEmail;
+  sendAccountPasswordResetEmail = module.sendAccountPasswordResetEmail;
 });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  // Environment variables are now set globally in jest.env.setup.ts
-  // But we can still override them for specific tests if needed
+  mockResendSend.mockResolvedValue({ data: { id: "test-message-id" }, error: null });
 });
 
 describe("sendResetPasswordEmail", () => {
@@ -54,6 +55,34 @@ describe("sendResetPasswordEmail", () => {
     const result = await sendResetPasswordEmail(options);
     expect(result).toEqual({ status: "sent" });
   });
+});
 
-  // No error is thrown, always returns fake success
+describe("sendAccountPasswordResetEmail", () => {
+  it("should send password reset email via Resend", async () => {
+    const result = await sendAccountPasswordResetEmail("test@example.com", "reset-token-123");
+
+    expect(result.status).toBe("sent");
+    expect(mockResendSend).toHaveBeenCalledTimes(1);
+
+    const sendCall = mockResendSend.mock.calls[0][0] as any;
+    expect(sendCall.to).toBe("test@example.com");
+    expect(sendCall.subject).toContain("Passwort");
+    expect(sendCall.html).toContain("reset-token-123");
+  });
+
+  it("should include personalized greeting", async () => {
+    await sendAccountPasswordResetEmail("test@example.com", "token");
+
+    const sendCall = mockResendSend.mock.calls[0][0] as any;
+    expect(sendCall.html).toContain("Hallo Test");
+  });
+
+  it("should handle Resend errors gracefully", async () => {
+    mockResendSend.mockResolvedValue({ data: null, error: { name: "Error", message: "API Error" } });
+
+    const result = await sendAccountPasswordResetEmail("test@example.com", "token");
+
+    // Returns sent to prevent enumeration
+    expect(result.status).toBe("sent");
+  });
 });

@@ -267,6 +267,7 @@ async function getStudentLessonById(
           last_name: true,
           email: true,
           telephone: true,
+          image: true,
         },
       },
       class: {

@@ -1,14 +1,16 @@
 import { jest } from "@jest/globals";
 import { Decimal } from "@prisma/client/runtime/library";
 
-// Mock SendGrid
-const mockSendGridSend = jest.fn<(msg: any) => Promise<[any, any]>>();
-jest.unstable_mockModule("@sendgrid/mail", () => ({
-  __esModule: true,
-  default: {
-    setApiKey: jest.fn(),
-    send: mockSendGridSend,
-  },
+// Mock Resend
+const mockResendSend = jest.fn<() => Promise<{ data: { id: string } | null; error: any }>>()
+  .mockResolvedValue({ data: { id: "test-message-id" }, error: null });
+
+jest.unstable_mockModule("resend", () => ({
+  Resend: jest.fn().mockImplementation(() => ({
+    emails: {
+      send: mockResendSend,
+    },
+  })),
 }));
 
 // Mock prisma
@@ -35,21 +37,10 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   },
 }));
 
-// Mock environment variables
-const originalEnv = process.env;
-beforeAll(() => {
-  process.env = {
-    ...originalEnv,
-    SENDGRID_API_KEY: "SG.test-api-key",
-    SENDGRID_FROM_EMAIL: "test@fahrschule.de",
-    SENDGRID_FROM_NAME: "Test Fahrschule",
-    FRONTEND_URL: "https://test.fahrschule.de",
-  };
-});
-
-afterAll(() => {
-  process.env = originalEnv;
-});
+// Mock email-utils
+jest.unstable_mockModule("../../../../src/utils/email-utils.js", () => ({
+  getRecipientEmail: jest.fn((email: string) => email),
+}));
 
 // Import modules after mocking
 const prisma = (await import("../../../../src/prismaClient.js")).default as any;
@@ -64,7 +55,7 @@ const {
 describe("InvoiceEmailService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockSendGridSend.mockResolvedValue([{ statusCode: 202 }, {}]);
+    mockResendSend.mockResolvedValue({ data: { id: "test-message-id" }, error: null });
   });
 
   describe("sendInvoiceEmail", () => {
@@ -110,9 +101,9 @@ describe("InvoiceEmailService", () => {
       });
 
       expect(result.success).toBe(true);
-      expect(mockSendGridSend).toHaveBeenCalledTimes(1);
+      expect(mockResendSend).toHaveBeenCalledTimes(1);
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.to).toBe("max@example.com");
       expect(sendCall.subject).toContain("RE-2025-000001");
       expect(sendCall.attachments).toHaveLength(1);
@@ -152,11 +143,11 @@ describe("InvoiceEmailService", () => {
         recipientEmail: "custom@example.com",
       });
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.to).toBe("custom@example.com");
     });
 
-    it("should throw error for non-existent invoice", async () => {
+    it("should return error for non-existent invoice", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(null);
 
       const result = await sendInvoiceEmail({
@@ -178,16 +169,16 @@ describe("InvoiceEmailService", () => {
         recipientEmail: "test@example.com",
       });
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
 
       // Check for German content
       expect(sendCall.html).toContain("Rechnung");
       expect(sendCall.text).toContain("Rechnung");
     });
 
-    it("should handle SendGrid errors gracefully", async () => {
+    it("should handle Resend errors gracefully", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
-      mockSendGridSend.mockRejectedValue(new Error("SendGrid API Error"));
+      mockResendSend.mockResolvedValue({ data: null, error: { name: "Error", message: "Resend API Error" } });
 
       const result = await sendInvoiceEmail({
         invoiceId: "inv1",
@@ -196,7 +187,7 @@ describe("InvoiceEmailService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.error).toContain("SendGrid API Error");
+      expect(result.error).toContain("Resend API Error");
     });
   });
 
@@ -234,9 +225,9 @@ describe("InvoiceEmailService", () => {
       const result = await sendPaymentReminderEmail("inv1", "FIRST_REMINDER");
 
       expect(result.success).toBe(true);
-      expect(mockSendGridSend).toHaveBeenCalledTimes(1);
+      expect(mockResendSend).toHaveBeenCalledTimes(1);
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.subject).toContain("Zahlungserinnerung");
     });
 
@@ -248,7 +239,7 @@ describe("InvoiceEmailService", () => {
 
       expect(result.success).toBe(true);
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.subject).toContain("Zahlungserinnerung");
     });
 
@@ -260,7 +251,7 @@ describe("InvoiceEmailService", () => {
 
       expect(result.success).toBe(true);
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.subject).toContain("Letzte Mahnung");
     });
 
@@ -290,7 +281,7 @@ describe("InvoiceEmailService", () => {
 
       await sendPaymentReminderEmail("inv1", "FIRST_REMINDER");
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.html).toContain("Fälligkeitsdatum");
     });
   });
@@ -331,9 +322,9 @@ describe("InvoiceEmailService", () => {
       const result = await sendCreditNoteEmail("cn1");
 
       expect(result.success).toBe(true);
-      expect(mockSendGridSend).toHaveBeenCalledTimes(1);
+      expect(mockResendSend).toHaveBeenCalledTimes(1);
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.subject).toContain("Gutschrift");
       expect(sendCall.subject).toContain("GS-2025-000001");
     });
@@ -343,7 +334,7 @@ describe("InvoiceEmailService", () => {
 
       await sendCreditNoteEmail("cn1");
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       // Credit note template uses the invoice number (GS-2025-000001)
       expect(sendCall.html).toContain("GS-2025-000001");
     });
@@ -399,9 +390,9 @@ describe("InvoiceEmailService", () => {
       const result = await sendVoidNotificationEmail("inv1");
 
       expect(result.success).toBe(true);
-      expect(mockSendGridSend).toHaveBeenCalledTimes(1);
+      expect(mockResendSend).toHaveBeenCalledTimes(1);
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.subject).toContain("Stornierung");
       expect(sendCall.subject).toContain("RE-2025-000001");
     });
@@ -411,7 +402,7 @@ describe("InvoiceEmailService", () => {
 
       await sendVoidNotificationEmail("inv1");
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.html).toContain("falscher Betrag");
     });
 
@@ -472,7 +463,7 @@ describe("InvoiceEmailService", () => {
         recipientEmail: "test@example.com",
       });
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.html).toBeDefined();
       expect(sendCall.text).toBeDefined();
       expect(sendCall.html.length).toBeGreaterThan(0);
@@ -489,7 +480,7 @@ describe("InvoiceEmailService", () => {
         recipientEmail: "test@example.com",
       });
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.html).toContain("Fahrschule Berlin");
       // Branch name appears in header and signature
       expect(sendCall.html).toMatch(/Fahrschule Berlin.*Fahrschule Berlin/s);
@@ -505,7 +496,7 @@ describe("InvoiceEmailService", () => {
         recipientEmail: "test@example.com",
       });
 
-      const sendCall = mockSendGridSend.mock.calls[0][0] as any;
+      const sendCall = mockResendSend.mock.calls[0][0] as any;
       expect(sendCall.html).toContain("Mustermann");
     });
   });

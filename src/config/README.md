@@ -27,7 +27,8 @@ console.log(env.JWT_SECRET);     // JWT signing secret
 - `PORT` - Server port (default: 8000)
 - `REMOTE_DATABASE_URL` - PostgreSQL connection
 - `JWT_SECRET` - JWT signing secret
-- `SENDGRID_API_KEY` - Email service
+- `RESEND_API_KEY` - Email service (Resend)
+- `RESEND_FROM_EMAIL` - Sender email address
 - `AWS_*` - S3 credentials
 
 ## Internationalization (`i18n.ts`)

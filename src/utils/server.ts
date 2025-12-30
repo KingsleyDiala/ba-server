@@ -6,6 +6,7 @@ import { customLimiter, globalLimiter, authLimiter } from "@/middleware/rateLimi
 import { decryptNextAuthToken } from "@/middleware/nextauth-middleware.js";
 import { setupI18n } from "@/middleware/i18n-middleware.js";
 import accountRoutes from "@/routes/account-routes.js";
+import twoFactorRoutes from "@/routes/two-factor-routes.js";
 import adminRoutes from "@/routes/admin-routes.js";
 import userRoutes from "@/routes/userRoutes.js";
 import roleRoutes from "@/routes/role-routes.js";
@@ -55,6 +56,8 @@ import notificationRoutes from "@/routes/notification-routes.js";
 import bookingRequestRoutes from "@/routes/fahrschule/bookingRequestRoutes.js";
 import lessonOfferRoutes from "@/routes/fahrschule/lessonOfferRoutes.js";
 import studentLessonsRoutes from "@/routes/fahrschule/studentLessonsRoutes.js";
+import lessonRatingRoutes from "@/routes/fahrschule/lessonRatingRoutes.js";
+import companySettingsRoutes from "@/routes/fahrschule/companySettingsRoutes.js";
 
 export function createServer() {
   dotenv.config();
@@ -79,6 +82,7 @@ export function createServer() {
       "Accept",
       "Accept-Language",
       "X-Device-Id",
+      "X-Client-Type", // For mobile client detection
     ],
   };
 
@@ -115,6 +119,7 @@ export function createServer() {
 
   // Authentication Routes (Account-based only) - Apply auth limiter for security
   app.use("/api/v1/accounts", authLimiter, accountRoutes);
+  app.use("/api/v1/2fa", twoFactorRoutes);
   app.use("/api/v1/admin", customLimiter, adminRoutes);
   app.use("/api/v1/users", customLimiter, userRoutes);
   app.use("/api/v1/roles", customLimiter, roleRoutes);
@@ -166,6 +171,8 @@ export function createServer() {
   app.use("/api/v1/fahrschule/booking-requests", customLimiter, bookingRequestRoutes);
   app.use("/api/v1/fahrschule/lesson-offers", customLimiter, lessonOfferRoutes);
   app.use("/api/v1/fahrschule/students/:studentId/lessons", customLimiter, studentLessonsRoutes);
+  app.use("/api/v1/fahrschule/ratings", customLimiter, lessonRatingRoutes);
+  app.use("/api/v1/fahrschule/company-settings", customLimiter, companySettingsRoutes);
 
   app.get("/", (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });

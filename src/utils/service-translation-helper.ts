@@ -225,6 +225,23 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
     },
 
     // =========================================================================
+    // Two-Factor Authentication Errors
+    // =========================================================================
+    twoFactor: {
+      notEnabled: () => tError("twoFactor.not_enabled"),
+      alreadyEnabled: () => tError("twoFactor.already_enabled"),
+      invalidCode: () => tError("twoFactor.invalid_code"),
+      codeExpired: () => tError("twoFactor.code_expired"),
+      setupRequired: () => tError("twoFactor.setup_required"),
+      tooManyAttempts: () => tError("twoFactor.too_many_attempts"),
+      noBackupCodes: () => tError("twoFactor.no_backup_codes"),
+      backupCodeUsed: () => tError("twoFactor.backup_code_used"),
+      invalidBackupCode: () => tError("twoFactor.invalid_backup_code"),
+      emailSendFailed: () => tError("twoFactor.email_send_failed"),
+      notFound: () => tError("twoFactor.not_found"),
+    },
+
+    // =========================================================================
     // Document Service Messages
     // =========================================================================
     document: {
@@ -306,6 +323,43 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
       vehicleAlreadyBooked: () => tError("booking.vehicle_already_booked"),
       instructorConflict: () => tError("booking.instructor_conflict"),
       studentConflict: () => tError("booking.student_conflict"),
+      conflictError: () => tError("booking.conflict_error"),
+
+      // Reschedule request messages
+      appointmentNotFound: () => tError("booking.appointment_not_found"),
+      cannotRescheduleStatus: (status: string) =>
+        tError("booking.cannot_reschedule_status", { status }),
+      cannotRescheduleToPast: () => tError("booking.cannot_reschedule_to_past"),
+      appointmentAlreadyStarted: () => tError("booking.appointment_already_started"),
+      rescheduleRequestExists: () => tError("booking.reschedule_request_exists"),
+      rescheduleNotFound: () => tError("booking.reschedule_not_found"),
+      rescheduleExpired: () => tError("booking.reschedule_expired"),
+      originalAppointmentNotFound: () => tError("booking.original_appointment_not_found"),
+
+      // Appointment action messages
+      cannotStartTooEarly: (minutes: number) =>
+        tError("appointment.cannot_start_too_early", { minutes }),
+      cannotStartNotPlanned: (status: string) =>
+        tError("appointment.cannot_start_not_planned", { status }),
+      lessonStarted: () => tSuccess("appointment.lesson_started"),
+      cannotCompleteTooEarly: (minutes: number) =>
+        tError("appointment.cannot_complete_too_early", { minutes }),
+      cannotCompleteNotInProgress: (status: string) =>
+        tError("appointment.cannot_complete_not_in_progress", { status }),
+      lessonCompleted: () => tSuccess("appointment.lesson_completed"),
+      cannotMarkNoShowNotInProgress: (status: string) =>
+        tError("appointment.cannot_mark_no_show_not_in_progress", { status }),
+      studentMarkedNoShow: () => tSuccess("appointment.student_marked_no_show"),
+      cannotCancelStatus: (status: string) =>
+        tError("appointment.cannot_cancel_status", { status }),
+      cannotCancelPastAppointment: () => tError("appointment.cannot_cancel_past"),
+      lateCancellationWarning: (feePercent: number) =>
+        tError("appointment.late_cancellation_warning", { feePercent }),
+      appointmentCancelled: () => tSuccess("appointment.cancelled"),
+      appointmentCancelledWithFee: (feePercent: number) =>
+        tSuccess("appointment.cancelled_with_fee", { feePercent }),
+      documentsNotSigned: (documents: string) =>
+        tError("appointment.documents_not_signed", { documents }),
     },
 
     // =========================================================================

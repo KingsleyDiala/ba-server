@@ -556,11 +556,13 @@ interface CreateExamData {
   exam_location?: string | null;
   notes?: string | null;
   fee_amount?: number | null;
+  instructor_id?: string | null;
 }
 
 /**
  * Create a new exam record
  * If test_planner_id is provided, also increments seats_booked on the test plan
+ * Automatically records the student's current instructor for historical tracking
  */
 export async function createStudentExam(data: CreateExamData) {
   // Determine attempt number
@@ -573,6 +575,21 @@ export async function createStudentExam(data: CreateExamData) {
     },
   });
 
+  // Get the student's current instructor if not provided
+  let instructorId = data.instructor_id;
+  if (!instructorId) {
+    const student = await prisma.student.findUnique({
+      where: { id: data.student_id },
+      select: {
+        driving_instructors: {
+          select: { id: true },
+          take: 1, // Get the primary instructor
+        },
+      },
+    });
+    instructorId = student?.driving_instructors?.[0]?.id || null;
+  }
+
   // Use transaction if test_planner_id is provided to ensure atomic update
   if (data.test_planner_id) {
     return prisma.$transaction(async tx => {
@@ -580,6 +597,7 @@ export async function createStudentExam(data: CreateExamData) {
         data: {
           student_id: data.student_id,
           class_id: data.class_id,
+          instructor_id: instructorId,
           exam_type: data.exam_type,
           scheduled_date: data.scheduled_date,
           test_planner_id: data.test_planner_id,
@@ -591,6 +609,7 @@ export async function createStudentExam(data: CreateExamData) {
         },
         include: {
           class: true,
+          instructor: true,
           test_planner: {
             include: {
               test_center: true,
@@ -613,6 +632,7 @@ export async function createStudentExam(data: CreateExamData) {
     data: {
       student_id: data.student_id,
       class_id: data.class_id,
+      instructor_id: instructorId,
       exam_type: data.exam_type,
       scheduled_date: data.scheduled_date,
       examiner_name: data.examiner_name,
@@ -623,6 +643,7 @@ export async function createStudentExam(data: CreateExamData) {
     },
     include: {
       class: true,
+      instructor: true,
       test_planner: {
         include: {
           test_center: true,

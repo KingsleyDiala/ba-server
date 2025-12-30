@@ -22,6 +22,8 @@ interface AccessTokenPayload {
   email: string;
   session_id: string;
   type: "access";
+  /** True if this is a partial token pending 2FA verification */
+  two_factor_pending?: boolean;
   iat?: number;
   exp?: number;
 }
@@ -172,7 +174,26 @@ export async function verifyAccessToken(token: string): Promise<TokenVerificatio
       throw new UnauthorizedError(serviceMessages.auth.invalidTokenType());
     }
 
-    // Get session
+    // For partial tokens (2FA pending), skip session check
+    if (payload.two_factor_pending) {
+      // Get account only - no session exists yet
+      const account = await prisma.account.findFirst({
+        where: {
+          id: payload.account_id,
+          deleted_at: null,
+          is_active: true,
+        },
+      });
+
+      if (!account) {
+        throw new UnauthorizedError(serviceMessages.auth.accountNotFound());
+      }
+
+      // Return with null session for partial tokens
+      return { payload, session: null as unknown as Session, account };
+    }
+
+    // Get session for full tokens
     const session = await prisma.session.findFirst({
       where: {
         id: payload.session_id,
@@ -470,4 +491,58 @@ export async function cleanupExpiredTokens(): Promise<number> {
   });
 
   return result.count;
+}
+
+// ============================================================
+// Two-Factor Authentication Token Support
+// ============================================================
+
+const PARTIAL_TOKEN_EXPIRY = "5m"; // 5 minutes for 2FA verification
+const PARTIAL_TOKEN_EXPIRY_MS = 5 * 60 * 1000;
+
+/**
+ * Partial token response for 2FA flow
+ */
+export interface PartialTokenResult {
+  partialToken: string;
+  expiresAt: Date;
+}
+
+/**
+ * Generate a partial access token for 2FA verification
+ * This token has limited scope and short expiry (5 minutes)
+ * It can only be used to complete 2FA verification
+ */
+export async function generatePartialToken(account_id: string): Promise<PartialTokenResult> {
+  // Get account details
+  const account = await prisma.account.findFirst({
+    where: { id: account_id, deleted_at: null, is_active: true },
+  });
+
+  if (!account) {
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
+  }
+
+  // Partial token payload - no session_id since session isn't created yet
+  const payload: AccessTokenPayload = {
+    account_id,
+    entity_type: account.entity_type,
+    entity_id: account.entity_id,
+    email: account.email,
+    session_id: "pending_2fa", // Placeholder - real session created after 2FA
+    type: "access",
+    two_factor_pending: true,
+  };
+
+  // Generate partial token with short expiry
+  const partialToken = jwt.sign(payload, env.JWT_SECRET, {
+    expiresIn: PARTIAL_TOKEN_EXPIRY,
+  });
+
+  const expiresAt = new Date(Date.now() + PARTIAL_TOKEN_EXPIRY_MS);
+
+  return {
+    partialToken,
+    expiresAt,
+  };
 }

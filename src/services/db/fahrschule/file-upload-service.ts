@@ -1,9 +1,4 @@
-import {
-  S3Client,
-  PutObjectCommand,
-  ObjectCannedACL,
-  DeleteObjectCommand,
-} from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "@/middleware/appError.js";
 import { getS3FileUrl } from "@/utils/get-s3-file-url.js";
@@ -53,7 +48,6 @@ export async function uploadFileService({
     Key: fileName,
     Body: file.data,
     ContentType: file.mimetype,
-    // ACL: ObjectCannedACL.public_read,
   };
   await s3Client.send(new PutObjectCommand(params));
 
@@ -107,7 +101,6 @@ export async function updateFileService({
     Key: fileName,
     Body: file.data,
     ContentType: file.mimetype,
-    ACL: ObjectCannedACL.public_read,
   };
   await s3Client.send(new PutObjectCommand(params));
 

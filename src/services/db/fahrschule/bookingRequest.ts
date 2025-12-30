@@ -17,6 +17,14 @@ import {
   createLessonOfferAcceptedNotification,
   createLessonOfferDeclinedNotification,
   createLessonOfferWithdrawnNotification,
+  createRescheduleRequestNotification,
+  createRescheduleApprovedNotification,
+  createRescheduleRejectedNotification,
+  createRescheduleWithdrawnNotification,
+  createStudentRescheduleRequestNotification,
+  createStudentRescheduleApprovedNotification,
+  createStudentRescheduleRejectedNotification,
+  createStudentRescheduleWithdrawnNotification,
 } from "../../booking-notification-helper.js";
 import { format, differenceInMinutes, parseISO } from "date-fns";
 import { de } from "date-fns/locale";
@@ -1746,6 +1754,1389 @@ async function getInstructorLessonOffers(
   };
 }
 
+// ============================================================================
+// Reschedule Request Functions
+// ============================================================================
+
+// Type for creating a reschedule request
+export interface CreateRescheduleRequestData {
+  appointment_id: string;
+  proposed_start: Date;
+  proposed_end: Date;
+  notes?: string;
+  language?: string;
+}
+
+// Type for reschedule request with relations
+export type RescheduleRequestWithRelations = BookingRequest & {
+  student: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    telephone: string;
+    image?: { url: string } | null;
+  };
+  instructor: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    image?: { url: string } | null;
+  };
+  class: {
+    id: string;
+    name: string;
+  };
+  product?: {
+    id: string;
+    name: string;
+  } | null;
+  vehicle?: {
+    id: string;
+    name: string;
+  } | null;
+  original_appointment?: {
+    id: string;
+    type: string;
+    start: Date;
+    end: Date;
+    status: string;
+  } | null;
+};
+
+/**
+ * Create a reschedule request (instructor action)
+ * Creates a pending request for the student to approve/reject
+ */
+async function createRescheduleRequest(
+  instructorId: string,
+  data: CreateRescheduleRequestData,
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+  const messages = createServiceMessages(data.language || "de");
+
+  // Get the original appointment
+  const appointment = await client.trainingAppointment.findFirst({
+    where: {
+      id: data.appointment_id,
+      instructor_id: instructorId,
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+        },
+      },
+      instructor: {
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+        },
+      },
+      class: true,
+      product: true,
+    },
+  });
+
+  if (!appointment) {
+    throw new Error(messages.booking.appointmentNotFound());
+  }
+
+  // Validate appointment status - can only reschedule PLANNED appointments
+  if (appointment.status !== "PLANNED") {
+    throw new Error(messages.booking.cannotRescheduleStatus(appointment.status));
+  }
+
+  // Validate not rescheduling to the past
+  if (data.proposed_start < new Date()) {
+    throw new Error(messages.booking.cannotRescheduleToPast());
+  }
+
+  // Validate the original appointment hasn't started yet
+  if (appointment.start < new Date()) {
+    throw new Error(messages.booking.appointmentAlreadyStarted());
+  }
+
+  // Check if there's already a pending reschedule request for this appointment
+  const existingRequest = await client.bookingRequest.findFirst({
+    where: {
+      is_reschedule: true,
+      original_appointment_id: data.appointment_id,
+      status: "PENDING",
+      deleted_at: null,
+    },
+  });
+
+  if (existingRequest) {
+    throw new Error(messages.booking.rescheduleRequestExists());
+  }
+
+  // Check for conflicts at the new time
+  const conflicts = await checkAppointmentConflicts(
+    {
+      instructorId: instructorId,
+      studentId: appointment.student_id,
+      vehicleId: appointment.vehicle_id || undefined,
+      start: data.proposed_start,
+      end: data.proposed_end,
+      excludeAppointmentId: appointment.id, // Exclude the original appointment
+    },
+    client
+  );
+
+  if (conflicts.hasConflict) {
+    const conflictDescriptions = conflicts.conflicts.map(c => c.description).join("; ");
+    throw new Error(`${messages.booking.conflictError()}: ${conflictDescriptions}`);
+  }
+
+  // Calculate expiry time: 24 hours from now
+  const expiresAt = new Date();
+  expiresAt.setHours(expiresAt.getHours() + 24);
+
+  // Create the reschedule request
+  const rescheduleRequest = await client.bookingRequest.create({
+    data: {
+      student_id: appointment.student_id,
+      instructor_id: instructorId,
+      class_id: appointment.class_id,
+      product_id: appointment.product_id,
+      lesson_type: appointment.type,
+      requested_start: data.proposed_start,
+      requested_end: data.proposed_end,
+      notes: data.notes,
+      price: appointment.price || 0,
+      expires_at: expiresAt,
+      status: "PENDING",
+      initiated_by: "INSTRUCTOR",
+      // Reschedule-specific fields
+      is_reschedule: true,
+      original_appointment_id: appointment.id,
+      original_start: appointment.start,
+      original_end: appointment.end,
+      // Copy vehicle if present
+      vehicle_id: appointment.vehicle_id,
+    },
+  });
+
+  // Send notification to student
+  try {
+    const studentAccountId = await getAccountId("STUDENT", appointment.student_id, client);
+    if (studentAccountId) {
+      const instructorName = `${appointment.instructor?.first_name} ${appointment.instructor?.last_name}`;
+      const originalDate = formatDateDE(appointment.start);
+      const originalTime = formatTimeDE(appointment.start);
+      const proposedDate = formatDateDE(data.proposed_start);
+      const proposedTime = formatTimeDE(data.proposed_start);
+
+      // Create in-app notification
+      createRescheduleRequestNotification({
+        accountId: studentAccountId,
+        bookingRequestId: rescheduleRequest.id,
+        instructorName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime,
+        lessonDate: proposedDate,
+        lessonTime: proposedTime,
+        lessonType: appointment.type,
+      }).catch(err =>
+        console.error("Failed to create in-app notification for reschedule request:", err)
+      );
+
+      // Send push notification
+      const notification = notificationTemplates.rescheduleRequest(
+        instructorName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime
+      );
+
+      sendPushNotification(studentAccountId, {
+        ...notification,
+        data: {
+          ...notification.data,
+          entityId: rescheduleRequest.id,
+          screen: "/(student)/requests-offers?tab=reschedules",
+        },
+      }).catch(err =>
+        console.error("Failed to send push notification for reschedule request:", err)
+      );
+    }
+  } catch (notificationError) {
+    console.error("Error sending reschedule request notification:", notificationError);
+  }
+
+  return rescheduleRequest;
+}
+
+/**
+ * Approve a reschedule request (student action)
+ * Updates the original appointment with new times
+ */
+async function approveRescheduleRequest(
+  requestId: string,
+  studentId: string,
+  language: string = "de",
+  tx?: Prisma.TransactionClient
+): Promise<{ request: BookingRequest; appointment: unknown }> {
+  const client = tx || prisma;
+  const messages = createServiceMessages(language);
+
+  const request = await client.bookingRequest.findFirst({
+    where: {
+      id: requestId,
+      student_id: studentId,
+      is_reschedule: true,
+      status: "PENDING",
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        select: { first_name: true, last_name: true },
+      },
+      instructor: {
+        select: { first_name: true, last_name: true },
+      },
+      original_appointment: true,
+    },
+  });
+
+  if (!request) {
+    throw new Error(messages.booking.rescheduleNotFound());
+  }
+
+  // Check if request has expired
+  if (request.expires_at && new Date() > request.expires_at) {
+    throw new Error(messages.booking.rescheduleExpired());
+  }
+
+  // Verify original appointment still exists and is valid
+  if (!request.original_appointment) {
+    throw new Error(messages.booking.originalAppointmentNotFound());
+  }
+
+  if (request.original_appointment.status !== "PLANNED") {
+    throw new Error(messages.booking.cannotRescheduleStatus(request.original_appointment.status));
+  }
+
+  // Check for any conflicts that may have arisen since the request was created
+  const conflicts = await checkAppointmentConflicts(
+    {
+      instructorId: request.instructor_id,
+      studentId: request.student_id,
+      vehicleId: request.vehicle_id || undefined,
+      start: request.requested_start,
+      end: request.requested_end,
+      excludeAppointmentId: request.original_appointment_id!,
+    },
+    client
+  );
+
+  if (conflicts.hasConflict) {
+    const conflictDescriptions = conflicts.conflicts.map(c => c.description).join("; ");
+    throw new Error(`${messages.booking.conflictError()}: ${conflictDescriptions}`);
+  }
+
+  // Update the original appointment with new times
+  const updatedAppointment = await client.trainingAppointment.update({
+    where: { id: request.original_appointment_id! },
+    data: {
+      start: request.requested_start,
+      end: request.requested_end,
+      notes: request.notes
+        ? `${request.original_appointment.notes || ""}\nVerschiebung: ${request.notes}`.trim()
+        : request.original_appointment.notes,
+      updated_at: new Date(),
+    },
+  });
+
+  // Update the reschedule request status
+  const updatedRequest = await client.bookingRequest.update({
+    where: { id: requestId },
+    data: {
+      status: "APPROVED",
+      responded_at: new Date(),
+      updated_at: new Date(),
+    },
+  });
+
+  // Send notification to instructor
+  try {
+    const instructorAccountId = await getAccountId("INSTRUCTOR", request.instructor_id, client);
+    if (instructorAccountId) {
+      const studentName = `${request.student.first_name} ${request.student.last_name}`;
+      const originalDate = formatDateDE(request.original_start!);
+      const originalTime = formatTimeDE(request.original_start!);
+      const proposedDate = formatDateDE(request.requested_start);
+      const proposedTime = formatTimeDE(request.requested_start);
+
+      // Create in-app notification
+      createRescheduleApprovedNotification({
+        accountId: instructorAccountId,
+        bookingRequestId: updatedRequest.id,
+        studentName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime,
+        lessonDate: proposedDate,
+        lessonTime: proposedTime,
+        appointmentId: updatedAppointment.id,
+      }).catch(err =>
+        console.error("Failed to create in-app notification for reschedule approved:", err)
+      );
+
+      // Send push notification
+      const notification = notificationTemplates.rescheduleApproved(
+        studentName,
+        proposedDate,
+        proposedTime
+      );
+
+      sendPushNotification(instructorAccountId, {
+        ...notification,
+        data: {
+          ...notification.data,
+          entityId: updatedRequest.id,
+          appointmentId: updatedAppointment.id,
+          screen: "/(instructor)/lessons",
+        },
+      }).catch(err =>
+        console.error("Failed to send push notification for reschedule approved:", err)
+      );
+    }
+  } catch (notificationError) {
+    console.error("Error sending reschedule approved notification:", notificationError);
+  }
+
+  return { request: updatedRequest, appointment: updatedAppointment };
+}
+
+/**
+ * Reject a reschedule request (student action)
+ * Keeps the original appointment times
+ */
+async function rejectRescheduleRequest(
+  requestId: string,
+  studentId: string,
+  data: { rejection_reason?: string } = {},
+  language: string = "de",
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+  const messages = createServiceMessages(language);
+
+  const request = await client.bookingRequest.findFirst({
+    where: {
+      id: requestId,
+      student_id: studentId,
+      is_reschedule: true,
+      status: "PENDING",
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        select: { first_name: true, last_name: true },
+      },
+    },
+  });
+
+  if (!request) {
+    throw new Error(messages.booking.rescheduleNotFound());
+  }
+
+  // Update the reschedule request status
+  const updatedRequest = await client.bookingRequest.update({
+    where: { id: requestId },
+    data: {
+      status: "REJECTED",
+      rejection_reason: data.rejection_reason || "Vom Fahrschüler abgelehnt",
+      responded_at: new Date(),
+      updated_at: new Date(),
+    },
+  });
+
+  // Send notification to instructor
+  try {
+    const instructorAccountId = await getAccountId("INSTRUCTOR", request.instructor_id, client);
+    if (instructorAccountId) {
+      const studentName = `${request.student.first_name} ${request.student.last_name}`;
+      const originalDate = formatDateDE(request.original_start!);
+      const originalTime = formatTimeDE(request.original_start!);
+      const proposedDate = formatDateDE(request.requested_start);
+      const proposedTime = formatTimeDE(request.requested_start);
+
+      // Create in-app notification
+      createRescheduleRejectedNotification({
+        accountId: instructorAccountId,
+        bookingRequestId: updatedRequest.id,
+        studentName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime,
+        lessonDate: originalDate,
+        lessonTime: originalTime,
+        rejectionReason: data.rejection_reason,
+      }).catch(err =>
+        console.error("Failed to create in-app notification for reschedule rejected:", err)
+      );
+
+      // Send push notification
+      const notification = notificationTemplates.rescheduleRejected(
+        studentName,
+        originalDate,
+        originalTime
+      );
+
+      sendPushNotification(instructorAccountId, {
+        ...notification,
+        data: {
+          ...notification.data,
+          entityId: updatedRequest.id,
+          screen: "/(instructor)/lessons",
+        },
+      }).catch(err =>
+        console.error("Failed to send push notification for reschedule rejected:", err)
+      );
+    }
+  } catch (notificationError) {
+    console.error("Error sending reschedule rejected notification:", notificationError);
+  }
+
+  return updatedRequest;
+}
+
+/**
+ * Withdraw a reschedule request (instructor action)
+ * Instructor cancels their own reschedule request
+ */
+async function withdrawRescheduleRequest(
+  requestId: string,
+  instructorId: string,
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+
+  const request = await client.bookingRequest.findFirst({
+    where: {
+      id: requestId,
+      instructor_id: instructorId,
+      is_reschedule: true,
+      status: "PENDING",
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        select: { first_name: true, last_name: true },
+      },
+      instructor: {
+        select: { first_name: true, last_name: true },
+      },
+    },
+  });
+
+  if (!request) {
+    throw new Error("Verschiebungsanfrage nicht gefunden oder nicht mehr verfügbar");
+  }
+
+  // Update the reschedule request status
+  const updatedRequest = await client.bookingRequest.update({
+    where: { id: requestId },
+    data: {
+      status: "CANCELLED",
+      rejection_reason: "Vom Fahrlehrer zurückgezogen",
+      responded_at: new Date(),
+      updated_at: new Date(),
+    },
+  });
+
+  // Send notification to student
+  try {
+    const studentAccountId = await getAccountId("STUDENT", request.student_id, client);
+    if (studentAccountId) {
+      const instructorName = `${request.instructor.first_name} ${request.instructor.last_name}`;
+      const originalDate = formatDateDE(request.original_start!);
+      const originalTime = formatTimeDE(request.original_start!);
+      const proposedDate = formatDateDE(request.requested_start);
+      const proposedTime = formatTimeDE(request.requested_start);
+
+      // Create in-app notification
+      createRescheduleWithdrawnNotification({
+        accountId: studentAccountId,
+        bookingRequestId: updatedRequest.id,
+        instructorName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime,
+        lessonDate: originalDate,
+        lessonTime: originalTime,
+      }).catch(err =>
+        console.error("Failed to create in-app notification for reschedule withdrawn:", err)
+      );
+
+      // Send push notification
+      const notification = notificationTemplates.rescheduleWithdrawn(
+        instructorName,
+        originalDate,
+        originalTime
+      );
+
+      sendPushNotification(studentAccountId, {
+        ...notification,
+        data: {
+          ...notification.data,
+          entityId: updatedRequest.id,
+          screen: "/(student)/lessons",
+        },
+      }).catch(err =>
+        console.error("Failed to send push notification for reschedule withdrawn:", err)
+      );
+    }
+  } catch (notificationError) {
+    console.error("Error sending reschedule withdrawn notification:", notificationError);
+  }
+
+  return updatedRequest;
+}
+
+/**
+ * Get pending reschedule requests for a student
+ */
+async function getStudentRescheduleRequests(
+  studentId: string,
+  tx?: Prisma.TransactionClient
+): Promise<{ data: RescheduleRequestWithRelations[]; count: number }> {
+  const client = tx || prisma;
+
+  const where: Prisma.BookingRequestWhereInput = {
+    student_id: studentId,
+    is_reschedule: true,
+    status: "PENDING",
+    deleted_at: null,
+    // Only show non-expired requests
+    expires_at: { gt: new Date() },
+  };
+
+  const [data, count] = await Promise.all([
+    client.bookingRequest.findMany({
+      where,
+      include: {
+        student: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+            telephone: true,
+            image: { select: { url: true } },
+          },
+        },
+        instructor: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+            image: { select: { url: true } },
+          },
+        },
+        class: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        product: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        original_appointment: {
+          select: {
+            id: true,
+            type: true,
+            start: true,
+            end: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: { created_at: "desc" },
+    }),
+    client.bookingRequest.count({ where }),
+  ]);
+
+  return { data: data as RescheduleRequestWithRelations[], count };
+}
+
+/**
+ * Get pending reschedule requests count for a student
+ */
+async function getStudentRescheduleRequestsCount(
+  studentId: string,
+  tx?: Prisma.TransactionClient
+): Promise<number> {
+  const client = tx || prisma;
+
+  return client.bookingRequest.count({
+    where: {
+      student_id: studentId,
+      is_reschedule: true,
+      status: "PENDING",
+      deleted_at: null,
+      // Only count non-expired requests
+      expires_at: { gt: new Date() },
+    },
+  });
+}
+
+/**
+ * Get reschedule requests created by an instructor (to track status)
+ * Shows all reschedule requests initiated by the instructor
+ */
+async function getInstructorRescheduleRequests(
+  instructorId: string,
+  status?: "PENDING" | "APPROVED" | "REJECTED" | "all",
+  tx?: Prisma.TransactionClient
+): Promise<{ data: RescheduleRequestWithRelations[]; count: number }> {
+  const client = tx || prisma;
+
+  const where: Prisma.BookingRequestWhereInput = {
+    instructor_id: instructorId,
+    initiated_by: "INSTRUCTOR",
+    is_reschedule: true,
+    deleted_at: null,
+  };
+
+  // Filter by status if specified (all includes all statuses)
+  if (status && status !== "all") {
+    where.status = status;
+    // For pending, only show non-expired
+    if (status === "PENDING") {
+      where.expires_at = { gt: new Date() };
+    }
+  }
+
+  const [data, count] = await Promise.all([
+    client.bookingRequest.findMany({
+      where,
+      include: {
+        student: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+            telephone: true,
+            image: { select: { url: true } },
+          },
+        },
+        instructor: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+            image: { select: { url: true } },
+          },
+        },
+        class: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        product: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        original_appointment: {
+          select: {
+            id: true,
+            type: true,
+            start: true,
+            end: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: { created_at: "desc" },
+    }),
+    client.bookingRequest.count({ where }),
+  ]);
+
+  return { data: data as RescheduleRequestWithRelations[], count };
+}
+
+/**
+ * Get reschedule requests count for an instructor
+ */
+async function getInstructorRescheduleRequestsCount(
+  instructorId: string,
+  tx?: Prisma.TransactionClient
+): Promise<number> {
+  const client = tx || prisma;
+
+  return client.bookingRequest.count({
+    where: {
+      instructor_id: instructorId,
+      initiated_by: "INSTRUCTOR",
+      is_reschedule: true,
+      status: "PENDING",
+      deleted_at: null,
+      expires_at: { gt: new Date() },
+    },
+  });
+}
+
+// ============================================================================
+// Student-Initiated Reschedule Request Functions
+// ============================================================================
+
+// Type for creating a student-initiated reschedule request
+export interface CreateStudentRescheduleRequestData {
+  appointment_id: string;
+  proposed_start: Date;
+  proposed_end: Date;
+  notes?: string;
+  language?: string;
+}
+
+/**
+ * Create a student-initiated reschedule request
+ * The instructor will need to approve or reject this request
+ */
+async function createStudentRescheduleRequest(
+  studentId: string,
+  data: CreateStudentRescheduleRequestData,
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+  const messages = createServiceMessages(data.language || "de");
+
+  // Get the original appointment
+  const appointment = await client.trainingAppointment.findFirst({
+    where: {
+      id: data.appointment_id,
+      student_id: studentId,
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+        },
+      },
+      instructor: {
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+        },
+      },
+      class: true,
+      product: true,
+    },
+  });
+
+  if (!appointment) {
+    throw new Error(messages.booking.appointmentNotFound());
+  }
+
+  // Validate appointment status - can only reschedule PLANNED appointments
+  if (appointment.status !== "PLANNED") {
+    throw new Error(messages.booking.cannotRescheduleStatus(appointment.status));
+  }
+
+  // Validate not rescheduling to the past
+  if (data.proposed_start < new Date()) {
+    throw new Error(messages.booking.cannotRescheduleToPast());
+  }
+
+  // Validate the original appointment hasn't started yet
+  if (appointment.start < new Date()) {
+    throw new Error(messages.booking.appointmentAlreadyStarted());
+  }
+
+  // Check if there's already a pending reschedule request for this appointment
+  const existingRequest = await client.bookingRequest.findFirst({
+    where: {
+      is_reschedule: true,
+      original_appointment_id: data.appointment_id,
+      status: "PENDING",
+      deleted_at: null,
+    },
+  });
+
+  if (existingRequest) {
+    throw new Error(messages.booking.rescheduleRequestExists());
+  }
+
+  // Check for conflicts at the new time
+  const conflicts = await checkAppointmentConflicts(
+    {
+      instructorId: appointment.instructor_id,
+      studentId: studentId,
+      vehicleId: appointment.vehicle_id || undefined,
+      start: data.proposed_start,
+      end: data.proposed_end,
+      excludeAppointmentId: appointment.id, // Exclude the original appointment
+    },
+    client
+  );
+
+  if (conflicts.hasConflict) {
+    const conflictDescriptions = conflicts.conflicts.map(c => c.description).join("; ");
+    throw new Error(`${messages.booking.conflictError()}: ${conflictDescriptions}`);
+  }
+
+  // Calculate expiry time: 24 hours from now
+  const expiresAt = new Date();
+  expiresAt.setHours(expiresAt.getHours() + 24);
+
+  // Create the reschedule request
+  const rescheduleRequest = await client.bookingRequest.create({
+    data: {
+      student_id: studentId,
+      instructor_id: appointment.instructor_id,
+      class_id: appointment.class_id,
+      product_id: appointment.product_id,
+      lesson_type: appointment.type,
+      requested_start: data.proposed_start,
+      requested_end: data.proposed_end,
+      notes: data.notes,
+      price: appointment.price || 0,
+      expires_at: expiresAt,
+      status: "PENDING",
+      initiated_by: "STUDENT", // Student initiated!
+      // Reschedule-specific fields
+      is_reschedule: true,
+      original_appointment_id: appointment.id,
+      original_start: appointment.start,
+      original_end: appointment.end,
+      // Copy vehicle if present
+      vehicle_id: appointment.vehicle_id,
+    },
+  });
+
+  // Send notification to instructor
+  try {
+    const instructorAccountId = await getAccountId("INSTRUCTOR", appointment.instructor_id, client);
+    if (instructorAccountId) {
+      const studentName = `${appointment.student?.first_name} ${appointment.student?.last_name}`;
+      const originalDate = formatDateDE(appointment.start);
+      const originalTime = formatTimeDE(appointment.start);
+      const proposedDate = formatDateDE(data.proposed_start);
+      const proposedTime = formatTimeDE(data.proposed_start);
+
+      // Create in-app notification
+      createStudentRescheduleRequestNotification({
+        accountId: instructorAccountId,
+        bookingRequestId: rescheduleRequest.id,
+        studentName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime,
+        lessonDate: proposedDate,
+        lessonTime: proposedTime,
+        lessonType: appointment.type,
+      }).catch(err =>
+        console.error("Failed to create in-app notification for student reschedule request:", err)
+      );
+
+      // Send push notification
+      const notification = notificationTemplates.studentRescheduleRequest(
+        studentName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime
+      );
+
+      sendPushNotification(instructorAccountId, {
+        ...notification,
+        data: {
+          ...notification.data,
+          entityId: rescheduleRequest.id,
+          screen: "/(instructor)/requests-offers?tab=reschedules",
+        },
+      }).catch(err =>
+        console.error("Failed to send push notification for student reschedule request:", err)
+      );
+    }
+  } catch (notificationError) {
+    console.error("Error sending student reschedule request notification:", notificationError);
+  }
+
+  return rescheduleRequest;
+}
+
+/**
+ * Approve a student's reschedule request (instructor action)
+ * Updates the original appointment with new times
+ */
+async function approveStudentRescheduleRequest(
+  requestId: string,
+  instructorId: string,
+  language: string = "de",
+  tx?: Prisma.TransactionClient
+): Promise<{ request: BookingRequest; appointment: unknown }> {
+  const client = tx || prisma;
+  const messages = createServiceMessages(language);
+
+  const request = await client.bookingRequest.findFirst({
+    where: {
+      id: requestId,
+      instructor_id: instructorId,
+      initiated_by: "STUDENT",
+      is_reschedule: true,
+      status: "PENDING",
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        select: { first_name: true, last_name: true },
+      },
+      instructor: {
+        select: { first_name: true, last_name: true },
+      },
+      original_appointment: true,
+    },
+  });
+
+  if (!request) {
+    throw new Error(messages.booking.rescheduleNotFound());
+  }
+
+  // Check if request has expired
+  if (request.expires_at && new Date() > request.expires_at) {
+    throw new Error(messages.booking.rescheduleExpired());
+  }
+
+  // Verify original appointment still exists and is valid
+  if (!request.original_appointment) {
+    throw new Error(messages.booking.originalAppointmentNotFound());
+  }
+
+  if (request.original_appointment.status !== "PLANNED") {
+    throw new Error(messages.booking.cannotRescheduleStatus(request.original_appointment.status));
+  }
+
+  // Check for any conflicts that may have arisen since the request was created
+  const conflicts = await checkAppointmentConflicts(
+    {
+      instructorId: request.instructor_id,
+      studentId: request.student_id,
+      vehicleId: request.vehicle_id || undefined,
+      start: request.requested_start,
+      end: request.requested_end,
+      excludeAppointmentId: request.original_appointment_id!,
+    },
+    client
+  );
+
+  if (conflicts.hasConflict) {
+    const conflictDescriptions = conflicts.conflicts.map(c => c.description).join("; ");
+    throw new Error(`${messages.booking.conflictError()}: ${conflictDescriptions}`);
+  }
+
+  // Update the original appointment with new times
+  const updatedAppointment = await client.trainingAppointment.update({
+    where: { id: request.original_appointment_id! },
+    data: {
+      start: request.requested_start,
+      end: request.requested_end,
+      notes: request.notes
+        ? `${request.original_appointment.notes || ""}\nVerschiebung: ${request.notes}`.trim()
+        : request.original_appointment.notes,
+      updated_at: new Date(),
+    },
+  });
+
+  // Update the reschedule request status
+  const updatedRequest = await client.bookingRequest.update({
+    where: { id: requestId },
+    data: {
+      status: "APPROVED",
+      responded_at: new Date(),
+      updated_at: new Date(),
+    },
+  });
+
+  // Send notification to student
+  try {
+    const studentAccountId = await getAccountId("STUDENT", request.student_id, client);
+    if (studentAccountId) {
+      const instructorName = `${request.instructor.first_name} ${request.instructor.last_name}`;
+      const originalDate = formatDateDE(request.original_start!);
+      const originalTime = formatTimeDE(request.original_start!);
+      const proposedDate = formatDateDE(request.requested_start);
+      const proposedTime = formatTimeDE(request.requested_start);
+
+      // Create in-app notification
+      createStudentRescheduleApprovedNotification({
+        accountId: studentAccountId,
+        bookingRequestId: updatedRequest.id,
+        instructorName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime,
+        lessonDate: proposedDate,
+        lessonTime: proposedTime,
+        appointmentId: updatedAppointment.id,
+      }).catch(err =>
+        console.error("Failed to create in-app notification for student reschedule approved:", err)
+      );
+
+      // Send push notification
+      const notification = notificationTemplates.studentRescheduleApproved(
+        instructorName,
+        proposedDate,
+        proposedTime
+      );
+
+      sendPushNotification(studentAccountId, {
+        ...notification,
+        data: {
+          ...notification.data,
+          entityId: updatedRequest.id,
+          appointmentId: updatedAppointment.id,
+          screen: "/(student)/lessons",
+        },
+      }).catch(err =>
+        console.error("Failed to send push notification for student reschedule approved:", err)
+      );
+    }
+  } catch (notificationError) {
+    console.error("Error sending student reschedule approved notification:", notificationError);
+  }
+
+  return { request: updatedRequest, appointment: updatedAppointment };
+}
+
+/**
+ * Reject a student's reschedule request (instructor action)
+ * Keeps the original appointment times
+ */
+async function rejectStudentRescheduleRequest(
+  requestId: string,
+  instructorId: string,
+  data: { rejection_reason?: string } = {},
+  language: string = "de",
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+  const messages = createServiceMessages(language);
+
+  const request = await client.bookingRequest.findFirst({
+    where: {
+      id: requestId,
+      instructor_id: instructorId,
+      initiated_by: "STUDENT",
+      is_reschedule: true,
+      status: "PENDING",
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        select: { first_name: true, last_name: true },
+      },
+      instructor: {
+        select: { first_name: true, last_name: true },
+      },
+    },
+  });
+
+  if (!request) {
+    throw new Error(messages.booking.rescheduleNotFound());
+  }
+
+  // Update the reschedule request status
+  const updatedRequest = await client.bookingRequest.update({
+    where: { id: requestId },
+    data: {
+      status: "REJECTED",
+      rejection_reason: data.rejection_reason || "Vom Fahrlehrer abgelehnt",
+      responded_at: new Date(),
+      updated_at: new Date(),
+    },
+  });
+
+  // Send notification to student
+  try {
+    const studentAccountId = await getAccountId("STUDENT", request.student_id, client);
+    if (studentAccountId) {
+      const instructorName = `${request.instructor.first_name} ${request.instructor.last_name}`;
+      const originalDate = formatDateDE(request.original_start!);
+      const originalTime = formatTimeDE(request.original_start!);
+      const proposedDate = formatDateDE(request.requested_start);
+      const proposedTime = formatTimeDE(request.requested_start);
+
+      // Create in-app notification
+      createStudentRescheduleRejectedNotification({
+        accountId: studentAccountId,
+        bookingRequestId: updatedRequest.id,
+        instructorName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime,
+        lessonDate: originalDate,
+        lessonTime: originalTime,
+        rejectionReason: data.rejection_reason,
+      }).catch(err =>
+        console.error("Failed to create in-app notification for student reschedule rejected:", err)
+      );
+
+      // Send push notification
+      const notification = notificationTemplates.studentRescheduleRejected(
+        instructorName,
+        originalDate,
+        originalTime
+      );
+
+      sendPushNotification(studentAccountId, {
+        ...notification,
+        data: {
+          ...notification.data,
+          entityId: updatedRequest.id,
+          screen: "/(student)/lessons",
+        },
+      }).catch(err =>
+        console.error("Failed to send push notification for student reschedule rejected:", err)
+      );
+    }
+  } catch (notificationError) {
+    console.error("Error sending student reschedule rejected notification:", notificationError);
+  }
+
+  return updatedRequest;
+}
+
+/**
+ * Withdraw a student reschedule request (student action)
+ * Student cancels their own reschedule request
+ */
+async function withdrawStudentRescheduleRequest(
+  requestId: string,
+  studentId: string,
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+
+  const request = await client.bookingRequest.findFirst({
+    where: {
+      id: requestId,
+      student_id: studentId,
+      initiated_by: "STUDENT",
+      is_reschedule: true,
+      status: "PENDING",
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        select: { first_name: true, last_name: true },
+      },
+      instructor: {
+        select: { first_name: true, last_name: true },
+      },
+    },
+  });
+
+  if (!request) {
+    throw new Error("Verschiebungsanfrage nicht gefunden oder nicht mehr verfügbar");
+  }
+
+  // Update the reschedule request status
+  const updatedRequest = await client.bookingRequest.update({
+    where: { id: requestId },
+    data: {
+      status: "CANCELLED",
+      rejection_reason: "Vom Fahrschüler zurückgezogen",
+      responded_at: new Date(),
+      updated_at: new Date(),
+    },
+  });
+
+  // Send notification to instructor
+  try {
+    const instructorAccountId = await getAccountId("INSTRUCTOR", request.instructor_id, client);
+    if (instructorAccountId) {
+      const studentName = `${request.student.first_name} ${request.student.last_name}`;
+      const originalDate = formatDateDE(request.original_start!);
+      const originalTime = formatTimeDE(request.original_start!);
+      const proposedDate = formatDateDE(request.requested_start);
+      const proposedTime = formatTimeDE(request.requested_start);
+
+      // Create in-app notification
+      createStudentRescheduleWithdrawnNotification({
+        accountId: instructorAccountId,
+        bookingRequestId: updatedRequest.id,
+        studentName,
+        originalDate,
+        originalTime,
+        proposedDate,
+        proposedTime,
+        lessonDate: originalDate,
+        lessonTime: originalTime,
+      }).catch(err =>
+        console.error("Failed to create in-app notification for student reschedule withdrawn:", err)
+      );
+
+      // Send push notification
+      const notification = notificationTemplates.studentRescheduleWithdrawn(
+        studentName,
+        originalDate,
+        originalTime
+      );
+
+      sendPushNotification(instructorAccountId, {
+        ...notification,
+        data: {
+          ...notification.data,
+          entityId: updatedRequest.id,
+          screen: "/(instructor)/lessons",
+        },
+      }).catch(err =>
+        console.error("Failed to send push notification for student reschedule withdrawn:", err)
+      );
+    }
+  } catch (notificationError) {
+    console.error("Error sending student reschedule withdrawn notification:", notificationError);
+  }
+
+  return updatedRequest;
+}
+
+/**
+ * Get pending student-initiated reschedule requests for an instructor
+ */
+async function getInstructorStudentRescheduleRequests(
+  instructorId: string,
+  tx?: Prisma.TransactionClient
+): Promise<{ data: RescheduleRequestWithRelations[]; count: number }> {
+  const client = tx || prisma;
+
+  const where: Prisma.BookingRequestWhereInput = {
+    instructor_id: instructorId,
+    initiated_by: "STUDENT",
+    is_reschedule: true,
+    status: "PENDING",
+    deleted_at: null,
+    // Only show non-expired requests
+    expires_at: { gt: new Date() },
+  };
+
+  const [data, count] = await Promise.all([
+    client.bookingRequest.findMany({
+      where,
+      include: {
+        student: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+            telephone: true,
+            image: { select: { url: true } },
+          },
+        },
+        instructor: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+            image: { select: { url: true } },
+          },
+        },
+        class: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        product: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        original_appointment: {
+          select: {
+            id: true,
+            type: true,
+            start: true,
+            end: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: { created_at: "desc" },
+    }),
+    client.bookingRequest.count({ where }),
+  ]);
+
+  return { data: data as RescheduleRequestWithRelations[], count };
+}
+
+/**
+ * Get pending student-initiated reschedule requests count for an instructor
+ */
+async function getInstructorStudentRescheduleRequestsCount(
+  instructorId: string,
+  tx?: Prisma.TransactionClient
+): Promise<number> {
+  const client = tx || prisma;
+
+  return client.bookingRequest.count({
+    where: {
+      instructor_id: instructorId,
+      initiated_by: "STUDENT",
+      is_reschedule: true,
+      status: "PENDING",
+      deleted_at: null,
+      // Only count non-expired requests
+      expires_at: { gt: new Date() },
+    },
+  });
+}
+
 export {
   createBookingRequest,
   getBookingRequests,
@@ -1763,4 +3154,20 @@ export {
   getStudentLessonOffers,
   getStudentLessonOffersCount,
   getInstructorLessonOffers,
+  // Instructor-initiated reschedule request functions
+  createRescheduleRequest,
+  approveRescheduleRequest,
+  rejectRescheduleRequest,
+  withdrawRescheduleRequest,
+  getStudentRescheduleRequests,
+  getStudentRescheduleRequestsCount,
+  getInstructorRescheduleRequests,
+  getInstructorRescheduleRequestsCount,
+  // Student-initiated reschedule request functions
+  createStudentRescheduleRequest,
+  approveStudentRescheduleRequest,
+  rejectStudentRescheduleRequest,
+  withdrawStudentRescheduleRequest,
+  getInstructorStudentRescheduleRequests,
+  getInstructorStudentRescheduleRequestsCount,
 };

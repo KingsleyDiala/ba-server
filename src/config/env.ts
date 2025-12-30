@@ -17,8 +17,8 @@ const envSchema = z.object({
   DB_HOST: z.string(),
   DB_NAME: z.string(),
   JWT_SECRET: z.string(),
-  SENDGRID_API_KEY: z.string(),
-  SENDGRID_RESET_PASSWORD_TEMPLATE_ID: z.string(),
+  RESEND_API_KEY: z.string(),
+  RESEND_FROM_EMAIL: z.string(),
   CLIENT_URL: z.string().url(),
   DATABASE_URL: z.string(),
   REMOTE_DATABASE_URL: z.string(),
@@ -30,8 +30,9 @@ const envSchema = z.object({
   AWS_S3_BUCKET_NAME: z.string(),
   AWS_S3_PRIVATE_BUCKET_NAME: z.string(),
   NEXTAUTH_SECRET: z.string(),
-  SENDGRID_SENDER_EMAIL: z.string(),
   ABSTRACT_API_KEY: z.string().optional(),
+  // Development email override - redirects ALL emails to this address during testing
+  DEV_EMAIL_OVERRIDE: z.string().email().optional(),
 });
 
 // Parse environment variables with better error handling for tests

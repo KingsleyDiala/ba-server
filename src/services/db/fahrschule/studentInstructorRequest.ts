@@ -154,14 +154,29 @@ async function getAvailableStudentsForInstructor(
 ): Promise<AvailableStudent[]> {
   const client = tx || prisma;
 
-  // Get instructor's training classes
+  // Get instructor's training classes - try both training_classes array and classes relation
   const instructor = await client.drivingInstructor.findUnique({
     where: { id: instructorId },
-    select: { training_classes: true },
+    select: {
+      training_classes: true,
+      classes: { select: { name: true } },
+    },
   });
 
   if (!instructor) {
     throw new Error("Fahrlehrer nicht gefunden");
+  }
+
+  // Combine training_classes array with class names from the classes relation
+  // This ensures we catch classes assigned via either method
+  const classNamesFromRelation = instructor.classes.map(c => c.name);
+  const allClassNames = [
+    ...new Set([...(instructor.training_classes || []), ...classNamesFromRelation]),
+  ];
+
+  // If instructor has no classes assigned, return empty array
+  if (allClassNames.length === 0) {
+    return [];
   }
 
   // Build search filter
@@ -184,7 +199,7 @@ async function getAvailableStudentsForInstructor(
       status: { notIn: ["Inaktiv", "Gesperrt"] },
       classes: {
         some: {
-          name: { in: instructor.training_classes },
+          name: { in: allClassNames },
         },
       },
       // Exclude students already assigned to this instructor
@@ -203,7 +218,7 @@ async function getAvailableStudentsForInstructor(
       image: { select: { url: true } },
       classes: {
         where: {
-          name: { in: instructor.training_classes },
+          name: { in: allClassNames },
         },
         select: { id: true, name: true },
       },
@@ -278,20 +293,30 @@ async function createStudentRequest(
     throw new Error("Fahrschüler ist inaktiv oder gesperrt");
   }
 
-  // Get requesting instructor
+  // Get requesting instructor with both training_classes and classes relation
   const requestingInstructor = await client.drivingInstructor.findUnique({
     where: { id: data.requesting_instructor_id, deleted_at: null },
-    select: { id: true, first_name: true, last_name: true, training_classes: true },
+    select: {
+      id: true,
+      first_name: true,
+      last_name: true,
+      training_classes: true,
+      classes: { select: { name: true } },
+    },
   });
 
   if (!requestingInstructor) {
     throw new Error("Fahrlehrer nicht gefunden");
   }
 
+  // Combine training_classes array with class names from the classes relation
+  const classNamesFromRelation = requestingInstructor.classes.map(c => c.name);
+  const allInstructorClassNames = [
+    ...new Set([...(requestingInstructor.training_classes || []), ...classNamesFromRelation]),
+  ];
+
   // Verify instructor teaches at least one of student's classes
-  const commonClasses = student.classes.filter(c =>
-    requestingInstructor.training_classes.includes(c.name)
-  );
+  const commonClasses = student.classes.filter(c => allInstructorClassNames.includes(c.name));
 
   if (commonClasses.length === 0) {
     throw new Error(

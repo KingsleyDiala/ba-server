@@ -10,6 +10,7 @@ import {
   startStudentRequestEscalationJob,
   stopStudentRequestEscalationJob,
 } from "./student-request-escalation.js";
+import { startLessonRatingDigestJob, stopLessonRatingDigestJob } from "./lesson-rating-digest.js";
 
 /**
  * Central cron job manager
@@ -72,6 +73,9 @@ export function startAllJobs(): void {
 
     // Start student request escalation job
     startStudentRequestEscalationJob();
+
+    // Start lesson rating digest job
+    startLessonRatingDigestJob();
   } catch (error) {
     console.error("Failed to start cron jobs:", error);
     throw error;
@@ -106,6 +110,9 @@ export function stopAllJobs(): void {
 
     // Stop student request escalation job
     stopStudentRequestEscalationJob();
+
+    // Stop lesson rating digest job
+    stopLessonRatingDigestJob();
   } catch (error) {
     console.error("Failed to stop cron jobs:", error);
     throw error;
@@ -118,3 +125,4 @@ export * from "./course-status-update.js";
 export * from "./login-log-cleanup.js";
 export * from "./booking-request-expiration.js";
 export * from "./student-request-escalation.js";
+export * from "./lesson-rating-digest.js";

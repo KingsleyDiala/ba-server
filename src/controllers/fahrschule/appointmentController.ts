@@ -9,6 +9,10 @@ import {
   updateTestAppointment,
   updateDriveAppointment,
   TrainingAppointmentBody,
+  startLesson,
+  completeLesson,
+  markNoShow,
+  cancelAppointment,
 } from "@/services/db/fahrschule/trainingAppointment.js";
 import { DrivingAppointmentTypes, TrainingTestType } from "@/services/Types/index.js";
 import { TrainingAppointmentStatus } from "@prisma/client";
@@ -202,6 +206,168 @@ const updateDriveAppointmentController: RequestHandler<
   }
 });
 
+// =============================================================================
+// Appointment Action Controllers (Start, Complete, No-Show, Cancel)
+// =============================================================================
+
+/**
+ * @desc    Start a driving lesson
+ * @route   PATCH /api/v1/appointments/:id/start
+ * @access  Private (Instructor only)
+ */
+const startLessonController: RequestHandler<{ id: string }> = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const language = getLanguageFromReq(req);
+
+      // Get instructor ID from authenticated user
+      const instructorId = (req as any).instructor?.id;
+      if (!instructorId) {
+        res.status(403).json({ message: "Instructor access required" });
+        return;
+      }
+
+      const result = await startLesson(id, instructorId, language);
+      res.status(200).json({
+        message: result.message,
+        data: result.appointment,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * @desc    Complete a driving lesson
+ * @route   PATCH /api/v1/appointments/:id/complete
+ * @access  Private (Instructor only)
+ */
+const completeLessonController: RequestHandler<{ id: string }, {}, { notes?: string }> =
+  asyncHandler(async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { notes } = req.body;
+      const language = getLanguageFromReq(req);
+
+      // Get instructor ID from authenticated user
+      const instructorId = (req as any).instructor?.id;
+      if (!instructorId) {
+        res.status(403).json({ message: "Instructor access required" });
+        return;
+      }
+
+      const result = await completeLesson(id, instructorId, notes, language);
+      res.status(200).json({
+        message: result.message,
+        data: result.appointment,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+/**
+ * @desc    Mark student as no-show
+ * @route   PATCH /api/v1/appointments/:id/no-show
+ * @access  Private (Instructor only)
+ */
+const markNoShowController: RequestHandler<{ id: string }, {}, { notes?: string }> = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { notes } = req.body;
+      const language = getLanguageFromReq(req);
+
+      // Get instructor ID from authenticated user
+      const instructorId = (req as any).instructor?.id;
+      if (!instructorId) {
+        res.status(403).json({ message: "Instructor access required" });
+        return;
+      }
+
+      const result = await markNoShow(id, instructorId, notes, language);
+      res.status(200).json({
+        message: result.message,
+        data: result.appointment,
+        feeApplied: result.feeApplied,
+        feePercent: result.feePercent,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * @desc    Cancel an appointment (by instructor)
+ * @route   DELETE /api/v1/appointments/:id/cancel
+ * @access  Private (Instructor only)
+ */
+const cancelAppointmentByInstructorController: RequestHandler<
+  { id: string },
+  {},
+  { reason?: string }
+> = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+    const language = getLanguageFromReq(req);
+
+    // Get user ID from authenticated user
+    const userId = (req as any).account?.id;
+    if (!userId) {
+      res.status(403).json({ message: "Authentication required" });
+      return;
+    }
+
+    const result = await cancelAppointment(id, userId, "INSTRUCTOR", reason, language);
+    res.status(200).json({
+      message: result.message,
+      data: result.appointment,
+      isLateCancellation: result.isLateCancellation,
+      feePercent: result.feePercent,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @desc    Cancel an appointment (by student)
+ * @route   DELETE /api/v1/student/appointments/:id/cancel
+ * @access  Private (Student only)
+ */
+const cancelAppointmentByStudentController: RequestHandler<
+  { id: string },
+  {},
+  { reason?: string }
+> = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+    const language = getLanguageFromReq(req);
+
+    // Get user ID from authenticated user
+    const userId = (req as any).account?.id;
+    if (!userId) {
+      res.status(403).json({ message: "Authentication required" });
+      return;
+    }
+
+    const result = await cancelAppointment(id, userId, "STUDENT", reason, language);
+    res.status(200).json({
+      message: result.message,
+      data: result.appointment,
+      isLateCancellation: result.isLateCancellation,
+      feePercent: result.feePercent,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   createTestAppointmentController,
   updateTestAppointmentController,
@@ -210,4 +376,10 @@ export {
   createDriveAppointmentController,
   getAppointment,
   updateDriveAppointmentController,
+  // Appointment action controllers
+  startLessonController,
+  completeLessonController,
+  markNoShowController,
+  cancelAppointmentByInstructorController,
+  cancelAppointmentByStudentController,
 };

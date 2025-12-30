@@ -716,9 +716,20 @@ async function getInstructorAppointmentsService(
           class: true,
           test_info: true,
           product: true,
-          student: true,
+          student: {
+            include: {
+              image: true,
+            },
+          },
           vehicle: true,
           instructor: true,
+          booking_request: {
+            select: {
+              id: true,
+              status: true,
+              pickup_location: true,
+            },
+          },
         },
       },
     },
@@ -963,6 +974,76 @@ async function unassignVehicleFromInstructorService(
   };
 }
 
+/**
+ * Calculate instructor's practical exam success rate
+ * Based on historical exam data where instructor was assigned to the student
+ * Success rate = (passed exams / total practical exams) * 100
+ */
+async function getInstructorSuccessRateService(instructorId: string) {
+  // Get all practical exams for this instructor (historical tracking)
+  const exams = await prisma.studentExam.findMany({
+    where: {
+      instructor_id: instructorId,
+      exam_type: "PRACTICAL",
+      result: { not: null }, // Only completed exams
+      deleted_at: null,
+    },
+    select: {
+      id: true,
+      result: true,
+      student_id: true,
+    },
+  });
+
+  // Also get exams from students currently assigned to this instructor
+  // (for backwards compatibility with existing data without instructor_id)
+  const currentStudentExams = await prisma.studentExam.findMany({
+    where: {
+      instructor_id: null, // Exams without instructor_id set
+      exam_type: "PRACTICAL",
+      result: { not: null },
+      deleted_at: null,
+      student: {
+        driving_instructors: {
+          some: { id: instructorId },
+        },
+      },
+    },
+    select: {
+      id: true,
+      result: true,
+      student_id: true,
+    },
+  });
+
+  // Combine both sets (avoid duplicates)
+  const examIds = new Set(exams.map(e => e.id));
+  const allExams = [...exams, ...currentStudentExams.filter(e => !examIds.has(e.id))];
+
+  const totalExams = allExams.length;
+  const passedExams = allExams.filter(e => e.result === "PASSED").length;
+  const failedExams = allExams.filter(e => e.result === "FAILED").length;
+  const cancelledExams = allExams.filter(
+    e => e.result === "CANCELLED" || e.result === "NO_SHOW"
+  ).length;
+
+  // Calculate success rate (only passed vs failed, exclude cancelled/no-show)
+  const attemptedExams = passedExams + failedExams;
+  const successRate = attemptedExams > 0 ? Math.round((passedExams / attemptedExams) * 100) : null;
+
+  // Get unique student count
+  const uniqueStudentIds = new Set(allExams.map(e => e.student_id));
+
+  return {
+    success_rate: successRate,
+    total_practical_exams: totalExams,
+    passed_exams: passedExams,
+    failed_exams: failedExams,
+    cancelled_exams: cancelledExams,
+    students_examined: uniqueStudentIds.size,
+  };
+}
+
 export {
   getInstructorAvailabilityDaysService,
   getAvailableVehiclesService,
@@ -979,4 +1060,5 @@ export {
   unassignStudentFromInstructorService,
   assignVehiclesToInstructorService,
   unassignVehicleFromInstructorService,
+  getInstructorSuccessRateService,
 };

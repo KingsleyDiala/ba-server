@@ -49,6 +49,20 @@ type CreateDeviceSessionData = {
   country?: string;
 };
 
+// Enhanced session info with device details
+type ActiveSessionInfo = {
+  id: string;
+  device_id: string;
+  device: string;
+  browser: string;
+  os: string;
+  location: string;
+  ip_address: string;
+  created_at: string;
+  last_active_at: string;
+  is_current: boolean;
+};
+
 // Login log data type
 type CreateLoginLogData = {
   account_id: string;
@@ -207,6 +221,70 @@ async function getActiveSessionsService(account_id: string): Promise<Session[]> 
     },
     orderBy: { created_at: "desc" },
   });
+}
+
+// Get active sessions with device info for account
+async function getActiveSessionsWithDeviceInfoService(
+  account_id: string,
+  current_session_id?: string
+): Promise<{ sessions: ActiveSessionInfo[]; total: number }> {
+  // Get all active sessions
+  const sessions = await prisma.session.findMany({
+    where: {
+      account_id,
+      is_revoked: false,
+      expires_at: { gt: new Date() },
+    },
+    orderBy: { created_at: "desc" },
+  });
+
+  // Get device info for all device_ids
+  const deviceIds = sessions.map(s => s.device_id).filter(Boolean) as string[];
+  const deviceSessions = await prisma.deviceSession.findMany({
+    where: {
+      account_id,
+      device_id: { in: deviceIds },
+    },
+  });
+
+  // Create a map for quick lookup
+  const deviceMap = new Map<string, DeviceSession>();
+  for (const ds of deviceSessions) {
+    deviceMap.set(ds.device_id, ds);
+  }
+
+  // Transform sessions with device info
+  const enrichedSessions: ActiveSessionInfo[] = sessions.map(session => {
+    const deviceInfo = session.device_id ? deviceMap.get(session.device_id) : null;
+
+    // Build location string
+    let location = "Unknown";
+    if (deviceInfo?.city && deviceInfo?.country) {
+      location = `${deviceInfo.city}, ${deviceInfo.country}`;
+    } else if (deviceInfo?.country) {
+      location = deviceInfo.country;
+    } else if (deviceInfo?.city) {
+      location = deviceInfo.city;
+    }
+
+    return {
+      id: session.id,
+      device_id: session.device_id || "",
+      device: deviceInfo?.device || "Unknown Device",
+      browser: deviceInfo?.browser || "Unknown Browser",
+      os: deviceInfo?.os || "Unknown OS",
+      location,
+      ip_address: session.ip_address || "",
+      created_at: session.created_at.toISOString(),
+      last_active_at: deviceInfo?.last_login_at?.toISOString() || session.created_at.toISOString(),
+      is_current: session.id === current_session_id,
+    };
+  });
+
+  return {
+    sessions: enrichedSessions,
+    total: enrichedSessions.length,
+  };
 }
 
 // Revoke session
@@ -584,6 +662,7 @@ export {
   generateJWTTokenService,
   verifyJWTTokenService,
   getActiveSessionsService,
+  getActiveSessionsWithDeviceInfoService,
   revokeSessionService,
   revokeSessionByDeviceService,
   revokeAllSessionsService,
@@ -605,4 +684,5 @@ export {
   type CreateLoginLogData,
   type CreateAuditLogData,
   type JWTPayload,
+  type ActiveSessionInfo,
 };

@@ -39,6 +39,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       create: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn(),
+      update: jest.fn(),
     },
     instructorBookingSettings: {
       findUnique: jest.fn(),
@@ -1151,6 +1152,456 @@ describe("BookingRequest Service", () => {
         expect.objectContaining({
           where: expect.objectContaining({
             deleted_at: null,
+          }),
+        })
+      );
+    });
+  });
+
+  // ============= Reschedule Request Tests =============
+
+  describe("createRescheduleRequest", () => {
+    const mockAppointment = {
+      id: "appointment-1",
+      instructor_id: "instructor-1",
+      student_id: "student-1",
+      class_id: "class-1",
+      lesson_type: "NORMAL",
+      start: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      end: new Date(Date.now() + 24 * 60 * 60 * 1000 + 45 * 60 * 1000),
+      status: "PLANNED",
+      deleted_at: null,
+      student: {
+        id: "student-1",
+        first_name: "Max",
+        last_name: "Mustermann",
+        account: { id: "account-1" },
+      },
+      instructor: { id: "instructor-1", first_name: "Hans", last_name: "Fahrer" },
+    };
+
+    const mockRescheduleData = {
+      appointment_id: "appointment-1",
+      proposed_start: new Date(Date.now() + 48 * 60 * 60 * 1000), // Day after tomorrow
+      proposed_end: new Date(Date.now() + 48 * 60 * 60 * 1000 + 45 * 60 * 1000),
+      notes: "Need to reschedule due to meeting",
+    };
+
+    beforeEach(() => {
+      prisma.trainingAppointment.findFirst.mockResolvedValue(mockAppointment);
+      prisma.trainingAppointment.findMany.mockResolvedValue([]);
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+    });
+
+    it("should create a reschedule request successfully", async () => {
+      const createdRequest = {
+        id: "reschedule-1",
+        is_reschedule: true,
+        original_appointment_id: "appointment-1",
+        original_start: mockAppointment.start,
+        original_end: mockAppointment.end,
+        requested_start: mockRescheduleData.proposed_start,
+        requested_end: mockRescheduleData.proposed_end,
+        status: "PENDING",
+        initiated_by: "INSTRUCTOR",
+        notes: mockRescheduleData.notes,
+      };
+
+      prisma.bookingRequest.create.mockResolvedValue(createdRequest);
+
+      const result = await bookingRequestService.createRescheduleRequest(
+        "instructor-1",
+        mockRescheduleData
+      );
+
+      expect(result.is_reschedule).toBe(true);
+      expect(result.status).toBe("PENDING");
+      expect(result.initiated_by).toBe("INSTRUCTOR");
+      expect(prisma.bookingRequest.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            is_reschedule: true,
+            original_appointment_id: "appointment-1",
+            initiated_by: "INSTRUCTOR",
+          }),
+        })
+      );
+    });
+
+    it("should throw error if appointment not found", async () => {
+      prisma.trainingAppointment.findFirst.mockResolvedValue(null);
+
+      await expect(
+        bookingRequestService.createRescheduleRequest("instructor-1", mockRescheduleData)
+      ).rejects.toThrow(/appointment_not_found/i);
+    });
+
+    it("should throw error if appointment is not in PLANNED status", async () => {
+      prisma.trainingAppointment.findFirst.mockResolvedValue({
+        ...mockAppointment,
+        status: "COMPLETED",
+      });
+
+      await expect(
+        bookingRequestService.createRescheduleRequest("instructor-1", mockRescheduleData)
+      ).rejects.toThrow(/cannot_reschedule_status/i);
+    });
+
+    it("should throw error if appointment is CANCELLED", async () => {
+      prisma.trainingAppointment.findFirst.mockResolvedValue({
+        ...mockAppointment,
+        status: "CANCELLED",
+      });
+
+      await expect(
+        bookingRequestService.createRescheduleRequest("instructor-1", mockRescheduleData)
+      ).rejects.toThrow(/cannot_reschedule_status/i);
+    });
+
+    it("should throw error if appointment is IN_PROGRESS", async () => {
+      prisma.trainingAppointment.findFirst.mockResolvedValue({
+        ...mockAppointment,
+        status: "IN_PROGRESS",
+      });
+
+      await expect(
+        bookingRequestService.createRescheduleRequest("instructor-1", mockRescheduleData)
+      ).rejects.toThrow(/cannot_reschedule_status/i);
+    });
+
+    it("should throw error if original appointment has already started (past)", async () => {
+      prisma.trainingAppointment.findFirst.mockResolvedValue({
+        ...mockAppointment,
+        start: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
+        end: new Date(Date.now() - 1 * 60 * 60 * 1000), // 1 hour ago
+      });
+
+      await expect(
+        bookingRequestService.createRescheduleRequest("instructor-1", mockRescheduleData)
+      ).rejects.toThrow(/already_started/i);
+    });
+
+    it("should throw error if proposed time is in the past", async () => {
+      const pastRescheduleData = {
+        ...mockRescheduleData,
+        proposed_start: new Date(Date.now() - 24 * 60 * 60 * 1000), // Yesterday
+        proposed_end: new Date(Date.now() - 24 * 60 * 60 * 1000 + 45 * 60 * 1000),
+      };
+
+      await expect(
+        bookingRequestService.createRescheduleRequest("instructor-1", pastRescheduleData)
+      ).rejects.toThrow(/cannot_reschedule_to_past/i);
+    });
+
+    it("should throw error if pending reschedule request already exists", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue({ id: "existing-reschedule" });
+
+      await expect(
+        bookingRequestService.createRescheduleRequest("instructor-1", mockRescheduleData)
+      ).rejects.toThrow(/reschedule_request_exists/i);
+    });
+
+    it("should throw error if there is a scheduling conflict at proposed time", async () => {
+      prisma.trainingAppointment.findMany.mockResolvedValue([
+        {
+          id: "conflict-appointment",
+          start: mockRescheduleData.proposed_start,
+          end: mockRescheduleData.proposed_end,
+          student: { first_name: "Other", last_name: "Student" },
+        },
+      ]);
+
+      await expect(
+        bookingRequestService.createRescheduleRequest("instructor-1", mockRescheduleData)
+      ).rejects.toThrow(/conflict/i);
+    });
+  });
+
+  describe("approveRescheduleRequest", () => {
+    const mockRescheduleRequest = {
+      id: "reschedule-1",
+      student_id: "student-1",
+      instructor_id: "instructor-1",
+      class_id: "class-1",
+      lesson_type: "NORMAL",
+      is_reschedule: true,
+      original_appointment_id: "appointment-1",
+      original_start: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      original_end: new Date(Date.now() + 24 * 60 * 60 * 1000 + 45 * 60 * 1000),
+      requested_start: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      requested_end: new Date(Date.now() + 48 * 60 * 60 * 1000 + 45 * 60 * 1000),
+      status: "PENDING",
+      initiated_by: "INSTRUCTOR",
+      expires_at: new Date(Date.now() + 23 * 60 * 60 * 1000), // Not expired
+      original_appointment: {
+        id: "appointment-1",
+        status: "PLANNED",
+        vehicle_id: "vehicle-1",
+      },
+      instructor: { id: "instructor-1", first_name: "Hans", last_name: "Fahrer" },
+    };
+
+    beforeEach(() => {
+      prisma.trainingAppointment.findMany.mockResolvedValue([]);
+    });
+
+    it("should approve reschedule request and update appointment", async () => {
+      const approvedRequest = { ...mockRescheduleRequest, status: "APPROVED" };
+      const updatedAppointment = {
+        ...mockRescheduleRequest.original_appointment,
+        start: mockRescheduleRequest.requested_start,
+        end: mockRescheduleRequest.requested_end,
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(mockRescheduleRequest);
+      prisma.trainingAppointment.update.mockResolvedValue(updatedAppointment);
+      prisma.bookingRequest.update.mockResolvedValue(approvedRequest);
+
+      const result = await bookingRequestService.approveRescheduleRequest(
+        "reschedule-1",
+        "student-1"
+      );
+
+      expect(result.request.status).toBe("APPROVED");
+      expect(prisma.trainingAppointment.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "appointment-1" },
+          data: expect.objectContaining({
+            start: mockRescheduleRequest.requested_start,
+            end: mockRescheduleRequest.requested_end,
+          }),
+        })
+      );
+    });
+
+    it("should throw error if request not found", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+
+      await expect(
+        bookingRequestService.approveRescheduleRequest("non-existent", "student-1")
+      ).rejects.toThrow(/reschedule_not_found/i);
+    });
+
+    it("should throw error if request is expired", async () => {
+      const expiredRequest = {
+        ...mockRescheduleRequest,
+        expires_at: new Date(Date.now() - 1000), // Expired
+      };
+      prisma.bookingRequest.findFirst.mockResolvedValue(expiredRequest);
+
+      await expect(
+        bookingRequestService.approveRescheduleRequest("reschedule-1", "student-1")
+      ).rejects.toThrow(/reschedule_expired/i);
+    });
+
+    it("should throw error if there is a conflict at new time", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue(mockRescheduleRequest);
+      prisma.trainingAppointment.findMany.mockResolvedValue([
+        {
+          id: "conflict-appointment",
+          start: mockRescheduleRequest.requested_start,
+          end: mockRescheduleRequest.requested_end,
+          student: { first_name: "Other", last_name: "Student" },
+        },
+      ]);
+
+      await expect(
+        bookingRequestService.approveRescheduleRequest("reschedule-1", "student-1")
+      ).rejects.toThrow(/conflict/i);
+    });
+
+    it("should throw error if original appointment is no longer valid", async () => {
+      const invalidRequest = {
+        ...mockRescheduleRequest,
+        original_appointment: {
+          ...mockRescheduleRequest.original_appointment,
+          status: "CANCELLED",
+        },
+      };
+      prisma.bookingRequest.findFirst.mockResolvedValue(invalidRequest);
+
+      await expect(
+        bookingRequestService.approveRescheduleRequest("reschedule-1", "student-1")
+      ).rejects.toThrow(/cannot_reschedule_status/i);
+    });
+  });
+
+  describe("rejectRescheduleRequest", () => {
+    const mockRescheduleRequest = {
+      id: "reschedule-1",
+      student_id: "student-1",
+      instructor_id: "instructor-1",
+      is_reschedule: true,
+      status: "PENDING",
+      initiated_by: "INSTRUCTOR",
+      expires_at: new Date(Date.now() + 23 * 60 * 60 * 1000),
+      instructor: { id: "instructor-1", first_name: "Hans", last_name: "Fahrer" },
+    };
+
+    it("should reject reschedule request successfully", async () => {
+      const rejectedRequest = {
+        ...mockRescheduleRequest,
+        status: "REJECTED",
+        rejection_reason: "I cannot make the new time",
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(mockRescheduleRequest);
+      prisma.bookingRequest.update.mockResolvedValue(rejectedRequest);
+
+      const result = await bookingRequestService.rejectRescheduleRequest(
+        "reschedule-1",
+        "student-1",
+        { rejection_reason: "I cannot make the new time" }
+      );
+
+      expect(result.status).toBe("REJECTED");
+      expect(result.rejection_reason).toBe("I cannot make the new time");
+    });
+
+    it("should reject without reason", async () => {
+      const rejectedRequest = {
+        ...mockRescheduleRequest,
+        status: "REJECTED",
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(mockRescheduleRequest);
+      prisma.bookingRequest.update.mockResolvedValue(rejectedRequest);
+
+      const result = await bookingRequestService.rejectRescheduleRequest(
+        "reschedule-1",
+        "student-1",
+        {}
+      );
+
+      expect(result.status).toBe("REJECTED");
+    });
+
+    it("should throw error if request not found", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+
+      await expect(
+        bookingRequestService.rejectRescheduleRequest("non-existent", "student-1", {})
+      ).rejects.toThrow(/reschedule_not_found/i);
+    });
+  });
+
+  describe("withdrawRescheduleRequest", () => {
+    const mockRescheduleRequest = {
+      id: "reschedule-1",
+      instructor_id: "instructor-1",
+      student_id: "student-1",
+      is_reschedule: true,
+      status: "PENDING",
+      initiated_by: "INSTRUCTOR",
+      student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
+    };
+
+    it("should withdraw reschedule request successfully", async () => {
+      const withdrawnRequest = {
+        ...mockRescheduleRequest,
+        status: "CANCELLED",
+      };
+
+      prisma.bookingRequest.findFirst.mockResolvedValue(mockRescheduleRequest);
+      prisma.bookingRequest.update.mockResolvedValue(withdrawnRequest);
+
+      const result = await bookingRequestService.withdrawRescheduleRequest(
+        "reschedule-1",
+        "instructor-1"
+      );
+
+      expect(result.status).toBe("CANCELLED");
+    });
+
+    it("should throw error if request not found", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+
+      await expect(
+        bookingRequestService.withdrawRescheduleRequest("non-existent", "instructor-1")
+      ).rejects.toThrow(/not found|nicht gefunden/i);
+    });
+
+    it("should only allow instructor who created the request to withdraw", async () => {
+      prisma.bookingRequest.findFirst.mockResolvedValue(null); // Will not find due to instructor_id mismatch
+
+      await expect(
+        bookingRequestService.withdrawRescheduleRequest("reschedule-1", "different-instructor")
+      ).rejects.toThrow(/not found|nicht gefunden/i);
+
+      expect(prisma.bookingRequest.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            instructor_id: "different-instructor",
+          }),
+        })
+      );
+    });
+  });
+
+  describe("getStudentRescheduleRequests", () => {
+    it("should return pending reschedule requests for student", async () => {
+      const mockRequests = [
+        {
+          id: "reschedule-1",
+          student_id: "student-1",
+          is_reschedule: true,
+          status: "PENDING",
+        },
+        {
+          id: "reschedule-2",
+          student_id: "student-1",
+          is_reschedule: true,
+          status: "PENDING",
+        },
+      ];
+
+      prisma.bookingRequest.findMany.mockResolvedValue(mockRequests);
+      prisma.bookingRequest.count.mockResolvedValue(2);
+
+      const result = await bookingRequestService.getStudentRescheduleRequests("student-1");
+
+      expect(result.data).toHaveLength(2);
+      expect(result.count).toBe(2);
+      expect(prisma.bookingRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            student_id: "student-1",
+            is_reschedule: true,
+            status: "PENDING",
+          }),
+        })
+      );
+    });
+
+    it("should exclude expired requests", async () => {
+      prisma.bookingRequest.findMany.mockResolvedValue([]);
+      prisma.bookingRequest.count.mockResolvedValue(0);
+
+      await bookingRequestService.getStudentRescheduleRequests("student-1");
+
+      expect(prisma.bookingRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            expires_at: { gt: expect.any(Date) },
+          }),
+        })
+      );
+    });
+  });
+
+  describe("getStudentRescheduleRequestsCount", () => {
+    it("should return count of pending reschedule requests", async () => {
+      prisma.bookingRequest.count.mockResolvedValue(3);
+
+      const result = await bookingRequestService.getStudentRescheduleRequestsCount("student-1");
+
+      expect(result).toBe(3);
+      expect(prisma.bookingRequest.count).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            student_id: "student-1",
+            is_reschedule: true,
+            status: "PENDING",
           }),
         })
       );

@@ -13,6 +13,14 @@ import {
   declineLessonOffer,
   getStudentLessonOffers,
   getStudentLessonOffersCount,
+  createRescheduleRequest,
+  approveRescheduleRequest,
+  rejectRescheduleRequest,
+  withdrawRescheduleRequest,
+  getStudentRescheduleRequests,
+  getStudentRescheduleRequestsCount,
+  getInstructorRescheduleRequests,
+  getInstructorRescheduleRequestsCount,
 } from "@/services/db/fahrschule/bookingRequest.js";
 import {
   calculateBookingPrice,
@@ -524,6 +532,49 @@ const getStudentBookingInfoHandler: RequestHandler = asyncHandler(async (req, re
 });
 
 /**
+ * Get student booking eligibility (for instructor to check)
+ * @route GET /api/v1/fahrschule/booking-requests/student-eligibility/:studentId
+ * @access Private (Instructor only)
+ */
+const getStudentEligibilityForInstructorHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      // Verify instructor is authenticated
+      const instructorId = (req as any).account?.entity_id;
+      if (!instructorId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const { studentId } = req.params;
+
+      if (!studentId) {
+        res.status(400).json({
+          success: false,
+          message: language === "de" ? "studentId ist erforderlich" : "studentId is required",
+        });
+        return;
+      }
+
+      const info = await getStudentBookingInfo(studentId, language);
+
+      res.status(200).json({
+        success: true,
+        data: info,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
  * Get available lesson types for a student
  * @route GET /api/v1/fahrschule/booking-requests/lesson-types
  * @access Private (Student only)
@@ -883,6 +934,374 @@ const declineLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, 
   }
 });
 
+// ============================================================================
+// Reschedule Request Controllers
+// ============================================================================
+
+/**
+ * Create a reschedule request (Instructor)
+ * @route POST /api/v1/fahrschule/booking-requests/reschedule
+ * @access Private (Instructor only)
+ */
+const createRescheduleRequestHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get instructor ID from authenticated account
+    const instructorId = (req as any).account?.entity_id;
+    if (!instructorId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const { appointment_id, proposed_start, proposed_end, notes } = req.body;
+
+    if (!appointment_id || !proposed_start || !proposed_end) {
+      res.status(400).json({
+        success: false,
+        message:
+          language === "de"
+            ? "appointment_id, proposed_start und proposed_end sind erforderlich"
+            : "appointment_id, proposed_start and proposed_end are required",
+      });
+      return;
+    }
+
+    const rescheduleRequest = await createRescheduleRequest(instructorId, {
+      appointment_id,
+      proposed_start: new Date(proposed_start),
+      proposed_end: new Date(proposed_end),
+      notes,
+      language,
+    });
+
+    res.status(201).json({
+      success: true,
+      message:
+        language === "de"
+          ? "Verschiebungsanfrage wurde erstellt und an den Fahrschüler gesendet"
+          : "Reschedule request has been created and sent to the student",
+      data: rescheduleRequest,
+    });
+  } catch (error: any) {
+    // Handle conflict/validation errors
+    if (
+      error.message?.includes("Terminkonflikt") ||
+      error.message?.includes("bereits") ||
+      error.message?.includes("Status") ||
+      error.message?.includes("Vergangenheit") ||
+      error.message?.includes("begonnen")
+    ) {
+      res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    // Handle not found errors
+    if (error.message?.includes("nicht gefunden") || error.message?.includes("not found")) {
+      res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+/**
+ * Approve a reschedule request (Student)
+ * @route PATCH /api/v1/fahrschule/booking-requests/:id/approve-reschedule
+ * @access Private (Student only)
+ */
+const approveRescheduleRequestHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const result = await approveRescheduleRequest(id, studentId, language);
+
+    res.status(200).json({
+      success: true,
+      message: language === "de" ? "Verschiebung wurde bestätigt" : "Reschedule has been approved",
+      data: result,
+    });
+  } catch (error: any) {
+    // Handle not found / expired errors
+    if (
+      error.message?.includes("nicht gefunden") ||
+      error.message?.includes("abgelaufen") ||
+      error.message?.includes("nicht mehr verfügbar") ||
+      error.message?.includes("existiert nicht")
+    ) {
+      res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    // Handle conflict errors
+    if (error.message?.includes("Terminkonflikt") || error.message?.includes("Status")) {
+      res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+/**
+ * Reject a reschedule request (Student)
+ * @route PATCH /api/v1/fahrschule/booking-requests/:id/reject-reschedule
+ * @access Private (Student only)
+ */
+const rejectRescheduleRequestHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const { rejection_reason } = req.body;
+
+    const rejected = await rejectRescheduleRequest(id, studentId, { rejection_reason }, language);
+
+    res.status(200).json({
+      success: true,
+      message: language === "de" ? "Verschiebung wurde abgelehnt" : "Reschedule has been rejected",
+      data: rejected,
+    });
+  } catch (error: any) {
+    // Handle not found errors
+    if (
+      error.message?.includes("nicht gefunden") ||
+      error.message?.includes("nicht mehr verfügbar")
+    ) {
+      res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+/**
+ * Withdraw a reschedule request (Instructor)
+ * @route PATCH /api/v1/fahrschule/booking-requests/:id/withdraw-reschedule
+ * @access Private (Instructor only)
+ */
+const withdrawRescheduleRequestHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get instructor ID from authenticated account
+    const instructorId = (req as any).account?.entity_id;
+    if (!instructorId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const withdrawn = await withdrawRescheduleRequest(id, instructorId);
+
+    res.status(200).json({
+      success: true,
+      message:
+        language === "de"
+          ? "Verschiebungsanfrage wurde zurückgezogen"
+          : "Reschedule request has been withdrawn",
+      data: withdrawn,
+    });
+  } catch (error: any) {
+    // Handle not found errors
+    if (
+      error.message?.includes("nicht gefunden") ||
+      error.message?.includes("nicht mehr verfügbar")
+    ) {
+      res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+});
+
+/**
+ * Get pending reschedule requests for a student
+ * @route GET /api/v1/fahrschule/booking-requests/reschedule-requests
+ * @access Private (Student only)
+ */
+const getStudentRescheduleRequestsHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Get student ID from authenticated account
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const result = await getStudentRescheduleRequests(studentId);
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      count: result.count,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get pending reschedule requests count for a student
+ * @route GET /api/v1/fahrschule/booking-requests/reschedule-requests/count
+ * @access Private (Student only)
+ */
+const getStudentRescheduleRequestsCountHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      // Get student ID from authenticated account
+      const studentId = (req as any).account?.entity_id;
+      if (!studentId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const count = await getStudentRescheduleRequestsCount(studentId);
+
+      res.status(200).json({
+        success: true,
+        data: { count },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * Get reschedule requests created by an instructor
+ * @route GET /api/v1/fahrschule/booking-requests/instructor-reschedule-requests
+ * @access Private (Instructor only)
+ */
+const getInstructorRescheduleRequestsHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      // Get instructor ID from authenticated account
+      const instructorId = (req as any).account?.entity_id;
+      if (!instructorId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      // Get optional status filter from query
+      const status = req.query.status as "PENDING" | "APPROVED" | "REJECTED" | "all" | undefined;
+
+      const result = await getInstructorRescheduleRequests(instructorId, status);
+
+      res.status(200).json({
+        success: true,
+        data: result.data,
+        count: result.count,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * Get reschedule requests count for an instructor
+ * @route GET /api/v1/fahrschule/booking-requests/instructor-reschedule-requests/count
+ * @access Private (Instructor only)
+ */
+const getInstructorRescheduleRequestsCountHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      // Get instructor ID from authenticated account
+      const instructorId = (req as any).account?.entity_id;
+      if (!instructorId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const count = await getInstructorRescheduleRequestsCount(instructorId);
+
+      res.status(200).json({
+        success: true,
+        data: { count },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
   createBookingRequestHandler,
   getBookingRequestsHandler,
@@ -894,6 +1313,7 @@ export {
   calculatePriceHandler,
   calculatePriceForStudentHandler,
   getStudentBookingInfoHandler,
+  getStudentEligibilityForInstructorHandler,
   getAvailableLessonTypesHandler,
   getAvailableLessonTypesForStudentHandler,
   createLessonOfferHandler,
@@ -901,4 +1321,13 @@ export {
   getStudentLessonOffersCountHandler,
   acceptLessonOfferHandler,
   declineLessonOfferHandler,
+  // Reschedule request handlers
+  createRescheduleRequestHandler,
+  approveRescheduleRequestHandler,
+  rejectRescheduleRequestHandler,
+  withdrawRescheduleRequestHandler,
+  getStudentRescheduleRequestsHandler,
+  getStudentRescheduleRequestsCountHandler,
+  getInstructorRescheduleRequestsHandler,
+  getInstructorRescheduleRequestsCountHandler,
 };

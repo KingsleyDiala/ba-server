@@ -161,3 +161,50 @@ export const pushTokenLimiter = isDev
         return `push_token_${accountId}`;
       },
     });
+
+// Rate limiter for 2FA verification attempts: 5 attempts per 15 minutes per account
+export const twoFactorVerifyLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: 5, // Limit each account to 5 verification attempts per window
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
+          "Too many verification attempts, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
+      },
+      skipSuccessfulRequests: true, // Only count failed attempts
+      skipFailedRequests: false,
+      // Use IP + user agent as key since we don't have account ID yet during 2FA
+      keyGenerator: req => {
+        return `2fa_verify_${req.ip}_${req.get("User-Agent")?.slice(0, 50) || "unknown"}`;
+      },
+    });
+
+// Rate limiter for 2FA email OTP requests: 3 requests per 10 minutes per IP
+export const twoFactorEmailLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 10 * 60 * 1000, // 10 minutes
+      max: 3, // Limit each IP to 3 email OTP requests per window
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(10 * 60));
+        return createErrorResponse(
+          "Too many email code requests, please try again after 10 minutes.",
+          "RATE_LIMITED",
+          10 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+      keyGenerator: req => {
+        return `2fa_email_${req.ip}`;
+      },
+    });

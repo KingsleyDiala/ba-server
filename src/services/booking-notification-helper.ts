@@ -332,3 +332,265 @@ export async function createLessonOfferWithdrawnNotification(
     });
   }
 }
+
+// ============================================================================
+// Reschedule Request Notifications
+// ============================================================================
+
+interface RescheduleNotificationData extends BookingNotificationData {
+  originalDate: string;
+  originalTime: string;
+  proposedDate: string;
+  proposedTime: string;
+}
+
+/**
+ * Create notification for new reschedule request (sent to student)
+ * When instructor wants to reschedule an existing appointment
+ */
+export async function createRescheduleRequestNotification(
+  data: RescheduleNotificationData
+): Promise<void> {
+  await createBookingNotificationSafe(
+    data,
+    {
+      type: NotificationType.APPOINTMENT,
+      title: "Verschiebungsanfrage",
+      message: `${data.instructorName} möchte Ihre Fahrstunde verschieben: ${data.originalDate} ${data.originalTime} → ${data.proposedDate} ${data.proposedTime}. Bitte bis morgen antworten.`,
+      priority: NotificationPriority.HIGH,
+      actionUrl: "/(student)/requests-offers?tab=reschedules",
+      metadata: {
+        instructorName: data.instructorName,
+        originalDate: data.originalDate,
+        originalTime: data.originalTime,
+        proposedDate: data.proposedDate,
+        proposedTime: data.proposedTime,
+        lessonType: data.lessonType,
+      },
+    },
+    "reschedule request"
+  );
+}
+
+/**
+ * Create notification for approved reschedule request (sent to instructor)
+ * When student accepts the reschedule
+ */
+export async function createRescheduleApprovedNotification(
+  data: RescheduleNotificationData
+): Promise<void> {
+  await createBookingNotificationSafe(
+    data,
+    {
+      type: NotificationType.SUCCESS,
+      title: "Verschiebung bestätigt",
+      message: `${data.studentName} hat die Verschiebung auf ${data.proposedDate} um ${data.proposedTime} akzeptiert.`,
+      priority: NotificationPriority.NORMAL,
+      actionUrl: ACTION_URLS.instructorLessons,
+      metadata: {
+        studentName: data.studentName,
+        originalDate: data.originalDate,
+        originalTime: data.originalTime,
+        proposedDate: data.proposedDate,
+        proposedTime: data.proposedTime,
+        appointmentId: data.appointmentId,
+      },
+    },
+    "reschedule approved"
+  );
+}
+
+/**
+ * Create notification for rejected reschedule request (sent to instructor)
+ * When student declines the reschedule
+ */
+export async function createRescheduleRejectedNotification(
+  data: RescheduleNotificationData
+): Promise<void> {
+  await createBookingNotificationSafe(
+    data,
+    {
+      type: NotificationType.INFO,
+      title: "Verschiebung abgelehnt",
+      message: `${data.studentName} hat die Verschiebung abgelehnt. Ursprünglicher Termin bleibt: ${data.originalDate} ${data.originalTime}`,
+      priority: NotificationPriority.NORMAL,
+      actionUrl: ACTION_URLS.instructorLessons,
+      metadata: {
+        studentName: data.studentName,
+        originalDate: data.originalDate,
+        originalTime: data.originalTime,
+        proposedDate: data.proposedDate,
+        proposedTime: data.proposedTime,
+        rejectionReason: data.rejectionReason,
+      },
+    },
+    "reschedule rejected"
+  );
+}
+
+/**
+ * Create notification for expired reschedule request (sent to instructor)
+ * When student doesn't respond within 24h
+ */
+export async function createRescheduleExpiredNotification(
+  data: RescheduleNotificationData
+): Promise<void> {
+  await createBookingNotificationSafe(
+    data,
+    {
+      type: NotificationType.INFO,
+      title: "Verschiebungsanfrage abgelaufen",
+      message: `${data.studentName} hat nicht reagiert. Ursprünglicher Termin bleibt: ${data.originalDate} ${data.originalTime}`,
+      priority: NotificationPriority.NORMAL,
+      actionUrl: ACTION_URLS.instructorLessons,
+      metadata: {
+        studentName: data.studentName,
+        originalDate: data.originalDate,
+        originalTime: data.originalTime,
+        proposedDate: data.proposedDate,
+        proposedTime: data.proposedTime,
+      },
+    },
+    "reschedule expired"
+  );
+}
+
+/**
+ * Create notification for withdrawn reschedule request (sent to student)
+ * When instructor cancels their own reschedule request
+ */
+export async function createRescheduleWithdrawnNotification(
+  data: RescheduleNotificationData
+): Promise<void> {
+  await createBookingNotificationSafe(
+    data,
+    {
+      type: NotificationType.INFO,
+      title: "Verschiebungsanfrage zurückgezogen",
+      message: `${data.instructorName} hat die Verschiebungsanfrage zurückgezogen. Ihr Termin am ${data.originalDate} um ${data.originalTime} bleibt bestehen.`,
+      priority: NotificationPriority.NORMAL,
+      actionUrl: ACTION_URLS.studentLessons,
+      metadata: {
+        instructorName: data.instructorName,
+        originalDate: data.originalDate,
+        originalTime: data.originalTime,
+      },
+    },
+    "reschedule withdrawn"
+  );
+}
+
+// ============================================================================
+// Student-Initiated Reschedule Request Notifications
+// ============================================================================
+
+/**
+ * Create notification for new student reschedule request (sent to instructor)
+ * When student wants to reschedule an existing appointment
+ */
+export async function createStudentRescheduleRequestNotification(
+  data: RescheduleNotificationData
+): Promise<void> {
+  await createBookingNotificationSafe(
+    data,
+    {
+      type: NotificationType.APPOINTMENT,
+      title: "Verschiebungsanfrage vom Fahrschüler",
+      message: `${data.studentName} möchte die Fahrstunde vom ${data.originalDate} auf ${data.proposedDate} ${data.proposedTime} verschieben.`,
+      priority: NotificationPriority.HIGH,
+      actionUrl: ACTION_URLS.instructorRequests,
+      metadata: {
+        studentName: data.studentName,
+        originalDate: data.originalDate,
+        originalTime: data.originalTime,
+        proposedDate: data.proposedDate,
+        proposedTime: data.proposedTime,
+        lessonType: data.lessonType,
+      },
+    },
+    "student reschedule request"
+  );
+}
+
+/**
+ * Create notification for approved student reschedule request (sent to student)
+ * When instructor accepts the student's reschedule request
+ */
+export async function createStudentRescheduleApprovedNotification(
+  data: RescheduleNotificationData
+): Promise<void> {
+  await createBookingNotificationSafe(
+    data,
+    {
+      type: NotificationType.SUCCESS,
+      title: "Verschiebung genehmigt",
+      message: `${data.instructorName} hat Ihre Verschiebungsanfrage genehmigt. Neuer Termin: ${data.proposedDate} um ${data.proposedTime}.`,
+      priority: NotificationPriority.NORMAL,
+      actionUrl: ACTION_URLS.studentLessons,
+      metadata: {
+        instructorName: data.instructorName,
+        originalDate: data.originalDate,
+        originalTime: data.originalTime,
+        proposedDate: data.proposedDate,
+        proposedTime: data.proposedTime,
+        appointmentId: data.appointmentId,
+      },
+    },
+    "student reschedule approved"
+  );
+}
+
+/**
+ * Create notification for rejected student reschedule request (sent to student)
+ * When instructor declines the student's reschedule request
+ */
+export async function createStudentRescheduleRejectedNotification(
+  data: RescheduleNotificationData
+): Promise<void> {
+  const rejectionSuffix = data.rejectionReason ? ` Grund: ${data.rejectionReason}` : "";
+
+  await createBookingNotificationSafe(
+    data,
+    {
+      type: NotificationType.INFO,
+      title: "Verschiebung abgelehnt",
+      message: `${data.instructorName} hat Ihre Verschiebungsanfrage abgelehnt. Ursprünglicher Termin bleibt: ${data.originalDate} ${data.originalTime}.${rejectionSuffix}`,
+      priority: NotificationPriority.NORMAL,
+      actionUrl: ACTION_URLS.studentLessons,
+      metadata: {
+        instructorName: data.instructorName,
+        originalDate: data.originalDate,
+        originalTime: data.originalTime,
+        proposedDate: data.proposedDate,
+        proposedTime: data.proposedTime,
+        rejectionReason: data.rejectionReason,
+      },
+    },
+    "student reschedule rejected"
+  );
+}
+
+/**
+ * Create notification for withdrawn student reschedule request (sent to instructor)
+ * When student cancels their own reschedule request
+ */
+export async function createStudentRescheduleWithdrawnNotification(
+  data: RescheduleNotificationData
+): Promise<void> {
+  await createBookingNotificationSafe(
+    data,
+    {
+      type: NotificationType.INFO,
+      title: "Verschiebungsanfrage zurückgezogen",
+      message: `${data.studentName} hat die Verschiebungsanfrage für den ${data.originalDate} um ${data.originalTime} zurückgezogen.`,
+      priority: NotificationPriority.NORMAL,
+      actionUrl: ACTION_URLS.instructorLessons,
+      metadata: {
+        studentName: data.studentName,
+        originalDate: data.originalDate,
+        originalTime: data.originalTime,
+      },
+    },
+    "student reschedule withdrawn"
+  );
+}

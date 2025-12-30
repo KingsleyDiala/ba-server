@@ -21,7 +21,8 @@ import {
 } from "../services/db/auth/account-service.js";
 import {
   completeLoginFlowService,
-  getActiveSessionsService,
+  getActiveSessionsWithDeviceInfoService,
+  revokeSessionService,
   revokeSessionByDeviceService,
   revokeAllSessionsService,
   createAuditLogService,
@@ -33,7 +34,9 @@ import {
   refreshTokens as refreshTokensService,
   setTokenCookies,
   clearTokenCookies,
+  generatePartialToken,
 } from "../services/db/auth/token-service.js";
+import { hasTwoFactorEnabled } from "../services/db/auth/two-factor-service.js";
 import {
   createResponseMessages,
   getLanguageFromReq,
@@ -179,6 +182,43 @@ const loginAccount = expressAsyncHandler(
       // Check if client is mobile (React Native)
       const isMobile = isMobileClient(req);
       const refreshTokenExpiry = getRefreshTokenExpiry(isMobile);
+
+      // Check if 2FA is enabled for this account
+      const has2FA = await hasTwoFactorEnabled(account.id);
+
+      if (has2FA) {
+        // Issue partial token for 2FA verification
+        const partialTokenResult = await generatePartialToken(account.id);
+
+        // Log partial login (2FA pending)
+        await createAuditLogService({
+          account_id: account.id,
+          action: "LOGIN_2FA_REQUIRED",
+          entity: "Account",
+          entity_id: account.id,
+          ip_address: req.ip,
+          user_agent: req.get("User-Agent"),
+        });
+
+        res.status(200).json({
+          success: true,
+          message: rm.auth.twoFactorRequired
+            ? rm.auth.twoFactorRequired()
+            : "Two-factor authentication required",
+          data: {
+            two_factor_required: true,
+            account: {
+              id: account.id,
+              email: account.email,
+              entity_type: account.entity_type,
+              entity_id: account.entity_id,
+            },
+            partialToken: partialTokenResult.partialToken,
+            expiresAt: partialTokenResult.expiresAt.toISOString(),
+          },
+        });
+        return;
+      }
 
       // Complete login flow (create session, device session, login log, generate tokens)
       // Mobile clients get 30-day refresh tokens, web clients get 6-hour tokens
@@ -606,20 +646,59 @@ const verifyEmail = expressAsyncHandler(
   }
 );
 
-// Get active sessions
+// Get active sessions with device info
 const getActiveSessions = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
   const account = req.account;
+  const currentSessionId = req.session?.id;
 
-  const sessions = await getActiveSessionsService(account.id);
+  const result = await getActiveSessionsWithDeviceInfoService(account.id, currentSessionId);
 
   res.status(200).json({
     success: true,
     message: rm.auth.sessionsRetrieved(),
-    data: sessions,
+    data: result,
   });
 });
+
+// Revoke a specific session
+const revokeSessionController = expressAsyncHandler(
+  async (req: Request<{ sessionId: string }>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const account = req.account;
+    const currentSessionId = req.session?.id;
+    const { sessionId } = req.params;
+
+    // Cannot revoke current session - use logout instead
+    if (sessionId === currentSessionId) {
+      throw new BadRequestError(rm.auth.cannotRevokeCurrentSession());
+    }
+
+    // Revoke the session (service validates ownership via account_id)
+    const revoked = await revokeSessionService(sessionId, account.id);
+
+    if (!revoked) {
+      throw new BadRequestError(rm.auth.sessionNotFound());
+    }
+
+    // Log the session revocation
+    await createAuditLogService({
+      account_id: account.id,
+      action: "SESSION_REVOKED",
+      entity: "Session",
+      entity_id: sessionId,
+      ip_address: req.ip,
+      user_agent: req.get("User-Agent"),
+    });
+
+    res.status(200).json({
+      success: true,
+      message: rm.auth.sessionRevoked(),
+    });
+  }
+);
 
 // Create account for specific entity
 const createAccountForEntity = expressAsyncHandler(
@@ -951,6 +1030,7 @@ export {
   changePassword,
   verifyEmail,
   getActiveSessions,
+  revokeSessionController,
   createAccountForEntity,
   getAccountByEntity,
   getAllAccounts,

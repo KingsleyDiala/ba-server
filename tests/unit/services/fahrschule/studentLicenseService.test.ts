@@ -18,6 +18,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   default: {
     student: {
       findFirst: jest.fn(),
+      findUnique: jest.fn(),
     },
     studentExistingLicense: {
       findMany: jest.fn(),
