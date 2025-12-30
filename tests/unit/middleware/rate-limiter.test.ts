@@ -52,8 +52,8 @@ describe("Rate Limiter Middleware Tests", () => {
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it("should bypass rate limiting when DISABLE_RATE_LIMIT is true", async () => {
-      process.env.NODE_ENV = "production";
+    it("should bypass rate limiting when DISABLE_RATE_LIMIT is true in non-production", async () => {
+      process.env.NODE_ENV = "development";
       process.env.DISABLE_RATE_LIMIT = "true";
 
       jest.resetModules();
@@ -68,6 +68,20 @@ describe("Rate Limiter Middleware Tests", () => {
 
       authLimiter(mockRequest as unknown as Request, mockResponse as unknown as Response, mockNext);
       expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("should NOT bypass rate limiting when DISABLE_RATE_LIMIT is true in production (security)", async () => {
+      process.env.NODE_ENV = "production";
+      process.env.DISABLE_RATE_LIMIT = "true";
+
+      jest.resetModules();
+      const { globalLimiter } = await import("../../../src/middleware/rateLimiterMiddlware.js");
+
+      // In production, DISABLE_RATE_LIMIT is ignored for security
+      // The limiter should be a proper rate limit middleware, not a no-op
+      expect(typeof globalLimiter).toBe("function");
+      const isNoOp = globalLimiter.toString().includes("next()") && globalLimiter.length === 3;
+      expect(isNoOp).toBe(false); // Should NOT be a no-op in production
     });
 
     it("should bypass rate limiting when NODE_ENV is undefined", async () => {
@@ -130,9 +144,12 @@ describe("Rate Limiter Middleware Tests", () => {
         { NODE_ENV: "development", DISABLE_RATE_LIMIT: undefined, shouldBypass: true },
         { NODE_ENV: "dev", DISABLE_RATE_LIMIT: undefined, shouldBypass: true },
         { NODE_ENV: undefined, DISABLE_RATE_LIMIT: undefined, shouldBypass: true },
-        { NODE_ENV: "production", DISABLE_RATE_LIMIT: "true", shouldBypass: true },
+        // Security: DISABLE_RATE_LIMIT is ignored in production
+        { NODE_ENV: "production", DISABLE_RATE_LIMIT: "true", shouldBypass: false },
         { NODE_ENV: "production", DISABLE_RATE_LIMIT: undefined, shouldBypass: false },
         { NODE_ENV: "test", DISABLE_RATE_LIMIT: undefined, shouldBypass: false },
+        // Non-production: DISABLE_RATE_LIMIT=true should work
+        { NODE_ENV: "development", DISABLE_RATE_LIMIT: "true", shouldBypass: true },
       ];
 
       for (const testCase of testCases) {

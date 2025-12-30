@@ -2,6 +2,7 @@ import i18next from "i18next";
 import Backend from "i18next-fs-backend";
 import * as middleware from "i18next-http-middleware";
 import path from "path";
+import { logger } from "../utils/logger.js";
 
 // Configure and initialize i18next
 i18next
@@ -62,7 +63,7 @@ i18next
     saveMissing: process.env.NODE_ENV === "development",
     missingKeyHandler: (lng, ns, key) => {
       if (process.env.NODE_ENV === "development") {
-        console.warn(`Missing translation key: ${lng}.${ns}.${key}`);
+        logger.warn(`Missing translation key: ${lng}.${ns}.${key}`);
       }
     },
   });

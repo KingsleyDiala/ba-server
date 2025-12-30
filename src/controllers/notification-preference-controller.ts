@@ -89,12 +89,24 @@ function parseRequestBody(body: Record<string, unknown>): UpdateNotificationPref
   const data: UpdateNotificationPreferenceInput = {};
 
   // Master toggles
-  if (body.pushEnabled !== undefined) data.push_enabled = body.pushEnabled as boolean;
-  if (body.emailEnabled !== undefined) data.email_enabled = body.emailEnabled as boolean;
-  if (body.smsEnabled !== undefined) data.sms_enabled = body.smsEnabled as boolean;
-  if (body.push_enabled !== undefined) data.push_enabled = body.push_enabled as boolean;
-  if (body.email_enabled !== undefined) data.email_enabled = body.email_enabled as boolean;
-  if (body.sms_enabled !== undefined) data.sms_enabled = body.sms_enabled as boolean;
+  if (body.pushEnabled !== undefined) {
+    data.push_enabled = body.pushEnabled as boolean;
+  }
+  if (body.emailEnabled !== undefined) {
+    data.email_enabled = body.emailEnabled as boolean;
+  }
+  if (body.smsEnabled !== undefined) {
+    data.sms_enabled = body.smsEnabled as boolean;
+  }
+  if (body.push_enabled !== undefined) {
+    data.push_enabled = body.push_enabled as boolean;
+  }
+  if (body.email_enabled !== undefined) {
+    data.email_enabled = body.email_enabled as boolean;
+  }
+  if (body.sms_enabled !== undefined) {
+    data.sms_enabled = body.sms_enabled as boolean;
+  }
 
   // Nested structure: push.upcomingLessons, email.lessonConfirmations, etc.
   const push = body.push as Record<string, boolean> | undefined;
@@ -102,54 +114,87 @@ function parseRequestBody(body: Record<string, unknown>): UpdateNotificationPref
   const sms = body.sms as Record<string, boolean> | undefined;
 
   if (push) {
-    if (push.upcomingLessons !== undefined) data.push_upcoming_lessons = push.upcomingLessons;
-    if (push.lessonConfirmations !== undefined)
+    if (push.upcomingLessons !== undefined) {
+      data.push_upcoming_lessons = push.upcomingLessons;
+    }
+    if (push.lessonConfirmations !== undefined) {
       data.push_lesson_confirmations = push.lessonConfirmations;
-    if (push.scheduleChanges !== undefined) data.push_schedule_changes = push.scheduleChanges;
-    if (push.platformUpdates !== undefined) data.push_platform_updates = push.platformUpdates;
+    }
+    if (push.scheduleChanges !== undefined) {
+      data.push_schedule_changes = push.scheduleChanges;
+    }
+    if (push.platformUpdates !== undefined) {
+      data.push_platform_updates = push.platformUpdates;
+    }
   }
 
   if (email) {
-    if (email.upcomingLessons !== undefined) data.email_upcoming_lessons = email.upcomingLessons;
-    if (email.lessonConfirmations !== undefined)
+    if (email.upcomingLessons !== undefined) {
+      data.email_upcoming_lessons = email.upcomingLessons;
+    }
+    if (email.lessonConfirmations !== undefined) {
       data.email_lesson_confirmations = email.lessonConfirmations;
-    if (email.scheduleChanges !== undefined) data.email_schedule_changes = email.scheduleChanges;
-    if (email.platformUpdates !== undefined) data.email_platform_updates = email.platformUpdates;
+    }
+    if (email.scheduleChanges !== undefined) {
+      data.email_schedule_changes = email.scheduleChanges;
+    }
+    if (email.platformUpdates !== undefined) {
+      data.email_platform_updates = email.platformUpdates;
+    }
   }
 
   if (sms) {
-    if (sms.upcomingLessons !== undefined) data.sms_upcoming_lessons = sms.upcomingLessons;
-    if (sms.lessonConfirmations !== undefined)
+    if (sms.upcomingLessons !== undefined) {
+      data.sms_upcoming_lessons = sms.upcomingLessons;
+    }
+    if (sms.lessonConfirmations !== undefined) {
       data.sms_lesson_confirmations = sms.lessonConfirmations;
-    if (sms.scheduleChanges !== undefined) data.sms_schedule_changes = sms.scheduleChanges;
-    if (sms.platformUpdates !== undefined) data.sms_platform_updates = sms.platformUpdates;
+    }
+    if (sms.scheduleChanges !== undefined) {
+      data.sms_schedule_changes = sms.scheduleChanges;
+    }
+    if (sms.platformUpdates !== undefined) {
+      data.sms_platform_updates = sms.platformUpdates;
+    }
   }
 
   // Also accept flat snake_case format (for admin/direct API usage)
-  if (body.push_upcoming_lessons !== undefined)
+  if (body.push_upcoming_lessons !== undefined) {
     data.push_upcoming_lessons = body.push_upcoming_lessons as boolean;
-  if (body.push_lesson_confirmations !== undefined)
+  }
+  if (body.push_lesson_confirmations !== undefined) {
     data.push_lesson_confirmations = body.push_lesson_confirmations as boolean;
-  if (body.push_schedule_changes !== undefined)
+  }
+  if (body.push_schedule_changes !== undefined) {
     data.push_schedule_changes = body.push_schedule_changes as boolean;
-  if (body.push_platform_updates !== undefined)
+  }
+  if (body.push_platform_updates !== undefined) {
     data.push_platform_updates = body.push_platform_updates as boolean;
-  if (body.email_upcoming_lessons !== undefined)
+  }
+  if (body.email_upcoming_lessons !== undefined) {
     data.email_upcoming_lessons = body.email_upcoming_lessons as boolean;
-  if (body.email_lesson_confirmations !== undefined)
+  }
+  if (body.email_lesson_confirmations !== undefined) {
     data.email_lesson_confirmations = body.email_lesson_confirmations as boolean;
-  if (body.email_schedule_changes !== undefined)
+  }
+  if (body.email_schedule_changes !== undefined) {
     data.email_schedule_changes = body.email_schedule_changes as boolean;
-  if (body.email_platform_updates !== undefined)
+  }
+  if (body.email_platform_updates !== undefined) {
     data.email_platform_updates = body.email_platform_updates as boolean;
-  if (body.sms_upcoming_lessons !== undefined)
+  }
+  if (body.sms_upcoming_lessons !== undefined) {
     data.sms_upcoming_lessons = body.sms_upcoming_lessons as boolean;
-  if (body.sms_lesson_confirmations !== undefined)
+  }
+  if (body.sms_lesson_confirmations !== undefined) {
     data.sms_lesson_confirmations = body.sms_lesson_confirmations as boolean;
-  if (body.sms_schedule_changes !== undefined)
+  }
+  if (body.sms_schedule_changes !== undefined) {
     data.sms_schedule_changes = body.sms_schedule_changes as boolean;
-  if (body.sms_platform_updates !== undefined)
+  }
+  if (body.sms_platform_updates !== undefined) {
     data.sms_platform_updates = body.sms_platform_updates as boolean;
+  }
 
   return data;
 }

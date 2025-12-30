@@ -650,9 +650,8 @@ export async function assignClassesToStudent(
   // This creates NOT_STARTED applications or restores archived ones
   if (result.newClassIds.length > 0) {
     try {
-      const { autoCreateLicenseApplicationsForClasses } = await import(
-        "./studentLicenseService.js"
-      );
+      const { autoCreateLicenseApplicationsForClasses } =
+        await import("./studentLicenseService.js");
       const appResult = await autoCreateLicenseApplicationsForClasses(
         studentId,
         result.newClassIds

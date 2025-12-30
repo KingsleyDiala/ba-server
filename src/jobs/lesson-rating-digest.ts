@@ -21,6 +21,7 @@ import {
 import { getWeeklyLowRatingsDigestService } from "../services/db/fahrschule/lessonRatingService.js";
 import { env } from "../config/env.js";
 import prisma from "../prismaClient.js";
+import { logger } from "../utils/logger.js";
 
 // Initialize Resend client
 const resend = new Resend(env.RESEND_API_KEY);
@@ -183,7 +184,7 @@ async function sendDigestEmail(
   weekEnd: string
 ): Promise<number> {
   if (!isEmailConfigured()) {
-    console.log("[lesson-rating-digest] Resend not configured, skipping email send");
+    logger.info("[lesson-rating-digest] Resend not configured, skipping email send");
     return 0;
   }
 
@@ -207,14 +208,23 @@ async function sendDigestEmail(
       });
 
       if (error) {
-        console.error(`[lesson-rating-digest] Failed to send email to ${email}:`, error);
+        logger.error(`[lesson-rating-digest] Failed to send email`, {
+          email: email.substring(0, 3) + "***",
+          error,
+        });
         continue;
       }
 
       emailsSent++;
-      console.log(`[lesson-rating-digest] Digest email sent to: ${email} (ID: ${data?.id})`);
+      logger.info("[lesson-rating-digest] Digest email sent", {
+        email: email.substring(0, 3) + "***",
+        messageId: data?.id,
+      });
     } catch (error) {
-      console.error(`[lesson-rating-digest] Failed to send email to ${email}:`, error);
+      logger.error(`[lesson-rating-digest] Failed to send email`, {
+        email: email.substring(0, 3) + "***",
+        error,
+      });
     }
   }
 
@@ -233,7 +243,7 @@ async function executeLessonRatingDigest(): Promise<DigestResult> {
   const adminEmails = await getAdminEmails();
 
   if (adminEmails.length === 0) {
-    console.log("[lesson-rating-digest] No active admin accounts found");
+    logger.info("[lesson-rating-digest] No active admin accounts found");
     return {
       total_low_ratings: 0,
       instructors_with_issues: 0,

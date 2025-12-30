@@ -323,9 +323,8 @@ async function createStudentService({
   // This runs synchronously but doesn't block on errors
   if (data.classes && data.classes.length > 0) {
     try {
-      const { autoCreateLicenseApplicationsForClasses } = await import(
-        "./studentLicenseService.js"
-      );
+      const { autoCreateLicenseApplicationsForClasses } =
+        await import("./studentLicenseService.js");
       const appResult = await autoCreateLicenseApplicationsForClasses(record.id, data.classes);
 
       if (appResult.errors.length > 0) {
@@ -357,9 +356,8 @@ async function createStudentService({
       if (result.generatedDocuments.length > 0) {
         try {
           const { createNotification } = await import("@/services/notification-service.js");
-          const { createDocumentGenerationSuccessNotification } = await import(
-            "@/utils/notification-templates.js"
-          );
+          const { createDocumentGenerationSuccessNotification } =
+            await import("@/utils/notification-templates.js");
 
           const notificationData = createDocumentGenerationSuccessNotification({
             account_id: created_by,
@@ -378,9 +376,8 @@ async function createStudentService({
       if (result.failedDocuments.length > 0) {
         try {
           const { createNotification } = await import("@/services/notification-service.js");
-          const { createDocumentGenerationFailureNotification } = await import(
-            "@/utils/notification-templates.js"
-          );
+          const { createDocumentGenerationFailureNotification } =
+            await import("@/utils/notification-templates.js");
 
           // Send one notification per failed document template
           for (const failed of result.failedDocuments) {
@@ -786,9 +783,8 @@ async function validateStudentEmailService(
   const messages = getMessages(language);
 
   // Check basic email format
-  const { isValidEmailFormat, validateEmailWithAbstractAPI } = await import(
-    "@/utils/email-validation.js"
-  );
+  const { isValidEmailFormat, validateEmailWithAbstractAPI } =
+    await import("@/utils/email-validation.js");
 
   if (!isValidEmailFormat(email)) {
     return {

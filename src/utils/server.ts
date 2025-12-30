@@ -3,7 +3,6 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { customLimiter, globalLimiter, authLimiter } from "@/middleware/rateLimiterMiddlware.js";
-import { decryptNextAuthToken } from "@/middleware/nextauth-middleware.js";
 import { setupI18n } from "@/middleware/i18n-middleware.js";
 import accountRoutes from "@/routes/account-routes.js";
 import twoFactorRoutes from "@/routes/two-factor-routes.js";
@@ -106,10 +105,6 @@ export function createServer() {
 
   // Setup i18n middleware for internationalization
   app.use(setupI18n);
-
-  // Apply NextAuth token decryption globally
-  // This enables NextAuth support across all routes
-  app.use(decryptNextAuthToken);
 
   app.use(globalLimiter);
 

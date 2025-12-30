@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import { escalatePendingRequests } from "@/services/db/fahrschule/studentInstructorRequest.js";
 import { createAuditLogService } from "@/services/db/auth/session-service.js";
+import { logger } from "@/utils/logger.js";
 
 /**
  * Student Request Escalation Job
@@ -19,16 +20,17 @@ async function executeStudentRequestEscalation(): Promise<void> {
   const startTime = Date.now();
 
   try {
-    console.log(`[${new Date().toISOString()}] Starting student request escalation job...`);
+    logger.info("Starting student request escalation job");
 
     // Escalate pending requests that have been waiting for 7+ days
     const escalatedCount = await escalatePendingRequests();
 
     const duration = Date.now() - startTime;
 
-    console.log(`[${new Date().toISOString()}] Student request escalation completed:`);
-    console.log(`  - Requests escalated: ${escalatedCount}`);
-    console.log(`  - Duration: ${duration}ms`);
+    logger.info("Student request escalation completed", {
+      requestsEscalated: escalatedCount,
+      durationMs: duration,
+    });
 
     // Log the operation for audit purposes (only if any were escalated)
     if (escalatedCount > 0) {
@@ -44,11 +46,14 @@ async function executeStudentRequestEscalation(): Promise<void> {
           },
         });
       } catch (auditError) {
-        console.error("Failed to create audit log for student request escalation:", auditError);
+        logger.error(
+          "Failed to create audit log for student request escalation",
+          auditError as Error
+        );
       }
     }
   } catch (error) {
-    console.error(`[${new Date().toISOString()}] Student request escalation failed:`, error);
+    logger.error("Student request escalation failed", error as Error);
 
     // Log the failure for audit purposes
     try {
@@ -63,9 +68,9 @@ async function executeStudentRequestEscalation(): Promise<void> {
         },
       });
     } catch (auditError) {
-      console.error(
-        "Failed to create audit log for student request escalation failure:",
-        auditError
+      logger.error(
+        "Failed to create audit log for student request escalation failure",
+        auditError as Error
       );
     }
 
@@ -77,8 +82,10 @@ async function executeStudentRequestEscalation(): Promise<void> {
  * Start the student request escalation cron job
  */
 export function startStudentRequestEscalationJob(): void {
-  console.log(`[${new Date().toISOString()}] Initializing student request escalation job...`);
-  console.log(`  - Schedule: ${SCHEDULE} (daily at 9:00 AM)`);
+  logger.info("Initializing student request escalation job", {
+    schedule: SCHEDULE,
+    timezone: "Europe/Berlin",
+  });
 
   // Schedule the job
   cron.schedule(SCHEDULE, executeStudentRequestEscalation, {
@@ -87,9 +94,7 @@ export function startStudentRequestEscalationJob(): void {
     name: "student-request-escalation",
   });
 
-  console.log(
-    `[${new Date().toISOString()}] Student request escalation job scheduled successfully`
-  );
+  logger.info("Student request escalation job scheduled successfully");
 }
 
 /**
@@ -99,7 +104,7 @@ export function stopStudentRequestEscalationJob(): void {
   const task = cron.getTasks().get("student-request-escalation");
   if (task) {
     task.stop();
-    console.log(`[${new Date().toISOString()}] Student request escalation job stopped`);
+    logger.info("Student request escalation job stopped");
   }
 }
 
@@ -129,7 +134,7 @@ export async function triggerStudentRequestEscalationManually(): Promise<{
   error?: string;
 }> {
   try {
-    console.log(`[${new Date().toISOString()}] Manual student request escalation triggered`);
+    logger.info("Manual student request escalation triggered");
     const escalatedCount = await escalatePendingRequests();
 
     return {

@@ -1,5 +1,6 @@
 import cron, { ScheduledTask } from "node-cron";
 import { createAuditLogService } from "@/services/db/auth/session-service.js";
+import { logger } from "@/utils/logger.js";
 
 /**
  * Job Utilities
@@ -89,23 +90,19 @@ export function formatTimestamp(): string {
  * Log a job message with consistent formatting
  */
 export function logJob(jobName: string, message: string, details?: Record<string, unknown>): void {
-  const timestamp = formatTimestamp();
-  console.log(`[${timestamp}] [${jobName}] ${message}`);
-  if (details) {
-    Object.entries(details).forEach(([key, value]) => {
-      console.log(`  - ${key}: ${value}`);
-    });
-  }
+  logger.info(`[${jobName}] ${message}`, details);
 }
 
 /**
  * Log a job error with consistent formatting
  */
 export function logJobError(jobName: string, message: string, error?: unknown): void {
-  const timestamp = formatTimestamp();
-  console.error(`[${timestamp}] [${jobName}] ${message}`);
-  if (error) {
-    console.error(error);
+  if (error instanceof Error) {
+    logger.error(`[${jobName}] ${message}`, error);
+  } else if (error) {
+    logger.error(`[${jobName}] ${message}`, { error });
+  } else {
+    logger.error(`[${jobName}] ${message}`);
   }
 }
 

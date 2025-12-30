@@ -1,12 +1,23 @@
 import { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
+import { logger } from "../utils/logger.js";
 
 // More robust development environment detection
-const isDev =
+// SECURITY: DISABLE_RATE_LIMIT is ignored in production to prevent accidental exposure
+const isNonProdEnv =
   process.env.NODE_ENV === "development" ||
   (process.env.NODE_ENV as string) === "dev" ||
-  !process.env.NODE_ENV ||
-  process.env.DISABLE_RATE_LIMIT === "true";
+  !process.env.NODE_ENV;
+
+const disableRateLimitRequested = process.env.DISABLE_RATE_LIMIT === "true";
+
+// Warn if someone tries to disable rate limiting in production
+if (disableRateLimitRequested && process.env.NODE_ENV === "production") {
+  logger.warn("SECURITY: DISABLE_RATE_LIMIT is ignored in production environment");
+}
+
+// Only allow disabling rate limiting in non-production environments
+const isDev = isNonProdEnv || (disableRateLimitRequested && process.env.NODE_ENV !== "production");
 
 // No-op middleware for development (bypasses all rate limiting)
 const noop = (_: any, __: any, next: any) => {

@@ -25,10 +25,18 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   },
 }));
 
+// Import crypto to generate the same HMAC-derived refresh secret as the actual code
+const crypto = await import("crypto");
+const TEST_JWT_SECRET = "test-jwt-secret-for-testing-purposes-only";
+const TEST_REFRESH_SECRET = crypto
+  .createHmac("sha256", TEST_JWT_SECRET)
+  .update("refresh_token_secret_v1")
+  .digest("hex");
+
 jest.unstable_mockModule("../../../../src/config/env.js", () => ({
   __esModule: true,
   env: {
-    JWT_SECRET: "test-jwt-secret-for-testing-purposes-only",
+    JWT_SECRET: TEST_JWT_SECRET,
   },
 }));
 
@@ -220,8 +228,7 @@ describe("Token Service", () => {
         token_family: "family-123",
         type: "refresh",
       };
-      const secret = "test-jwt-secret-for-testing-purposes-only_REFRESH";
-      const mockRefreshToken = jwt.sign(mockRefreshPayload, secret, { expiresIn: "30d" });
+      const mockRefreshToken = jwt.sign(mockRefreshPayload, TEST_REFRESH_SECRET, { expiresIn: "30d" });
 
       mockPrisma.refreshToken.findFirst.mockResolvedValue({
         id: "refresh-token-id",
@@ -253,8 +260,7 @@ describe("Token Service", () => {
         token_family: "family-123",
         type: "refresh",
       };
-      const secret = "test-jwt-secret-for-testing-purposes-only_REFRESH";
-      const mockRefreshToken = jwt.sign(mockRefreshPayload, secret, { expiresIn: "6h" });
+      const mockRefreshToken = jwt.sign(mockRefreshPayload, TEST_REFRESH_SECRET, { expiresIn: "6h" });
 
       mockPrisma.refreshToken.findFirst.mockResolvedValue({
         id: "refresh-token-id",
@@ -283,8 +289,7 @@ describe("Token Service", () => {
         token_family: "family-123",
         type: "refresh",
       };
-      const secret = "test-jwt-secret-for-testing-purposes-only_REFRESH";
-      const mockRefreshToken = jwt.sign(mockRefreshPayload, secret, { expiresIn: "6h" });
+      const mockRefreshToken = jwt.sign(mockRefreshPayload, TEST_REFRESH_SECRET, { expiresIn: "6h" });
 
       mockPrisma.refreshToken.findFirst.mockResolvedValue({
         id: "refresh-token-id",
@@ -317,8 +322,7 @@ describe("Token Service", () => {
         token_family: "family-123",
         type: "refresh",
       };
-      const secret = "test-jwt-secret-for-testing-purposes-only_REFRESH";
-      const expiredToken = jwt.sign(mockRefreshPayload, secret, { expiresIn: "-1h" });
+      const expiredToken = jwt.sign(mockRefreshPayload, TEST_REFRESH_SECRET, { expiresIn: "-1h" });
 
       await expect(refreshTokens(expiredToken, false)).rejects.toThrow();
     });

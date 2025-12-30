@@ -11,6 +11,7 @@ import {
   stopStudentRequestEscalationJob,
 } from "./student-request-escalation.js";
 import { startLessonRatingDigestJob, stopLessonRatingDigestJob } from "./lesson-rating-digest.js";
+import { logger } from "../utils/logger.js";
 
 /**
  * Central cron job manager
@@ -77,7 +78,7 @@ export function startAllJobs(): void {
     // Start lesson rating digest job
     startLessonRatingDigestJob();
   } catch (error) {
-    console.error("Failed to start cron jobs:", error);
+    logger.error("Failed to start cron jobs", error as Error);
     throw error;
   }
 }
@@ -114,7 +115,7 @@ export function stopAllJobs(): void {
     // Stop lesson rating digest job
     stopLessonRatingDigestJob();
   } catch (error) {
-    console.error("Failed to stop cron jobs:", error);
+    logger.error("Failed to stop cron jobs", error as Error);
     throw error;
   }
 }

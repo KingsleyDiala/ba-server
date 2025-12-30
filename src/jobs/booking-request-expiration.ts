@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import { expirePendingRequests } from "@/services/db/fahrschule/bookingRequest.js";
 import { createAuditLogService } from "@/services/db/auth/session-service.js";
+import { logger } from "@/utils/logger.js";
 
 /**
  * Booking Request Expiration Job
@@ -19,16 +20,17 @@ async function executeBookingRequestExpiration(): Promise<void> {
   const startTime = Date.now();
 
   try {
-    console.log(`[${new Date().toISOString()}] Starting booking request expiration job...`);
+    logger.info("Starting booking request expiration job");
 
     // Expire pending requests that have passed their expiry time
     const expiredCount = await expirePendingRequests();
 
     const duration = Date.now() - startTime;
 
-    console.log(`[${new Date().toISOString()}] Booking request expiration completed:`);
-    console.log(`  - Requests expired: ${expiredCount}`);
-    console.log(`  - Duration: ${duration}ms`);
+    logger.info("Booking request expiration completed", {
+      requestsExpired: expiredCount,
+      durationMs: duration,
+    });
 
     // Log the operation for audit purposes (only if any were expired)
     if (expiredCount > 0) {
@@ -44,11 +46,14 @@ async function executeBookingRequestExpiration(): Promise<void> {
           },
         });
       } catch (auditError) {
-        console.error("Failed to create audit log for booking request expiration:", auditError);
+        logger.error(
+          "Failed to create audit log for booking request expiration",
+          auditError as Error
+        );
       }
     }
   } catch (error) {
-    console.error(`[${new Date().toISOString()}] Booking request expiration failed:`, error);
+    logger.error("Booking request expiration failed", error as Error);
 
     // Log the failure for audit purposes
     try {
@@ -63,9 +68,9 @@ async function executeBookingRequestExpiration(): Promise<void> {
         },
       });
     } catch (auditError) {
-      console.error(
-        "Failed to create audit log for booking request expiration failure:",
-        auditError
+      logger.error(
+        "Failed to create audit log for booking request expiration failure",
+        auditError as Error
       );
     }
 
@@ -77,8 +82,7 @@ async function executeBookingRequestExpiration(): Promise<void> {
  * Start the booking request expiration cron job
  */
 export function startBookingRequestExpirationJob(): void {
-  console.log(`[${new Date().toISOString()}] Initializing booking request expiration job...`);
-  console.log(`  - Schedule: ${SCHEDULE} (every hour)`);
+  logger.info("Initializing booking request expiration job", { schedule: SCHEDULE });
 
   // Schedule the job
   cron.schedule(SCHEDULE, executeBookingRequestExpiration, {
@@ -87,9 +91,7 @@ export function startBookingRequestExpirationJob(): void {
     name: "booking-request-expiration",
   });
 
-  console.log(
-    `[${new Date().toISOString()}] Booking request expiration job scheduled successfully`
-  );
+  logger.info("Booking request expiration job scheduled successfully");
 }
 
 /**
@@ -99,7 +101,7 @@ export function stopBookingRequestExpirationJob(): void {
   const task = cron.getTasks().get("booking-request-expiration");
   if (task) {
     task.stop();
-    console.log(`[${new Date().toISOString()}] Booking request expiration job stopped`);
+    logger.info("Booking request expiration job stopped");
   }
 }
 
@@ -129,7 +131,7 @@ export async function triggerBookingRequestExpirationManually(): Promise<{
   error?: string;
 }> {
   try {
-    console.log(`[${new Date().toISOString()}] Manual booking request expiration triggered`);
+    logger.info("Manual booking request expiration triggered");
     const expiredCount = await expirePendingRequests();
 
     return {

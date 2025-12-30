@@ -63,6 +63,7 @@
     "upload_failed": "File upload failed",
     "file_too_large": "File size too large",
     "invalid_file_type": "Invalid file type",
+    "mime_type_mismatch": "File content does not match claimed file type",
     "file_not_found": "File not found",
     "no_file_uploaded": "No file uploaded",
     "no_files_provided": "No files provided",

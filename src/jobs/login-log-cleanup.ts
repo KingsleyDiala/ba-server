@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import prisma from "../prismaClient.js";
 import { createAuditLogService } from "../services/db/auth/session-service.js";
+import { logger } from "../utils/logger.js";
 
 /**
  * Login Log Cleanup Job
@@ -40,17 +41,13 @@ export async function executeLoginLogCleanup(): Promise<{
 }> {
   try {
     const retentionDays = getRetentionDays();
-    console.log(
-      `[${new Date().toISOString()}] Starting login log cleanup job (${retentionDays} day retention)...`
-    );
+    logger.info("Starting login log cleanup job", { retentionDays });
 
     // Calculate cutoff date
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
 
-    console.log(
-      `[${new Date().toISOString()}] Deleting login logs older than ${cutoffDate.toISOString()}`
-    );
+    logger.info("Deleting login logs", { cutoffDate: cutoffDate.toISOString() });
 
     // Find logs to be deleted for audit purposes
     const logsToDelete = await prisma.loginLog.findMany({
@@ -68,11 +65,11 @@ export async function executeLoginLogCleanup(): Promise<{
     });
 
     if (logsToDelete.length === 0) {
-      console.log(`[${new Date().toISOString()}] No login logs to delete`);
+      logger.info("No login logs to delete");
       return { success: true, deletedCount: 0, retentionDays };
     }
 
-    console.log(`[${new Date().toISOString()}] Found ${logsToDelete.length} login logs to delete`);
+    logger.info("Found login logs to delete", { count: logsToDelete.length });
 
     // Delete the logs
     const deleteResult = await prisma.loginLog.deleteMany({
@@ -105,13 +102,11 @@ export async function executeLoginLogCleanup(): Promise<{
         },
       });
     } catch (auditError) {
-      console.error(`[${new Date().toISOString()}] Failed to create audit log:`, auditError);
+      logger.error("Failed to create audit log", auditError as Error);
       // Don't fail the main operation if audit logging fails
     }
 
-    console.log(
-      `[${new Date().toISOString()}] Successfully deleted ${deleteResult.count} login logs`
-    );
+    logger.info("Successfully deleted login logs", { deletedCount: deleteResult.count });
 
     return {
       success: true,
@@ -120,7 +115,7 @@ export async function executeLoginLogCleanup(): Promise<{
     };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    console.error(`[${new Date().toISOString()}] Login log cleanup job failed:`, error);
+    logger.error("Login log cleanup job failed", error as Error);
 
     // Create error audit log
     try {
@@ -137,7 +132,7 @@ export async function executeLoginLogCleanup(): Promise<{
         },
       });
     } catch (auditError) {
-      console.error(`[${new Date().toISOString()}] Failed to create error audit log:`, auditError);
+      logger.error("Failed to create error audit log", auditError as Error);
     }
 
     return {
@@ -155,7 +150,7 @@ export async function executeLoginLogCleanup(): Promise<{
  */
 export function startLoginLogCleanupJob(): void {
   if (loginLogCleanupTask) {
-    console.log(`[${new Date().toISOString()}] Login log cleanup job is already running`);
+    logger.info("Login log cleanup job is already running");
     return;
   }
 
@@ -175,11 +170,12 @@ export function startLoginLogCleanupJob(): void {
       }
     );
 
-    console.log(
-      `[${new Date().toISOString()}] Login log cleanup job scheduled successfully (daily at 01:00 UTC, ${retentionDays} day retention)`
-    );
+    logger.info("Login log cleanup job scheduled successfully", {
+      schedule: "daily at 01:00 UTC",
+      retentionDays,
+    });
   } catch (error) {
-    console.error(`[${new Date().toISOString()}] Failed to start login log cleanup job:`, error);
+    logger.error("Failed to start login log cleanup job", error as Error);
   }
 }
 
@@ -191,9 +187,9 @@ export function stopLoginLogCleanupJob(): void {
   if (task) {
     task.stop();
     loginLogCleanupTask = null;
-    console.log(`[${new Date().toISOString()}] Login log cleanup job stopped`);
+    logger.info("Login log cleanup job stopped");
   } else {
-    console.log(`[${new Date().toISOString()}] Login log cleanup job is not running`);
+    logger.info("Login log cleanup job is not running");
   }
 }
 
@@ -230,6 +226,6 @@ export async function triggerLoginLogCleanup(): Promise<{
   retentionDays: number;
   error?: string;
 }> {
-  console.log(`[${new Date().toISOString()}] Manual login log cleanup triggered`);
+  logger.info("Manual login log cleanup triggered");
   return await executeLoginLogCleanup();
 }

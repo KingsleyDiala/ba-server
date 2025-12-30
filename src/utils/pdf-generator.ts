@@ -527,7 +527,7 @@ export async function generatePreviewPDF(
       Boolean(options.includePageNumbers) ||
       Boolean(
         options.layoutConfig?.logo_file &&
-          options.layoutConfig?.logo_position?.startsWith("HEADER_")
+        options.layoutConfig?.logo_position?.startsWith("HEADER_")
       ),
     headerTemplate: headerTemplate,
     footerTemplate: options.includePageNumbers

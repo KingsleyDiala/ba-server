@@ -3,6 +3,7 @@ import {
   deleteOldSessionsService,
   createAuditLogService,
 } from "../services/db/auth/session-service.js";
+import { logger } from "../utils/logger.js";
 
 /**
  * Session Cleanup Job
@@ -22,16 +23,17 @@ async function executeSessionCleanup(): Promise<void> {
   const startTime = Date.now();
 
   try {
-    console.log(`[${new Date().toISOString()}] Starting session cleanup job...`);
+    logger.info("Starting session cleanup job");
 
     // Delete old sessions
     const deletedCount = await deleteOldSessionsService(CLEANUP_DAYS);
 
     const duration = Date.now() - startTime;
 
-    console.log(`[${new Date().toISOString()}] Session cleanup completed:`);
-    console.log(`  - Sessions deleted: ${deletedCount}`);
-    console.log(`  - Duration: ${duration}ms`);
+    logger.info("Session cleanup completed", {
+      sessionsDeleted: deletedCount,
+      durationMs: duration,
+    });
 
     // Log the cleanup operation for audit purposes
     try {
@@ -47,11 +49,11 @@ async function executeSessionCleanup(): Promise<void> {
         },
       });
     } catch (auditError) {
-      console.error("Failed to create audit log for session cleanup:", auditError);
+      logger.error("Failed to create audit log for session cleanup", auditError as Error);
       // Don't throw - audit log failure shouldn't stop the cleanup
     }
   } catch (error) {
-    console.error(`[${new Date().toISOString()}] Session cleanup failed:`, error);
+    logger.error("Session cleanup failed", error as Error);
 
     // Log the failure for audit purposes
     try {
@@ -67,7 +69,7 @@ async function executeSessionCleanup(): Promise<void> {
         },
       });
     } catch (auditError) {
-      console.error("Failed to create audit log for session cleanup failure:", auditError);
+      logger.error("Failed to create audit log for session cleanup failure", auditError as Error);
     }
 
     // Re-throw to ensure the error is visible
@@ -79,9 +81,10 @@ async function executeSessionCleanup(): Promise<void> {
  * Start the session cleanup cron job
  */
 export function startSessionCleanupJob(): void {
-  console.log(`[${new Date().toISOString()}] Initializing session cleanup job...`);
-  console.log(`  - Schedule: ${SCHEDULE} (every midnight)`);
-  console.log(`  - Cleanup age: ${CLEANUP_DAYS} days`);
+  logger.info("Initializing session cleanup job", {
+    schedule: SCHEDULE,
+    cleanupDays: CLEANUP_DAYS,
+  });
 
   // Schedule the job
   cron.schedule(SCHEDULE, executeSessionCleanup, {
@@ -90,7 +93,7 @@ export function startSessionCleanupJob(): void {
     name: "session-cleanup",
   });
 
-  console.log(`[${new Date().toISOString()}] Session cleanup job scheduled successfully`);
+  logger.info("Session cleanup job scheduled successfully");
 }
 
 /**
@@ -100,7 +103,7 @@ export function stopSessionCleanupJob(): void {
   const task = cron.getTasks().get("session-cleanup");
   if (task) {
     task.stop();
-    console.log(`[${new Date().toISOString()}] Session cleanup job stopped`);
+    logger.info("Session cleanup job stopped");
   }
 }
 
@@ -132,7 +135,7 @@ export async function triggerSessionCleanupManually(): Promise<{
   error?: string;
 }> {
   try {
-    console.log(`[${new Date().toISOString()}] Manual session cleanup triggered`);
+    logger.info("Manual session cleanup triggered");
     await executeSessionCleanup();
 
     return {

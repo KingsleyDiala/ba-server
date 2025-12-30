@@ -63,6 +63,7 @@
     "upload_failed": "Datei-Upload fehlgeschlagen",
     "file_too_large": "Dateigröße zu groß",
     "invalid_file_type": "Ungültiger Dateityp",
+    "mime_type_mismatch": "Dateiinhalt stimmt nicht mit dem angegebenen Dateityp überein",
     "file_not_found": "Datei nicht gefunden",
     "no_file_uploaded": "Keine Datei hochgeladen",
     "no_files_provided": "Keine Dateien bereitgestellt",

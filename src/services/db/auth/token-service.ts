@@ -60,8 +60,11 @@ const ACCESS_TOKEN_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes in milliseconds
 const REFRESH_TOKEN_EXPIRY_MS_WEB = 6 * 60 * 60 * 1000; // 6 hours in milliseconds
 const REFRESH_TOKEN_EXPIRY_MS_MOBILE = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
 
-// Generate JWT secret for refresh tokens (can be different from access token secret)
-const REFRESH_TOKEN_SECRET = env.JWT_SECRET + "_REFRESH";
+// Generate JWT secret for refresh tokens
+// Uses environment variable if set, otherwise derives from JWT_SECRET using HMAC
+const REFRESH_TOKEN_SECRET =
+  env.JWT_REFRESH_SECRET ||
+  crypto.createHmac("sha256", env.JWT_SECRET).update("refresh_token_secret_v1").digest("hex");
 
 /**
  * Generate a new token family ID for refresh token rotation

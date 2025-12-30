@@ -100,8 +100,6 @@ interface TestRequest extends Request {
   account?: any;
   session?: any;
   token?: string;
-  isNextAuthRequest?: boolean;
-  userAccount?: any;
 }
 
 describe("Account Authentication Middleware Tests", () => {
@@ -197,59 +195,8 @@ describe("Account Authentication Middleware Tests", () => {
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it("should handle NextAuth.js session tokens", async () => {
-      // Simulate NextAuth middleware having already processed the session
-      mockRequest.isNextAuthRequest = true;
-      mockRequest.userAccount = {
-        id: "user-1",
-        email: "test@example.com",
-        name: "Test User",
-      };
-      mockRequest.cookies = { "next-auth.session-token": "nextauth-token" };
-
-      (tokenService.extractTokensFromRequest as jest.MockedFunction<any>).mockReturnValue({
-        accessToken: undefined,
-        refreshToken: undefined,
-      });
-
-      await authenticateAccount(mockRequest as any, mockResponse as Response, mockNext);
-
-      expect(mockRequest.user).toEqual({
-        id: "user-1",
-        email: "test@example.com",
-        entity_type: "USER",
-        entity_id: "user-1",
-      });
-      expect(mockRequest.token).toBe("nextauth-token");
-      expect(mockNext).toHaveBeenCalledTimes(1);
-    });
-
-    it("should handle NextAuth.js session tokens with production cookie name", async () => {
-      // Simulate NextAuth middleware having already processed the session with production cookie
-      mockRequest.isNextAuthRequest = true;
-      mockRequest.userAccount = {
-        id: "user-1",
-        email: "test@example.com",
-        name: "Test User",
-      };
-      mockRequest.cookies = { "__Secure-next-auth.session-token": "nextauth-production-token" };
-
-      (tokenService.extractTokensFromRequest as jest.MockedFunction<any>).mockReturnValue({
-        accessToken: undefined,
-        refreshToken: undefined,
-      });
-
-      await authenticateAccount(mockRequest as any, mockResponse as Response, mockNext);
-
-      expect(mockRequest.user).toEqual({
-        id: "user-1",
-        email: "test@example.com",
-        entity_type: "USER",
-        entity_id: "user-1",
-      });
-      expect(mockRequest.token).toBe("nextauth-production-token");
-      expect(mockNext).toHaveBeenCalledTimes(1);
-    });
+    // Note: NextAuth tests removed - NextAuth support was removed as part of security audit
+    // (dead code - frontend migrated to direct backend authentication)
 
     it("should not call next when no token is provided", async () => {
       mockRequest.cookies = {};

@@ -17,6 +17,7 @@ import {
 import { BadRequestError, NotFoundError, UnauthorizedError } from "../../../middleware/appError.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { sendTwoFactorEmail } from "../../../templates/email/email-service.js";
+import { logger } from "../../../utils/logger.js";
 
 // Configure TOTP settings
 authenticator.options = {
@@ -272,7 +273,7 @@ export async function sendEmailOtp(
     firstName,
   });
 
-  console.log(`[2FA Email OTP] Code sent to ${email} (expires: ${expiresAt})`);
+  logger.info("2FA Email OTP sent", { email: email.substring(0, 3) + "***", expiresAt });
 
   // Return OTP code only in development for testing
   return {

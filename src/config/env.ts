@@ -29,7 +29,10 @@ const envSchema = z.object({
   AWS_REGION: z.string(),
   AWS_S3_BUCKET_NAME: z.string(),
   AWS_S3_PRIVATE_BUCKET_NAME: z.string(),
-  NEXTAUTH_SECRET: z.string(),
+  // JWT refresh token secret (optional - will derive from JWT_SECRET if not set)
+  JWT_REFRESH_SECRET: z.string().optional(),
+  // NextAuth secret (deprecated - kept optional for backward compatibility)
+  NEXTAUTH_SECRET: z.string().optional(),
   ABSTRACT_API_KEY: z.string().optional(),
   // Development email override - redirects ALL emails to this address during testing
   DEV_EMAIL_OVERRIDE: z.string().email().optional(),

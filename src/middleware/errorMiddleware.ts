@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { AppError } from "./appError.js";
 import { getLanguageFromRequest, translateError } from "../utils/translate.js";
+import { logger } from "../utils/logger.js";
 
 // Middleware to handle 404 Not Found errors
 const notFound = (req: Request, _: Response, next: NextFunction) => {
@@ -61,10 +62,7 @@ async function notifyAdminsOfCriticalError(err: AppError, req: Request) {
       }
     } catch (notificationError) {
       // Log but don't fail the request if notification fails
-      console.error(
-        `[${new Date().toISOString()}] Failed to send error notification:`,
-        notificationError
-      );
+      logger.error("Failed to send error notification", notificationError as Error);
     }
   }
 }
@@ -75,7 +73,7 @@ const errorHandler = async (err: AppError, req: Request, res: Response, _: NextF
   const language = getLanguageFromRequest(req);
 
   // Notify admins of critical errors (non-blocking)
-  notifyAdminsOfCriticalError(err, req).catch(console.error);
+  notifyAdminsOfCriticalError(err, req).catch(e => logger.error("Admin notification failed", e));
 
   // Use translated message if available, otherwise use original message
   let message = err.message || translateError("server.internal_error", language);

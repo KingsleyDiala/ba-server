@@ -28,6 +28,7 @@ import {
   getAvailableLessonTypes,
 } from "@/services/db/fahrschule/bookingPricing.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { logger } from "@/utils/logger.js";
 import { BookingRequestStatus } from "@prisma/client";
 
 /**
@@ -691,8 +692,8 @@ const createLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, n
       vehicle_id,
     } = req.body;
 
-    // DEBUG: Log incoming request data
-    console.log("[DEBUG] createLessonOffer - Request body:", {
+    // DEBUG: Log incoming request data (dev only)
+    logger.debug("createLessonOffer - Request received", {
       student_id,
       class_id,
       product_id,
@@ -729,11 +730,8 @@ const createLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, n
       data: lessonOffer,
     });
   } catch (error: any) {
-    // DEBUG: Log the error
-    console.error("[DEBUG] createLessonOffer - Error:", {
-      message: error.message,
-      stack: error.stack,
-    });
+    // Log the error
+    logger.error("createLessonOffer - Error", error);
 
     // Handle conflict errors
     if (

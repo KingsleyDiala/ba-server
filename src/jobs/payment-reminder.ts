@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import { processPaymentRemindersService } from "../services/db/fahrschule/paymentReminderService.js";
 import { createAuditLogService } from "../services/db/auth/session-service.js";
+import { logger } from "../utils/logger.js";
 
 /**
  * Payment Reminder Job
@@ -27,22 +28,23 @@ async function executePaymentReminderJob(): Promise<void> {
   const startTime = Date.now();
 
   try {
-    console.log(`[${new Date().toISOString()}] Starting payment reminder job...`);
+    logger.info("Starting payment reminder job");
 
     // Process overdue invoices and send reminders
     const result = await processPaymentRemindersService();
 
     const duration = Date.now() - startTime;
 
-    console.log(`[${new Date().toISOString()}] Payment reminder job completed:`);
-    console.log(`  - Invoices processed: ${result.processed}`);
-    console.log(`  - Reminders created: ${result.remindersCreated}`);
-    console.log(`  - Bookings restricted: ${result.bookingsRestricted}`);
-    console.log(`  - Errors: ${result.errors.length}`);
-    console.log(`  - Duration: ${duration}ms`);
+    logger.info("Payment reminder job completed", {
+      invoicesProcessed: result.processed,
+      remindersCreated: result.remindersCreated,
+      bookingsRestricted: result.bookingsRestricted,
+      errorsCount: result.errors.length,
+      durationMs: duration,
+    });
 
     if (result.errors.length > 0) {
-      console.error("Errors encountered:", result.errors);
+      logger.error("Payment reminder job encountered errors", { errors: result.errors });
     }
 
     // Log the job execution for audit purposes
@@ -61,10 +63,10 @@ async function executePaymentReminderJob(): Promise<void> {
         },
       });
     } catch (auditError) {
-      console.error("Failed to create audit log for payment reminder job:", auditError);
+      logger.error("Failed to create audit log for payment reminder job", auditError as Error);
     }
   } catch (error) {
-    console.error(`[${new Date().toISOString()}] Payment reminder job failed:`, error);
+    logger.error("Payment reminder job failed", error as Error);
 
     // Log the failure for audit purposes
     try {
@@ -79,7 +81,7 @@ async function executePaymentReminderJob(): Promise<void> {
         },
       });
     } catch (auditError) {
-      console.error("Failed to create audit log for job failure:", auditError);
+      logger.error("Failed to create audit log for job failure", auditError as Error);
     }
 
     throw error;
@@ -91,13 +93,11 @@ async function executePaymentReminderJob(): Promise<void> {
  */
 export function startPaymentReminderJob(): void {
   if (scheduledTask) {
-    console.log("Payment reminder job is already running");
+    logger.info("Payment reminder job is already running");
     return;
   }
 
-  console.log(
-    `[${new Date().toISOString()}] Starting payment reminder job scheduler (${SCHEDULE})`
-  );
+  logger.info("Starting payment reminder job scheduler", { schedule: SCHEDULE });
 
   scheduledTask = cron.schedule(SCHEDULE, async () => {
     try {
@@ -107,7 +107,7 @@ export function startPaymentReminderJob(): void {
     }
   });
 
-  console.log("Payment reminder job scheduler started successfully");
+  logger.info("Payment reminder job scheduler started successfully");
 }
 
 /**
@@ -115,14 +115,14 @@ export function startPaymentReminderJob(): void {
  */
 export function stopPaymentReminderJob(): void {
   if (!scheduledTask) {
-    console.log("Payment reminder job is not running");
+    logger.info("Payment reminder job is not running");
     return;
   }
 
-  console.log(`[${new Date().toISOString()}] Stopping payment reminder job scheduler`);
+  logger.info("Stopping payment reminder job scheduler");
   scheduledTask.stop();
   scheduledTask = null;
-  console.log("Payment reminder job scheduler stopped");
+  logger.info("Payment reminder job scheduler stopped");
 }
 
 /**
@@ -136,7 +136,7 @@ export function isPaymentReminderJobRunning(): boolean {
  * Manually trigger the payment reminder job (useful for testing)
  */
 export async function triggerPaymentReminderJob(): Promise<void> {
-  console.log(`[${new Date().toISOString()}] Manually triggering payment reminder job...`);
+  logger.info("Manually triggering payment reminder job");
   await executePaymentReminderJob();
 }
 

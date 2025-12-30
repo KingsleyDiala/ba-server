@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import { cleanupExpiredNotifications } from "@/services/notification-service.js";
 import { createAuditLogService } from "@/services/db/auth/session-service.js";
+import { logger } from "@/utils/logger.js";
 
 /**
  * Notification Cleanup Job
@@ -19,7 +20,7 @@ async function executeNotificationCleanup(): Promise<void> {
   const startTime = Date.now();
 
   try {
-    console.log(`[${new Date().toISOString()}] Starting notification cleanup job...`);
+    logger.info("Starting notification cleanup job");
 
     // Delete expired notifications
     const result = await cleanupExpiredNotifications();
@@ -27,9 +28,10 @@ async function executeNotificationCleanup(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
-    console.log(`[${new Date().toISOString()}] Notification cleanup completed:`);
-    console.log(`  - Notifications deleted: ${deletedCount}`);
-    console.log(`  - Duration: ${duration}ms`);
+    logger.info("Notification cleanup completed", {
+      notificationsDeleted: deletedCount,
+      durationMs: duration,
+    });
 
     // Log the cleanup operation for audit purposes
     try {
@@ -44,11 +46,11 @@ async function executeNotificationCleanup(): Promise<void> {
         },
       });
     } catch (auditError) {
-      console.error("Failed to create audit log for notification cleanup:", auditError);
+      logger.error("Failed to create audit log for notification cleanup", auditError as Error);
       // Don't throw - audit log failure shouldn't stop the cleanup
     }
   } catch (error) {
-    console.error(`[${new Date().toISOString()}] Notification cleanup failed:`, error);
+    logger.error("Notification cleanup failed", error as Error);
 
     // Log the failure for audit purposes
     try {
@@ -62,7 +64,10 @@ async function executeNotificationCleanup(): Promise<void> {
         },
       });
     } catch (auditError) {
-      console.error("Failed to create audit log for notification cleanup failure:", auditError);
+      logger.error(
+        "Failed to create audit log for notification cleanup failure",
+        auditError as Error
+      );
     }
 
     // Notify admins of job failure
@@ -103,7 +108,7 @@ async function executeNotificationCleanup(): Promise<void> {
         await createNotification(notificationData);
       }
     } catch (notificationError) {
-      console.error("Failed to send job failure notification:", notificationError);
+      logger.error("Failed to send job failure notification", notificationError as Error);
     }
 
     // Re-throw to let the job scheduler know it failed
@@ -124,9 +129,7 @@ export const notificationCleanupJob = cron.schedule(SCHEDULE, executeNotificatio
  */
 export function startNotificationCleanupJob(): void {
   notificationCleanupJob.start();
-  console.log(
-    `[${new Date().toISOString()}] Notification cleanup job scheduled (runs at 01:00 UTC daily)`
-  );
+  logger.info("Notification cleanup job scheduled", { schedule: "runs at 01:00 UTC daily" });
 }
 
 /**
@@ -134,7 +137,7 @@ export function startNotificationCleanupJob(): void {
  */
 export function stopNotificationCleanupJob(): void {
   notificationCleanupJob.stop();
-  console.log(`[${new Date().toISOString()}] Notification cleanup job stopped`);
+  logger.info("Notification cleanup job stopped");
 }
 
 /**

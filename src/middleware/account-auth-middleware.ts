@@ -4,7 +4,6 @@ import { Request, Response, NextFunction } from "express";
 import { verifyAccessToken, extractTokensFromRequest } from "../services/db/auth/token-service.js";
 import { hasAccountRoles, hasAccountPermissions } from "../services/db/auth/role-service.js";
 import { UnauthorizedError, ForbiddenError } from "./appError.js";
-import { getNextAuthSessionToken } from "./nextauth-middleware.js";
 import {
   getLanguageFromReq,
   createResponseMessages,
@@ -16,30 +15,9 @@ export const authenticateAccount = expressAsyncHandler(
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
-    let token: string | undefined;
-
-    // Priority 1: Check if NextAuth decrypted an access token
-    if (req.isNextAuthRequest && req.accessToken) {
-      token = req.accessToken;
-    }
-    // Priority 2: Extract access token from cookies or Authorization header (Bearer token)
-    else {
-      const { accessToken } = extractTokensFromRequest(req);
-      token = accessToken;
-    }
-    // Priority 3: Check if NextAuth middleware already extracted user data
-    if (!token && req.isNextAuthRequest && req.userAccount) {
-      // NextAuth middleware already processed the session and extracted user data
-      req.user = {
-        id: req.userAccount.id,
-        email: req.userAccount.email,
-        entity_type: "USER", // Default for NextAuth users
-        entity_id: req.userAccount.id,
-      };
-      // Check for both development and production NextAuth cookie names
-      req.token = getNextAuthSessionToken(req.cookies);
-      return next();
-    }
+    // Extract access token from cookies or Authorization header (Bearer token)
+    const { accessToken } = extractTokensFromRequest(req);
+    const token = accessToken;
 
     if (!token) {
       throw new UnauthorizedError(rm.error.auth.authenticationRequired());

@@ -543,11 +543,21 @@ function isFullDayBlockReason(reason: BlockReason | null): boolean {
 type BlockReasonCategory = "full_day" | "time_slot" | "schedule_adjustment" | "lesson_restriction";
 
 function getBlockReasonCategory(reason: BlockReason | null): BlockReasonCategory | null {
-  if (reason === null) return null;
-  if (isFullDayBlockReason(reason)) return "full_day";
-  if (isTimeSlotBlockReason(reason)) return "time_slot";
-  if (isScheduleAdjustmentReason(reason)) return "schedule_adjustment";
-  if (isLessonTypeRestrictionReason(reason)) return "lesson_restriction";
+  if (reason === null) {
+    return null;
+  }
+  if (isFullDayBlockReason(reason)) {
+    return "full_day";
+  }
+  if (isTimeSlotBlockReason(reason)) {
+    return "time_slot";
+  }
+  if (isScheduleAdjustmentReason(reason)) {
+    return "schedule_adjustment";
+  }
+  if (isLessonTypeRestrictionReason(reason)) {
+    return "lesson_restriction";
+  }
   return null;
 }
 

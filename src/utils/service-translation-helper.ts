@@ -102,6 +102,7 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
       uploadFailed: () => tError("file.upload_failed"),
       fileTooLarge: () => tError("file.file_too_large"),
       invalidFileType: () => tError("file.invalid_file_type"),
+      mimeTypeMismatch: () => tError("file.mime_type_mismatch"),
       fileNotFound: () => tError("file.file_not_found"),
       noFileUploaded: () => tError("file.no_file_uploaded"),
       noFilesProvided: () => tError("file.no_files_provided"),
