@@ -36,6 +36,10 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/studentLicenseS
   updateLicenseApplication: jest.fn() as jest.Mock<any>,
   deleteLicenseApplication: jest.fn() as jest.Mock<any>,
   validateStudentForClass: jest.fn() as jest.Mock<any>,
+  checkReapplyEligibility: jest.fn() as jest.Mock<any>,
+  reapplyForClass: jest.fn() as jest.Mock<any>,
+  checkAndUpdateExpiredApplications: jest.fn() as jest.Mock<any>,
+  getExpiredApplications: jest.fn() as jest.Mock<any>,
 }));
 
 // Mock the license validation service

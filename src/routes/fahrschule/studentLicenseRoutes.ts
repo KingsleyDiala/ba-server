@@ -11,6 +11,10 @@
  * - GET/POST   /students/:studentId/license-applications
  * - GET/PATCH/DELETE /students/:studentId/license-applications/:id
  * - GET        /students/:studentId/validate/:classId
+ * - GET        /students/:studentId/exam-eligibility/:classId?examType=THEORY|PRACTICAL
+ * - GET        /students/:studentId/expired-applications
+ * - GET        /students/:studentId/reapply-eligibility/:classId
+ * - POST       /students/:studentId/reapply/:classId
  */
 
 import express from "express";
@@ -35,6 +39,10 @@ import {
   updateApplication,
   removeApplication,
   validateForClass,
+  getExamEligibility,
+  getExpiredApplications,
+  getReapplyEligibility,
+  reapplyForClass,
 } from "@/controllers/fahrschule/studentLicenseController.js";
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
@@ -195,5 +203,42 @@ studentLicenseRoutes.delete(
 
 // GET /students/:studentId/validate/:classId
 studentLicenseRoutes.get("/:studentId/validate/:classId", authenticateAccount, validateForClass);
+
+// ============================================================================
+// Exam Eligibility Check
+// ============================================================================
+
+// GET /students/:studentId/exam-eligibility/:classId?examType=THEORY|PRACTICAL
+studentLicenseRoutes.get(
+  "/:studentId/exam-eligibility/:classId",
+  authenticateAccount,
+  getExamEligibility
+);
+
+// ============================================================================
+// Expired Applications & Reapply
+// ============================================================================
+
+// GET /students/:studentId/expired-applications
+studentLicenseRoutes.get(
+  "/:studentId/expired-applications",
+  authenticateAccount,
+  getExpiredApplications
+);
+
+// GET /students/:studentId/reapply-eligibility/:classId
+studentLicenseRoutes.get(
+  "/:studentId/reapply-eligibility/:classId",
+  authenticateAccount,
+  getReapplyEligibility
+);
+
+// POST /students/:studentId/reapply/:classId
+studentLicenseRoutes.post(
+  "/:studentId/reapply/:classId",
+  authenticateAccount,
+  auditLogMiddleware("LicenseApplication"),
+  reapplyForClass
+);
 
 export default studentLicenseRoutes;

@@ -33,6 +33,9 @@ import {
   updateLicenseApplication,
   deleteLicenseApplication,
   validateStudentForClass,
+  getExpiredApplications as getExpiredApplicationsService,
+  checkReapplyEligibility as checkReapplyEligibilityService,
+  reapplyForClass as reapplyForClassService,
 } from "@/services/db/fahrschule/studentLicenseService.js";
 import { checkExamEligibility } from "@/services/db/fahrschule/licenseValidationService.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
@@ -735,6 +738,123 @@ export const validateForClass: RequestHandler = asyncHandler(async (req, res, ne
       data: validation,
     });
   } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================================================
+// Exam Eligibility Check (for mobile/frontend)
+// ============================================================================
+
+export const getExamEligibility: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { studentId, classId } = req.params;
+    const { examType } = req.query;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    if (!examType || (examType !== "THEORY" && examType !== "PRACTICAL")) {
+      res.status(400).json({
+        success: false,
+        message: rm.error.license.examTypeRequired(),
+      });
+      return;
+    }
+
+    const eligibility = await checkExamEligibility(studentId, classId, examType, language);
+    res.status(200).json({
+      success: true,
+      message: rm.license.eligibilityValidated(),
+      data: eligibility,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================================================
+// Expired Applications & Reapply
+// ============================================================================
+
+export const getExpiredApplications: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { studentId } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const expiredApps = await getExpiredApplicationsService(studentId);
+    res.status(200).json({
+      success: true,
+      message: rm.license.applicationsRetrieved(),
+      data: expiredApps,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+export const getReapplyEligibility: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { studentId, classId } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const eligibility = await checkReapplyEligibilityService(studentId, classId);
+    res.status(200).json({
+      success: true,
+      message: rm.license.eligibilityValidated(),
+      data: eligibility,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+export const reapplyForClass: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { studentId, classId } = req.params;
+    const { notes } = req.body;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const application = await reapplyForClassService(studentId, classId, notes);
+    res.status(201).json({
+      success: true,
+      message: rm.license.applicationCreated(),
+      data: application,
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      if (error.message.includes("not enrolled")) {
+        res.status(400).json({
+          success: false,
+          message: rm.error.license.studentNotEnrolled(),
+        });
+        return;
+      }
+
+      if (
+        error.message.includes("No expired application") ||
+        error.message.includes("not eligible")
+      ) {
+        res.status(400).json({
+          success: false,
+          message: rm.error.license.cannotReapply(error.message),
+        });
+        return;
+      }
+
+      if (error.message.includes("already exists")) {
+        res.status(409).json({
+          success: false,
+          message: rm.error.license.duplicatePrerequisite(),
+        });
+        return;
+      }
+    }
     next(error);
   }
 });

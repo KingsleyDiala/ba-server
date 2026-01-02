@@ -470,6 +470,7 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
         trainingTypeRequired: () => tError("license.training_type_required"),
         examBookingNotEligible: () => tError("license.exam_booking_not_eligible"),
         studentNotEnrolled: () => tError("license.student_not_enrolled"),
+        cannotReapply: (reason: string) => tError("license.cannot_reapply", { reason }),
       },
       studentRequest: {
         notFound: () => tError("studentRequest.not_found"),

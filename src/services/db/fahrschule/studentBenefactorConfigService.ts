@@ -42,6 +42,57 @@ async function getStudentBenefactorConfigService(id: string) {
   return record;
 }
 
+/**
+ * Shift priorities of existing configs to make room for a new priority.
+ * All configs with priority >= targetPriority will be incremented by 1.
+ * @param studentId - The student's ID
+ * @param targetPriority - The priority value that needs to be freed up
+ * @param excludeConfigId - Optional config ID to exclude (for updates)
+ */
+async function shiftPrioritiesForStudent(
+  studentId: string,
+  targetPriority: number,
+  excludeConfigId?: string
+): Promise<void> {
+  // Find all configs that need to be shifted
+  const configsToShift = await prisma.student_benefactor_configs.findMany({
+    where: {
+      student_id: studentId,
+      deleted_at: null,
+      priority: { gte: targetPriority },
+      ...(excludeConfigId && { id: { not: excludeConfigId } }),
+    },
+    orderBy: { priority: "desc" }, // Update from highest to lowest to avoid conflicts
+  });
+
+  // Shift each config's priority by 1
+  for (const config of configsToShift) {
+    await prisma.student_benefactor_configs.update({
+      where: { id: config.id },
+      data: { priority: config.priority + 1 },
+    });
+  }
+}
+
+/**
+ * Check if a priority is already taken by another config for the same student
+ */
+async function isPriorityTaken(
+  studentId: string,
+  priority: number,
+  excludeConfigId?: string
+): Promise<boolean> {
+  const existing = await prisma.student_benefactor_configs.findFirst({
+    where: {
+      student_id: studentId,
+      deleted_at: null,
+      priority,
+      ...(excludeConfigId && { id: { not: excludeConfigId } }),
+    },
+  });
+  return !!existing;
+}
+
 async function createStudentBenefactorConfigService(data: StudentBenefactorConfigCreateInput) {
   const student = await prisma.student.findUnique({ where: { id: data.student_id } });
   if (!student) {
@@ -61,6 +112,14 @@ async function createStudentBenefactorConfigService(data: StudentBenefactorConfi
     throw new NotFoundError("A configuration for this student and benefactor already exists");
   }
 
+  const targetPriority = data.priority ?? 1;
+
+  // Auto-shift priorities if the target priority is already taken
+  const priorityTaken = await isPriorityTaken(data.student_id, targetPriority);
+  if (priorityTaken) {
+    await shiftPrioritiesForStudent(data.student_id, targetPriority);
+  }
+
   const config = await prisma.student_benefactor_configs.create({
     data: {
       id: uuidv4(),
@@ -71,7 +130,7 @@ async function createStudentBenefactorConfigService(data: StudentBenefactorConfi
       fixed_amount: data.fixed_amount ? new Decimal(data.fixed_amount) : null,
       max_amount: data.max_amount ? new Decimal(data.max_amount) : null,
       category_rules: data.category_rules,
-      priority: data.priority ?? 1,
+      priority: targetPriority,
       is_active: data.is_active ?? true,
       valid_from: data.valid_from || new Date(),
       valid_until: data.valid_until,
@@ -89,6 +148,14 @@ async function updateStudentBenefactorConfigService(
   const existing = await prisma.student_benefactor_configs.findUnique({ where: { id } });
   if (!existing) {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Benefactor config"));
+  }
+
+  // If priority is being changed, check if we need to shift other configs
+  if (data.priority !== undefined && data.priority !== existing.priority) {
+    const priorityTaken = await isPriorityTaken(existing.student_id, data.priority, id);
+    if (priorityTaken) {
+      await shiftPrioritiesForStudent(existing.student_id, data.priority, id);
+    }
   }
 
   const config = await prisma.student_benefactor_configs.update({
@@ -226,6 +293,8 @@ export {
   updateStudentBenefactorConfigService,
   deleteStudentBenefactorConfigService,
   calculateBenefactorCoverage,
+  isPriorityTaken,
+  shiftPrioritiesForStudent,
 };
 
 export type StudentBenefactorConfigCreateInput = {

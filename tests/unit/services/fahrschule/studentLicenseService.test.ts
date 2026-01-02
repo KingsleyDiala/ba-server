@@ -49,6 +49,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     licensePrerequisite: {
       findMany: jest.fn(),

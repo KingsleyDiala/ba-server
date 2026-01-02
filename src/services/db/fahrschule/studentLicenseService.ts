@@ -403,8 +403,15 @@ interface CreateComplianceDocumentData {
 
 /**
  * Create a new compliance document
+ * Status is set based on whether a file is attached:
+ * - With file: PENDING_VERIFICATION (ready for admin to verify)
+ * - Without file: PENDING_SUBMISSION (student needs to upload)
  */
 export async function createStudentComplianceDocument(data: CreateComplianceDocumentData) {
+  // If document is created with a file, it's ready for verification
+  // Otherwise, it's pending submission from the student
+  const initialStatus = data.file_id ? "PENDING_VERIFICATION" : "PENDING_SUBMISSION";
+
   return prisma.studentComplianceDocument.create({
     data: {
       student_id: data.student_id,
@@ -415,7 +422,7 @@ export async function createStudentComplianceDocument(data: CreateComplianceDocu
       certificate_number: data.certificate_number,
       file_id: data.file_id,
       notes: data.notes,
-      status: "PENDING_SUBMISSION",
+      status: initialStatus,
     },
     include: {
       file: true,
@@ -436,6 +443,9 @@ interface UpdateComplianceDocumentData {
 
 /**
  * Update a compliance document
+ * Handles status transitions:
+ * - If file is added to PENDING_SUBMISSION doc → PENDING_VERIFICATION
+ * - If explicit status is provided (e.g., VERIFIED/REJECTED) → use that
  */
 export async function updateStudentComplianceDocument(
   id: string,
@@ -464,6 +474,12 @@ export async function updateStudentComplianceDocument(
   if (data.file_id !== undefined) {
     if (data.file_id) {
       updateData.file = { connect: { id: data.file_id } };
+
+      // If adding a file to a PENDING_SUBMISSION document and no explicit status change,
+      // automatically transition to PENDING_VERIFICATION
+      if (existing.status === "PENDING_SUBMISSION" && !data.status) {
+        updateData.status = "PENDING_VERIFICATION";
+      }
     } else {
       updateData.file = { disconnect: true };
     }
@@ -787,9 +803,48 @@ export async function getStudentExamStats(studentId: string) {
 // ============================================================================
 
 /**
- * Get all license applications for a student
+ * Check and update expired applications on-demand.
+ * Updates status to EXPIRED for any approved applications with past expiry dates.
+ *
+ * @param studentId - The student ID to check applications for
+ * @returns Array of application IDs that were marked as expired
+ */
+export async function checkAndUpdateExpiredApplications(studentId: string): Promise<string[]> {
+  const now = new Date();
+
+  // Find approved applications that have expired
+  const expiredApplications = await prisma.licenseApplication.findMany({
+    where: {
+      student_id: studentId,
+      status: "APPROVED",
+      expiry_date: { lt: now },
+      deleted_at: null,
+    },
+    select: { id: true },
+  });
+
+  if (expiredApplications.length === 0) {
+    return [];
+  }
+
+  // Update all expired applications
+  const expiredIds = expiredApplications.map(app => app.id);
+  await prisma.licenseApplication.updateMany({
+    where: { id: { in: expiredIds } },
+    data: { status: "EXPIRED" },
+  });
+
+  return expiredIds;
+}
+
+/**
+ * Get all license applications for a student.
+ * Automatically checks and updates expired applications on-demand.
  */
 export async function getStudentLicenseApplications(studentId: string, _language?: string) {
+  // Check and update any expired applications first
+  await checkAndUpdateExpiredApplications(studentId);
+
   return prisma.licenseApplication.findMany({
     where: {
       student_id: studentId,
@@ -1027,4 +1082,237 @@ export async function autoCreateLicenseApplicationsForClasses(
  */
 export async function validateStudentForClass(studentId: string, classId: string) {
   return performFullValidation(studentId, classId);
+}
+
+// ============================================================================
+// Expired Applications & Reapply
+// ============================================================================
+
+export interface ExpiredApplication {
+  id: string;
+  student_id: string;
+  class_id: string;
+  class_name: string;
+  status: string;
+  submission_date: Date | null;
+  approval_date: Date | null;
+  expiry_date: Date | null;
+  created_at: Date;
+  can_reapply: boolean;
+}
+
+export interface ReapplyEligibility {
+  eligible: boolean;
+  class_id: string;
+  class_name: string;
+  expired_application_id: string | null;
+  expiry_date: Date | null;
+  has_new_application: boolean;
+  reason?: string;
+}
+
+/**
+ * Get all expired applications for a student.
+ * Also checks for any approved applications that have expired and updates them.
+ *
+ * @param studentId - The student ID
+ * @returns Array of expired applications with reapply eligibility
+ */
+export async function getExpiredApplications(studentId: string): Promise<ExpiredApplication[]> {
+  // First, check and update any approved applications that have expired
+  await checkAndUpdateExpiredApplications(studentId);
+
+  // Get all expired applications with class info
+  const expiredApps = await prisma.licenseApplication.findMany({
+    where: {
+      student_id: studentId,
+      status: "EXPIRED",
+      deleted_at: null,
+    },
+    include: {
+      class: { select: { id: true, name: true } },
+    },
+    orderBy: { expiry_date: "desc" },
+  });
+
+  // For each expired application, check if there's a newer application for the same class
+  const result: ExpiredApplication[] = [];
+
+  for (const app of expiredApps) {
+    // Check if there's a non-expired application for this class (created after the expired one)
+    const newerApplication = await prisma.licenseApplication.findFirst({
+      where: {
+        student_id: studentId,
+        class_id: app.class_id,
+        status: { not: "EXPIRED" },
+        created_at: { gt: app.created_at },
+        deleted_at: null,
+      },
+    });
+
+    result.push({
+      id: app.id,
+      student_id: app.student_id,
+      class_id: app.class_id,
+      class_name: app.class.name,
+      status: app.status,
+      submission_date: app.submission_date,
+      approval_date: app.approval_date,
+      expiry_date: app.expiry_date,
+      created_at: app.created_at,
+      can_reapply: !newerApplication, // Can only reapply if no newer application exists
+    });
+  }
+
+  return result;
+}
+
+/**
+ * Check if a student is eligible to reapply for a specific class.
+ *
+ * Requirements:
+ * 1. An expired application must exist for this class
+ * 2. No new (non-expired) application should exist for this class after the expired one
+ * 3. Student must still be enrolled in the class
+ *
+ * @param studentId - The student ID
+ * @param classId - The class ID to check
+ * @returns Reapply eligibility result
+ */
+export async function checkReapplyEligibility(
+  studentId: string,
+  classId: string
+): Promise<ReapplyEligibility> {
+  // First, check and update any expired applications
+  await checkAndUpdateExpiredApplications(studentId);
+
+  // Get class info
+  const licenseClass = await prisma.class.findUnique({
+    where: { id: classId },
+    select: { id: true, name: true },
+  });
+
+  if (!licenseClass) {
+    return {
+      eligible: false,
+      class_id: classId,
+      class_name: "Unknown",
+      expired_application_id: null,
+      expiry_date: null,
+      has_new_application: false,
+      reason: "Class not found",
+    };
+  }
+
+  // Check if student is enrolled in this class
+  const studentEnrolled = await prisma.student.findFirst({
+    where: {
+      id: studentId,
+      classes: { some: { id: classId } },
+      deleted_at: null,
+    },
+  });
+
+  if (!studentEnrolled) {
+    return {
+      eligible: false,
+      class_id: classId,
+      class_name: licenseClass.name,
+      expired_application_id: null,
+      expiry_date: null,
+      has_new_application: false,
+      reason: "Student is not enrolled in this class",
+    };
+  }
+
+  // Find the most recent expired application for this class
+  const expiredApp = await prisma.licenseApplication.findFirst({
+    where: {
+      student_id: studentId,
+      class_id: classId,
+      status: "EXPIRED",
+      deleted_at: null,
+    },
+    orderBy: { expiry_date: "desc" },
+  });
+
+  if (!expiredApp) {
+    return {
+      eligible: false,
+      class_id: classId,
+      class_name: licenseClass.name,
+      expired_application_id: null,
+      expiry_date: null,
+      has_new_application: false,
+      reason: "No expired application found for this class",
+    };
+  }
+
+  // Check if there's a newer non-expired application
+  const newerApplication = await prisma.licenseApplication.findFirst({
+    where: {
+      student_id: studentId,
+      class_id: classId,
+      status: { not: "EXPIRED" },
+      created_at: { gt: expiredApp.created_at },
+      deleted_at: null,
+    },
+  });
+
+  if (newerApplication) {
+    return {
+      eligible: false,
+      class_id: classId,
+      class_name: licenseClass.name,
+      expired_application_id: expiredApp.id,
+      expiry_date: expiredApp.expiry_date,
+      has_new_application: true,
+      reason: "A new application already exists for this class",
+    };
+  }
+
+  return {
+    eligible: true,
+    class_id: classId,
+    class_name: licenseClass.name,
+    expired_application_id: expiredApp.id,
+    expiry_date: expiredApp.expiry_date,
+    has_new_application: false,
+  };
+}
+
+/**
+ * Reapply for a class that has an expired application.
+ *
+ * This creates a new license application with NOT_STARTED status.
+ * The old expired application is kept for historical records.
+ *
+ * @param studentId - The student ID
+ * @param classId - The class ID to reapply for
+ * @param notes - Optional notes for the new application
+ * @returns The newly created application
+ * @throws Error if not eligible to reapply
+ */
+export async function reapplyForClass(studentId: string, classId: string, notes?: string | null) {
+  // Check eligibility first
+  const eligibility = await checkReapplyEligibility(studentId, classId);
+
+  if (!eligibility.eligible) {
+    throw new Error(eligibility.reason || "Not eligible to reapply for this class");
+  }
+
+  // Create a new application
+  const newApplication = await prisma.licenseApplication.create({
+    data: {
+      student_id: studentId,
+      class_id: classId,
+      status: "NOT_STARTED",
+      notes: notes || null,
+    },
+    include: {
+      class: true,
+    },
+  });
+
+  return newApplication;
 }

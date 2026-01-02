@@ -25,11 +25,13 @@ function createBenefactorConfigSchemas(language: string = "en") {
       benefactor_id: z.string({ required_error: vm.general.required("benefactor_id") }),
       coverage_type: CoverageTypeEnum,
       coverage_percentage: z.number().min(0).max(100).optional(),
+      fixed_amount: z.number().positive().optional(),
       max_amount: z.number().positive().optional(),
       used_amount: z.number().nonnegative().default(0),
       valid_from: z.string().datetime().optional(),
       valid_until: z.string().datetime().optional(),
       priority: z.number().int().positive().default(1),
+      is_active: z.boolean().default(true),
       notes: z.string().max(1000, vm.general.maxLength(1000)).optional(),
     })
     .strict();
