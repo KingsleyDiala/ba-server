@@ -104,46 +104,50 @@ model User {
 }
 
 model Account {
-  id                      String                      @id @default(cuid())
-  provider                String                      @default("local")
-  provider_account_id     String?                     @map("provider_account_id")
-  created_at              DateTime                    @default(now()) @db.Timestamp(6)
-  deleted_at              DateTime?                   @db.Timestamp(6)
-  archived_at             DateTime?                   @db.Timestamp(6)
-  updated_at              DateTime?                   @updatedAt @db.Timestamp(6)
-  email                   String                      @unique @db.VarChar(100)
-  password                String?                     @db.VarChar(200)
-  is_active               Boolean                     @default(true)
-  email_verified          Boolean                     @default(false)
-  entity_type             EntityType
-  entity_id               String
-  email_verified_at       DateTime?                   @db.Timestamp(6)
-  last_login_at           DateTime?                   @db.Timestamp(6)
-  temporary_password      String?                     @db.VarChar(200)
-  password_reset_token    String?                     @db.VarChar(500)
-  password_reset_expires  DateTime?                   @db.Timestamp(6)
-  userId                  String?
-  push_token              String?                     @db.VarChar(200)
-  push_token_platform     String?                     @db.VarChar(20)
-  push_token_updated_at   DateTime?                   @db.Timestamp(6)
-  two_factor_enabled      Boolean                     @default(false)
-  two_factor_method       TwoFactorMethod?
-  two_factor_verified_at  DateTime?                   @db.Timestamp(6)
-  account_roles           AccountRole[]
-  User                    User?                       @relation(fields: [userId], references: [id], onDelete: Restrict)
-  audit_logs              AuditLog[]
-  device_sessions         DeviceSession[]
-  login_logs              LoginLog[]
-  notification_preference NotificationPreference?
-  notifications           Notification[]
-  push_tokens             PushToken[]
-  refresh_tokens          RefreshToken[]
-  sessions                Session[]
-  two_factor_secret       TwoFactorSecret?
-  two_factor_backup_codes TwoFactorBackupCode[]
-  two_factor_email_otps   TwoFactorEmailOtp[]
-  verified_compliance     StudentComplianceDocument[] @relation("ComplianceVerifier")
-  verified_licenses       StudentExistingLicense[]    @relation("LicenseVerifier")
+  id                         String                      @id @default(cuid())
+  provider                   String                      @default("local")
+  provider_account_id        String?                     @map("provider_account_id")
+  created_at                 DateTime                    @default(now()) @db.Timestamp(6)
+  deleted_at                 DateTime?                   @db.Timestamp(6)
+  archived_at                DateTime?                   @db.Timestamp(6)
+  updated_at                 DateTime?                   @updatedAt @db.Timestamp(6)
+  email                      String                      @unique @db.VarChar(100)
+  password                   String?                     @db.VarChar(200)
+  is_active                  Boolean                     @default(true)
+  email_verified             Boolean                     @default(false)
+  entity_type                EntityType
+  entity_id                  String
+  email_verified_at          DateTime?                   @db.Timestamp(6)
+  last_login_at              DateTime?                   @db.Timestamp(6)
+  temporary_password         String?                     @db.VarChar(200)
+  password_reset_token       String?                     @db.VarChar(500)
+  password_reset_expires     DateTime?                   @db.Timestamp(6)
+  userId                     String?
+  push_token                 String?                     @db.VarChar(200)
+  push_token_platform        String?                     @db.VarChar(20)
+  push_token_updated_at      DateTime?                   @db.Timestamp(6)
+  two_factor_enabled         Boolean                     @default(false)
+  two_factor_method          TwoFactorMethod?
+  two_factor_verified_at     DateTime?                   @db.Timestamp(6)
+  email_verification_token   String?                     @db.VarChar(500)
+  email_verification_expires DateTime?                   @db.Timestamp(6)
+  initial_setup_token        String?                     @db.VarChar(500)
+  initial_setup_expires      DateTime?                   @db.Timestamp(6)
+  account_roles              AccountRole[]
+  User                       User?                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  audit_logs                 AuditLog[]
+  device_sessions            DeviceSession[]
+  login_logs                 LoginLog[]
+  notification_preference    NotificationPreference?
+  notifications              Notification[]
+  push_tokens                PushToken[]
+  refresh_tokens             RefreshToken[]
+  sessions                   Session[]
+  two_factor_secret          TwoFactorSecret?
+  two_factor_backup_codes    TwoFactorBackupCode[]
+  two_factor_email_otps      TwoFactorEmailOtp[]
+  verified_compliance        StudentComplianceDocument[] @relation("ComplianceVerifier")
+  verified_licenses          StudentExistingLicense[]    @relation("LicenseVerifier")
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -425,25 +429,28 @@ model PriceList {
 }
 
 model PriceListItem {
-  id                     String               @id @default(dbgenerated("gen_random_uuid()"))
-  description            String               @db.VarChar(200)
-  main_class_price       Float
-  additional_class_price Float?               @default(0.00)
-  upgrade_price          Float?               @default(0.00)
-  archived_at            DateTime?            @db.Timestamp(6)
-  deleted_at             DateTime?            @db.Timestamp(6)
-  created_at             DateTime?            @default(now()) @db.Timestamp(6)
-  price_list_id          String
-  tax_rate_id            String
-  entry_type_id          String
-  class_id               String
-  print_contract         Boolean              @default(false)
-  updated_at             DateTime?            @updatedAt
-  status                 PriceListItemStatus? @default(ACTIVE)
-  class                  Class                @relation(fields: [class_id], references: [id])
-  entry_type             PriceListEntryType   @relation(fields: [entry_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  price_list             PriceList            @relation(fields: [price_list_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  tax_rate               TaxRate              @relation(fields: [tax_rate_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                        String               @id @default(dbgenerated("gen_random_uuid()"))
+  description               String               @db.VarChar(200)
+  main_class_price          Float
+  additional_class_price    Float?               @default(0.00)
+  upgrade_price             Float?               @default(0.00)
+  archived_at               DateTime?            @db.Timestamp(6)
+  deleted_at                DateTime?            @db.Timestamp(6)
+  created_at                DateTime?            @default(now()) @db.Timestamp(6)
+  price_list_id             String
+  tax_rate_id               String
+  entry_type_id             String
+  class_id                  String
+  print_contract            Boolean              @default(false)
+  updated_at                DateTime?            @updatedAt
+  status                    PriceListItemStatus? @default(ACTIVE)
+  auto_book_on_registration Boolean              @default(false)
+  charge_per_class          Boolean              @default(false)
+  class                     Class                @relation(fields: [class_id], references: [id])
+  entry_type                PriceListEntryType   @relation(fields: [entry_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  price_list                PriceList            @relation(fields: [price_list_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tax_rate                  TaxRate              @relation(fields: [tax_rate_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  credit_transactions       CreditTransaction[]
 
   @@index([price_list_id])
   @@index([tax_rate_id])
@@ -591,6 +598,8 @@ model CreditTransaction {
   gateway_reference       String?               @db.VarChar(100)
   original_transaction_id String?               @db.VarChar(50)
   refund_reason           String?               @db.VarChar(500)
+  price_list_item_id      String?
+  auto_booked             Boolean               @default(false)
   appointment             TrainingAppointment?  @relation(fields: [appointment_id], references: [id])
   benefactor              Benefactor?           @relation(fields: [benefactor_id], references: [id])
   invoice                 TrainingInvoice?      @relation(fields: [invoice_id], references: [id])
@@ -598,6 +607,7 @@ model CreditTransaction {
   other_CreditTransaction CreditTransaction[]   @relation("CreditTransactionToCreditTransaction")
   payment_method          StudentPaymentMethod? @relation(fields: [payment_method_id], references: [id])
   student                 Student?              @relation(fields: [student_id], references: [id])
+  price_list_item         PriceListItem?        @relation(fields: [price_list_item_id], references: [id])
   coupon_redemptions      coupon_redemptions?
 }
 
@@ -1997,8 +2007,9 @@ enum DiscountType {
 }
 
 enum InvoiceType {
-  ADVANCE_PAYMENT
-  SERVICE
+  REGISTRATION // Anmelderechnung - registration fees
+  ADVANCE_PAYMENT // Vorauszahlung - credit top-ups
+  SERVICE // Leistungsrechnung - lessons/exams
   CREDIT_NOTE
   STATEMENT
 }

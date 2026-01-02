@@ -83,6 +83,12 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
       invalidToken: () => tError("auth.invalid_token"),
       tokenInvalid: () => tError("auth.token_invalid"),
       authenticationRequired: () => tError("auth.authentication_required"),
+      // Student onboarding
+      accountAlreadyExists: () => tError("auth.account_already_exists"),
+      invalidVerificationToken: () => tError("auth.invalid_verification_token"),
+      emailAlreadyVerified: () => tError("auth.email_already_verified"),
+      invalidSetupToken: () => tError("auth.invalid_setup_token"),
+      passwordAlreadySet: () => tError("auth.password_already_set"),
     },
 
     // =========================================================================

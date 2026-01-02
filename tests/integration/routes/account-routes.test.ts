@@ -88,6 +88,16 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   validateSession: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, valid: true })
   ),
+  // Student onboarding functions
+  verifyStudentEmail: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Email verified" })
+  ),
+  setInitialPassword: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Password set" })
+  ),
+  resendVerificationEmail: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Verification email sent" })
+  ),
 }));
 
 // Mock middleware

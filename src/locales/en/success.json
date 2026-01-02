@@ -5,6 +5,9 @@
     "logout_all_success": "Logged out from all devices successfully",
     "registration_success": "Account created successfully",
     "email_verified": "Email verified successfully",
+    "email_verification_sent": "Please check your inbox for the link to set your password",
+    "initial_password_set": "Password set successfully. You can now sign in to the mobile app.",
+    "verification_email_resent": "Verification email has been resent",
     "password_reset_sent": "If an account with this email exists, a password reset link has been sent",
     "password_reset_success": "Password reset successfully",
     "tokens_refreshed": "Tokens refreshed successfully",
@@ -237,7 +240,13 @@
     "deleted": "Invoice deleted successfully",
     "finalized": "Invoice finalized and sent successfully",
     "voided": "Invoice voided successfully",
-    "credit_note_created": "Credit note created successfully"
+    "credit_note_created": "Credit note created successfully",
+    "registration_invoice_created": "Registration invoice created successfully"
+  },
+  "registration": {
+    "fees_booked": "Registration fees have been booked",
+    "invoice_created": "Registration invoice has been created",
+    "onboarding_emails_sent": "Welcome emails have been sent"
   },
   "studentRequest": {
     "created": "Student request created successfully",

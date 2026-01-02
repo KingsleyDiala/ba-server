@@ -119,8 +119,8 @@ export async function sendTwoFactorEmail(
     const html = twoFactorCodeEmail(emailData, companyData);
     const text = twoFactorCodeEmailPlainText(emailData, companyData);
 
-    // Determine subject based on language
-    const subject = language === "de" ? "Ihr Bestätigungscode" : "Your Verification Code";
+    // German-only subject
+    const subject = "Ihr Bestätigungscode";
 
     // Send email
     const result = await sendEmail({

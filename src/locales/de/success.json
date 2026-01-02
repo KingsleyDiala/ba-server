@@ -5,6 +5,9 @@
     "logout_all_success": "Von allen Geräten erfolgreich abgemeldet",
     "registration_success": "Konto erfolgreich erstellt",
     "email_verified": "E-Mail erfolgreich verifiziert",
+    "email_verification_sent": "Bitte prüfen Sie Ihren Posteingang für den Link zum Festlegen Ihres Passworts",
+    "initial_password_set": "Passwort erfolgreich festgelegt. Sie können sich jetzt in der mobilen App anmelden.",
+    "verification_email_resent": "Bestätigungs-E-Mail wurde erneut gesendet",
     "password_reset_sent": "Falls ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen des Passworts gesendet",
     "password_reset_success": "Passwort erfolgreich zurückgesetzt",
     "tokens_refreshed": "Tokens erfolgreich aktualisiert",
@@ -242,7 +245,13 @@
     "deleted": "Rechnung erfolgreich gelöscht",
     "finalized": "Rechnung erfolgreich finalisiert und versendet",
     "voided": "Rechnung erfolgreich storniert",
-    "credit_note_created": "Gutschrift erfolgreich erstellt"
+    "credit_note_created": "Gutschrift erfolgreich erstellt",
+    "registration_invoice_created": "Anmelderechnung erfolgreich erstellt"
+  },
+  "registration": {
+    "fees_booked": "Anmeldegebühren wurden gebucht",
+    "invoice_created": "Anmelderechnung wurde erstellt",
+    "onboarding_emails_sent": "Willkommens-E-Mails wurden versendet"
   },
   "studentRequest": {
     "created": "Fahrschüler-Anfrage erfolgreich erstellt",

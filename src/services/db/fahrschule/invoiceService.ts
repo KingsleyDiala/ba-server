@@ -1,13 +1,22 @@
 import Handlebars from "handlebars";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
-import { TrainingInvoice } from "@prisma/client";
+import { TrainingInvoice, InvoiceType } from "@prisma/client";
 import { Browser, Page } from "puppeteer";
 import { getPuppeteerBrowser } from "@/utils/puppeteer-browser.js";
 import { Decimal } from "@prisma/client/runtime/library";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+
+// Invoice title based on type
+const INVOICE_TITLES: Record<InvoiceType, string> = {
+  REGISTRATION: "ANMELDERECHNUNG",
+  ADVANCE_PAYMENT: "VORAUSZAHLUNG",
+  SERVICE: "RECHNUNG",
+  CREDIT_NOTE: "GUTSCHRIFT",
+  STATEMENT: "KONTOAUSZUG",
+};
 
 // Get the directory name for ES modules
 const __filename = fileURLToPath(import.meta.url);
@@ -202,9 +211,15 @@ async function getInvoicePDFService(id: string) {
   // Get the first license class (from the classes relation)
   const licenseClass = invoice.student?.classes?.[0]?.name || "N/A";
 
+  // Get invoice title based on type
+  const invoiceType = invoice.invoice_type || InvoiceType.SERVICE;
+  const invoiceTitle = INVOICE_TITLES[invoiceType];
+
   // Build template data
   const templateData = {
     invoice: {
+      title: invoiceTitle,
+      type: invoiceType,
       number:
         invoice.invoice_number_formatted ||
         `${invoice.invoice_prefix}-${invoice.invoice_year}-${String(invoice.invoice_sequence || invoice.invoice_number).padStart(5, "0")}`,

@@ -54,6 +54,7 @@ async function generateInvoiceNumber(
     ADVANCE_PAYMENT: "RE", // Also Rechnung
     CREDIT_NOTE: "GS", // Gutschrift (Credit Note)
     STATEMENT: "KA", // Kontoauszug (Statement)
+    REGISTRATION: "RE", // Anmelderechnung (Registration Invoice)
   };
 
   const prefix = prefixMap[invoiceType];

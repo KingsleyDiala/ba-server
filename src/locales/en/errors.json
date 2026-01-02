@@ -38,7 +38,12 @@
     "role_mismatch": "You selected {{expected}} login, but this account is registered as {{actual}}. Please go back and select the correct account type.",
     "session_not_found": "Session not found or does not belong to this account",
     "cannot_revoke_current_session": "Cannot end the current session. Please use logout instead.",
-    "no_password": "No password set for this account"
+    "no_password": "No password set for this account",
+    "account_already_exists": "An account with this email already exists",
+    "invalid_verification_token": "Invalid or expired verification link",
+    "email_already_verified": "Email has already been verified",
+    "invalid_setup_token": "Invalid or expired setup link",
+    "password_already_set": "Password has already been set"
   },
   "twoFactor": {
     "not_enabled": "Two-factor authentication is not enabled",
@@ -281,6 +286,8 @@
   },
   "student": {
     "not_found": "Student not found",
+    "email_exists_in_account": "An account with this email address already exists",
+    "email_exists_in_instructor": "This email address is already used by an instructor",
     "class_not_assigned": "Class '{{classId}}' is not assigned to this student",
     "contract_exists_for_class": "A training contract already exists for class '{{className}}'",
     "class_change_not_allowed_via_update": "Class changes are not allowed through the student update endpoint. Please use the dedicated class assignment endpoints: POST /students/:id/classes to assign classes, DELETE /students/:id/classes/:classId to remove classes.",

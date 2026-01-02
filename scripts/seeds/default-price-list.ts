@@ -452,6 +452,32 @@ const fallbackPrices: PriceData = {
 };
 
 /**
+ * Auto-booking configuration for registration fees
+ *
+ * auto_book_on_registration: When true, this fee is automatically charged when a student registers
+ * charge_per_class: When true, the fee is charged for each class the student enrolls in
+ *                   When false, the fee is charged once regardless of number of classes
+ */
+interface AutoBookConfig {
+  auto_book_on_registration: boolean;
+  charge_per_class: boolean;
+}
+
+const AUTO_BOOK_CONFIG: Record<string, AutoBookConfig> = {
+  // Grundbetrag - One-time registration fee per student (not per class)
+  Grundbetrag: { auto_book_on_registration: true, charge_per_class: false },
+
+  // Lehrmaterial - Teaching materials charged per class
+  Lehrmaterial: { auto_book_on_registration: true, charge_per_class: true },
+
+  // These are NOT auto-booked (optional services)
+  "Grundbetrag Erweiterung": { auto_book_on_registration: false, charge_per_class: false },
+  "Grundbetrag Umschreibung": { auto_book_on_registration: false, charge_per_class: false },
+  "Grundbetrag Aufstieg": { auto_book_on_registration: false, charge_per_class: false },
+  "Grundbetrag Wiedererteilung": { auto_book_on_registration: false, charge_per_class: false },
+};
+
+/**
  * Update entry types with categories
  */
 async function updateEntryTypeCategories() {
@@ -588,6 +614,9 @@ async function seedPriceListItems(priceListId: string, taxRateId: string) {
         continue;
       }
 
+      // Get auto-booking configuration for this entry type
+      const autoBookConfig = AUTO_BOOK_CONFIG[entryType.name];
+
       // Create price list item
       await prisma.priceListItem.create({
         data: {
@@ -601,6 +630,8 @@ async function seedPriceListItems(priceListId: string, taxRateId: string) {
           upgrade_price: categoryPrices.upgrade_price,
           status: "ACTIVE",
           print_contract: false,
+          auto_book_on_registration: autoBookConfig?.auto_book_on_registration ?? false,
+          charge_per_class: autoBookConfig?.charge_per_class ?? false,
         },
       });
 
@@ -611,6 +642,52 @@ async function seedPriceListItems(priceListId: string, taxRateId: string) {
   console.log(`\n📊 Price List Items Summary:`);
   console.log(`   ✅ Created: ${created}`);
   console.log(`   ⏭️  Skipped (existing or N/A): ${skipped}`);
+}
+
+/**
+ * Update existing price list items with auto-booking configuration
+ * This updates items that may have been created before the auto-booking feature was added
+ */
+async function updateAutoBookingConfig() {
+  console.log("🔄 Updating auto-booking configuration for existing items...");
+
+  // Get all entry types that have auto-booking config
+  const entryTypesWithAutoBook = await prisma.priceListEntryType.findMany({
+    where: {
+      name: { in: Object.keys(AUTO_BOOK_CONFIG) },
+      deleted_at: null,
+    },
+    select: { id: true, name: true },
+  });
+
+  let updated = 0;
+
+  for (const entryType of entryTypesWithAutoBook) {
+    const config = AUTO_BOOK_CONFIG[entryType.name];
+    if (!config) continue;
+
+    const result = await prisma.priceListItem.updateMany({
+      where: {
+        entry_type_id: entryType.id,
+        deleted_at: null,
+      },
+      data: {
+        auto_book_on_registration: config.auto_book_on_registration,
+        charge_per_class: config.charge_per_class,
+      },
+    });
+
+    if (result.count > 0) {
+      console.log(
+        `   ✅ Updated ${result.count} items for "${entryType.name}" ` +
+          `(auto_book: ${config.auto_book_on_registration}, per_class: ${config.charge_per_class})`
+      );
+      updated += result.count;
+    }
+  }
+
+  console.log(`   📊 Total items updated with auto-booking config: ${updated}`);
+  return updated;
 }
 
 /**
@@ -632,6 +709,9 @@ export async function seedDefaultPriceList() {
     // Seed price list items
     await seedPriceListItems(priceListId, taxRateId);
 
+    // Update existing items with auto-booking configuration
+    await updateAutoBookingConfig();
+
     // Print summary
     const totalItems = await prisma.priceListItem.count({
       where: { price_list_id: priceListId, deleted_at: null },
@@ -644,6 +724,11 @@ export async function seedDefaultPriceList() {
     throw error;
   }
 }
+
+/**
+ * Export the auto-booking update function for standalone use
+ */
+export { updateAutoBookingConfig };
 
 // Allow running directly
 const isDirectRun =

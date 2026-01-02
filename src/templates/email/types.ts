@@ -67,3 +67,63 @@ export interface PasswordResetEmailData {
   /** Language for localized content */
   language?: "de" | "en";
 }
+
+/**
+ * Student welcome / email verification email data
+ */
+export interface StudentWelcomeEmailData {
+  /** Recipient's first name for personalization */
+  firstName?: string;
+  /** Email verification URL */
+  verificationUrl: string;
+  /** Token expiry time in hours (default 48) */
+  expiryHours?: number;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Set password email data (sent after email verification)
+ */
+export interface SetPasswordEmailData {
+  /** Recipient's first name for personalization */
+  firstName?: string;
+  /** Set password URL */
+  setPasswordUrl: string;
+  /** Token expiry time in hours (default 24) */
+  expiryHours?: number;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Email verified confirmation email data
+ */
+export interface EmailVerifiedEmailData {
+  /** Recipient's first name for personalization */
+  firstName?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Datenschutz (privacy policy) email data
+ */
+export interface DatenschutzEmailData {
+  /** Recipient's first name for personalization */
+  firstName?: string;
+  /** Privacy policy URL */
+  privacyPolicyUrl: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Password changed confirmation email data
+ */
+export interface PasswordChangedEmailData {
+  /** Recipient's first name for personalization */
+  firstName?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}

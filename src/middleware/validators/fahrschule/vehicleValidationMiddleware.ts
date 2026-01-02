@@ -38,6 +38,7 @@ function createVehicleValidationSchemas(language: string = "en") {
       .union([
         z.number().int().positive(),
         z.string().regex(/^\d+$/, "Seats must be a valid number"),
+        z.literal(""),
       ])
       .optional(),
     registration_date: z.string().datetime(vm.date.invalid()).optional().or(z.literal("")),
@@ -49,6 +50,7 @@ function createVehicleValidationSchemas(language: string = "en") {
       .union([
         z.number().positive(),
         z.string().regex(/^\d+(\.\d{1,2})?$/, "Purchase price must be a valid number"),
+        z.literal(""),
       ])
       .optional(),
     insurance_expiry: z.string().datetime(vm.date.invalid()).optional().or(z.literal("")),

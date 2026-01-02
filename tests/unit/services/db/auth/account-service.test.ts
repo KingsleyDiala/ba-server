@@ -798,4 +798,359 @@ describe("Account Service Tests", () => {
       expect(result).toEqual(mockAccount);
     });
   });
+
+  // =============================================================
+  // STUDENT ONBOARDING TESTS
+  // =============================================================
+
+  describe("createStudentAccountService", () => {
+    const mockCreatedAccount = {
+      id: "new-student-account-id",
+      email: "student@example.com",
+      password: null,
+      entity_type: "STUDENT",
+      entity_id: "student-1",
+      is_active: true,
+      email_verified: false,
+      email_verification_token: expect.any(String),
+      email_verification_expires: expect.any(Date),
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(null); // No existing account
+      prisma.student.findFirst.mockResolvedValue({ id: "student-1" }); // Student exists
+      prisma.account.create.mockResolvedValue(mockCreatedAccount);
+      crypto.randomBytes.mockReturnValue({
+        toString: jest.fn().mockReturnValue("verification_token_123"),
+      });
+    });
+
+    it("should throw BadRequestError if email is missing", async () => {
+      const { createStudentAccountService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        createStudentAccountService({ email: "", entityId: "student-1" })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw BadRequestError if entityId is missing", async () => {
+      const { createStudentAccountService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        createStudentAccountService({ email: "student@example.com", entityId: "" })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw ConflictError if account with email already exists", async () => {
+      prisma.account.findFirst.mockResolvedValueOnce({ id: "existing-account" });
+
+      const { createStudentAccountService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        createStudentAccountService({
+          email: "existing@example.com",
+          entityId: "student-1",
+        })
+      ).rejects.toThrow(ConflictError);
+    });
+
+    it("should throw ConflictError if account for entity already exists", async () => {
+      prisma.account.findFirst
+        .mockResolvedValueOnce(null) // Email check passes
+        .mockResolvedValueOnce({ id: "existing-entity-account" }); // Entity check fails
+
+      const { createStudentAccountService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        createStudentAccountService({
+          email: "new@example.com",
+          entityId: "student-1",
+        })
+      ).rejects.toThrow(ConflictError);
+    });
+
+    it("should create student account without password and with verification token", async () => {
+      const { createStudentAccountService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await createStudentAccountService({
+        email: "student@example.com",
+        entityId: "student-1",
+      });
+
+      expect(bcrypt.hash).not.toHaveBeenCalled(); // No password hashing
+      expect(crypto.randomBytes).toHaveBeenCalledWith(32); // Token generation
+      expect(prisma.account.create).toHaveBeenCalledWith({
+        data: {
+          email: "student@example.com",
+          password: null,
+          entity_type: "STUDENT",
+          entity_id: "student-1",
+          provider: "local",
+          is_active: true,
+          email_verified: false,
+          email_verification_token: "verification_token_123",
+          email_verification_expires: expect.any(Date),
+        },
+      });
+      expect(result.account).toEqual(mockCreatedAccount);
+      expect(result.verificationToken).toBe("verification_token_123");
+    });
+  });
+
+  describe("verifyEmailWithTokenService", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "student@example.com",
+      email_verified: false,
+      email_verification_token: "valid_token",
+      email_verification_expires: new Date(Date.now() + 24 * 60 * 60 * 1000), // Still valid
+    };
+
+    const mockUpdatedAccount = {
+      ...mockAccount,
+      email_verified: true,
+      email_verified_at: new Date(),
+      email_verification_token: null,
+      email_verification_expires: null,
+      initial_setup_token: "setup_token_123",
+      initial_setup_expires: expect.any(Date),
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+      prisma.account.update.mockResolvedValue(mockUpdatedAccount);
+      crypto.randomBytes.mockReturnValue({
+        toString: jest.fn().mockReturnValue("setup_token_123"),
+      });
+    });
+
+    it("should throw BadRequestError if token is missing", async () => {
+      const { verifyEmailWithTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(verifyEmailWithTokenService("")).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw UnauthorizedError if token is invalid or expired", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      const { verifyEmailWithTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(verifyEmailWithTokenService("invalid_token")).rejects.toThrow(
+        UnauthorizedError
+      );
+    });
+
+    it("should throw BadRequestError if email is already verified", async () => {
+      prisma.account.findFirst.mockResolvedValue({
+        ...mockAccount,
+        email_verified: true,
+      });
+
+      const { verifyEmailWithTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(verifyEmailWithTokenService("valid_token")).rejects.toThrow(
+        BadRequestError
+      );
+    });
+
+    it("should verify email and generate setup token", async () => {
+      const { verifyEmailWithTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await verifyEmailWithTokenService("valid_token");
+
+      expect(crypto.randomBytes).toHaveBeenCalledWith(32);
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: {
+          email_verified: true,
+          email_verified_at: expect.any(Date),
+          email_verification_token: null,
+          email_verification_expires: null,
+          initial_setup_token: "setup_token_123",
+          initial_setup_expires: expect.any(Date),
+        },
+      });
+      expect(result.account).toEqual(mockUpdatedAccount);
+      expect(result.initialSetupToken).toBe("setup_token_123");
+    });
+  });
+
+  describe("setInitialPasswordService", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "student@example.com",
+      password: null, // No password set
+      initial_setup_token: "valid_setup_token",
+      initial_setup_expires: new Date(Date.now() + 24 * 60 * 60 * 1000), // Still valid
+    };
+
+    const mockUpdatedAccount = {
+      ...mockAccount,
+      password: "hashed_password",
+      initial_setup_token: null,
+      initial_setup_expires: null,
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+      prisma.account.update.mockResolvedValue(mockUpdatedAccount);
+      bcrypt.hash.mockResolvedValue("hashed_password");
+    });
+
+    it("should throw BadRequestError if token is missing", async () => {
+      const { setInitialPasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        setInitialPasswordService({ token: "", password: "newpassword" })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw BadRequestError if password is missing", async () => {
+      const { setInitialPasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        setInitialPasswordService({ token: "valid_token", password: "" })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw UnauthorizedError if token is invalid or expired", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      const { setInitialPasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        setInitialPasswordService({ token: "invalid_token", password: "newpassword" })
+      ).rejects.toThrow(UnauthorizedError);
+    });
+
+    it("should throw BadRequestError if password is already set", async () => {
+      prisma.account.findFirst.mockResolvedValue({
+        ...mockAccount,
+        password: "existing_password", // Password already set
+      });
+
+      const { setInitialPasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        setInitialPasswordService({ token: "valid_token", password: "newpassword" })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should set initial password and clear setup token", async () => {
+      const { setInitialPasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await setInitialPasswordService({
+        token: "valid_setup_token",
+        password: "newpassword123",
+      });
+
+      expect(bcrypt.hash).toHaveBeenCalledWith("newpassword123", 12);
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: {
+          password: "hashed_password",
+          initial_setup_token: null,
+          initial_setup_expires: null,
+        },
+      });
+      expect(result).toEqual(mockUpdatedAccount);
+    });
+  });
+
+  describe("resendVerificationTokenService", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "student@example.com",
+      email_verified: false,
+      is_active: true,
+    };
+
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+      prisma.account.update.mockResolvedValue(mockAccount);
+      crypto.randomBytes.mockReturnValue({
+        toString: jest.fn().mockReturnValue("new_verification_token"),
+      });
+    });
+
+    it("should return null if email is not provided (prevent enumeration)", async () => {
+      const { resendVerificationTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await resendVerificationTokenService("");
+      expect(result).toBeNull();
+    });
+
+    it("should return null if account not found (prevent enumeration)", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      const { resendVerificationTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await resendVerificationTokenService("nonexistent@example.com");
+      expect(result).toBeNull();
+    });
+
+    it("should return null if email is already verified", async () => {
+      prisma.account.findFirst.mockResolvedValue({
+        ...mockAccount,
+        email_verified: true,
+      });
+
+      const { resendVerificationTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await resendVerificationTokenService("student@example.com");
+      expect(result).toBeNull();
+    });
+
+    it("should generate new verification token for valid account", async () => {
+      const { resendVerificationTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await resendVerificationTokenService("student@example.com");
+
+      expect(crypto.randomBytes).toHaveBeenCalledWith(32);
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: {
+          email_verification_token: "new_verification_token",
+          email_verification_expires: expect.any(Date),
+        },
+      });
+      expect(result).toBe("new_verification_token");
+    });
+  });
 });

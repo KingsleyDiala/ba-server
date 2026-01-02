@@ -34,6 +34,21 @@ jest.unstable_mockModule("../../../src/services/db/auth/account-service.js", () 
   removePushTokenService: jest.fn(),
   getAccountPushTokensService: jest.fn(),
   deactivatePushTokenService: jest.fn(),
+  // Student onboarding functions
+  createStudentAccountService: jest.fn(),
+  verifyEmailWithTokenService: jest.fn(),
+  setInitialPasswordService: jest.fn(),
+  resendVerificationTokenService: jest.fn(),
+  getAccountByVerificationTokenService: jest.fn(),
+  getAccountBySetupTokenService: jest.fn(),
+}));
+
+// Mock student email service
+jest.unstable_mockModule("../../../src/services/db/fahrschule/studentEmailService.js", () => ({
+  __esModule: true,
+  sendSetPasswordEmailService: jest.fn().mockResolvedValue({ status: "sent" }),
+  sendPasswordChangedEmailService: jest.fn().mockResolvedValue({ status: "sent" }),
+  sendWelcomeEmailService: jest.fn().mockResolvedValue({ status: "sent" }),
 }));
 
 // Mock session service

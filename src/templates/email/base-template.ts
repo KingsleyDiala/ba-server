@@ -335,6 +335,14 @@ export function buildEmailTemplate(options: BaseEmailOptions, company: EmailComp
                           : ""
                       }
                       <!-- END Bottom Note -->
+
+                      <!-- Bottom Spacing -->
+                      <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                        <tr>
+                          <td style="padding-bottom: 40px;"></td>
+                        </tr>
+                      </table>
+                      <!-- END Bottom Spacing -->
                     </td>
                   </tr>
                 </table>

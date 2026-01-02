@@ -7,30 +7,17 @@ import { buildEmailTemplate } from "./base-template.js";
 import type { EmailCompanyData, TwoFactorEmailData } from "./types.js";
 
 /**
- * Localized strings for 2FA email
+ * German strings for 2FA email (German-only)
  */
 const translations = {
-  de: {
-    title: "Bestätigungscode",
-    heading: "Code eingeben",
-    description: "Geben Sie den 6-stelligen Code ein, den wir an Ihre E-Mail gesendet haben.",
-    codeLabel: "CODE",
-    expiryNote: (minutes: number) =>
-      `Der Code ist ${minutes} Minuten lang gültig, danach müssen Sie einen neuen anfordern.`,
-    footerNote: "Überprüfen Sie auch Ihren Spam-Ordner, falls Sie den Code nicht erhalten haben.",
-    securityNote:
-      "Falls Sie diese Anfrage nicht gestellt haben, können Sie diese E-Mail ignorieren.",
-  },
-  en: {
-    title: "Verification Code",
-    heading: "Enter Code",
-    description: "Enter the 6-digit code we sent to your email.",
-    codeLabel: "CODE",
-    expiryNote: (minutes: number) =>
-      `This code is valid for ${minutes} minutes. After that, you'll need to request a new one.`,
-    footerNote: "Also check your spam folder if you haven't received the code.",
-    securityNote: "If you didn't request this, you can safely ignore this email.",
-  },
+  title: "Bestätigungscode",
+  heading: "Code eingeben",
+  description: "Geben Sie den 6-stelligen Code ein, den wir an Ihre E-Mail gesendet haben.",
+  codeLabel: "CODE",
+  expiryNote: (minutes: number) =>
+    `Der Code ist ${minutes} Minuten lang gültig, danach müssen Sie einen neuen anfordern.`,
+  footerNote: "Überprüfen Sie auch Ihren Spam-Ordner, falls Sie den Code nicht erhalten haben.",
+  securityNote: "Falls Sie diese Anfrage nicht gestellt haben, können Sie diese E-Mail ignorieren.",
 };
 
 /**
@@ -53,11 +40,11 @@ function buildCodeBox(code: string, codeLabel: string): string {
 }
 
 /**
- * Generate the 2FA verification email HTML
+ * Generate the 2FA verification email HTML (German-only)
  */
 export function twoFactorCodeEmail(data: TwoFactorEmailData, company: EmailCompanyData): string {
-  const { code, expiryMinutes, language = "de" } = data;
-  const t = translations[language];
+  const { code, expiryMinutes } = data;
+  const t = translations;
 
   // Build the content section
   const content = `
@@ -91,21 +78,21 @@ export function twoFactorCodeEmail(data: TwoFactorEmailData, company: EmailCompa
       headerImageAlt: t.title,
       content,
       footerNote: t.footerNote,
-      language,
+      language: "de",
     },
     company
   );
 }
 
 /**
- * Get plain text version of the 2FA email for email clients that don't support HTML
+ * Get plain text version of the 2FA email (German-only)
  */
 export function twoFactorCodeEmailPlainText(
   data: TwoFactorEmailData,
   company: EmailCompanyData
 ): string {
-  const { code, expiryMinutes, language = "de" } = data;
-  const t = translations[language];
+  const { code, expiryMinutes } = data;
+  const t = translations;
 
   return `
 ${company.companyName}

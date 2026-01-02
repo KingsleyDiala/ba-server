@@ -778,6 +778,257 @@ async function deactivatePushTokenService(token: string): Promise<void> {
   });
 }
 
+// ============================================================
+// STUDENT ONBOARDING FUNCTIONS
+// ============================================================
+
+/**
+ * Create a student account without password (passwordless onboarding)
+ * Generates a 48-hour email verification token
+ */
+async function createStudentAccountService({
+  email,
+  entityId,
+}: {
+  email: string;
+  entityId: string;
+}): Promise<{ account: Account; verificationToken: string }> {
+  if (!email || !entityId) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Email and student ID"));
+  }
+
+  // Check if account with email already exists
+  const existingAccount = await checkAccountExist({ email });
+  if (existingAccount) {
+    throw new ConflictError(serviceMessages.auth.accountAlreadyExists());
+  }
+
+  // Check if account for this student already exists
+  const existingEntityAccount = await checkAccountExist({
+    entity_type: "STUDENT",
+    entity_id: entityId,
+  });
+  if (existingEntityAccount) {
+    throw new ConflictError(
+      serviceMessages.validation.alreadyExists(`Account for student with ID ${entityId}`)
+    );
+  }
+
+  // Validate the student exists
+  await validateEntity("STUDENT", entityId);
+
+  // Generate 48-hour verification token
+  const verificationToken = crypto.randomBytes(32).toString("hex");
+  const verificationExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+
+  // Create account WITHOUT password
+  const account = await prisma.account.create({
+    data: {
+      email,
+      password: null, // No password initially
+      entity_type: "STUDENT",
+      entity_id: entityId,
+      provider: "local",
+      is_active: true,
+      email_verified: false,
+      email_verification_token: verificationToken,
+      email_verification_expires: verificationExpiry,
+    },
+  });
+
+  return { account, verificationToken };
+}
+
+/**
+ * Verify email using verification token
+ * Returns the account and generates a 24-hour initial setup token for password setup
+ */
+async function verifyEmailWithTokenService(token: string): Promise<{
+  account: Account;
+  initialSetupToken: string;
+}> {
+  if (!token) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Verification token"));
+  }
+
+  // Find account with valid verification token
+  const account = await prisma.account.findFirst({
+    where: {
+      email_verification_token: token,
+      email_verification_expires: {
+        gt: new Date(),
+      },
+      deleted_at: null,
+    },
+  });
+
+  if (!account) {
+    throw new UnauthorizedError(serviceMessages.auth.invalidVerificationToken());
+  }
+
+  // Check if already verified
+  if (account.email_verified) {
+    throw new BadRequestError(serviceMessages.auth.emailAlreadyVerified());
+  }
+
+  // Generate 24-hour initial setup token for password setup
+  const initialSetupToken = crypto.randomBytes(32).toString("hex");
+  const setupTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+  // Update account: mark as verified, clear verification token, set setup token
+  const updatedAccount = await prisma.account.update({
+    where: { id: account.id },
+    data: {
+      email_verified: true,
+      email_verified_at: new Date(),
+      email_verification_token: null,
+      email_verification_expires: null,
+      initial_setup_token: initialSetupToken,
+      initial_setup_expires: setupTokenExpiry,
+    },
+  });
+
+  return { account: updatedAccount, initialSetupToken };
+}
+
+/**
+ * Set initial password using setup token (for new student accounts)
+ * This is only allowed for accounts that have no password set
+ */
+async function setInitialPasswordService({
+  token,
+  password,
+}: {
+  token: string;
+  password: string;
+}): Promise<Account> {
+  if (!token || !password) {
+    throw new BadRequestError(
+      serviceMessages.validation.fieldsRequired("Setup token and password")
+    );
+  }
+
+  // Find account with valid setup token
+  const account = await prisma.account.findFirst({
+    where: {
+      initial_setup_token: token,
+      initial_setup_expires: {
+        gt: new Date(),
+      },
+      deleted_at: null,
+    },
+  });
+
+  if (!account) {
+    throw new UnauthorizedError(serviceMessages.auth.invalidSetupToken());
+  }
+
+  // Security check: ensure account has no password set (prevent re-use of token)
+  if (account.password) {
+    throw new BadRequestError(serviceMessages.auth.passwordAlreadySet());
+  }
+
+  // Hash password with bcrypt (12 rounds)
+  const hashedPassword = await bcrypt.hash(password, 12);
+
+  // Update account: set password, clear setup token
+  const updatedAccount = await prisma.account.update({
+    where: { id: account.id },
+    data: {
+      password: hashedPassword,
+      initial_setup_token: null,
+      initial_setup_expires: null,
+    },
+  });
+
+  return updatedAccount;
+}
+
+/**
+ * Resend email verification token
+ * Returns null if account not found (to prevent email enumeration)
+ */
+async function resendVerificationTokenService(email: string): Promise<string | null> {
+  if (!email) {
+    return null; // Silent fail to prevent enumeration
+  }
+
+  // Find account by email
+  const account = await prisma.account.findFirst({
+    where: {
+      email,
+      deleted_at: null,
+      is_active: true,
+    },
+  });
+
+  if (!account) {
+    return null; // Silent fail to prevent email enumeration
+  }
+
+  // Check if already verified
+  if (account.email_verified) {
+    return null; // Already verified, no need to resend
+  }
+
+  // Generate new 48-hour verification token
+  const verificationToken = crypto.randomBytes(32).toString("hex");
+  const verificationExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+
+  // Update account with new token
+  await prisma.account.update({
+    where: { id: account.id },
+    data: {
+      email_verification_token: verificationToken,
+      email_verification_expires: verificationExpiry,
+    },
+  });
+
+  return verificationToken;
+}
+
+/**
+ * Get account by verification token (for sending set-password email)
+ */
+async function getAccountByVerificationTokenService(token: string): Promise<Account | null> {
+  if (!token) {
+    return null;
+  }
+
+  return prisma.account.findFirst({
+    where: {
+      email_verification_token: token,
+      email_verification_expires: {
+        gt: new Date(),
+      },
+      deleted_at: null,
+    },
+  });
+}
+
+/**
+ * Get account by initial setup token
+ */
+async function getAccountBySetupTokenService(token: string): Promise<Account | null> {
+  if (!token) {
+    return null;
+  }
+
+  return prisma.account.findFirst({
+    where: {
+      initial_setup_token: token,
+      initial_setup_expires: {
+        gt: new Date(),
+      },
+      deleted_at: null,
+    },
+  });
+}
+
+// ============================================================
+// END STUDENT ONBOARDING FUNCTIONS
+// ============================================================
+
 // Change account password (for authenticated users)
 async function changePasswordService({
   accountId,
@@ -873,6 +1124,13 @@ export {
   removePushTokenService,
   getAccountPushTokensService,
   deactivatePushTokenService,
+  // Student onboarding functions
+  createStudentAccountService,
+  verifyEmailWithTokenService,
+  setInitialPasswordService,
+  resendVerificationTokenService,
+  getAccountByVerificationTokenService,
+  getAccountBySetupTokenService,
   type AccountWithRelations,
   type CreateAccountData,
   type UpdateAccountData,

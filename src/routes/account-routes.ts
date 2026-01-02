@@ -18,6 +18,9 @@ import {
   getAllAccounts,
   deleteAccounts,
   updatePushToken,
+  verifyStudentEmail,
+  setInitialPassword,
+  resendVerificationEmail,
 } from "../controllers/account-controller.js";
 import {
   getNotificationPreferences,
@@ -62,6 +65,24 @@ router.post(
   passwordResetLimiter, // Additional stricter limiting for password reset
   validatePasswordUpdate,
   resetPassword
+);
+
+// Student onboarding routes (PUBLIC - no authentication required)
+// These are used for the student registration flow
+router.post(
+  "/verify-student-email",
+  passwordResetLimiter, // Use password reset limiter for security
+  verifyStudentEmail
+);
+router.post(
+  "/set-initial-password",
+  passwordResetLimiter, // Use password reset limiter for security
+  setInitialPassword
+);
+router.post(
+  "/resend-verification",
+  passwordResetLimiter, // Use password reset limiter for security
+  resendVerificationEmail
 );
 
 router.post("/register", authenticateAccount, validateAccountRegistration, registerAccount);

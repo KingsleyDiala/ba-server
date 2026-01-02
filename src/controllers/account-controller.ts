@@ -18,7 +18,15 @@ import {
   updatePushTokenService,
   registerPushTokenService,
   removePushTokenService,
+  verifyEmailWithTokenService,
+  setInitialPasswordService,
+  resendVerificationTokenService,
 } from "../services/db/auth/account-service.js";
+import {
+  sendSetPasswordEmailService,
+  sendPasswordChangedEmailService,
+  sendWelcomeEmailService,
+} from "../services/db/fahrschule/studentEmailService.js";
 import {
   completeLoginFlowService,
   getActiveSessionsWithDeviceInfoService,
@@ -111,6 +119,19 @@ interface UpdatePushTokenBody {
   push_token: string | null;
   platform?: "ios" | "android";
   device_id?: string;
+}
+
+interface VerifyStudentEmailBody {
+  token: string;
+}
+
+interface SetInitialPasswordBody {
+  token: string;
+  password: string;
+}
+
+interface ResendVerificationBody {
+  email: string;
 }
 
 // Register new account
@@ -1017,6 +1038,257 @@ const updatePushToken = expressAsyncHandler(
   }
 );
 
+// Verify student email (for student onboarding flow)
+// This is a PUBLIC endpoint - no authentication required
+// It verifies the email and triggers sending the "Set Password" email
+const verifyStudentEmail = expressAsyncHandler(
+  async (req: Request<{}, {}, VerifyStudentEmailBody>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { token } = req.body;
+
+    if (!token) {
+      throw new BadRequestError(
+        language === "de"
+          ? "Verifizierungstoken ist erforderlich"
+          : "Verification token is required"
+      );
+    }
+
+    try {
+      // Verify email and get setup token
+      const { account, initialSetupToken } = await verifyEmailWithTokenService(token);
+
+      // Get student name for personalized email
+      let firstName: string | undefined;
+      try {
+        // Dynamically import to avoid circular dependencies
+        const prisma = await import("../prismaClient.js").then(m => m.default);
+        if (account.entity_id) {
+          const student = await prisma.student.findUnique({
+            where: { id: account.entity_id },
+            select: { first_name: true },
+          });
+          firstName = student?.first_name;
+        }
+      } catch {
+        // Ignore errors fetching student name
+      }
+
+      // Send "Set Password" email
+      await sendSetPasswordEmailService({
+        email: account.email,
+        firstName,
+        setupToken: initialSetupToken,
+        language: language as "de" | "en",
+      });
+
+      // Log email verification
+      await createAuditLogService({
+        account_id: account.id,
+        action: "EMAIL_VERIFIED",
+        entity: "Account",
+        entity_id: account.id,
+        ip_address: req.ip,
+        user_agent: req.get("User-Agent"),
+      });
+
+      res.status(200).json({
+        success: true,
+        message: rm.auth.emailVerified(),
+        data: {
+          email_verified: true,
+          set_password_email_sent: true,
+        },
+      });
+    } catch (error: any) {
+      // Handle specific errors
+      if (error.message?.includes("Invalid") || error.message?.includes("expired")) {
+        res.status(400).json({
+          success: false,
+          error: "INVALID_TOKEN",
+          message:
+            language === "de"
+              ? "Ungültiger oder abgelaufener Bestätigungslink"
+              : "Invalid or expired verification link",
+        });
+        return;
+      }
+
+      if (error.message?.includes("already verified")) {
+        res.status(400).json({
+          success: false,
+          error: "ALREADY_VERIFIED",
+          message:
+            language === "de"
+              ? "E-Mail wurde bereits verifiziert"
+              : "Email has already been verified",
+        });
+        return;
+      }
+
+      throw error;
+    }
+  }
+);
+
+// Set initial password (for student onboarding flow)
+// This is a PUBLIC endpoint - no authentication required
+const setInitialPassword = expressAsyncHandler(
+  async (req: Request<{}, {}, SetInitialPasswordBody>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { token, password } = req.body;
+
+    if (!token) {
+      throw new BadRequestError(
+        language === "de" ? "Setup-Token ist erforderlich" : "Setup token is required"
+      );
+    }
+
+    if (!password || password.length < 8) {
+      throw new BadRequestError(
+        language === "de"
+          ? "Passwort muss mindestens 8 Zeichen lang sein"
+          : "Password must be at least 8 characters"
+      );
+    }
+
+    try {
+      // Set the initial password
+      const account = await setInitialPasswordService({ token, password });
+
+      // Get student name for personalized email
+      let firstName: string | undefined;
+      try {
+        const prisma = await import("../prismaClient.js").then(m => m.default);
+        if (account.entity_id) {
+          const student = await prisma.student.findUnique({
+            where: { id: account.entity_id },
+            select: { first_name: true },
+          });
+          firstName = student?.first_name;
+        }
+      } catch {
+        // Ignore errors fetching student name
+      }
+
+      // Send password changed confirmation email
+      await sendPasswordChangedEmailService({
+        email: account.email,
+        firstName,
+        language: language as "de" | "en",
+      });
+
+      // Log password set
+      await createAuditLogService({
+        account_id: account.id,
+        action: "INITIAL_PASSWORD_SET",
+        entity: "Account",
+        entity_id: account.id,
+        ip_address: req.ip,
+        user_agent: req.get("User-Agent"),
+      });
+
+      res.status(200).json({
+        success: true,
+        message: rm.auth.passwordResetSuccess(),
+        data: {
+          password_set: true,
+          can_login: true,
+        },
+      });
+    } catch (error: any) {
+      // Handle specific errors
+      if (error.message?.includes("Invalid") || error.message?.includes("expired")) {
+        res.status(400).json({
+          success: false,
+          error: "INVALID_TOKEN",
+          message:
+            language === "de"
+              ? "Ungültiger oder abgelaufener Setup-Link"
+              : "Invalid or expired setup link",
+        });
+        return;
+      }
+
+      if (error.message?.includes("already set")) {
+        res.status(400).json({
+          success: false,
+          error: "PASSWORD_ALREADY_SET",
+          message:
+            language === "de"
+              ? "Passwort wurde bereits festgelegt"
+              : "Password has already been set",
+        });
+        return;
+      }
+
+      throw error;
+    }
+  }
+);
+
+// Resend verification email
+// This is a PUBLIC endpoint - no authentication required
+const resendVerificationEmail = expressAsyncHandler(
+  async (req: Request<{}, {}, ResendVerificationBody>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const { email } = req.body;
+
+    if (!email) {
+      throw new BadRequestError(
+        language === "de" ? "E-Mail ist erforderlich" : "Email is required"
+      );
+    }
+
+    try {
+      // Always return success to prevent email enumeration
+      const verificationToken = await resendVerificationTokenService(email);
+
+      if (verificationToken) {
+        // Get student name for personalized email
+        let firstName: string | undefined;
+        try {
+          const prisma = await import("../prismaClient.js").then(m => m.default);
+          const account = await prisma.account.findUnique({
+            where: { email },
+            select: { entity_id: true },
+          });
+          if (account?.entity_id) {
+            const student = await prisma.student.findUnique({
+              where: { id: account.entity_id },
+              select: { first_name: true },
+            });
+            firstName = student?.first_name;
+          }
+        } catch {
+          // Ignore errors
+        }
+
+        // Send welcome email with verification link
+        await sendWelcomeEmailService({
+          email,
+          firstName,
+          verificationToken,
+          language: language as "de" | "en",
+        });
+      }
+    } catch {
+      // Silently ignore errors to prevent email enumeration
+    }
+
+    // Always return success to prevent email enumeration
+    res.status(200).json({
+      success: true,
+      message:
+        language === "de"
+          ? "Falls die E-Mail-Adresse registriert ist, wurde eine Bestätigungs-E-Mail gesendet"
+          : "If the email is registered, a verification email has been sent",
+    });
+  }
+);
+
 export {
   registerAccount,
   loginAccount,
@@ -1037,4 +1309,7 @@ export {
   deleteAccounts,
   validateSession,
   updatePushToken,
+  verifyStudentEmail,
+  setInitialPassword,
+  resendVerificationEmail,
 };
