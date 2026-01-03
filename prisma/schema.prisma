@@ -349,6 +349,7 @@ model Student {
   booking_restricted         Boolean                      @default(false)
   last_transaction_at        DateTime?                    @db.Timestamp(6)
   restriction_reason         String?                      @db.VarChar(500)
+  credit_limit               Decimal?                     @default(500.00) @db.Decimal(10, 2)
   chapter_completions        ChapterCompletion[]
   credit_transactions        CreditTransaction[]
   lesson_attendance          LessonAttendance[]
@@ -895,6 +896,7 @@ model Benefactor {
   send_monthly_statements    Boolean                      @default(true)
   statement_email            String?                      @db.VarChar(100)
   vat_number                 String?                      @db.VarChar(30)
+  credit_limit               Decimal?                     @default(2000.00) @db.Decimal(10, 2)
   branch                     Branch                       @relation(fields: [branch_id], references: [id])
   payment_method             StudentPaymentMethod         @relation(fields: [payment_method_id], references: [id])
   credit_transactions        CreditTransaction[]
@@ -1130,6 +1132,10 @@ model CompanySettings {
   favicon_file_id String?
   primary_color   String? @db.VarChar(7) // Hex e.g., #003D82
   secondary_color String? @db.VarChar(7) // Hex e.g., #00A8CC
+
+  // Credit Limits (defaults for new students/benefactors)
+  default_student_credit_limit    Decimal? @default(500.00) @db.Decimal(10, 2)
+  default_benefactor_credit_limit Decimal? @default(2000.00) @db.Decimal(10, 2)
 
   // Banking Information (for invoice display)
   bank_name           String? @db.VarChar(100)

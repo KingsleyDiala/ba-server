@@ -118,6 +118,12 @@ ${t.appNote}
 ${t.securityNote}
 
 ---
+
+App herunterladen:
+- App Store: ${company.appStoreUrl || "#"}
+- Google Play: ${company.googlePlayUrl || "#"}
+
+---
 ${company.companyAddress || ""}
 ${company.companyEmail || ""}
 ${company.companyWebsite || ""}

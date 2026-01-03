@@ -47,6 +47,33 @@ jest.unstable_mockModule(
   })
 );
 
+// Mock translate module to return predictable translated strings
+jest.unstable_mockModule("../../../../src/utils/translate.js", () => ({
+  __esModule: true,
+  DEFAULT_LANGUAGE: "en",
+  PRIMARY_LANGUAGE: "de",
+  translateError: jest.fn((key: string, _lang: string, params?: Record<string, string>) => {
+    if (key === "booking.credit_limit_exceeded") {
+      return `Credit limit exceeded. Limit: €${params?.limit}, Balance: €${params?.balance}`;
+    }
+    if (key === "booking.restricted") {
+      return "Booking is restricted";
+    }
+    return key;
+  }),
+  translateSuccess: jest.fn((key: string) => key),
+  translateValidation: jest.fn((key: string) => key),
+  translateCommon: jest.fn((key: string) => key),
+  getTranslationFunction: jest.fn(() => ((key: string) => key)),
+  getLanguageFromRequest: jest.fn(() => "en"),
+  createTranslationHelpers: jest.fn(() => ({
+    tError: (key: string) => key,
+    tSuccess: (key: string) => key,
+    tValidation: (key: string) => key,
+    tCommon: (key: string) => key,
+  })),
+}));
+
 // Import modules after mocking
 const prisma = (await import("../../../../src/prismaClient.js")).default as any;
 
@@ -59,7 +86,7 @@ const {
   createInvoiceService,
   recordInvoicePaymentService,
   getStudentTransactionsService,
-  CREDIT_LIMIT,
+  DEFAULT_CREDIT_LIMIT,
   TAX_RATE,
 } = await import("../../../../src/services/db/fahrschule/paymentService.js");
 
@@ -69,8 +96,8 @@ describe("PaymentService", () => {
   });
 
   describe("Constants", () => {
-    it("should have correct credit limit", () => {
-      expect(CREDIT_LIMIT.toNumber()).toBe(500);
+    it("should have correct default credit limit", () => {
+      expect(DEFAULT_CREDIT_LIMIT.toNumber()).toBe(500);
     });
 
     it("should have correct tax rate", () => {
@@ -111,6 +138,7 @@ describe("PaymentService", () => {
         balance: new Decimal(100),
         booking_restricted: false,
         restriction_reason: null,
+        credit_limit: null, // Uses default
       };
       prisma.student.findUnique.mockResolvedValue(mockStudent);
 
@@ -120,12 +148,13 @@ describe("PaymentService", () => {
       expect(result.balance.toNumber()).toBe(100);
     });
 
-    it("should return canBook true for balance within credit limit", async () => {
+    it("should return canBook true for balance within default credit limit", async () => {
       const mockStudent = {
         id: "s1",
-        balance: new Decimal(-400), // Within 500 limit
+        balance: new Decimal(-400), // Within 500 default limit
         booking_restricted: false,
         restriction_reason: null,
+        credit_limit: null, // Uses default
       };
       prisma.student.findUnique.mockResolvedValue(mockStudent);
 
@@ -134,12 +163,13 @@ describe("PaymentService", () => {
       expect(result.canBook).toBe(true);
     });
 
-    it("should return canBook false when over credit limit", async () => {
+    it("should return canBook false when over default credit limit", async () => {
       const mockStudent = {
         id: "s1",
-        balance: new Decimal(-600), // Exceeds 500 limit
+        balance: new Decimal(-600), // Exceeds 500 default limit
         booking_restricted: false,
         restriction_reason: null,
+        credit_limit: null, // Uses default
       };
       prisma.student.findUnique.mockResolvedValue(mockStudent);
 
@@ -149,12 +179,90 @@ describe("PaymentService", () => {
       expect(result.reason).toContain("Credit limit exceeded");
     });
 
+    it("should use individual credit limit when set", async () => {
+      const mockStudent = {
+        id: "s1",
+        balance: new Decimal(-600), // Would exceed default 500, but within 1000
+        booking_restricted: false,
+        restriction_reason: null,
+        credit_limit: new Decimal(1000), // Individual limit
+      };
+      prisma.student.findUnique.mockResolvedValue(mockStudent);
+
+      const result = await canStudentBookService("s1");
+
+      expect(result.canBook).toBe(true);
+    });
+
+    it("should return canBook false when over individual credit limit", async () => {
+      const mockStudent = {
+        id: "s1",
+        balance: new Decimal(-350), // Would be within default 500, but exceeds 300
+        booking_restricted: false,
+        restriction_reason: null,
+        credit_limit: new Decimal(300), // Lower individual limit
+      };
+      prisma.student.findUnique.mockResolvedValue(mockStudent);
+
+      const result = await canStudentBookService("s1");
+
+      expect(result.canBook).toBe(false);
+      expect(result.reason).toContain("Credit limit exceeded");
+      expect(result.reason).toContain("300.00"); // Should include the limit in error
+    });
+
+    it("should allow booking with custom higher credit limit", async () => {
+      const mockStudent = {
+        id: "s1",
+        balance: new Decimal(-900), // Far below default, but within 1500
+        booking_restricted: false,
+        restriction_reason: null,
+        credit_limit: new Decimal(1500), // Higher custom limit
+      };
+      prisma.student.findUnique.mockResolvedValue(mockStudent);
+
+      const result = await canStudentBookService("s1");
+
+      expect(result.canBook).toBe(true);
+    });
+
+    it("should block booking at exact custom limit boundary", async () => {
+      const mockStudent = {
+        id: "s1",
+        balance: new Decimal(-200.01), // Just over 200 limit
+        booking_restricted: false,
+        restriction_reason: null,
+        credit_limit: new Decimal(200),
+      };
+      prisma.student.findUnique.mockResolvedValue(mockStudent);
+
+      const result = await canStudentBookService("s1");
+
+      expect(result.canBook).toBe(false);
+    });
+
+    it("should allow booking at exact custom limit", async () => {
+      const mockStudent = {
+        id: "s1",
+        balance: new Decimal(-200), // Exactly at limit
+        booking_restricted: false,
+        restriction_reason: null,
+        credit_limit: new Decimal(200),
+      };
+      prisma.student.findUnique.mockResolvedValue(mockStudent);
+
+      const result = await canStudentBookService("s1");
+
+      expect(result.canBook).toBe(true);
+    });
+
     it("should return canBook false when booking is restricted", async () => {
       const mockStudent = {
         id: "s1",
         balance: new Decimal(100),
         booking_restricted: true,
         restriction_reason: "Overdue payment",
+        credit_limit: null,
       };
       prisma.student.findUnique.mockResolvedValue(mockStudent);
 

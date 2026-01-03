@@ -286,6 +286,63 @@ async function createBookingRequest(
     throw new Error("An appointment already exists for this time slot");
   }
 
+  // Check for student's existing appointments at this time
+  // This prevents double-booking when student has multiple instructors
+  const studentConflicts = await checkAppointmentConflicts(
+    {
+      instructorId: data.instructor_id,
+      studentId: data.student_id,
+      start: data.requested_start,
+      end: data.requested_end,
+    },
+    client
+  );
+
+  // Check specifically for student conflicts (not instructor - already checked above)
+  const studentConflict = studentConflicts.conflicts.find(c => c.type === "student");
+  if (studentConflict) {
+    throw new Error(
+      messages.booking.studentHasConflict({
+        date: format(studentConflict.start, "dd.MM.yyyy", { locale: de }),
+        time: format(studentConflict.start, "HH:mm", { locale: de }),
+      })
+    );
+  }
+
+  // Check for student's pending booking requests at this time
+  // (different instructor, same time slot)
+  const studentPendingRequest = await client.bookingRequest.findFirst({
+    where: {
+      student_id: data.student_id,
+      status: "PENDING",
+      deleted_at: null,
+      id: { not: undefined }, // Just to make the query valid
+      OR: [
+        {
+          requested_start: { lte: data.requested_start },
+          requested_end: { gt: data.requested_start },
+        },
+        {
+          requested_start: { lt: data.requested_end },
+          requested_end: { gte: data.requested_end },
+        },
+        {
+          requested_start: { gte: data.requested_start },
+          requested_end: { lte: data.requested_end },
+        },
+      ],
+    },
+  });
+
+  if (studentPendingRequest) {
+    throw new Error(
+      messages.booking.studentHasPendingRequest({
+        date: format(studentPendingRequest.requested_start, "dd.MM.yyyy", { locale: de }),
+        time: format(studentPendingRequest.requested_start, "HH:mm", { locale: de }),
+      })
+    );
+  }
+
   const bookingRequest = await client.bookingRequest.create({
     data: {
       student_id: data.student_id,

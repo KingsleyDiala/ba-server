@@ -79,6 +79,12 @@ Bei weiteren Fragen stehen wir Ihnen unter ${companyEmail} gerne zur Verfügung.
 Prüfen Sie Ihren Posteingang für den Link zum Festlegen Ihres Passworts.
 
 ---
+
+App herunterladen:
+- App Store: ${company.appStoreUrl || "#"}
+- Google Play: ${company.googlePlayUrl || "#"}
+
+---
 ${company.companyAddress || ""}
 ${company.companyEmail || ""}
 ${company.companyWebsite || ""}

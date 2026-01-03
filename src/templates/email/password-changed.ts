@@ -42,7 +42,7 @@ export function passwordChangedEmail(
     {
       title: t.title,
       heading: t.heading,
-      headerImage: "https://cdn-icons-png.flaticon.com/512/14674/14674407.png",
+      headerImage: "https://cdn-icons-png.flaticon.com/512/5617/5617976.png",
       headerImageAlt: t.title,
       content,
       language: "de",
@@ -72,6 +72,12 @@ Sollte dies nicht von Ihnen veranlasst worden sein, bitten wir Sie, uns umgehend
 unter ${companyEmail} zu kontaktieren.
 
 Andernfalls steht Ihr Konto für den nächsten Login bereit.
+
+---
+
+App herunterladen:
+- App Store: ${company.appStoreUrl || "#"}
+- Google Play: ${company.googlePlayUrl || "#"}
 
 ---
 ${company.companyAddress || ""}

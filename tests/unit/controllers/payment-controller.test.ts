@@ -115,7 +115,7 @@ describe("Payment Controller Tests", () => {
 
       await canStudentBookController(mockReq, mockRes, mockNext);
 
-      expect(paymentService.canStudentBookService).toHaveBeenCalledWith("student-1");
+      expect(paymentService.canStudentBookService).toHaveBeenCalledWith("student-1", "en");
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         data: mockResult,

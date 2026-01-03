@@ -190,6 +190,11 @@
     "school_signature_required_but_not_configured": "Dieses Dokument erfordert eine Fahrschul-Unterschrift, aber es wurde keine Unterschrift konfiguriert. Bitte laden Sie eine Fahrschul-Unterschrift in den Dokumentlayout-Einstellungen hoch, bevor Sie dieses Dokument generieren."
   },
   "booking": {
+    "restricted": "Die Buchung ist für diesen Fahrschüler gesperrt.",
+    "credit_limit_exceeded": "Buchung nicht möglich. Der Fahrschüler hat das Kreditlimit von {{limit}} € überschritten. Aktueller Saldo: {{balance}} €. Bitte das Konto aufladen, bevor Sie buchen.",
+    "credit_limit_would_exceed": "Buchung nicht möglich. Diese Buchung würde das Kreditlimit von {{limit}} € überschreiten. Aktueller Saldo: {{balance}} €, Buchungskosten: {{cost}} €.",
+    "benefactor_credit_limit_exceeded": "Buchung nicht möglich. Der Kostenträger ({{benefactorName}}) hat das Kreditlimit von {{limit}} € überschritten. Aktueller Saldo: {{balance}} €. Bitte kontaktieren Sie den Kostenträger, um das Konto aufzuladen.",
+    "benefactor_credit_limit_would_exceed": "Buchung nicht möglich. Diese Buchung würde das Kreditlimit des Kostenträgers ({{benefactorName}}) von {{limit}} € überschreiten. Aktueller Saldo: {{balance}} €, Buchungskosten: {{cost}} €. Bitte kontaktieren Sie den Kostenträger, um das Konto aufzuladen.",
     "theory_only_day": "Dieser Tag ist nur für Theorieunterricht vorgesehen. Praktische Fahrstunden können an diesem Datum nicht geplant werden.",
     "vehicle_unavailable_day": "An diesem Tag ist kein Fahrzeug verfügbar. Bitte wählen Sie ein anderes Datum.",
     "lesson_type_blocked": "{{lessonType}} können an diesem Tag aufgrund von Verfügbarkeitsbeschränkungen des Fahrlehrers nicht geplant werden.",
@@ -199,6 +204,8 @@
     "instructor_conflict": "Der Fahrlehrer hat bereits einen Termin zu dieser Zeit",
     "student_conflict": "Der Fahrschüler hat bereits einen Termin zu dieser Zeit",
     "conflict_error": "Terminkonflikt",
+    "student_has_conflict": "Sie haben bereits einen Termin am {{date}} um {{time}} Uhr. Bitte wählen Sie eine andere Zeit.",
+    "student_has_pending_request": "Sie haben bereits eine ausstehende Buchungsanfrage am {{date}} um {{time}} Uhr. Bitte warten Sie auf deren Bearbeitung oder wählen Sie eine andere Zeit.",
     "appointment_not_found": "Termin nicht gefunden oder Sie sind nicht berechtigt, diesen Termin zu ändern",
     "cannot_reschedule_status": "Termine mit Status '{{status}}' können nicht verschoben werden",
     "cannot_reschedule_to_past": "Der neue Termin kann nicht in der Vergangenheit liegen",

@@ -307,7 +307,20 @@ class PriceListEntryTypeService {
     return prisma.priceListEntryType.findMany({
       where,
       orderBy: { created_at: "asc" },
-      include: filters?.includeItems ? { price_list_items: true } : undefined,
+      include: filters?.includeItems
+        ? {
+            price_list_items: {
+              where: {
+                deleted_at: null,
+                status: "ACTIVE",
+              },
+              include: {
+                class: true,
+                price_list: true,
+              },
+            },
+          }
+        : undefined,
     });
   }
 

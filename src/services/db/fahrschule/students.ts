@@ -22,6 +22,7 @@ import { createStudentAccountService, checkAccountExist } from "../auth/account-
 import { autoBookRegistrationFeesService } from "./registrationFeeService.js";
 import { createRegistrationInvoiceService } from "./registrationInvoiceService.js";
 import { sendStudentOnboardingEmails } from "./studentEmailService.js";
+import { getCompanySettings } from "./companySettings.js";
 
 /**
  * Get localized messages helper
@@ -197,6 +198,10 @@ async function createStudentService({
   // This prevents contract generation failures later
   await validateClassRequirements(data.classes, price_list_id, language);
 
+  // Get company settings for default credit limit
+  const companySettings = await getCompanySettings();
+  const defaultCreditLimit = companySettings.default_student_credit_limit;
+
   // Handle new_image upload BEFORE transaction (S3 operations should be outside)
   let imageId: string | undefined;
   if (new_image) {
@@ -221,6 +226,8 @@ async function createStudentService({
     ...restData,
     // Save registration_date if provided
     ...(registration_date && { registration_date }),
+    // Set credit limit from company settings (defaults to 500 if not set)
+    credit_limit: defaultCreditLimit,
     tuvs: {
       connect: data.tuvs.map((id: string) => ({ id })),
     },

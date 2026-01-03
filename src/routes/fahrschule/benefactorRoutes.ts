@@ -31,7 +31,14 @@ const createFields = [
   "payment_method_id",
 ];
 
-const updateFields = [...createFields, "archived_at", "deleted_at", "students", "status"];
+const updateFields = [
+  ...createFields,
+  "archived_at",
+  "deleted_at",
+  "students",
+  "status",
+  "credit_limit",
+];
 
 benefactorRoutes.post(
   "/",

@@ -50,6 +50,12 @@ import {
   refundToOriginalPayer,
 } from "@/services/utils/training-appointment/index.js";
 import { trainingAppointmentInclude } from "./include-objects.js";
+import {
+  canStudentBookService,
+  DEFAULT_CREDIT_LIMIT,
+  DEFAULT_BENEFACTOR_CREDIT_LIMIT,
+} from "./paymentService.js";
+import { translateError } from "@/utils/translate.js";
 
 // Return all training appointments
 async function getAllTrainingAppointments() {
@@ -143,7 +149,10 @@ export type TrainingAppointmentBody = {
 };
 
 // Create new training appointment
-async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
+async function createTestAppointment(
+  payload: TrainingAppointmentBody,
+  language: string = "de"
+): Promise<
   TrainingAppointment & {
     student: Student;
 
@@ -152,7 +161,7 @@ async function createTestAppointment(payload: TrainingAppointmentBody): Promise<
   }
 > {
   // First, check if student has all required documents signed
-  await validateStudentDocumentsForActivity(payload.student, "test_appointment");
+  await validateStudentDocumentsForActivity(payload.student, "test_appointment", { language });
 
   const result = await prisma.$transaction(
     async prisma => {
@@ -376,9 +385,16 @@ async function validateTrainingAppointmentExist(
   }
 }
 
-async function createDriveAppointment(payload: IRegisterDriveAppointment, language: string = "en") {
+async function createDriveAppointment(payload: IRegisterDriveAppointment, language: string = "de") {
   // First, check if student has all required documents signed
-  await validateStudentDocumentsForActivity(payload.student, "appointment");
+  await validateStudentDocumentsForActivity(payload.student, "appointment", { language });
+
+  // Check if student can book (credit limit check)
+  const bookingEligibility = await canStudentBookService(payload.student, language);
+  if (!bookingEligibility.canBook) {
+    // Use the already-translated reason from the service
+    throw new BadRequestError(bookingEligibility.reason || "Booking not allowed");
+  }
 
   return await prisma.$transaction(
     async tx => {
@@ -484,6 +500,49 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
       const hours = diffMin / trainingHour.mins_per_hour;
 
       const price = new Prisma.Decimal(priceListItem.main_class_price).mul(hours);
+
+      // Check if the booking would push the balance over the credit limit
+      // Determine who will be charged: benefactor (if exists) or student
+      const hasBenefactor = student.benefactors && student.benefactors.length > 0;
+
+      if (hasBenefactor) {
+        // Check benefactor's credit limit
+        const benefactor = student.benefactors[0];
+        const benefactorBalance = benefactor.balance ?? new Prisma.Decimal(0);
+        const projectedBenefactorBalance = benefactorBalance.minus(price);
+        const benefactorCreditLimit = (benefactor as { credit_limit?: Prisma.Decimal })
+          .credit_limit;
+        const creditLimit = benefactorCreditLimit ?? DEFAULT_BENEFACTOR_CREDIT_LIMIT;
+        const negatedLimit = creditLimit.negated();
+
+        if (projectedBenefactorBalance.lessThan(negatedLimit)) {
+          throw new BadRequestError(
+            translateError("booking.benefactor_credit_limit_would_exceed", language, {
+              benefactorName: benefactor.name,
+              balance: benefactorBalance.toFixed(2),
+              cost: price.toFixed(2),
+              limit: creditLimit.toFixed(2),
+            })
+          );
+        }
+      } else {
+        // Check student's credit limit
+        const currentBalance = student.balance ?? new Prisma.Decimal(0);
+        const projectedBalance = currentBalance.minus(price);
+        const studentCreditLimit = (student as { credit_limit?: Prisma.Decimal }).credit_limit;
+        const creditLimit = studentCreditLimit ?? DEFAULT_CREDIT_LIMIT;
+        const negatedLimit = creditLimit.negated();
+
+        if (projectedBalance.lessThan(negatedLimit)) {
+          throw new BadRequestError(
+            translateError("booking.credit_limit_would_exceed", language, {
+              balance: currentBalance.toFixed(2),
+              cost: price.toFixed(2),
+              limit: creditLimit.toFixed(2),
+            })
+          );
+        }
+      }
 
       const { payer_student_id, payer_benefactor_id } = await chargeStudentOrBenefactorOnCreate(
         tx,

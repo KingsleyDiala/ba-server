@@ -68,7 +68,7 @@ export function datenschutzEmail(data: DatenschutzEmailData, company: EmailCompa
     {
       title: t.title,
       heading: t.heading,
-      headerImage: "https://cdn-icons-png.flaticon.com/512/2604/2604661.png",
+      headerImage: "https://cdn-icons-png.flaticon.com/512/10820/10820480.png",
       headerImageAlt: t.title,
       content,
       language: "de",
@@ -98,6 +98,12 @@ ${t.description}
 Datenschutzrichtlinie: ${privacyPolicyUrl}
 
 ${t.note}
+
+---
+
+App herunterladen:
+- App Store: ${company.appStoreUrl || "#"}
+- Google Play: ${company.googlePlayUrl || "#"}
 
 ---
 ${company.companyAddress || ""}

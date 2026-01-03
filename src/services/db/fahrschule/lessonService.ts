@@ -192,7 +192,7 @@ async function createLessonService({ payload, language = "en" }: CreateLessonInp
 
   // Check if all students have required documents signed before assigning to lesson
   if (payload.students_id?.length) {
-    await validateMultipleStudentsDocumentsForActivity(payload.students_id, "lesson");
+    await validateMultipleStudentsDocumentsForActivity(payload.students_id, "lesson", language);
   }
 
   // Validate availability
@@ -355,7 +355,7 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
 
   // Check if all students have required documents signed before assigning to lesson
   if (data.students_id?.length) {
-    await validateMultipleStudentsDocumentsForActivity(data.students_id, "lesson");
+    await validateMultipleStudentsDocumentsForActivity(data.students_id, "lesson", language);
   }
 
   // Validate availability

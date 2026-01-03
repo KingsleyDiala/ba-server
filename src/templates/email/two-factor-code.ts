@@ -74,7 +74,7 @@ export function twoFactorCodeEmail(data: TwoFactorEmailData, company: EmailCompa
     {
       title: t.title,
       heading: t.heading,
-      headerImage: "https://cdn-icons-png.flaticon.com/512/17361/17361298.png",
+      headerImage: "https://cdn-icons-png.flaticon.com/512/14674/14674464.png",
       headerImageAlt: t.title,
       content,
       footerNote: t.footerNote,
@@ -111,6 +111,13 @@ ${t.securityNote}
 ---
 ${t.footerNote}
 
+---
+
+App herunterladen:
+- App Store: ${company.appStoreUrl || "#"}
+- Google Play: ${company.googlePlayUrl || "#"}
+
+---
 ${company.companyAddress || ""}
 ${company.companyEmail || ""}
 ${company.companyWebsite || ""}

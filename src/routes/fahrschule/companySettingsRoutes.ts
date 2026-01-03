@@ -44,6 +44,9 @@ const updateFields = [
   // Branding (colors only - files handled separately)
   "primary_color",
   "secondary_color",
+  // Credit Limits
+  "default_student_credit_limit",
+  "default_benefactor_credit_limit",
   // Banking
   "bank_name",
   "bank_iban",

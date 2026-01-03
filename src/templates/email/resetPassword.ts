@@ -93,7 +93,7 @@ export function resetPasswordEmail(
     {
       title: t.title,
       heading: t.heading,
-      headerImage: "https://cdn-icons-png.flaticon.com/512/6195/6195699.png",
+      headerImage: "https://cdn-icons-png.flaticon.com/512/14674/14674407.png",
       headerImageAlt: t.title,
       content,
       footerNote: t.linkNote + " " + resetUrl,
@@ -128,6 +128,12 @@ ${t.expiryNote(expiryHours)}
 Passwort zurücksetzen: ${resetUrl}
 
 ${t.securityNote}
+
+---
+
+App herunterladen:
+- App Store: ${company.appStoreUrl || "#"}
+- Google Play: ${company.googlePlayUrl || "#"}
 
 ---
 ${company.companyAddress || ""}

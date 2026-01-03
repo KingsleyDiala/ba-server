@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 
+import { Decimal } from "@prisma/client/runtime/library";
+
 // Type for company settings data (all fields except id and timestamps)
 export type CompanySettingsData = {
   company_name: string;
@@ -27,6 +29,10 @@ export type CompanySettingsData = {
   favicon_file_id?: string | null;
   primary_color?: string | null;
   secondary_color?: string | null;
+  // Credit Limits
+  default_student_credit_limit?: Decimal | null;
+  default_benefactor_credit_limit?: Decimal | null;
+  // Banking
   bank_name?: string | null;
   bank_iban?: string | null;
   bank_bic?: string | null;

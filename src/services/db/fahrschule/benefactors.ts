@@ -5,6 +5,7 @@ import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { checkBranchExist } from "./branches.js";
 import { benefactorInclude } from "./include-objects.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { getCompanySettings } from "./companySettings.js";
 
 // Return all benefactors
 async function getAllBenefactors() {
@@ -73,10 +74,15 @@ async function createBenefactor(data: CreateUpdateRequestBody & { students?: str
     benefactorIdExists = await checkBenefactorExist({ id: benefactorID });
   }
 
+  // Get company settings for default credit limit
+  const companySettings = await getCompanySettings();
+  const defaultCreditLimit = companySettings.default_benefactor_credit_limit;
+
   // Create new benefactor object to be saved in database
   const benefactor = {
     ...data,
     id: benefactorID,
+    credit_limit: defaultCreditLimit,
   };
   // Save to database
   const record = await prisma.benefactor.create({

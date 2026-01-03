@@ -190,6 +190,11 @@
     "school_signature_required_but_not_configured": "This document requires a school signature, but no signature has been configured. Please upload a school signature in the document layout settings before generating this document."
   },
   "booking": {
+    "restricted": "Booking is restricted for this student.",
+    "credit_limit_exceeded": "Booking not allowed. Student has exceeded the credit limit of €{{limit}}. Current balance: €{{balance}}. Please top up the account before booking.",
+    "credit_limit_would_exceed": "Booking not allowed. This booking would exceed the credit limit of €{{limit}}. Current balance: €{{balance}}, booking cost: €{{cost}}.",
+    "benefactor_credit_limit_exceeded": "Booking not allowed. The benefactor ({{benefactorName}}) has exceeded their credit limit of €{{limit}}. Current balance: €{{balance}}. Please contact the benefactor to top up their account.",
+    "benefactor_credit_limit_would_exceed": "Booking not allowed. This booking would exceed the benefactor's ({{benefactorName}}) credit limit of €{{limit}}. Current balance: €{{balance}}, booking cost: €{{cost}}. Please contact the benefactor to top up their account.",
     "theory_only_day": "This day is restricted to theory lessons only. Practical driving lessons cannot be scheduled on this date.",
     "vehicle_unavailable_day": "No vehicle is available on this day. Please choose a different date.",
     "lesson_type_blocked": "{{lessonType}} cannot be scheduled on this day due to instructor availability restrictions.",
@@ -199,6 +204,8 @@
     "instructor_conflict": "The instructor already has an appointment at this time",
     "student_conflict": "The student already has an appointment at this time",
     "conflict_error": "Schedule conflict",
+    "student_has_conflict": "You already have an appointment on {{date}} at {{time}}. Please select a different time.",
+    "student_has_pending_request": "You already have a pending booking request on {{date}} at {{time}}. Please wait for it to be processed or select a different time.",
     "appointment_not_found": "Appointment not found or you are not authorized to modify this appointment",
     "cannot_reschedule_status": "Appointments with status '{{status}}' cannot be rescheduled",
     "cannot_reschedule_to_past": "The new appointment cannot be in the past",

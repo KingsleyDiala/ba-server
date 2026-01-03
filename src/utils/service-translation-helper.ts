@@ -331,6 +331,10 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
       instructorConflict: () => tError("booking.instructor_conflict"),
       studentConflict: () => tError("booking.student_conflict"),
       conflictError: () => tError("booking.conflict_error"),
+      studentHasConflict: (params: { date: string; time: string }) =>
+        tError("booking.student_has_conflict", params),
+      studentHasPendingRequest: (params: { date: string; time: string }) =>
+        tError("booking.student_has_pending_request", params),
 
       // Reschedule request messages
       appointmentNotFound: () => tError("booking.appointment_not_found"),

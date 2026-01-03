@@ -2,6 +2,17 @@ import { Resend } from "resend";
 import { env } from "../../config/env.js";
 import prisma from "../../prismaClient.js";
 import { getRecipientEmail } from "../../utils/email-utils.js";
+import {
+  invoiceEmail,
+  invoiceEmailPlainText,
+  paymentReminderEmail,
+  paymentReminderEmailPlainText,
+  creditNoteEmail,
+  creditNoteEmailPlainText,
+  invoiceVoidEmail,
+  invoiceVoidEmailPlainText,
+  getEmailCompanyData,
+} from "../../templates/email/index.js";
 
 /**
  * Invoice Email Service
@@ -18,6 +29,7 @@ interface InvoiceEmailOptions {
   pdfBuffer?: Buffer;
   subject?: string;
   templateType?: "invoice" | "reminder" | "credit_note" | "void_notification";
+  reminderLevel?: 1 | 2 | 3 | 4;
 }
 
 interface EmailResult {
@@ -43,6 +55,7 @@ async function sendInvoiceEmail(options: InvoiceEmailOptions): Promise<EmailResu
     attachPdf = true,
     pdfBuffer,
     templateType = "invoice",
+    reminderLevel = 1,
   } = options;
 
   // Check configuration
@@ -95,12 +108,13 @@ async function sendInvoiceEmail(options: InvoiceEmailOptions): Promise<EmailResu
 
     const subject = options.subject || subjects[templateType];
 
-    // Build email content based on type
-    const content = buildEmailContent({
+    // Build email content based on type (now async)
+    const content = await buildEmailContent({
       invoice,
       templateType,
       branchName,
       invoiceNumber,
+      reminderLevel,
     });
 
     // Apply development email override if configured
@@ -175,10 +189,19 @@ async function sendPaymentReminderEmail(
     FINAL_NOTICE: "Letzte Mahnung - Rechnung stark überfällig",
   };
 
+  // Map reminder type to level (1-4)
+  const reminderLevels: Record<string, 1 | 2 | 3 | 4> = {
+    FIRST_REMINDER: 1,
+    SECOND_REMINDER: 2,
+    THIRD_REMINDER: 3,
+    FINAL_NOTICE: 4,
+  };
+
   return sendInvoiceEmail({
     invoiceId,
     templateType: "reminder",
     subject: reminderSubjects[reminderType],
+    reminderLevel: reminderLevels[reminderType],
   });
 }
 
@@ -204,251 +227,146 @@ async function sendVoidNotificationEmail(invoiceId: string): Promise<EmailResult
 }
 
 /**
- * Build email content based on template type
+ * Build email content based on template type using proper email templates
  */
-function buildEmailContent(params: {
+async function buildEmailContent(params: {
   invoice: any;
   templateType: string;
   branchName: string;
   invoiceNumber: string;
-}): { html: string; text: string } {
-  const { invoice, templateType, branchName, invoiceNumber } = params;
+  reminderLevel?: 1 | 2 | 3 | 4;
+}): Promise<{ html: string; text: string }> {
+  const { invoice, templateType, branchName, invoiceNumber, reminderLevel = 1 } = params;
+
+  // Get company data for email template
+  const company = await getEmailCompanyData();
 
   const studentName =
-    `${invoice.student?.first_name || ""} ${invoice.student?.last_name || ""}`.trim();
-  const totalAmount = invoice.total_amount?.toFixed(2) || "0.00";
-  const balanceDue = invoice.balance_due?.toFixed(2) || "0.00";
+    `${invoice.student?.first_name || ""} ${invoice.student?.last_name || ""}`.trim() || "Kunde";
+  const totalAmount = `${invoice.total_amount?.toFixed(2) || "0.00"} €`;
+  const balanceDue = `${invoice.balance_due?.toFixed(2) || "0.00"} €`;
   const dueDate = invoice.due_date ? new Date(invoice.due_date).toLocaleDateString("de-DE") : "";
 
-  const templates: Record<string, { html: string; text: string }> = {
-    invoice: {
-      html: `
-<!DOCTYPE html>
-<html lang="de">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background-color: #f5f5f5; padding: 20px; border-radius: 5px; margin-bottom: 20px;">
-    <h1 style="color: #dc3545; margin: 0;">Rechnung ${invoiceNumber}</h1>
-    <p style="color: #666; margin: 10px 0 0 0;">${branchName}</p>
-  </div>
+  switch (templateType) {
+    case "invoice":
+      return {
+        html: invoiceEmail(
+          {
+            recipientName: studentName,
+            invoiceNumber,
+            totalAmount,
+            dueDate,
+            branchName,
+          },
+          company
+        ),
+        text: invoiceEmailPlainText(
+          {
+            recipientName: studentName,
+            invoiceNumber,
+            totalAmount,
+            dueDate,
+            branchName,
+          },
+          company
+        ),
+      };
 
-  <p>Sehr geehrte(r) ${studentName},</p>
+    case "reminder":
+      return {
+        html: paymentReminderEmail(
+          {
+            recipientName: studentName,
+            invoiceNumber,
+            balanceDue,
+            dueDate,
+            reminderLevel,
+            branchName,
+          },
+          company
+        ),
+        text: paymentReminderEmailPlainText(
+          {
+            recipientName: studentName,
+            invoiceNumber,
+            balanceDue,
+            dueDate,
+            reminderLevel,
+            branchName,
+          },
+          company
+        ),
+      };
 
-  <p>anbei erhalten Sie Ihre Rechnung <strong>${invoiceNumber}</strong> über folgenden Betrag:</p>
+    case "credit_note":
+      return {
+        html: creditNoteEmail(
+          {
+            recipientName: studentName,
+            creditNoteNumber: invoiceNumber,
+            creditAmount: totalAmount,
+            branchName,
+          },
+          company
+        ),
+        text: creditNoteEmailPlainText(
+          {
+            recipientName: studentName,
+            creditNoteNumber: invoiceNumber,
+            creditAmount: totalAmount,
+            branchName,
+          },
+          company
+        ),
+      };
 
-  <div style="background-color: #e9ecef; padding: 15px; border-radius: 5px; margin: 20px 0;">
-    <table style="width: 100%; border-collapse: collapse;">
-      <tr>
-        <td style="padding: 5px 0;">Rechnungsbetrag:</td>
-        <td style="text-align: right; font-weight: bold;">${totalAmount} €</td>
-      </tr>
-      <tr>
-        <td style="padding: 5px 0;">Fälligkeitsdatum:</td>
-        <td style="text-align: right;">${dueDate}</td>
-      </tr>
-    </table>
-  </div>
+    case "void_notification":
+      return {
+        html: invoiceVoidEmail(
+          {
+            recipientName: studentName,
+            invoiceNumber,
+            voidReason: invoice.void_reason,
+            branchName,
+          },
+          company
+        ),
+        text: invoiceVoidEmailPlainText(
+          {
+            recipientName: studentName,
+            invoiceNumber,
+            voidReason: invoice.void_reason,
+            branchName,
+          },
+          company
+        ),
+      };
 
-  <p>Bitte überweisen Sie den Betrag unter Angabe der Rechnungsnummer <strong>${invoiceNumber}</strong> auf das in der Rechnung angegebene Konto.</p>
-
-  <p>Die Rechnung finden Sie im Anhang dieser E-Mail als PDF-Dokument.</p>
-
-  <p>Bei Fragen zu dieser Rechnung stehen wir Ihnen gerne zur Verfügung.</p>
-
-  <p>Mit freundlichen Grüßen<br>${branchName}</p>
-
-  <div style="border-top: 1px solid #ccc; margin-top: 30px; padding-top: 15px; font-size: 12px; color: #666;">
-    <p>Diese E-Mail wurde automatisch generiert. Bitte antworten Sie nicht direkt auf diese E-Mail.</p>
-  </div>
-</body>
-</html>
-      `.trim(),
-      text: `
-Rechnung ${invoiceNumber}
-${branchName}
-
-Sehr geehrte(r) ${studentName},
-
-anbei erhalten Sie Ihre Rechnung ${invoiceNumber} über folgenden Betrag:
-
-Rechnungsbetrag: ${totalAmount} €
-Fälligkeitsdatum: ${dueDate}
-
-Bitte überweisen Sie den Betrag unter Angabe der Rechnungsnummer ${invoiceNumber} auf das in der Rechnung angegebene Konto.
-
-Die Rechnung finden Sie im Anhang dieser E-Mail als PDF-Dokument.
-
-Bei Fragen zu dieser Rechnung stehen wir Ihnen gerne zur Verfügung.
-
-Mit freundlichen Grüßen
-${branchName}
-
----
-Diese E-Mail wurde automatisch generiert.
-      `.trim(),
-    },
-
-    reminder: {
-      html: `
-<!DOCTYPE html>
-<html lang="de">
-<head>
-  <meta charset="UTF-8">
-</head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background-color: #fff3cd; padding: 20px; border-radius: 5px; margin-bottom: 20px; border-left: 4px solid #ffc107;">
-    <h1 style="color: #856404; margin: 0;">Zahlungserinnerung</h1>
-    <p style="color: #856404; margin: 10px 0 0 0;">Rechnung ${invoiceNumber}</p>
-  </div>
-
-  <p>Sehr geehrte(r) ${studentName},</p>
-
-  <p>wir möchten Sie freundlich daran erinnern, dass die folgende Rechnung noch offen ist:</p>
-
-  <div style="background-color: #f8d7da; padding: 15px; border-radius: 5px; margin: 20px 0; border: 1px solid #f5c6cb;">
-    <table style="width: 100%; border-collapse: collapse;">
-      <tr>
-        <td style="padding: 5px 0;">Rechnungsnummer:</td>
-        <td style="text-align: right; font-weight: bold;">${invoiceNumber}</td>
-      </tr>
-      <tr>
-        <td style="padding: 5px 0;">Offener Betrag:</td>
-        <td style="text-align: right; font-weight: bold; color: #dc3545;">${balanceDue} €</td>
-      </tr>
-      <tr>
-        <td style="padding: 5px 0;">Fälligkeitsdatum:</td>
-        <td style="text-align: right;">${dueDate}</td>
-      </tr>
-    </table>
-  </div>
-
-  <p>Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.</p>
-
-  <p>Andernfalls bitten wir Sie, den offenen Betrag umgehend unter Angabe der Rechnungsnummer zu überweisen.</p>
-
-  <p>Mit freundlichen Grüßen<br>${branchName}</p>
-</body>
-</html>
-      `.trim(),
-      text: `
-Zahlungserinnerung - Rechnung ${invoiceNumber}
-
-Sehr geehrte(r) ${studentName},
-
-wir möchten Sie freundlich daran erinnern, dass die folgende Rechnung noch offen ist:
-
-Rechnungsnummer: ${invoiceNumber}
-Offener Betrag: ${balanceDue} €
-Fälligkeitsdatum: ${dueDate}
-
-Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.
-
-Andernfalls bitten wir Sie, den offenen Betrag umgehend unter Angabe der Rechnungsnummer zu überweisen.
-
-Mit freundlichen Grüßen
-${branchName}
-      `.trim(),
-    },
-
-    credit_note: {
-      html: `
-<!DOCTYPE html>
-<html lang="de">
-<head>
-  <meta charset="UTF-8">
-</head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background-color: #d4edda; padding: 20px; border-radius: 5px; margin-bottom: 20px; border-left: 4px solid #28a745;">
-    <h1 style="color: #155724; margin: 0;">Gutschrift ${invoiceNumber}</h1>
-    <p style="color: #155724; margin: 10px 0 0 0;">${branchName}</p>
-  </div>
-
-  <p>Sehr geehrte(r) ${studentName},</p>
-
-  <p>anbei erhalten Sie Ihre Gutschrift <strong>${invoiceNumber}</strong>.</p>
-
-  <div style="background-color: #d4edda; padding: 15px; border-radius: 5px; margin: 20px 0;">
-    <table style="width: 100%; border-collapse: collapse;">
-      <tr>
-        <td style="padding: 5px 0;">Gutschriftsbetrag:</td>
-        <td style="text-align: right; font-weight: bold; color: #28a745;">${totalAmount} €</td>
-      </tr>
-    </table>
-  </div>
-
-  <p>Die Gutschrift wird automatisch mit Ihrem Guthaben verrechnet.</p>
-
-  <p>Mit freundlichen Grüßen<br>${branchName}</p>
-</body>
-</html>
-      `.trim(),
-      text: `
-Gutschrift ${invoiceNumber}
-${branchName}
-
-Sehr geehrte(r) ${studentName},
-
-anbei erhalten Sie Ihre Gutschrift ${invoiceNumber}.
-
-Gutschriftsbetrag: ${totalAmount} €
-
-Die Gutschrift wird automatisch mit Ihrem Guthaben verrechnet.
-
-Mit freundlichen Grüßen
-${branchName}
-      `.trim(),
-    },
-
-    void_notification: {
-      html: `
-<!DOCTYPE html>
-<html lang="de">
-<head>
-  <meta charset="UTF-8">
-</head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background-color: #6c757d; padding: 20px; border-radius: 5px; margin-bottom: 20px;">
-    <h1 style="color: white; margin: 0;">Stornierung</h1>
-    <p style="color: #ccc; margin: 10px 0 0 0;">Rechnung ${invoiceNumber}</p>
-  </div>
-
-  <p>Sehr geehrte(r) ${studentName},</p>
-
-  <p>hiermit teilen wir Ihnen mit, dass die Rechnung <strong>${invoiceNumber}</strong> storniert wurde.</p>
-
-  <p><strong>Grund der Stornierung:</strong> ${invoice.void_reason || "Auf Kundenwunsch"}</p>
-
-  <p>Falls Sie bereits eine Zahlung für diese Rechnung geleistet haben, wird der Betrag Ihrem Konto gutgeschrieben.</p>
-
-  <p>Bei Fragen stehen wir Ihnen gerne zur Verfügung.</p>
-
-  <p>Mit freundlichen Grüßen<br>${branchName}</p>
-</body>
-</html>
-      `.trim(),
-      text: `
-Stornierung - Rechnung ${invoiceNumber}
-
-Sehr geehrte(r) ${studentName},
-
-hiermit teilen wir Ihnen mit, dass die Rechnung ${invoiceNumber} storniert wurde.
-
-Grund der Stornierung: ${invoice.void_reason || "Auf Kundenwunsch"}
-
-Falls Sie bereits eine Zahlung für diese Rechnung geleistet haben, wird der Betrag Ihrem Konto gutgeschrieben.
-
-Bei Fragen stehen wir Ihnen gerne zur Verfügung.
-
-Mit freundlichen Grüßen
-${branchName}
-      `.trim(),
-    },
-  };
-
-  return templates[templateType] || templates.invoice;
+    default:
+      // Fallback to invoice template
+      return {
+        html: invoiceEmail(
+          {
+            recipientName: studentName,
+            invoiceNumber,
+            totalAmount,
+            dueDate,
+            branchName,
+          },
+          company
+        ),
+        text: invoiceEmailPlainText(
+          {
+            recipientName: studentName,
+            invoiceNumber,
+            totalAmount,
+            dueDate,
+            branchName,
+          },
+          company
+        ),
+      };
+  }
 }
 
 export {

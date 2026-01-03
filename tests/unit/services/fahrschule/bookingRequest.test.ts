@@ -100,11 +100,28 @@ jest.unstable_mockModule("../../../../src/utils/document-validation-helper.js", 
   validateStudentDocumentsForActivity: jest.fn().mockResolvedValue(undefined),
 }));
 
+// Mock the appointmentConflict module for student conflict checking
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/appointmentConflict.js",
+  () => ({
+    __esModule: true,
+    checkAppointmentConflicts: jest.fn().mockResolvedValue({
+      hasConflict: false,
+      conflicts: [],
+    }),
+    checkVehicleBelongsToInstructor: jest.fn().mockResolvedValue(true),
+    isVehicleAvailable: jest.fn().mockResolvedValue(true),
+  })
+);
+
 describe("BookingRequest Service", () => {
   let bookingRequestService: typeof import("../../../../src/services/db/fahrschule/bookingRequest.js");
   let prisma: any;
   let getOrCreateSettings: jest.Mock<any>;
   let validateStudentDocumentsForActivity: jest.Mock<any>;
+  let checkAppointmentConflicts: jest.Mock<any>;
+  let checkVehicleBelongsToInstructor: jest.Mock<any>;
+  let isVehicleAvailable: jest.Mock<any>;
 
   const mockSettings = {
     id: "settings-1",
@@ -136,6 +153,14 @@ describe("BookingRequest Service", () => {
     );
     validateStudentDocumentsForActivity =
       documentValidationModule.validateStudentDocumentsForActivity as jest.Mock<any>;
+    const appointmentConflictModule = await import(
+      "../../../../src/services/db/fahrschule/appointmentConflict.js"
+    );
+    checkAppointmentConflicts =
+      appointmentConflictModule.checkAppointmentConflicts as jest.Mock<any>;
+    checkVehicleBelongsToInstructor =
+      appointmentConflictModule.checkVehicleBelongsToInstructor as jest.Mock<any>;
+    isVehicleAvailable = appointmentConflictModule.isVehicleAvailable as jest.Mock<any>;
     bookingRequestService = await import(
       "../../../../src/services/db/fahrschule/bookingRequest.js"
     );
@@ -148,6 +173,14 @@ describe("BookingRequest Service", () => {
     prisma.trainingHours.findFirst.mockResolvedValue(null);
     // Default mock for document validation - passes validation
     validateStudentDocumentsForActivity.mockResolvedValue(undefined);
+    // Default mock for appointment conflicts - no conflicts
+    checkAppointmentConflicts.mockResolvedValue({
+      hasConflict: false,
+      conflicts: [],
+    });
+    // Default mock for vehicle checks - pass by default
+    checkVehicleBelongsToInstructor.mockResolvedValue(true);
+    isVehicleAvailable.mockResolvedValue(true);
   });
 
   // ============= createBookingRequest Tests =============
@@ -244,7 +277,8 @@ describe("BookingRequest Service", () => {
       };
 
       prisma.bookingRequest.findFirst
-        .mockResolvedValueOnce(null) // No existing pending
+        .mockResolvedValueOnce(null) // No existing instructor pending request
+        .mockResolvedValueOnce(null) // No student pending request at same time
         .mockResolvedValueOnce(pendingRequest); // For approval
       prisma.trainingAppointment.findFirst.mockResolvedValue(null);
       prisma.trainingAppointment.findMany.mockResolvedValue([]); // No conflicts
@@ -297,6 +331,124 @@ describe("BookingRequest Service", () => {
         "lesson"
       );
       expect(validateStudentDocumentsForActivity).toHaveBeenCalledTimes(1);
+    });
+
+    it("should throw error if student has existing appointment at the same time", async () => {
+      // Mock no existing instructor requests/appointments
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+      prisma.trainingAppointment.findFirst.mockResolvedValue(null);
+
+      // Mock student has a conflict (existing appointment with different instructor)
+      const conflictStart = new Date(mockBookingRequestData.requested_start);
+      checkAppointmentConflicts.mockResolvedValue({
+        hasConflict: true,
+        conflicts: [
+          {
+            type: "student",
+            appointmentId: "existing-appointment-1",
+            start: conflictStart,
+            end: new Date(conflictStart.getTime() + 45 * 60 * 1000),
+            description: "Der Fahrschüler hat bereits einen Termin zu dieser Zeit",
+          },
+        ],
+      });
+
+      await expect(
+        bookingRequestService.createBookingRequest(mockBookingRequestData)
+      ).rejects.toThrow(/student_has_conflict|bereits einen Termin|already have an appointment/i);
+
+      // Verify checkAppointmentConflicts was called with correct params
+      expect(checkAppointmentConflicts).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instructorId: mockBookingRequestData.instructor_id,
+          studentId: mockBookingRequestData.student_id,
+          start: mockBookingRequestData.requested_start,
+          end: mockBookingRequestData.requested_end,
+        }),
+        expect.anything()
+      );
+    });
+
+    it("should throw error if student has pending booking request at the same time", async () => {
+      // Mock no existing instructor requests/appointments
+      prisma.bookingRequest.findFirst
+        .mockResolvedValueOnce(null) // First call: instructor check
+        .mockResolvedValueOnce({
+          // Second call: student pending request check
+          id: "existing-student-request",
+          student_id: mockBookingRequestData.student_id,
+          requested_start: mockBookingRequestData.requested_start,
+          requested_end: mockBookingRequestData.requested_end,
+          status: "PENDING",
+        });
+      prisma.trainingAppointment.findFirst.mockResolvedValue(null);
+
+      // No appointment conflict, but we need to check for pending request
+      checkAppointmentConflicts.mockResolvedValue({
+        hasConflict: false,
+        conflicts: [],
+      });
+
+      await expect(
+        bookingRequestService.createBookingRequest(mockBookingRequestData)
+      ).rejects.toThrow(/student_has_pending_request|ausstehende Buchungsanfrage|pending booking request/i);
+    });
+
+    it("should allow booking when student has no conflicts", async () => {
+      const createdRequest = {
+        id: "request-1",
+        ...mockBookingRequestData,
+        status: "PENDING",
+        expires_at: expect.any(Date),
+      };
+
+      // Mock no conflicts at all
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+      prisma.trainingAppointment.findFirst.mockResolvedValue(null);
+      prisma.bookingRequest.create.mockResolvedValue(createdRequest);
+
+      checkAppointmentConflicts.mockResolvedValue({
+        hasConflict: false,
+        conflicts: [],
+      });
+
+      const result = await bookingRequestService.createBookingRequest(mockBookingRequestData);
+
+      expect(result).toEqual(createdRequest);
+      expect(checkAppointmentConflicts).toHaveBeenCalled();
+    });
+
+    it("should ignore instructor conflicts from checkAppointmentConflicts (already checked separately)", async () => {
+      const createdRequest = {
+        id: "request-1",
+        ...mockBookingRequestData,
+        status: "PENDING",
+        expires_at: expect.any(Date),
+      };
+
+      // Mock no instructor conflicts from direct check
+      prisma.bookingRequest.findFirst.mockResolvedValue(null);
+      prisma.trainingAppointment.findFirst.mockResolvedValue(null);
+      prisma.bookingRequest.create.mockResolvedValue(createdRequest);
+
+      // Mock instructor conflict from checkAppointmentConflicts
+      // This should NOT block booking because instructor is already checked above
+      checkAppointmentConflicts.mockResolvedValue({
+        hasConflict: true,
+        conflicts: [
+          {
+            type: "instructor",
+            appointmentId: "instructor-appointment",
+            start: new Date(),
+            end: new Date(),
+            description: "Instructor has appointment",
+          },
+        ],
+      });
+
+      // Should still succeed because we only check for student conflicts here
+      const result = await bookingRequestService.createBookingRequest(mockBookingRequestData);
+      expect(result).toEqual(createdRequest);
     });
   });
 
@@ -538,7 +690,8 @@ describe("BookingRequest Service", () => {
       };
 
       prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
-      prisma.drivingInstructor.findFirst.mockResolvedValue(null); // Vehicle not owned
+      // Override vehicle ownership check to fail
+      checkVehicleBelongsToInstructor.mockResolvedValue(false);
 
       await expect(
         bookingRequestService.approveBookingRequest("request-1", "instructor-1", {
@@ -563,10 +716,9 @@ describe("BookingRequest Service", () => {
       };
 
       prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
-      prisma.drivingInstructor.findFirst.mockResolvedValue({ id: "instructor-1" });
-      // First call is for instructor conflict check (via checkAppointmentConflicts)
-      // Second call is for vehicle availability check
-      prisma.trainingAppointment.findFirst.mockResolvedValue({ id: "existing-appointment" });
+      // Vehicle belongs to instructor but is not available
+      checkVehicleBelongsToInstructor.mockResolvedValue(true);
+      isVehicleAvailable.mockResolvedValue(false);
 
       await expect(
         bookingRequestService.approveBookingRequest("request-1", "instructor-1", {
@@ -591,18 +743,22 @@ describe("BookingRequest Service", () => {
       };
 
       prisma.bookingRequest.findFirst.mockResolvedValue(pendingRequest);
-      prisma.drivingInstructor.findFirst.mockResolvedValue({ id: "instructor-1" });
-      prisma.trainingAppointment.findFirst.mockResolvedValue(null); // No vehicle conflict
+      // Vehicle checks pass
+      checkVehicleBelongsToInstructor.mockResolvedValue(true);
+      isVehicleAvailable.mockResolvedValue(true);
 
-      // Return a conflicting appointment for checkAppointmentConflicts
-      prisma.trainingAppointment.findMany.mockResolvedValue([
-        {
-          id: "existing-appointment",
-          start: new Date(),
-          end: new Date(),
-          student: { first_name: "Anna", last_name: "Schmidt" },
-        },
-      ]);
+      // Return a conflicting appointment via checkAppointmentConflicts
+      checkAppointmentConflicts.mockResolvedValue({
+        hasConflict: true,
+        conflicts: [
+          {
+            id: "existing-appointment",
+            start: new Date(),
+            end: new Date(),
+            student: { first_name: "Anna", last_name: "Schmidt" },
+          },
+        ],
+      });
 
       await expect(
         bookingRequestService.approveBookingRequest("request-1", "instructor-1", {
@@ -1302,14 +1458,18 @@ describe("BookingRequest Service", () => {
     });
 
     it("should throw error if there is a scheduling conflict at proposed time", async () => {
-      prisma.trainingAppointment.findMany.mockResolvedValue([
-        {
-          id: "conflict-appointment",
-          start: mockRescheduleData.proposed_start,
-          end: mockRescheduleData.proposed_end,
-          student: { first_name: "Other", last_name: "Student" },
-        },
-      ]);
+      // Mock conflict via checkAppointmentConflicts
+      checkAppointmentConflicts.mockResolvedValue({
+        hasConflict: true,
+        conflicts: [
+          {
+            id: "conflict-appointment",
+            start: mockRescheduleData.proposed_start,
+            end: mockRescheduleData.proposed_end,
+            student: { first_name: "Other", last_name: "Student" },
+          },
+        ],
+      });
 
       await expect(
         bookingRequestService.createRescheduleRequest("instructor-1", mockRescheduleData)
@@ -1396,14 +1556,18 @@ describe("BookingRequest Service", () => {
 
     it("should throw error if there is a conflict at new time", async () => {
       prisma.bookingRequest.findFirst.mockResolvedValue(mockRescheduleRequest);
-      prisma.trainingAppointment.findMany.mockResolvedValue([
-        {
-          id: "conflict-appointment",
-          start: mockRescheduleRequest.requested_start,
-          end: mockRescheduleRequest.requested_end,
-          student: { first_name: "Other", last_name: "Student" },
-        },
-      ]);
+      // Mock conflict via checkAppointmentConflicts
+      checkAppointmentConflicts.mockResolvedValue({
+        hasConflict: true,
+        conflicts: [
+          {
+            id: "conflict-appointment",
+            start: mockRescheduleRequest.requested_start,
+            end: mockRescheduleRequest.requested_end,
+            student: { first_name: "Other", last_name: "Student" },
+          },
+        ],
+      });
 
       await expect(
         bookingRequestService.approveRescheduleRequest("reschedule-1", "student-1")

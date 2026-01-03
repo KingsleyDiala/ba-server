@@ -42,8 +42,36 @@ jest.unstable_mockModule("../../../../src/utils/email-utils.js", () => ({
   getRecipientEmail: jest.fn((email: string) => email),
 }));
 
+// Mock email templates index to provide getEmailCompanyData
+jest.unstable_mockModule("../../../../src/templates/email/index.js", () => ({
+  invoiceEmail: jest.fn(() => "<html>Invoice Email HTML</html>"),
+  invoiceEmailPlainText: jest.fn(() => "Invoice Email Plain Text"),
+  paymentReminderEmail: jest.fn(() => "<html>Payment Reminder HTML</html>"),
+  paymentReminderEmailPlainText: jest.fn(() => "Payment Reminder Plain Text"),
+  creditNoteEmail: jest.fn(() => "<html>Credit Note HTML</html>"),
+  creditNoteEmailPlainText: jest.fn(() => "Credit Note Plain Text"),
+  invoiceVoidEmail: jest.fn(() => "<html>Invoice Void HTML</html>"),
+  invoiceVoidEmailPlainText: jest.fn(() => "Invoice Void Plain Text"),
+  getEmailCompanyData: jest.fn().mockResolvedValue({
+    companyName: "Test Fahrschule",
+    companyLogo: null,
+    companyWebsite: "https://test.de",
+    companyEmail: "info@test.de",
+    companyAddress: "Test Street 1, 12345 Berlin",
+    companyPhoneOne: "030-123456",
+    appStoreUrl: "#",
+    googlePlayUrl: "#",
+  }),
+}));
+
 // Import modules after mocking
 const prisma = (await import("../../../../src/prismaClient.js")).default as any;
+
+const emailTemplates = await import("../../../../src/templates/email/index.js");
+const mockInvoiceEmail = emailTemplates.invoiceEmail as jest.Mock;
+const mockPaymentReminderEmail = emailTemplates.paymentReminderEmail as jest.Mock;
+const mockCreditNoteEmail = emailTemplates.creditNoteEmail as jest.Mock;
+const mockInvoiceVoidEmail = emailTemplates.invoiceVoidEmail as jest.Mock;
 
 const {
   sendInvoiceEmail,
@@ -159,7 +187,7 @@ describe("InvoiceEmailService", () => {
       expect(result.error).toContain("Invoice not found");
     });
 
-    it("should include German email template content", async () => {
+    it("should call invoice email template with correct data", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
       prisma.trainingInvoice.update.mockResolvedValue(mockInvoice);
 
@@ -169,11 +197,15 @@ describe("InvoiceEmailService", () => {
         recipientEmail: "test@example.com",
       });
 
-      const sendCall = mockResendSend.mock.calls[0][0] as any;
-
-      // Check for German content
-      expect(sendCall.html).toContain("Rechnung");
-      expect(sendCall.text).toContain("Rechnung");
+      // Verify template was called with correct invoice data
+      expect(mockInvoiceEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipientName: "Max Mustermann",
+          invoiceNumber: "RE-2025-000001",
+          branchName: "Fahrschule Berlin",
+        }),
+        expect.any(Object)
+      );
     });
 
     it("should handle Resend errors gracefully", async () => {
@@ -275,14 +307,21 @@ describe("InvoiceEmailService", () => {
       expect(result.error).toContain("Invoice not found");
     });
 
-    it("should include due date in reminder", async () => {
+    it("should call payment reminder template with correct data", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
       prisma.trainingInvoice.update.mockResolvedValue(mockInvoice);
 
       await sendPaymentReminderEmail("inv1", "FIRST_REMINDER");
 
-      const sendCall = mockResendSend.mock.calls[0][0] as any;
-      expect(sendCall.html).toContain("Fälligkeitsdatum");
+      // Verify template was called with correct reminder data
+      expect(mockPaymentReminderEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipientName: "Max Mustermann",
+          invoiceNumber: "RE-2025-000001",
+          reminderLevel: 1,
+        }),
+        expect.any(Object)
+      );
     });
   });
 
@@ -329,14 +368,19 @@ describe("InvoiceEmailService", () => {
       expect(sendCall.subject).toContain("GS-2025-000001");
     });
 
-    it("should reference credit note number in email", async () => {
+    it("should call credit note template with correct data", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockCreditNote);
 
       await sendCreditNoteEmail("cn1");
 
-      const sendCall = mockResendSend.mock.calls[0][0] as any;
-      // Credit note template uses the invoice number (GS-2025-000001)
-      expect(sendCall.html).toContain("GS-2025-000001");
+      // Verify template was called with correct credit note data
+      expect(mockCreditNoteEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipientName: "Max Mustermann",
+          creditNoteNumber: "GS-2025-000001",
+        }),
+        expect.any(Object)
+      );
     });
 
     it("should still send email for non-credit note invoice (no type validation)", async () => {
@@ -397,13 +441,20 @@ describe("InvoiceEmailService", () => {
       expect(sendCall.subject).toContain("RE-2025-000001");
     });
 
-    it("should include void reason in email", async () => {
+    it("should call void template with correct data including reason", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockVoidedInvoice);
 
       await sendVoidNotificationEmail("inv1");
 
-      const sendCall = mockResendSend.mock.calls[0][0] as any;
-      expect(sendCall.html).toContain("falscher Betrag");
+      // Verify template was called with correct void data including reason
+      expect(mockInvoiceVoidEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipientName: "Max Mustermann",
+          invoiceNumber: "RE-2025-000001",
+          voidReason: "Kundenanfrage - falscher Betrag",
+        }),
+        expect.any(Object)
+      );
     });
 
     it("should still send email for non-voided invoice (no status validation)", async () => {
@@ -470,7 +521,7 @@ describe("InvoiceEmailService", () => {
       expect(sendCall.text.length).toBeGreaterThan(0);
     });
 
-    it("should include branch name in email", async () => {
+    it("should pass branch name to template", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
       prisma.trainingInvoice.update.mockResolvedValue(mockInvoice);
 
@@ -480,13 +531,16 @@ describe("InvoiceEmailService", () => {
         recipientEmail: "test@example.com",
       });
 
-      const sendCall = mockResendSend.mock.calls[0][0] as any;
-      expect(sendCall.html).toContain("Fahrschule Berlin");
-      // Branch name appears in header and signature
-      expect(sendCall.html).toMatch(/Fahrschule Berlin.*Fahrschule Berlin/s);
+      // Verify template was called with branch name
+      expect(mockInvoiceEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          branchName: "Fahrschule Berlin",
+        }),
+        expect.any(Object)
+      );
     });
 
-    it("should personalize email with customer name", async () => {
+    it("should pass customer name to template", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
       prisma.trainingInvoice.update.mockResolvedValue(mockInvoice);
 
@@ -496,8 +550,13 @@ describe("InvoiceEmailService", () => {
         recipientEmail: "test@example.com",
       });
 
-      const sendCall = mockResendSend.mock.calls[0][0] as any;
-      expect(sendCall.html).toContain("Mustermann");
+      // Verify template was called with customer name
+      expect(mockInvoiceEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipientName: "Max Mustermann",
+        }),
+        expect.any(Object)
+      );
     });
   });
 });

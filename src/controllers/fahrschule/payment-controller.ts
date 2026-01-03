@@ -39,7 +39,8 @@ export const getStudentBalanceController: RequestHandler = asyncHandler(async (r
 export const canStudentBookController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { studentId } = req.params;
-    const result = await canStudentBookService(studentId);
+    const language = getLanguageFromReq(req);
+    const result = await canStudentBookService(studentId, language);
 
     res.json({
       success: true,

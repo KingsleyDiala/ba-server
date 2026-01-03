@@ -68,8 +68,9 @@ export interface ITrainingAppointment {
 const createTestAppointmentController: RequestHandler<{}, {}, TrainingAppointmentBody> =
   asyncHandler(async (req, res, next) => {
     try {
+      const language = getLanguageFromReq(req);
       const payload = req.body;
-      const result = await createTestAppointment(payload);
+      const result = await createTestAppointment(payload, language);
       res.status(201).json(result);
     } catch (error) {
       next(error);

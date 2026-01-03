@@ -132,6 +132,40 @@ const renderSocialIcons = (company: EmailCompanyData): string => {
 };
 
 /**
+ * Render app download buttons (App Store + Google Play)
+ */
+const renderAppDownloadButtons = (company: EmailCompanyData): string => {
+  const appStoreUrl = company.appStoreUrl || "#";
+  const googlePlayUrl = company.googlePlayUrl || "#";
+
+  // App Store badge (Apple)
+  const appStoreIcon = "https://cdn-icons-png.flaticon.com/512/888/888857.png";
+  // Google Play badge
+  const googlePlayIcon = "https://cdn-icons-png.flaticon.com/512/888/888841.png";
+
+  return `
+    <tr>
+      <td align="center" class="pb-20" style="padding-bottom: 20px;">
+        <table border="0" cellspacing="0" cellpadding="0">
+          <tr>
+            <td class="img" style="font-size: 0pt; line-height: 0pt; text-align: center; padding-right: 10px;">
+              <a href="${appStoreUrl}" target="_blank">
+                <img src="${appStoreIcon}" width="117" height="40" border="0" alt="App Store" style="display: block; border-radius: 8px;" />
+              </a>
+            </td>
+            <td class="img" style="font-size: 0pt; line-height: 0pt; text-align: center; padding-left: 10px;">
+              <a href="${googlePlayUrl}" target="_blank">
+                <img src="${googlePlayIcon}" width="117" height="40" border="0" alt="Google Play" style="display: block; border-radius: 8px;" />
+              </a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  `;
+};
+
+/**
  * Render the footer contact information
  */
 const renderFooterContact = (company: EmailCompanyData): string => {
@@ -308,6 +342,8 @@ export function buildEmailTemplate(options: BaseEmailOptions, company: EmailComp
                                   </table>
                                 </td>
                               </tr>
+                              <!-- App Download Buttons -->
+                              ${renderAppDownloadButtons(company)}
                               <!-- Contact Info -->
                               <tr>
                                 <td class="text-14 lh-24 a-center c-white l-white pb-20" style="font-size: 14px; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 24px; text-align: center; color: #ffffff; padding-bottom: 20px;">

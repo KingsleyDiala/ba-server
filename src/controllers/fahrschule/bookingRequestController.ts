@@ -613,9 +613,9 @@ const getAvailableLessonTypesHandler: RequestHandler = asyncHandler(async (req, 
 });
 
 /**
- * Get available lesson types for a specific student (Instructor)
+ * Get available lesson types for a specific student (Instructor/Admin/Owner)
  * @route GET /api/v1/fahrschule/booking-requests/lesson-types-for-student
- * @access Private (Instructor only)
+ * @access Private (Any authenticated account with access to student data)
  */
 const getAvailableLessonTypesForStudentHandler: RequestHandler = asyncHandler(
   async (req, res, next) => {
@@ -623,9 +623,9 @@ const getAvailableLessonTypesForStudentHandler: RequestHandler = asyncHandler(
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);
 
-      // Verify instructor is authenticated
-      const instructorId = (req as any).account?.entity_id;
-      if (!instructorId) {
+      // Verify any authenticated account (instructor, fs-manager, owner, admin)
+      const accountId = (req as any).account?.id;
+      if (!accountId) {
         res.status(401).json({
           success: false,
           message: rm.error.auth.authenticationRequired(),

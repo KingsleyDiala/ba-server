@@ -27,6 +27,12 @@ function createBenefactorValidationSchemas(language: string = "en") {
     deleted_at: z.string().datetime(vm.date.invalid()).optional(),
     archived_at: z.string().datetime(vm.date.invalid()).optional(),
     status: z.string().max(15, vm.status.maxLength(15)).optional(),
+    credit_limit: z
+      .number()
+      .min(0, vm.general.positiveNumber())
+      .max(999999.99)
+      .optional()
+      .nullable(),
   });
 
   // Delete benefactor schema

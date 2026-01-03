@@ -2,6 +2,7 @@ import { Decimal } from "@prisma/client/runtime/library";
 import { v4 as uuidv4 } from "uuid";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { translateError } from "@/utils/translate.js";
 import prisma from "../../../prismaClient.js";
 import {
   CoverageCategory,
@@ -18,7 +19,8 @@ import { clearBookingRestrictionService } from "./paymentReminderService.js";
  * Core service for handling credit transactions, invoice payments, and balance management
  */
 
-const CREDIT_LIMIT = new Decimal(500); // Maximum negative balance before booking is blocked
+const DEFAULT_CREDIT_LIMIT = new Decimal(500); // Default credit limit if not set on student
+const DEFAULT_BENEFACTOR_CREDIT_LIMIT = new Decimal(2000); // Default credit limit if not set on benefactor
 const TAX_RATE = new Decimal(0.19); // 19% German VAT
 
 const transactionInclude: Prisma.CreditTransactionInclude = {
@@ -97,11 +99,20 @@ async function getStudentBalanceService(studentId: string): Promise<Decimal> {
 
 /**
  * Check if student can make a booking (not over credit limit)
+ * Uses the student's individual credit_limit if set, otherwise uses DEFAULT_CREDIT_LIMIT
  */
-async function canStudentBookService(studentId: string): Promise<BookingEligibility> {
+async function canStudentBookService(
+  studentId: string,
+  language: string = "en"
+): Promise<BookingEligibility> {
   const student = await prisma.student.findUnique({
     where: { id: studentId },
-    select: { balance: true, booking_restricted: true, restriction_reason: true },
+    select: {
+      balance: true,
+      booking_restricted: true,
+      restriction_reason: true,
+      credit_limit: true,
+    },
   });
 
   if (!student) {
@@ -111,17 +122,22 @@ async function canStudentBookService(studentId: string): Promise<BookingEligibil
   if (student.booking_restricted) {
     return {
       canBook: false,
-      reason: student.restriction_reason || "Booking is restricted",
+      reason: student.restriction_reason || translateError("booking.restricted", language),
       balance: student.balance ?? new Decimal(0),
     };
   }
 
   const balance = student.balance ?? new Decimal(0);
-  const isOverLimit = balance.lessThan(CREDIT_LIMIT.negated());
+  // Use student's individual credit limit if set, otherwise use default
+  const creditLimit = student.credit_limit ?? DEFAULT_CREDIT_LIMIT;
+  const isOverLimit = balance.lessThan(creditLimit.negated());
   if (isOverLimit) {
     return {
       canBook: false,
-      reason: `Credit limit exceeded. Balance: €${balance.toFixed(2)}`,
+      reason: translateError("booking.credit_limit_exceeded", language, {
+        balance: balance.toFixed(2),
+        limit: creditLimit.toFixed(2),
+      }),
       balance,
     };
   }
@@ -1075,7 +1091,8 @@ export {
   getStudentTransactionsService,
   getStudentInvoicesService,
   generateInvoiceNumber,
-  CREDIT_LIMIT,
+  DEFAULT_CREDIT_LIMIT,
+  DEFAULT_BENEFACTOR_CREDIT_LIMIT,
   TAX_RATE,
 };
 

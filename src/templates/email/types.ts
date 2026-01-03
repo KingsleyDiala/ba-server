@@ -18,6 +18,10 @@ export interface EmailCompanyData {
   instagramUrl?: string | null;
   twitterUrl?: string | null;
   linkedinUrl?: string | null;
+  /** App Store (iOS) download URL */
+  appStoreUrl?: string | null;
+  /** Google Play (Android) download URL */
+  googlePlayUrl?: string | null;
 }
 
 /**
@@ -124,6 +128,288 @@ export interface DatenschutzEmailData {
 export interface PasswordChangedEmailData {
   /** Recipient's first name for personalization */
   firstName?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+// ==========================================
+// INVOICE & PAYMENT EMAIL TYPES
+// ==========================================
+
+/**
+ * Invoice email data
+ */
+export interface InvoiceEmailData {
+  /** Recipient's name */
+  recipientName: string;
+  /** Invoice number (formatted) */
+  invoiceNumber: string;
+  /** Total amount in euros */
+  totalAmount: string;
+  /** Due date (formatted) */
+  dueDate: string;
+  /** Branch/company name */
+  branchName: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Payment reminder email data
+ */
+export interface PaymentReminderEmailData {
+  /** Recipient's name */
+  recipientName: string;
+  /** Invoice number (formatted) */
+  invoiceNumber: string;
+  /** Outstanding balance in euros */
+  balanceDue: string;
+  /** Due date (formatted) */
+  dueDate: string;
+  /** Reminder level (1-4) */
+  reminderLevel: 1 | 2 | 3 | 4;
+  /** Branch/company name */
+  branchName: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Credit note email data
+ */
+export interface CreditNoteEmailData {
+  /** Recipient's name */
+  recipientName: string;
+  /** Credit note number (formatted) */
+  creditNoteNumber: string;
+  /** Credit amount in euros */
+  creditAmount: string;
+  /** Original invoice number (if applicable) */
+  originalInvoiceNumber?: string;
+  /** Branch/company name */
+  branchName: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Invoice void notification email data
+ */
+export interface InvoiceVoidEmailData {
+  /** Recipient's name */
+  recipientName: string;
+  /** Invoice number (formatted) */
+  invoiceNumber: string;
+  /** Void reason */
+  voidReason?: string;
+  /** Branch/company name */
+  branchName: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+// ==========================================
+// LESSON & BOOKING EMAIL TYPES
+// ==========================================
+
+/**
+ * Lesson booking confirmation email data
+ */
+export interface LessonBookedEmailData {
+  /** Student's first name */
+  studentName: string;
+  /** Lesson date (formatted) */
+  lessonDate: string;
+  /** Start time */
+  startTime: string;
+  /** End time */
+  endTime: string;
+  /** Lesson type (e.g., "Praktische Fahrstunde") */
+  lessonType: string;
+  /** Instructor name */
+  instructorName: string;
+  /** Vehicle info (optional) */
+  vehicleInfo?: string;
+  /** Meeting location (optional) */
+  meetingLocation?: string;
+  /** Cancellation deadline info */
+  cancellationNote?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Lesson reminder email data
+ */
+export interface LessonReminderEmailData {
+  /** Student's first name */
+  studentName: string;
+  /** Lesson date (formatted) */
+  lessonDate: string;
+  /** Start time */
+  startTime: string;
+  /** End time */
+  endTime: string;
+  /** Lesson type */
+  lessonType: string;
+  /** Instructor name */
+  instructorName: string;
+  /** Vehicle info (optional) */
+  vehicleInfo?: string;
+  /** Meeting location (optional) */
+  meetingLocation?: string;
+  /** Hours until lesson */
+  hoursUntilLesson: number;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Lesson cancelled email data
+ */
+export interface LessonCancelledEmailData {
+  /** Student's first name */
+  studentName: string;
+  /** Lesson date (formatted) */
+  lessonDate: string;
+  /** Start time */
+  startTime: string;
+  /** End time */
+  endTime: string;
+  /** Lesson type */
+  lessonType: string;
+  /** Instructor name */
+  instructorName: string;
+  /** Cancellation reason */
+  cancellationReason?: string;
+  /** Who cancelled (student, instructor, admin) */
+  cancelledBy: "student" | "instructor" | "admin";
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+// ==========================================
+// EXAM EMAIL TYPES
+// ==========================================
+
+/**
+ * Exam booking confirmation email data
+ */
+export interface ExamBookedEmailData {
+  /** Student's first name */
+  studentName: string;
+  /** Exam type (theory/practical) */
+  examType: "theory" | "practical";
+  /** Exam date (formatted) */
+  examDate: string;
+  /** Exam time */
+  examTime: string;
+  /** Exam location/address */
+  examLocation: string;
+  /** What to bring list */
+  whatToBring?: string[];
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Exam result email data
+ */
+export interface ExamResultEmailData {
+  /** Student's first name */
+  studentName: string;
+  /** Exam type (theory/practical) */
+  examType: "theory" | "practical";
+  /** Exam date (formatted) */
+  examDate: string;
+  /** Whether the exam was passed */
+  passed: boolean;
+  /** Score (for theory exams) */
+  score?: number;
+  /** Error points (for theory exams) */
+  errorPoints?: number;
+  /** Next steps message */
+  nextSteps?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+// ==========================================
+// DOCUMENT EMAIL TYPES
+// ==========================================
+
+/**
+ * Document approved email data
+ */
+export interface DocumentApprovedEmailData {
+  /** Student's first name */
+  studentName: string;
+  /** Document type name */
+  documentType: string;
+  /** Approval date (formatted) */
+  approvalDate: string;
+  /** Next steps message */
+  nextSteps?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Document rejected email data
+ */
+export interface DocumentRejectedEmailData {
+  /** Student's first name */
+  studentName: string;
+  /** Document type name */
+  documentType: string;
+  /** Rejection reason */
+  rejectionReason: string;
+  /** Resubmission instructions */
+  resubmitInstructions?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+// ==========================================
+// ADMIN EMAIL TYPES
+// ==========================================
+
+/**
+ * Low rating entry for admin digest
+ */
+export interface LowRatingEntry {
+  /** Rating value (1-2 stars) */
+  rating: number;
+  /** Lesson date */
+  lessonDate: Date;
+  /** Student name */
+  studentName: string;
+  /** Feedback text (optional) */
+  feedback?: string | null;
+}
+
+/**
+ * Instructor digest entry for admin rating digest
+ */
+export interface InstructorDigestEntry {
+  /** Instructor name */
+  instructorName: string;
+  /** List of low ratings */
+  lowRatings: LowRatingEntry[];
+}
+
+/**
+ * Admin rating digest email data
+ */
+export interface AdminRatingDigestEmailData {
+  /** Start date of the report period */
+  weekStart: string;
+  /** End date of the report period */
+  weekEnd: string;
+  /** Total number of low ratings */
+  totalLowRatings: number;
+  /** List of instructors with their low ratings */
+  instructorDigests: InstructorDigestEntry[];
   /** Language for localized content */
   language?: "de" | "en";
 }

@@ -8,13 +8,26 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
 
   // Regex patterns
   const hexColorRegex = /^#[0-9A-Fa-f]{6}$/;
-  const urlRegex = /^https?:\/\/.+/;
+
+  // URL validation helper that allows URLs with or without protocol
+  const isValidUrl = (val: string): boolean => {
+    if (!val || val === "") return true;
+    try {
+      // If no protocol, try adding https://
+      const urlToTest =
+        val.startsWith("http://") || val.startsWith("https://") ? val : `https://${val}`;
+      new URL(urlToTest);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   // Helper to allow empty strings to be treated as null
   const optionalUrl = z
     .string()
-    .regex(urlRegex, vm.url.invalid())
     .max(300, vm.general.maxLength(300))
+    .refine(isValidUrl, { message: vm.url.invalid() })
     .optional()
     .nullable()
     .or(z.literal(""));
@@ -44,8 +57,8 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
       .or(z.literal("")),
     company_website: z
       .string()
-      .regex(urlRegex, vm.url.invalid())
       .max(200, vm.general.maxLength(200))
+      .refine(isValidUrl, { message: vm.url.invalid() })
       .optional()
       .nullable()
       .or(z.literal("")),
@@ -86,6 +99,20 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
       .optional()
       .nullable()
       .or(z.literal("")),
+
+    // Credit Limits (defaults for new students/benefactors)
+    default_student_credit_limit: z
+      .number()
+      .min(0, vm.general.positiveNumber())
+      .max(999999.99)
+      .optional()
+      .nullable(),
+    default_benefactor_credit_limit: z
+      .number()
+      .min(0, vm.general.positiveNumber())
+      .max(999999.99)
+      .optional()
+      .nullable(),
 
     // Banking Information
     bank_name: optionalString(100),
