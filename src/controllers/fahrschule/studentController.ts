@@ -840,6 +840,74 @@ const getStudentClassesController: RequestHandler = asyncHandler(async (req, res
   }
 });
 
+// ============================================================================
+// Student Invoice Controllers
+// ============================================================================
+
+// @desc        Get student's invoices
+// route        GET api/v1/fahrschule/students/:id/invoices
+// @access      Private
+const getStudentInvoicesController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const language = getLanguageFromReq(req);
+
+    // Validate student exists
+    await validateStudents(id, language);
+
+    // Parse query params
+    const status = req.query.status as string | undefined;
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
+    const offset = (page - 1) * limit;
+
+    // Import service dynamically
+    const { getStudentInvoicesService } =
+      await import("@/services/db/fahrschule/paymentService.js");
+
+    // Get invoices
+    const { invoices, total } = await getStudentInvoicesService(id, {
+      status: status as any,
+      limit,
+      offset,
+    });
+
+    // Format response
+    res.status(200).json({
+      success: true,
+      data: invoices.map(invoice => ({
+        id: invoice.id,
+        invoice_number:
+          invoice.invoice_number_formatted ||
+          `${invoice.invoice_prefix}-${invoice.invoice_year}-${String(invoice.invoice_sequence).padStart(5, "0")}`,
+        invoice_type: invoice.invoice_type,
+        status: invoice.status,
+        issue_date: invoice.issue_date,
+        due_date: invoice.due_date,
+        subtotal: invoice.subtotal?.toString() || "0",
+        tax_amount: invoice.tax_amount?.toString() || "0",
+        total_amount: invoice.total_amount?.toString() || "0",
+        amount_paid: invoice.amount_paid?.toString() || "0",
+        balance_due: invoice.balance_due?.toString() || "0",
+        paid_at: invoice.paid_at,
+        voided_at: invoice.voided_at,
+        void_reason: invoice.void_reason,
+        note: invoice.note,
+        line_items_count: invoice.invoice_line_items?.length || 0,
+        created_at: invoice.created_at,
+      })),
+      meta: {
+        total,
+        page,
+        limit,
+        total_pages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   registerStudent,
   updateStudent,
@@ -858,4 +926,5 @@ export {
   assignClassesToStudentController,
   removeClassFromStudentController,
   getStudentClassesController,
+  getStudentInvoicesController,
 };

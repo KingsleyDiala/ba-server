@@ -316,8 +316,6 @@ export const sendEmailCode = expressAsyncHandler(async (req: Request, res: Respo
     user_agent: req.get("User-Agent"),
   });
 
-  logger.info("2FA email OTP sent", { accountId, email: email.substring(0, 3) + "***" });
-
   res.status(200).json({
     message: rm.auth.twoFactorEmailSent
       ? rm.auth.twoFactorEmailSent()
@@ -388,8 +386,6 @@ export const verifyEmailCode = expressAsyncHandler(async (req: Request, res: Res
   if (!isMobile) {
     setTokenCookies(res, loginResult.tokens, loginResult.device_session.device_id);
   }
-
-  logger.info("2FA email verification successful", { accountId });
 
   res.status(200).json({
     message: rm.auth.twoFactorVerified

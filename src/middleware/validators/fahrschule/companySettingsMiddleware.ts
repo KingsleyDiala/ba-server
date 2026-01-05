@@ -8,10 +8,13 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
 
   // Regex patterns
   const hexColorRegex = /^#[0-9A-Fa-f]{6}$/;
+  const timeFormatRegex = /^([01]\d|2[0-3]):([0-5]\d)$/; // HH:MM in 24-hour format
 
   // URL validation helper that allows URLs with or without protocol
   const isValidUrl = (val: string): boolean => {
-    if (!val || val === "") return true;
+    if (!val || val === "") {
+      return true;
+    }
     try {
       // If no protocol, try adding https://
       const urlToTest =
@@ -119,6 +122,108 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
     bank_iban: optionalString(34),
     bank_bic: optionalString(11),
     bank_account_holder: optionalString(100),
+
+    // Billing Configuration
+    billing_timing: z.enum(["IMMEDIATE", "ON_COMPLETION"]).optional().nullable(),
+
+    // Opening Hours - Time fields (HH:MM format)
+    monday_is_open: z.boolean().optional(),
+    monday_open_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    monday_close_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+
+    tuesday_is_open: z.boolean().optional(),
+    tuesday_open_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    tuesday_close_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+
+    wednesday_is_open: z.boolean().optional(),
+    wednesday_open_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    wednesday_close_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+
+    thursday_is_open: z.boolean().optional(),
+    thursday_open_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    thursday_close_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+
+    friday_is_open: z.boolean().optional(),
+    friday_open_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    friday_close_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+
+    saturday_is_open: z.boolean().optional(),
+    saturday_open_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    saturday_close_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+
+    sunday_is_open: z.boolean().optional(),
+    sunday_open_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    sunday_close_time: z
+      .string()
+      .regex(timeFormatRegex, vm.general.invalidFormat())
+      .optional()
+      .nullable()
+      .or(z.literal("")),
   });
 
   return {

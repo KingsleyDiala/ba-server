@@ -2747,6 +2747,79 @@ async function seedLicenseCreditRules() {
   console.log(`License credit rules: ${created} created, ${skipped} skipped.`);
 }
 
+async function seedCompanySettings() {
+  console.log("Seeding company settings...");
+
+  // Check if company settings already exist
+  const existingSettings = await prisma.companySettings.findFirst();
+
+  if (existingSettings) {
+    console.log("Company settings already exist, skipping.");
+    return;
+  }
+
+  await prisma.companySettings.create({
+    data: {
+      // Basic Info
+      company_name: "BA-Bildungsakademie GmbH",
+      company_email: "service@ba-bildungsakademie.de",
+      company_phone_1: "+49 361 123456",
+      company_website: "https://www.ba-bildungsakademie.de",
+
+      // Address
+      address: "Mittelhäuser Str. 70",
+      city: "Erfurt",
+      postcode: "99089",
+      country: "Deutschland",
+
+      // Legal Info
+      tax_id: "12/345/67890",
+      vat_number: "DE123456789",
+      registration_number: "HRB 12345",
+      registration_court: "Amtsgericht Erfurt",
+      managing_directors: "Max Mustermann",
+
+      // Banking (for invoices)
+      bank_name: "Sparkasse Erfurt",
+      bank_iban: "DE89370400440532013000",
+      bank_bic: "COBADEFFXXX",
+      bank_account_holder: "BA-Bildungsakademie GmbH",
+
+      // Credit Limits (use schema defaults)
+      default_student_credit_limit: 500.0,
+      default_benefactor_credit_limit: 2000.0,
+
+      // Billing Configuration
+      billing_timing: "ON_COMPLETION",
+
+      // Opening Hours (weekdays 09:00-18:00, weekends closed - schema defaults)
+      monday_is_open: true,
+      monday_open_time: "09:00",
+      monday_close_time: "18:00",
+      tuesday_is_open: true,
+      tuesday_open_time: "09:00",
+      tuesday_close_time: "18:00",
+      wednesday_is_open: true,
+      wednesday_open_time: "09:00",
+      wednesday_close_time: "18:00",
+      thursday_is_open: true,
+      thursday_open_time: "09:00",
+      thursday_close_time: "18:00",
+      friday_is_open: true,
+      friday_open_time: "09:00",
+      friday_close_time: "18:00",
+      saturday_is_open: false,
+      saturday_open_time: null,
+      saturday_close_time: null,
+      sunday_is_open: false,
+      sunday_open_time: null,
+      sunday_close_time: null,
+    },
+  });
+
+  console.log("Company settings seeded successfully.");
+}
+
 async function main() {
   await taxRates();
   await PriceListTypes();
@@ -2756,6 +2829,7 @@ async function main() {
   await seedVehicles();
   await seedLicensePrerequisites();
   await seedLicenseCreditRules();
+  await seedCompanySettings();
 }
 
 main()

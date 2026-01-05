@@ -263,5 +263,12 @@
   "rating": {
     "created": "Vielen Dank für Ihre Bewertung!",
     "skipped": "Wir erinnern Sie später noch einmal"
+  },
+  "adminRequest": {
+    "created": "Terminanfrage erfolgreich erstellt. Wartet auf Genehmigung.",
+    "approvedByInstructor": "Vom Fahrlehrer genehmigt",
+    "approvedByStudent": "Vom Fahrschüler genehmigt",
+    "fullyApproved": "Termin wurde genehmigt und erstellt",
+    "retrieved": "Terminanfragen erfolgreich abgerufen"
   }
 }

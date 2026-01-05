@@ -103,6 +103,19 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
   }),
 }));
 
+// Mock the companySettings module for billing timing
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/companySettings.js",
+  () => ({
+    __esModule: true,
+    getBillingTiming: jest.fn().mockResolvedValue("IMMEDIATE"),
+    getCompanySettings: jest.fn().mockResolvedValue({
+      id: "company-settings-1",
+      billing_timing: "IMMEDIATE",
+    }),
+  })
+);
+
 // Dynamic imports after mocks
 let startLesson: any;
 let completeLesson: any;

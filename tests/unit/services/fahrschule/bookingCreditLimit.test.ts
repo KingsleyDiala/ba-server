@@ -107,6 +107,9 @@ const mockPrisma = {
     findUnique: jest.fn(),
     update: jest.fn(),
   },
+  companySettings: {
+    findFirst: jest.fn(),
+  },
   $transaction: jest.fn(),
 };
 
@@ -189,6 +192,16 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/instructors.js"
   getInstructor: jest.fn(),
 }));
 
+// Mock companySettings service
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/companySettings.js", () => ({
+  __esModule: true,
+  getBillingTiming: jest.fn().mockResolvedValue("ON_BOOKING"),
+  getCompanySettings: jest.fn().mockResolvedValue({
+    id: "company-settings-1",
+    billing_timing: "ON_BOOKING",
+  }),
+}));
+
 // Dynamic imports after mocks
 let createDriveAppointment: any;
 let canStudentBookService: any;
@@ -205,6 +218,12 @@ beforeAll(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+
+  // Mock company settings with default billing timing (ON_BOOKING)
+  mockPrisma.companySettings.findFirst.mockResolvedValue({
+    id: "company-settings-1",
+    billing_timing: "ON_BOOKING",
+  });
 });
 
 describe("Booking Credit Limit Validation", () => {

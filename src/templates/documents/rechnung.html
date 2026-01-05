@@ -250,6 +250,31 @@
       .void-info strong {
         color: #721c24;
       }
+
+      /* Advance Payment styles */
+      .advance-payment-banner {
+        background-color: #cce5ff;
+        border: 2px solid #004085;
+        color: #004085;
+        text-align: center;
+        padding: 15px;
+        font-size: 14px;
+        font-weight: bold;
+        margin-bottom: 20px;
+        border-radius: 5px;
+      }
+
+      .advance-payment-info {
+        background-color: #e7f3ff;
+        border-left: 4px solid #004085;
+        padding: 15px;
+        margin: 20px 0;
+        font-size: 11px;
+      }
+
+      .advance-payment-info strong {
+        color: #004085;
+      }
     </style>
   </head>
   <body>
@@ -258,6 +283,12 @@
       <div class="watermark">STORNIERT</div>
     </div>
     <div class="void-banner">⚠️ DIESE RECHNUNG WURDE STORNIERT ⚠️</div>
+    {{/if}}
+
+    {{#if invoice.is_advance_payment}}
+    <div class="advance-payment-banner">
+      💳 VORAUSZAHLUNG - Zahlung vor Leistungserbringung
+    </div>
     {{/if}}
 
     <div class="header">
@@ -372,6 +403,16 @@
     </div>
     {{/unless}}
 
+    {{#if invoice.is_advance_payment}}
+    <div class="advance-payment-info">
+      <strong>Hinweis zur Vorauszahlung:</strong><br />
+      • Diese Rechnung betrifft eine <strong>Vorauszahlung</strong> für noch nicht erbrachte Leistungen.<br />
+      • Die Leistung wird zum vereinbarten Termin erbracht.<br />
+      • Bei Stornierung des Termins wird die Vorauszahlung gemäß unseren AGB erstattet oder gutgeschrieben.<br />
+      • Eine abschließende Rechnung über die erbrachte Leistung kann nach Terminabschluss angefordert werden.
+    </div>
+    {{/if}}
+
     <div class="payment-info">
       <strong>Zahlungshinweise:</strong><br />
       • Bitte überweisen Sie den fälligen Betrag bis zum {{invoice.due_date}}<br />
@@ -387,10 +428,10 @@
 
     <div class="bank-details">
       <strong>Bankverbindung:</strong><br />
-      Kontoinhaber: {{branch.name}}<br />
-      Bank: {{bank.name}}<br />
-      IBAN: {{bank.iban}}<br />
-      BIC: {{bank.bic}}<br />
+      {{#if bank.account_holder}}Kontoinhaber: {{bank.account_holder}}<br />{{/if}}
+      {{#if bank.name}}Bank: {{bank.name}}<br />{{/if}}
+      {{#if bank.iban}}IBAN: {{bank.iban}}<br />{{/if}}
+      {{#if bank.bic}}BIC: {{bank.bic}}<br />{{/if}}
       Verwendungszweck: Rechnung {{invoice.number}}
     </div>
 
@@ -415,10 +456,24 @@
       Fahrschule. Bei Zahlungsverzug sind wir berechtigt, diese zurückzufordern.
     </div>
 
+    {{#if opening_hours.has_hours}}
+    <div class="bank-details">
+      <strong>Öffnungszeiten:</strong><br />
+      {{#if opening_hours.monday}}<strong>Mo:</strong> {{opening_hours.monday}}<br />{{/if}}
+      {{#if opening_hours.tuesday}}<strong>Di:</strong> {{opening_hours.tuesday}}<br />{{/if}}
+      {{#if opening_hours.wednesday}}<strong>Mi:</strong> {{opening_hours.wednesday}}<br />{{/if}}
+      {{#if opening_hours.thursday}}<strong>Do:</strong> {{opening_hours.thursday}}<br />{{/if}}
+      {{#if opening_hours.friday}}<strong>Fr:</strong> {{opening_hours.friday}}<br />{{/if}}
+      {{#if opening_hours.saturday}}<strong>Sa:</strong> {{opening_hours.saturday}}<br />{{/if}}
+      {{#if opening_hours.sunday}}<strong>So:</strong> {{opening_hours.sunday}}<br />{{/if}}
+    </div>
+    {{/if}}
+
     <div class="footer">
-      <strong>Geschäftsführung:</strong> {{branch.owner_name}}<br />
-      <strong>Gerichtsstand:</strong> {{branch.court_jurisdiction}}<br />
-      <strong>Erfüllungsort:</strong> {{branch.city}}<br /><br />
+      {{#if branch.owner_name}}<strong>Geschäftsführung:</strong> {{branch.owner_name}}<br />{{/if}}
+      {{#if branch.registration_number}}<strong>Handelsregister:</strong> {{branch.registration_number}}{{#if branch.court_jurisdiction}}, {{branch.court_jurisdiction}}{{/if}}<br />{{/if}}
+      {{#if branch.court_jurisdiction}}<strong>Gerichtsstand:</strong> {{branch.court_jurisdiction}}<br />{{/if}}
+      {{#if branch.city}}<strong>Erfüllungsort:</strong> {{branch.city}}<br />{{/if}}<br />
 
       <strong>Bei Fragen zu dieser Rechnung wenden Sie sich bitte an:</strong><br />
       {{branch.accounting_contact}} | Tel: {{branch.phone}} | E-Mail: {{branch.accounting_email}}<br /><br />

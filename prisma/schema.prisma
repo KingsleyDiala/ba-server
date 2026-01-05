@@ -148,6 +148,7 @@ model Account {
   two_factor_email_otps      TwoFactorEmailOtp[]
   verified_compliance        StudentComplianceDocument[] @relation("ComplianceVerifier")
   verified_licenses          StudentExistingLicense[]    @relation("LicenseVerifier")
+  admin_created_requests     BookingRequest[]            @relation("AdminCreatedRequests")
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -1143,6 +1144,38 @@ model CompanySettings {
   bank_bic            String? @db.VarChar(11)
   bank_account_holder String? @db.VarChar(100)
 
+  // Billing Configuration
+  billing_timing String? @default("IMMEDIATE") @db.VarChar(20) // IMMEDIATE | ON_COMPLETION
+
+  // Opening Hours (per day: is_open, open_time HH:MM, close_time HH:MM)
+  monday_is_open     Boolean @default(true)
+  monday_open_time   String? @default("09:00") @db.VarChar(5)
+  monday_close_time  String? @default("18:00") @db.VarChar(5)
+
+  tuesday_is_open    Boolean @default(true)
+  tuesday_open_time  String? @default("09:00") @db.VarChar(5)
+  tuesday_close_time String? @default("18:00") @db.VarChar(5)
+
+  wednesday_is_open    Boolean @default(true)
+  wednesday_open_time  String? @default("09:00") @db.VarChar(5)
+  wednesday_close_time String? @default("18:00") @db.VarChar(5)
+
+  thursday_is_open    Boolean @default(true)
+  thursday_open_time  String? @default("09:00") @db.VarChar(5)
+  thursday_close_time String? @default("18:00") @db.VarChar(5)
+
+  friday_is_open    Boolean @default(true)
+  friday_open_time  String? @default("09:00") @db.VarChar(5)
+  friday_close_time String? @default("18:00") @db.VarChar(5)
+
+  saturday_is_open    Boolean @default(false)
+  saturday_open_time  String? @db.VarChar(5)
+  saturday_close_time String? @db.VarChar(5)
+
+  sunday_is_open    Boolean @default(false)
+  sunday_open_time  String? @db.VarChar(5)
+  sunday_close_time String? @db.VarChar(5)
+
   // Timestamps
   created_at DateTime  @default(now()) @db.Timestamp(6)
   updated_at DateTime? @updatedAt @db.Timestamp(6)
@@ -1501,43 +1534,51 @@ model AvailabilityOverride {
 }
 
 model BookingRequest {
-  id                      String                  @id @default(uuid()) @db.VarChar(36)
-  student_id              String
-  instructor_id           String
-  class_id                String
-  product_id              String?
-  lesson_type             String                  @db.VarChar(50)
-  requested_start         DateTime                @db.Timestamp(6)
-  requested_end           DateTime                @db.Timestamp(6)
-  pickup_location         String?                 @db.VarChar(200)
-  notes                   String?                 @db.VarChar(500)
-  status                  BookingRequestStatus    @default(PENDING)
-  price                   Decimal                 @db.Decimal(10, 2)
-  expires_at              DateTime                @db.Timestamp(6)
-  approved_start          DateTime?               @db.Timestamp(6)
-  approved_end            DateTime?               @db.Timestamp(6)
-  approved_lesson_type    String?                 @db.VarChar(50)
-  vehicle_id              String?
-  instructor_notes        String?                 @db.VarChar(500)
-  rejection_reason        String?                 @db.VarChar(500)
-  responded_at            DateTime?               @db.Timestamp(6)
-  appointment_id          String?                 @unique
-  created_at              DateTime                @default(now()) @db.Timestamp(6)
-  updated_at              DateTime                @updatedAt @db.Timestamp(6)
-  deleted_at              DateTime?               @db.Timestamp(6)
-  rejection_reason_enum   RejectionReason?
-  initiated_by            BookingRequestInitiator @default(STUDENT)
-  is_reschedule           Boolean                 @default(false)
-  original_appointment_id String?
-  original_end            DateTime?               @db.Timestamp(6)
-  original_start          DateTime?               @db.Timestamp(6)
-  appointment             TrainingAppointment?    @relation("BookingRequestAppointment", fields: [appointment_id], references: [id])
-  class                   Class                   @relation(fields: [class_id], references: [id])
-  instructor              DrivingInstructor       @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
-  original_appointment    TrainingAppointment?    @relation("RescheduleRequest", fields: [original_appointment_id], references: [id])
-  product                 PriceListEntryType?     @relation(fields: [product_id], references: [id])
-  student                 Student                 @relation(fields: [student_id], references: [id], onDelete: Cascade)
-  vehicle                 Vehicle?                @relation(fields: [vehicle_id], references: [id])
+  id                           String                  @id @default(uuid()) @db.VarChar(36)
+  student_id                   String
+  instructor_id                String
+  class_id                     String
+  product_id                   String?
+  lesson_type                  String                  @db.VarChar(50)
+  requested_start              DateTime                @db.Timestamp(6)
+  requested_end                DateTime                @db.Timestamp(6)
+  pickup_location              String?                 @db.VarChar(200)
+  notes                        String?                 @db.VarChar(500)
+  status                       BookingRequestStatus    @default(PENDING)
+  price                        Decimal                 @db.Decimal(10, 2)
+  expires_at                   DateTime                @db.Timestamp(6)
+  approved_start               DateTime?               @db.Timestamp(6)
+  approved_end                 DateTime?               @db.Timestamp(6)
+  approved_lesson_type         String?                 @db.VarChar(50)
+  vehicle_id                   String?
+  instructor_notes             String?                 @db.VarChar(500)
+  rejection_reason             String?                 @db.VarChar(500)
+  responded_at                 DateTime?               @db.Timestamp(6)
+  appointment_id               String?                 @unique
+  created_at                   DateTime                @default(now()) @db.Timestamp(6)
+  updated_at                   DateTime                @updatedAt @db.Timestamp(6)
+  deleted_at                   DateTime?               @db.Timestamp(6)
+  rejection_reason_enum        RejectionReason?
+  initiated_by                 BookingRequestInitiator @default(STUDENT)
+  is_reschedule                Boolean                 @default(false)
+  original_appointment_id      String?
+  original_end                 DateTime?               @db.Timestamp(6)
+  original_start               DateTime?               @db.Timestamp(6)
+  // Admin-initiated request fields
+  requires_instructor_approval Boolean?                @default(false)
+  requires_student_approval    Boolean?                @default(false)
+  instructor_approved_at       DateTime?               @db.Timestamp(6)
+  student_approved_at          DateTime?               @db.Timestamp(6)
+  rejected_by                  ApproverRole?
+  created_by_account_id        String?
+  appointment                  TrainingAppointment?    @relation("BookingRequestAppointment", fields: [appointment_id], references: [id])
+  created_by_account           Account?                @relation("AdminCreatedRequests", fields: [created_by_account_id], references: [id])
+  class                        Class                   @relation(fields: [class_id], references: [id])
+  instructor                   DrivingInstructor       @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+  original_appointment         TrainingAppointment?    @relation("RescheduleRequest", fields: [original_appointment_id], references: [id])
+  product                      PriceListEntryType?     @relation(fields: [product_id], references: [id])
+  student                      Student                 @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  vehicle                      Vehicle?                @relation(fields: [vehicle_id], references: [id])
 
   @@index([student_id, status])
   @@index([instructor_id, status])
@@ -2038,6 +2079,12 @@ enum BookingRequestStatus {
 enum BookingRequestInitiator {
   STUDENT
   INSTRUCTOR
+  ADMIN
+}
+
+enum ApproverRole {
+  INSTRUCTOR
+  STUDENT
 }
 
 enum CancellationRequestStatus {

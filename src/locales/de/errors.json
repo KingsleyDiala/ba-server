@@ -412,5 +412,14 @@
     "not_your_lesson": "Sie können nur Ihre eigenen Fahrstunden bewerten",
     "appointment_not_found": "Fahrstunde nicht gefunden",
     "no_instructor": "Dieser Fahrstunde ist kein Fahrlehrer zugewiesen"
+  },
+  "adminRequest": {
+    "not_found": "Terminanfrage nicht gefunden",
+    "already_processed": "Diese Anfrage wurde bereits bearbeitet",
+    "expired": "Diese Anfrage ist abgelaufen",
+    "rejectedByInstructor": "Vom Fahrlehrer abgelehnt",
+    "rejectedByStudent": "Vom Fahrschüler abgelehnt",
+    "not_authorized": "Sie sind nicht berechtigt, diese Aktion auszuführen",
+    "creation_failed": "Terminanfrage konnte nicht erstellt werden"
   }
 }

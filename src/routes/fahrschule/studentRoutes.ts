@@ -17,6 +17,7 @@ import {
   assignClassesToStudentController,
   removeClassFromStudentController,
   getStudentClassesController,
+  getStudentInvoicesController,
 } from "@/controllers/fahrschule/studentController.js";
 
 // Utility type to safely cast typed handlers to Express RequestHandler
@@ -177,6 +178,18 @@ studentRoutes.delete(
   authorizeAccountPermissions("WRITE_USERS"),
   auditLogMiddleware("Student"),
   asRequestHandler(removeClassFromStudentController)
+);
+
+// ============================================================================
+// Student Invoice Routes
+// ============================================================================
+
+// Get student's invoices
+studentRoutes.get(
+  "/:id/invoices",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_INVOICES"),
+  asRequestHandler(getStudentInvoicesController)
 );
 
 export default studentRoutes;

@@ -395,5 +395,14 @@
     "not_your_lesson": "You can only rate your own lessons",
     "appointment_not_found": "Lesson not found",
     "no_instructor": "No instructor assigned to this lesson"
+  },
+  "adminRequest": {
+    "not_found": "Appointment request not found",
+    "already_processed": "This request has already been processed",
+    "expired": "This request has expired",
+    "rejectedByInstructor": "Rejected by instructor",
+    "rejectedByStudent": "Rejected by student",
+    "not_authorized": "You are not authorized to perform this action",
+    "creation_failed": "Failed to create appointment request"
   }
 }

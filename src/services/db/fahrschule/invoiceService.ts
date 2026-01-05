@@ -8,6 +8,7 @@ import { Decimal } from "@prisma/client/runtime/library";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { getCompanySettings } from "./companySettings.js";
 
 // Invoice title based on type
 const INVOICE_TITLES: Record<InvoiceType, string> = {
@@ -64,6 +65,95 @@ function formatGermanDate(date: Date | null | undefined): string {
     month: "2-digit",
     year: "numeric",
   });
+}
+
+// Format day opening hours
+function formatDayHours(
+  isOpen: boolean | null | undefined,
+  openTime: string | null | undefined,
+  closeTime: string | null | undefined
+): string | null {
+  if (!isOpen) {
+    return null;
+  }
+  if (!openTime || !closeTime) {
+    return null;
+  }
+  return `${openTime} - ${closeTime}`;
+}
+
+// Build opening hours object from company settings
+function buildOpeningHours(settings: {
+  monday_is_open?: boolean | null;
+  monday_open_time?: string | null;
+  monday_close_time?: string | null;
+  tuesday_is_open?: boolean | null;
+  tuesday_open_time?: string | null;
+  tuesday_close_time?: string | null;
+  wednesday_is_open?: boolean | null;
+  wednesday_open_time?: string | null;
+  wednesday_close_time?: string | null;
+  thursday_is_open?: boolean | null;
+  thursday_open_time?: string | null;
+  thursday_close_time?: string | null;
+  friday_is_open?: boolean | null;
+  friday_open_time?: string | null;
+  friday_close_time?: string | null;
+  saturday_is_open?: boolean | null;
+  saturday_open_time?: string | null;
+  saturday_close_time?: string | null;
+  sunday_is_open?: boolean | null;
+  sunday_open_time?: string | null;
+  sunday_close_time?: string | null;
+}) {
+  const monday = formatDayHours(
+    settings.monday_is_open,
+    settings.monday_open_time,
+    settings.monday_close_time
+  );
+  const tuesday = formatDayHours(
+    settings.tuesday_is_open,
+    settings.tuesday_open_time,
+    settings.tuesday_close_time
+  );
+  const wednesday = formatDayHours(
+    settings.wednesday_is_open,
+    settings.wednesday_open_time,
+    settings.wednesday_close_time
+  );
+  const thursday = formatDayHours(
+    settings.thursday_is_open,
+    settings.thursday_open_time,
+    settings.thursday_close_time
+  );
+  const friday = formatDayHours(
+    settings.friday_is_open,
+    settings.friday_open_time,
+    settings.friday_close_time
+  );
+  const saturday = formatDayHours(
+    settings.saturday_is_open,
+    settings.saturday_open_time,
+    settings.saturday_close_time
+  );
+  const sunday = formatDayHours(
+    settings.sunday_is_open,
+    settings.sunday_open_time,
+    settings.sunday_close_time
+  );
+
+  const hasHours = !!(monday || tuesday || wednesday || thursday || friday || saturday || sunday);
+
+  return {
+    has_hours: hasHours,
+    monday,
+    tuesday,
+    wednesday,
+    thursday,
+    friday,
+    saturday,
+    sunday,
+  };
 }
 
 // Calculate invoice totals from line items
@@ -130,7 +220,10 @@ async function getInvoicePDFService(id: string) {
     );
   }
 
-  // Get branch info (from student or use defaults)
+  // Get company settings from database
+  const companySettings = await getCompanySettings();
+
+  // Get branch info (from student or use company settings as fallback)
   const branch = invoice.student?.branch;
 
   // Calculate totals from line items if they exist, otherwise from credit transactions
@@ -243,21 +336,26 @@ async function getInvoicePDFService(id: string) {
       voided_at: invoice.voided_at ? formatGermanDate(invoice.voided_at) : "",
       void_reason: invoice.void_reason || "",
       credit_note_number: "", // Could be fetched from related credit note
+      is_advance_payment: invoiceType === InvoiceType.ADVANCE_PAYMENT,
+      is_service: invoiceType === InvoiceType.SERVICE,
     },
     branch: {
-      name: branch?.name || "BA Bildungsakademie GmbH",
-      address: branch?.address || "Mittelhäuser Str. 70",
-      postcode: branch?.postcode || "99089",
-      city: branch?.city || "Erfurt",
-      phone: branch?.phone || "0361 71014601",
-      email: branch?.email || "service@ba-bildungsakademie.de",
-      website: "www.ba-bildungsakademie.de",
-      vat_number: "DE123456789", // Should come from branch/settings
-      tax_number: "151/123/12345", // Should come from branch/settings
-      owner_name: "Max Mustermann", // Should come from branch/settings
-      court_jurisdiction: branch?.city || "Erfurt",
+      // Prefer branch data, fall back to company settings
+      name: branch?.name || companySettings.company_name,
+      address: branch?.address || companySettings.address || "",
+      postcode: branch?.postcode || companySettings.postcode || "",
+      city: branch?.city || companySettings.city || "",
+      phone: branch?.phone || companySettings.company_phone_1 || "",
+      email: branch?.email || companySettings.company_email || "",
+      website: companySettings.company_website || "",
+      // Legal information from company settings
+      vat_number: companySettings.vat_number || "",
+      tax_number: companySettings.tax_id || "",
+      owner_name: companySettings.managing_directors || "",
+      court_jurisdiction: companySettings.registration_court || companySettings.city || "",
+      registration_number: companySettings.registration_number || "",
       accounting_contact: "Buchhaltung",
-      accounting_email: branch?.email || "buchhaltung@ba-bildungsakademie.de",
+      accounting_email: companySettings.company_email || "",
     },
     customer: invoice.student_id
       ? {
@@ -284,14 +382,16 @@ async function getInvoicePDFService(id: string) {
       license_class: licenseClass,
     },
     bank: {
-      name: "Sparkasse Mittelthüringen", // Should come from branch/settings
-      iban: "DE89 3704 0044 0532 0130 00", // Should come from branch/settings
-      bic: "COBADEFFXXX", // Should come from branch/settings
+      name: companySettings.bank_name || "",
+      iban: companySettings.bank_iban || "",
+      bic: companySettings.bank_bic || "",
+      account_holder: companySettings.bank_account_holder || companySettings.company_name,
     },
     document: {
       id: invoice.id,
       generated_date: formatGermanDate(new Date()),
     },
+    opening_hours: buildOpeningHours(companySettings),
   };
 
   // Load and compile template

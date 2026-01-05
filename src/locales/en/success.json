@@ -258,5 +258,12 @@
   "rating": {
     "created": "Thank you for your rating!",
     "skipped": "We'll remind you again later"
+  },
+  "adminRequest": {
+    "created": "Appointment request created successfully. Waiting for approval.",
+    "approvedByInstructor": "Approved by instructor",
+    "approvedByStudent": "Approved by student",
+    "fullyApproved": "Appointment approved and created",
+    "retrieved": "Appointment requests retrieved successfully"
   }
 }

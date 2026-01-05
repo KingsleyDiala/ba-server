@@ -114,6 +114,19 @@ jest.unstable_mockModule(
   })
 );
 
+// Mock the companySettings module for billing timing
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/companySettings.js",
+  () => ({
+    __esModule: true,
+    getBillingTiming: jest.fn().mockResolvedValue("IMMEDIATE"),
+    getCompanySettings: jest.fn().mockResolvedValue({
+      id: "company-settings-1",
+      billing_timing: "IMMEDIATE",
+    }),
+  })
+);
+
 describe("BookingRequest Service", () => {
   let bookingRequestService: typeof import("../../../../src/services/db/fahrschule/bookingRequest.js");
   let prisma: any;

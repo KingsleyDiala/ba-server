@@ -5,6 +5,7 @@ import {
   BookingRequestStatus,
   RejectionReason,
   PaymentTiming,
+  ApproverRole,
 } from "@prisma/client";
 import { getOrCreateSettings } from "./instructorBookingSettings.js";
 import { sendPushNotification, notificationTemplates } from "../../push-notification-service.js";
@@ -38,6 +39,9 @@ import { getLessonTypeRestrictions } from "./availabilityOverride.js";
 import { chargeStudentOrBenefactorOnCreate } from "@/services/utils/training-appointment/index.js";
 import { createServiceMessages } from "@/utils/service-translation-helper.js";
 import { validateStudentDocumentsForActivity } from "@/utils/document-validation-helper.js";
+import { getBillingTiming } from "./companySettings.js";
+import { createAppointmentInvoice } from "./appointmentInvoiceService.js";
+import { sendAppointmentConfirmationEmail } from "../../email/appointmentEmailService.js";
 
 // Type for creating a booking request
 export interface CreateBookingRequestData {
@@ -85,6 +89,71 @@ export interface CreateLessonOfferData {
   vehicle_id?: string;
   language?: string; // For localized error messages
 }
+
+// Type for creating an admin-initiated appointment request
+export interface CreateAdminAppointmentRequestData {
+  admin_account_id: string;
+  student_id: string;
+  instructor_id: string;
+  class_id: string;
+  product_id?: string;
+  lesson_type?: string;
+  requested_start: Date;
+  requested_end: Date;
+  price: number;
+  vehicle_id?: string;
+  notes?: string;
+  requires_instructor_approval: boolean;
+  requires_student_approval: boolean;
+  expires_in_hours?: number; // Default 48h
+  language?: string;
+}
+
+// Type for approving an admin-initiated request
+export interface ApproveAdminRequestData {
+  approver_role: "INSTRUCTOR" | "STUDENT";
+  notes?: string;
+}
+
+// Type for rejecting an admin-initiated request
+export interface RejectAdminRequestData {
+  approver_role: "INSTRUCTOR" | "STUDENT";
+  rejection_reason?: string;
+}
+
+// Type for admin request with relations (includes created_by_account)
+export type AdminRequestWithRelations = BookingRequest & {
+  student: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    telephone: string;
+    image?: { url: string } | null;
+  };
+  instructor: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+  };
+  class: {
+    id: string;
+    name: string;
+  };
+  product?: {
+    id: string;
+    name: string;
+  } | null;
+  vehicle?: {
+    id: string;
+    name: string;
+  } | null;
+  created_by_account?: {
+    id: string;
+    email: string;
+  } | null;
+};
 
 // Type for booking request with relations
 export type BookingRequestWithRelations = BookingRequest & {
@@ -431,7 +500,7 @@ async function getBookingRequests(
     status?: BookingRequestStatus | BookingRequestStatus[];
     start_date?: Date;
     end_date?: Date;
-    initiated_by?: "STUDENT" | "INSTRUCTOR"; // Allow filtering by initiator
+    initiated_by?: "STUDENT" | "INSTRUCTOR" | "ADMIN" | "ALL"; // Allow filtering by initiator, "ALL" for calendar
   },
   pagination: {
     page?: number;
@@ -444,11 +513,16 @@ async function getBookingRequests(
   const limit = pagination.limit || 20;
   const skip = (page - 1) * limit;
 
+  // Build initiated_by filter - "ALL" means no filter (for calendar display)
+  const initiatedByFilter =
+    filters.initiated_by === "ALL" ? undefined : filters.initiated_by || "STUDENT";
+
   const where: Prisma.BookingRequestWhereInput = {
     deleted_at: null,
     // Default to STUDENT-initiated only (booking requests, not lesson offers)
     // Lesson offers (INSTRUCTOR-initiated) are fetched via getStudentLessonOffers
-    initiated_by: filters.initiated_by || "STUDENT",
+    // Pass "ALL" to get all types (useful for calendar display)
+    ...(initiatedByFilter && { initiated_by: initiatedByFilter }),
     ...(filters.student_id && { student_id: filters.student_id }),
     ...(filters.instructor_id && { instructor_id: filters.instructor_id }),
     ...(filters.status && {
@@ -495,6 +569,7 @@ async function getBookingRequests(
           select: {
             id: true,
             name: true,
+            category: true,
           },
         },
         vehicle: {
@@ -687,8 +762,8 @@ async function approveBookingRequest(
     throw new Error("Booking request not found or not in pending status");
   }
 
-  // Get payment timing setting from branch (default to IMMEDIATE if not set)
-  const paymentTiming = request.student.branch?.payment_timing || PaymentTiming.IMMEDIATE;
+  // Get billing timing from company settings (default to IMMEDIATE if not set)
+  const billingTiming = await getBillingTiming(client);
 
   // Determine final values (use modifications if provided, otherwise use original)
   const finalStart = modifications.approved_start || request.requested_start;
@@ -776,12 +851,13 @@ async function approveBookingRequest(
   const hours = durationMinutes / minsPerHour;
   const priceValue = request.price || new Prisma.Decimal(0);
 
-  // Charge student/benefactor if payment timing is IMMEDIATE
+  // Charge student/benefactor based on billing timing setting
   let payerStudentId: string | null = null;
   let payerBenefactorId: string | null = null;
   let isCharged = false;
 
-  if (paymentTiming === PaymentTiming.IMMEDIATE && priceValue.greaterThan(0)) {
+  if (billingTiming === "IMMEDIATE" && priceValue.greaterThan(0)) {
+    // Charge immediately on booking confirmation
     const payerInfo = await chargeStudentOrBenefactorOnCreate(
       client,
       request.student,
@@ -792,8 +868,8 @@ async function approveBookingRequest(
     payerStudentId = payerInfo.payer_student_id;
     payerBenefactorId = payerInfo.payer_benefactor_id;
     isCharged = true;
-  } else if (paymentTiming === PaymentTiming.DEFERRED) {
-    // For deferred payments, just record who will be charged later
+  } else {
+    // ON_COMPLETION: Record who will be charged but don't charge yet
     if (request.student.benefactors.length > 0) {
       payerBenefactorId = request.student.benefactors[0].id;
     } else {
@@ -801,6 +877,10 @@ async function approveBookingRequest(
     }
     isCharged = false;
   }
+
+  // Map billing timing to payment timing enum for database storage
+  const paymentTimingValue =
+    billingTiming === "IMMEDIATE" ? PaymentTiming.IMMEDIATE : PaymentTiming.DEFERRED;
 
   // Create the training appointment
   const appointment = await client.trainingAppointment.create({
@@ -817,7 +897,7 @@ async function approveBookingRequest(
       notes: request.notes,
       instructor_notes: modifications.instructor_notes,
       status: "PLANNED",
-      payment_timing: paymentTiming,
+      payment_timing: paymentTimingValue,
       is_charged: isCharged,
       payer_student_id: payerStudentId,
       payer_benefactor_id: payerBenefactorId,
@@ -839,6 +919,55 @@ async function approveBookingRequest(
       updated_at: new Date(),
     },
   });
+
+  // Create invoice for the approved appointment (IMMEDIATE billing only)
+  let createdInvoiceId: string | undefined;
+
+  if (request.product_id && priceValue.greaterThan(0)) {
+    try {
+      if (billingTiming === "IMMEDIATE") {
+        // Calculate price per unit
+        const pricePerUnit = hours > 0 ? priceValue.dividedBy(hours) : priceValue;
+
+        const invoiceResult = await createAppointmentInvoice({
+          appointment_id: appointment.id,
+          student_id: request.student_id,
+          benefactor_id: payerBenefactorId || undefined,
+          product_id: request.product_id,
+          class_id: request.class_id,
+          units: Math.round(hours),
+          price_per_unit: pricePerUnit,
+          email_invoice: false, // Email sent separately with confirmation
+          language: "de",
+          description: finalLessonType || undefined,
+          billing_timing: "IMMEDIATE",
+          lesson_date: finalStart,
+        });
+        createdInvoiceId = invoiceResult.invoice_id;
+        console.log(`📧 Advance payment invoice created for approved booking ${appointment.id}`);
+      } else {
+        console.log(
+          `⏳ Invoice will be created on lesson completion for booking ${appointment.id} (ON_COMPLETION billing)`
+        );
+      }
+    } catch (error) {
+      // Log but don't fail - appointment creation is the primary operation
+      console.error("Failed to create appointment invoice for booking request:", error);
+    }
+  }
+
+  // Send appointment confirmation email to student (with invoice attached if created)
+  try {
+    await sendAppointmentConfirmationEmail({
+      appointmentId: appointment.id,
+      studentId: request.student_id,
+      invoiceId: createdInvoiceId,
+      attachInvoice: !!createdInvoiceId,
+    });
+  } catch (error) {
+    // Log but don't fail - push notifications are still sent
+    console.error("Failed to send appointment confirmation email:", error);
+  }
 
   // Send push notification and create in-app notification for student
   try {
@@ -1325,8 +1454,8 @@ async function acceptLessonOffer(
     throw new Error("Angebot nicht gefunden oder nicht mehr verfügbar");
   }
 
-  // Get payment timing setting from branch (default to IMMEDIATE if not set)
-  const paymentTiming = request.student.branch?.payment_timing || PaymentTiming.IMMEDIATE;
+  // Get billing timing from company settings (default to IMMEDIATE if not set)
+  const billingTiming = await getBillingTiming(client);
 
   // Check if offer has expired
   if (request.expires_at && new Date() > request.expires_at) {
@@ -1380,12 +1509,13 @@ async function acceptLessonOffer(
   const hours = durationMinutes / minsPerHour;
   const priceValue = request.price || new Prisma.Decimal(0);
 
-  // Charge student/benefactor if payment timing is IMMEDIATE
+  // Charge student/benefactor based on billing timing setting
   let payerStudentId: string | null = null;
   let payerBenefactorId: string | null = null;
   let isCharged = false;
 
-  if (paymentTiming === PaymentTiming.IMMEDIATE && priceValue.greaterThan(0)) {
+  if (billingTiming === "IMMEDIATE" && priceValue.greaterThan(0)) {
+    // Charge immediately on booking confirmation
     const payerInfo = await chargeStudentOrBenefactorOnCreate(
       client,
       request.student,
@@ -1396,8 +1526,8 @@ async function acceptLessonOffer(
     payerStudentId = payerInfo.payer_student_id;
     payerBenefactorId = payerInfo.payer_benefactor_id;
     isCharged = true;
-  } else if (paymentTiming === PaymentTiming.DEFERRED) {
-    // For deferred payments, just record who will be charged later
+  } else {
+    // ON_COMPLETION: Record who will be charged but don't charge yet
     if (request.student.benefactors.length > 0) {
       payerBenefactorId = request.student.benefactors[0].id;
     } else {
@@ -1405,6 +1535,10 @@ async function acceptLessonOffer(
     }
     isCharged = false;
   }
+
+  // Map billing timing to payment timing enum for storage
+  const paymentTimingValue =
+    billingTiming === "IMMEDIATE" ? PaymentTiming.IMMEDIATE : PaymentTiming.DEFERRED;
 
   const appointment = await client.trainingAppointment.create({
     data: {
@@ -1419,7 +1553,7 @@ async function acceptLessonOffer(
       price: request.price,
       notes: combinedNotes,
       status: "PLANNED",
-      payment_timing: paymentTiming,
+      payment_timing: paymentTimingValue,
       is_charged: isCharged,
       payer_student_id: payerStudentId,
       payer_benefactor_id: payerBenefactorId,
@@ -1436,6 +1570,48 @@ async function acceptLessonOffer(
       updated_at: new Date(),
     },
   });
+
+  // Create invoice if billing timing is IMMEDIATE and price > 0
+  let createdInvoiceId: string | undefined;
+  if (request.product_id && priceValue.greaterThan(0)) {
+    if (billingTiming === "IMMEDIATE") {
+      try {
+        const invoiceResult = await createAppointmentInvoice({
+          appointment_id: appointment.id,
+          student_id: request.student_id,
+          benefactor_id: payerBenefactorId || undefined,
+          product_id: request.product_id,
+          class_id: request.class_id,
+          units: Math.ceil(hours),
+          price_per_unit: priceValue.toNumber() / Math.max(1, Math.ceil(hours)),
+          email_invoice: false, // Will be sent with confirmation email instead
+          language: "de",
+          billing_timing: "IMMEDIATE",
+          lesson_date: request.requested_start,
+        });
+        createdInvoiceId = invoiceResult.invoice_id;
+        console.log(
+          `📄 Invoice ${invoiceResult.invoice_number} created for lesson offer acceptance`
+        );
+      } catch (invoiceError) {
+        console.error("Failed to create invoice for lesson offer:", invoiceError);
+        // Don't fail the lesson offer acceptance if invoice creation fails
+      }
+    }
+  }
+
+  // Send appointment confirmation email to student (if email notifications enabled)
+  try {
+    await sendAppointmentConfirmationEmail({
+      appointmentId: appointment.id,
+      studentId: request.student_id,
+      invoiceId: createdInvoiceId,
+      attachInvoice: !!createdInvoiceId,
+    });
+  } catch (emailError) {
+    console.error("Failed to send appointment confirmation email:", emailError);
+    // Don't fail the lesson offer acceptance if email fails
+  }
 
   // Send push notification and create in-app notification for instructor
   try {
@@ -3194,6 +3370,867 @@ async function getInstructorStudentRescheduleRequestsCount(
   });
 }
 
+// ============================================================================
+// Admin-Initiated Appointment Request Functions
+// ============================================================================
+
+/**
+ * Create an admin-initiated appointment request
+ * This creates a booking request that requires approval from instructor and/or student
+ * before becoming a confirmed appointment.
+ */
+async function createAdminAppointmentRequest(
+  data: CreateAdminAppointmentRequestData,
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+  const messages = createServiceMessages(data.language || "de");
+
+  // Validate that at least one approver is required
+  if (!data.requires_instructor_approval && !data.requires_student_approval) {
+    throw new Error("At least one approver must be required (instructor or student)");
+  }
+
+  // Validate entities exist
+  const [student, instructor, classData] = await Promise.all([
+    client.student.findFirst({
+      where: { id: data.student_id, deleted_at: null },
+      include: { benefactors: { where: { deleted_at: null } } },
+    }),
+    client.drivingInstructor.findFirst({
+      where: { id: data.instructor_id, deleted_at: null },
+    }),
+    client.class.findFirst({
+      where: { id: data.class_id, deleted_at: null },
+    }),
+  ]);
+
+  if (!student) {
+    throw new Error("Student not found");
+  }
+  if (!instructor) {
+    throw new Error("Instructor not found");
+  }
+  if (!classData) {
+    throw new Error("Class not found");
+  }
+
+  // Validate vehicle if provided
+  if (data.vehicle_id) {
+    const vehicleOwned = await checkVehicleBelongsToInstructor(
+      data.vehicle_id,
+      data.instructor_id,
+      client
+    );
+    if (!vehicleOwned) {
+      throw new Error(messages.booking.vehicleNotOwned());
+    }
+
+    const vehicleAvailable = await isVehicleAvailable(
+      data.vehicle_id,
+      data.requested_start,
+      data.requested_end,
+      undefined,
+      client
+    );
+    if (!vehicleAvailable) {
+      throw new Error(messages.booking.vehicleAlreadyBooked());
+    }
+  }
+
+  // Check for appointment conflicts
+  const conflicts = await checkAppointmentConflicts(
+    {
+      instructorId: data.instructor_id,
+      studentId: data.student_id,
+      vehicleId: data.vehicle_id,
+      start: data.requested_start,
+      end: data.requested_end,
+    },
+    client
+  );
+
+  if (conflicts.hasConflict) {
+    const conflictDescriptions = conflicts.conflicts.map(c => c.description).join("; ");
+    throw new Error(`Terminkonflikt: ${conflictDescriptions}`);
+  }
+
+  // Derive lesson type from product if not provided
+  let effectiveLessonType = data.lesson_type;
+  if (!effectiveLessonType && data.product_id) {
+    const product = await client.priceListEntryType.findUnique({
+      where: { id: data.product_id },
+      select: { category: true },
+    });
+    if (product?.category) {
+      const categoryToLessonType: Record<string, string> = {
+        PRACTICE: "NORMAL",
+        SPECIAL_TRIP: "SPECIAL",
+        THEORY: "THEORY",
+        EXAM: "EXAM",
+      };
+      effectiveLessonType = categoryToLessonType[product.category] || "NORMAL";
+    }
+  }
+  effectiveLessonType = effectiveLessonType || "NORMAL";
+
+  // Calculate expiry time
+  const expiryHours = data.expires_in_hours || 48;
+  const expiresAt = new Date();
+  expiresAt.setHours(expiresAt.getHours() + expiryHours);
+
+  // Create the booking request
+  const bookingRequest = await client.bookingRequest.create({
+    data: {
+      student_id: data.student_id,
+      instructor_id: data.instructor_id,
+      class_id: data.class_id,
+      product_id: data.product_id,
+      lesson_type: effectiveLessonType,
+      requested_start: data.requested_start,
+      requested_end: data.requested_end,
+      price: data.price,
+      vehicle_id: data.vehicle_id,
+      notes: data.notes,
+      expires_at: expiresAt,
+      status: "PENDING",
+      initiated_by: "ADMIN",
+      requires_instructor_approval: data.requires_instructor_approval,
+      requires_student_approval: data.requires_student_approval,
+      created_by_account_id: data.admin_account_id,
+    },
+  });
+
+  // Send notifications to required approvers
+  const lessonDate = formatDateDE(data.requested_start);
+  const lessonTime = formatTimeDE(data.requested_start);
+
+  // Notify instructor if approval is required
+  if (data.requires_instructor_approval) {
+    try {
+      const instructorAccountId = await getAccountId("INSTRUCTOR", data.instructor_id, client);
+      if (instructorAccountId) {
+        const studentName = `${student.first_name} ${student.last_name}`;
+
+        // Send push notification
+        const notification = notificationTemplates.newBookingRequest(
+          `Admin (${studentName})`,
+          lessonDate,
+          lessonTime
+        );
+
+        sendPushNotification(instructorAccountId, {
+          ...notification,
+          title: "Neue Terminanfrage von der Fahrschule",
+          body: `Neuer Termin mit ${studentName} am ${lessonDate} um ${lessonTime}. Ihre Genehmigung ist erforderlich.`,
+          data: {
+            ...notification.data,
+            entityId: bookingRequest.id,
+            screen: "/(instructor)/requests-offers",
+          },
+        }).catch(err =>
+          console.error("Failed to send push notification for admin request to instructor:", err)
+        );
+      }
+    } catch (notificationError) {
+      console.error("Error sending admin request notification to instructor:", notificationError);
+    }
+  }
+
+  // Notify student if approval is required
+  if (data.requires_student_approval) {
+    try {
+      const studentAccountId = await getAccountId("STUDENT", data.student_id, client);
+      if (studentAccountId) {
+        const instructorName = `${instructor.first_name} ${instructor.last_name}`;
+
+        // Send push notification
+        sendPushNotification(studentAccountId, {
+          title: "Neue Terminanfrage von der Fahrschule",
+          body: `Neuer Termin mit ${instructorName} am ${lessonDate} um ${lessonTime}. Ihre Genehmigung ist erforderlich.`,
+          data: {
+            type: "admin_request",
+            entityId: bookingRequest.id,
+            screen: "/(student)/requests-offers",
+          },
+        }).catch(err =>
+          console.error("Failed to send push notification for admin request to student:", err)
+        );
+      }
+    } catch (notificationError) {
+      console.error("Error sending admin request notification to student:", notificationError);
+    }
+  }
+
+  return bookingRequest;
+}
+
+/**
+ * Approve an admin-initiated appointment request
+ * Handles approval from instructor or student.
+ * If both must approve, waits for both before creating the appointment.
+ */
+async function approveAdminRequest(
+  requestId: string,
+  approverId: string, // Entity ID (instructor_id or student_id)
+  data: ApproveAdminRequestData,
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+
+  const request = await client.bookingRequest.findFirst({
+    where: {
+      id: requestId,
+      initiated_by: "ADMIN",
+      status: "PENDING",
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        include: {
+          benefactors: { where: { deleted_at: null } },
+        },
+      },
+      instructor: {
+        select: { id: true, first_name: true, last_name: true },
+      },
+      class: true,
+    },
+  });
+
+  if (!request) {
+    throw new Error("Admin request not found or not in pending status");
+  }
+
+  // Verify the approver has authority
+  if (data.approver_role === "INSTRUCTOR") {
+    if (request.instructor_id !== approverId) {
+      throw new Error("You are not authorized to approve this request as instructor");
+    }
+    if (!request.requires_instructor_approval) {
+      throw new Error("This request does not require instructor approval");
+    }
+    if (request.instructor_approved_at) {
+      throw new Error("Instructor has already approved this request");
+    }
+  } else if (data.approver_role === "STUDENT") {
+    if (request.student_id !== approverId) {
+      throw new Error("You are not authorized to approve this request as student");
+    }
+    if (!request.requires_student_approval) {
+      throw new Error("This request does not require student approval");
+    }
+    if (request.student_approved_at) {
+      throw new Error("Student has already approved this request");
+    }
+  }
+
+  const now = new Date();
+
+  // Update the approval timestamp
+  const updateData: Prisma.BookingRequestUpdateInput = {
+    updated_at: now,
+  };
+
+  if (data.approver_role === "INSTRUCTOR") {
+    updateData.instructor_approved_at = now;
+    if (data.notes) {
+      updateData.instructor_notes = data.notes;
+    }
+  } else {
+    updateData.student_approved_at = now;
+    if (data.notes) {
+      updateData.notes = request.notes ? `${request.notes}\n${data.notes}` : data.notes;
+    }
+  }
+
+  // Check if this completes all required approvals
+  const instructorApproved =
+    !request.requires_instructor_approval ||
+    request.instructor_approved_at ||
+    data.approver_role === "INSTRUCTOR";
+
+  const studentApproved =
+    !request.requires_student_approval ||
+    request.student_approved_at ||
+    data.approver_role === "STUDENT";
+
+  const allApproved = instructorApproved && studentApproved;
+
+  if (allApproved) {
+    // All approvals received - create the appointment
+    updateData.status = "APPROVED";
+    updateData.responded_at = now;
+
+    // Get billing timing from company settings
+    const billingTiming = await getBillingTiming(client);
+
+    // Calculate hours for charging
+    const start =
+      typeof request.requested_start === "string"
+        ? parseISO(request.requested_start)
+        : request.requested_start;
+    const end =
+      typeof request.requested_end === "string"
+        ? parseISO(request.requested_end)
+        : request.requested_end;
+    const durationMinutes = differenceInMinutes(end, start);
+
+    // Get training hours config
+    const trainingHour = await client.trainingHours.findFirst({
+      where: {
+        class_id: request.class_id,
+        product_id: request.product_id,
+      },
+    });
+
+    const minsPerHour = trainingHour?.mins_per_hour || 45;
+    const hours = durationMinutes / minsPerHour;
+    const priceValue = request.price || new Prisma.Decimal(0);
+
+    // Charge student/benefactor based on billing timing
+    let payerStudentId: string | null = null;
+    let payerBenefactorId: string | null = null;
+    let isCharged = false;
+
+    if (billingTiming === "IMMEDIATE" && priceValue.greaterThan(0)) {
+      const payerInfo = await chargeStudentOrBenefactorOnCreate(
+        client,
+        request.student,
+        request.student.benefactors,
+        priceValue,
+        hours
+      );
+      payerStudentId = payerInfo.payer_student_id;
+      payerBenefactorId = payerInfo.payer_benefactor_id;
+      isCharged = true;
+    } else {
+      if (request.student.benefactors.length > 0) {
+        payerBenefactorId = request.student.benefactors[0].id;
+      } else {
+        payerStudentId = request.student_id;
+      }
+      isCharged = false;
+    }
+
+    const paymentTimingValue =
+      billingTiming === "IMMEDIATE" ? PaymentTiming.IMMEDIATE : PaymentTiming.DEFERRED;
+
+    // Create the training appointment
+    const appointment = await client.trainingAppointment.create({
+      data: {
+        type: request.lesson_type || "NORMAL",
+        start: request.requested_start,
+        end: request.requested_end,
+        student_id: request.student_id,
+        instructor_id: request.instructor_id,
+        class_id: request.class_id,
+        vehicle_id: request.vehicle_id,
+        product_id: request.product_id,
+        price: request.price,
+        notes: request.notes,
+        instructor_notes: request.instructor_notes,
+        status: "PLANNED",
+        payment_timing: paymentTimingValue,
+        is_charged: isCharged,
+        payer_student_id: payerStudentId,
+        payer_benefactor_id: payerBenefactorId,
+      },
+    });
+
+    // Update the booking request with appointment reference
+    await client.bookingRequest.update({
+      where: { id: requestId },
+      data: {
+        status: updateData.status,
+        responded_at: updateData.responded_at,
+        updated_at: updateData.updated_at,
+        instructor_approved_at: updateData.instructor_approved_at,
+        student_approved_at: updateData.student_approved_at,
+        instructor_notes: updateData.instructor_notes,
+        notes: updateData.notes,
+        appointment_id: appointment.id,
+      },
+    });
+
+    // Create invoice for the approved appointment
+    // Only create invoice now for IMMEDIATE billing; ON_COMPLETION invoices are created when lesson completes
+    let createdInvoiceId: string | undefined;
+
+    if (request.product_id && priceValue.greaterThan(0)) {
+      try {
+        const currentBillingTiming = await getBillingTiming(client);
+
+        if (currentBillingTiming === "IMMEDIATE") {
+          // Calculate price per unit
+          const pricePerUnit = hours > 0 ? priceValue.dividedBy(hours) : priceValue;
+
+          const invoiceResult = await createAppointmentInvoice({
+            appointment_id: appointment.id,
+            student_id: request.student_id,
+            benefactor_id: payerBenefactorId || undefined,
+            product_id: request.product_id,
+            class_id: request.class_id,
+            units: Math.round(hours),
+            price_per_unit: pricePerUnit,
+            email_invoice: false, // Admin requests create DRAFT invoices - email sent separately with confirmation
+            language: "de",
+            description: request.lesson_type || undefined,
+            billing_timing: "IMMEDIATE",
+            lesson_date: request.requested_start,
+          });
+          createdInvoiceId = invoiceResult.invoice_id;
+          console.log(
+            `📧 Advance payment invoice created for admin-approved appointment ${appointment.id}`
+          );
+        } else {
+          console.log(
+            `⏳ Invoice will be created on lesson completion for admin-approved appointment ${appointment.id} (ON_COMPLETION billing)`
+          );
+        }
+      } catch (error) {
+        // Log but don't fail - appointment creation is the primary operation
+        console.error("Failed to create appointment invoice for admin request:", error);
+      }
+    }
+
+    // Send appointment confirmation email to student (with invoice attached if created)
+    try {
+      await sendAppointmentConfirmationEmail({
+        appointmentId: appointment.id,
+        studentId: request.student_id,
+        invoiceId: createdInvoiceId,
+        attachInvoice: !!createdInvoiceId, // Attach invoice if one was created
+      });
+    } catch (error) {
+      // Log but don't fail - push notifications are still sent
+      console.error("Failed to send appointment confirmation email:", error);
+    }
+
+    // Notify all parties that the appointment is confirmed
+    const lessonDate = formatDateDE(request.requested_start);
+
+    // Notify instructor
+    try {
+      const instructorAccountId = await getAccountId("INSTRUCTOR", request.instructor_id, client);
+      if (instructorAccountId) {
+        const studentName = `${request.student.first_name} ${request.student.last_name}`;
+        sendPushNotification(instructorAccountId, {
+          title: "Termin bestätigt",
+          body: `Der Termin mit ${studentName} am ${lessonDate} wurde bestätigt.`,
+          data: {
+            type: "admin_request_approved",
+            entityId: appointment.id,
+            screen: "/(instructor)/lessons",
+          },
+        }).catch(err => console.error("Failed to send approval notification to instructor:", err));
+      }
+    } catch (err) {
+      console.error("Error sending approval notification to instructor:", err);
+    }
+
+    // Notify student
+    try {
+      const studentAccountId = await getAccountId("STUDENT", request.student_id, client);
+      if (studentAccountId) {
+        const instructorName = `${request.instructor.first_name} ${request.instructor.last_name}`;
+        sendPushNotification(studentAccountId, {
+          title: "Termin bestätigt",
+          body: `Der Termin mit ${instructorName} am ${lessonDate} wurde bestätigt.`,
+          data: {
+            type: "admin_request_approved",
+            entityId: appointment.id,
+            screen: "/(student)/lessons",
+          },
+        }).catch(err => console.error("Failed to send approval notification to student:", err));
+      }
+    } catch (err) {
+      console.error("Error sending approval notification to student:", err);
+    }
+
+    // Return the updated request (already updated above with appointment_id)
+    return await client.bookingRequest.findFirstOrThrow({
+      where: { id: requestId },
+    });
+  }
+
+  // Partial approval - notify the other party
+  const lessonDate = formatDateDE(request.requested_start);
+
+  if (data.approver_role === "INSTRUCTOR" && request.requires_student_approval) {
+    // Instructor approved, waiting for student
+    try {
+      const studentAccountId = await getAccountId("STUDENT", request.student_id, client);
+      if (studentAccountId) {
+        const instructorName = `${request.instructor.first_name} ${request.instructor.last_name}`;
+        sendPushNotification(studentAccountId, {
+          title: "Fahrlehrer hat zugestimmt",
+          body: `${instructorName} hat den Termin am ${lessonDate} genehmigt. Ihre Zustimmung steht noch aus.`,
+          data: {
+            type: "admin_request_partial_approval",
+            entityId: request.id,
+            screen: "/(student)/requests-offers",
+          },
+        }).catch(err => console.error("Failed to send partial approval notification:", err));
+      }
+    } catch (err) {
+      console.error("Error sending partial approval notification:", err);
+    }
+  } else if (data.approver_role === "STUDENT" && request.requires_instructor_approval) {
+    // Student approved, waiting for instructor
+    try {
+      const instructorAccountId = await getAccountId("INSTRUCTOR", request.instructor_id, client);
+      if (instructorAccountId) {
+        const studentName = `${request.student.first_name} ${request.student.last_name}`;
+        sendPushNotification(instructorAccountId, {
+          title: "Fahrschüler hat zugestimmt",
+          body: `${studentName} hat den Termin am ${lessonDate} genehmigt. Ihre Zustimmung steht noch aus.`,
+          data: {
+            type: "admin_request_partial_approval",
+            entityId: request.id,
+            screen: "/(instructor)/requests-offers",
+          },
+        }).catch(err => console.error("Failed to send partial approval notification:", err));
+      }
+    } catch (err) {
+      console.error("Error sending partial approval notification:", err);
+    }
+  }
+
+  // Update the booking request
+  const updatedRequest = await client.bookingRequest.update({
+    where: { id: requestId },
+    data: updateData,
+  });
+
+  return updatedRequest;
+}
+
+/**
+ * Reject an admin-initiated appointment request
+ * If either party rejects, the entire request is cancelled.
+ */
+async function rejectAdminRequest(
+  requestId: string,
+  rejecterId: string, // Entity ID (instructor_id or student_id)
+  data: RejectAdminRequestData,
+  tx?: Prisma.TransactionClient
+): Promise<BookingRequest> {
+  const client = tx || prisma;
+
+  const request = await client.bookingRequest.findFirst({
+    where: {
+      id: requestId,
+      initiated_by: "ADMIN",
+      status: "PENDING",
+      deleted_at: null,
+    },
+    include: {
+      student: {
+        select: { first_name: true, last_name: true },
+      },
+      instructor: {
+        select: { first_name: true, last_name: true },
+      },
+      created_by_account: {
+        select: { id: true, email: true },
+      },
+    },
+  });
+
+  if (!request) {
+    throw new Error("Admin request not found or not in pending status");
+  }
+
+  // Verify the rejecter has authority
+  if (data.approver_role === "INSTRUCTOR") {
+    if (request.instructor_id !== rejecterId) {
+      throw new Error("You are not authorized to reject this request as instructor");
+    }
+    if (!request.requires_instructor_approval) {
+      throw new Error("This request does not require instructor approval");
+    }
+  } else if (data.approver_role === "STUDENT") {
+    if (request.student_id !== rejecterId) {
+      throw new Error("You are not authorized to reject this request as student");
+    }
+    if (!request.requires_student_approval) {
+      throw new Error("This request does not require student approval");
+    }
+  }
+
+  // Update the booking request to rejected
+  const updatedRequest = await client.bookingRequest.update({
+    where: { id: requestId },
+    data: {
+      status: "REJECTED",
+      rejected_by: data.approver_role as ApproverRole,
+      rejection_reason: data.rejection_reason || null,
+      responded_at: new Date(),
+      updated_at: new Date(),
+    },
+  });
+
+  const lessonDate = formatDateDE(request.requested_start);
+  const lessonTime = formatTimeDE(request.requested_start);
+  const rejecterName =
+    data.approver_role === "INSTRUCTOR"
+      ? `${request.instructor.first_name} ${request.instructor.last_name}`
+      : `${request.student.first_name} ${request.student.last_name}`;
+  const rejecterType = data.approver_role === "INSTRUCTOR" ? "Fahrlehrer" : "Fahrschüler";
+
+  // Notify the other party about rejection
+  if (data.approver_role === "INSTRUCTOR" && request.requires_student_approval) {
+    // Instructor rejected - notify student
+    try {
+      const studentAccountId = await getAccountId("STUDENT", request.student_id, client);
+      if (studentAccountId) {
+        sendPushNotification(studentAccountId, {
+          title: "Terminanfrage abgelehnt",
+          body: `${rejecterName} hat den Termin am ${lessonDate} abgelehnt.`,
+          data: {
+            type: "admin_request_rejected",
+            entityId: request.id,
+            screen: "/(student)/requests-offers",
+          },
+        }).catch(err => console.error("Failed to send rejection notification to student:", err));
+      }
+    } catch (err) {
+      console.error("Error sending rejection notification to student:", err);
+    }
+  } else if (data.approver_role === "STUDENT" && request.requires_instructor_approval) {
+    // Student rejected - notify instructor
+    try {
+      const instructorAccountId = await getAccountId("INSTRUCTOR", request.instructor_id, client);
+      if (instructorAccountId) {
+        sendPushNotification(instructorAccountId, {
+          title: "Terminanfrage abgelehnt",
+          body: `${rejecterName} hat den Termin am ${lessonDate} abgelehnt.`,
+          data: {
+            type: "admin_request_rejected",
+            entityId: request.id,
+            screen: "/(instructor)/requests-offers",
+          },
+        }).catch(err => console.error("Failed to send rejection notification to instructor:", err));
+      }
+    } catch (err) {
+      console.error("Error sending rejection notification to instructor:", err);
+    }
+  }
+
+  // Notify admin (created_by_account) about rejection
+  if (request.created_by_account_id) {
+    try {
+      sendPushNotification(request.created_by_account_id, {
+        title: "Terminanfrage abgelehnt",
+        body: `${rejecterType} ${rejecterName} hat den Termin am ${lessonDate} um ${lessonTime} abgelehnt.${
+          data.rejection_reason ? ` Grund: ${data.rejection_reason}` : ""
+        }`,
+        data: {
+          type: "admin_request_rejected",
+          entityId: request.id,
+        },
+      }).catch(err => console.error("Failed to send rejection notification to admin:", err));
+    } catch (err) {
+      console.error("Error sending rejection notification to admin:", err);
+    }
+  }
+
+  return updatedRequest;
+}
+
+/**
+ * Get pending admin requests for an instructor
+ */
+async function getAdminRequestsForInstructor(
+  instructorId: string,
+  tx?: Prisma.TransactionClient
+): Promise<{ data: AdminRequestWithRelations[]; count: number }> {
+  const client = tx || prisma;
+
+  const where: Prisma.BookingRequestWhereInput = {
+    instructor_id: instructorId,
+    initiated_by: "ADMIN",
+    requires_instructor_approval: true,
+    instructor_approved_at: null, // Not yet approved by instructor
+    status: "PENDING",
+    deleted_at: null,
+    expires_at: { gt: new Date() },
+  };
+
+  const [data, count] = await Promise.all([
+    client.bookingRequest.findMany({
+      where,
+      include: {
+        student: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+            telephone: true,
+            image: { select: { url: true } },
+          },
+        },
+        instructor: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+          },
+        },
+        class: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        product: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        created_by_account: {
+          select: {
+            id: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { created_at: "desc" },
+    }),
+    client.bookingRequest.count({ where }),
+  ]);
+
+  return { data: data as AdminRequestWithRelations[], count };
+}
+
+/**
+ * Get pending admin requests count for an instructor
+ */
+async function getAdminRequestsCountForInstructor(
+  instructorId: string,
+  tx?: Prisma.TransactionClient
+): Promise<number> {
+  const client = tx || prisma;
+
+  return client.bookingRequest.count({
+    where: {
+      instructor_id: instructorId,
+      initiated_by: "ADMIN",
+      requires_instructor_approval: true,
+      instructor_approved_at: null,
+      status: "PENDING",
+      deleted_at: null,
+      expires_at: { gt: new Date() },
+    },
+  });
+}
+
+/**
+ * Get pending admin requests for a student
+ */
+async function getAdminRequestsForStudent(
+  studentId: string,
+  tx?: Prisma.TransactionClient
+): Promise<{ data: AdminRequestWithRelations[]; count: number }> {
+  const client = tx || prisma;
+
+  const where: Prisma.BookingRequestWhereInput = {
+    student_id: studentId,
+    initiated_by: "ADMIN",
+    requires_student_approval: true,
+    student_approved_at: null, // Not yet approved by student
+    status: "PENDING",
+    deleted_at: null,
+    expires_at: { gt: new Date() },
+  };
+
+  const [data, count] = await Promise.all([
+    client.bookingRequest.findMany({
+      where,
+      include: {
+        student: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+            telephone: true,
+            image: { select: { url: true } },
+          },
+        },
+        instructor: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            email: true,
+          },
+        },
+        class: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        product: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        created_by_account: {
+          select: {
+            id: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { created_at: "desc" },
+    }),
+    client.bookingRequest.count({ where }),
+  ]);
+
+  return { data: data as AdminRequestWithRelations[], count };
+}
+
+/**
+ * Get pending admin requests count for a student
+ */
+async function getAdminRequestsCountForStudent(
+  studentId: string,
+  tx?: Prisma.TransactionClient
+): Promise<number> {
+  const client = tx || prisma;
+
+  return client.bookingRequest.count({
+    where: {
+      student_id: studentId,
+      initiated_by: "ADMIN",
+      requires_student_approval: true,
+      student_approved_at: null,
+      status: "PENDING",
+      deleted_at: null,
+      expires_at: { gt: new Date() },
+    },
+  });
+}
+
 export {
   createBookingRequest,
   getBookingRequests,
@@ -3227,4 +4264,12 @@ export {
   withdrawStudentRescheduleRequest,
   getInstructorStudentRescheduleRequests,
   getInstructorStudentRescheduleRequestsCount,
+  // Admin-initiated appointment request functions
+  createAdminAppointmentRequest,
+  approveAdminRequest,
+  rejectAdminRequest,
+  getAdminRequestsForInstructor,
+  getAdminRequestsCountForInstructor,
+  getAdminRequestsForStudent,
+  getAdminRequestsCountForStudent,
 };

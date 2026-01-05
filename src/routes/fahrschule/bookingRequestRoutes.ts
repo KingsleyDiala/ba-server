@@ -21,6 +21,16 @@ import {
   getStudentRescheduleRequestsCountHandler,
   getInstructorRescheduleRequestsHandler,
   getInstructorRescheduleRequestsCountHandler,
+  // Admin appointment request handlers
+  createAdminAppointmentRequestHandler,
+  approveAdminRequestAsInstructorHandler,
+  approveAdminRequestAsStudentHandler,
+  rejectAdminRequestAsInstructorHandler,
+  rejectAdminRequestAsStudentHandler,
+  getAdminRequestsForInstructorHandler,
+  getAdminRequestsCountForInstructorHandler,
+  getAdminRequestsForStudentHandler,
+  getAdminRequestsCountForStudentHandler,
 } from "@/controllers/fahrschule/bookingRequestController.js";
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
@@ -169,6 +179,74 @@ bookingRequestRoutes.patch(
   authenticateAccount,
   auditLogMiddleware("BookingRequest"),
   withdrawRescheduleRequestHandler
+);
+
+// ============================================================================
+// Admin Appointment Request Routes
+// ============================================================================
+
+// Create an admin-initiated appointment request (Admin/Owner)
+bookingRequestRoutes.post(
+  "/admin",
+  authenticateAccount,
+  auditLogMiddleware("BookingRequest"),
+  createAdminAppointmentRequestHandler
+);
+
+// Get pending admin requests for instructor
+bookingRequestRoutes.get(
+  "/admin/instructor",
+  authenticateAccount,
+  getAdminRequestsForInstructorHandler
+);
+
+// Get pending admin requests count for instructor
+bookingRequestRoutes.get(
+  "/admin/instructor/count",
+  authenticateAccount,
+  getAdminRequestsCountForInstructorHandler
+);
+
+// Get pending admin requests for student
+bookingRequestRoutes.get("/admin/student", authenticateAccount, getAdminRequestsForStudentHandler);
+
+// Get pending admin requests count for student
+bookingRequestRoutes.get(
+  "/admin/student/count",
+  authenticateAccount,
+  getAdminRequestsCountForStudentHandler
+);
+
+// Approve an admin request (Instructor)
+bookingRequestRoutes.post(
+  "/admin/:id/approve-instructor",
+  authenticateAccount,
+  auditLogMiddleware("BookingRequest"),
+  approveAdminRequestAsInstructorHandler
+);
+
+// Approve an admin request (Student)
+bookingRequestRoutes.post(
+  "/admin/:id/approve-student",
+  authenticateAccount,
+  auditLogMiddleware("BookingRequest"),
+  approveAdminRequestAsStudentHandler
+);
+
+// Reject an admin request (Instructor)
+bookingRequestRoutes.post(
+  "/admin/:id/reject-instructor",
+  authenticateAccount,
+  auditLogMiddleware("BookingRequest"),
+  rejectAdminRequestAsInstructorHandler
+);
+
+// Reject an admin request (Student)
+bookingRequestRoutes.post(
+  "/admin/:id/reject-student",
+  authenticateAccount,
+  auditLogMiddleware("BookingRequest"),
+  rejectAdminRequestAsStudentHandler
 );
 
 export default bookingRequestRoutes;

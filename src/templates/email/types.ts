@@ -371,6 +371,62 @@ export interface DocumentRejectedEmailData {
 }
 
 // ==========================================
+// APPOINTMENT CONFIRMATION EMAIL TYPES
+// ==========================================
+
+/**
+ * Appointment confirmation/reminder email data
+ */
+export interface AppointmentConfirmationEmailData {
+  /** Student's first name */
+  studentFirstName: string;
+  /** Appointment type (confirmation/reminder) */
+  emailType: "confirmation" | "reminder";
+  /** Reminder period for reminder emails (e.g., "in 24 Stunden") */
+  reminderPeriod?: string;
+  /** Day abbreviation (e.g., "Mo") */
+  appointmentDay: string;
+  /** Day number (e.g., "15") */
+  appointmentDate: string;
+  /** Month abbreviation (e.g., "Jan") */
+  appointmentMonth: string;
+  /** Full formatted date (e.g., "Montag, 15. Januar 2024") */
+  appointmentFullDate: string;
+  /** Start time (e.g., "10:00") */
+  appointmentStartTime: string;
+  /** End time (e.g., "11:30") */
+  appointmentEndTime: string;
+  /** Lesson/appointment type (e.g., "Praktische Fahrstunde") */
+  appointmentType: string;
+  /** Instructor first name */
+  instructorFirstName: string;
+  /** Instructor last name */
+  instructorLastName: string;
+  /** Class name (e.g., "Klasse B") */
+  className?: string;
+  /** Class category (e.g., "PKW") */
+  classCategory?: string;
+  /** Vehicle name (e.g., "VW Golf") */
+  vehicleName?: string;
+  /** Vehicle license plate (e.g., "HH-AB 123") */
+  vehicleLicensePlate?: string;
+  /** Meeting location/pickup point */
+  appointmentLocation?: string;
+  /** Additional notes */
+  appointmentNotes?: string;
+  /** Google Calendar link */
+  googleCalendarLink?: string;
+  /** Outlook Calendar link */
+  outlookCalendarLink?: string;
+  /** Apple Calendar link */
+  appleCalendarLink?: string;
+  /** Branch name */
+  branchName?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+// ==========================================
 // ADMIN EMAIL TYPES
 // ==========================================
 

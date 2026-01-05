@@ -56,6 +56,8 @@ import {
   DEFAULT_BENEFACTOR_CREDIT_LIMIT,
 } from "./paymentService.js";
 import { translateError } from "@/utils/translate.js";
+import { getBillingTiming } from "./companySettings.js";
+import { createAppointmentInvoice } from "./appointmentInvoiceService.js";
 
 // Return all training appointments
 async function getAllTrainingAppointments() {
@@ -396,7 +398,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
     throw new BadRequestError(bookingEligibility.reason || "Booking not allowed");
   }
 
-  return await prisma.$transaction(
+  const result = await prisma.$transaction(
     async tx => {
       const instructor = await tx.drivingInstructor.findUnique({
         where: { id: payload.instructor, deleted_at: null },
@@ -544,13 +546,34 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
         }
       }
 
-      const { payer_student_id, payer_benefactor_id } = await chargeStudentOrBenefactorOnCreate(
-        tx,
-        student,
-        student.benefactors,
-        price,
-        hours
-      );
+      // Get billing timing from company settings
+      const billingTiming = await getBillingTiming(tx);
+
+      let payer_student_id: string | null = null;
+      let payer_benefactor_id: string | null = null;
+      let isCharged = false;
+
+      if (billingTiming === "IMMEDIATE" && price.greaterThan(0)) {
+        // Charge immediately on admin-created confirmed lesson
+        const payerInfo = await chargeStudentOrBenefactorOnCreate(
+          tx,
+          student,
+          student.benefactors,
+          price,
+          hours
+        );
+        payer_student_id = payerInfo.payer_student_id;
+        payer_benefactor_id = payerInfo.payer_benefactor_id;
+        isCharged = true;
+      } else {
+        // ON_COMPLETION: Record who will be charged but don't charge yet
+        if (hasBenefactor) {
+          payer_benefactor_id = student.benefactors[0].id;
+        } else {
+          payer_student_id = student.id;
+        }
+        isCharged = false;
+      }
 
       if (isInstructorUnavailable(instructor as any, start)) {
         throw new ConflictError(
@@ -632,6 +655,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
                 payer_student_id,
                 payer_benefactor_id,
                 price,
+                is_charged: isCharged,
               },
             },
           },
@@ -644,9 +668,14 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
           },
         });
 
-        return { data: updatedStudent.appointments[0], isOverlapping: false };
+        return {
+          data: updatedStudent.appointments[0],
+          isOverlapping: false,
+          pricePerUnit: priceListItem.main_class_price,
+          benefactorId: payer_benefactor_id,
+        };
       } else {
-        return { data: isAvailable, isOverlapping: true };
+        return { data: isAvailable, isOverlapping: true, pricePerUnit: null, benefactorId: null };
       }
     },
     {
@@ -654,6 +683,45 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
       timeout: 15000, // 15 seconds
     }
   );
+
+  // Create invoice if appointment was successfully created (not overlapping)
+  // Only create invoice on booking for IMMEDIATE billing timing
+  if (!result.isOverlapping && result.data && result.pricePerUnit !== null) {
+    try {
+      const billingTiming = await getBillingTiming();
+
+      // Only create invoice immediately for IMMEDIATE billing
+      // ON_COMPLETION invoices are created when the lesson is completed
+      if (billingTiming === "IMMEDIATE") {
+        const appointment = result.data;
+        await createAppointmentInvoice({
+          appointment_id: appointment.id,
+          student_id: payload.student,
+          benefactor_id: result.benefactorId || undefined,
+          product_id: payload.product_id,
+          class_id: payload.class,
+          units: payload.units,
+          price_per_unit: result.pricePerUnit,
+          email_invoice: payload.email_invoice,
+          language,
+          description: appointment.type || undefined,
+          billing_timing: "IMMEDIATE",
+          lesson_date: new Date(payload.start),
+        });
+        console.log(`📧 Advance payment invoice created for appointment ${appointment.id}`);
+      } else {
+        console.log(
+          `⏳ Invoice will be created on lesson completion for appointment ${result.data.id} (ON_COMPLETION billing)`
+        );
+      }
+    } catch (error) {
+      // Log but don't fail - appointment creation is the primary operation
+      console.error("Failed to create appointment invoice:", error);
+    }
+  }
+
+  // Return original format (without pricePerUnit to maintain API compatibility)
+  return { data: result.data, isOverlapping: result.isOverlapping };
 }
 
 async function updateDriveAppointment(
@@ -1340,7 +1408,14 @@ async function completeLesson(
   return await prisma.$transaction(async tx => {
     const appointment = await tx.trainingAppointment.findUnique({
       where: { id: appointmentId, deleted_at: null },
-      include: { instructor: true },
+      include: {
+        instructor: true,
+        student: {
+          include: {
+            benefactors: true,
+          },
+        },
+      },
     });
 
     if (!appointment) {
@@ -1370,13 +1445,67 @@ async function completeLesson(
       );
     }
 
-    // Update appointment to COMPLETED
+    // Check if we need to charge on completion
+    const billingTiming = await getBillingTiming(tx);
+    const priceValue = appointment.price
+      ? new Prisma.Decimal(appointment.price)
+      : new Prisma.Decimal(0);
+    const shouldChargeNow =
+      billingTiming === "ON_COMPLETION" && !appointment.is_charged && priceValue.greaterThan(0);
+
+    // Calculate hours/units for charging if needed
+    let chargeApplied = false;
+    let calculatedUnits = 1;
+    if (shouldChargeNow && appointment.student) {
+      const start = new Date(appointment.start);
+      const end = new Date(appointment.end);
+      const durationMinutes = differenceInMinutes(end, start);
+      // Default to 45 minutes per unit
+      const minsPerHour = 45;
+      calculatedUnits = durationMinutes / minsPerHour;
+
+      // Charge the student or benefactor
+      await chargeStudentOrBenefactorOnCreate(
+        tx,
+        appointment.student,
+        appointment.student.benefactors,
+        priceValue,
+        calculatedUnits
+      );
+      chargeApplied = true;
+
+      // Create SERVICE invoice for ON_COMPLETION billing
+      try {
+        // Get first benefactor if student has one (for billing purposes)
+        const benefactor = appointment.student.benefactors?.[0];
+
+        await createAppointmentInvoice({
+          appointment_id: appointmentId,
+          student_id: appointment.student_id,
+          benefactor_id: benefactor?.id,
+          product_id: appointment.product_id || "",
+          class_id: appointment.class_id,
+          units: calculatedUnits,
+          price_per_unit: priceValue,
+          email_invoice: true, // Always email on completion
+          language,
+          billing_timing: "ON_COMPLETION",
+          completed_date: now,
+        });
+      } catch (invoiceError) {
+        // Log error but don't fail the lesson completion
+        console.error("Failed to create invoice on lesson completion:", invoiceError);
+      }
+    }
+
+    // Update appointment to COMPLETED (and mark as charged if we charged now)
     const updatedAppointment = await tx.trainingAppointment.update({
       where: { id: appointmentId },
       data: {
         status: TrainingAppointmentStatus.COMPLETED,
         completed_at: now,
         ...(notes && { instructor_notes: notes }),
+        ...(chargeApplied && { is_charged: true }),
       },
       include: trainingAppointmentInclude,
     });

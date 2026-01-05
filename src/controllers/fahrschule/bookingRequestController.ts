@@ -21,6 +21,14 @@ import {
   getStudentRescheduleRequestsCount,
   getInstructorRescheduleRequests,
   getInstructorRescheduleRequestsCount,
+  // Admin appointment request functions
+  createAdminAppointmentRequest,
+  approveAdminRequest,
+  rejectAdminRequest,
+  getAdminRequestsForInstructor,
+  getAdminRequestsCountForInstructor,
+  getAdminRequestsForStudent,
+  getAdminRequestsCountForStudent,
 } from "@/services/db/fahrschule/bookingRequest.js";
 import {
   calculateBookingPrice,
@@ -105,7 +113,8 @@ const createBookingRequestHandler: RequestHandler = asyncHandler(async (req, res
  */
 const getBookingRequestsHandler: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const { student_id, instructor_id, status, start_date, end_date, page, limit } = req.query;
+    const { student_id, instructor_id, status, start_date, end_date, page, limit, initiated_by } =
+      req.query;
 
     // Parse status filter
     let statusFilter: BookingRequestStatus | BookingRequestStatus[] | undefined;
@@ -124,6 +133,7 @@ const getBookingRequestsHandler: RequestHandler = asyncHandler(async (req, res, 
         status: statusFilter,
         start_date: start_date ? new Date(start_date as string) : undefined,
         end_date: end_date ? new Date(end_date as string) : undefined,
+        initiated_by: initiated_by as "STUDENT" | "INSTRUCTOR" | "ADMIN" | "ALL" | undefined,
       },
       {
         page: page ? parseInt(page as string) : undefined,
@@ -1300,6 +1310,444 @@ const getInstructorRescheduleRequestsCountHandler: RequestHandler = asyncHandler
   }
 );
 
+// ============================================================================
+// Admin Appointment Request Handlers
+// ============================================================================
+
+/**
+ * Create an admin-initiated appointment request
+ * @route POST /api/v1/fahrschule/booking-requests/admin
+ * @access Private (Admin/Owner only)
+ */
+const createAdminAppointmentRequestHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      // Get admin account ID
+      const adminAccountId = (req as any).account?.id;
+      if (!adminAccountId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const {
+        student_id,
+        instructor_id,
+        class_id,
+        product_id,
+        lesson_type,
+        requested_start,
+        requested_end,
+        price,
+        vehicle_id,
+        notes,
+        requires_instructor_approval,
+        requires_student_approval,
+        expires_in_hours,
+      } = req.body;
+
+      // Validate at least one approver is required
+      if (!requires_instructor_approval && !requires_student_approval) {
+        res.status(400).json({
+          success: false,
+          message: "Mindestens ein Genehmiger muss ausgewählt werden (Fahrlehrer oder Fahrschüler)",
+        });
+        return;
+      }
+
+      const bookingRequest = await createAdminAppointmentRequest({
+        admin_account_id: adminAccountId,
+        student_id,
+        instructor_id,
+        class_id,
+        product_id,
+        lesson_type,
+        requested_start: new Date(requested_start),
+        requested_end: new Date(requested_end),
+        price,
+        vehicle_id,
+        notes,
+        requires_instructor_approval,
+        requires_student_approval,
+        expires_in_hours,
+        language,
+      });
+
+      res.status(201).json({
+        success: true,
+        message: "Terminanfrage erstellt. Wartet auf Genehmigung.",
+        data: bookingRequest,
+      });
+    } catch (error: any) {
+      if (
+        error.message?.includes("Terminkonflikt") ||
+        error.message?.includes("not found") ||
+        error.message?.includes("nicht gefunden")
+      ) {
+        res.status(409).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+/**
+ * Approve an admin request (Instructor)
+ * @route POST /api/v1/fahrschule/booking-requests/admin/:id/approve-instructor
+ * @access Private (Instructor only)
+ */
+const approveAdminRequestAsInstructorHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      const instructorId = (req as any).account?.entity_id;
+      if (!instructorId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const { id } = req.params;
+      const { notes } = req.body;
+
+      const result = await approveAdminRequest(id, instructorId, {
+        approver_role: "INSTRUCTOR",
+        notes,
+      });
+
+      res.status(200).json({
+        success: true,
+        message:
+          result.status === "APPROVED"
+            ? "Termin wurde genehmigt und erstellt."
+            : "Genehmigung erteilt. Wartet noch auf Fahrschüler-Genehmigung.",
+        data: result,
+      });
+    } catch (error: any) {
+      if (error.message?.includes("not found") || error.message?.includes("nicht gefunden")) {
+        res.status(404).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+      if (
+        error.message?.includes("not authorized") ||
+        error.message?.includes("nicht berechtigt")
+      ) {
+        res.status(403).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+/**
+ * Approve an admin request (Student)
+ * @route POST /api/v1/fahrschule/booking-requests/admin/:id/approve-student
+ * @access Private (Student only)
+ */
+const approveAdminRequestAsStudentHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const { id } = req.params;
+    const { notes } = req.body;
+
+    const result = await approveAdminRequest(id, studentId, {
+      approver_role: "STUDENT",
+      notes,
+    });
+
+    res.status(200).json({
+      success: true,
+      message:
+        result.status === "APPROVED"
+          ? "Termin wurde genehmigt und erstellt."
+          : "Genehmigung erteilt. Wartet noch auf Fahrlehrer-Genehmigung.",
+      data: result,
+    });
+  } catch (error: any) {
+    if (error.message?.includes("not found") || error.message?.includes("nicht gefunden")) {
+      res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+    if (error.message?.includes("not authorized") || error.message?.includes("nicht berechtigt")) {
+      res.status(403).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+    next(error);
+  }
+});
+
+/**
+ * Reject an admin request (Instructor)
+ * @route POST /api/v1/fahrschule/booking-requests/admin/:id/reject-instructor
+ * @access Private (Instructor only)
+ */
+const rejectAdminRequestAsInstructorHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      const instructorId = (req as any).account?.entity_id;
+      if (!instructorId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const { id } = req.params;
+      const { rejection_reason } = req.body;
+
+      const result = await rejectAdminRequest(id, instructorId, {
+        approver_role: "INSTRUCTOR",
+        rejection_reason,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: "Terminanfrage abgelehnt.",
+        data: result,
+      });
+    } catch (error: any) {
+      if (error.message?.includes("not found") || error.message?.includes("nicht gefunden")) {
+        res.status(404).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+      if (
+        error.message?.includes("not authorized") ||
+        error.message?.includes("nicht berechtigt")
+      ) {
+        res.status(403).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+/**
+ * Reject an admin request (Student)
+ * @route POST /api/v1/fahrschule/booking-requests/admin/:id/reject-student
+ * @access Private (Student only)
+ */
+const rejectAdminRequestAsStudentHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const { id } = req.params;
+    const { rejection_reason } = req.body;
+
+    const result = await rejectAdminRequest(id, studentId, {
+      approver_role: "STUDENT",
+      rejection_reason,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Terminanfrage abgelehnt.",
+      data: result,
+    });
+  } catch (error: any) {
+    if (error.message?.includes("not found") || error.message?.includes("nicht gefunden")) {
+      res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+    if (error.message?.includes("not authorized") || error.message?.includes("nicht berechtigt")) {
+      res.status(403).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+    next(error);
+  }
+});
+
+/**
+ * Get pending admin requests for instructor
+ * @route GET /api/v1/fahrschule/booking-requests/admin/instructor
+ * @access Private (Instructor only)
+ */
+const getAdminRequestsForInstructorHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      const instructorId = (req as any).account?.entity_id;
+      if (!instructorId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const result = await getAdminRequestsForInstructor(instructorId);
+
+      res.status(200).json({
+        success: true,
+        data: result.data,
+        count: result.count,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * Get pending admin requests count for instructor
+ * @route GET /api/v1/fahrschule/booking-requests/admin/instructor/count
+ * @access Private (Instructor only)
+ */
+const getAdminRequestsCountForInstructorHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      const instructorId = (req as any).account?.entity_id;
+      if (!instructorId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const count = await getAdminRequestsCountForInstructor(instructorId);
+
+      res.status(200).json({
+        success: true,
+        data: { count },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * Get pending admin requests for student
+ * @route GET /api/v1/fahrschule/booking-requests/admin/student
+ * @access Private (Student only)
+ */
+const getAdminRequestsForStudentHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const studentId = (req as any).account?.entity_id;
+    if (!studentId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const result = await getAdminRequestsForStudent(studentId);
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      count: result.count,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get pending admin requests count for student
+ * @route GET /api/v1/fahrschule/booking-requests/admin/student/count
+ * @access Private (Student only)
+ */
+const getAdminRequestsCountForStudentHandler: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
+      const studentId = (req as any).account?.entity_id;
+      if (!studentId) {
+        res.status(401).json({
+          success: false,
+          message: rm.error.auth.authenticationRequired(),
+        });
+        return;
+      }
+
+      const count = await getAdminRequestsCountForStudent(studentId);
+
+      res.status(200).json({
+        success: true,
+        data: { count },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
   createBookingRequestHandler,
   getBookingRequestsHandler,
@@ -1328,4 +1776,14 @@ export {
   getStudentRescheduleRequestsCountHandler,
   getInstructorRescheduleRequestsHandler,
   getInstructorRescheduleRequestsCountHandler,
+  // Admin appointment request handlers
+  createAdminAppointmentRequestHandler,
+  approveAdminRequestAsInstructorHandler,
+  approveAdminRequestAsStudentHandler,
+  rejectAdminRequestAsInstructorHandler,
+  rejectAdminRequestAsStudentHandler,
+  getAdminRequestsForInstructorHandler,
+  getAdminRequestsCountForInstructorHandler,
+  getAdminRequestsForStudentHandler,
+  getAdminRequestsCountForStudentHandler,
 };
