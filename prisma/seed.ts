@@ -1,6 +1,216 @@
 import { PrismaClient, VehicleStatus, TrainingHoursType, CreditRuleType } from "@prisma/client";
+import {
+  PERMISSIONS,
+  PERMISSION_CATEGORIES,
+  PERMISSION_DESCRIPTIONS,
+  ROLE_DEFINITIONS,
+  getPermissionCategory,
+} from "../src/constants/rbac.js";
 
 const prisma = new PrismaClient();
+
+// ============================================================================
+// RBAC SEEDING (Roles & Permissions)
+// ============================================================================
+
+async function seedPermissions() {
+  console.log("Seeding permissions...");
+
+  let created = 0;
+  let updated = 0;
+
+  for (const [permName, permValue] of Object.entries(PERMISSIONS)) {
+    const category = getPermissionCategory(permValue);
+    const description = PERMISSION_DESCRIPTIONS[permValue as keyof typeof PERMISSION_DESCRIPTIONS];
+
+    const existing = await prisma.permission.findUnique({
+      where: { name: permValue },
+    });
+
+    if (existing) {
+      // Update existing permission
+      await prisma.permission.update({
+        where: { id: existing.id },
+        data: {
+          description,
+          category,
+          deleted_at: null, // Restore if soft-deleted
+        },
+      });
+      updated++;
+    } else {
+      // Create new permission
+      await prisma.permission.create({
+        data: {
+          name: permValue,
+          description,
+          category,
+        },
+      });
+      created++;
+    }
+  }
+
+  console.log(`Permissions: ${created} created, ${updated} updated.`);
+}
+
+async function seedRoles() {
+  console.log("Seeding roles...");
+
+  let created = 0;
+  let updated = 0;
+
+  for (const roleDef of ROLE_DEFINITIONS) {
+    const existing = await prisma.role.findUnique({
+      where: { name: roleDef.name },
+    });
+
+    if (existing) {
+      // Update existing role
+      await prisma.role.update({
+        where: { id: existing.id },
+        data: {
+          description: roleDef.description,
+          is_system: roleDef.isSystem,
+          deleted_at: null, // Restore if soft-deleted
+        },
+      });
+      updated++;
+    } else {
+      // Create new role
+      await prisma.role.create({
+        data: {
+          name: roleDef.name,
+          description: roleDef.description,
+          is_system: roleDef.isSystem,
+        },
+      });
+      created++;
+    }
+  }
+
+  console.log(`Roles: ${created} created, ${updated} updated.`);
+}
+
+async function seedRolePermissions() {
+  console.log("Seeding role-permission mappings...");
+
+  let created = 0;
+  let skipped = 0;
+
+  for (const roleDef of ROLE_DEFINITIONS) {
+    // Get role from DB
+    const role = await prisma.role.findUnique({
+      where: { name: roleDef.name },
+    });
+
+    if (!role) {
+      console.warn(`Role ${roleDef.name} not found, skipping permissions`);
+      continue;
+    }
+
+    // Get all current permissions for this role
+    const existingMappings = await prisma.rolePermission.findMany({
+      where: { role_id: role.id, deleted_at: null },
+      select: { permission_id: true },
+    });
+    const existingPermIds = new Set(existingMappings.map((m) => m.permission_id));
+
+    // Add missing permissions
+    for (const permName of roleDef.permissions) {
+      const permission = await prisma.permission.findUnique({
+        where: { name: permName },
+      });
+
+      if (!permission) {
+        console.warn(`Permission ${permName} not found, skipping`);
+        continue;
+      }
+
+      if (existingPermIds.has(permission.id)) {
+        skipped++;
+        continue;
+      }
+
+      // Check if soft-deleted mapping exists
+      const softDeleted = await prisma.rolePermission.findFirst({
+        where: {
+          role_id: role.id,
+          permission_id: permission.id,
+          deleted_at: { not: null },
+        },
+      });
+
+      if (softDeleted) {
+        // Restore soft-deleted mapping
+        await prisma.rolePermission.update({
+          where: { id: softDeleted.id },
+          data: { deleted_at: null },
+        });
+      } else {
+        // Create new mapping
+        await prisma.rolePermission.create({
+          data: {
+            role_id: role.id,
+            permission_id: permission.id,
+          },
+        });
+      }
+      created++;
+    }
+  }
+
+  console.log(`Role-permission mappings: ${created} created, ${skipped} already exist.`);
+}
+
+async function seedRBAC() {
+  console.log("\n=== Seeding RBAC System ===");
+  await seedPermissions();
+  await seedRoles();
+  await seedRolePermissions();
+  console.log("=== RBAC Seeding Complete ===\n");
+}
+
+async function assignSuperAdminToAccount(email: string) {
+  console.log(`Checking SUPER_ADMIN assignment for ${email}...`);
+
+  const account = await prisma.account.findUnique({
+    where: { email },
+    include: { account_roles: { include: { role: true } } },
+  });
+
+  if (!account) {
+    console.log(`Account ${email} not found, skipping SUPER_ADMIN assignment.`);
+    return;
+  }
+
+  const superAdminRole = await prisma.role.findUnique({
+    where: { name: "SUPER_ADMIN" },
+  });
+
+  if (!superAdminRole) {
+    console.error("SUPER_ADMIN role not found!");
+    return;
+  }
+
+  const hasRole = account.account_roles.some(
+    (ar) => ar.role.name === "SUPER_ADMIN" && ar.deleted_at === null
+  );
+
+  if (hasRole) {
+    console.log(`Account ${email} already has SUPER_ADMIN role.`);
+    return;
+  }
+
+  await prisma.accountRole.create({
+    data: {
+      account_id: account.id,
+      role_id: superAdminRole.id,
+    },
+  });
+
+  console.log(`Assigned SUPER_ADMIN role to ${email}.`);
+}
 
 async function taxRates() {
   const taxRates = [
@@ -2821,6 +3031,13 @@ async function seedCompanySettings() {
 }
 
 async function main() {
+  // RBAC must be seeded first (other seeds might depend on roles)
+  await seedRBAC();
+
+  // Assign SUPER_ADMIN to your admin account
+  await assignSuperAdminToAccount("dialakingsley2@gmail.com");
+
+  // Original seeds
   await taxRates();
   await PriceListTypes();
   await seedClasses();

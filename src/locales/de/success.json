@@ -92,7 +92,9 @@
   "role": {
     "assigned": "Rolle erfolgreich zugewiesen",
     "removed": "Rolle erfolgreich entfernt",
-    "created": "Rolle erfolgreich erstellt"
+    "created": "Rolle erfolgreich erstellt",
+    "updated": "Rolle erfolgreich aktualisiert",
+    "deleted": "Rolle erfolgreich gelöscht"
   },
   "file": {
     "fileUploaded": "Datei erfolgreich hochgeladen",

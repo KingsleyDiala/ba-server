@@ -149,6 +149,45 @@ export const ensureDeviceId = expressAsyncHandler(
 export const authenticate = authenticateAccount;
 
 /**
+ * Allow access if user is accessing their own resource OR has the required permission.
+ * Useful for "self or admin" access patterns.
+ *
+ * @param resourceIdParam - The route parameter name containing the resource owner's ID (e.g., "accountId")
+ * @param permission - The permission required to access others' resources
+ *
+ * @example
+ * // Allow user to view own roles, or anyone with MANAGE_ROLES to view any user's roles
+ * router.get("/account/:accountId?", authenticateAccount, requireSelfOrPermission("accountId", "MANAGE_ROLES"), handler);
+ */
+export const requireSelfOrPermission = (resourceIdParam: string, permission: string) => {
+  return expressAsyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const account = req.account;
+
+    if (!account) {
+      throw new UnauthorizedError("Account not found in request");
+    }
+
+    const resourceId = req.params[resourceIdParam];
+
+    // If no resource ID specified or it matches the authenticated user, allow access
+    if (!resourceId || resourceId === account.id) {
+      return next();
+    }
+
+    // Resource ID is different from authenticated user - check permission
+    const hasPermission = await hasAccountPermissions(account.id, [permission]);
+
+    if (!hasPermission) {
+      throw new ForbiddenError(rm.error.auth.accessDenied());
+    }
+
+    next();
+  });
+};
+
+/**
  * Authenticate partial token for 2FA verification
  * Partial tokens are issued after password verification when 2FA is enabled
  * They have limited scope and short expiry (5 minutes)

@@ -14,8 +14,8 @@ model Role {
   archived_at DateTime?        @db.Timestamp(6)
   updated_at  DateTime?        @updatedAt
   description String?
+  is_system   Boolean          @default(false)
   permissions RolePermission[]
-  users       UserRole[]
   accounts    AccountRole[]
 }
 
@@ -26,18 +26,8 @@ model Permission {
   archived_at DateTime?        @db.Timestamp(6)
   updated_at  DateTime?        @updatedAt
   description String?
+  category    String?          @db.VarChar(50)
   roles       RolePermission[]
-}
-
-model UserRole {
-  user_id     String
-  role_id     String
-  deleted_at  DateTime? @db.Timestamp(6)
-  id          String    @id @default(uuid()) @db.VarChar(36)
-  archived_at DateTime? @db.Timestamp(6)
-  updated_at  DateTime? @updatedAt
-  role        Role      @relation(fields: [role_id], references: [id])
-  user        User      @relation(fields: [user_id], references: [id])
 }
 
 model RolePermission {
@@ -95,7 +85,6 @@ model User {
   instructors         DrivingInstructor?  @relation("UserToInstructor")
   students            Student?            @relation("UserToStudent")
   theme               Theme?
-  roles               UserRole[]
   accounts            Account[]
   image               File?               @relation(fields: [image_id], references: [id])
   verification_tokens VerificationToken[]
@@ -1148,9 +1137,9 @@ model CompanySettings {
   billing_timing String? @default("IMMEDIATE") @db.VarChar(20) // IMMEDIATE | ON_COMPLETION
 
   // Opening Hours (per day: is_open, open_time HH:MM, close_time HH:MM)
-  monday_is_open     Boolean @default(true)
-  monday_open_time   String? @default("09:00") @db.VarChar(5)
-  monday_close_time  String? @default("18:00") @db.VarChar(5)
+  monday_is_open    Boolean @default(true)
+  monday_open_time  String? @default("09:00") @db.VarChar(5)
+  monday_close_time String? @default("18:00") @db.VarChar(5)
 
   tuesday_is_open    Boolean @default(true)
   tuesday_open_time  String? @default("09:00") @db.VarChar(5)

@@ -80,7 +80,14 @@
   "role": {
     "account_id_required": "Konto-ID ist erforderlich",
     "account_id_and_role_id_required": "Konto-ID und Rollen-ID sind erforderlich",
-    "role_name_required": "Rollenname ist erforderlich"
+    "role_name_required": "Rollenname ist erforderlich",
+    "not_found": "Rolle nicht gefunden",
+    "user_not_found": "Benutzer nicht gefunden",
+    "user_no_email": "Benutzer hat keine E-Mail-Adresse. Eine E-Mail ist erforderlich, um ein Konto zu erstellen.",
+    "account_belongs_to_another_user": "Das Konto mit dieser E-Mail-Adresse gehört bereits einem anderen Benutzer",
+    "system_role_protected": "Systemrollen können nicht bearbeitet werden",
+    "name_exists": "Eine Rolle mit diesem Namen existiert bereits",
+    "has_users": "Rolle kann nicht gelöscht werden, da sie Benutzern zugewiesen ist"
   },
   "validation": {
     "id_required": "{{entity}}-ID ist erforderlich",

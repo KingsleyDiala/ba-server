@@ -207,6 +207,8 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       assigned: () => tSuccess("role.assigned"),
       removed: () => tSuccess("role.removed"),
       created: () => tSuccess("role.created"),
+      updated: () => tSuccess("role.updated"),
+      deleted: () => tSuccess("role.deleted"),
     },
 
     // =========================================================================
@@ -399,6 +401,10 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
         accountIdRequired: () => tError("role.account_id_required"),
         accountIdAndRoleIdRequired: () => tError("role.account_id_and_role_id_required"),
         roleNameRequired: () => tError("role.role_name_required"),
+        notFound: () => tError("role.not_found"),
+        systemRoleProtected: () => tError("role.system_role_protected"),
+        nameExists: () => tError("role.name_exists"),
+        hasUsers: () => tError("role.has_users"),
       },
       user: {
         userNotFound: () => tError("user.user_not_found"),

@@ -6,11 +6,17 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   default: {
     account: {
       findFirst: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    user: {
+      findFirst: jest.fn(),
     },
     role: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
+      update: jest.fn(),
     },
     accountRole: {
       findFirst: jest.fn(),
@@ -19,7 +25,18 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
     },
     rolePermission: {
       create: jest.fn(),
+      createMany: jest.fn(),
+      updateMany: jest.fn(),
     },
+    permission: {
+      findMany: jest.fn(),
+    },
+    $transaction: jest.fn((callback: any) => callback({
+      user: { findFirst: jest.fn() },
+      role: { findFirst: jest.fn() },
+      account: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+      accountRole: { findFirst: jest.fn(), create: jest.fn() },
+    })),
   },
 }));
 
@@ -31,12 +48,22 @@ const {
   hasAccountRoles,
   hasAccountPermissions,
   assignRoleToAccount,
+  assignRoleToUser,
   removeRoleFromAccount,
   getAllRoles,
   createRole,
+  getAllRolesWithPermissions,
+  getRoleById,
+  createRoleWithPermissions,
+  updateRoleService,
+  deleteRoleService,
+  getAllPermissionsGrouped,
+  getAllPermissionsFlat,
 } = await import("../../../../../src/services/db/auth/role-service.js");
 
-const { NotFoundError } = await import("../../../../../src/middleware/appError.js");
+const { NotFoundError, BadRequestError } = await import(
+  "../../../../../src/middleware/appError.js"
+);
 
 describe("Role Service Tests", () => {
   beforeEach(() => {
@@ -366,6 +393,206 @@ describe("Role Service Tests", () => {
     });
   });
 
+  describe("assignRoleToUser", () => {
+    const mockUser = {
+      id: "user-1",
+      email: "test@example.com",
+      email_verified: true,
+      accounts: [],
+    };
+    const mockUserWithAccount = {
+      ...mockUser,
+      accounts: [{ id: "account-1", email: "test@example.com" }],
+    };
+    const mockRole = { id: "role-1", name: "ADMIN" };
+    const mockAccountRole = { id: "ar-1", account_id: "account-1", role_id: "role-1" };
+    const mockNewAccount = { id: "account-new", email: "test@example.com", userId: "user-1" };
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+    });
+
+    it("should throw NotFoundError if user not found", async () => {
+      const mockTx = {
+        user: { findFirst: jest.fn().mockResolvedValue(null) },
+        role: { findFirst: jest.fn() },
+        account: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+        accountRole: { findFirst: jest.fn(), create: jest.fn() },
+      };
+      prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
+
+      await expect(assignRoleToUser("nonexistent", "role-1", "en")).rejects.toThrow(NotFoundError);
+      await expect(assignRoleToUser("nonexistent", "role-1", "en")).rejects.toThrow("User not found");
+    });
+
+    it("should throw NotFoundError if role not found", async () => {
+      const mockTx = {
+        user: { findFirst: jest.fn().mockResolvedValue(mockUser) },
+        role: { findFirst: jest.fn().mockResolvedValue(null) },
+        account: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+        accountRole: { findFirst: jest.fn(), create: jest.fn() },
+      };
+      prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
+
+      await expect(assignRoleToUser("user-1", "nonexistent", "en")).rejects.toThrow(NotFoundError);
+      await expect(assignRoleToUser("user-1", "nonexistent", "en")).rejects.toThrow("Role not found");
+    });
+
+    it("should throw BadRequestError if user has no email", async () => {
+      const userWithoutEmail = { ...mockUser, email: null, accounts: [] };
+      const mockTx = {
+        user: { findFirst: jest.fn().mockResolvedValue(userWithoutEmail) },
+        role: { findFirst: jest.fn().mockResolvedValue(mockRole) },
+        account: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+        accountRole: { findFirst: jest.fn(), create: jest.fn() },
+      };
+      prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
+
+      await expect(assignRoleToUser("user-1", "role-1", "en")).rejects.toThrow(BadRequestError);
+      await expect(assignRoleToUser("user-1", "role-1", "en")).rejects.toThrow(
+        "User has no email address"
+      );
+    });
+
+    it("should assign role to existing account", async () => {
+      const mockTx = {
+        user: { findFirst: jest.fn().mockResolvedValue(mockUserWithAccount) },
+        role: { findFirst: jest.fn().mockResolvedValue(mockRole) },
+        account: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+        accountRole: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue(mockAccountRole),
+        },
+      };
+      prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
+
+      const result = await assignRoleToUser("user-1", "role-1", "en");
+
+      expect(mockTx.accountRole.create).toHaveBeenCalledWith({
+        data: {
+          account_id: "account-1",
+          role_id: "role-1",
+        },
+      });
+      expect(result).toEqual({ accountRole: mockAccountRole, accountCreated: false });
+    });
+
+    it("should create new account if user has no account", async () => {
+      const mockTx = {
+        user: { findFirst: jest.fn().mockResolvedValue(mockUser) },
+        role: { findFirst: jest.fn().mockResolvedValue(mockRole) },
+        account: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue(mockNewAccount),
+          update: jest.fn(),
+        },
+        accountRole: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue(mockAccountRole),
+        },
+      };
+      prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
+
+      const result = await assignRoleToUser("user-1", "role-1", "en");
+
+      expect(mockTx.account.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          email: "test@example.com",
+          entity_type: "USER",
+          entity_id: "user-1",
+          userId: "user-1",
+          is_active: true,
+        }),
+      });
+      expect(result.accountCreated).toBe(true);
+    });
+
+    it("should link existing account with same email if it has no userId", async () => {
+      const existingAccount = { id: "existing-account", email: "test@example.com", userId: null };
+      const mockTx = {
+        user: { findFirst: jest.fn().mockResolvedValue(mockUser) },
+        role: { findFirst: jest.fn().mockResolvedValue(mockRole) },
+        account: {
+          findFirst: jest.fn().mockResolvedValue(existingAccount),
+          create: jest.fn(),
+          update: jest.fn().mockResolvedValue({ ...existingAccount, userId: "user-1" }),
+        },
+        accountRole: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue(mockAccountRole),
+        },
+      };
+      prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
+
+      const result = await assignRoleToUser("user-1", "role-1", "en");
+
+      expect(mockTx.account.update).toHaveBeenCalledWith({
+        where: { id: "existing-account" },
+        data: { userId: "user-1" },
+      });
+      expect(result.accountCreated).toBe(false);
+    });
+
+    it("should throw BadRequestError if account belongs to another user", async () => {
+      const existingAccountWithDifferentUser = {
+        id: "existing-account",
+        email: "test@example.com",
+        userId: "other-user-id",
+      };
+      const mockTx = {
+        user: { findFirst: jest.fn().mockResolvedValue(mockUser) },
+        role: { findFirst: jest.fn().mockResolvedValue(mockRole) },
+        account: {
+          findFirst: jest.fn().mockResolvedValue(existingAccountWithDifferentUser),
+          create: jest.fn(),
+          update: jest.fn(),
+        },
+        accountRole: { findFirst: jest.fn(), create: jest.fn() },
+      };
+      prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
+
+      await expect(assignRoleToUser("user-1", "role-1", "en")).rejects.toThrow(BadRequestError);
+      // Uses fallback message in test environment
+      await expect(assignRoleToUser("user-1", "role-1", "en")).rejects.toThrow(
+        "already belongs to another user"
+      );
+    });
+
+    it("should return existing assignment if role already assigned", async () => {
+      const existingAssignment = { id: "existing-ar", account_id: "account-1", role_id: "role-1" };
+      const mockTx = {
+        user: { findFirst: jest.fn().mockResolvedValue(mockUserWithAccount) },
+        role: { findFirst: jest.fn().mockResolvedValue(mockRole) },
+        account: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+        accountRole: {
+          findFirst: jest.fn().mockResolvedValue(existingAssignment),
+          create: jest.fn(),
+        },
+      };
+      prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
+
+      const result = await assignRoleToUser("user-1", "role-1", "en");
+
+      expect(mockTx.accountRole.create).not.toHaveBeenCalled();
+      expect(result).toEqual({ accountRole: existingAssignment, accountCreated: false });
+    });
+
+    it("should return proper error message when user not found", async () => {
+      const mockTx = {
+        user: { findFirst: jest.fn().mockResolvedValue(null) },
+        role: { findFirst: jest.fn() },
+        account: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+        accountRole: { findFirst: jest.fn(), create: jest.fn() },
+      };
+      prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
+
+      // Test with English - uses fallback message in test environment
+      await expect(assignRoleToUser("nonexistent", "role-1", "en")).rejects.toThrow(
+        "User not found"
+      );
+    });
+  });
+
   describe("removeRoleFromAccount", () => {
     const mockAssignment = {
       id: "assignment-1",
@@ -516,6 +743,614 @@ describe("Role Service Tests", () => {
 
       expect(prisma.rolePermission.create).not.toHaveBeenCalled();
       expect(result).toEqual(mockRole);
+    });
+  });
+
+  // ============================================================================
+  // NEW RBAC MANAGEMENT FUNCTION TESTS
+  // ============================================================================
+
+  describe("getAllRolesWithPermissions", () => {
+    const mockRolesWithAccounts = [
+      {
+        id: "role-1",
+        name: "ADMIN",
+        description: "Administrator role",
+        is_system: true,
+        updated_at: new Date("2024-01-01"),
+        permissions: [
+          {
+            permission: {
+              id: "perm-1",
+              name: "READ_USERS",
+              description: "View users",
+              category: "user_management",
+            },
+          },
+          {
+            permission: {
+              id: "perm-2",
+              name: "WRITE_USERS",
+              description: "Edit users",
+              category: "user_management",
+            },
+          },
+        ],
+        accounts: [{ id: "account-1" }, { id: "account-2" }],
+      },
+      {
+        id: "role-2",
+        name: "CUSTOM_ROLE",
+        description: "Custom role",
+        is_system: false,
+        updated_at: new Date("2024-01-02"),
+        permissions: [
+          {
+            permission: {
+              id: "perm-1",
+              name: "READ_USERS",
+              description: "View users",
+              category: "user_management",
+            },
+          },
+        ],
+        accounts: [],
+      },
+    ];
+
+    it("should return all roles with permissions and user counts", async () => {
+      prisma.role.findMany.mockResolvedValue(mockRolesWithAccounts);
+
+      const result = await getAllRolesWithPermissions();
+
+      expect(prisma.role.findMany).toHaveBeenCalledWith({
+        where: { deleted_at: null },
+        include: {
+          permissions: {
+            where: { deleted_at: null },
+            include: {
+              permission: true,
+            },
+          },
+          accounts: {
+            where: { deleted_at: null },
+          },
+        },
+        orderBy: [{ is_system: "desc" }, { name: "asc" }],
+      });
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        id: "role-1",
+        name: "ADMIN",
+        description: "Administrator role",
+        is_system: true,
+        created_at: mockRolesWithAccounts[0].updated_at,
+        updated_at: mockRolesWithAccounts[0].updated_at,
+        permissions: [
+          {
+            id: "perm-1",
+            name: "READ_USERS",
+            description: "View users",
+            category: "user_management",
+          },
+          {
+            id: "perm-2",
+            name: "WRITE_USERS",
+            description: "Edit users",
+            category: "user_management",
+          },
+        ],
+        user_count: 2,
+      });
+      expect(result[1].user_count).toBe(0);
+    });
+
+    it("should return empty array when no roles exist", async () => {
+      prisma.role.findMany.mockResolvedValue([]);
+
+      const result = await getAllRolesWithPermissions();
+
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe("getRoleById", () => {
+    const mockRoleWithPermissions = {
+      id: "role-1",
+      name: "ADMIN",
+      description: "Administrator role",
+      is_system: true,
+      updated_at: new Date("2024-01-01"),
+      permissions: [
+        {
+          permission: {
+            id: "perm-1",
+            name: "READ_USERS",
+            description: "View users",
+            category: "user_management",
+          },
+        },
+      ],
+      accounts: [{ id: "account-1" }],
+    };
+
+    it("should return role with permissions and user count", async () => {
+      prisma.role.findFirst.mockResolvedValue(mockRoleWithPermissions);
+
+      const result = await getRoleById("role-1");
+
+      expect(prisma.role.findFirst).toHaveBeenCalledWith({
+        where: { id: "role-1", deleted_at: null },
+        include: {
+          permissions: {
+            where: { deleted_at: null },
+            include: {
+              permission: true,
+            },
+          },
+          accounts: {
+            where: { deleted_at: null },
+          },
+        },
+      });
+
+      expect(result).toEqual({
+        id: "role-1",
+        name: "ADMIN",
+        description: "Administrator role",
+        is_system: true,
+        created_at: mockRoleWithPermissions.updated_at,
+        updated_at: mockRoleWithPermissions.updated_at,
+        permissions: [
+          {
+            id: "perm-1",
+            name: "READ_USERS",
+            description: "View users",
+            category: "user_management",
+          },
+        ],
+        user_count: 1,
+      });
+    });
+
+    it("should return null when role is not found", async () => {
+      prisma.role.findFirst.mockResolvedValue(null);
+
+      const result = await getRoleById("nonexistent");
+
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("createRoleWithPermissions", () => {
+    const mockCreatedRole = {
+      id: "role-1",
+      name: "NEW_ROLE",
+      description: "A new custom role",
+      is_system: false,
+      updated_at: new Date("2024-01-01"),
+      permissions: [
+        {
+          permission: {
+            id: "perm-1",
+            name: "READ_USERS",
+            description: "View users",
+            category: "user_management",
+          },
+        },
+      ],
+      accounts: [],
+    };
+
+    beforeEach(() => {
+      prisma.role.findFirst.mockResolvedValue(null); // No existing role with same name
+      prisma.role.create.mockResolvedValue(mockCreatedRole);
+      prisma.permission.findMany.mockResolvedValue([
+        { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+      ]);
+      prisma.rolePermission.createMany.mockResolvedValue({ count: 1 });
+    });
+
+    it("should create a new role with permissions", async () => {
+      // Mock for getRoleById call after creation
+      prisma.role.findFirst
+        .mockResolvedValueOnce(null) // First call - check for existing role
+        .mockResolvedValueOnce(mockCreatedRole); // Second call - getRoleById
+
+      const result = await createRoleWithPermissions(
+        {
+          name: "NEW_ROLE",
+          description: "A new custom role",
+          permission_ids: ["perm-1"],
+        },
+        "en"
+      );
+
+      expect(prisma.role.create).toHaveBeenCalledWith({
+        data: {
+          name: "NEW_ROLE",
+          description: "A new custom role",
+          is_system: false,
+        },
+      });
+
+      expect(prisma.rolePermission.createMany).toHaveBeenCalledWith({
+        data: [{ role_id: "role-1", permission_id: "perm-1" }],
+      });
+
+      expect(result.name).toBe("NEW_ROLE");
+      expect(result.is_system).toBe(false);
+    });
+
+    it("should throw BadRequestError if role name already exists", async () => {
+      prisma.role.findFirst.mockResolvedValue({ id: "existing-role", name: "NEW_ROLE" });
+
+      await expect(
+        createRoleWithPermissions(
+          {
+            name: "NEW_ROLE",
+            description: "A new role",
+            permission_ids: ["perm-1"],
+          },
+          "en"
+        )
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        createRoleWithPermissions(
+          {
+            name: "NEW_ROLE",
+            description: "A new role",
+            permission_ids: ["perm-1"],
+          },
+          "en"
+        )
+      ).rejects.toThrow("A role with this name already exists");
+    });
+
+    it("should throw BadRequestError if some permissions are not found", async () => {
+      prisma.role.findFirst.mockResolvedValue(null);
+      prisma.permission.findMany.mockResolvedValue([
+        { id: "perm-1", name: "READ_USERS" },
+      ]); // Only returns 1 permission, but we're asking for 2
+
+      await expect(
+        createRoleWithPermissions(
+          {
+            name: "NEW_ROLE",
+            description: "A new role",
+            permission_ids: ["perm-1", "perm-nonexistent"],
+          },
+          "en"
+        )
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        createRoleWithPermissions(
+          {
+            name: "NEW_ROLE",
+            description: "A new role",
+            permission_ids: ["perm-1", "perm-nonexistent"],
+          },
+          "en"
+        )
+      ).rejects.toThrow("Some permissions not found");
+    });
+
+    it("should return German error message when language is de", async () => {
+      prisma.role.findFirst.mockResolvedValue({ id: "existing-role", name: "NEW_ROLE" });
+
+      await expect(
+        createRoleWithPermissions(
+          {
+            name: "NEW_ROLE",
+            description: "A new role",
+            permission_ids: ["perm-1"],
+          },
+          "de"
+        )
+      ).rejects.toThrow("Eine Rolle mit diesem Namen existiert bereits");
+    });
+  });
+
+  describe("updateRoleService", () => {
+    const mockCustomRole = {
+      id: "role-1",
+      name: "CUSTOM_ROLE",
+      description: "A custom role",
+      is_system: false,
+      updated_at: new Date("2024-01-01"),
+    };
+
+    const mockUpdatedRole = {
+      ...mockCustomRole,
+      name: "UPDATED_ROLE",
+      permissions: [
+        {
+          permission: {
+            id: "perm-1",
+            name: "READ_USERS",
+            description: "View users",
+            category: "user_management",
+          },
+        },
+      ],
+      accounts: [],
+    };
+
+    beforeEach(() => {
+      prisma.role.update.mockResolvedValue(mockUpdatedRole);
+      prisma.permission.findMany.mockResolvedValue([
+        { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+      ]);
+      prisma.rolePermission.updateMany.mockResolvedValue({ count: 0 });
+      prisma.rolePermission.createMany.mockResolvedValue({ count: 1 });
+    });
+
+    it("should update custom role name and description", async () => {
+      prisma.role.findFirst
+        .mockResolvedValueOnce(mockCustomRole) // First call - get role to check if system
+        .mockResolvedValueOnce(null) // Second call - check for name conflict
+        .mockResolvedValueOnce(mockUpdatedRole); // Third call - getRoleById
+
+      const result = await updateRoleService(
+        "role-1",
+        {
+          name: "UPDATED_ROLE",
+          description: "Updated description",
+        },
+        "en"
+      );
+
+      expect(prisma.role.update).toHaveBeenCalledWith({
+        where: { id: "role-1" },
+        data: {
+          name: "UPDATED_ROLE",
+          description: "Updated description",
+        },
+      });
+
+      expect(result.name).toBe("UPDATED_ROLE");
+    });
+
+    it("should throw NotFoundError if role not found", async () => {
+      prisma.role.findFirst.mockResolvedValue(null);
+
+      await expect(
+        updateRoleService("nonexistent", { name: "NEW_NAME" }, "en")
+      ).rejects.toThrow(NotFoundError);
+
+      await expect(
+        updateRoleService("nonexistent", { name: "NEW_NAME" }, "en")
+      ).rejects.toThrow("Role not found");
+    });
+
+    it("should throw BadRequestError when trying to update system role", async () => {
+      const systemRole = { ...mockCustomRole, is_system: true };
+      prisma.role.findFirst.mockResolvedValue(systemRole);
+
+      await expect(
+        updateRoleService("role-1", { name: "NEW_NAME" }, "en")
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        updateRoleService("role-1", { name: "NEW_NAME" }, "en")
+      ).rejects.toThrow("System roles cannot be modified");
+    });
+
+    it("should throw BadRequestError if new name conflicts with existing role", async () => {
+      // Create a fresh custom role mock for this test
+      const nonSystemRole = { ...mockCustomRole, is_system: false };
+      prisma.role.findFirst
+        .mockResolvedValueOnce(nonSystemRole) // First call - get role to check if system
+        .mockResolvedValueOnce({ id: "other-role", name: "EXISTING_NAME" }) // Second call - name conflict
+        .mockResolvedValueOnce(nonSystemRole) // Third call (repeat for second assertion)
+        .mockResolvedValueOnce({ id: "other-role", name: "EXISTING_NAME" }); // Fourth call
+
+      await expect(
+        updateRoleService("role-1", { name: "EXISTING_NAME" }, "en")
+      ).rejects.toThrow(BadRequestError);
+
+      await expect(
+        updateRoleService("role-1", { name: "EXISTING_NAME" }, "en")
+      ).rejects.toThrow("A role with this name already exists");
+    });
+
+    it("should update permissions when permission_ids provided", async () => {
+      prisma.role.findFirst
+        .mockResolvedValueOnce(mockCustomRole)
+        .mockResolvedValueOnce(mockUpdatedRole);
+
+      await updateRoleService(
+        "role-1",
+        {
+          permission_ids: ["perm-1"],
+        },
+        "en"
+      );
+
+      // Should soft delete existing permissions
+      expect(prisma.rolePermission.updateMany).toHaveBeenCalledWith({
+        where: { role_id: "role-1", deleted_at: null },
+        data: { deleted_at: expect.any(Date) },
+      });
+
+      // Should create new permissions
+      expect(prisma.rolePermission.createMany).toHaveBeenCalledWith({
+        data: [{ role_id: "role-1", permission_id: "perm-1" }],
+      });
+    });
+
+    it("should return German error message when language is de", async () => {
+      prisma.role.findFirst.mockResolvedValue(null);
+
+      await expect(updateRoleService("nonexistent", { name: "NEW_NAME" }, "de")).rejects.toThrow(
+        "Rolle nicht gefunden"
+      );
+    });
+  });
+
+  describe("deleteRoleService", () => {
+    const mockCustomRole = {
+      id: "role-1",
+      name: "CUSTOM_ROLE",
+      description: "A custom role",
+      is_system: false,
+      accounts: [],
+    };
+
+    beforeEach(() => {
+      prisma.role.update.mockResolvedValue({ ...mockCustomRole, deleted_at: new Date() });
+      prisma.rolePermission.updateMany.mockResolvedValue({ count: 0 });
+    });
+
+    it("should soft delete custom role successfully", async () => {
+      prisma.role.findFirst.mockResolvedValue(mockCustomRole);
+
+      await deleteRoleService("role-1", "en");
+
+      expect(prisma.role.update).toHaveBeenCalledWith({
+        where: { id: "role-1" },
+        data: { deleted_at: expect.any(Date) },
+      });
+
+      expect(prisma.rolePermission.updateMany).toHaveBeenCalledWith({
+        where: { role_id: "role-1", deleted_at: null },
+        data: { deleted_at: expect.any(Date) },
+      });
+    });
+
+    it("should throw NotFoundError if role not found", async () => {
+      prisma.role.findFirst.mockResolvedValue(null);
+
+      await expect(deleteRoleService("nonexistent", "en")).rejects.toThrow(NotFoundError);
+      await expect(deleteRoleService("nonexistent", "en")).rejects.toThrow("Role not found");
+    });
+
+    it("should throw BadRequestError when trying to delete system role", async () => {
+      const systemRole = { ...mockCustomRole, is_system: true };
+      prisma.role.findFirst.mockResolvedValue(systemRole);
+
+      await expect(deleteRoleService("role-1", "en")).rejects.toThrow(BadRequestError);
+      await expect(deleteRoleService("role-1", "en")).rejects.toThrow(
+        "System roles cannot be deleted"
+      );
+    });
+
+    it("should throw BadRequestError when role has assigned users", async () => {
+      const roleWithUsers = { ...mockCustomRole, accounts: [{ id: "account-1" }] };
+      prisma.role.findFirst.mockResolvedValue(roleWithUsers);
+
+      await expect(deleteRoleService("role-1", "en")).rejects.toThrow(BadRequestError);
+      await expect(deleteRoleService("role-1", "en")).rejects.toThrow(
+        "Role cannot be deleted because it is assigned to users"
+      );
+    });
+
+    it("should return German error messages when language is de", async () => {
+      prisma.role.findFirst.mockResolvedValue(null);
+
+      await expect(deleteRoleService("nonexistent", "de")).rejects.toThrow("Rolle nicht gefunden");
+    });
+
+    it("should return German error for system role deletion", async () => {
+      const systemRole = { ...mockCustomRole, is_system: true };
+      prisma.role.findFirst.mockResolvedValue(systemRole);
+
+      await expect(deleteRoleService("role-1", "de")).rejects.toThrow(
+        "Systemrollen können nicht gelöscht werden"
+      );
+    });
+  });
+
+  describe("getAllPermissionsGrouped", () => {
+    const mockPermissions = [
+      { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+      { id: "perm-2", name: "WRITE_USERS", description: "Edit users", category: "user_management" },
+      { id: "perm-3", name: "READ_STUDENTS", description: "View students", category: "student_management" },
+      { id: "perm-4", name: "MANAGE_SYSTEM", description: "Manage system", category: null },
+    ];
+
+    it("should return permissions grouped by category", async () => {
+      prisma.permission.findMany.mockResolvedValue(mockPermissions);
+
+      const result = await getAllPermissionsGrouped();
+
+      expect(prisma.permission.findMany).toHaveBeenCalledWith({
+        where: { deleted_at: null },
+        orderBy: [{ category: "asc" }, { name: "asc" }],
+      });
+
+      expect(result).toHaveLength(3);
+
+      // Find the user_management group
+      const userManagementGroup = result.find(g => g.category === "user_management");
+      expect(userManagementGroup).toBeDefined();
+      expect(userManagementGroup!.permissions).toHaveLength(2);
+
+      // Find the student_management group
+      const studentManagementGroup = result.find(g => g.category === "student_management");
+      expect(studentManagementGroup).toBeDefined();
+      expect(studentManagementGroup!.permissions).toHaveLength(1);
+
+      // Find the 'other' group (null category)
+      const otherGroup = result.find(g => g.category === "other");
+      expect(otherGroup).toBeDefined();
+      expect(otherGroup!.permissions).toHaveLength(1);
+    });
+
+    it("should return empty array when no permissions exist", async () => {
+      prisma.permission.findMany.mockResolvedValue([]);
+
+      const result = await getAllPermissionsGrouped();
+
+      expect(result).toEqual([]);
+    });
+
+    it("should sort groups alphabetically by category", async () => {
+      prisma.permission.findMany.mockResolvedValue(mockPermissions);
+
+      const result = await getAllPermissionsGrouped();
+
+      const categories = result.map(g => g.category);
+      const sortedCategories = [...categories].sort((a, b) => a.localeCompare(b));
+      expect(categories).toEqual(sortedCategories);
+    });
+  });
+
+  describe("getAllPermissionsFlat", () => {
+    const mockPermissions = [
+      { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+      { id: "perm-2", name: "WRITE_USERS", description: "Edit users", category: "user_management" },
+      { id: "perm-3", name: "READ_STUDENTS", description: "View students", category: "student_management" },
+    ];
+
+    it("should return flat list of permissions", async () => {
+      prisma.permission.findMany.mockResolvedValue(mockPermissions);
+
+      const result = await getAllPermissionsFlat();
+
+      expect(prisma.permission.findMany).toHaveBeenCalledWith({
+        where: { deleted_at: null },
+        orderBy: [{ category: "asc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          category: true,
+        },
+      });
+
+      expect(result).toEqual(mockPermissions);
+    });
+
+    it("should return empty array when no permissions exist", async () => {
+      prisma.permission.findMany.mockResolvedValue([]);
+
+      const result = await getAllPermissionsFlat();
+
+      expect(result).toEqual([]);
     });
   });
 });

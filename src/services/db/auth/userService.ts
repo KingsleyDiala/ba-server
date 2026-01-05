@@ -1,14 +1,55 @@
-import { User, UserStatus } from "@prisma/client";
+import { User, UserStatus, EntityType } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 import { UploadedFile } from "express-fileupload";
+import { createAccountForEntityService, checkAccountExist } from "./account-service.js";
+
+// Standard include for user queries - get roles via Account → AccountRole → Role
+const userInclude = {
+  accounts: {
+    where: { deleted_at: null },
+    include: {
+      account_roles: {
+        where: { deleted_at: null },
+        include: { role: true },
+      },
+    },
+  },
+  image: true,
+};
+
+// Transform user to flatten roles from accounts for API response
+// This maintains backward compatibility with frontend expecting user.roles
+function transformUserWithRoles(user: any): any {
+  if (!user) {
+    return user;
+  }
+
+  // Get all roles from all accounts (usually just one account per user)
+  const allRoles = user.accounts?.flatMap((account: any) => account.account_roles || []) || [];
+
+  // Keep accounts (without nested account_roles to avoid duplication) for role assignment
+  const accountsSimplified =
+    user.accounts?.map((account: any) => {
+      const { account_roles: _, ...accountWithoutRoles } = account;
+      return accountWithoutRoles;
+    }) || [];
+
+  return {
+    ...user,
+    accounts: accountsSimplified,
+    roles: allRoles,
+  };
+}
 
 // Return all users
 async function getAllUsersService(): Promise<User[]> {
-  return prisma.user.findMany({
+  const users = await prisma.user.findMany({
     where: { deleted_at: null },
-    include: { roles: true, image: true },
+    include: userInclude,
   });
+
+  return users.map(transformUserWithRoles);
 }
 
 // Return single user
@@ -31,13 +72,15 @@ async function getUserService({
       `User not found${id ? ` with id ${id}` : ""}${email ? ` with email ${email}` : ""}`
     );
   }
-  return prisma.user.findFirst({
+  const user = await prisma.user.findFirst({
     where: {
       OR: [{ id }, { email }],
       deleted_at: null,
     },
-    include: { roles: true, image: true },
+    include: userInclude,
   });
+
+  return transformUserWithRoles(user);
 }
 
 // Update user
@@ -66,26 +109,69 @@ async function updateUserService(
   // Remove imageFile from data before updating user
   const { imageFile: _, ...userData } = data;
 
-  return prisma.user.update({
+  const user = await prisma.user.update({
     where: { id },
     data: {
       ...userData,
       ...(imageId && { image_id: imageId }),
     },
-    include: { roles: true, image: true },
+    include: userInclude,
   });
+
+  return transformUserWithRoles(user);
 }
 
-// Create new user
+// Create new user (and automatically create an Account for authentication)
 async function createUserService(
-  data: Omit<User, "id" | "created_at" | "deleted_at" | "archived_at">
+  data: Omit<User, "id" | "created_at" | "deleted_at" | "archived_at"> & {
+    temporary_password?: string;
+  }
 ): Promise<User> {
-  return prisma.user.create({
+  // Extract temporary_password before creating user (it's not a User field)
+  const { temporary_password, ...userData } = data;
+
+  const user = await prisma.user.create({
     data: {
-      ...data,
+      ...userData,
     },
-    include: { roles: true, image: true },
+    include: userInclude,
   });
+
+  // Automatically create an Account for the user if they have an email
+  // This allows the user to be assigned roles (which are linked to accounts)
+  if (user.email) {
+    try {
+      // Check if an account already exists for this user
+      const accountExists = await checkAccountExist({
+        entity_type: EntityType.USER,
+        entity_id: user.id,
+      });
+
+      if (!accountExists) {
+        await createAccountForEntityService({
+          entity_type: EntityType.USER,
+          entity_id: user.id,
+          email: user.email,
+          password: temporary_password || undefined,
+        });
+
+        // Re-fetch the user to include the newly created account
+        const updatedUser = await prisma.user.findUnique({
+          where: { id: user.id },
+          include: userInclude,
+        });
+
+        if (updatedUser) {
+          return transformUserWithRoles(updatedUser);
+        }
+      }
+    } catch (accountError) {
+      // Log the error but don't fail user creation
+      console.error("Failed to create account for user:", accountError);
+    }
+  }
+
+  return transformUserWithRoles(user);
 }
 
 // Delete user (soft delete)

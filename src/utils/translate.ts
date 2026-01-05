@@ -158,6 +158,19 @@ const FALLBACK_MESSAGES: Record<string, FallbackMessage> = {
     `You must sign the following documents first: ${opts?.documentTypes || ""}`,
   "appointment.documents_must_be_signed": opts =>
     `The following documents must be signed before booking: ${opts?.documentTypes || ""}`,
+
+  // Role errors
+  "role.account_id_required": "Account ID is required",
+  "role.account_id_and_role_id_required": "Account ID and Role ID are required",
+  "role.role_name_required": "Role name is required",
+  "role.not_found": "Role not found",
+  "role.user_not_found": "User not found",
+  "role.user_no_email": "User has no email address. An email is required to create an account.",
+  "role.account_belongs_to_another_user":
+    "The account with this email address already belongs to another user",
+  "role.system_role_protected": "System roles cannot be edited or deleted",
+  "role.name_exists": "A role with this name already exists",
+  "role.has_users": "Role cannot be deleted because it has assigned users",
 };
 
 // =============================================================================

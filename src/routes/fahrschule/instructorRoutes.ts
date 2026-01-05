@@ -91,29 +91,38 @@ instructorRoutes
   .route("/")
   .delete(
     authenticateAccount,
+    authorizeAccountPermissions("DELETE_INSTRUCTORS"),
     deleteInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
     deleteInstructor
   )
-  .get(authenticateAccount, getInstructors)
+  .get(authenticateAccount, authorizeAccountPermissions("READ_INSTRUCTORS"), getInstructors)
   .post(
     authenticateAccount,
+    authorizeAccountPermissions("WRITE_INSTRUCTORS"),
     validateExactFields(allowedCreateFields),
     createInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
     registerInstructor
   );
 
-instructorRoutes.get("/availability/times/:id", authenticateAccount, getAvailabilityController);
+instructorRoutes.get(
+  "/availability/times/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_INSTRUCTORS"),
+  getAvailabilityController
+);
 instructorRoutes.get(
   "/availability/days/:id",
   authenticateAccount,
+  authorizeAccountPermissions("READ_INSTRUCTORS"),
   getInstructorAvailabilityDaysController
 );
 
 instructorRoutes.get(
   "/vehicles/availability/:id",
   authenticateAccount,
+  authorizeAccountPermissions("READ_INSTRUCTORS"),
   getAvailableVehicleController
 );
 
@@ -121,7 +130,7 @@ instructorRoutes.get(
 instructorRoutes.post(
   "/:id/assign-students",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_USERS"),
+  authorizeAccountPermissions("WRITE_INSTRUCTORS"),
   auditLogMiddleware("DrivingInstructor"),
   assignStudentsToInstructorController
 );
@@ -130,7 +139,7 @@ instructorRoutes.post(
 instructorRoutes.delete(
   "/:id/unassign-student/:studentId",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_USERS"),
+  authorizeAccountPermissions("WRITE_INSTRUCTORS"),
   auditLogMiddleware("DrivingInstructor"),
   unassignStudentFromInstructorController
 );
@@ -139,7 +148,7 @@ instructorRoutes.delete(
 instructorRoutes.post(
   "/:id/assign-vehicles",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_USERS"),
+  authorizeAccountPermissions("WRITE_INSTRUCTORS"),
   auditLogMiddleware("DrivingInstructor"),
   assignVehiclesToInstructorController
 );
@@ -148,19 +157,25 @@ instructorRoutes.post(
 instructorRoutes.delete(
   "/:id/unassign-vehicle/:vehicleId",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_USERS"),
+  authorizeAccountPermissions("WRITE_INSTRUCTORS"),
   auditLogMiddleware("DrivingInstructor"),
   unassignVehicleFromInstructorController
 );
 
-instructorRoutes.get("/appointments/:id", authenticateAccount, getInstructorAppointmentsController);
+instructorRoutes.get(
+  "/appointments/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_INSTRUCTORS"),
+  getInstructorAppointmentsController
+);
 
 // Booking settings routes
 instructorRoutes
   .route("/:instructorId/booking-settings")
-  .get(authenticateAccount, getBookingSettings)
+  .get(authenticateAccount, authorizeAccountPermissions("READ_INSTRUCTORS"), getBookingSettings)
   .patch(
     authenticateAccount,
+    authorizeAccountPermissions("MANAGE_SCHEDULE"),
     updateBookingSettingsValidatorMiddleware,
     auditLogMiddleware("InstructorBookingSettings"),
     patchBookingSettings
@@ -169,9 +184,14 @@ instructorRoutes
 // Availability override routes
 instructorRoutes
   .route("/:instructorId/availability-overrides")
-  .get(authenticateAccount, getAvailabilityOverrides)
+  .get(
+    authenticateAccount,
+    authorizeAccountPermissions("MANAGE_SCHEDULE"),
+    getAvailabilityOverrides
+  )
   .post(
     authenticateAccount,
+    authorizeAccountPermissions("MANAGE_SCHEDULE"),
     createOverrideValidatorMiddleware,
     auditLogMiddleware("AvailabilityOverride"),
     createAvailabilityOverride
@@ -181,6 +201,7 @@ instructorRoutes
 instructorRoutes.post(
   "/:instructorId/availability-overrides/bulk",
   authenticateAccount,
+  authorizeAccountPermissions("MANAGE_SCHEDULE"),
   bulkCreateOverrideValidatorMiddleware,
   auditLogMiddleware("AvailabilityOverride"),
   createBulkAvailabilityOverrides
@@ -190,37 +211,48 @@ instructorRoutes.post(
 instructorRoutes.post(
   "/:instructorId/availability-overrides/check-conflicts",
   authenticateAccount,
+  authorizeAccountPermissions("MANAGE_SCHEDULE"),
   checkAvailabilityConflicts
 );
 
 instructorRoutes
   .route("/:instructorId/availability-overrides/:overrideId")
-  .get(authenticateAccount, getAvailabilityOverride)
+  .get(authenticateAccount, authorizeAccountPermissions("MANAGE_SCHEDULE"), getAvailabilityOverride)
   .patch(
     authenticateAccount,
+    authorizeAccountPermissions("MANAGE_SCHEDULE"),
     updateOverrideValidatorMiddleware,
     auditLogMiddleware("AvailabilityOverride"),
     patchAvailabilityOverride
   )
   .delete(
     authenticateAccount,
+    authorizeAccountPermissions("MANAGE_SCHEDULE"),
     auditLogMiddleware("AvailabilityOverride"),
     deleteAvailabilityOverride
   );
 
 // Available slots route (enhanced with overrides)
-instructorRoutes.get("/:instructorId/available-slots", authenticateAccount, getAvailableSlots);
+// Note: BOOK_LESSONS allows students to see availability for booking
+instructorRoutes.get(
+  "/:instructorId/available-slots",
+  authenticateAccount,
+  authorizeAccountPermissions("BOOK_LESSONS"),
+  getAvailableSlots
+);
 
 // Cancellation requests routes for instructor
 instructorRoutes.get(
   "/:instructorId/cancellation-requests",
   authenticateAccount,
+  authorizeAccountPermissions("CANCEL_LESSONS"),
   getInstructorCancellationRequestsHandler
 );
 
 instructorRoutes.patch(
   "/:instructorId/cancellation-requests/:requestId/approve",
   authenticateAccount,
+  authorizeAccountPermissions("CANCEL_LESSONS"),
   auditLogMiddleware("CancellationRequest"),
   approveCancellationRequestHandler
 );
@@ -228,18 +260,25 @@ instructorRoutes.patch(
 instructorRoutes.patch(
   "/:instructorId/cancellation-requests/:requestId/reject",
   authenticateAccount,
+  authorizeAccountPermissions("CANCEL_LESSONS"),
   auditLogMiddleware("CancellationRequest"),
   rejectCancellationRequestHandler
 );
 
 // Success rate route (must come before /:id to prevent matching)
-instructorRoutes.get("/:id/success-rate", authenticateAccount, getInstructorSuccessRateController);
+instructorRoutes.get(
+  "/:id/success-rate",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_INSTRUCTORS"),
+  getInstructorSuccessRateController
+);
 
 instructorRoutes
   .route("/:id")
-  .get(authenticateAccount, getInstructor)
+  .get(authenticateAccount, authorizeAccountPermissions("READ_INSTRUCTORS"), getInstructor)
   .patch(
     authenticateAccount,
+    authorizeAccountPermissions("WRITE_INSTRUCTORS"),
     validateExactFields(allowedEditFieldsFields),
     updateInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),

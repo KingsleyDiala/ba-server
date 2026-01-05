@@ -80,7 +80,14 @@
   "role": {
     "account_id_required": "Account ID is required",
     "account_id_and_role_id_required": "Account ID and Role ID are required",
-    "role_name_required": "Role name is required"
+    "role_name_required": "Role name is required",
+    "not_found": "Role not found",
+    "user_not_found": "User not found",
+    "user_no_email": "User has no email address. An email is required to create an account.",
+    "account_belongs_to_another_user": "The account with this email address already belongs to another user",
+    "system_role_protected": "System roles cannot be modified",
+    "name_exists": "A role with this name already exists",
+    "has_users": "Role cannot be deleted because it is assigned to users"
   },
   "validation": {
     "id_required": "{{entity}} ID is required",

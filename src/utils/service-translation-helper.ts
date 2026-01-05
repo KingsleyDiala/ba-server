@@ -229,6 +229,13 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
       accountIdRequired: () => tError("role.account_id_required"),
       accountIdAndRoleIdRequired: () => tError("role.account_id_and_role_id_required"),
       roleNameRequired: () => tError("role.role_name_required"),
+      notFound: () => tError("role.not_found"),
+      userNotFound: () => tError("role.user_not_found"),
+      userNoEmail: () => tError("role.user_no_email"),
+      accountBelongsToAnotherUser: () => tError("role.account_belongs_to_another_user"),
+      systemRoleProtected: () => tError("role.system_role_protected"),
+      nameExists: () => tError("role.name_exists"),
+      hasUsers: () => tError("role.has_users"),
     },
 
     // =========================================================================
