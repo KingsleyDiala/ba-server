@@ -305,7 +305,7 @@ describe("Account Authentication Middleware Tests", () => {
     });
 
     it("should pass when user has required permissions (array format)", async () => {
-      const permissionsMiddleware = requirePermissions(["READ_USERS", "WRITE_USERS"]);
+      const permissionsMiddleware = requirePermissions(["READ_USERS", "UPDATE_USERS"]);
 
       (roleService.hasAccountPermissions as jest.MockedFunction<any>).mockResolvedValue(true);
 
@@ -313,13 +313,13 @@ describe("Account Authentication Middleware Tests", () => {
 
       expect(roleService.hasAccountPermissions).toHaveBeenCalledWith("account-1", [
         "READ_USERS",
-        "WRITE_USERS",
+        "UPDATE_USERS",
       ]);
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
     it("should pass when user has required permissions (individual arguments)", async () => {
-      const permissionsMiddleware = requirePermissions("READ_USERS", "WRITE_USERS");
+      const permissionsMiddleware = requirePermissions("READ_USERS", "UPDATE_USERS");
 
       (roleService.hasAccountPermissions as jest.MockedFunction<any>).mockResolvedValue(true);
 
@@ -327,7 +327,7 @@ describe("Account Authentication Middleware Tests", () => {
 
       expect(roleService.hasAccountPermissions).toHaveBeenCalledWith("account-1", [
         "READ_USERS",
-        "WRITE_USERS",
+        "UPDATE_USERS",
       ]);
       expect(mockNext).toHaveBeenCalledTimes(1);
     });

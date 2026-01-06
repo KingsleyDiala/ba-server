@@ -265,7 +265,9 @@ export const getDocumentLayoutDefaults: RequestHandler = asyncHandler(
           requires_authentication: true,
           required_permissions: {
             read: ["READ_DOCUMENT_TEMPLATE"],
-            manage: ["MANAGE_DOCUMENT_TEMPLATE"],
+            create: ["CREATE_DOCUMENT_TEMPLATE"],
+            update: ["UPDATE_DOCUMENT_TEMPLATE"],
+            delete: ["DELETE_DOCUMENT_TEMPLATE"],
           },
         },
 

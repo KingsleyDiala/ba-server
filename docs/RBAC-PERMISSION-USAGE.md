@@ -2,7 +2,17 @@
 
 ## Overview
 
-The `authorizeAccountPermissions` function is now integrated into your application to provide fine-grained permission-based access control.
+The `authorizeAccountPermissions` function provides fine-grained permission-based access control using a **Granular CRUD pattern** (CREATE, READ, UPDATE, DELETE).
+
+## Permission Naming Convention
+
+All permissions follow the Granular CRUD pattern:
+
+- `CREATE_X` - Create new records
+- `READ_X` - View/list records
+- `UPDATE_X` - Edit existing records
+- `DELETE_X` - Delete records
+- Action permissions (`MANAGE_*`, `SIGN_*`, `BOOK_*`, etc.) for non-CRUD operations
 
 ## How It Works
 
@@ -12,8 +22,6 @@ The `authorizeAccountPermissions` function is now integrated into your applicati
 authorizeAccountPermissions(...permissions: string[])
 ```
 
-### Usage in Routes
-
 The function accepts one or more permission names and checks if the authenticated account has ANY of those permissions.
 
 ## Implementation Examples
@@ -21,21 +29,28 @@ The function accepts one or more permission names and checks if the authenticate
 ### 1. User Management Routes (`userRoutes.ts`)
 
 ```typescript
-// Read user data - requires READ_USERS permission
+// Read user data
 .get(
   authenticateAccount,
   authorizeAccountPermissions("READ_USERS"),
   getUserController
 )
 
-// Create/Update users - requires WRITE_USERS permission
+// Create users
+.post(
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_USERS"),
+  createUserController
+)
+
+// Update users
 .patch(
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_USERS"),
+  authorizeAccountPermissions("UPDATE_USERS"),
   updateUserController
 )
 
-// Delete users - requires DELETE_USERS permission
+// Delete users
 .delete(
   authenticateAccount,
   authorizeAccountPermissions("DELETE_USERS"),
@@ -46,12 +61,32 @@ The function accepts one or more permission names and checks if the authenticate
 ### 2. Student Management Routes (`studentRoutes.ts`)
 
 ```typescript
-// Students can view and manage their own data
-// Instructors and admins can view/manage all students
+// Get students
 .get(
   authenticateAccount,
-  authorizeAccountPermissions("READ_USERS"),
+  authorizeAccountPermissions("READ_STUDENTS"),
   getStudents
+)
+
+// Create student
+.post(
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_STUDENTS"),
+  registerStudent
+)
+
+// Update student
+.patch(
+  authenticateAccount,
+  authorizeAccountPermissions("UPDATE_STUDENTS"),
+  updateStudent
+)
+
+// Delete student
+.delete(
+  authenticateAccount,
+  authorizeAccountPermissions("DELETE_STUDENTS"),
+  deleteStudent
 )
 ```
 
@@ -65,17 +100,17 @@ The function accepts one or more permission names and checks if the authenticate
   registerLesson
 )
 
-// Update lessons - Only instructors and admins
+// Update lessons - Instructors and users with update permissions
 .patch(
   authenticateAccount,
-  authorizeAccountPermissions("TEACH_LESSONS", "WRITE_USERS"),
+  authorizeAccountPermissions("TEACH_LESSONS", "UPDATE_STUDENTS"),
   updateLessonController
 )
 
 // Delete lessons - Instructors and users with delete permissions
 .delete(
   authenticateAccount,
-  authorizeAccountPermissions("TEACH_LESSONS", "DELETE_USERS"),
+  authorizeAccountPermissions("TEACH_LESSONS", "DELETE_STUDENTS"),
   deleteLessonController
 )
 ```
@@ -102,58 +137,109 @@ The function accepts one or more permission names and checks if the authenticate
 
 ### User Management
 
+- `CREATE_USERS` - Create new users
 - `READ_USERS` - View user data
-- `WRITE_USERS` - Create/update user data
-- `DELETE_USERS` - Delete user data
+- `UPDATE_USERS` - Edit existing users
+- `DELETE_USERS` - Delete users
+- `MANAGE_ROLES` - Manage user roles and permissions
 
-### Role Management
+### Student Management
 
-- `MANAGE_ROLES` - Assign/remove roles from accounts
-- `MANAGE_SYSTEM` - Full system administration
+- `CREATE_STUDENTS` - Create new students
+- `READ_STUDENTS` - View student data
+- `UPDATE_STUDENTS` - Edit existing students
+- `DELETE_STUDENTS` - Delete students
 
-### Driving School Specific
+### Instructor Management
+
+- `CREATE_INSTRUCTORS` - Create new instructors
+- `READ_INSTRUCTORS` - View instructor data
+- `UPDATE_INSTRUCTORS` - Edit existing instructors
+- `DELETE_INSTRUCTORS` - Delete instructors
+
+### Lesson Management
 
 - `TEACH_LESSONS` - Conduct driving lessons (Instructors)
 - `BOOK_LESSONS` - Book driving lessons (Students)
+- `CANCEL_LESSONS` - Cancel booked lessons
+- `MANAGE_SCHEDULE` - Manage lesson schedules
 
-### Reporting
+### Document Management
 
-- `READ_REPORTS` - View system reports
+- `CREATE_DOCUMENTS` - Create new documents
+- `READ_DOCUMENTS` - View documents
+- `UPDATE_DOCUMENTS` - Edit existing documents
+- `DELETE_DOCUMENTS` - Delete documents
+- `SIGN_DOCUMENTS` - Sign documents
+
+### Document Templates
+
+- `CREATE_DOCUMENT_TEMPLATE` - Create document templates
+- `READ_DOCUMENT_TEMPLATE` - View document templates
+- `UPDATE_DOCUMENT_TEMPLATE` - Edit document templates
+- `DELETE_DOCUMENT_TEMPLATE` - Delete document templates
+
+### Student Documents
+
+- `CREATE_STUDENT_DOCUMENT` - Create student documents
+- `READ_STUDENT_DOCUMENT` - View student documents
+- `UPDATE_STUDENT_DOCUMENT` - Edit student documents
+- `DELETE_STUDENT_DOCUMENT` - Delete student documents
+
+### Invoices
+
+- `CREATE_INVOICES` - Create invoices
+- `READ_INVOICES` - View invoices
+- `UPDATE_INVOICES` - Edit invoices
+- `DELETE_INVOICES` - Delete invoices
+- `MANAGE_PAYMENTS` - Manage payments
+
+### Vehicles
+
+- `CREATE_VEHICLES` - Create vehicles
+- `READ_VEHICLES` - View vehicles
+- `UPDATE_VEHICLES` - Edit vehicles
+- `DELETE_VEHICLES` - Delete vehicles
+
+### Reports
+
+- `CREATE_REPORTS` - Create reports
+- `READ_REPORTS` - View reports
+- `UPDATE_REPORTS` - Edit reports
+- `DELETE_REPORTS` - Delete reports
+- `READ_FINANCIAL_REPORTS` - View financial reports
+
+### System Administration
+
+- `READ_AUDIT_LOGS` - View audit logs
+- `MANAGE_SYSTEM` - System administration
+- `MANAGE_BRANCHES` - Manage branches
+- `MANAGE_COMPANY_SETTINGS` - Manage company settings
+- `MANAGE_FAHRSCHULE` - Manage driving school
+- `READ_FAHRSCHULE` - View driving school data
+- `MANAGE_NOTIFICATIONS` - Manage notifications
+
+### Exams
+
+- `SCHEDULE_EXAMS` - Schedule exams
+- `MANAGE_EXAM_RESULTS` - Manage exam results
 
 ## Permission Matrix by Role
 
-| Role          | Permissions                                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------- |
-| `SUPER_ADMIN` | All permissions                                                                              |
-| `ADMIN`       | `READ_USERS`, `WRITE_USERS`, `DELETE_USERS`, `READ_REPORTS`, `TEACH_LESSONS`, `BOOK_LESSONS` |
-| `MANAGER`     | `READ_USERS`, `WRITE_USERS`, `READ_REPORTS`, `TEACH_LESSONS`, `BOOK_LESSONS`                 |
-| `INSTRUCTOR`  | `READ_USERS`, `TEACH_LESSONS`, `BOOK_LESSONS`                                                |
-| `STUDENT`     | `READ_USERS`, `BOOK_LESSONS`                                                                 |
-| `USER`        | `READ_USERS`, `BOOK_LESSONS`                                                                 |
-
-## Migration Strategy
-
-The permission system is being gradually rolled out:
-
-1. ✅ **User routes** - Fully migrated to permission-based auth
-2. ✅ **Student routes** - Migrated to permission-based auth
-3. ✅ **Lesson routes** - Migrated with driving-specific permissions
-4. ✅ **Role routes** - Using MANAGE_ROLES and MANAGE_SYSTEM permissions
-5. 🔄 **Other routes** - Can be migrated incrementally
+| Role          | Key Permissions                                                                      |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `SUPER_ADMIN` | All permissions                                                                      |
+| `ADMIN`       | Full CRUD on Users, Students, Instructors, Documents, Invoices, Vehicles, Reports    |
+| `OWNER`       | Full CRUD on Students, Instructors, Documents, Invoices, Vehicles (limited on Users) |
+| `MANAGER`     | Create/Read/Update on Students, Instructors; Read-only on Invoices, Vehicles         |
+| `INSTRUCTOR`  | Read Students, Teach Lessons, Sign Documents                                         |
+| `STUDENT`     | Book/Cancel Lessons, Read own documents and invoices                                 |
+| `USER`        | Basic access (Read Fahrschule only)                                                  |
 
 ## Benefits
 
-1. **Fine-grained control** - Permissions are more specific than roles
+1. **Granular CRUD Control** - Separate permissions for Create, Read, Update, Delete
 2. **Flexible authorization** - Multiple permissions can be checked with OR logic
 3. **German localization** - All descriptions are in German for driving school context
-4. **Backward compatibility** - Legacy `protect` middleware still works alongside new system
-5. **Audit trail** - All permission checks are logged for security auditing
-
-## Next Steps
-
-To complete the migration:
-
-1. Update remaining routes to use `authenticateAccount` + `authorizeAccountPermissions`
-2. Remove legacy `protect` middleware imports where no longer needed
-3. Test with different user roles to ensure proper access control
-4. Monitor audit logs for permission-based access patterns
+4. **Audit trail** - All permission checks are logged for security auditing
+5. **Consistent naming** - Predictable permission names across all entities

@@ -282,7 +282,9 @@ const createRoleController = expressAsyncHandler(
   }
 );
 
-// Update a role (custom roles only)
+// Update a role
+// - Custom roles can be updated by any admin
+// - System roles can ONLY be updated by SUPER_ADMIN
 const updateRoleController = expressAsyncHandler(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     const language = getLanguageFromReq(req);
@@ -291,11 +293,20 @@ const updateRoleController = expressAsyncHandler(
     const { id } = req.params;
     const data = req.body as UpdateRoleData;
     const currentUserId = req.user?.id;
+    const accountId = req.account?.id;
+
+    if (!accountId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
 
     // Get current role state for audit log
     const previousRole = await getRoleById(id);
 
-    const role = await updateRoleService(id, data, language);
+    const role = await updateRoleService(id, data, accountId, language);
 
     // Log the role update
     if (currentUserId) {

@@ -208,7 +208,7 @@ documentRoutes.get(
 documentRoutes.get(
   "/layout-config/defaults",
   authenticateAccount,
-  authorizeAccountPermissions(["MANAGE_DOCUMENT_TEMPLATE"]),
+  authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
   getDocumentLayoutDefaults
 );
 
@@ -216,7 +216,7 @@ documentRoutes.get(
 documentRoutes.patch(
   "/layout-config",
   authenticateAccount,
-  authorizeAccountPermissions(["MANAGE_DOCUMENT_TEMPLATE"]),
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
   auditLogMiddleware("DocumentLayoutConfiguration"),
   updateDocumentLayoutConfig
 );

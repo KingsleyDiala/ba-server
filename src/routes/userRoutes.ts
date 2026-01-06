@@ -49,7 +49,7 @@ userRoutes
   .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getUserController)
   .patch(
     authenticateAccount,
-    authorizeAccountPermissions("WRITE_USERS"),
+    authorizeAccountPermissions("UPDATE_USERS"),
     updateValidatorMiddleware,
     auditLogMiddleware("User"),
     updateUserController
@@ -60,7 +60,7 @@ userRoutes
   .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getUsersController)
   .post(
     authenticateAccount,
-    authorizeAccountPermissions("WRITE_USERS"),
+    authorizeAccountPermissions("CREATE_USERS"),
     validateExactFields(createRouteFields),
     createUserValidatorMiddleware,
     auditLogMiddleware("User"),

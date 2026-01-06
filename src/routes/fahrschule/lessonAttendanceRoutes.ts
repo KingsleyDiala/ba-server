@@ -32,7 +32,7 @@ lessonAttendanceRoutes.get(
 lessonAttendanceRoutes.patch(
   "/lessons/:lessonId/attendances/bulk",
   authenticateAccount,
-  authorizeAccountPermissions("TEACH_LESSONS", "WRITE_USERS"),
+  authorizeAccountPermissions("TEACH_LESSONS", "UPDATE_STUDENTS"),
   bulkUpdateAttendancesValidatorMiddleware,
   auditLogMiddleware("LessonAttendance"),
   bulkUpdateAttendances
@@ -50,7 +50,7 @@ lessonAttendanceRoutes.get(
 lessonAttendanceRoutes.patch(
   "/attendances/:attendanceId",
   authenticateAccount,
-  authorizeAccountPermissions("TEACH_LESSONS", "WRITE_USERS"),
+  authorizeAccountPermissions("TEACH_LESSONS", "UPDATE_STUDENTS"),
   fileUpload({ limits: { fileSize: 5 * 1024 * 1024 } }), // 5MB limit for signature
   updateAttendanceValidatorMiddleware,
   auditLogMiddleware("LessonAttendance"),
@@ -61,7 +61,7 @@ lessonAttendanceRoutes.patch(
 lessonAttendanceRoutes.post(
   "/attendances/:attendanceId/sign",
   authenticateAccount,
-  authorizeAccountPermissions("TEACH_LESSONS", "WRITE_USERS"),
+  authorizeAccountPermissions("TEACH_LESSONS", "UPDATE_STUDENTS"),
   fileUpload({ limits: { fileSize: 5 * 1024 * 1024 } }), // 5MB limit for signature
   signAttendanceValidatorMiddleware,
   auditLogMiddleware("LessonAttendance"),

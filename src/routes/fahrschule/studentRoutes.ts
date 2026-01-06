@@ -73,34 +73,34 @@ studentRoutes
   .route("/")
   .post(
     authenticateAccount,
-    authorizeAccountPermissions("WRITE_USERS"),
+    authorizeAccountPermissions("CREATE_STUDENTS"),
     validateCreateBody,
     auditLogMiddleware("Student"),
     registerStudent
   )
   .delete(
     authenticateAccount,
-    authorizeAccountPermissions("DELETE_USERS"),
+    authorizeAccountPermissions("DELETE_STUDENTS"),
     auditLogMiddleware("Student"),
     deleteStudent
   )
-  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getStudents);
+  .get(authenticateAccount, authorizeAccountPermissions("READ_STUDENTS"), getStudents);
 
 studentRoutes
   .route("/:id")
   .patch(
     authenticateAccount,
-    authorizeAccountPermissions("WRITE_USERS"),
+    authorizeAccountPermissions("UPDATE_STUDENTS"),
     validateUpdateBody,
     auditLogMiddleware("Student"),
     updateStudent
   )
-  .get(authenticateAccount, authorizeAccountPermissions("READ_USERS"), getStudent);
+  .get(authenticateAccount, authorizeAccountPermissions("READ_STUDENTS"), getStudent);
 
 studentRoutes.get(
   "/:id/instructors",
   authenticateAccount,
-  authorizeAccountPermissions("READ_USERS"),
+  authorizeAccountPermissions("READ_STUDENTS"),
   getStudentsInstructorsController
 );
 
@@ -158,7 +158,7 @@ studentRoutes.post(
 studentRoutes.get(
   "/:id/classes",
   authenticateAccount,
-  authorizeAccountPermissions("READ_USERS"),
+  authorizeAccountPermissions("READ_STUDENTS"),
   asRequestHandler(getStudentClassesController)
 );
 
@@ -166,7 +166,7 @@ studentRoutes.get(
 studentRoutes.post(
   "/:id/classes",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_USERS"),
+  authorizeAccountPermissions("UPDATE_STUDENTS"),
   auditLogMiddleware("Student"),
   asRequestHandler(assignClassesToStudentController)
 );
@@ -175,7 +175,7 @@ studentRoutes.post(
 studentRoutes.delete(
   "/:id/classes/:classId",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_USERS"),
+  authorizeAccountPermissions("UPDATE_STUDENTS"),
   auditLogMiddleware("Student"),
   asRequestHandler(removeClassFromStudentController)
 );

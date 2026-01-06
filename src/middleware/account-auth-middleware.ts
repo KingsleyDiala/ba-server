@@ -123,7 +123,7 @@ export const requireAdmin = requireRoles(["ADMIN"]);
 export const requireSuperAdmin = requireRoles(["SUPER_ADMIN"]);
 
 // Check if user can manage fahrschule
-export const requireFahrschuleAccess = requirePermissions(["MANAGE_FAHRSCHULE", "VIEW_FAHRSCHULE"]);
+export const requireFahrschuleAccess = requirePermissions(["MANAGE_FAHRSCHULE", "READ_FAHRSCHULE"]);
 
 // Helper middleware to add device ID to request if not present
 export const ensureDeviceId = expressAsyncHandler(

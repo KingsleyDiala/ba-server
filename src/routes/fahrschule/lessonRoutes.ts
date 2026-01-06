@@ -66,7 +66,7 @@ lessonRoutes
   )
   .patch(
     authenticateAccount,
-    authorizeAccountPermissions("TEACH_LESSONS", "WRITE_USERS"),
+    authorizeAccountPermissions("TEACH_LESSONS", "UPDATE_STUDENTS"),
     validateExactFields(allowedUpdateFields),
     editLessonValidatorMiddleware,
     auditLogMiddleware("Lesson"),

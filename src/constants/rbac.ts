@@ -9,6 +9,13 @@
  * 2. Add to appropriate PERMISSION_CATEGORIES
  * 3. Add to relevant role in ROLE_PERMISSIONS
  * 4. Run seed to update database
+ *
+ * PERMISSION NAMING CONVENTION (Granular CRUD Pattern):
+ * - CREATE_X: Create new records
+ * - READ_X: View/list records
+ * - UPDATE_X: Edit existing records
+ * - DELETE_X: Delete records
+ * - Action permissions (MANAGE_*, SIGN_*, BOOK_*, etc.) for non-CRUD operations
  */
 
 // ============================================================================
@@ -16,72 +23,87 @@
 // ============================================================================
 
 export const PERMISSIONS = {
-  // User Management
+  // User Management (Granular CRUD)
+  CREATE_USERS: "CREATE_USERS",
   READ_USERS: "READ_USERS",
-  WRITE_USERS: "WRITE_USERS",
+  UPDATE_USERS: "UPDATE_USERS",
   DELETE_USERS: "DELETE_USERS",
   MANAGE_ROLES: "MANAGE_ROLES",
 
-  // Student Management
+  // Student Management (Granular CRUD)
+  CREATE_STUDENTS: "CREATE_STUDENTS",
   READ_STUDENTS: "READ_STUDENTS",
-  WRITE_STUDENTS: "WRITE_STUDENTS",
+  UPDATE_STUDENTS: "UPDATE_STUDENTS",
   DELETE_STUDENTS: "DELETE_STUDENTS",
 
-  // Instructor Management
+  // Instructor Management (Granular CRUD)
+  CREATE_INSTRUCTORS: "CREATE_INSTRUCTORS",
   READ_INSTRUCTORS: "READ_INSTRUCTORS",
-  WRITE_INSTRUCTORS: "WRITE_INSTRUCTORS",
+  UPDATE_INSTRUCTORS: "UPDATE_INSTRUCTORS",
   DELETE_INSTRUCTORS: "DELETE_INSTRUCTORS",
 
-  // Lesson Management
+  // Lesson Management (Actions)
   TEACH_LESSONS: "TEACH_LESSONS",
   BOOK_LESSONS: "BOOK_LESSONS",
   CANCEL_LESSONS: "CANCEL_LESSONS",
   MANAGE_SCHEDULE: "MANAGE_SCHEDULE",
 
-  // Document Management
-  READ_DOCUMENTS: "READ_DOCUMENTS",
+  // Document Management (Granular CRUD)
   CREATE_DOCUMENTS: "CREATE_DOCUMENTS",
+  READ_DOCUMENTS: "READ_DOCUMENTS",
+  UPDATE_DOCUMENTS: "UPDATE_DOCUMENTS",
+  DELETE_DOCUMENTS: "DELETE_DOCUMENTS",
   SIGN_DOCUMENTS: "SIGN_DOCUMENTS",
-  MANAGE_TEMPLATES: "MANAGE_TEMPLATES",
 
-  // Document Templates (granular)
+  // Document Templates (Granular CRUD)
   CREATE_DOCUMENT_TEMPLATE: "CREATE_DOCUMENT_TEMPLATE",
   READ_DOCUMENT_TEMPLATE: "READ_DOCUMENT_TEMPLATE",
   UPDATE_DOCUMENT_TEMPLATE: "UPDATE_DOCUMENT_TEMPLATE",
   DELETE_DOCUMENT_TEMPLATE: "DELETE_DOCUMENT_TEMPLATE",
 
-  // Student Documents (granular)
+  // Student Documents (Granular CRUD)
   CREATE_STUDENT_DOCUMENT: "CREATE_STUDENT_DOCUMENT",
   READ_STUDENT_DOCUMENT: "READ_STUDENT_DOCUMENT",
   UPDATE_STUDENT_DOCUMENT: "UPDATE_STUDENT_DOCUMENT",
+  DELETE_STUDENT_DOCUMENT: "DELETE_STUDENT_DOCUMENT",
 
-  // Financial
-  READ_INVOICES: "READ_INVOICES",
+  // Invoices (Granular CRUD)
   CREATE_INVOICES: "CREATE_INVOICES",
+  READ_INVOICES: "READ_INVOICES",
+  UPDATE_INVOICES: "UPDATE_INVOICES",
+  DELETE_INVOICES: "DELETE_INVOICES",
   MANAGE_PAYMENTS: "MANAGE_PAYMENTS",
-  VIEW_FINANCIAL_REPORTS: "VIEW_FINANCIAL_REPORTS",
 
-  // Exams
+  // Financial Reports
+  READ_FINANCIAL_REPORTS: "READ_FINANCIAL_REPORTS",
+
+  // Exams (Actions)
   SCHEDULE_EXAMS: "SCHEDULE_EXAMS",
   MANAGE_EXAM_RESULTS: "MANAGE_EXAM_RESULTS",
 
-  // Vehicles
+  // Vehicles (Granular CRUD)
+  CREATE_VEHICLES: "CREATE_VEHICLES",
   READ_VEHICLES: "READ_VEHICLES",
-  MANAGE_VEHICLES: "MANAGE_VEHICLES",
+  UPDATE_VEHICLES: "UPDATE_VEHICLES",
+  DELETE_VEHICLES: "DELETE_VEHICLES",
 
-  // Reports
-  READ_REPORTS: "READ_REPORTS",
+  // Reports (Granular CRUD)
   CREATE_REPORTS: "CREATE_REPORTS",
+  READ_REPORTS: "READ_REPORTS",
+  UPDATE_REPORTS: "UPDATE_REPORTS",
+  DELETE_REPORTS: "DELETE_REPORTS",
 
-  // System Administration
+  // Audit Logs
+  READ_AUDIT_LOGS: "READ_AUDIT_LOGS",
+
+  // System Administration (Actions)
   MANAGE_SYSTEM: "MANAGE_SYSTEM",
   MANAGE_BRANCHES: "MANAGE_BRANCHES",
-  VIEW_AUDIT_LOGS: "VIEW_AUDIT_LOGS",
   MANAGE_COMPANY_SETTINGS: "MANAGE_COMPANY_SETTINGS",
 
-  // Fahrschule specific
+  // Fahrschule
   MANAGE_FAHRSCHULE: "MANAGE_FAHRSCHULE",
-  VIEW_FAHRSCHULE: "VIEW_FAHRSCHULE",
+  READ_FAHRSCHULE: "READ_FAHRSCHULE",
 
   // Notifications
   MANAGE_NOTIFICATIONS: "MANAGE_NOTIFICATIONS",
@@ -95,19 +117,22 @@ export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 
 export const PERMISSION_CATEGORIES = {
   "User Management": [
+    PERMISSIONS.CREATE_USERS,
     PERMISSIONS.READ_USERS,
-    PERMISSIONS.WRITE_USERS,
+    PERMISSIONS.UPDATE_USERS,
     PERMISSIONS.DELETE_USERS,
     PERMISSIONS.MANAGE_ROLES,
   ],
   "Student Management": [
+    PERMISSIONS.CREATE_STUDENTS,
     PERMISSIONS.READ_STUDENTS,
-    PERMISSIONS.WRITE_STUDENTS,
+    PERMISSIONS.UPDATE_STUDENTS,
     PERMISSIONS.DELETE_STUDENTS,
   ],
   "Instructor Management": [
+    PERMISSIONS.CREATE_INSTRUCTORS,
     PERMISSIONS.READ_INSTRUCTORS,
-    PERMISSIONS.WRITE_INSTRUCTORS,
+    PERMISSIONS.UPDATE_INSTRUCTORS,
     PERMISSIONS.DELETE_INSTRUCTORS,
   ],
   "Lesson Management": [
@@ -117,10 +142,11 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.MANAGE_SCHEDULE,
   ],
   "Document Management": [
-    PERMISSIONS.READ_DOCUMENTS,
     PERMISSIONS.CREATE_DOCUMENTS,
+    PERMISSIONS.READ_DOCUMENTS,
+    PERMISSIONS.UPDATE_DOCUMENTS,
+    PERMISSIONS.DELETE_DOCUMENTS,
     PERMISSIONS.SIGN_DOCUMENTS,
-    PERMISSIONS.MANAGE_TEMPLATES,
   ],
   "Document Templates": [
     PERMISSIONS.CREATE_DOCUMENT_TEMPLATE,
@@ -132,23 +158,36 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.CREATE_STUDENT_DOCUMENT,
     PERMISSIONS.READ_STUDENT_DOCUMENT,
     PERMISSIONS.UPDATE_STUDENT_DOCUMENT,
+    PERMISSIONS.DELETE_STUDENT_DOCUMENT,
   ],
-  Financial: [
-    PERMISSIONS.READ_INVOICES,
+  Invoices: [
     PERMISSIONS.CREATE_INVOICES,
+    PERMISSIONS.READ_INVOICES,
+    PERMISSIONS.UPDATE_INVOICES,
+    PERMISSIONS.DELETE_INVOICES,
     PERMISSIONS.MANAGE_PAYMENTS,
-    PERMISSIONS.VIEW_FINANCIAL_REPORTS,
   ],
+  "Financial Reports": [PERMISSIONS.READ_FINANCIAL_REPORTS],
   Exams: [PERMISSIONS.SCHEDULE_EXAMS, PERMISSIONS.MANAGE_EXAM_RESULTS],
-  Vehicles: [PERMISSIONS.READ_VEHICLES, PERMISSIONS.MANAGE_VEHICLES],
-  Reports: [PERMISSIONS.READ_REPORTS, PERMISSIONS.CREATE_REPORTS],
+  Vehicles: [
+    PERMISSIONS.CREATE_VEHICLES,
+    PERMISSIONS.READ_VEHICLES,
+    PERMISSIONS.UPDATE_VEHICLES,
+    PERMISSIONS.DELETE_VEHICLES,
+  ],
+  Reports: [
+    PERMISSIONS.CREATE_REPORTS,
+    PERMISSIONS.READ_REPORTS,
+    PERMISSIONS.UPDATE_REPORTS,
+    PERMISSIONS.DELETE_REPORTS,
+  ],
+  "Audit Logs": [PERMISSIONS.READ_AUDIT_LOGS],
   "System Administration": [
     PERMISSIONS.MANAGE_SYSTEM,
     PERMISSIONS.MANAGE_BRANCHES,
-    PERMISSIONS.VIEW_AUDIT_LOGS,
     PERMISSIONS.MANAGE_COMPANY_SETTINGS,
     PERMISSIONS.MANAGE_FAHRSCHULE,
-    PERMISSIONS.VIEW_FAHRSCHULE,
+    PERMISSIONS.READ_FAHRSCHULE,
     PERMISSIONS.MANAGE_NOTIFICATIONS,
   ],
 } as const;
@@ -180,8 +219,9 @@ export interface RoleDefinition {
   permissions: Permission[];
 }
 
-// All permissions for convenience
-const ALL_PERMISSIONS = Object.values(PERMISSIONS);
+// All permissions for SUPER_ADMIN role - dynamically includes ALL permissions
+// This ensures SUPER_ADMIN automatically gets any new permissions added to the system
+const ALL_PERMISSIONS: Permission[] = Object.values(PERMISSIONS);
 
 export const ROLE_DEFINITIONS: RoleDefinition[] = [
   {
@@ -196,17 +236,20 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
     isSystem: true,
     permissions: [
       // User Management
+      PERMISSIONS.CREATE_USERS,
       PERMISSIONS.READ_USERS,
-      PERMISSIONS.WRITE_USERS,
+      PERMISSIONS.UPDATE_USERS,
       PERMISSIONS.DELETE_USERS,
       PERMISSIONS.MANAGE_ROLES,
       // Student Management
+      PERMISSIONS.CREATE_STUDENTS,
       PERMISSIONS.READ_STUDENTS,
-      PERMISSIONS.WRITE_STUDENTS,
+      PERMISSIONS.UPDATE_STUDENTS,
       PERMISSIONS.DELETE_STUDENTS,
       // Instructor Management
+      PERMISSIONS.CREATE_INSTRUCTORS,
       PERMISSIONS.READ_INSTRUCTORS,
-      PERMISSIONS.WRITE_INSTRUCTORS,
+      PERMISSIONS.UPDATE_INSTRUCTORS,
       PERMISSIONS.DELETE_INSTRUCTORS,
       // Lesson Management
       PERMISSIONS.TEACH_LESSONS,
@@ -214,36 +257,48 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.CANCEL_LESSONS,
       PERMISSIONS.MANAGE_SCHEDULE,
       // Document Management
-      PERMISSIONS.READ_DOCUMENTS,
       PERMISSIONS.CREATE_DOCUMENTS,
+      PERMISSIONS.READ_DOCUMENTS,
+      PERMISSIONS.UPDATE_DOCUMENTS,
+      PERMISSIONS.DELETE_DOCUMENTS,
       PERMISSIONS.SIGN_DOCUMENTS,
-      PERMISSIONS.MANAGE_TEMPLATES,
+      // Document Templates
       PERMISSIONS.CREATE_DOCUMENT_TEMPLATE,
       PERMISSIONS.READ_DOCUMENT_TEMPLATE,
       PERMISSIONS.UPDATE_DOCUMENT_TEMPLATE,
       PERMISSIONS.DELETE_DOCUMENT_TEMPLATE,
+      // Student Documents
       PERMISSIONS.CREATE_STUDENT_DOCUMENT,
       PERMISSIONS.READ_STUDENT_DOCUMENT,
       PERMISSIONS.UPDATE_STUDENT_DOCUMENT,
-      // Financial
-      PERMISSIONS.READ_INVOICES,
+      PERMISSIONS.DELETE_STUDENT_DOCUMENT,
+      // Invoices
       PERMISSIONS.CREATE_INVOICES,
+      PERMISSIONS.READ_INVOICES,
+      PERMISSIONS.UPDATE_INVOICES,
+      PERMISSIONS.DELETE_INVOICES,
       PERMISSIONS.MANAGE_PAYMENTS,
-      PERMISSIONS.VIEW_FINANCIAL_REPORTS,
+      // Financial Reports
+      PERMISSIONS.READ_FINANCIAL_REPORTS,
       // Exams
       PERMISSIONS.SCHEDULE_EXAMS,
       PERMISSIONS.MANAGE_EXAM_RESULTS,
       // Vehicles
+      PERMISSIONS.CREATE_VEHICLES,
       PERMISSIONS.READ_VEHICLES,
-      PERMISSIONS.MANAGE_VEHICLES,
+      PERMISSIONS.UPDATE_VEHICLES,
+      PERMISSIONS.DELETE_VEHICLES,
       // Reports
-      PERMISSIONS.READ_REPORTS,
       PERMISSIONS.CREATE_REPORTS,
+      PERMISSIONS.READ_REPORTS,
+      PERMISSIONS.UPDATE_REPORTS,
+      PERMISSIONS.DELETE_REPORTS,
+      // Audit Logs
+      PERMISSIONS.READ_AUDIT_LOGS,
       // System (limited)
-      PERMISSIONS.VIEW_AUDIT_LOGS,
       PERMISSIONS.MANAGE_COMPANY_SETTINGS,
       PERMISSIONS.MANAGE_FAHRSCHULE,
-      PERMISSIONS.VIEW_FAHRSCHULE,
+      PERMISSIONS.READ_FAHRSCHULE,
       PERMISSIONS.MANAGE_NOTIFICATIONS,
     ],
   },
@@ -252,50 +307,64 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
     description: "Inhaber mit Verwaltungsrechten für die eigene Fahrschule",
     isSystem: true,
     permissions: [
-      // User Management (limited)
+      // User Management (limited - can create/update but not delete or manage roles)
+      PERMISSIONS.CREATE_USERS,
       PERMISSIONS.READ_USERS,
-      PERMISSIONS.WRITE_USERS,
+      PERMISSIONS.UPDATE_USERS,
       // Student Management
+      PERMISSIONS.CREATE_STUDENTS,
       PERMISSIONS.READ_STUDENTS,
-      PERMISSIONS.WRITE_STUDENTS,
+      PERMISSIONS.UPDATE_STUDENTS,
       PERMISSIONS.DELETE_STUDENTS,
       // Instructor Management
+      PERMISSIONS.CREATE_INSTRUCTORS,
       PERMISSIONS.READ_INSTRUCTORS,
-      PERMISSIONS.WRITE_INSTRUCTORS,
+      PERMISSIONS.UPDATE_INSTRUCTORS,
       PERMISSIONS.DELETE_INSTRUCTORS,
       // Lesson Management
       PERMISSIONS.BOOK_LESSONS,
       PERMISSIONS.CANCEL_LESSONS,
       PERMISSIONS.MANAGE_SCHEDULE,
       // Document Management
-      PERMISSIONS.READ_DOCUMENTS,
       PERMISSIONS.CREATE_DOCUMENTS,
-      PERMISSIONS.MANAGE_TEMPLATES,
+      PERMISSIONS.READ_DOCUMENTS,
+      PERMISSIONS.UPDATE_DOCUMENTS,
+      PERMISSIONS.DELETE_DOCUMENTS,
+      // Document Templates
       PERMISSIONS.CREATE_DOCUMENT_TEMPLATE,
       PERMISSIONS.READ_DOCUMENT_TEMPLATE,
       PERMISSIONS.UPDATE_DOCUMENT_TEMPLATE,
       PERMISSIONS.DELETE_DOCUMENT_TEMPLATE,
+      // Student Documents
       PERMISSIONS.CREATE_STUDENT_DOCUMENT,
       PERMISSIONS.READ_STUDENT_DOCUMENT,
       PERMISSIONS.UPDATE_STUDENT_DOCUMENT,
-      // Financial
-      PERMISSIONS.READ_INVOICES,
+      PERMISSIONS.DELETE_STUDENT_DOCUMENT,
+      // Invoices
       PERMISSIONS.CREATE_INVOICES,
+      PERMISSIONS.READ_INVOICES,
+      PERMISSIONS.UPDATE_INVOICES,
+      PERMISSIONS.DELETE_INVOICES,
       PERMISSIONS.MANAGE_PAYMENTS,
-      PERMISSIONS.VIEW_FINANCIAL_REPORTS,
+      // Financial Reports
+      PERMISSIONS.READ_FINANCIAL_REPORTS,
       // Exams
       PERMISSIONS.SCHEDULE_EXAMS,
       PERMISSIONS.MANAGE_EXAM_RESULTS,
       // Vehicles
+      PERMISSIONS.CREATE_VEHICLES,
       PERMISSIONS.READ_VEHICLES,
-      PERMISSIONS.MANAGE_VEHICLES,
+      PERMISSIONS.UPDATE_VEHICLES,
+      PERMISSIONS.DELETE_VEHICLES,
       // Reports
-      PERMISSIONS.READ_REPORTS,
       PERMISSIONS.CREATE_REPORTS,
+      PERMISSIONS.READ_REPORTS,
+      PERMISSIONS.UPDATE_REPORTS,
+      PERMISSIONS.DELETE_REPORTS,
       // Company settings
       PERMISSIONS.MANAGE_COMPANY_SETTINGS,
       PERMISSIONS.MANAGE_FAHRSCHULE,
-      PERMISSIONS.VIEW_FAHRSCHULE,
+      PERMISSIONS.READ_FAHRSCHULE,
     ],
   },
   {
@@ -303,37 +372,43 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
     description: "Manager mit Verwaltungsrechten für Fahrlehrer und Schüler",
     isSystem: true,
     permissions: [
-      // User Management (limited)
+      // User Management (read only)
       PERMISSIONS.READ_USERS,
       // Student Management
+      PERMISSIONS.CREATE_STUDENTS,
       PERMISSIONS.READ_STUDENTS,
-      PERMISSIONS.WRITE_STUDENTS,
-      // Instructor Management
+      PERMISSIONS.UPDATE_STUDENTS,
+      // Instructor Management (limited - can't delete)
+      PERMISSIONS.CREATE_INSTRUCTORS,
       PERMISSIONS.READ_INSTRUCTORS,
-      PERMISSIONS.WRITE_INSTRUCTORS,
+      PERMISSIONS.UPDATE_INSTRUCTORS,
       // Lesson Management
       PERMISSIONS.BOOK_LESSONS,
       PERMISSIONS.CANCEL_LESSONS,
       PERMISSIONS.MANAGE_SCHEDULE,
-      // Document Management
-      PERMISSIONS.READ_DOCUMENTS,
+      // Document Management (limited)
       PERMISSIONS.CREATE_DOCUMENTS,
+      PERMISSIONS.READ_DOCUMENTS,
+      PERMISSIONS.UPDATE_DOCUMENTS,
+      // Document Templates (read only)
       PERMISSIONS.READ_DOCUMENT_TEMPLATE,
+      // Student Documents
       PERMISSIONS.CREATE_STUDENT_DOCUMENT,
       PERMISSIONS.READ_STUDENT_DOCUMENT,
       PERMISSIONS.UPDATE_STUDENT_DOCUMENT,
-      // Financial (read-only)
+      // Invoices (read only)
       PERMISSIONS.READ_INVOICES,
-      PERMISSIONS.VIEW_FINANCIAL_REPORTS,
+      // Financial Reports
+      PERMISSIONS.READ_FINANCIAL_REPORTS,
       // Exams
       PERMISSIONS.SCHEDULE_EXAMS,
       PERMISSIONS.MANAGE_EXAM_RESULTS,
-      // Vehicles
+      // Vehicles (read only)
       PERMISSIONS.READ_VEHICLES,
-      // Reports
+      // Reports (read only)
       PERMISSIONS.READ_REPORTS,
       // Fahrschule
-      PERMISSIONS.VIEW_FAHRSCHULE,
+      PERMISSIONS.READ_FAHRSCHULE,
     ],
   },
   {
@@ -341,9 +416,9 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
     description: "Fahrlehrer mit Rechten zur Durchführung von Unterricht",
     isSystem: true,
     permissions: [
-      // Student Management (limited)
+      // Student Management (read only)
       PERMISSIONS.READ_STUDENTS,
-      // Instructor Management (own data)
+      // Instructor Management (read own data)
       PERMISSIONS.READ_INSTRUCTORS,
       // Lesson Management
       PERMISSIONS.TEACH_LESSONS,
@@ -351,12 +426,14 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       // Document Management (limited)
       PERMISSIONS.READ_DOCUMENTS,
       PERMISSIONS.SIGN_DOCUMENTS,
+      // Document Templates (read only)
       PERMISSIONS.READ_DOCUMENT_TEMPLATE,
+      // Student Documents (read only)
       PERMISSIONS.READ_STUDENT_DOCUMENT,
-      // Vehicles
+      // Vehicles (read only)
       PERMISSIONS.READ_VEHICLES,
       // Fahrschule
-      PERMISSIONS.VIEW_FAHRSCHULE,
+      PERMISSIONS.READ_FAHRSCHULE,
     ],
   },
   {
@@ -370,11 +447,12 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       // Document Management (own documents)
       PERMISSIONS.READ_DOCUMENTS,
       PERMISSIONS.SIGN_DOCUMENTS,
+      // Student Documents (read own)
       PERMISSIONS.READ_STUDENT_DOCUMENT,
-      // Financial (own invoices)
+      // Invoices (read own)
       PERMISSIONS.READ_INVOICES,
       // Fahrschule
-      PERMISSIONS.VIEW_FAHRSCHULE,
+      PERMISSIONS.READ_FAHRSCHULE,
     ],
   },
   {
@@ -383,7 +461,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
     isSystem: true,
     permissions: [
       // Basic read access
-      PERMISSIONS.VIEW_FAHRSCHULE,
+      PERMISSIONS.READ_FAHRSCHULE,
     ],
   },
 ];
@@ -394,19 +472,22 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
 
 export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   // User Management
+  [PERMISSIONS.CREATE_USERS]: "Neue Benutzer erstellen",
   [PERMISSIONS.READ_USERS]: "Benutzerinformationen anzeigen",
-  [PERMISSIONS.WRITE_USERS]: "Benutzer erstellen und bearbeiten",
+  [PERMISSIONS.UPDATE_USERS]: "Bestehende Benutzer bearbeiten",
   [PERMISSIONS.DELETE_USERS]: "Benutzer löschen",
   [PERMISSIONS.MANAGE_ROLES]: "Rollen und Berechtigungen verwalten",
 
   // Student Management
+  [PERMISSIONS.CREATE_STUDENTS]: "Neue Schüler erstellen",
   [PERMISSIONS.READ_STUDENTS]: "Schülerdaten anzeigen",
-  [PERMISSIONS.WRITE_STUDENTS]: "Schüler erstellen und bearbeiten",
+  [PERMISSIONS.UPDATE_STUDENTS]: "Bestehende Schüler bearbeiten",
   [PERMISSIONS.DELETE_STUDENTS]: "Schüler löschen",
 
   // Instructor Management
+  [PERMISSIONS.CREATE_INSTRUCTORS]: "Neue Fahrlehrer erstellen",
   [PERMISSIONS.READ_INSTRUCTORS]: "Fahrlehrerdaten anzeigen",
-  [PERMISSIONS.WRITE_INSTRUCTORS]: "Fahrlehrer erstellen und bearbeiten",
+  [PERMISSIONS.UPDATE_INSTRUCTORS]: "Bestehende Fahrlehrer bearbeiten",
   [PERMISSIONS.DELETE_INSTRUCTORS]: "Fahrlehrer löschen",
 
   // Lesson Management
@@ -416,10 +497,11 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [PERMISSIONS.MANAGE_SCHEDULE]: "Terminplan verwalten",
 
   // Document Management
+  [PERMISSIONS.CREATE_DOCUMENTS]: "Neue Dokumente erstellen",
   [PERMISSIONS.READ_DOCUMENTS]: "Dokumente anzeigen",
-  [PERMISSIONS.CREATE_DOCUMENTS]: "Dokumente erstellen",
+  [PERMISSIONS.UPDATE_DOCUMENTS]: "Bestehende Dokumente bearbeiten",
+  [PERMISSIONS.DELETE_DOCUMENTS]: "Dokumente löschen",
   [PERMISSIONS.SIGN_DOCUMENTS]: "Dokumente unterschreiben",
-  [PERMISSIONS.MANAGE_TEMPLATES]: "Dokumentvorlagen verwalten",
 
   // Document Templates
   [PERMISSIONS.CREATE_DOCUMENT_TEMPLATE]: "Dokumentvorlagen erstellen",
@@ -431,32 +513,47 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [PERMISSIONS.CREATE_STUDENT_DOCUMENT]: "Schülerdokumente erstellen",
   [PERMISSIONS.READ_STUDENT_DOCUMENT]: "Schülerdokumente anzeigen",
   [PERMISSIONS.UPDATE_STUDENT_DOCUMENT]: "Schülerdokumente bearbeiten",
+  [PERMISSIONS.DELETE_STUDENT_DOCUMENT]: "Schülerdokumente löschen",
 
-  // Financial
+  // Invoices
+  [PERMISSIONS.CREATE_INVOICES]: "Neue Rechnungen erstellen",
   [PERMISSIONS.READ_INVOICES]: "Rechnungen anzeigen",
-  [PERMISSIONS.CREATE_INVOICES]: "Rechnungen erstellen",
+  [PERMISSIONS.UPDATE_INVOICES]: "Bestehende Rechnungen bearbeiten",
+  [PERMISSIONS.DELETE_INVOICES]: "Rechnungen löschen",
   [PERMISSIONS.MANAGE_PAYMENTS]: "Zahlungen verwalten",
-  [PERMISSIONS.VIEW_FINANCIAL_REPORTS]: "Finanzberichte anzeigen",
+
+  // Financial Reports
+  [PERMISSIONS.READ_FINANCIAL_REPORTS]: "Finanzberichte anzeigen",
 
   // Exams
   [PERMISSIONS.SCHEDULE_EXAMS]: "Prüfungen planen",
   [PERMISSIONS.MANAGE_EXAM_RESULTS]: "Prüfungsergebnisse verwalten",
 
   // Vehicles
+  [PERMISSIONS.CREATE_VEHICLES]: "Neue Fahrzeuge erstellen",
   [PERMISSIONS.READ_VEHICLES]: "Fahrzeuge anzeigen",
-  [PERMISSIONS.MANAGE_VEHICLES]: "Fahrzeuge verwalten",
+  [PERMISSIONS.UPDATE_VEHICLES]: "Bestehende Fahrzeuge bearbeiten",
+  [PERMISSIONS.DELETE_VEHICLES]: "Fahrzeuge löschen",
 
   // Reports
+  [PERMISSIONS.CREATE_REPORTS]: "Neue Berichte erstellen",
   [PERMISSIONS.READ_REPORTS]: "Berichte anzeigen",
-  [PERMISSIONS.CREATE_REPORTS]: "Berichte erstellen",
+  [PERMISSIONS.UPDATE_REPORTS]: "Bestehende Berichte bearbeiten",
+  [PERMISSIONS.DELETE_REPORTS]: "Berichte löschen",
+
+  // Audit Logs
+  [PERMISSIONS.READ_AUDIT_LOGS]: "Audit-Logs anzeigen",
 
   // System Administration
   [PERMISSIONS.MANAGE_SYSTEM]: "Systemeinstellungen verwalten",
   [PERMISSIONS.MANAGE_BRANCHES]: "Filialen verwalten",
-  [PERMISSIONS.VIEW_AUDIT_LOGS]: "Audit-Logs anzeigen",
   [PERMISSIONS.MANAGE_COMPANY_SETTINGS]: "Unternehmenseinstellungen verwalten",
+
+  // Fahrschule
   [PERMISSIONS.MANAGE_FAHRSCHULE]: "Fahrschule verwalten",
-  [PERMISSIONS.VIEW_FAHRSCHULE]: "Fahrschule anzeigen",
+  [PERMISSIONS.READ_FAHRSCHULE]: "Fahrschule anzeigen",
+
+  // Notifications
   [PERMISSIONS.MANAGE_NOTIFICATIONS]: "Benachrichtigungen verwalten",
 };
 
@@ -503,4 +600,11 @@ export function getSystemRoles(): RoleDefinition[] {
  */
 export function rolesHavePermission(roles: Role[], permission: Permission): boolean {
   return roles.some(role => roleHasPermission(role, permission));
+}
+
+/**
+ * Get all permissions
+ */
+export function getAllPermissions(): Permission[] {
+  return Object.values(PERMISSIONS);
 }

@@ -99,7 +99,7 @@ instructorRoutes
   .get(authenticateAccount, authorizeAccountPermissions("READ_INSTRUCTORS"), getInstructors)
   .post(
     authenticateAccount,
-    authorizeAccountPermissions("WRITE_INSTRUCTORS"),
+    authorizeAccountPermissions("CREATE_INSTRUCTORS"),
     validateExactFields(allowedCreateFields),
     createInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
@@ -130,7 +130,7 @@ instructorRoutes.get(
 instructorRoutes.post(
   "/:id/assign-students",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_INSTRUCTORS"),
+  authorizeAccountPermissions("UPDATE_INSTRUCTORS"),
   auditLogMiddleware("DrivingInstructor"),
   assignStudentsToInstructorController
 );
@@ -139,7 +139,7 @@ instructorRoutes.post(
 instructorRoutes.delete(
   "/:id/unassign-student/:studentId",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_INSTRUCTORS"),
+  authorizeAccountPermissions("UPDATE_INSTRUCTORS"),
   auditLogMiddleware("DrivingInstructor"),
   unassignStudentFromInstructorController
 );
@@ -148,7 +148,7 @@ instructorRoutes.delete(
 instructorRoutes.post(
   "/:id/assign-vehicles",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_INSTRUCTORS"),
+  authorizeAccountPermissions("UPDATE_INSTRUCTORS"),
   auditLogMiddleware("DrivingInstructor"),
   assignVehiclesToInstructorController
 );
@@ -157,7 +157,7 @@ instructorRoutes.post(
 instructorRoutes.delete(
   "/:id/unassign-vehicle/:vehicleId",
   authenticateAccount,
-  authorizeAccountPermissions("WRITE_INSTRUCTORS"),
+  authorizeAccountPermissions("UPDATE_INSTRUCTORS"),
   auditLogMiddleware("DrivingInstructor"),
   unassignVehicleFromInstructorController
 );
@@ -278,7 +278,7 @@ instructorRoutes
   .get(authenticateAccount, authorizeAccountPermissions("READ_INSTRUCTORS"), getInstructor)
   .patch(
     authenticateAccount,
-    authorizeAccountPermissions("WRITE_INSTRUCTORS"),
+    authorizeAccountPermissions("UPDATE_INSTRUCTORS"),
     validateExactFields(allowedEditFieldsFields),
     updateInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),
