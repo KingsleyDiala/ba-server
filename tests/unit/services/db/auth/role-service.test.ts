@@ -770,7 +770,7 @@ describe("Role Service Tests", () => {
           {
             permission: {
               id: "perm-2",
-              name: "WRITE_USERS",
+              name: "UPDATE_USERS",
               description: "Edit users",
               category: "user_management",
             },
@@ -836,7 +836,7 @@ describe("Role Service Tests", () => {
           },
           {
             id: "perm-2",
-            name: "WRITE_USERS",
+            name: "UPDATE_USERS",
             description: "Edit users",
             category: "user_management",
           },
@@ -1100,6 +1100,7 @@ describe("Role Service Tests", () => {
           name: "UPDATED_ROLE",
           description: "Updated description",
         },
+        "account-1",
         "en"
       );
 
@@ -1118,25 +1119,53 @@ describe("Role Service Tests", () => {
       prisma.role.findFirst.mockResolvedValue(null);
 
       await expect(
-        updateRoleService("nonexistent", { name: "NEW_NAME" }, "en")
+        updateRoleService("nonexistent", { name: "NEW_NAME" }, "account-1", "en")
       ).rejects.toThrow(NotFoundError);
 
       await expect(
-        updateRoleService("nonexistent", { name: "NEW_NAME" }, "en")
+        updateRoleService("nonexistent", { name: "NEW_NAME" }, "account-1", "en")
       ).rejects.toThrow("Role not found");
     });
 
-    it("should throw BadRequestError when trying to update system role", async () => {
+    it("should throw BadRequestError when non-SUPER_ADMIN tries to update system role", async () => {
       const systemRole = { ...mockCustomRole, is_system: true };
       prisma.role.findFirst.mockResolvedValue(systemRole);
+      // Mock account has no SUPER_ADMIN role
+      prisma.account.findFirst.mockResolvedValue({
+        id: "account-1",
+        account_roles: [{ role: { id: "role-2", name: "ADMIN", permissions: [] } }],
+      });
 
       await expect(
-        updateRoleService("role-1", { name: "NEW_NAME" }, "en")
+        updateRoleService("role-1", { name: "NEW_NAME" }, "account-1", "en")
       ).rejects.toThrow(BadRequestError);
 
       await expect(
-        updateRoleService("role-1", { name: "NEW_NAME" }, "en")
-      ).rejects.toThrow("System roles cannot be modified");
+        updateRoleService("role-1", { name: "NEW_NAME" }, "account-1", "en")
+      ).rejects.toThrow("Only super administrators can edit system roles");
+    });
+
+    it("should allow SUPER_ADMIN to update system role", async () => {
+      const systemRole = { ...mockCustomRole, is_system: true };
+      prisma.role.findFirst
+        .mockResolvedValueOnce(systemRole) // First call - get role to check if system
+        .mockResolvedValueOnce(null) // Second call - check for name conflict
+        .mockResolvedValueOnce({ ...mockUpdatedRole, is_system: true }); // Third call - getRoleById
+      // Mock account has SUPER_ADMIN role
+      prisma.account.findFirst.mockResolvedValue({
+        id: "account-1",
+        account_roles: [{ role: { id: "role-super", name: "SUPER_ADMIN", permissions: [] } }],
+      });
+
+      const result = await updateRoleService(
+        "role-1",
+        { name: "UPDATED_ROLE" },
+        "account-1",
+        "en"
+      );
+
+      expect(prisma.role.update).toHaveBeenCalled();
+      expect(result.name).toBe("UPDATED_ROLE");
     });
 
     it("should throw BadRequestError if new name conflicts with existing role", async () => {
@@ -1149,11 +1178,11 @@ describe("Role Service Tests", () => {
         .mockResolvedValueOnce({ id: "other-role", name: "EXISTING_NAME" }); // Fourth call
 
       await expect(
-        updateRoleService("role-1", { name: "EXISTING_NAME" }, "en")
+        updateRoleService("role-1", { name: "EXISTING_NAME" }, "account-1", "en")
       ).rejects.toThrow(BadRequestError);
 
       await expect(
-        updateRoleService("role-1", { name: "EXISTING_NAME" }, "en")
+        updateRoleService("role-1", { name: "EXISTING_NAME" }, "account-1", "en")
       ).rejects.toThrow("A role with this name already exists");
     });
 
@@ -1162,22 +1191,35 @@ describe("Role Service Tests", () => {
         .mockResolvedValueOnce(mockCustomRole)
         .mockResolvedValueOnce(mockUpdatedRole);
 
+      // Mock transaction to execute callback with mock tx
+      const mockTxUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const mockTxCreateMany = jest.fn().mockResolvedValue({ count: 1 });
+      prisma.$transaction.mockImplementation((callback: any) =>
+        callback({
+          rolePermission: {
+            updateMany: mockTxUpdateMany,
+            createMany: mockTxCreateMany,
+          },
+        })
+      );
+
       await updateRoleService(
         "role-1",
         {
           permission_ids: ["perm-1"],
         },
+        "account-1",
         "en"
       );
 
-      // Should soft delete existing permissions
-      expect(prisma.rolePermission.updateMany).toHaveBeenCalledWith({
+      // Should soft delete existing permissions (using transaction)
+      expect(mockTxUpdateMany).toHaveBeenCalledWith({
         where: { role_id: "role-1", deleted_at: null },
         data: { deleted_at: expect.any(Date) },
       });
 
-      // Should create new permissions
-      expect(prisma.rolePermission.createMany).toHaveBeenCalledWith({
+      // Should create new permissions (using transaction)
+      expect(mockTxCreateMany).toHaveBeenCalledWith({
         data: [{ role_id: "role-1", permission_id: "perm-1" }],
       });
     });
@@ -1185,7 +1227,7 @@ describe("Role Service Tests", () => {
     it("should return German error message when language is de", async () => {
       prisma.role.findFirst.mockResolvedValue(null);
 
-      await expect(updateRoleService("nonexistent", { name: "NEW_NAME" }, "de")).rejects.toThrow(
+      await expect(updateRoleService("nonexistent", { name: "NEW_NAME" }, "account-1", "de")).rejects.toThrow(
         "Rolle nicht gefunden"
       );
     });
@@ -1267,7 +1309,7 @@ describe("Role Service Tests", () => {
   describe("getAllPermissionsGrouped", () => {
     const mockPermissions = [
       { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
-      { id: "perm-2", name: "WRITE_USERS", description: "Edit users", category: "user_management" },
+      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
       { id: "perm-3", name: "READ_STUDENTS", description: "View students", category: "student_management" },
       { id: "perm-4", name: "MANAGE_SYSTEM", description: "Manage system", category: null },
     ];
@@ -1322,7 +1364,7 @@ describe("Role Service Tests", () => {
   describe("getAllPermissionsFlat", () => {
     const mockPermissions = [
       { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
-      { id: "perm-2", name: "WRITE_USERS", description: "Edit users", category: "user_management" },
+      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
       { id: "perm-3", name: "READ_STUDENTS", description: "View students", category: "student_management" },
     ];
 

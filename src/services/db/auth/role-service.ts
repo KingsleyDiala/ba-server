@@ -2,6 +2,7 @@ import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 import { createServiceMessages } from "../../../utils/service-translation-helper.js";
 import type { AccountRole } from "@prisma/client";
+import { ROLES } from "../../../constants/rbac.js";
 
 // Types for role management
 export interface CreateRoleData {
@@ -39,6 +40,22 @@ export interface PermissionGrouped {
     name: string;
     description: string | null;
   }[];
+}
+
+/**
+ * Helper function to get all permissions from database
+ * Used to ensure SUPER_ADMIN always has all permissions
+ */
+async function getAllPermissionsFromDb() {
+  return await prisma.permission.findMany({
+    where: { deleted_at: null },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      category: true,
+    },
+  });
 }
 
 /**
@@ -109,12 +126,19 @@ export async function hasAccountRoles(
 
 /**
  * Check if account has specific permission(s)
+ * SUPER_ADMIN always has all permissions
  */
 export async function hasAccountPermissions(
   accountId: string,
   requiredPermissions: string[]
 ): Promise<boolean> {
   const accountRoles = await getAccountRolesService(accountId);
+
+  // SUPER_ADMIN bypass - always has all permissions
+  const isSuperAdmin = accountRoles.roles.some(role => role.name === ROLES.SUPER_ADMIN);
+  if (isSuperAdmin) {
+    return true;
+  }
 
   // Get all permissions from all roles
   const accountPermissions = accountRoles.roles
@@ -127,9 +151,17 @@ export async function hasAccountPermissions(
 
 /**
  * Get all permissions for an account (for sending to client on login)
+ * SUPER_ADMIN always gets all permissions
  */
 export async function getAccountPermissions(accountId: string): Promise<string[]> {
   const accountRoles = await getAccountRolesService(accountId);
+
+  // SUPER_ADMIN bypass - always has all permissions
+  const isSuperAdmin = accountRoles.roles.some(role => role.name === ROLES.SUPER_ADMIN);
+  if (isSuperAdmin) {
+    const allPermissions = await getAllPermissionsFromDb();
+    return allPermissions.map(p => p.name);
+  }
 
   // Get all permissions from all roles and remove duplicates
   const permissions = accountRoles.roles
@@ -369,6 +401,7 @@ export async function createRole(name: string, permissionIds?: string[]) {
 
 /**
  * Get all roles with their permissions and user counts
+ * SUPER_ADMIN always gets all permissions
  */
 export async function getAllRolesWithPermissions(): Promise<RoleWithPermissions[]> {
   const roles = await prisma.role.findMany({
@@ -387,25 +420,38 @@ export async function getAllRolesWithPermissions(): Promise<RoleWithPermissions[
     orderBy: [{ is_system: "desc" }, { name: "asc" }],
   });
 
-  return roles.map(role => ({
-    id: role.id,
-    name: role.name,
-    description: role.description,
-    is_system: role.is_system,
-    created_at: role.updated_at, // Using updated_at since no created_at field
-    updated_at: role.updated_at,
-    permissions: role.permissions.map(rp => ({
-      id: rp.permission.id,
-      name: rp.permission.name,
-      description: rp.permission.description,
-      category: rp.permission.category,
-    })),
-    user_count: role.accounts.length,
-  }));
+  // Only fetch all permissions if SUPER_ADMIN role is present (N+1 optimization)
+  const hasSuperAdmin = roles.some(role => role.name === ROLES.SUPER_ADMIN);
+  const allPermissions = hasSuperAdmin ? await getAllPermissionsFromDb() : [];
+
+  return roles.map(role => {
+    // SUPER_ADMIN always gets all permissions
+    const permissions =
+      role.name === ROLES.SUPER_ADMIN
+        ? allPermissions
+        : role.permissions.map(rp => ({
+            id: rp.permission.id,
+            name: rp.permission.name,
+            description: rp.permission.description,
+            category: rp.permission.category,
+          }));
+
+    return {
+      id: role.id,
+      name: role.name,
+      description: role.description,
+      is_system: role.is_system,
+      created_at: role.updated_at, // Using updated_at since no created_at field
+      updated_at: role.updated_at,
+      permissions,
+      user_count: role.accounts.length,
+    };
+  });
 }
 
 /**
  * Get a single role by ID with its permissions
+ * SUPER_ADMIN always gets all permissions
  */
 export async function getRoleById(roleId: string): Promise<RoleWithPermissions | null> {
   const role = await prisma.role.findFirst({
@@ -427,6 +473,19 @@ export async function getRoleById(roleId: string): Promise<RoleWithPermissions |
     return null;
   }
 
+  // SUPER_ADMIN always gets all permissions
+  let permissions;
+  if (role.name === ROLES.SUPER_ADMIN) {
+    permissions = await getAllPermissionsFromDb();
+  } else {
+    permissions = role.permissions.map(rp => ({
+      id: rp.permission.id,
+      name: rp.permission.name,
+      description: rp.permission.description,
+      category: rp.permission.category,
+    }));
+  }
+
   return {
     id: role.id,
     name: role.name,
@@ -434,12 +493,7 @@ export async function getRoleById(roleId: string): Promise<RoleWithPermissions |
     is_system: role.is_system,
     created_at: role.updated_at,
     updated_at: role.updated_at,
-    permissions: role.permissions.map(rp => ({
-      id: rp.permission.id,
-      name: rp.permission.name,
-      description: rp.permission.description,
-      category: rp.permission.category,
-    })),
+    permissions,
     user_count: role.accounts.length,
   };
 }
@@ -506,11 +560,14 @@ export async function createRoleWithPermissions(
 }
 
 /**
- * Update a role (only custom roles can be updated)
+ * Update a role
+ * - Custom roles can be updated by any admin
+ * - System roles can ONLY be updated by SUPER_ADMIN
  */
 export async function updateRoleService(
   roleId: string,
   data: UpdateRoleData,
+  accountId: string,
   language: string = "de"
 ): Promise<RoleWithPermissions> {
   // Get the role
@@ -522,13 +579,18 @@ export async function updateRoleService(
     throw new NotFoundError(language === "de" ? "Rolle nicht gefunden" : "Role not found");
   }
 
-  // Check if it's a system role
+  // Check if it's a system role - only SUPER_ADMIN can edit
   if (role.is_system) {
-    throw new BadRequestError(
-      language === "de"
-        ? "Systemrollen können nicht bearbeitet werden"
-        : "System roles cannot be modified"
-    );
+    const accountRoles = await getAccountRolesService(accountId);
+    const isSuperAdmin = accountRoles.roles.some(r => r.name === ROLES.SUPER_ADMIN);
+
+    if (!isSuperAdmin) {
+      throw new BadRequestError(
+        language === "de"
+          ? "Nur Super-Administratoren können Systemrollen bearbeiten"
+          : "Only super administrators can edit system roles"
+      );
+    }
   }
 
   // Check if new name conflicts with existing role
@@ -570,21 +632,24 @@ export async function updateRoleService(
       );
     }
 
-    // Remove all existing permissions (soft delete)
-    await prisma.rolePermission.updateMany({
-      where: { role_id: roleId, deleted_at: null },
-      data: { deleted_at: new Date() },
-    });
-
-    // Add new permissions
-    if (data.permission_ids.length > 0) {
-      await prisma.rolePermission.createMany({
-        data: data.permission_ids.map(permissionId => ({
-          role_id: roleId,
-          permission_id: permissionId,
-        })),
+    // Use transaction to ensure atomicity of permission updates
+    await prisma.$transaction(async tx => {
+      // Remove all existing permissions (soft delete)
+      await tx.rolePermission.updateMany({
+        where: { role_id: roleId, deleted_at: null },
+        data: { deleted_at: new Date() },
       });
-    }
+
+      // Add new permissions
+      if (data.permission_ids!.length > 0) {
+        await tx.rolePermission.createMany({
+          data: data.permission_ids!.map(permissionId => ({
+            role_id: roleId,
+            permission_id: permissionId,
+          })),
+        });
+      }
+    });
   }
 
   // Return updated role

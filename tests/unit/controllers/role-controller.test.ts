@@ -43,6 +43,9 @@ jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", ()
       deleted: () => "Role deleted successfully",
     },
     error: {
+      auth: {
+        authenticationRequired: () => "Authentication required",
+      },
       role: {
         accountIdRequired: () => "Account ID is required",
         accountIdAndRoleIdRequired: () => "Account ID and Role ID are required",
@@ -83,9 +86,11 @@ describe("Role Controller Tests", () => {
     mockReq = {
       body: {},
       params: {},
+      query: {},
       ip: "127.0.0.1",
       get: jest.fn().mockReturnValue("Mozilla/5.0"),
       user: { id: "user-1" },
+      account: { id: "account-1" },
     };
 
     mockRes = {
@@ -103,7 +108,7 @@ describe("Role Controller Tests", () => {
         name: "Admin",
         permissions: [
           { id: "perm-1", name: "READ_USERS" },
-          { id: "perm-2", name: "WRITE_USERS" },
+          { id: "perm-2", name: "UPDATE_USERS" },
         ],
       },
       {
@@ -333,7 +338,7 @@ describe("Role Controller Tests", () => {
         description: "Administrator role",
         permissions: [
           { id: "perm-1", name: "READ_USERS" },
-          { id: "perm-2", name: "WRITE_USERS" },
+          { id: "perm-2", name: "UPDATE_USERS" },
         ],
       },
       {
@@ -630,7 +635,7 @@ describe("Role Controller Tests", () => {
       is_system: false,
       permissions: [
         { id: "perm-1", name: "READ_USERS" },
-        { id: "perm-2", name: "WRITE_USERS" },
+        { id: "perm-2", name: "UPDATE_USERS" },
       ],
       user_count: 0,
     };
@@ -658,6 +663,7 @@ describe("Role Controller Tests", () => {
           description: "Updated description",
           permission_ids: ["perm-1", "perm-2"],
         },
+        "account-1",
         "en"
       );
 
@@ -692,10 +698,16 @@ describe("Role Controller Tests", () => {
       mockReq.params = { id: "role-1" };
       mockReq.body = { name: "UPDATED_ROLE" };
       mockReq.user = null;
+      // account still exists, just user is null
 
       await updateRoleController(mockReq, mockRes, mockNext);
 
-      expect(roleService.updateRoleService).toHaveBeenCalled();
+      expect(roleService.updateRoleService).toHaveBeenCalledWith(
+        "role-1",
+        { name: "UPDATED_ROLE" },
+        "account-1",
+        "en"
+      );
       expect(sessionService.createAuditLogService).not.toHaveBeenCalled();
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
@@ -708,11 +720,33 @@ describe("Role Controller Tests", () => {
 
       await updateRoleController(mockReq, mockRes, mockNext);
 
+      expect(roleService.updateRoleService).toHaveBeenCalledWith(
+        "role-1",
+        { name: "UPDATED_ROLE" },
+        "account-1",
+        "en"
+      );
+
       expect(sessionService.createAuditLogService).toHaveBeenCalledWith(
         expect.objectContaining({
           old_values: undefined,
         })
       );
+    });
+
+    it("should return 401 when account is missing", async () => {
+      mockReq.params = { id: "role-1" };
+      mockReq.body = { name: "UPDATED_ROLE" };
+      mockReq.account = null;
+
+      await updateRoleController(mockReq, mockRes, mockNext);
+
+      expect(roleService.updateRoleService).not.toHaveBeenCalled();
+      expect(mockRes.status).toHaveBeenCalledWith(401);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: false,
+        message: "Authentication required",
+      });
     });
   });
 
@@ -788,7 +822,7 @@ describe("Role Controller Tests", () => {
         category: "user_management",
         permissions: [
           { id: "perm-1", name: "READ_USERS", description: "View users" },
-          { id: "perm-2", name: "WRITE_USERS", description: "Edit users" },
+          { id: "perm-2", name: "UPDATE_USERS", description: "Edit users" },
         ],
       },
       {
@@ -799,7 +833,7 @@ describe("Role Controller Tests", () => {
 
     const mockFlatPermissions = [
       { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
-      { id: "perm-2", name: "WRITE_USERS", description: "Edit users", category: "user_management" },
+      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
       { id: "perm-3", name: "READ_STUDENTS", description: "View students", category: "student_management" },
     ];
 
