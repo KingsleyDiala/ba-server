@@ -44,7 +44,7 @@ import {
   getReapplyEligibility,
   reapplyForClass,
 } from "@/controllers/fahrschule/studentLicenseController.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const studentLicenseRoutes = express.Router();
@@ -119,30 +119,47 @@ studentLicenseRoutes.delete(
 );
 
 // ============================================================================
-// Exams
+// Exams (RBAC: SCHEDULE_EXAMS for create/read/delete, MANAGE_EXAM_RESULTS for update)
 // ============================================================================
 
 // GET /students/:studentId/exams
-studentLicenseRoutes.get("/:studentId/exams", authenticateAccount, getExams);
+studentLicenseRoutes.get(
+  "/:studentId/exams",
+  authenticateAccount,
+  requirePermissions("SCHEDULE_EXAMS"),
+  getExams
+);
 
 // GET /students/:studentId/exam-stats
-studentLicenseRoutes.get("/:studentId/exam-stats", authenticateAccount, getExamStats);
+studentLicenseRoutes.get(
+  "/:studentId/exam-stats",
+  authenticateAccount,
+  requirePermissions("SCHEDULE_EXAMS"),
+  getExamStats
+);
 
 // GET /students/:studentId/exams/:id
-studentLicenseRoutes.get("/:studentId/exams/:id", authenticateAccount, getExam);
+studentLicenseRoutes.get(
+  "/:studentId/exams/:id",
+  authenticateAccount,
+  requirePermissions("SCHEDULE_EXAMS"),
+  getExam
+);
 
 // POST /students/:studentId/exams
 studentLicenseRoutes.post(
   "/:studentId/exams",
   authenticateAccount,
+  requirePermissions("SCHEDULE_EXAMS"),
   auditLogMiddleware("StudentExam"),
   createExam
 );
 
-// PATCH /students/:studentId/exams/:id
+// PATCH /students/:studentId/exams/:id (Record exam results)
 studentLicenseRoutes.patch(
   "/:studentId/exams/:id",
   authenticateAccount,
+  requirePermissions("MANAGE_EXAM_RESULTS"),
   auditLogMiddleware("StudentExam"),
   updateExam
 );
@@ -151,6 +168,7 @@ studentLicenseRoutes.patch(
 studentLicenseRoutes.delete(
   "/:studentId/exams/:id",
   authenticateAccount,
+  requirePermissions("SCHEDULE_EXAMS"),
   auditLogMiddleware("StudentExam"),
   removeExam
 );
@@ -205,13 +223,14 @@ studentLicenseRoutes.delete(
 studentLicenseRoutes.get("/:studentId/validate/:classId", authenticateAccount, validateForClass);
 
 // ============================================================================
-// Exam Eligibility Check
+// Exam Eligibility Check (RBAC: SCHEDULE_EXAMS)
 // ============================================================================
 
 // GET /students/:studentId/exam-eligibility/:classId?examType=THEORY|PRACTICAL
 studentLicenseRoutes.get(
   "/:studentId/exam-eligibility/:classId",
   authenticateAccount,
+  requirePermissions("SCHEDULE_EXAMS"),
   getExamEligibility
 );
 

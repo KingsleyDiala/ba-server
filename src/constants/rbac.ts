@@ -47,6 +47,7 @@ export const PERMISSIONS = {
   BOOK_LESSONS: "BOOK_LESSONS",
   CANCEL_LESSONS: "CANCEL_LESSONS",
   MANAGE_SCHEDULE: "MANAGE_SCHEDULE",
+  MANAGE_BOOKINGS: "MANAGE_BOOKINGS",
 
   // Document Management (Granular CRUD)
   CREATE_DOCUMENTS: "CREATE_DOCUMENTS",
@@ -99,6 +100,7 @@ export const PERMISSIONS = {
   // System Administration (Actions)
   MANAGE_SYSTEM: "MANAGE_SYSTEM",
   MANAGE_BRANCHES: "MANAGE_BRANCHES",
+  READ_BRANCHES: "READ_BRANCHES",
   MANAGE_COMPANY_SETTINGS: "MANAGE_COMPANY_SETTINGS",
 
   // Fahrschule
@@ -113,6 +115,11 @@ export const PERMISSIONS = {
   UPDATE_RETENTION_CONFIGS: "UPDATE_RETENTION_CONFIGS",
   READ_RETENTION_LOGS: "READ_RETENTION_LOGS",
   RUN_CLEANUP: "RUN_CLEANUP",
+
+  // Analytics
+  READ_ANALYTICS: "READ_ANALYTICS",
+  READ_FINANCIAL_ANALYTICS: "READ_FINANCIAL_ANALYTICS",
+  READ_OWN_ANALYTICS: "READ_OWN_ANALYTICS",
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -146,6 +153,7 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.BOOK_LESSONS,
     PERMISSIONS.CANCEL_LESSONS,
     PERMISSIONS.MANAGE_SCHEDULE,
+    PERMISSIONS.MANAGE_BOOKINGS,
   ],
   "Document Management": [
     PERMISSIONS.CREATE_DOCUMENTS,
@@ -191,6 +199,7 @@ export const PERMISSION_CATEGORIES = {
   "System Administration": [
     PERMISSIONS.MANAGE_SYSTEM,
     PERMISSIONS.MANAGE_BRANCHES,
+    PERMISSIONS.READ_BRANCHES,
     PERMISSIONS.MANAGE_COMPANY_SETTINGS,
     PERMISSIONS.MANAGE_FAHRSCHULE,
     PERMISSIONS.READ_FAHRSCHULE,
@@ -201,6 +210,11 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.UPDATE_RETENTION_CONFIGS,
     PERMISSIONS.READ_RETENTION_LOGS,
     PERMISSIONS.RUN_CLEANUP,
+  ],
+  Analytics: [
+    PERMISSIONS.READ_ANALYTICS,
+    PERMISSIONS.READ_FINANCIAL_ANALYTICS,
+    PERMISSIONS.READ_OWN_ANALYTICS,
   ],
 } as const;
 
@@ -268,6 +282,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.BOOK_LESSONS,
       PERMISSIONS.CANCEL_LESSONS,
       PERMISSIONS.MANAGE_SCHEDULE,
+      PERMISSIONS.MANAGE_BOOKINGS,
       // Document Management
       PERMISSIONS.CREATE_DOCUMENTS,
       PERMISSIONS.READ_DOCUMENTS,
@@ -309,6 +324,8 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.READ_AUDIT_LOGS,
       // System (limited)
       PERMISSIONS.MANAGE_COMPANY_SETTINGS,
+      PERMISSIONS.MANAGE_BRANCHES,
+      PERMISSIONS.READ_BRANCHES,
       PERMISSIONS.MANAGE_FAHRSCHULE,
       PERMISSIONS.READ_FAHRSCHULE,
       PERMISSIONS.MANAGE_NOTIFICATIONS,
@@ -317,6 +334,9 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.UPDATE_RETENTION_CONFIGS,
       PERMISSIONS.READ_RETENTION_LOGS,
       PERMISSIONS.RUN_CLEANUP,
+      // Analytics
+      PERMISSIONS.READ_ANALYTICS,
+      PERMISSIONS.READ_FINANCIAL_ANALYTICS,
     ],
   },
   {
@@ -342,6 +362,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.BOOK_LESSONS,
       PERMISSIONS.CANCEL_LESSONS,
       PERMISSIONS.MANAGE_SCHEDULE,
+      PERMISSIONS.MANAGE_BOOKINGS,
       // Document Management
       PERMISSIONS.CREATE_DOCUMENTS,
       PERMISSIONS.READ_DOCUMENTS,
@@ -380,11 +401,16 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.DELETE_REPORTS,
       // Company settings
       PERMISSIONS.MANAGE_COMPANY_SETTINGS,
+      PERMISSIONS.MANAGE_BRANCHES,
+      PERMISSIONS.READ_BRANCHES,
       PERMISSIONS.MANAGE_FAHRSCHULE,
       PERMISSIONS.READ_FAHRSCHULE,
       // Data Retention (read-only)
       PERMISSIONS.READ_RETENTION_CONFIGS,
       PERMISSIONS.READ_RETENTION_LOGS,
+      // Analytics
+      PERMISSIONS.READ_ANALYTICS,
+      PERMISSIONS.READ_FINANCIAL_ANALYTICS,
     ],
   },
   {
@@ -406,6 +432,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.BOOK_LESSONS,
       PERMISSIONS.CANCEL_LESSONS,
       PERMISSIONS.MANAGE_SCHEDULE,
+      PERMISSIONS.MANAGE_BOOKINGS,
       // Document Management (limited)
       PERMISSIONS.CREATE_DOCUMENTS,
       PERMISSIONS.READ_DOCUMENTS,
@@ -423,12 +450,17 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       // Exams
       PERMISSIONS.SCHEDULE_EXAMS,
       PERMISSIONS.MANAGE_EXAM_RESULTS,
-      // Vehicles (read only)
+      // Vehicles (read + update)
       PERMISSIONS.READ_VEHICLES,
+      PERMISSIONS.UPDATE_VEHICLES,
       // Reports (read only)
       PERMISSIONS.READ_REPORTS,
+      // Branches (read only)
+      PERMISSIONS.READ_BRANCHES,
       // Fahrschule
       PERMISSIONS.READ_FAHRSCHULE,
+      // Analytics
+      PERMISSIONS.READ_ANALYTICS,
     ],
   },
   {
@@ -443,6 +475,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       // Lesson Management
       PERMISSIONS.TEACH_LESSONS,
       PERMISSIONS.MANAGE_SCHEDULE,
+      PERMISSIONS.MANAGE_BOOKINGS,
       // Document Management (limited)
       PERMISSIONS.READ_DOCUMENTS,
       PERMISSIONS.SIGN_DOCUMENTS,
@@ -454,6 +487,8 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.READ_VEHICLES,
       // Fahrschule
       PERMISSIONS.READ_FAHRSCHULE,
+      // Analytics (own data only)
+      PERMISSIONS.READ_OWN_ANALYTICS,
     ],
   },
   {
@@ -515,6 +550,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [PERMISSIONS.BOOK_LESSONS]: "Fahrstunden buchen",
   [PERMISSIONS.CANCEL_LESSONS]: "Fahrstunden stornieren",
   [PERMISSIONS.MANAGE_SCHEDULE]: "Terminplan verwalten",
+  [PERMISSIONS.MANAGE_BOOKINGS]: "Buchungsanfragen und Angebote verwalten",
 
   // Document Management
   [PERMISSIONS.CREATE_DOCUMENTS]: "Neue Dokumente erstellen",
@@ -567,6 +603,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   // System Administration
   [PERMISSIONS.MANAGE_SYSTEM]: "Systemeinstellungen verwalten",
   [PERMISSIONS.MANAGE_BRANCHES]: "Filialen verwalten",
+  [PERMISSIONS.READ_BRANCHES]: "Filialen anzeigen",
   [PERMISSIONS.MANAGE_COMPANY_SETTINGS]: "Unternehmenseinstellungen verwalten",
 
   // Fahrschule
@@ -581,6 +618,11 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [PERMISSIONS.UPDATE_RETENTION_CONFIGS]: "Aufbewahrungsrichtlinien bearbeiten",
   [PERMISSIONS.READ_RETENTION_LOGS]: "Löschprotokolle anzeigen",
   [PERMISSIONS.RUN_CLEANUP]: "Datenbereinigung durchführen",
+
+  // Analytics
+  [PERMISSIONS.READ_ANALYTICS]: "Analysen und Berichte anzeigen",
+  [PERMISSIONS.READ_FINANCIAL_ANALYTICS]: "Finanzanalysen anzeigen",
+  [PERMISSIONS.READ_OWN_ANALYTICS]: "Eigene Analysen anzeigen",
 };
 
 // ============================================================================

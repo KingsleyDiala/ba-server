@@ -11,12 +11,17 @@ const IV_LENGTH = 16; // 128 bits
 const AUTH_TAG_LENGTH = 16; // 128 bits
 const KEY_LENGTH = 32; // 256 bits
 
+// Default salt value (used if ENCRYPTION_SALT not set in environment)
+const DEFAULT_ENCRYPTION_SALT = "ba-2fa-encryption-salt";
+
 /**
  * Derives a 256-bit encryption key from the JWT secret
- * Uses PBKDF2 with a fixed salt for deterministic key derivation
+ * Uses PBKDF2 with a configurable salt for deterministic key derivation
+ * Salt can be configured via ENCRYPTION_SALT environment variable
  */
 function deriveKey(): Buffer {
-  const salt = Buffer.from("ba-2fa-encryption-salt", "utf-8");
+  const saltValue = env.ENCRYPTION_SALT || DEFAULT_ENCRYPTION_SALT;
+  const salt = Buffer.from(saltValue, "utf-8");
   return crypto.pbkdf2Sync(env.JWT_SECRET, salt, 100000, KEY_LENGTH, "sha256");
 }
 

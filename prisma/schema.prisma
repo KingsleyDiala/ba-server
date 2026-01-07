@@ -370,6 +370,10 @@ model Student {
   courses                    TrainingCourse[]             @relation("StudentToTrainingCourse")
   tuvs                       Tuv[]                        @relation("StudentToTuv")
   lesson_ratings             LessonRating[]
+
+  // Analytics indexes
+  @@index([created_at, branch_id])
+  @@index([status, branch_id])
 }
 
 model Availability {
@@ -600,6 +604,9 @@ model CreditTransaction {
   student                 Student?              @relation(fields: [student_id], references: [id])
   price_list_item         PriceListItem?        @relation(fields: [price_list_item_id], references: [id])
   coupon_redemptions      coupon_redemptions?
+
+  // Analytics indexes
+  @@index([created_at, type])
 }
 
 model TrainingAppointment {
@@ -653,6 +660,12 @@ model TrainingAppointment {
   reschedule_requests   BookingRequest[]          @relation("RescheduleRequest")
   cancellation_requests CancellationRequest[]
   lesson_rating         LessonRating?
+
+  // Analytics indexes
+  @@index([start, status])
+  @@index([instructor_id, start])
+  @@index([cancelled_at])
+  @@index([vehicle_id, start])
 }
 
 model TrainingHours {
@@ -937,6 +950,8 @@ model TrainingInvoice {
   payment_reminders        payment_reminders[]
 
   @@unique([invoice_prefix, invoice_year, invoice_sequence])
+  // Analytics indexes
+  @@index([issue_date, status])
 }
 
 model Theme {

@@ -7,7 +7,7 @@ import {
   getTestPlans,
   getAvailableTestPlans,
 } from "@/controllers/fahrschule/testPlanController.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
   createTestPlannerValidatorMiddleware as validateCreateBody,
   updateTestPlannerValidatorMiddleware as validateUpdateBody,
@@ -36,10 +36,16 @@ const allowedFields = [
 
 testPlannerRoutes
   .route("/")
-  .delete(authenticateAccount, auditLogMiddleware("TestPlanner"), deleteTestPlan)
-  .get(authenticateAccount, getTestPlans)
+  .delete(
+    authenticateAccount,
+    requirePermissions("SCHEDULE_EXAMS"),
+    auditLogMiddleware("TestPlanner"),
+    deleteTestPlan
+  )
+  .get(authenticateAccount, requirePermissions("SCHEDULE_EXAMS"), getTestPlans)
   .post(
     authenticateAccount,
+    requirePermissions("SCHEDULE_EXAMS"),
     validateExactFields(allowedFields),
     validateCreateBody,
     auditLogMiddleware("TestPlanner"),
@@ -51,15 +57,17 @@ const allowedQueryFields = ["student_id", "type", "id", "include_eligibility"];
 testPlannerRoutes.get(
   "/available",
   authenticateAccount,
+  requirePermissions("SCHEDULE_EXAMS"),
   validateExactQueryFields(allowedQueryFields),
   getAvailableTestPlans
 );
 
 testPlannerRoutes
   .route("/:id")
-  .get(authenticateAccount, getTestPlan)
+  .get(authenticateAccount, requirePermissions("SCHEDULE_EXAMS"), getTestPlan)
   .patch(
     authenticateAccount,
+    requirePermissions("SCHEDULE_EXAMS"),
     validateExactFields(allowedFields),
     validateUpdateBody,
     auditLogMiddleware("TestPlanner"),
@@ -70,6 +78,7 @@ const allowed = ["student_id", "type", "id", "include_eligibility"];
 availableTestPlansRoutes.get(
   "/",
   authenticateAccount,
+  requirePermissions("SCHEDULE_EXAMS"),
   validateExactQueryFields(allowed),
   getAvailableTestPlans
 );

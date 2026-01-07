@@ -454,6 +454,44 @@ async function getVehicleAppointmentsService(
   return appointments?.appointments ?? [];
 }
 
+/**
+ * Get minimal data needed for vehicle registration/edit form dropdowns.
+ * Returns only id and name fields for instructors and classes.
+ * This endpoint requires only vehicle management permissions, not instructor/class read permissions.
+ */
+async function getVehicleFormDependencies() {
+  const [instructors, classes] = await Promise.all([
+    prisma.drivingInstructor.findMany({
+      where: { deleted_at: null },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+      },
+      orderBy: [{ last_name: "asc" }, { first_name: "asc" }],
+    }),
+    prisma.class.findMany({
+      where: { deleted_at: null },
+      select: {
+        id: true,
+        name: true,
+      },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+
+  return {
+    instructors: instructors.map(i => ({
+      id: i.id,
+      name: `${i.first_name} ${i.last_name}`,
+    })),
+    classes: classes.map(c => ({
+      id: c.id,
+      name: c.name,
+    })),
+  };
+}
+
 export {
   getAllVehicles,
   getVehicle,
@@ -463,4 +501,5 @@ export {
   checkVehicleExist,
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
+  getVehicleFormDependencies,
 };

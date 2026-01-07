@@ -32,7 +32,7 @@ import {
   getAdminRequestsForStudentHandler,
   getAdminRequestsCountForStudentHandler,
 } from "@/controllers/fahrschule/bookingRequestController.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
   createBookingRequestValidatorMiddleware,
   approveBookingRequestValidatorMiddleware,
@@ -77,12 +77,18 @@ bookingRequestRoutes.get(
 bookingRequestRoutes.get("/pending-count", authenticateAccount, getPendingCountHandler);
 
 // Get all booking requests with filters
-bookingRequestRoutes.get("/", authenticateAccount, getBookingRequestsHandler);
+bookingRequestRoutes.get(
+  "/",
+  authenticateAccount,
+  requirePermissions("MANAGE_BOOKINGS"),
+  getBookingRequestsHandler
+);
 
 // Create a new booking request (Student)
 bookingRequestRoutes.post(
   "/",
   authenticateAccount,
+  requirePermissions("BOOK_LESSONS"),
   createBookingRequestValidatorMiddleware,
   auditLogMiddleware("BookingRequest"),
   createBookingRequestHandler
@@ -95,6 +101,7 @@ bookingRequestRoutes.get("/:id", authenticateAccount, getBookingRequestHandler);
 bookingRequestRoutes.patch(
   "/:id/cancel",
   authenticateAccount,
+  requirePermissions("CANCEL_LESSONS"),
   auditLogMiddleware("BookingRequest"),
   cancelBookingRequestHandler
 );
@@ -103,6 +110,7 @@ bookingRequestRoutes.patch(
 bookingRequestRoutes.patch(
   "/:id/approve",
   authenticateAccount,
+  requirePermissions("MANAGE_BOOKINGS"),
   approveBookingRequestValidatorMiddleware,
   auditLogMiddleware("BookingRequest"),
   approveBookingRequestHandler
@@ -112,6 +120,7 @@ bookingRequestRoutes.patch(
 bookingRequestRoutes.patch(
   "/:id/reject",
   authenticateAccount,
+  requirePermissions("MANAGE_BOOKINGS"),
   rejectBookingRequestValidatorMiddleware,
   auditLogMiddleware("BookingRequest"),
   rejectBookingRequestHandler
@@ -153,6 +162,7 @@ bookingRequestRoutes.get(
 bookingRequestRoutes.post(
   "/reschedule",
   authenticateAccount,
+  requirePermissions("MANAGE_SCHEDULE"),
   auditLogMiddleware("BookingRequest"),
   createRescheduleRequestHandler
 );
@@ -161,6 +171,7 @@ bookingRequestRoutes.post(
 bookingRequestRoutes.patch(
   "/:id/approve-reschedule",
   authenticateAccount,
+  requirePermissions("BOOK_LESSONS"),
   auditLogMiddleware("BookingRequest"),
   approveRescheduleRequestHandler
 );
@@ -169,6 +180,7 @@ bookingRequestRoutes.patch(
 bookingRequestRoutes.patch(
   "/:id/reject-reschedule",
   authenticateAccount,
+  requirePermissions("BOOK_LESSONS"),
   auditLogMiddleware("BookingRequest"),
   rejectRescheduleRequestHandler
 );
@@ -177,6 +189,7 @@ bookingRequestRoutes.patch(
 bookingRequestRoutes.patch(
   "/:id/withdraw-reschedule",
   authenticateAccount,
+  requirePermissions("MANAGE_SCHEDULE"),
   auditLogMiddleware("BookingRequest"),
   withdrawRescheduleRequestHandler
 );
@@ -189,6 +202,7 @@ bookingRequestRoutes.patch(
 bookingRequestRoutes.post(
   "/admin",
   authenticateAccount,
+  requirePermissions("MANAGE_BOOKINGS"),
   auditLogMiddleware("BookingRequest"),
   createAdminAppointmentRequestHandler
 );

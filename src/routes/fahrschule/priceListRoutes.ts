@@ -15,7 +15,7 @@ import {
   updatePriceListEntryType,
   deletePriceListEntryType,
 } from "@/controllers/fahrschule/priceListController.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
   createPriceListValidatorMiddleware as validateCreateBody,
   updatePriceListValidatorMiddleware as validateUpdateBody,
@@ -59,7 +59,12 @@ const allowedItemFields = [
 // Middleware to handle validation and authentication
 const validateFields = validateExactFields(allowedFields);
 const validateItemFields = validateExactFields(allowedItemFields);
-const validateCreate = [authenticateAccount, validateFields, validateCreateBody];
+const validateCreate = [
+  authenticateAccount,
+  requirePermissions("CREATE_INVOICES"),
+  validateFields,
+  validateCreateBody,
+];
 const validateCreateItem = [validateItemFields, validateCreateItemBody];
 const validateUpdate = [validateFields, validateUpdateBody];
 const validateUpdateItem = [validateItemFields, validateUpdateItemBody];
@@ -67,32 +72,50 @@ const validateUpdateItem = [validateItemFields, validateUpdateItemBody];
 // Define routes for price lists
 priceListRoutes
   .route("/")
-  .get(authenticateAccount, getPriceLists) // Fetch all price lists
+  .get(authenticateAccount, requirePermissions("READ_INVOICES"), getPriceLists) // Fetch all price lists
   .post(validateCreate, auditLogMiddleware("PriceList"), createPriceList) // Create a new price list
-  .delete(authenticateAccount, auditLogMiddleware("PriceList"), deletePriceList); // Delete a price list (if applicable)
+  .delete(
+    authenticateAccount,
+    requirePermissions("DELETE_INVOICES"),
+    auditLogMiddleware("PriceList"),
+    deletePriceList
+  ); // Delete a price list (if applicable)
 
 priceListRoutes
   .route("/:id") // Route to handle specific price lists by ID
-  .get(authenticateAccount, getPriceList) // Get a specific price list by ID
-  .patch(authenticateAccount, validateUpdate, auditLogMiddleware("PriceList"), updatePriceList); // Update a specific price list by ID
+  .get(authenticateAccount, requirePermissions("READ_INVOICES"), getPriceList) // Get a specific price list by ID
+  .patch(
+    authenticateAccount,
+    requirePermissions("UPDATE_INVOICES"),
+    validateUpdate,
+    auditLogMiddleware("PriceList"),
+    updatePriceList
+  ); // Update a specific price list by ID
 
 // Define routes for price list items
 priceListItemsRoutes
   .route("/")
-  .get(authenticateAccount, getPriceListItems) // Fetch all price list items
+  .get(authenticateAccount, requirePermissions("READ_INVOICES"), getPriceListItems) // Fetch all price list items
   .post(
     authenticateAccount,
+    requirePermissions("CREATE_INVOICES"),
     validateCreateItem,
     auditLogMiddleware("PriceListItem"),
     registerPriceListItem
   ) // Create a new price list item
-  .delete(authenticateAccount, auditLogMiddleware("PriceListItem"), deletePriceListItems); // Delete a price list item (if applicable)
+  .delete(
+    authenticateAccount,
+    requirePermissions("DELETE_INVOICES"),
+    auditLogMiddleware("PriceListItem"),
+    deletePriceListItems
+  ); // Delete a price list item (if applicable)
 
 priceListItemsRoutes
   .route("/:id") // Route to handle specific price list items by ID
-  .get(authenticateAccount, getPriceListItem) // Get a specific price list item by ID
+  .get(authenticateAccount, requirePermissions("READ_INVOICES"), getPriceListItem) // Get a specific price list item by ID
   .patch(
     authenticateAccount,
+    requirePermissions("UPDATE_INVOICES"),
     validateUpdateItem,
     auditLogMiddleware("PriceListItem"),
     updatePriceListItem
@@ -101,13 +124,28 @@ priceListItemsRoutes
 // Define routes for price list entry types
 priceListEntryProductsRoutes
   .route("/")
-  .get(authenticateAccount, getPriceListEntryTypes)
-  .post(authenticateAccount, registerPriceListEntryType);
+  .get(authenticateAccount, requirePermissions("READ_INVOICES"), getPriceListEntryTypes)
+  .post(
+    authenticateAccount,
+    requirePermissions("CREATE_INVOICES"),
+    auditLogMiddleware("PriceListEntryType"),
+    registerPriceListEntryType
+  );
 
 priceListEntryProductsRoutes
   .route("/:id")
-  .patch(authenticateAccount, updatePriceListEntryType)
-  .delete(authenticateAccount, deletePriceListEntryType);
+  .patch(
+    authenticateAccount,
+    requirePermissions("UPDATE_INVOICES"),
+    auditLogMiddleware("PriceListEntryType"),
+    updatePriceListEntryType
+  )
+  .delete(
+    authenticateAccount,
+    requirePermissions("DELETE_INVOICES"),
+    auditLogMiddleware("PriceListEntryType"),
+    deletePriceListEntryType
+  );
 
 export default priceListRoutes;
 

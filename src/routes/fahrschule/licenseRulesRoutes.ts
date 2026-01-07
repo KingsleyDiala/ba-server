@@ -27,7 +27,7 @@ import {
   deleteCreditRule,
   importDefaults,
 } from "@/controllers/fahrschule/licenseRulesController.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const licenseRulesRoutes = express.Router();
@@ -37,15 +37,26 @@ const licenseRulesRoutes = express.Router();
 // ============================================================================
 
 // GET /license-rules/prerequisites
-licenseRulesRoutes.get("/prerequisites", authenticateAccount, getPrerequisites);
+licenseRulesRoutes.get(
+  "/prerequisites",
+  authenticateAccount,
+  requirePermissions("READ_FAHRSCHULE"),
+  getPrerequisites
+);
 
 // GET /license-rules/prerequisites/:id
-licenseRulesRoutes.get("/prerequisites/:id", authenticateAccount, getPrerequisiteById);
+licenseRulesRoutes.get(
+  "/prerequisites/:id",
+  authenticateAccount,
+  requirePermissions("READ_FAHRSCHULE"),
+  getPrerequisiteById
+);
 
 // GET /license-rules/classes/:classId/prerequisites
 licenseRulesRoutes.get(
   "/classes/:classId/prerequisites",
   authenticateAccount,
+  requirePermissions("READ_FAHRSCHULE"),
   getPrerequisitesForClass
 );
 
@@ -53,6 +64,7 @@ licenseRulesRoutes.get(
 licenseRulesRoutes.post(
   "/prerequisites",
   authenticateAccount,
+  requirePermissions("MANAGE_FAHRSCHULE"),
   auditLogMiddleware("LicensePrerequisite"),
   createPrerequisite
 );
@@ -61,6 +73,7 @@ licenseRulesRoutes.post(
 licenseRulesRoutes.patch(
   "/prerequisites/:id",
   authenticateAccount,
+  requirePermissions("MANAGE_FAHRSCHULE"),
   auditLogMiddleware("LicensePrerequisite"),
   updatePrerequisite
 );
@@ -69,6 +82,7 @@ licenseRulesRoutes.patch(
 licenseRulesRoutes.delete(
   "/prerequisites/:id",
   authenticateAccount,
+  requirePermissions("MANAGE_FAHRSCHULE"),
   auditLogMiddleware("LicensePrerequisite"),
   deletePrerequisite
 );
@@ -78,15 +92,26 @@ licenseRulesRoutes.delete(
 // ============================================================================
 
 // GET /license-rules/credit-rules
-licenseRulesRoutes.get("/credit-rules", authenticateAccount, getCreditRules);
+licenseRulesRoutes.get(
+  "/credit-rules",
+  authenticateAccount,
+  requirePermissions("READ_FAHRSCHULE"),
+  getCreditRules
+);
 
 // GET /license-rules/credit-rules/:id
-licenseRulesRoutes.get("/credit-rules/:id", authenticateAccount, getCreditRuleById);
+licenseRulesRoutes.get(
+  "/credit-rules/:id",
+  authenticateAccount,
+  requirePermissions("READ_FAHRSCHULE"),
+  getCreditRuleById
+);
 
 // GET /license-rules/transitions/:sourceClassId/:targetClassId
 licenseRulesRoutes.get(
   "/transitions/:sourceClassId/:targetClassId",
   authenticateAccount,
+  requirePermissions("READ_FAHRSCHULE"),
   getCreditRulesForTransition
 );
 
@@ -94,6 +119,7 @@ licenseRulesRoutes.get(
 licenseRulesRoutes.post(
   "/credit-rules",
   authenticateAccount,
+  requirePermissions("MANAGE_FAHRSCHULE"),
   auditLogMiddleware("LicenseCreditRule"),
   createCreditRule
 );
@@ -102,6 +128,7 @@ licenseRulesRoutes.post(
 licenseRulesRoutes.patch(
   "/credit-rules/:id",
   authenticateAccount,
+  requirePermissions("MANAGE_FAHRSCHULE"),
   auditLogMiddleware("LicenseCreditRule"),
   updateCreditRule
 );
@@ -110,6 +137,7 @@ licenseRulesRoutes.patch(
 licenseRulesRoutes.delete(
   "/credit-rules/:id",
   authenticateAccount,
+  requirePermissions("MANAGE_FAHRSCHULE"),
   auditLogMiddleware("LicenseCreditRule"),
   deleteCreditRule
 );
@@ -122,6 +150,7 @@ licenseRulesRoutes.delete(
 licenseRulesRoutes.post(
   "/import-defaults",
   authenticateAccount,
+  requirePermissions("MANAGE_FAHRSCHULE"),
   auditLogMiddleware("LicensePrerequisite"),
   importDefaults
 );

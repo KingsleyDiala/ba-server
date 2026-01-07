@@ -13,7 +13,7 @@ import {
   voidInvoiceController,
   createCreditNoteController,
 } from "@/controllers/fahrschule/invoice-lifecycle-controller.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
   createInvoiceValidatorMiddleware,
   updateInvoiceValidatorMiddleware,
@@ -28,18 +28,34 @@ import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 const invoiceRoutes = Router();
 
 // GET /invoices
-invoiceRoutes.get("/", authenticateAccount, getAllInvoicesController);
+invoiceRoutes.get(
+  "/",
+  authenticateAccount,
+  requirePermissions("READ_INVOICES"),
+  getAllInvoicesController
+);
 
 // GET /invoices/:id/pdf
-invoiceRoutes.get("/:id/pdf", authenticateAccount, getInvoicePdfController);
+invoiceRoutes.get(
+  "/:id/pdf",
+  authenticateAccount,
+  requirePermissions("READ_INVOICES"),
+  getInvoicePdfController
+);
 
 // GET /invoices/:id
-invoiceRoutes.get("/:id", authenticateAccount, getInvoiceController);
+invoiceRoutes.get(
+  "/:id",
+  authenticateAccount,
+  requirePermissions("READ_INVOICES"),
+  getInvoiceController
+);
 
 // POST /invoices
 invoiceRoutes.post(
   "/",
   authenticateAccount,
+  requirePermissions("CREATE_INVOICES"),
   createInvoiceValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   createInvoiceController
@@ -49,6 +65,7 @@ invoiceRoutes.post(
 invoiceRoutes.put(
   "/:id",
   authenticateAccount,
+  requirePermissions("UPDATE_INVOICES"),
   updateInvoiceValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   updateInvoiceController
@@ -58,18 +75,25 @@ invoiceRoutes.put(
 invoiceRoutes.delete(
   "/",
   authenticateAccount,
+  requirePermissions("DELETE_INVOICES"),
   deleteInvoiceValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   deleteInvoicesController
 );
 
 // GET /invoices/:id/exists
-invoiceRoutes.get("/:id/exists", authenticateAccount, checkInvoiceExistController);
+invoiceRoutes.get(
+  "/:id/exists",
+  authenticateAccount,
+  requirePermissions("READ_INVOICES"),
+  checkInvoiceExistController
+);
 
 // POST /invoices/:id/finalize - Finalize invoice (DRAFT -> SENT)
 invoiceRoutes.post(
   "/:id/finalize",
   authenticateAccount,
+  requirePermissions("UPDATE_INVOICES"),
   auditLogMiddleware("TrainingInvoice"),
   finalizeInvoiceController
 );
@@ -78,6 +102,7 @@ invoiceRoutes.post(
 invoiceRoutes.post(
   "/:id/void",
   authenticateAccount,
+  requirePermissions("UPDATE_INVOICES"),
   voidInvoiceValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   voidInvoiceController
@@ -87,6 +112,7 @@ invoiceRoutes.post(
 invoiceRoutes.post(
   "/:id/credit-note",
   authenticateAccount,
+  requirePermissions("CREATE_INVOICES"),
   createCreditNoteValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   createCreditNoteController

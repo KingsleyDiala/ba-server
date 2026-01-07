@@ -36,6 +36,8 @@ const envSchema = z.object({
   ABSTRACT_API_KEY: z.string().optional(),
   // Development email override - redirects ALL emails to this address during testing
   DEV_EMAIL_OVERRIDE: z.string().email().optional(),
+  // Encryption salt for sensitive data (optional - has default)
+  ENCRYPTION_SALT: z.string().optional(),
 });
 
 // Parse environment variables with better error handling for tests

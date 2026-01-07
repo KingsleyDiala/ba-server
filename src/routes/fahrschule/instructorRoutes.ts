@@ -1,4 +1,5 @@
-import express from "express";
+import express, { Request, Response, NextFunction } from "express";
+import expressAsyncHandler from "express-async-handler";
 import {
   registerInstructor,
   updateInstructor,
@@ -44,6 +45,7 @@ import {
   authenticateAccount,
   authorizeAccountPermissions,
 } from "@/middleware/account-auth-middleware.js";
+import { hasAccountPermissions } from "@/services/db/auth/role-service.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createInstructorValidatorMiddleware,
@@ -52,6 +54,43 @@ import {
 } from "@/middleware/validators/fahrschule/instructorValidationMiddleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
+
+/**
+ * Middleware for calendar appointments - returns empty array (silent failure) if no READ_INSTRUCTORS permission.
+ * SUPER_ADMIN and ADMIN roles always have access.
+ * This is used for calendar view where we want graceful degradation instead of 403 errors.
+ */
+const requireInstructorViewPermissionSilent = expressAsyncHandler(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const account = req.account as any;
+
+    if (!account) {
+      // Return empty array to match controller response format
+      res.json([]);
+      return;
+    }
+
+    // SUPER_ADMIN and ADMIN always have access
+    const isSuperAdminOrAdmin = account.roles?.some(
+      (r: any) => r.role?.name === "SUPER_ADMIN" || r.role?.name === "ADMIN"
+    );
+
+    if (isSuperAdminOrAdmin) {
+      next();
+      return;
+    }
+
+    // Check if user has READ_INSTRUCTORS permission
+    const canRead = await hasAccountPermissions(account.id, ["READ_INSTRUCTORS"]);
+    if (!canRead) {
+      // Silent failure - return empty array to match controller response format
+      res.json([]);
+      return;
+    }
+
+    next();
+  }
+);
 
 const allowedCreateFields = [
   "first_name",
@@ -162,10 +201,11 @@ instructorRoutes.delete(
   unassignVehicleFromInstructorController
 );
 
+// Calendar appointments - uses silent failure middleware for graceful degradation
 instructorRoutes.get(
   "/appointments/:id",
   authenticateAccount,
-  authorizeAccountPermissions("READ_INSTRUCTORS"),
+  requireInstructorViewPermissionSilent,
   getInstructorAppointmentsController
 );
 
