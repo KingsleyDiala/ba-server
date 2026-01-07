@@ -183,10 +183,27 @@ async function seedPermissions() {
     // ============================================
     { name: "MANAGE_SYSTEM", description: "Systemverwaltung", category: "system_administration" },
     { name: "MANAGE_BRANCHES", description: "Filialen verwalten", category: "system_administration" },
+    { name: "READ_BRANCHES", description: "Filialen anzeigen", category: "system_administration" },
     { name: "MANAGE_COMPANY_SETTINGS", description: "Unternehmenseinstellungen verwalten", category: "system_administration" },
     { name: "MANAGE_FAHRSCHULE", description: "Fahrschule verwalten", category: "system_administration" },
     { name: "READ_FAHRSCHULE", description: "Fahrschuldaten anzeigen", category: "system_administration" },
     { name: "MANAGE_NOTIFICATIONS", description: "Benachrichtigungen verwalten", category: "system_administration" },
+    { name: "MANAGE_BOOKINGS", description: "Buchungsanfragen verwalten", category: "lesson_management" },
+
+    // ============================================
+    // DATA RETENTION
+    // ============================================
+    { name: "READ_RETENTION_CONFIGS", description: "Aufbewahrungsrichtlinien anzeigen", category: "data_retention" },
+    { name: "UPDATE_RETENTION_CONFIGS", description: "Aufbewahrungsrichtlinien bearbeiten", category: "data_retention" },
+    { name: "READ_RETENTION_LOGS", description: "Löschprotokolle anzeigen", category: "data_retention" },
+    { name: "RUN_CLEANUP", description: "Datenbereinigung durchführen", category: "data_retention" },
+
+    // ============================================
+    // ANALYTICS
+    // ============================================
+    { name: "READ_ANALYTICS", description: "Analysen und Berichte anzeigen", category: "analytics" },
+    { name: "READ_FINANCIAL_ANALYTICS", description: "Finanzanalysen anzeigen", category: "analytics" },
+    { name: "READ_OWN_ANALYTICS", description: "Eigene Analysen anzeigen", category: "analytics" },
   ];
 
   for (const permData of permissions) {
@@ -245,7 +262,7 @@ async function seedRolePermissions() {
         // Instructor Management
         "CREATE_INSTRUCTORS", "READ_INSTRUCTORS", "UPDATE_INSTRUCTORS", "DELETE_INSTRUCTORS",
         // Lesson Management
-        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE",
+        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
         // Document Management
         "CREATE_DOCUMENTS", "READ_DOCUMENTS", "UPDATE_DOCUMENTS", "DELETE_DOCUMENTS", "SIGN_DOCUMENTS",
         // Document Templates
@@ -265,7 +282,11 @@ async function seedRolePermissions() {
         // Audit Logs
         "READ_AUDIT_LOGS",
         // System Administration (limited)
-        "MANAGE_COMPANY_SETTINGS", "MANAGE_FAHRSCHULE", "READ_FAHRSCHULE", "MANAGE_NOTIFICATIONS",
+        "MANAGE_COMPANY_SETTINGS", "MANAGE_BRANCHES", "READ_BRANCHES", "MANAGE_FAHRSCHULE", "READ_FAHRSCHULE", "MANAGE_NOTIFICATIONS",
+        // Data Retention
+        "READ_RETENTION_CONFIGS", "UPDATE_RETENTION_CONFIGS", "READ_RETENTION_LOGS", "RUN_CLEANUP",
+        // Analytics
+        "READ_ANALYTICS", "READ_FINANCIAL_ANALYTICS",
       ],
     },
     {
@@ -279,7 +300,7 @@ async function seedRolePermissions() {
         // Instructor Management (read own profile)
         "READ_INSTRUCTORS",
         // Lesson Management
-        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE",
+        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
         // Document Management
         "CREATE_DOCUMENTS", "READ_DOCUMENTS", "SIGN_DOCUMENTS",
         // Student Documents
@@ -292,6 +313,8 @@ async function seedRolePermissions() {
         "READ_VEHICLES",
         // Fahrschule (read only)
         "READ_FAHRSCHULE",
+        // Analytics (own data only)
+        "READ_OWN_ANALYTICS",
       ],
     },
     {
@@ -320,7 +343,7 @@ async function seedRolePermissions() {
         // Instructor Management
         "CREATE_INSTRUCTORS", "READ_INSTRUCTORS", "UPDATE_INSTRUCTORS", "DELETE_INSTRUCTORS",
         // Lesson Management
-        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE",
+        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
         // Document Management
         "CREATE_DOCUMENTS", "READ_DOCUMENTS", "UPDATE_DOCUMENTS", "DELETE_DOCUMENTS", "SIGN_DOCUMENTS",
         // Document Templates
@@ -340,7 +363,11 @@ async function seedRolePermissions() {
         // Audit Logs
         "READ_AUDIT_LOGS",
         // System Administration (all except MANAGE_SYSTEM)
-        "MANAGE_BRANCHES", "MANAGE_COMPANY_SETTINGS", "MANAGE_FAHRSCHULE", "READ_FAHRSCHULE", "MANAGE_NOTIFICATIONS",
+        "MANAGE_BRANCHES", "READ_BRANCHES", "MANAGE_COMPANY_SETTINGS", "MANAGE_FAHRSCHULE", "READ_FAHRSCHULE", "MANAGE_NOTIFICATIONS",
+        // Data Retention (read-only)
+        "READ_RETENTION_CONFIGS", "READ_RETENTION_LOGS",
+        // Analytics
+        "READ_ANALYTICS", "READ_FINANCIAL_ANALYTICS",
       ],
     },
     {
@@ -354,7 +381,7 @@ async function seedRolePermissions() {
         // Instructor Management (read only)
         "READ_INSTRUCTORS",
         // Lesson Management
-        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE",
+        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
         // Document Management
         "CREATE_DOCUMENTS", "READ_DOCUMENTS", "UPDATE_DOCUMENTS", "SIGN_DOCUMENTS",
         // Document Templates (read only)
@@ -372,7 +399,9 @@ async function seedRolePermissions() {
         // Reports (read only)
         "READ_REPORTS",
         // Fahrschule (read only)
-        "READ_FAHRSCHULE",
+        "READ_FAHRSCHULE", "READ_BRANCHES",
+        // Analytics
+        "READ_ANALYTICS",
       ],
     },
   ];
