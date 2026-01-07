@@ -20,6 +20,7 @@ import {
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
+import { logExistingSoftDeletionMany } from "../retention/deletion-service.js";
 
 // Extended Account type with relations
 type AccountWithRelations = Account & {
@@ -211,7 +212,7 @@ async function updateAccountService(
 }
 
 // Delete accounts (soft delete)
-async function deleteAccountsService(ids: string[]): Promise<boolean> {
+async function deleteAccountsService(ids: string[], deletedBy?: string): Promise<boolean> {
   for (const id of ids) {
     const recordExist = await checkAccountExist({ id });
 
@@ -227,6 +228,21 @@ async function deleteAccountsService(ids: string[]): Promise<boolean> {
       is_active: false,
     },
   });
+
+  // Log to retention system for automated cleanup tracking
+  if (deletedBy) {
+    try {
+      await logExistingSoftDeletionMany(
+        "Account",
+        ids,
+        deletedBy,
+        "Deleted via account management"
+      );
+    } catch (error) {
+      // Don't fail the deletion if logging fails
+      console.error("Failed to log account deletion to retention system:", error);
+    }
+  }
 
   return true;
 }

@@ -463,31 +463,33 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
   }
 });
 
-// Logout from all devices
+// Logout from all other devices (keeps current session active)
 const logoutAllDevices = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
   const account = req.account;
+  const currentSessionId = req.session?.id;
 
-  // Revoke all sessions
-  await revokeAllSessionsService(account.id);
+  // Revoke all sessions EXCEPT the current one
+  const revokedCount = await revokeAllSessionsService(account.id, currentSessionId);
 
-  // Log logout from all devices
+  // Log logout from other devices
   await createAuditLogService({
     account_id: account.id,
-    action: "LOGOUT_ALL_DEVICES",
+    action: "LOGOUT_OTHER_DEVICES",
     entity: "Account",
     entity_id: account.id,
     ip_address: req.ip,
     user_agent: req.get("User-Agent"),
+    new_values: { revoked_sessions: revokedCount },
   });
 
-  // Clear cookies
-  clearTokenCookies(res);
+  // Don't clear cookies - keep current session active
 
   res.status(200).json({
     success: true,
     message: rm.auth.logoutAllSuccess(),
+    data: { revoked_count: revokedCount },
   });
 });
 

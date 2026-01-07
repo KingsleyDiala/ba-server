@@ -325,6 +325,31 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
     },
 
     // =========================================================================
+    // Data Retention Messages
+    // =========================================================================
+    retention: {
+      // Config messages
+      configsRetrieved: () => tSuccess("retention.configs_retrieved"),
+      configRetrieved: () => tSuccess("retention.config_retrieved"),
+      configNotFound: () => tError("retention.config_not_found"),
+      configUpdated: () => tSuccess("retention.config_updated"),
+      // Deletion messages
+      deletionPreviewRetrieved: () => tSuccess("retention.deletion_preview_retrieved"),
+      entityHardDeleted: () => tSuccess("retention.entity_hard_deleted"),
+      entitySoftDeleted: () => tSuccess("retention.entity_soft_deleted"),
+      entitiesDeleted: (params: { hardDeleted: number; softDeleted: number; blocked: number }) =>
+        tSuccess("retention.entities_deleted", params),
+      entityRestored: () => tSuccess("retention.entity_restored"),
+      // Cleanup messages
+      cleanupStatusRetrieved: () => tSuccess("retention.cleanup_status_retrieved"),
+      cleanupPreviewRetrieved: () => tSuccess("retention.cleanup_preview_retrieved"),
+      cleanupCompleted: () => tSuccess("retention.cleanup_completed"),
+      // Log messages
+      logsRetrieved: () => tSuccess("retention.logs_retrieved"),
+      logStatsRetrieved: () => tSuccess("retention.log_stats_retrieved"),
+    },
+
+    // =========================================================================
     // License Messages
     // =========================================================================
     license: {
@@ -380,6 +405,12 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
         roleMismatch: (expected: string, actual: string) =>
           tError("auth.role_mismatch", { expected, actual }),
         noPassword: () => tError("auth.no_password"),
+      },
+      /** General unauthorized error */
+      unauthorized: () => tError("auth.authentication_required"),
+      /** Validation errors */
+      validation: {
+        idsRequired: () => tError("validation.ids_required"),
       },
       twoFactor: {
         notEnabled: () => tError("twoFactor.not_enabled"),

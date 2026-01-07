@@ -107,6 +107,12 @@ export const PERMISSIONS = {
 
   // Notifications
   MANAGE_NOTIFICATIONS: "MANAGE_NOTIFICATIONS",
+
+  // Data Retention
+  READ_RETENTION_CONFIGS: "READ_RETENTION_CONFIGS",
+  UPDATE_RETENTION_CONFIGS: "UPDATE_RETENTION_CONFIGS",
+  READ_RETENTION_LOGS: "READ_RETENTION_LOGS",
+  RUN_CLEANUP: "RUN_CLEANUP",
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -189,6 +195,12 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.MANAGE_FAHRSCHULE,
     PERMISSIONS.READ_FAHRSCHULE,
     PERMISSIONS.MANAGE_NOTIFICATIONS,
+  ],
+  "Data Retention": [
+    PERMISSIONS.READ_RETENTION_CONFIGS,
+    PERMISSIONS.UPDATE_RETENTION_CONFIGS,
+    PERMISSIONS.READ_RETENTION_LOGS,
+    PERMISSIONS.RUN_CLEANUP,
   ],
 } as const;
 
@@ -300,6 +312,11 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.MANAGE_FAHRSCHULE,
       PERMISSIONS.READ_FAHRSCHULE,
       PERMISSIONS.MANAGE_NOTIFICATIONS,
+      // Data Retention
+      PERMISSIONS.READ_RETENTION_CONFIGS,
+      PERMISSIONS.UPDATE_RETENTION_CONFIGS,
+      PERMISSIONS.READ_RETENTION_LOGS,
+      PERMISSIONS.RUN_CLEANUP,
     ],
   },
   {
@@ -365,6 +382,9 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.MANAGE_COMPANY_SETTINGS,
       PERMISSIONS.MANAGE_FAHRSCHULE,
       PERMISSIONS.READ_FAHRSCHULE,
+      // Data Retention (read-only)
+      PERMISSIONS.READ_RETENTION_CONFIGS,
+      PERMISSIONS.READ_RETENTION_LOGS,
     ],
   },
   {
@@ -555,6 +575,12 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
 
   // Notifications
   [PERMISSIONS.MANAGE_NOTIFICATIONS]: "Benachrichtigungen verwalten",
+
+  // Data Retention
+  [PERMISSIONS.READ_RETENTION_CONFIGS]: "Aufbewahrungsrichtlinien anzeigen",
+  [PERMISSIONS.UPDATE_RETENTION_CONFIGS]: "Aufbewahrungsrichtlinien bearbeiten",
+  [PERMISSIONS.READ_RETENTION_LOGS]: "Löschprotokolle anzeigen",
+  [PERMISSIONS.RUN_CLEANUP]: "Datenbereinigung durchführen",
 };
 
 // ============================================================================

@@ -411,5 +411,8 @@
     "rejectedByStudent": "Rejected by student",
     "not_authorized": "You are not authorized to perform this action",
     "creation_failed": "Failed to create appointment request"
+  },
+  "retention": {
+    "config_not_found": "Retention configuration not found"
   }
 }

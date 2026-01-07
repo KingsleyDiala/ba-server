@@ -9,6 +9,7 @@
 
 import { NotificationType, NotificationPriority } from "@prisma/client";
 import { createNotification } from "./notification-service.js";
+import { isInappNotificationEnabled } from "./notification-preference-service.js";
 import { logger } from "@/utils/logger.js";
 
 // ============================================================================
@@ -53,19 +54,47 @@ const ACTION_URLS = {
 } as const;
 
 // ============================================================================
+// Notification Preference Type Mapping
+// ============================================================================
+
+/**
+ * Map notification functions to preference types
+ * - lesson_confirmations: booking requests, approvals, rejections, cancellations, expirations, lesson offers
+ * - schedule_changes: reschedule requests, approvals, rejections, expirations, withdrawals
+ * - upcoming_lessons: lesson reminders (handled elsewhere)
+ * - platform_updates: system announcements (handled elsewhere)
+ */
+type NotificationPreferenceType =
+  | "lesson_confirmations"
+  | "schedule_changes"
+  | "upcoming_lessons"
+  | "platform_updates";
+
+// ============================================================================
 // Internal Helper Functions
 // ============================================================================
 
 /**
- * Create a booking notification with error handling
- * Centralizes the try-catch pattern to reduce duplication
+ * Create a booking notification with error handling and preference check
+ * Centralizes the try-catch pattern and respects user preferences
  */
 async function createBookingNotificationSafe(
   data: BookingNotificationData,
   config: NotificationConfig,
-  operationName: string
+  operationName: string,
+  preferenceType: NotificationPreferenceType
 ): Promise<void> {
   try {
+    // Check if in-app notification is enabled for this user
+    const isEnabled = await isInappNotificationEnabled(data.accountId, preferenceType);
+    if (!isEnabled) {
+      logger.debug(`Skipping ${operationName} in-app notification - disabled by user preference`, {
+        accountId: data.accountId,
+        preferenceType,
+      });
+      return;
+    }
+
     await createNotification({
       account_id: data.accountId,
       type: config.type,
@@ -110,7 +139,8 @@ export async function createNewBookingRequestNotification(
         lessonType: data.lessonType,
       },
     },
-    "new booking request"
+    "new booking request",
+    "lesson_confirmations"
   );
 }
 
@@ -134,7 +164,8 @@ export async function createBookingApprovedNotification(
         appointmentId: data.appointmentId,
       },
     },
-    "booking approved"
+    "booking approved",
+    "lesson_confirmations"
   );
 }
 
@@ -160,7 +191,8 @@ export async function createBookingRejectedNotification(
         rejectionReason: data.rejectionReason,
       },
     },
-    "booking rejected"
+    "booking rejected",
+    "lesson_confirmations"
   );
 }
 
@@ -184,7 +216,8 @@ export async function createBookingCancelledNotification(
         lessonTime: data.lessonTime,
       },
     },
-    "booking cancelled"
+    "booking cancelled",
+    "lesson_confirmations"
   );
 }
 
@@ -207,7 +240,8 @@ export async function createBookingExpiredNotification(
         lessonTime: data.lessonTime,
       },
     },
-    "booking expired"
+    "booking expired",
+    "lesson_confirmations"
   );
 }
 
@@ -217,29 +251,24 @@ export async function createBookingExpiredNotification(
 export async function createNewLessonOfferNotification(
   data: BookingNotificationData
 ): Promise<void> {
-  try {
-    await createNotification({
-      account_id: data.accountId,
+  await createBookingNotificationSafe(
+    data,
+    {
       type: NotificationType.APPOINTMENT,
       title: "Neues Fahrstundenangebot",
       message: `${data.instructorName} bietet Ihnen eine Fahrstunde am ${data.lessonDate} um ${data.lessonTime} an.`,
       priority: NotificationPriority.HIGH,
-      entity_type: "booking_request",
-      entity_id: data.bookingRequestId,
-      action_url: "/(student)/requests-offers?tab=offers",
+      actionUrl: ACTION_URLS.studentOffers,
       metadata: {
         instructorName: data.instructorName,
         lessonDate: data.lessonDate,
         lessonTime: data.lessonTime,
         lessonType: data.lessonType,
       },
-    });
-  } catch (error) {
-    logger.error("Failed to create new lesson offer notification", {
-      error: error instanceof Error ? error.message : error,
-      data,
-    });
-  }
+    },
+    "new lesson offer",
+    "lesson_confirmations"
+  );
 }
 
 /**
@@ -248,29 +277,24 @@ export async function createNewLessonOfferNotification(
 export async function createLessonOfferAcceptedNotification(
   data: BookingNotificationData
 ): Promise<void> {
-  try {
-    await createNotification({
-      account_id: data.accountId,
+  await createBookingNotificationSafe(
+    data,
+    {
       type: NotificationType.SUCCESS,
       title: "Angebot angenommen",
       message: `${data.studentName} hat Ihr Fahrstundenangebot für den ${data.lessonDate} um ${data.lessonTime} angenommen.`,
       priority: NotificationPriority.NORMAL,
-      entity_type: "booking_request",
-      entity_id: data.bookingRequestId,
-      action_url: "/(instructor)/lessons",
+      actionUrl: ACTION_URLS.instructorLessons,
       metadata: {
         studentName: data.studentName,
         lessonDate: data.lessonDate,
         lessonTime: data.lessonTime,
         appointmentId: data.appointmentId,
       },
-    });
-  } catch (error) {
-    logger.error("Failed to create lesson offer accepted notification", {
-      error: error instanceof Error ? error.message : error,
-      data,
-    });
-  }
+    },
+    "lesson offer accepted",
+    "lesson_confirmations"
+  );
 }
 
 /**
@@ -279,28 +303,23 @@ export async function createLessonOfferAcceptedNotification(
 export async function createLessonOfferDeclinedNotification(
   data: BookingNotificationData
 ): Promise<void> {
-  try {
-    await createNotification({
-      account_id: data.accountId,
+  await createBookingNotificationSafe(
+    data,
+    {
       type: NotificationType.INFO,
       title: "Angebot abgelehnt",
       message: `${data.studentName} hat Ihr Fahrstundenangebot für den ${data.lessonDate} abgelehnt.`,
       priority: NotificationPriority.NORMAL,
-      entity_type: "booking_request",
-      entity_id: data.bookingRequestId,
-      action_url: "/(instructor)/lessons/new",
+      actionUrl: ACTION_URLS.instructorNewLesson,
       metadata: {
         studentName: data.studentName,
         lessonDate: data.lessonDate,
         lessonTime: data.lessonTime,
       },
-    });
-  } catch (error) {
-    logger.error("Failed to create lesson offer declined notification", {
-      error: error instanceof Error ? error.message : error,
-      data,
-    });
-  }
+    },
+    "lesson offer declined",
+    "lesson_confirmations"
+  );
 }
 
 /**
@@ -309,28 +328,23 @@ export async function createLessonOfferDeclinedNotification(
 export async function createLessonOfferWithdrawnNotification(
   data: BookingNotificationData
 ): Promise<void> {
-  try {
-    await createNotification({
-      account_id: data.accountId,
+  await createBookingNotificationSafe(
+    data,
+    {
       type: NotificationType.INFO,
       title: "Angebot zurückgezogen",
       message: `${data.instructorName} hat das Fahrstundenangebot für den ${data.lessonDate} um ${data.lessonTime} zurückgezogen.`,
       priority: NotificationPriority.NORMAL,
-      entity_type: "booking_request",
-      entity_id: data.bookingRequestId,
-      action_url: "/(student)/requests-offers?tab=offers",
+      actionUrl: ACTION_URLS.studentOffers,
       metadata: {
         instructorName: data.instructorName,
         lessonDate: data.lessonDate,
         lessonTime: data.lessonTime,
       },
-    });
-  } catch (error) {
-    logger.error("Failed to create lesson offer withdrawn notification", {
-      error: error instanceof Error ? error.message : error,
-      data,
-    });
-  }
+    },
+    "lesson offer withdrawn",
+    "lesson_confirmations"
+  );
 }
 
 // ============================================================================
@@ -368,7 +382,8 @@ export async function createRescheduleRequestNotification(
         lessonType: data.lessonType,
       },
     },
-    "reschedule request"
+    "reschedule request",
+    "schedule_changes"
   );
 }
 
@@ -396,7 +411,8 @@ export async function createRescheduleApprovedNotification(
         appointmentId: data.appointmentId,
       },
     },
-    "reschedule approved"
+    "reschedule approved",
+    "schedule_changes"
   );
 }
 
@@ -424,7 +440,8 @@ export async function createRescheduleRejectedNotification(
         rejectionReason: data.rejectionReason,
       },
     },
-    "reschedule rejected"
+    "reschedule rejected",
+    "schedule_changes"
   );
 }
 
@@ -451,7 +468,8 @@ export async function createRescheduleExpiredNotification(
         proposedTime: data.proposedTime,
       },
     },
-    "reschedule expired"
+    "reschedule expired",
+    "schedule_changes"
   );
 }
 
@@ -476,7 +494,8 @@ export async function createRescheduleWithdrawnNotification(
         originalTime: data.originalTime,
       },
     },
-    "reschedule withdrawn"
+    "reschedule withdrawn",
+    "schedule_changes"
   );
 }
 
@@ -508,7 +527,8 @@ export async function createStudentRescheduleRequestNotification(
         lessonType: data.lessonType,
       },
     },
-    "student reschedule request"
+    "student reschedule request",
+    "schedule_changes"
   );
 }
 
@@ -536,7 +556,8 @@ export async function createStudentRescheduleApprovedNotification(
         appointmentId: data.appointmentId,
       },
     },
-    "student reschedule approved"
+    "student reschedule approved",
+    "schedule_changes"
   );
 }
 
@@ -566,7 +587,8 @@ export async function createStudentRescheduleRejectedNotification(
         rejectionReason: data.rejectionReason,
       },
     },
-    "student reschedule rejected"
+    "student reschedule rejected",
+    "schedule_changes"
   );
 }
 
@@ -591,6 +613,7 @@ export async function createStudentRescheduleWithdrawnNotification(
         originalTime: data.originalTime,
       },
     },
-    "student reschedule withdrawn"
+    "student reschedule withdrawn",
+    "schedule_changes"
   );
 }

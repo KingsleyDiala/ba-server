@@ -241,10 +241,11 @@ describe("User Controller Tests", () => {
 
       await createUserController(mockReq, mockRes, mockNext);
 
+      // createUserService now accepts (data, language)
       expect(userService.createUserService).toHaveBeenCalledWith({
         email: "new@example.com",
         name: "New User",
-      });
+      }, "de");
       expect(mockRes.status).toHaveBeenCalledWith(201);
       expect(mockRes.json).toHaveBeenCalledWith({
         id: "user-new",
@@ -281,7 +282,8 @@ describe("User Controller Tests", () => {
 
       await deleteUserController(mockReq, mockRes, mockNext);
 
-      expect(userService.deleteUsersService).toHaveBeenCalledWith(["user-1", "user-2"]);
+      // deleteUsersService now accepts (ids, deletedBy?) for audit trail
+      expect(userService.deleteUsersService).toHaveBeenCalledWith(["user-1", "user-2"], undefined);
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith(mockDeleteResult);
     });

@@ -43,9 +43,11 @@ interface PreferencesResponse {
   pushEnabled: boolean;
   emailEnabled: boolean;
   smsEnabled: boolean;
+  inappEnabled: boolean;
   push: ChannelPreferences;
   email: ChannelPreferences;
   sms: ChannelPreferences;
+  inapp: ChannelPreferences;
 }
 
 // ============================================================
@@ -60,6 +62,7 @@ function transformToResponse(preference: NotificationPreference): PreferencesRes
     pushEnabled: preference.push_enabled,
     emailEnabled: preference.email_enabled,
     smsEnabled: preference.sms_enabled,
+    inappEnabled: preference.inapp_enabled,
     push: {
       upcomingLessons: preference.push_upcoming_lessons,
       lessonConfirmations: preference.push_lesson_confirmations,
@@ -78,6 +81,12 @@ function transformToResponse(preference: NotificationPreference): PreferencesRes
       scheduleChanges: preference.sms_schedule_changes,
       platformUpdates: preference.sms_platform_updates,
     },
+    inapp: {
+      upcomingLessons: preference.inapp_upcoming_lessons,
+      lessonConfirmations: preference.inapp_lesson_confirmations,
+      scheduleChanges: preference.inapp_schedule_changes,
+      platformUpdates: preference.inapp_platform_updates,
+    },
   };
 }
 
@@ -88,7 +97,7 @@ function transformToResponse(preference: NotificationPreference): PreferencesRes
 function parseRequestBody(body: Record<string, unknown>): UpdateNotificationPreferenceInput {
   const data: UpdateNotificationPreferenceInput = {};
 
-  // Master toggles
+  // Master toggles (camelCase)
   if (body.pushEnabled !== undefined) {
     data.push_enabled = body.pushEnabled as boolean;
   }
@@ -98,6 +107,11 @@ function parseRequestBody(body: Record<string, unknown>): UpdateNotificationPref
   if (body.smsEnabled !== undefined) {
     data.sms_enabled = body.smsEnabled as boolean;
   }
+  if (body.inappEnabled !== undefined) {
+    data.inapp_enabled = body.inappEnabled as boolean;
+  }
+
+  // Master toggles (snake_case)
   if (body.push_enabled !== undefined) {
     data.push_enabled = body.push_enabled as boolean;
   }
@@ -107,11 +121,15 @@ function parseRequestBody(body: Record<string, unknown>): UpdateNotificationPref
   if (body.sms_enabled !== undefined) {
     data.sms_enabled = body.sms_enabled as boolean;
   }
+  if (body.inapp_enabled !== undefined) {
+    data.inapp_enabled = body.inapp_enabled as boolean;
+  }
 
   // Nested structure: push.upcomingLessons, email.lessonConfirmations, etc.
   const push = body.push as Record<string, boolean> | undefined;
   const email = body.email as Record<string, boolean> | undefined;
   const sms = body.sms as Record<string, boolean> | undefined;
+  const inapp = body.inapp as Record<string, boolean> | undefined;
 
   if (push) {
     if (push.upcomingLessons !== undefined) {
@@ -158,6 +176,21 @@ function parseRequestBody(body: Record<string, unknown>): UpdateNotificationPref
     }
   }
 
+  if (inapp) {
+    if (inapp.upcomingLessons !== undefined) {
+      data.inapp_upcoming_lessons = inapp.upcomingLessons;
+    }
+    if (inapp.lessonConfirmations !== undefined) {
+      data.inapp_lesson_confirmations = inapp.lessonConfirmations;
+    }
+    if (inapp.scheduleChanges !== undefined) {
+      data.inapp_schedule_changes = inapp.scheduleChanges;
+    }
+    if (inapp.platformUpdates !== undefined) {
+      data.inapp_platform_updates = inapp.platformUpdates;
+    }
+  }
+
   // Also accept flat snake_case format (for admin/direct API usage)
   if (body.push_upcoming_lessons !== undefined) {
     data.push_upcoming_lessons = body.push_upcoming_lessons as boolean;
@@ -194,6 +227,18 @@ function parseRequestBody(body: Record<string, unknown>): UpdateNotificationPref
   }
   if (body.sms_platform_updates !== undefined) {
     data.sms_platform_updates = body.sms_platform_updates as boolean;
+  }
+  if (body.inapp_upcoming_lessons !== undefined) {
+    data.inapp_upcoming_lessons = body.inapp_upcoming_lessons as boolean;
+  }
+  if (body.inapp_lesson_confirmations !== undefined) {
+    data.inapp_lesson_confirmations = body.inapp_lesson_confirmations as boolean;
+  }
+  if (body.inapp_schedule_changes !== undefined) {
+    data.inapp_schedule_changes = body.inapp_schedule_changes as boolean;
+  }
+  if (body.inapp_platform_updates !== undefined) {
+    data.inapp_platform_updates = body.inapp_platform_updates as boolean;
   }
 
   return data;

@@ -267,5 +267,20 @@
     "approvedByStudent": "Approved by student",
     "fullyApproved": "Appointment approved and created",
     "retrieved": "Appointment requests retrieved successfully"
+  },
+  "retention": {
+    "configs_retrieved": "Retention configurations retrieved successfully",
+    "config_retrieved": "Retention configuration retrieved successfully",
+    "config_updated": "Retention configuration updated successfully",
+    "deletion_preview_retrieved": "Deletion preview retrieved successfully",
+    "entity_hard_deleted": "Record permanently deleted",
+    "entity_soft_deleted": "Record marked for deletion",
+    "entities_deleted": "{{hardDeleted}} permanently deleted, {{softDeleted}} marked for deletion, {{blocked}} blocked",
+    "entity_restored": "Record restored successfully",
+    "cleanup_status_retrieved": "Cleanup status retrieved successfully",
+    "cleanup_preview_retrieved": "Cleanup preview retrieved successfully",
+    "cleanup_completed": "Data cleanup completed successfully",
+    "logs_retrieved": "Retention logs retrieved successfully",
+    "log_stats_retrieved": "Log statistics retrieved successfully"
   }
 }

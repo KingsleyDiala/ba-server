@@ -326,11 +326,30 @@ async function revokeSessionByDeviceService(
 
   // Revoke the session using the existing function
   return revokeSessionService(session.id, account_id);
-} // Revoke all sessions for account
-async function revokeAllSessionsService(account_id: string): Promise<number> {
-  // First revoke all refresh tokens for all sessions
+}
+
+/**
+ * Revoke all sessions for account
+ * @param account_id - The account ID
+ * @param excludeSessionId - Optional session ID to exclude (keeps current session active)
+ */
+async function revokeAllSessionsService(
+  account_id: string,
+  excludeSessionId?: string
+): Promise<number> {
+  // Build where clause, optionally excluding current session
+  const whereClause: { account_id: string; is_revoked: boolean; id?: { not: string } } = {
+    account_id,
+    is_revoked: false,
+  };
+
+  if (excludeSessionId) {
+    whereClause.id = { not: excludeSessionId };
+  }
+
+  // First revoke all refresh tokens for sessions to be revoked
   const sessions = await prisma.session.findMany({
-    where: { account_id, is_revoked: false },
+    where: whereClause,
     select: { id: true },
   });
 
@@ -339,9 +358,9 @@ async function revokeAllSessionsService(account_id: string): Promise<number> {
     await revokeSessionTokens(session.id);
   }
 
-  // Then mark all sessions as revoked (soft delete)
+  // Then mark sessions as revoked (soft delete)
   const result = await prisma.session.updateMany({
-    where: { account_id, is_revoked: false },
+    where: whereClause,
     data: { is_revoked: true },
   });
 

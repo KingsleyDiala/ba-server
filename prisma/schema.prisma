@@ -1643,6 +1643,13 @@ model NotificationPreference {
   sms_schedule_changes     Boolean @default(false)
   sms_platform_updates     Boolean @default(false)
 
+  // In-app notification preferences (notification center / bell icon)
+  inapp_enabled              Boolean @default(true)
+  inapp_upcoming_lessons     Boolean @default(true)
+  inapp_lesson_confirmations Boolean @default(true)
+  inapp_schedule_changes     Boolean @default(true)
+  inapp_platform_updates     Boolean @default(true)
+
   created_at DateTime @default(now()) @db.Timestamp(6)
   updated_at DateTime @updatedAt @db.Timestamp(6)
 
@@ -2150,4 +2157,78 @@ enum StudentRequestRejection {
 enum TwoFactorMethod {
   TOTP
   EMAIL
+}
+
+// ==========================================
+// Data Retention Configuration
+// ==========================================
+
+model DataRetentionConfig {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Entity identification
+  entity_name  String @unique @db.VarChar(100) // e.g., "User", "Student", "Invoice"
+  display_name String @db.VarChar(100) // Human-readable name for UI
+
+  // Categorization
+  category String @db.VarChar(50) // "user", "financial", "operational", "audit"
+
+  // Retention periods (in days)
+  soft_delete_days Int  @default(90) // Days before permanent deletion
+  archive_days     Int? // Optional: days before archiving (null = no archiving)
+
+  // Legal requirements
+  min_retention_days Int     @default(0) // Minimum legal retention (e.g., 3650 for 10 years)
+  legal_basis        String? @db.VarChar(500) // GDPR article or law reference
+
+  // Behavior flags
+  allow_hard_delete      Boolean @default(false) // Allow immediate hard delete if no mutations
+  requires_anonymization Boolean @default(false) // Anonymize before delete (for GDPR)
+
+  // Access control - who can perform deletion (permission name, null = SUPER_ADMIN only)
+  delete_permission String? @db.VarChar(100)
+
+  // Audit
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  updated_by String?  @db.VarChar(36) // Account ID who last modified
+
+  @@map("data_retention_configs")
+}
+
+model DataRetentionLog {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Entity reference
+  entity_name String @db.VarChar(100)
+  entity_id   String @db.VarChar(36)
+
+  // Action taken
+  action String @db.VarChar(50) // "SOFT_DELETED", "HARD_DELETED", "ANONYMIZED", "RESTORED"
+
+  // Timing
+  deleted_at DateTime // When soft-deleted
+  purged_at  DateTime? // When permanently removed (null if still soft-deleted)
+
+  // Configuration at time of action
+  retention_days Int // Configured retention at time of deletion
+
+  // Context
+  metadata   Json? // Additional context (reason, related records count, etc.)
+  deleted_by String? @db.VarChar(36) // Account ID who performed the action
+
+  // Audit
+  created_at DateTime @default(now())
+
+  @@index([entity_name, deleted_at])
+  @@index([purged_at])
+  @@index([entity_name, entity_id])
+  @@map("data_retention_logs")
+}
+
+enum DataRetentionAction {
+  SOFT_DELETED
+  HARD_DELETED
+  ANONYMIZED
+  RESTORED
 }

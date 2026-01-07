@@ -12,7 +12,7 @@ import { logger } from "@/utils/logger.js";
 // ============================================================
 
 /** Notification channel types */
-export type NotificationChannel = "push" | "email" | "sms";
+export type NotificationChannel = "push" | "email" | "sms" | "inapp";
 
 /** Notification type keys (what kind of notification) */
 export type NotificationType =
@@ -45,6 +45,13 @@ export interface UpdateNotificationPreferenceInput {
   sms_lesson_confirmations?: boolean;
   sms_schedule_changes?: boolean;
   sms_platform_updates?: boolean;
+
+  // In-app preferences (notification center)
+  inapp_enabled?: boolean;
+  inapp_upcoming_lessons?: boolean;
+  inapp_lesson_confirmations?: boolean;
+  inapp_schedule_changes?: boolean;
+  inapp_platform_updates?: boolean;
 }
 
 /** Default values for new preference records */
@@ -74,6 +81,13 @@ const DEFAULT_PREFERENCES: Omit<
   sms_lesson_confirmations: false,
   sms_schedule_changes: false,
   sms_platform_updates: false,
+
+  // In-app preferences (notification center - all true by default)
+  inapp_enabled: true,
+  inapp_upcoming_lessons: true,
+  inapp_lesson_confirmations: true,
+  inapp_schedule_changes: true,
+  inapp_platform_updates: true,
 };
 
 // ============================================================
@@ -263,4 +277,19 @@ export async function isSmsNotificationEnabled(
   notificationType: string
 ): Promise<boolean> {
   return isNotificationEnabledForChannel(accountId, notificationType, "sms");
+}
+
+/**
+ * Check if in-app notification is enabled for an account
+ * Convenience wrapper for in-app channel (notification center / bell icon)
+ *
+ * @param accountId - The account to check
+ * @param notificationType - The type of notification
+ * @returns true if the in-app notification should be created, false otherwise
+ */
+export async function isInappNotificationEnabled(
+  accountId: string,
+  notificationType: string
+): Promise<boolean> {
+  return isNotificationEnabledForChannel(accountId, notificationType, "inapp");
 }

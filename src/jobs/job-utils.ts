@@ -1,4 +1,5 @@
 import cron, { ScheduledTask } from "node-cron";
+import { CronExpressionParser } from "cron-parser";
 import { createAuditLogService } from "@/services/db/auth/session-service.js";
 import { logger } from "@/utils/logger.js";
 
@@ -53,16 +54,49 @@ export interface JobResult<T = Record<string, unknown>> {
   error?: string;
 }
 
+/** Record of a job execution */
+export interface JobExecutionRecord {
+  /** When the job started */
+  startedAt: Date;
+  /** When the job completed */
+  completedAt: Date;
+  /** Duration in milliseconds */
+  durationMs: number;
+  /** Whether the job succeeded */
+  success: boolean;
+  /** Error message if failed */
+  error?: string;
+  /** Result summary (e.g., records processed) */
+  summary?: Record<string, unknown>;
+}
+
 /** Status of a scheduled job */
 export interface JobStatus {
+  /** Job name/identifier */
+  jobName: string;
   /** Whether the job is currently scheduled */
   isScheduled: boolean;
+  /** Whether the job is currently running */
+  isRunning: boolean;
   /** The cron schedule expression */
   schedule: string;
   /** Human-readable schedule description */
   scheduleDescription: string;
-  /** Whether the task exists in the cron registry */
-  taskExists: boolean;
+  /** Timezone for the job */
+  timezone: string;
+  /** When the job last ran */
+  lastRunAt: Date | null;
+  /** When the job will run next */
+  nextRunAt: Date | null;
+  /** Result of the last execution */
+  lastRunResult?: {
+    success: boolean;
+    durationMs: number;
+    error?: string;
+    summary?: Record<string, unknown>;
+  };
+  /** Number of consecutive failures */
+  consecutiveFailures: number;
   /** Additional configuration info */
   config?: Record<string, unknown>;
 }
@@ -73,6 +107,96 @@ export interface JobExecutionOptions {
   skipAuditLog?: boolean;
   /** Only log audit on success if count > 0 */
   auditOnlyIfChanged?: boolean;
+}
+
+// =============================================================================
+// Job State Tracking (In-Memory)
+// =============================================================================
+
+/** In-memory state for each job */
+interface JobState {
+  /** Whether the job is currently executing */
+  isRunning: boolean;
+  /** Last execution record */
+  lastExecution: JobExecutionRecord | null;
+  /** Number of consecutive failures */
+  consecutiveFailures: number;
+  /** Execution history (keep last 10) */
+  history: JobExecutionRecord[];
+}
+
+/** Map of job name to state */
+const jobStates = new Map<string, JobState>();
+
+/**
+ * Get or create job state
+ */
+function getJobState(jobName: string): JobState {
+  let state = jobStates.get(jobName);
+  if (!state) {
+    state = {
+      isRunning: false,
+      lastExecution: null,
+      consecutiveFailures: 0,
+      history: [],
+    };
+    jobStates.set(jobName, state);
+  }
+  return state;
+}
+
+/**
+ * Mark a job as started
+ */
+export function markJobStarted(jobName: string): void {
+  const state = getJobState(jobName);
+  state.isRunning = true;
+}
+
+/**
+ * Record a job execution result
+ */
+export function recordJobExecution(jobName: string, record: JobExecutionRecord): void {
+  const state = getJobState(jobName);
+  state.isRunning = false;
+  state.lastExecution = record;
+
+  // Update consecutive failures counter
+  if (record.success) {
+    state.consecutiveFailures = 0;
+  } else {
+    state.consecutiveFailures++;
+  }
+
+  // Keep last 10 executions in history
+  state.history.unshift(record);
+  if (state.history.length > 10) {
+    state.history.pop();
+  }
+}
+
+/**
+ * Calculate the next run time for a cron expression
+ */
+export function getNextRunTime(schedule: string, timezone: string): Date | null {
+  try {
+    const expression = CronExpressionParser.parse(schedule, {
+      tz: timezone,
+      currentDate: new Date(),
+    });
+    const nextDate = expression.next();
+    return nextDate.toDate();
+  } catch (error) {
+    logJobError("cron-parser", "Failed to parse cron expression", error);
+    return null;
+  }
+}
+
+/**
+ * Get execution history for a job
+ */
+export function getJobHistory(jobName: string): JobExecutionRecord[] {
+  return getJobState(jobName).history;
 }
 
 // =============================================================================
@@ -172,14 +296,28 @@ export async function executeJob<T extends Record<string, unknown>>(
   options: JobExecutionOptions = {}
 ): Promise<JobResult<T>> {
   const startTime = Date.now();
+  const startedAt = new Date();
+
+  // Mark job as running
+  markJobStarted(config.name);
 
   try {
     logJob(config.name, "Starting job execution...");
 
     const data = await executor();
     const durationMs = Date.now() - startTime;
+    const completedAt = new Date();
 
     logJob(config.name, "Job completed successfully", { ...data, duration_ms: durationMs });
+
+    // Record successful execution
+    recordJobExecution(config.name, {
+      startedAt,
+      completedAt,
+      durationMs,
+      success: true,
+      summary: data,
+    });
 
     // Create audit log if enabled
     if (!options.skipAuditLog) {
@@ -199,9 +337,19 @@ export async function executeJob<T extends Record<string, unknown>>(
     };
   } catch (error) {
     const durationMs = Date.now() - startTime;
+    const completedAt = new Date();
     const errorMessage = error instanceof Error ? error.message : String(error);
 
     logJobError(config.name, "Job execution failed", error);
+
+    // Record failed execution
+    recordJobExecution(config.name, {
+      startedAt,
+      completedAt,
+      durationMs,
+      success: false,
+      error: errorMessage,
+    });
 
     if (!options.skipAuditLog) {
       await createJobFailureAuditLog(config, error, durationMs);
@@ -257,12 +405,27 @@ export function stopJob(jobName: string): boolean {
  */
 export function getJobStatus(config: JobConfig): JobStatus {
   const task = cron.getTasks().get(config.name);
+  const state = getJobState(config.name);
+  const timezone = config.timezone ?? DEFAULT_TIMEZONE;
 
   return {
+    jobName: config.name,
     isScheduled: !!task,
+    isRunning: state.isRunning,
     schedule: config.schedule,
     scheduleDescription: config.scheduleDescription,
-    taskExists: !!task,
+    timezone,
+    lastRunAt: state.lastExecution?.completedAt ?? null,
+    nextRunAt: getNextRunTime(config.schedule, timezone),
+    lastRunResult: state.lastExecution
+      ? {
+          success: state.lastExecution.success,
+          durationMs: state.lastExecution.durationMs,
+          error: state.lastExecution.error,
+          summary: state.lastExecution.summary,
+        }
+      : undefined,
+    consecutiveFailures: state.consecutiveFailures,
     config: config.config,
   };
 }

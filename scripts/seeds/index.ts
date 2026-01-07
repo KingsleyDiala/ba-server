@@ -7,6 +7,7 @@ import { seedPaymentMethods } from "./payment-methods.js";
 import { seedDocumentLayoutConfig } from "./document-layout-config.js";
 import { seedTrainingHoursData } from "./training-hours.js";
 import { seedDefaultPriceList } from "./default-price-list.js";
+import { seedDataRetentionConfigs } from "./data-retention.js";
 
 // Initialize Prisma Client
 const prisma = new PrismaClient();
@@ -44,6 +45,9 @@ export async function runAllSeeds() {
 
     console.log("\n8. Seeding default price list...");
     await seedDefaultPriceList();
+
+    console.log("\n9. Seeding data retention configurations...");
+    await seedDataRetentionConfigs();
 
     console.log("\n==========================================");
     console.log("All seeds completed successfully!");

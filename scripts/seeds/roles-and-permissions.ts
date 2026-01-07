@@ -439,8 +439,9 @@ export async function seedRolesAndPermissions() {
   }
 }
 
-// Run if called directly
-if (import.meta.url.startsWith("file:")) {
+// Run if called directly (not when imported by index.ts)
+const isMainModule = import.meta.url === `file://${process.argv[1]}`;
+if (isMainModule) {
   seedRolesAndPermissions()
     .then(() => {
       console.log("✅ Seed completed");

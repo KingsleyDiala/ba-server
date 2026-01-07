@@ -601,14 +601,18 @@ describe("Account Controller Tests", () => {
     it("should logout all devices successfully", async () => {
       await logoutAllDevices(mockReq, mockRes, mockNext);
 
-      expect(sessionService.revokeAllSessionsService).toHaveBeenCalledWith("account-1");
+      // revokeAllSessionsService now accepts (accountId, excludeSessionId?)
+      // excludeSessionId comes from req.session?.id which is undefined in test
+      expect(sessionService.revokeAllSessionsService).toHaveBeenCalledWith("account-1", undefined);
 
-      expect(tokenService.clearTokenCookies).toHaveBeenCalledWith(mockRes);
+      // Cookies are NOT cleared - current session is kept active
+      expect(tokenService.clearTokenCookies).not.toHaveBeenCalled();
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
-        message: "Logged out from all devices successfully",
+        message: expect.any(String),
+        data: { revoked_count: 3 },
       });
     });
   });

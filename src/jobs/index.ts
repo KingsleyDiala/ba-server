@@ -11,6 +11,10 @@ import {
   stopStudentRequestEscalationJob,
 } from "./student-request-escalation.js";
 import { startLessonRatingDigestJob, stopLessonRatingDigestJob } from "./lesson-rating-digest.js";
+import {
+  startDataRetentionCleanupJob,
+  stopDataRetentionCleanupJob,
+} from "./data-retention-cleanup.js";
 import { logger } from "../utils/logger.js";
 
 /**
@@ -77,6 +81,9 @@ export function startAllJobs(): void {
 
     // Start lesson rating digest job
     startLessonRatingDigestJob();
+
+    // Start data retention cleanup job
+    startDataRetentionCleanupJob();
   } catch (error) {
     logger.error("Failed to start cron jobs", error as Error);
     throw error;
@@ -114,6 +121,9 @@ export function stopAllJobs(): void {
 
     // Stop lesson rating digest job
     stopLessonRatingDigestJob();
+
+    // Stop data retention cleanup job
+    stopDataRetentionCleanupJob();
   } catch (error) {
     logger.error("Failed to stop cron jobs", error as Error);
     throw error;
@@ -127,3 +137,4 @@ export * from "./login-log-cleanup.js";
 export * from "./booking-request-expiration.js";
 export * from "./student-request-escalation.js";
 export * from "./lesson-rating-digest.js";
+export * from "./data-retention-cleanup.js";

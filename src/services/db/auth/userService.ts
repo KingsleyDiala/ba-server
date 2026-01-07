@@ -3,6 +3,8 @@ import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 import { UploadedFile } from "express-fileupload";
 import { createAccountForEntityService, checkAccountExist } from "./account-service.js";
+import { logExistingSoftDeletionMany } from "../retention/deletion-service.js";
+import { assignRoleToUser } from "./role-service.js";
 
 // Standard include for user queries - get roles via Account → AccountRole → Role
 const userInclude = {
@@ -125,10 +127,12 @@ async function updateUserService(
 async function createUserService(
   data: Omit<User, "id" | "created_at" | "deleted_at" | "archived_at"> & {
     temporary_password?: string;
-  }
+    roles?: string | string[];
+  },
+  language: string = "de"
 ): Promise<User> {
-  // Extract temporary_password before creating user (it's not a User field)
-  const { temporary_password, ...userData } = data;
+  // Extract temporary_password and roles before creating user (they're not User fields)
+  const { temporary_password, roles, ...userData } = data;
 
   const user = await prisma.user.create({
     data: {
@@ -154,16 +158,28 @@ async function createUserService(
           email: user.email,
           password: temporary_password || undefined,
         });
+      }
 
-        // Re-fetch the user to include the newly created account
-        const updatedUser = await prisma.user.findUnique({
-          where: { id: user.id },
-          include: userInclude,
-        });
-
-        if (updatedUser) {
-          return transformUserWithRoles(updatedUser);
+      // Assign roles if provided
+      if (roles) {
+        const roleIds = Array.isArray(roles) ? roles : [roles];
+        for (const roleId of roleIds) {
+          try {
+            await assignRoleToUser(user.id, roleId, language);
+          } catch (roleError) {
+            console.error(`Failed to assign role ${roleId} to user:`, roleError);
+          }
         }
+      }
+
+      // Re-fetch the user to include the newly created account and roles
+      const updatedUser = await prisma.user.findUnique({
+        where: { id: user.id },
+        include: userInclude,
+      });
+
+      if (updatedUser) {
+        return transformUserWithRoles(updatedUser);
       }
     } catch (accountError) {
       // Log the error but don't fail user creation
@@ -175,7 +191,7 @@ async function createUserService(
 }
 
 // Delete user (soft delete)
-async function deleteUsersService(ids: string[]): Promise<boolean> {
+async function deleteUsersService(ids: string[], deletedBy?: string): Promise<boolean> {
   for (const id of ids) {
     const recordExist = await checkUserExist({ id: id });
 
@@ -189,6 +205,17 @@ async function deleteUsersService(ids: string[]): Promise<boolean> {
     where: { id: { in: ids }, deleted_at: null },
     data: { deleted_at: new Date(), status: UserStatus.DEACTIVATED },
   });
+
+  // Log to retention system for automated cleanup tracking
+  if (deletedBy) {
+    try {
+      await logExistingSoftDeletionMany("User", ids, deletedBy, "Deleted via user management");
+    } catch (error) {
+      // Don't fail the deletion if logging fails
+      console.error("Failed to log user deletion to retention system:", error);
+    }
+  }
+
   return true;
 }
 

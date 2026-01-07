@@ -7,6 +7,7 @@ import { setupI18n } from "@/middleware/i18n-middleware.js";
 import accountRoutes from "@/routes/account-routes.js";
 import twoFactorRoutes from "@/routes/two-factor-routes.js";
 import adminRoutes from "@/routes/admin-routes.js";
+import retentionRoutes from "@/routes/retention-routes.js";
 import userRoutes from "@/routes/userRoutes.js";
 import roleRoutes from "@/routes/role-routes.js";
 import appThemeRoutes from "@/routes/appTheme.js";
@@ -115,6 +116,9 @@ export function createServer() {
   // Authentication Routes (Account-based only) - Apply auth limiter for security
   app.use("/api/v1/accounts", authLimiter, accountRoutes);
   app.use("/api/v1/2fa", twoFactorRoutes);
+  // IMPORTANT: More specific routes must come BEFORE less specific ones
+  // /api/v1/admin/retention must be before /api/v1/admin to avoid middleware conflicts
+  app.use("/api/v1/admin/retention", customLimiter, retentionRoutes);
   app.use("/api/v1/admin", customLimiter, adminRoutes);
   app.use("/api/v1/users", customLimiter, userRoutes);
   app.use("/api/v1/roles", customLimiter, roleRoutes);

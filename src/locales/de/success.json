@@ -272,5 +272,20 @@
     "approvedByStudent": "Vom Fahrschüler genehmigt",
     "fullyApproved": "Termin wurde genehmigt und erstellt",
     "retrieved": "Terminanfragen erfolgreich abgerufen"
+  },
+  "retention": {
+    "configs_retrieved": "Aufbewahrungskonfigurationen erfolgreich abgerufen",
+    "config_retrieved": "Aufbewahrungskonfiguration erfolgreich abgerufen",
+    "config_updated": "Aufbewahrungskonfiguration erfolgreich aktualisiert",
+    "deletion_preview_retrieved": "Löschvorschau erfolgreich abgerufen",
+    "entity_hard_deleted": "Datensatz wurde dauerhaft gelöscht",
+    "entity_soft_deleted": "Datensatz wurde zur Löschung markiert",
+    "entities_deleted": "{{hardDeleted}} dauerhaft gelöscht, {{softDeleted}} zur Löschung markiert, {{blocked}} blockiert",
+    "entity_restored": "Datensatz erfolgreich wiederhergestellt",
+    "cleanup_status_retrieved": "Bereinigungsstatus erfolgreich abgerufen",
+    "cleanup_preview_retrieved": "Bereinigungsvorschau erfolgreich abgerufen",
+    "cleanup_completed": "Datenbereinigung erfolgreich abgeschlossen",
+    "logs_retrieved": "Aufbewahrungsprotokolle erfolgreich abgerufen",
+    "log_stats_retrieved": "Protokollstatistiken erfolgreich abgerufen"
   }
 }

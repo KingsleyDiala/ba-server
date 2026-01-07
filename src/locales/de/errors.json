@@ -428,5 +428,8 @@
     "rejectedByStudent": "Vom Fahrschüler abgelehnt",
     "not_authorized": "Sie sind nicht berechtigt, diese Aktion auszuführen",
     "creation_failed": "Terminanfrage konnte nicht erstellt werden"
+  },
+  "retention": {
+    "config_not_found": "Aufbewahrungskonfiguration nicht gefunden"
   }
 }
