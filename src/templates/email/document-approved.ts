@@ -55,12 +55,12 @@ export function documentApprovedEmail(
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="padding: 8px 0; color: #155724; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px;">${t.documentLabel}</td>
-                  <td style="padding: 8px 0; text-align: right; color: #155724; font-family: 'PT Sans', Arial, sans-serif; font-size: 16px; font-weight: bold;">${documentType}</td>
+                  <td style="padding: 6px; color: #155724; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; line-height: 20px;">${t.documentLabel}</td>
+                  <td style="padding: 6px; text-align: right; color: #155724; font-family: 'PT Sans', Arial, sans-serif; font-size: 16px; line-height: 20px; font-weight: bold;">${documentType}</td>
                 </tr>
                 <tr>
-                  <td style="padding: 8px 0; color: #155724; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px;">${t.approvalDateLabel}</td>
-                  <td style="padding: 8px 0; text-align: right; color: #155724; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px;">${approvalDate}</td>
+                  <td style="padding: 6px; color: #155724; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; line-height: 20px;">${t.approvalDateLabel}</td>
+                  <td style="padding: 6px; text-align: right; color: #155724; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; line-height: 20px;">${approvalDate}</td>
                 </tr>
               </table>
             </td>

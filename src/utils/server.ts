@@ -65,8 +65,11 @@ export function createServer() {
   dotenv.config();
   const app = express();
 
-  // Trust Render's proxy (specific IPs or 'loopback' for safety)
-  app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
+  // Trust proxy configuration for cloud deployments (Render, AWS, nginx, etc.)
+  // Use number 1 to trust the first proxy hop, or configure via environment variable
+  // This ensures correct client IP extraction from X-Forwarded-For header
+  const trustProxyConfig = process.env.TRUST_PROXY || 1;
+  app.set("trust proxy", trustProxyConfig);
 
   // CORS configuration for production cross-origin requests
   const corsOptions = {

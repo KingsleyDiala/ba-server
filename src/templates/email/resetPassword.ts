@@ -20,12 +20,12 @@ const translations = {
   heading: "Passwort zurücksetzen",
   greeting: (name: string) => `Hallo ${name},`,
   description:
-    "Wir haben eine Anfrage erhalten, Ihr Passwort zurückzusetzen. Klicken Sie auf den Button unten, um ein neues Passwort festzulegen.",
+    "Wir haben eine Anfrage erhalten, dein Passwort zurückzusetzen. Klicke auf den Button unten, um ein neues Passwort festzulegen.",
   expiryNote: (hours: number) => `Der Link ist ${hours} Stunden lang gültig.`,
   buttonText: "PASSWORT ZURÜCKSETZEN",
   securityNote:
-    "Falls Sie diese Anfrage nicht gestellt haben, können Sie diese E-Mail ignorieren. Ihr Passwort bleibt unverändert.",
-  linkNote: "Falls der Button nicht funktioniert, kopieren Sie diesen Link in Ihren Browser:",
+    "Falls du diese Anfrage nicht gestellt hast, kannst du diese E-Mail ignorieren. Dein Passwort bleibt unverändert.",
+  linkNote: "Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:",
 };
 
 /**

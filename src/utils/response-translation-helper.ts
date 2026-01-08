@@ -405,6 +405,11 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
         roleMismatch: (expected: string, actual: string) =>
           tError("auth.role_mismatch", { expected, actual }),
         noPassword: () => tError("auth.no_password"),
+        accountLocked: (options: { minutes: number }) =>
+          tError("auth.account_locked", { minutes: options.minutes }),
+        rateLimited: () => tError("auth.rate_limited"),
+        tooManyFailedAttempts: (options: { remaining: number }) =>
+          tError("auth.too_many_failed_attempts", { remaining: options.remaining }),
       },
       /** General unauthorized error */
       unauthorized: () => tError("auth.authentication_required"),

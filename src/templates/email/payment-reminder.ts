@@ -27,7 +27,7 @@ const reminderConfigs = {
     heading: "3. Zahlungserinnerung - Dringend",
     tone: "urgent",
     urgencyNote:
-      "Dies ist die dritte und vorletzte Mahnung. Bitte handeln Sie umgehend, um weitere Maßnahmen zu vermeiden.",
+      "Dies ist die dritte und vorletzte Mahnung. Bitte handle umgehend, um weitere Maßnahmen zu vermeiden.",
   },
   4: {
     title: "Letzte Mahnung",
@@ -42,19 +42,19 @@ const reminderConfigs = {
  * German strings for payment reminder email
  */
 const translations = {
-  greeting: (name: string) => `Sehr geehrte(r) ${name},`,
+  greeting: (name: string) => `Hallo ${name},`,
   descriptionFriendly:
-    "wir möchten Sie freundlich daran erinnern, dass die folgende Rechnung noch offen ist:",
+    "wir möchten dich freundlich daran erinnern, dass die folgende Rechnung noch offen ist:",
   descriptionUrgent:
-    "wir müssen Sie darauf hinweisen, dass die folgende Rechnung noch nicht beglichen wurde:",
+    "wir müssen dich darauf hinweisen, dass die folgende Rechnung noch nicht beglichen wurde:",
   invoiceNumberLabel: "Rechnungsnummer:",
   balanceLabel: "Offener Betrag:",
   dueDateLabel: "Fälligkeitsdatum:",
   alreadyPaid:
-    "Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.",
+    "Solltest du die Zahlung bereits veranlasst haben, betrachte dieses Schreiben bitte als gegenstandslos.",
   paymentRequest:
-    "Andernfalls bitten wir Sie, den offenen Betrag umgehend unter Angabe der Rechnungsnummer zu überweisen.",
-  closing: "Mit freundlichen Grüßen",
+    "Andernfalls bitten wir dich, den offenen Betrag umgehend unter Angabe der Rechnungsnummer zu überweisen.",
+  closing: "Viele Grüße",
 };
 
 /**
@@ -69,20 +69,6 @@ function getUrgencyColor(level: 1 | 2 | 3 | 4): string {
   };
   return colors[level];
 }
-
-/**
- * Build an info row for the details table
- */
-function buildInfoRow(label: string, value: string, isHighlighted = false, color?: string): string {
-  const valueStyle = isHighlighted ? `font-weight: bold; color: ${color || "#dc3545"};` : "";
-  return `
-    <tr>
-      <td style="padding: 8px 0; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif;">${label}</td>
-      <td style="padding: 8px 0; text-align: right; ${valueStyle} font-family: 'PT Sans', Arial, sans-serif;">${value}</td>
-    </tr>
-  `;
-}
-
 /**
  * Generate the payment reminder email HTML
  */
@@ -110,17 +96,40 @@ export function paymentReminderEmail(
         ${description}
       </td>
     </tr>
-    <!-- Invoice Details Box -->
+    <!-- Invoice Number Box -->
+    <tr>
+      <td class="pb-10" style="padding-bottom: 10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0">
+          <tr>
+            <td class="py-15 px-50 mpx-15" style="border-radius: 10px; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; text-align: center; padding-top: 15px; padding-bottom: 15px; padding-left: 50px; padding-right: 50px;" bgcolor="#f5f5f5">
+              <span style="font-size: 14px; color: #6e6e6e;">${t.invoiceNumberLabel}</span>
+              <strong style="color: #282828; font-size: 16px; margin-left: 10px;">${invoiceNumber}</strong>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <!-- Balance Due Box -->
+    <tr>
+      <td class="pb-10" style="padding-bottom: 10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0">
+          <tr>
+            <td class="py-20 px-50 mpx-15" style="border-radius: 10px; border: 2px solid ${urgencyColor}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; text-align: center; padding-top: 20px; padding-bottom: 20px; padding-left: 50px; padding-right: 50px;" bgcolor="#fff3cd">
+              <span style="font-size: 14px; color: #6e6e6e;">${t.balanceLabel}</span>
+              <strong style="color: ${urgencyColor}; font-size: 24px; margin-left: 10px;">${balanceDue} €</strong>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <!-- Due Date Box -->
     <tr>
       <td class="pb-25" style="padding-bottom: 25px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #fff3cd; border-radius: 10px; border-left: 4px solid ${urgencyColor};">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0">
           <tr>
-            <td style="padding: 20px;">
-              <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                ${buildInfoRow(t.invoiceNumberLabel, invoiceNumber, true, "#282828")}
-                ${buildInfoRow(t.balanceLabel, `${balanceDue} €`, true, urgencyColor)}
-                ${buildInfoRow(t.dueDateLabel, dueDate)}
-              </table>
+            <td class="py-15 px-50 mpx-15" style="border-radius: 10px; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; text-align: center; padding-top: 15px; padding-bottom: 15px; padding-left: 50px; padding-right: 50px;" bgcolor="#f5f5f5">
+              <span style="font-size: 14px; color: #6e6e6e;">${t.dueDateLabel}</span>
+              <strong style="color: #282828; font-size: 16px; margin-left: 10px;">${dueDate}</strong>
             </td>
           </tr>
         </table>

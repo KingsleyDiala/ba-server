@@ -12,15 +12,15 @@ import type { EmailCompanyData, CreditNoteEmailData } from "./types.js";
 const translations = {
   title: "Gutschrift",
   heading: "Gutschrift",
-  greeting: (name: string) => `Sehr geehrte(r) ${name},`,
+  greeting: (name: string) => `Hallo ${name},`,
   description: (creditNoteNumber: string) =>
-    `anbei erhalten Sie Ihre Gutschrift <strong>${creditNoteNumber}</strong>.`,
+    `anbei erhältst du deine Gutschrift <strong>${creditNoteNumber}</strong>.`,
   originalInvoiceNote: (invoiceNumber: string) =>
     `Diese Gutschrift bezieht sich auf die Rechnung <strong>${invoiceNumber}</strong>.`,
   amountLabel: "Gutschriftsbetrag:",
-  creditInfo: "Die Gutschrift wird automatisch mit Ihrem Guthaben verrechnet.",
-  questionsNote: "Bei Fragen stehen wir Ihnen gerne zur Verfügung.",
-  closing: "Mit freundlichen Grüßen",
+  creditInfo: "Die Gutschrift wird automatisch mit deinem Guthaben verrechnet.",
+  questionsNote: "Bei Fragen erreichst du uns jederzeit.",
+  closing: "Viele Grüße",
 };
 
 /**
@@ -123,7 +123,7 @@ ${"=".repeat(`${t.title} ${creditNoteNumber}`.length)}
 
 ${t.greeting(recipientName)}
 
-anbei erhalten Sie Ihre Gutschrift ${creditNoteNumber}.
+anbei erhältst du deine Gutschrift ${creditNoteNumber}.
 
 ${originalInvoiceNumber ? `Diese Gutschrift bezieht sich auf die Rechnung ${originalInvoiceNumber}.\n` : ""}
 ${t.amountLabel} ${creditAmount} €

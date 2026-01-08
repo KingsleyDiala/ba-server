@@ -936,7 +936,7 @@ describe("Session Service Tests", () => {
     it("should complete login flow successfully", async () => {
       const result = await completeLoginFlowService(mockRequest, "account-1");
 
-      expect(crypto.createHash).toHaveBeenCalledWith("md5");
+      expect(crypto.createHash).toHaveBeenCalledWith("sha256");
       // generateTokenPair now accepts options object with isMobile flag
       expect(generateTokenPair).toHaveBeenCalledWith("account-1", "session-1", { isMobile: false });
 

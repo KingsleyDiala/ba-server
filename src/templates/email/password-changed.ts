@@ -13,9 +13,8 @@ const translations = {
   title: "Passwort geändert",
   heading: "Passwort geändert",
   description: (companyEmail: string) =>
-    `Wir möchten Sie darüber informieren, dass Ihr Passwort kürzlich geändert wurde. Sollte dies nicht von Ihnen veranlasst worden sein, bitten wir Sie, uns umgehend unter <em><strong style="color: #0a3172;"><u>${companyEmail}</u></strong></em> zu kontaktieren. Andernfalls steht Ihr Konto für den nächsten Login bereit.`,
-  securityNote:
-    "Wenn Sie diese Änderung nicht vorgenommen haben, kontaktieren Sie uns bitte sofort.",
+    `Wir möchten dich darüber informieren, dass dein Passwort kürzlich geändert wurde. Falls du das nicht warst, kontaktiere uns bitte umgehend unter <em><strong style="color: #0a3172;"><u>${companyEmail}</u></strong></em>. Andernfalls steht dein Konto für den nächsten Login bereit.`,
+  securityNote: "Wenn du diese Änderung nicht vorgenommen hast, kontaktiere uns bitte sofort.",
 };
 
 /**
@@ -66,12 +65,11 @@ ${company.companyName}
 Passwort geändert
 =================
 
-Wir möchten Sie darüber informieren, dass Ihr Passwort kürzlich geändert wurde.
+Wir möchten dich darüber informieren, dass dein Passwort kürzlich geändert wurde.
 
-Sollte dies nicht von Ihnen veranlasst worden sein, bitten wir Sie, uns umgehend
-unter ${companyEmail} zu kontaktieren.
+Falls du das nicht warst, kontaktiere uns bitte umgehend unter ${companyEmail}.
 
-Andernfalls steht Ihr Konto für den nächsten Login bereit.
+Andernfalls steht dein Konto für den nächsten Login bereit.
 
 ---
 

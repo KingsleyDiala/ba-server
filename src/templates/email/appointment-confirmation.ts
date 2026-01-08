@@ -6,74 +6,40 @@
 import type { EmailCompanyData, AppointmentConfirmationEmailData } from "./types.js";
 
 /**
- * German strings for appointment emails
+ * German strings for appointment emails (German-only)
  */
 const translations = {
-  de: {
-    confirmationTitle: "Termin bestätigt!",
-    reminderTitle: "Terminerinnerung!",
-    confirmationHeading: "Termin bestätigt",
-    reminderHeading: "Terminerinnerung",
-    confirmationIntro: (name: string) =>
-      `Hallo ${name}, Ihr Fahrstunden-Termin wurde erfolgreich gebucht!`,
-    reminderIntro: (name: string, _period: string) =>
-      `Hallo ${name}, Ihr Fahrstunden-Termin steht bevor!`,
-    reminderNote: (period: string) =>
-      `Dies ist eine freundliche Erinnerung an Ihren ${period} Termin. Bitte kommen Sie pünktlich und bringen Sie Ihren Führerschein mit.`,
-    confirmationNote: "Bitte kommen Sie pünktlich und bringen Sie Ihren Führerschein mit.",
-    instructorLabel: "Fahrlehrer:",
-    classLabel: "Klasse:",
-    vehicleLabel: "Fahrzeug:",
-    locationLabel: "Treffpunkt:",
-    notesLabel: "Hinweise:",
-    tipsTitle: "Wichtige Hinweise:",
-    tips: [
-      "Bitte kommen Sie 10 Minuten vor Termin",
-      "Bringen Sie Ihren Führerschein und Ausweis mit",
-      "Bei Verspätung oder Ausfall kontaktieren Sie uns rechtzeitig",
-    ],
-    addToCalendar: "Zum Kalender hinzufügen:",
-    cantMakeIt: "Termin absagen?",
-    cantMakeItNote:
-      "Falls Sie den Termin nicht wahrnehmen können, stornieren Sie bitte rechtzeitig über die App oder kontaktieren Sie uns.",
-    lookingForward: "Wir freuen uns auf Ihre Fahrstunde!",
-    viewOnMap: "Auf Karte anzeigen",
-    downloadApp: "App herunterladen",
-    followUs: "Folgen Sie uns",
-    needHelp: "Fragen? Kontaktieren Sie uns:",
-  },
-  en: {
-    confirmationTitle: "Appointment confirmed!",
-    reminderTitle: "Appointment reminder!",
-    confirmationHeading: "Appointment confirmed",
-    reminderHeading: "Appointment reminder",
-    confirmationIntro: (name: string) =>
-      `Hello ${name}, your driving lesson has been successfully booked!`,
-    reminderIntro: (name: string, _period: string) =>
-      `Hello ${name}, your driving lesson is coming up!`,
-    reminderNote: (period: string) =>
-      `This is a friendly reminder about your ${period} appointment. Please arrive on time and bring your driver's license.`,
-    confirmationNote: "Please arrive on time and bring your driver's license.",
-    instructorLabel: "Instructor:",
-    classLabel: "Class:",
-    vehicleLabel: "Vehicle:",
-    locationLabel: "Meeting point:",
-    notesLabel: "Notes:",
-    tipsTitle: "Important notes:",
-    tips: [
-      "Please arrive 10 minutes before your appointment",
-      "Bring your driver's license and ID",
-      "Contact us promptly if you'll be late or can't attend",
-    ],
-    addToCalendar: "Add to calendar:",
-    cantMakeIt: "Can't make it?",
-    cantMakeItNote: "If you can't attend, please cancel in time via the app or contact us.",
-    lookingForward: "We look forward to seeing you!",
-    viewOnMap: "View on map",
-    downloadApp: "Download app",
-    followUs: "Follow us",
-    needHelp: "Questions? Contact us:",
-  },
+  confirmationTitle: "Termin bestätigt!",
+  reminderTitle: "Terminerinnerung!",
+  confirmationHeading: "Termin bestätigt",
+  reminderHeading: "Terminerinnerung",
+  confirmationIntro: (name: string) =>
+    `Hallo ${name}, dein Fahrstunden-Termin wurde erfolgreich gebucht!`,
+  reminderIntro: (name: string, _period: string) =>
+    `Hallo ${name}, dein Fahrstunden-Termin steht bevor!`,
+  reminderNote: (period: string) =>
+    `Dies ist eine freundliche Erinnerung an deinen ${period} Termin. Bitte komm pünktlich und bring deinen Führerschein mit.`,
+  confirmationNote: "Bitte komm pünktlich und bring deinen Führerschein mit.",
+  instructorLabel: "Fahrlehrer:",
+  classLabel: "Klasse:",
+  vehicleLabel: "Fahrzeug:",
+  locationLabel: "Treffpunkt:",
+  notesLabel: "Hinweise:",
+  tipsTitle: "Wichtige Hinweise:",
+  tips: [
+    "Bitte komm 10 Minuten vor Termin",
+    "Bring deinen Führerschein und Ausweis mit",
+    "Bei Verspätung oder Ausfall kontaktiere uns rechtzeitig",
+  ],
+  addToCalendar: "Zum Kalender hinzufügen:",
+  cantMakeIt: "Termin absagen?",
+  cantMakeItNote:
+    "Falls du den Termin nicht wahrnehmen kannst, storniere bitte rechtzeitig über die App oder kontaktiere uns.",
+  lookingForward: "Wir freuen uns auf deine Fahrstunde!",
+  viewOnMap: "Auf Karte anzeigen",
+  downloadApp: "App herunterladen",
+  followUs: "Folge uns",
+  needHelp: "Fragen? Kontaktiere uns:",
 };
 
 /**
@@ -83,8 +49,7 @@ export function appointmentConfirmationEmail(
   data: AppointmentConfirmationEmailData,
   company: EmailCompanyData
 ): string {
-  const lang = data.language || "de";
-  const t = translations[lang];
+  const t = translations;
   const isReminder = data.emailType === "reminder";
 
   const title = isReminder ? t.reminderTitle : t.confirmationTitle;
@@ -592,7 +557,7 @@ export function appointmentConfirmationEmail(
  */
 function buildCalendarButtons(
   data: AppointmentConfirmationEmailData,
-  t: typeof translations.de
+  t: typeof translations
 ): string {
   if (!data.googleCalendarLink && !data.outlookCalendarLink && !data.appleCalendarLink) {
     return "";
@@ -709,8 +674,7 @@ export function appointmentConfirmationEmailPlainText(
   data: AppointmentConfirmationEmailData,
   company: EmailCompanyData
 ): string {
-  const lang = data.language || "de";
-  const t = translations[lang];
+  const t = translations;
   const isReminder = data.emailType === "reminder";
 
   const heading = isReminder ? t.reminderHeading : t.confirmationHeading;

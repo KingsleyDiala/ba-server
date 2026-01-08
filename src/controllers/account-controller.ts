@@ -50,6 +50,15 @@ import {
   getLanguageFromReq,
 } from "../utils/response-translation-helper.js";
 import { Request, Response } from "express";
+import { logSecurityEvent, LoginStatus } from "../services/db/auth/security-logging-service.js";
+import {
+  checkAccountLockout,
+  recordFailedLoginAttempt,
+  clearFailedLoginAttempts,
+  getRemainingLockoutMinutes,
+  checkIpAddressThrottle,
+} from "../services/db/auth/account-lockout-service.js";
+import prisma from "../prismaClient.js";
 
 // Token expiry constants
 const ACCESS_TOKEN_EXPIRY = 15 * 60 * 1000; // 15 minutes
@@ -185,13 +194,83 @@ const loginAccount = expressAsyncHandler(
     const rm = createResponseMessages(language);
     const { email, password, login_as } = req.body;
 
+    // Helper function to log security events asynchronously
+    const logEvent = (status: LoginStatus, accountId?: string, failureReason?: string) => {
+      // Non-blocking security event logging
+      setImmediate(() => {
+        logSecurityEvent({
+          accountId,
+          email,
+          req,
+          status,
+          failureReason,
+        }).catch(err => {
+          logger.error("Failed to log security event", { err, email, status });
+        });
+      });
+    };
+
     try {
-      // Authenticate account (validates credentials only, doesn't create session yet)
+      // Step 1: Check IP-based throttling to detect brute force across accounts
+      const ipThrottle = await checkIpAddressThrottle(req.ip || "unknown");
+      if (ipThrottle.isThrottled) {
+        logEvent("RATE_LIMITED", undefined, "IP address throttled");
+        res.status(429).json({
+          success: false,
+          error: "RATE_LIMITED",
+          message: rm.error.auth.rateLimited
+            ? rm.error.auth.rateLimited()
+            : "Too many login attempts. Please try again later.",
+        });
+        return;
+      }
+
+      // Step 2: Look up account by email to check lockout status (before authentication)
+      const existingAccount = await prisma.account.findUnique({
+        where: { email: email.toLowerCase() },
+        select: {
+          id: true,
+          email: true,
+          entity_type: true,
+          entity_id: true,
+          is_active: true,
+          email_verified: true,
+          lockout_until: true,
+          failed_login_attempts: true,
+        },
+      });
+
+      // Step 3: Check if account is locked (only if account exists)
+      if (existingAccount) {
+        const lockoutStatus = await checkAccountLockout(existingAccount.id);
+
+        if (lockoutStatus.isLocked) {
+          const remainingMinutes = getRemainingLockoutMinutes(lockoutStatus.lockoutUntil);
+
+          logEvent("ACCOUNT_LOCKED", existingAccount.id, "Account is locked");
+
+          res.status(423).json({
+            success: false,
+            error: "ACCOUNT_LOCKED",
+            message: rm.error.auth.accountLocked
+              ? rm.error.auth.accountLocked({ minutes: remainingMinutes })
+              : `Your account is locked for ${remainingMinutes} minutes.`,
+            data: {
+              remainingMinutes,
+              lockoutUntil: lockoutStatus.lockoutUntil?.toISOString(),
+            },
+          });
+          return;
+        }
+      }
+
+      // Step 4: Authenticate account (validates credentials)
       const account = await authenticateAccountService({ email, password });
 
       // If login_as is specified (mobile app), validate that account type matches BEFORE creating session
       // This prevents orphaned sessions when user selects wrong login type
       if (login_as && account.entity_type !== login_as) {
+        logEvent("FAILED_CREDENTIALS", account.id, `Role mismatch: expected ${login_as}`);
         res.status(403).json({
           success: false,
           error: "ROLE_MISMATCH",
@@ -199,6 +278,9 @@ const loginAccount = expressAsyncHandler(
         });
         return;
       }
+
+      // Step 5: Clear failed login attempts on successful authentication
+      await clearFailedLoginAttempts(account.id);
 
       // Check if client is mobile (React Native)
       const isMobile = isMobileClient(req);
@@ -211,7 +293,7 @@ const loginAccount = expressAsyncHandler(
         // Issue partial token for 2FA verification
         const partialTokenResult = await generatePartialToken(account.id);
 
-        // Log partial login (2FA pending)
+        // Log partial login (2FA pending) - don't count as full success yet
         await createAuditLogService({
           account_id: account.id,
           action: "LOGIN_2FA_REQUIRED",
@@ -241,22 +323,15 @@ const loginAccount = expressAsyncHandler(
         return;
       }
 
-      // Complete login flow (create session, device session, login log, generate tokens)
+      // Step 6: Complete login flow (create session, device session, login log, generate tokens)
       // Mobile clients get 30-day refresh tokens, web clients get 6-hour tokens
       const loginData = await completeLoginFlowService(req, account.id, { isMobile });
 
       // Get user permissions for frontend
       const permissions = await getAccountPermissions(account.id);
 
-      // Log successful login
-      await createAuditLogService({
-        account_id: account.id,
-        action: "LOGIN_SUCCESS",
-        entity: "Account",
-        entity_id: account.id,
-        ip_address: req.ip,
-        user_agent: req.get("User-Agent"),
-      });
+      // Step 7: Log successful login with security event (includes anomaly detection)
+      logEvent("SUCCESS", account.id);
 
       // Set tokens and device ID as HTTP-only cookies
       setTokenCookies(res, loginData.tokens, loginData.device_session.device_id, { isMobile });
@@ -290,17 +365,33 @@ const loginAccount = expressAsyncHandler(
         },
       });
     } catch (error: any) {
-      // Handle specific authentication errors with proper HTTP status codes that frontend expects
+      // Handle specific authentication errors with proper HTTP status codes
+
       if (error.message?.includes("Account not found")) {
+        // Log failed attempt but don't reveal account existence
+        logEvent("FAILED_ACCOUNT_NOT_FOUND", undefined, "Account not found");
+
         res.status(401).json({
           success: false,
-          error: "ACCOUNT_NOT_FOUND",
-          message: rm.error.auth.accountNotFound(),
+          error: "INVALID_CREDENTIALS",
+          // Use generic message to prevent email enumeration
+          message: rm.error.auth.invalidCredentials(),
         });
         return;
       }
 
       if (error.message?.includes("Account deactivated")) {
+        // Look up account to record the failed attempt
+        const deactivatedAccount = await prisma.account.findUnique({
+          where: { email: email.toLowerCase() },
+          select: { id: true },
+        });
+
+        if (deactivatedAccount) {
+          await recordFailedLoginAttempt(deactivatedAccount.id, req.ip, req.get("User-Agent"));
+          logEvent("FAILED_ACCOUNT_DEACTIVATED", deactivatedAccount.id, "Account deactivated");
+        }
+
         res.status(403).json({
           success: false,
           error: "ACCOUNT_DEACTIVATED",
@@ -310,6 +401,67 @@ const loginAccount = expressAsyncHandler(
       }
 
       if (error.message?.includes("Invalid email or password")) {
+        // Look up account to record the failed attempt
+        const failedAccount = await prisma.account.findUnique({
+          where: { email: email.toLowerCase() },
+          select: { id: true },
+        });
+
+        if (failedAccount) {
+          // Record failed attempt and potentially lock account
+          const lockoutResult = await recordFailedLoginAttempt(
+            failedAccount.id,
+            req.ip,
+            req.get("User-Agent")
+          );
+
+          logEvent("FAILED_CREDENTIALS", failedAccount.id, "Invalid password");
+
+          // If account was just locked, return 423 with lockout info
+          if (lockoutResult.isLocked) {
+            res.status(423).json({
+              success: false,
+              error: "ACCOUNT_LOCKED",
+              message: rm.error.auth.accountLocked
+                ? rm.error.auth.accountLocked({ minutes: lockoutResult.lockoutDurationMinutes })
+                : `Your account has been locked for ${lockoutResult.lockoutDurationMinutes} minutes due to too many failed attempts.`,
+              data: {
+                remainingMinutes: lockoutResult.lockoutDurationMinutes,
+                lockoutUntil: lockoutResult.lockoutUntil?.toISOString(),
+              },
+            });
+            return;
+          }
+
+          // Return remaining attempts hint (without revealing exact count for security)
+          const remainingMessage =
+            lockoutResult.remainingAttempts <= 2
+              ? rm.error.auth.tooManyFailedAttempts
+                ? rm.error.auth.tooManyFailedAttempts({
+                    remaining: lockoutResult.remainingAttempts,
+                  })
+                : `Warning: ${lockoutResult.remainingAttempts} attempts remaining before lockout.`
+              : "";
+
+          res.status(401).json({
+            success: false,
+            error: "INVALID_CREDENTIALS",
+            message:
+              rm.error.auth.invalidCredentials() + (remainingMessage ? ` ${remainingMessage}` : ""),
+            data: {
+              remainingAttempts: lockoutResult.remainingAttempts,
+            },
+          });
+          return;
+        } else {
+          // Account doesn't exist - log but use generic message
+          logEvent(
+            "FAILED_ACCOUNT_NOT_FOUND",
+            undefined,
+            "Invalid credentials (account not found)"
+          );
+        }
+
         res.status(401).json({
           success: false,
           error: "INVALID_CREDENTIALS",

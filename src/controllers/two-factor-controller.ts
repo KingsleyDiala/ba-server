@@ -30,6 +30,13 @@ import {
   getLanguageFromReq,
 } from "../utils/response-translation-helper.js";
 import { logger } from "../utils/logger.js";
+import { logSecurityEvent } from "../services/db/auth/security-logging-service.js";
+import {
+  recordFailedLoginAttempt,
+  checkAccountLockout,
+  clearFailedLoginAttempts,
+  getRemainingLockoutMinutes,
+} from "../services/db/auth/account-lockout-service.js";
 
 // Request body interfaces
 interface VerifyCodeBody {
@@ -135,6 +142,35 @@ export const verifyCode = expressAsyncHandler(async (req: Request, res: Response
   const accountId = req.account!.id;
   const { code } = req.body as VerifyCodeBody;
 
+  // Check if account is locked before attempting verification
+  const lockoutStatus = await checkAccountLockout(accountId);
+  if (lockoutStatus.isLocked) {
+    const remainingMinutes = getRemainingLockoutMinutes(lockoutStatus.lockoutUntil);
+
+    // Log security event
+    setImmediate(() => {
+      logSecurityEvent({
+        accountId,
+        req,
+        status: "ACCOUNT_LOCKED",
+        failureReason: "Account locked during 2FA verification",
+      }).catch(() => {});
+    });
+
+    res.status(423).json({
+      success: false,
+      error: "ACCOUNT_LOCKED",
+      message: rm.error.auth.accountLocked
+        ? rm.error.auth.accountLocked({ minutes: remainingMinutes })
+        : `Your account is locked for ${remainingMinutes} minutes.`,
+      data: {
+        remainingMinutes,
+        lockoutUntil: lockoutStatus.lockoutUntil?.toISOString(),
+      },
+    });
+    return;
+  }
+
   if (!code || code.length !== 6) {
     throw new BadRequestError(
       rm.error.twoFactor?.invalidCode
@@ -146,15 +182,34 @@ export const verifyCode = expressAsyncHandler(async (req: Request, res: Response
   const isValid = await verifyTotpCode(accountId, code);
 
   if (!isValid) {
-    // Audit log failed attempt
-    await createAuditLogService({
-      account_id: accountId,
-      action: "2FA_VERIFY_FAILED",
-      entity: "Account",
-      entity_id: accountId,
-      ip_address: req.ip,
-      user_agent: req.get("User-Agent"),
+    // Record failed attempt for lockout tracking
+    const lockoutResult = await recordFailedLoginAttempt(accountId, req.ip, req.get("User-Agent"));
+
+    // Log security event
+    setImmediate(() => {
+      logSecurityEvent({
+        accountId,
+        req,
+        status: "FAILED_2FA",
+        failureReason: "Invalid TOTP code",
+      }).catch(() => {});
     });
+
+    // If account was just locked, return 423
+    if (lockoutResult.isLocked) {
+      res.status(423).json({
+        success: false,
+        error: "ACCOUNT_LOCKED",
+        message: rm.error.auth.accountLocked
+          ? rm.error.auth.accountLocked({ minutes: lockoutResult.lockoutDurationMinutes })
+          : `Your account has been locked for ${lockoutResult.lockoutDurationMinutes} minutes due to too many failed attempts.`,
+        data: {
+          remainingMinutes: lockoutResult.lockoutDurationMinutes,
+          lockoutUntil: lockoutResult.lockoutUntil?.toISOString(),
+        },
+      });
+      return;
+    }
 
     throw new UnauthorizedError(
       rm.error.twoFactor?.invalidCode
@@ -162,6 +217,9 @@ export const verifyCode = expressAsyncHandler(async (req: Request, res: Response
         : "Invalid verification code"
     );
   }
+
+  // Clear failed attempts on successful 2FA verification
+  await clearFailedLoginAttempts(accountId);
 
   // Complete login flow - issue full tokens
   const isMobile = req.get("X-Client-Type") === "mobile";
@@ -171,14 +229,13 @@ export const verifyCode = expressAsyncHandler(async (req: Request, res: Response
   // Get account details for response
   const account = await getAccountService({ id: accountId });
 
-  // Audit log
-  await createAuditLogService({
-    account_id: accountId,
-    action: "2FA_VERIFY_SUCCESS",
-    entity: "Account",
-    entity_id: accountId,
-    ip_address: req.ip,
-    user_agent: req.get("User-Agent"),
+  // Log successful security event
+  setImmediate(() => {
+    logSecurityEvent({
+      accountId,
+      req,
+      status: "SUCCESS",
+    }).catch(() => {});
   });
 
   // Set cookies for web clients
@@ -218,6 +275,34 @@ export const verifyBackup = expressAsyncHandler(async (req: Request, res: Respon
   const accountId = req.account!.id;
   const { code } = req.body as VerifyCodeBody;
 
+  // Check if account is locked before attempting verification
+  const lockoutStatus = await checkAccountLockout(accountId);
+  if (lockoutStatus.isLocked) {
+    const remainingMinutes = getRemainingLockoutMinutes(lockoutStatus.lockoutUntil);
+
+    setImmediate(() => {
+      logSecurityEvent({
+        accountId,
+        req,
+        status: "ACCOUNT_LOCKED",
+        failureReason: "Account locked during backup code verification",
+      }).catch(() => {});
+    });
+
+    res.status(423).json({
+      success: false,
+      error: "ACCOUNT_LOCKED",
+      message: rm.error.auth.accountLocked
+        ? rm.error.auth.accountLocked({ minutes: remainingMinutes })
+        : `Your account is locked for ${remainingMinutes} minutes.`,
+      data: {
+        remainingMinutes,
+        lockoutUntil: lockoutStatus.lockoutUntil?.toISOString(),
+      },
+    });
+    return;
+  }
+
   if (!code || code.length < 8) {
     throw new BadRequestError(
       rm.error.twoFactor?.invalidBackupCode
@@ -229,15 +314,34 @@ export const verifyBackup = expressAsyncHandler(async (req: Request, res: Respon
   const isValid = await verifyBackupCode(accountId, code);
 
   if (!isValid) {
-    // Audit log failed attempt
-    await createAuditLogService({
-      account_id: accountId,
-      action: "2FA_BACKUP_FAILED",
-      entity: "Account",
-      entity_id: accountId,
-      ip_address: req.ip,
-      user_agent: req.get("User-Agent"),
+    // Record failed attempt for lockout tracking
+    const lockoutResult = await recordFailedLoginAttempt(accountId, req.ip, req.get("User-Agent"));
+
+    // Log security event
+    setImmediate(() => {
+      logSecurityEvent({
+        accountId,
+        req,
+        status: "FAILED_2FA_BACKUP",
+        failureReason: "Invalid backup code",
+      }).catch(() => {});
     });
+
+    // If account was just locked, return 423
+    if (lockoutResult.isLocked) {
+      res.status(423).json({
+        success: false,
+        error: "ACCOUNT_LOCKED",
+        message: rm.error.auth.accountLocked
+          ? rm.error.auth.accountLocked({ minutes: lockoutResult.lockoutDurationMinutes })
+          : `Your account has been locked for ${lockoutResult.lockoutDurationMinutes} minutes due to too many failed attempts.`,
+        data: {
+          remainingMinutes: lockoutResult.lockoutDurationMinutes,
+          lockoutUntil: lockoutResult.lockoutUntil?.toISOString(),
+        },
+      });
+      return;
+    }
 
     throw new UnauthorizedError(
       rm.error.twoFactor?.invalidBackupCode
@@ -246,6 +350,9 @@ export const verifyBackup = expressAsyncHandler(async (req: Request, res: Respon
     );
   }
 
+  // Clear failed attempts on successful verification
+  await clearFailedLoginAttempts(accountId);
+
   // Complete login flow
   const isMobile = req.get("X-Client-Type") === "mobile";
 
@@ -253,14 +360,13 @@ export const verifyBackup = expressAsyncHandler(async (req: Request, res: Respon
 
   const account = await getAccountService({ id: accountId });
 
-  // Audit log
-  await createAuditLogService({
-    account_id: accountId,
-    action: "2FA_BACKUP_USED",
-    entity: "Account",
-    entity_id: accountId,
-    ip_address: req.ip,
-    user_agent: req.get("User-Agent"),
+  // Log successful security event
+  setImmediate(() => {
+    logSecurityEvent({
+      accountId,
+      req,
+      status: "SUCCESS",
+    }).catch(() => {});
   });
 
   if (!isMobile) {
@@ -338,6 +444,34 @@ export const verifyEmailCode = expressAsyncHandler(async (req: Request, res: Res
   const accountId = req.account!.id;
   const { code } = req.body as VerifyCodeBody;
 
+  // Check if account is locked before attempting verification
+  const lockoutStatus = await checkAccountLockout(accountId);
+  if (lockoutStatus.isLocked) {
+    const remainingMinutes = getRemainingLockoutMinutes(lockoutStatus.lockoutUntil);
+
+    setImmediate(() => {
+      logSecurityEvent({
+        accountId,
+        req,
+        status: "ACCOUNT_LOCKED",
+        failureReason: "Account locked during email OTP verification",
+      }).catch(() => {});
+    });
+
+    res.status(423).json({
+      success: false,
+      error: "ACCOUNT_LOCKED",
+      message: rm.error.auth.accountLocked
+        ? rm.error.auth.accountLocked({ minutes: remainingMinutes })
+        : `Your account is locked for ${remainingMinutes} minutes.`,
+      data: {
+        remainingMinutes,
+        lockoutUntil: lockoutStatus.lockoutUntil?.toISOString(),
+      },
+    });
+    return;
+  }
+
   if (!code || code.length !== 6) {
     throw new BadRequestError(
       rm.error.twoFactor?.invalidCode
@@ -349,15 +483,34 @@ export const verifyEmailCode = expressAsyncHandler(async (req: Request, res: Res
   const isValid = await verifyEmailOtp(accountId, code);
 
   if (!isValid) {
-    // Audit log failed attempt
-    await createAuditLogService({
-      account_id: accountId,
-      action: "2FA_EMAIL_FAILED",
-      entity: "Account",
-      entity_id: accountId,
-      ip_address: req.ip,
-      user_agent: req.get("User-Agent"),
+    // Record failed attempt for lockout tracking
+    const lockoutResult = await recordFailedLoginAttempt(accountId, req.ip, req.get("User-Agent"));
+
+    // Log security event
+    setImmediate(() => {
+      logSecurityEvent({
+        accountId,
+        req,
+        status: "FAILED_2FA",
+        failureReason: "Invalid email OTP code",
+      }).catch(() => {});
     });
+
+    // If account was just locked, return 423
+    if (lockoutResult.isLocked) {
+      res.status(423).json({
+        success: false,
+        error: "ACCOUNT_LOCKED",
+        message: rm.error.auth.accountLocked
+          ? rm.error.auth.accountLocked({ minutes: lockoutResult.lockoutDurationMinutes })
+          : `Your account has been locked for ${lockoutResult.lockoutDurationMinutes} minutes due to too many failed attempts.`,
+        data: {
+          remainingMinutes: lockoutResult.lockoutDurationMinutes,
+          lockoutUntil: lockoutResult.lockoutUntil?.toISOString(),
+        },
+      });
+      return;
+    }
 
     throw new UnauthorizedError(
       rm.error.twoFactor?.invalidCode
@@ -366,6 +519,9 @@ export const verifyEmailCode = expressAsyncHandler(async (req: Request, res: Res
     );
   }
 
+  // Clear failed attempts on successful verification
+  await clearFailedLoginAttempts(accountId);
+
   // Complete login flow
   const isMobile = req.get("X-Client-Type") === "mobile";
 
@@ -373,14 +529,13 @@ export const verifyEmailCode = expressAsyncHandler(async (req: Request, res: Res
 
   const account = await getAccountService({ id: accountId });
 
-  // Audit log
-  await createAuditLogService({
-    account_id: accountId,
-    action: "2FA_EMAIL_VERIFIED",
-    entity: "Account",
-    entity_id: accountId,
-    ip_address: req.ip,
-    user_agent: req.get("User-Agent"),
+  // Log successful security event
+  setImmediate(() => {
+    logSecurityEvent({
+      accountId,
+      req,
+      status: "SUCCESS",
+    }).catch(() => {});
   });
 
   if (!isMobile) {

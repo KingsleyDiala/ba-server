@@ -5,6 +5,29 @@
  */
 
 import type { EmailCompanyData, BaseEmailOptions } from "./types.js";
+import * as fs from "fs";
+import * as path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Load SVG badges as base64 data URIs
+const loadSvgAsBase64 = (filename: string): string => {
+  try {
+    const svgPath = path.join(__dirname, "..", "..", "assets", "email", filename);
+    const svgContent = fs.readFileSync(svgPath, "utf-8");
+    const base64 = Buffer.from(svgContent).toString("base64");
+    return `data:image/svg+xml;base64,${base64}`;
+  } catch (error) {
+    console.error(`Failed to load SVG badge: ${filename}`, error);
+    return "";
+  }
+};
+
+// Pre-load the badge images
+const APP_STORE_BADGE = loadSvgAsBase64("app-store-badge.svg");
+const GOOGLE_PLAY_BADGE = loadSvgAsBase64("google-play-badge.svg");
 
 /**
  * CSS styles shared across all email templates
@@ -133,31 +156,44 @@ const renderSocialIcons = (company: EmailCompanyData): string => {
 
 /**
  * Render app download buttons (App Store + Google Play)
+ * Badges are positioned side by side with proper sizing
  */
 const renderAppDownloadButtons = (company: EmailCompanyData): string => {
   const appStoreUrl = company.appStoreUrl || "#";
   const googlePlayUrl = company.googlePlayUrl || "#";
 
-  // App Store badge (Apple)
-  const appStoreIcon = "https://cdn-icons-png.flaticon.com/512/888/888857.png";
-  // Google Play badge
-  const googlePlayIcon = "https://cdn-icons-png.flaticon.com/512/888/888841.png";
+  // Use the pre-loaded SVG badges as base64 data URIs
+  const appStoreBadge = APP_STORE_BADGE;
+  const googlePlayBadge = GOOGLE_PLAY_BADGE;
+
+  // If badges couldn't be loaded, don't render anything
+  if (!appStoreBadge && !googlePlayBadge) {
+    return "";
+  }
 
   return `
     <tr>
-      <td align="center" class="pb-20" style="padding-bottom: 20px;">
-        <table border="0" cellspacing="0" cellpadding="0">
+      <td align="center" class="pb-10" style="padding-bottom: 8px;">
+        <table border="0" cellspacing="0" cellpadding="0" role="presentation">
           <tr>
-            <td class="img" style="font-size: 0pt; line-height: 0pt; text-align: center; padding-right: 10px;">
-              <a href="${appStoreUrl}" target="_blank">
-                <img src="${appStoreIcon}" width="117" height="40" border="0" alt="App Store" style="display: block; border-radius: 8px;" />
-              </a>
-            </td>
-            <td class="img" style="font-size: 0pt; line-height: 0pt; text-align: center; padding-left: 10px;">
-              <a href="${googlePlayUrl}" target="_blank">
-                <img src="${googlePlayIcon}" width="117" height="40" border="0" alt="Google Play" style="display: block; border-radius: 8px;" />
-              </a>
-            </td>
+            ${
+              appStoreBadge
+                ? `<td>
+                <a href="${appStoreUrl}" target="_blank" style="display: inline-block;">
+                  <img src="${appStoreBadge}" width="160" height="48" border="0" alt="Download on the App Store" style="display: block;" />
+                </a>
+              </td>`
+                : ""
+            }
+            ${
+              googlePlayBadge
+                ? `<td style="margin-left: -40px;">
+                <a href="${googlePlayUrl}" target="_blank" style="display: inline-block; margin-left: -40px;">
+                  <img src="${googlePlayBadge}" width="160" height="48" border="0" alt="Get it on Google Play" style="display: block;" />
+                </a>
+              </td>`
+                : ""
+            }
           </tr>
         </table>
       </td>

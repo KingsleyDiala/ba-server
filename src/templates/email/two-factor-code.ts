@@ -12,12 +12,12 @@ import type { EmailCompanyData, TwoFactorEmailData } from "./types.js";
 const translations = {
   title: "Bestätigungscode",
   heading: "Code eingeben",
-  description: "Geben Sie den 6-stelligen Code ein, den wir an Ihre E-Mail gesendet haben.",
+  description: "Gib den 6-stelligen Code ein, den wir an deine E-Mail gesendet haben.",
   codeLabel: "CODE",
   expiryNote: (minutes: number) =>
-    `Der Code ist ${minutes} Minuten lang gültig, danach müssen Sie einen neuen anfordern.`,
-  footerNote: "Überprüfen Sie auch Ihren Spam-Ordner, falls Sie den Code nicht erhalten haben.",
-  securityNote: "Falls Sie diese Anfrage nicht gestellt haben, können Sie diese E-Mail ignorieren.",
+    `Der Code ist ${minutes} Minuten lang gültig, danach musst du einen neuen anfordern.`,
+  footerNote: "Überprüfe auch deinen Spam-Ordner, falls du den Code nicht erhalten hast.",
+  securityNote: "Falls du diese Anfrage nicht gestellt hast, kannst du diese E-Mail ignorieren.",
 };
 
 /**

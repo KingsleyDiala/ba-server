@@ -43,7 +43,22 @@
     "invalid_verification_token": "Invalid or expired verification link",
     "email_already_verified": "Email has already been verified",
     "invalid_setup_token": "Invalid or expired setup link",
-    "password_already_set": "Password has already been set"
+    "password_already_set": "Password has already been set",
+    "account_locked": "Your account is locked for {{minutes}} minutes. Please try again later.",
+    "too_many_failed_attempts": "Too many failed login attempts. {{remaining}} attempt(s) remaining.",
+    "rate_limited": "Too many login attempts. Please try again later.",
+    "login_from_new_device": "Login detected from a new device"
+  },
+  "security": {
+    "new_device_login_title": "New Device Login",
+    "new_device_login_message": "We detected a login from a new device ({{device}}) in {{location}}. If this wasn't you, please change your password.",
+    "new_device_login_email_subject": "New login to your account",
+    "new_location_login_title": "Login from New Location",
+    "new_location_login_message": "We detected a login from a new location ({{location}}). If this wasn't you, please change your password.",
+    "account_locked_title": "Account Locked",
+    "account_locked_message": "Your account has been locked after too many failed login attempts. It will automatically unlock in {{minutes}} minutes.",
+    "suspicious_activity_title": "Suspicious Activity Detected",
+    "suspicious_activity_message": "We detected unusual activity on your account. Please review your recent login sessions."
   },
   "twoFactor": {
     "not_enabled": "Two-factor authentication is not enabled",

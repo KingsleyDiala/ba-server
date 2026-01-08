@@ -43,7 +43,22 @@
     "invalid_verification_token": "Ungültiger oder abgelaufener Bestätigungslink",
     "email_already_verified": "E-Mail wurde bereits verifiziert",
     "invalid_setup_token": "Ungültiger oder abgelaufener Setup-Link",
-    "password_already_set": "Passwort wurde bereits festgelegt"
+    "password_already_set": "Passwort wurde bereits festgelegt",
+    "account_locked": "Ihr Konto ist für {{minutes}} Minuten gesperrt. Bitte versuchen Sie es später erneut.",
+    "too_many_failed_attempts": "Zu viele fehlgeschlagene Anmeldeversuche. Noch {{remaining}} Versuch(e) verbleibend.",
+    "rate_limited": "Zu viele Anmeldeversuche. Bitte versuchen Sie es später erneut.",
+    "login_from_new_device": "Anmeldung von einem neuen Gerät erkannt"
+  },
+  "security": {
+    "new_device_login_title": "Neue Geräteanmeldung",
+    "new_device_login_message": "Wir haben eine Anmeldung von einem neuen Gerät ({{device}}) in {{location}} festgestellt. Falls Sie das nicht waren, ändern Sie bitte Ihr Passwort.",
+    "new_device_login_email_subject": "Neue Anmeldung bei Ihrem Konto",
+    "new_location_login_title": "Anmeldung von neuem Standort",
+    "new_location_login_message": "Wir haben eine Anmeldung von einem neuen Standort ({{location}}) festgestellt. Falls Sie das nicht waren, ändern Sie bitte Ihr Passwort.",
+    "account_locked_title": "Konto gesperrt",
+    "account_locked_message": "Ihr Konto wurde nach zu vielen fehlgeschlagenen Anmeldeversuchen gesperrt. Es wird in {{minutes}} Minuten automatisch entsperrt.",
+    "suspicious_activity_title": "Verdächtige Aktivität erkannt",
+    "suspicious_activity_message": "Wir haben ungewöhnliche Aktivitäten in Ihrem Konto festgestellt. Bitte überprüfen Sie Ihre letzten Anmeldungen."
   },
   "twoFactor": {
     "not_enabled": "Zwei-Faktor-Authentifizierung ist nicht aktiviert",

@@ -1,4 +1,29 @@
 import { jest } from "@jest/globals";
+
+// Mock Prisma client
+jest.unstable_mockModule("../../../src/prismaClient.js", () => ({
+  __esModule: true,
+  default: {
+    account: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    loginLog: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+    },
+    $transaction: jest.fn((callback) => callback({
+      account: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        update: jest.fn(),
+      },
+    })),
+  },
+}));
 import { Request, Response } from "express";
 // Mock changePasswordSchema in account-validation
 jest.unstable_mockModule("../../../src/middleware/validators/account-validation.js", () => ({
@@ -51,8 +76,28 @@ jest.unstable_mockModule("../../../src/services/db/fahrschule/studentEmailServic
   sendWelcomeEmailService: jest.fn().mockResolvedValue({ status: "sent" }),
 }));
 
+// Mock security-logging-service
+jest.unstable_mockModule("../../../src/services/db/auth/security-logging-service.js", () => ({
+  __esModule: true,
+  logSecurityEvent: jest.fn().mockResolvedValue(undefined),
+  LoginStatus: {},
+}));
+
+// Mock account-lockout-service
+jest.unstable_mockModule("../../../src/services/db/auth/account-lockout-service.js", () => ({
+  __esModule: true,
+  checkAccountLockout: jest.fn().mockResolvedValue({ isLocked: false }),
+  recordFailedLoginAttempt: jest.fn().mockResolvedValue({ isLocked: false, remainingAttempts: 5, lockoutDurationMinutes: 0 }),
+  clearFailedLoginAttempts: jest.fn().mockResolvedValue(undefined),
+  getRemainingLockoutMinutes: jest.fn().mockReturnValue(0),
+  checkIpAddressThrottle: jest.fn().mockResolvedValue({ isThrottled: false }),
+}));
+
+
 // Mock session service
 jest.unstable_mockModule("../../../src/services/db/auth/session-service.js", () => ({
+  extractDeviceInfo: jest.fn().mockReturnValue({ device: "Test Device", browser: "Chrome 100", os: "MacOS 12" }),
+  extractLocationInfo: jest.fn().mockReturnValue({ city: "Berlin", country: "Germany" }),
   __esModule: true,
   completeLoginFlowService: jest.fn(),
   getActiveSessionsService: jest.fn(),
@@ -111,6 +156,7 @@ jest.unstable_mockModule("../../../src/utils/sendGrid.js", () => ({
   sendAccountPasswordResetEmail: jest.fn(),
   sendLoginNotificationEmail: jest.fn(),
   sendVerificationEmail: jest.fn(),
+  sendNewDeviceLoginEmail: jest.fn(),
 }));
 
 // Mock translation helper
@@ -434,8 +480,8 @@ describe("Account Controller Tests", () => {
       expect(mockRes.status).toHaveBeenCalledWith(401);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        error: "ACCOUNT_NOT_FOUND",
-        message: "No account found with this email address",
+        error: "INVALID_CREDENTIALS",
+        message: "Invalid email or password",
       });
     });
 

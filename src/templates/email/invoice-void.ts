@@ -12,15 +12,15 @@ import type { EmailCompanyData, InvoiceVoidEmailData } from "./types.js";
 const translations = {
   title: "Stornierung",
   heading: "Rechnung storniert",
-  greeting: (name: string) => `Sehr geehrte(r) ${name},`,
+  greeting: (name: string) => `Hallo ${name},`,
   description: (invoiceNumber: string) =>
-    `hiermit teilen wir Ihnen mit, dass die Rechnung <strong>${invoiceNumber}</strong> storniert wurde.`,
+    `hiermit teilen wir dir mit, dass die Rechnung <strong>${invoiceNumber}</strong> storniert wurde.`,
   reasonLabel: "Grund der Stornierung:",
   defaultReason: "Auf Kundenwunsch",
   refundNote:
-    "Falls Sie bereits eine Zahlung für diese Rechnung geleistet haben, wird der Betrag Ihrem Konto gutgeschrieben.",
-  questionsNote: "Bei Fragen stehen wir Ihnen gerne zur Verfügung.",
-  closing: "Mit freundlichen Grüßen",
+    "Falls du bereits eine Zahlung für diese Rechnung geleistet hast, wird der Betrag deinem Konto gutgeschrieben.",
+  questionsNote: "Bei Fragen erreichst du uns jederzeit.",
+  closing: "Viele Grüße",
 };
 
 /**
@@ -44,20 +44,19 @@ export function invoiceVoidEmail(data: InvoiceVoidEmailData, company: EmailCompa
         ${t.description(invoiceNumber)}
       </td>
     </tr>
+    <!-- Void Reason Label -->
+    <tr>
+      <td class="text-14 a-center pb-10" style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; text-align: center; padding-bottom: 10px;">
+        ${t.reasonLabel}
+      </td>
+    </tr>
     <!-- Void Reason Box -->
     <tr>
       <td class="pb-25" style="padding-bottom: 25px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #e9ecef; border-radius: 10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0">
           <tr>
-            <td style="padding: 20px;">
-              <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                <tr>
-                  <td style="color: #6c757d; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; padding-bottom: 5px;">${t.reasonLabel}</td>
-                </tr>
-                <tr>
-                  <td style="color: #282828; font-family: 'PT Sans', Arial, sans-serif; font-size: 16px; font-weight: bold;">${reason}</td>
-                </tr>
-              </table>
+            <td class="py-15 px-50 mpx-15" style="border-radius: 10px; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; text-align: center; padding-top: 15px; padding-bottom: 15px; padding-left: 50px; padding-right: 50px;" bgcolor="#e9ecef">
+              <strong style="color: #282828; font-size: 16px;">${reason}</strong>
             </td>
           </tr>
         </table>
@@ -115,7 +114,7 @@ ${"=".repeat(t.heading.length)}
 
 ${t.greeting(recipientName)}
 
-hiermit teilen wir Ihnen mit, dass die Rechnung ${invoiceNumber} storniert wurde.
+hiermit teilen wir dir mit, dass die Rechnung ${invoiceNumber} storniert wurde.
 
 ${t.reasonLabel} ${reason}
 

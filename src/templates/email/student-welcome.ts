@@ -24,7 +24,7 @@ const translations = {
   step1Description: "Lade unsere mobile App herunter, um jederzeit und überall zu lernen.",
   step2Title: "Profil vervollständigen",
   step2Description: "Füge deine Daten hinzu und wähle deine Führerscheinklasse.",
-  step3Title: "Mit dem Lernen beginnen",
+  step3Title: "Loslegen",
   step3Description: "Buche deine erste Fahrstunde und starte deine Ausbildung.",
 };
 

@@ -139,6 +139,12 @@ model Account {
   verified_licenses          StudentExistingLicense[]    @relation("LicenseVerifier")
   admin_created_requests     BookingRequest[]            @relation("AdminCreatedRequests")
 
+  // Account lockout fields for security
+  failed_login_attempts    Int       @default(0)
+  lockout_until           DateTime?  @db.Timestamp(6)
+  last_failed_login_at    DateTime?  @db.Timestamp(6)
+  lockout_count           Int        @default(0)
+
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
   @@map("accounts")
@@ -200,18 +206,28 @@ model DeviceSession {
 }
 
 model LoginLog {
-  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id String
-  ip_address String
-  device     String?
-  browser    String?
-  os         String?
-  city       String?
-  country    String?
-  login_at   DateTime @default(now()) @db.Timestamp(6)
-  account    Account  @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id              String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id      String
+  ip_address      String
+  device          String?
+  browser         String?
+  os              String?
+  city            String?
+  country         String?
+  login_at        DateTime @default(now()) @db.Timestamp(6)
+
+  // Security tracking fields
+  login_status    String?  @db.VarChar(30) // SUCCESS, FAILED_CREDENTIALS, FAILED_2FA, ACCOUNT_LOCKED, RATE_LIMITED
+  failure_reason  String?  @db.VarChar(100)
+  is_new_device   Boolean  @default(false)
+  is_new_location Boolean  @default(false)
+  device_id       String?  @db.VarChar(255)
+
+  account         Account  @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([account_id, login_at])
+  @@index([account_id, login_status])
+  @@index([ip_address, login_at])
   @@map("login_logs")
 }
 
@@ -1954,6 +1970,7 @@ enum NotificationType {
   SUCCESS
   ERROR
   INFO
+  SECURITY_ALERT
 }
 
 enum NotificationPriority {

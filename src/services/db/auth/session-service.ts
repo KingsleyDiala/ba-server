@@ -596,15 +596,61 @@ function extractDeviceInfo(userAgent: string): {
   browser?: string;
   os?: string;
 } {
-  const parser = new UAParser();
-  parser.setUA(userAgent);
-  const result = parser.getResult();
+  try {
+    const parser = new UAParser();
+    parser.setUA(userAgent);
+    const result = parser.getResult();
 
-  return {
-    device: result.device.model || result.device.type || undefined,
-    browser: result.browser.name ? `${result.browser.name} ${result.browser.version}` : undefined,
-    os: result.os.name ? `${result.os.name} ${result.os.version}` : undefined,
-  };
+    // Build browser string, avoiding "undefined" literals
+    let browser: string | undefined;
+    if (result.browser.name) {
+      browser = result.browser.version
+        ? `${result.browser.name} ${result.browser.version}`
+        : result.browser.name;
+    }
+
+    // Build OS string, avoiding "undefined" literals
+    let os: string | undefined;
+    if (result.os.name) {
+      os = result.os.version ? `${result.os.name} ${result.os.version}` : result.os.name;
+    }
+
+    return {
+      device: result.device.model || result.device.type || undefined,
+      browser,
+      os,
+    };
+  } catch (_error) {
+    // Return undefined values on parsing failure
+    return { device: undefined, browser: undefined, os: undefined };
+  }
+}
+
+/**
+ * Validate IP address format (IPv4 or IPv6)
+ */
+function isValidIpFormat(ip: string): boolean {
+  if (!ip || typeof ip !== "string") {
+    return false;
+  }
+
+  // IPv4 pattern
+  const ipv4Regex = /^(\d{1,3}\.){3}\d{1,3}$/;
+  if (ipv4Regex.test(ip)) {
+    // Validate each octet is 0-255
+    const octets = ip.split(".");
+    return octets.every(octet => {
+      const num = parseInt(octet, 10);
+      return num >= 0 && num <= 255;
+    });
+  }
+
+  // IPv6 patterns (full, compressed, and IPv4-mapped)
+  const ipv6Full = /^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$/;
+  const ipv6Compressed = /^(([0-9a-fA-F]{1,4}:)*)?::([0-9a-fA-F]{1,4}:)*[0-9a-fA-F]{1,4}$/;
+  const ipv6Simple = /^::1?$/; // ::1 (loopback) or :: (unspecified)
+
+  return ipv6Full.test(ip) || ipv6Compressed.test(ip) || ipv6Simple.test(ip) || ip.includes("::");
 }
 
 // Helper function to extract location from IP
@@ -612,11 +658,22 @@ function extractLocationInfo(ip: string): {
   city?: string;
   country?: string;
 } {
-  const geo = geoip.lookup(ip);
-  return {
-    city: geo?.city || undefined,
-    country: geo?.country || undefined,
-  };
+  // Validate IP before lookup to prevent errors
+  if (!ip || ip === "unknown" || !isValidIpFormat(ip)) {
+    return { city: undefined, country: undefined };
+  }
+
+  try {
+    const geo = geoip.lookup(ip);
+    return {
+      city: geo?.city || undefined,
+      country: geo?.country || undefined,
+    };
+  } catch (_error) {
+    // Log warning and return undefined on lookup failure
+    console.warn(`Geolocation lookup failed for IP: ${ip}`, _error);
+    return { city: undefined, country: undefined };
+  }
 }
 
 // Complete login flow - creates session, device session, and login log

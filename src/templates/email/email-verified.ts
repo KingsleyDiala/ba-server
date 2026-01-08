@@ -13,8 +13,8 @@ const translations = {
   title: "E-Mail verifiziert",
   heading: "E-Mail verifiziert",
   description: (companyEmail: string) =>
-    `Wir freuen uns, Ihnen mitzuteilen, dass Ihre E-Mail-Adresse erfolgreich verifiziert wurde. Ihr Konto ist nun vollständig aktiviert. Bei weiteren Fragen stehen wir Ihnen unter <em><strong style="color: #0a3172;"><u>${companyEmail}</u></strong></em> gerne zur Verfügung.`,
-  nextSteps: "Prüfen Sie Ihren Posteingang für den Link zum Festlegen Ihres Passworts.",
+    `Wir freuen uns, dir mitzuteilen, dass deine E-Mail-Adresse erfolgreich verifiziert wurde. Dein Konto ist nun vollständig aktiviert. Bei weiteren Fragen erreichst du uns unter <em><strong style="color: #0a3172;"><u>${companyEmail}</u></strong></em>.`,
+  nextSteps: "Prüfe deinen Posteingang für den Link zum Festlegen deines Passworts.",
 };
 
 /**
@@ -71,12 +71,12 @@ ${company.companyName}
 E-Mail verifiziert
 ==================
 
-Wir freuen uns, Ihnen mitzuteilen, dass Ihre E-Mail-Adresse erfolgreich verifiziert wurde.
-Ihr Konto ist nun vollständig aktiviert.
+Wir freuen uns, dir mitzuteilen, dass deine E-Mail-Adresse erfolgreich verifiziert wurde.
+Dein Konto ist nun vollständig aktiviert.
 
-Bei weiteren Fragen stehen wir Ihnen unter ${companyEmail} gerne zur Verfügung.
+Bei weiteren Fragen erreichst du uns unter ${companyEmail}.
 
-Prüfen Sie Ihren Posteingang für den Link zum Festlegen Ihres Passworts.
+Prüfe deinen Posteingang für den Link zum Festlegen deines Passworts.
 
 ---
 
