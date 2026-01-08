@@ -52,7 +52,10 @@ async function getAllVehicles() {
     include: {
       classes: { where: { deleted_at: null } },
       appointments: { where: { deleted_at: null } },
-      driving_instructors: { where: { deleted_at: null } },
+      driving_instructors: {
+        where: { deleted_at: null },
+        include: { image: true },
+      },
     },
     orderBy: { name: "asc" },
   });
@@ -75,7 +78,10 @@ async function getVehicle({ id }: { id?: string }): Promise<Vehicle> {
     include: {
       classes: { where: { deleted_at: null } },
       appointments: { where: { deleted_at: null } },
-      driving_instructors: { where: { deleted_at: null } },
+      driving_instructors: {
+        where: { deleted_at: null },
+        include: { image: true },
+      },
     },
   });
 
@@ -175,7 +181,10 @@ async function updateVehicle({
     include: {
       classes: { where: { deleted_at: null } },
       appointments: { where: { deleted_at: null } },
-      driving_instructors: { where: { deleted_at: null } },
+      driving_instructors: {
+        where: { deleted_at: null },
+        include: { image: true },
+      },
     },
   });
 
@@ -282,7 +291,10 @@ async function createVehicle(data: any) {
     include: {
       classes: { where: { deleted_at: null } },
       appointments: { where: { deleted_at: null } },
-      driving_instructors: { where: { deleted_at: null } },
+      driving_instructors: {
+        where: { deleted_at: null },
+        include: { image: true },
+      },
     },
   });
 

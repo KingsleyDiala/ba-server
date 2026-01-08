@@ -1396,3 +1396,377 @@ describe("Role Service Tests", () => {
     });
   });
 });
+
+// Import getAccountPermissions for testing
+const { getAccountPermissions } = await import(
+  "../../../../../src/services/db/auth/role-service.js"
+);
+
+describe("getAccountPermissions", () => {
+  it("should return all permissions for SUPER_ADMIN regardless of assigned permissions", async () => {
+    const allPermissions = [
+      { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
+      { id: "perm-3", name: "DELETE_USERS", description: "Delete users", category: "user_management" },
+      { id: "perm-4", name: "READ_STUDENTS", description: "View students", category: "student_management" },
+    ];
+
+    // Account with SUPER_ADMIN role but only one permission assigned
+    prisma.account.findFirst.mockResolvedValue({
+      id: "account-1",
+      account_roles: [
+        {
+          role: {
+            id: "role-1",
+            name: "SUPER_ADMIN",
+            permissions: [
+              {
+                permission: { name: "READ_USERS" },
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    // All permissions in the system
+    prisma.permission.findMany.mockResolvedValue(allPermissions);
+
+    const result = await getAccountPermissions("account-1");
+
+    // SUPER_ADMIN should get ALL permissions, not just the assigned one
+    expect(result).toContain("READ_USERS");
+    expect(result).toContain("UPDATE_USERS");
+    expect(result).toContain("DELETE_USERS");
+    expect(result).toContain("READ_STUDENTS");
+    expect(result).toHaveLength(4);
+  });
+
+  it("should return only assigned permissions for non-SUPER_ADMIN accounts", async () => {
+    prisma.account.findFirst.mockResolvedValue({
+      id: "account-1",
+      account_roles: [
+        {
+          role: {
+            id: "role-1",
+            name: "ADMIN",
+            permissions: [
+              {
+                permission: { name: "READ_USERS" },
+              },
+              {
+                permission: { name: "UPDATE_USERS" },
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const result = await getAccountPermissions("account-1");
+
+    expect(result).toContain("READ_USERS");
+    expect(result).toContain("UPDATE_USERS");
+    expect(result).toHaveLength(2);
+  });
+
+  it("should deduplicate permissions from multiple roles", async () => {
+    prisma.account.findFirst.mockResolvedValue({
+      id: "account-1",
+      account_roles: [
+        {
+          role: {
+            id: "role-1",
+            name: "ADMIN",
+            permissions: [
+              { permission: { name: "READ_USERS" } },
+              { permission: { name: "UPDATE_USERS" } },
+            ],
+          },
+        },
+        {
+          role: {
+            id: "role-2",
+            name: "MODERATOR",
+            permissions: [
+              { permission: { name: "READ_USERS" } }, // Duplicate
+              { permission: { name: "DELETE_POSTS" } },
+            ],
+          },
+        },
+      ],
+    });
+
+    const result = await getAccountPermissions("account-1");
+
+    expect(result).toContain("READ_USERS");
+    expect(result).toContain("UPDATE_USERS");
+    expect(result).toContain("DELETE_POSTS");
+    // READ_USERS should only appear once
+    expect(result.filter(p => p === "READ_USERS")).toHaveLength(1);
+  });
+});
+
+describe("hasAccountPermissions - SUPER_ADMIN bypass", () => {
+  it("should return true for SUPER_ADMIN even if required permission is not explicitly assigned", async () => {
+    // Account with SUPER_ADMIN role but WITHOUT the specific permission assigned
+    prisma.account.findFirst.mockResolvedValue({
+      id: "account-1",
+      account_roles: [
+        {
+          role: {
+            id: "role-1",
+            name: "SUPER_ADMIN",
+            permissions: [], // No permissions explicitly assigned
+          },
+        },
+      ],
+    });
+
+    const result = await hasAccountPermissions("account-1", ["DELETE_ENTIRE_DATABASE", "SOME_SPECIAL_PERMISSION"]);
+
+    // SUPER_ADMIN should always return true
+    expect(result).toBe(true);
+  });
+});
+
+describe("getAllRolesWithPermissions - SUPER_ADMIN optimization", () => {
+  it("should fetch all permissions when SUPER_ADMIN role is present", async () => {
+    const allPermissions = [
+      { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
+    ];
+
+    const rolesWithSuperAdmin = [
+      {
+        id: "role-1",
+        name: "SUPER_ADMIN",
+        description: "Super Administrator",
+        is_system: true,
+        updated_at: new Date("2024-01-01"),
+        permissions: [],
+        accounts: [{ id: "account-1" }],
+      },
+      {
+        id: "role-2",
+        name: "USER",
+        description: "Regular user",
+        is_system: false,
+        updated_at: new Date("2024-01-02"),
+        permissions: [
+          {
+            permission: {
+              id: "perm-1",
+              name: "READ_USERS",
+              description: "View users",
+              category: "user_management",
+            },
+          },
+        ],
+        accounts: [],
+      },
+    ];
+
+    prisma.role.findMany.mockResolvedValue(rolesWithSuperAdmin);
+    prisma.permission.findMany.mockResolvedValue(allPermissions);
+
+    const result = await getAllRolesWithPermissions();
+
+    // SUPER_ADMIN should have all permissions
+    const superAdminRole = result.find(r => r.name === "SUPER_ADMIN");
+    expect(superAdminRole).toBeDefined();
+    expect(superAdminRole!.permissions).toHaveLength(2);
+    expect(superAdminRole!.permissions.map(p => p.name)).toContain("READ_USERS");
+    expect(superAdminRole!.permissions.map(p => p.name)).toContain("UPDATE_USERS");
+
+    // Regular user should only have assigned permissions
+    const userRole = result.find(r => r.name === "USER");
+    expect(userRole).toBeDefined();
+    expect(userRole!.permissions).toHaveLength(1);
+    expect(userRole!.permissions[0].name).toBe("READ_USERS");
+  });
+
+  it("should not fetch all permissions when no SUPER_ADMIN role exists", async () => {
+    const rolesWithoutSuperAdmin = [
+      {
+        id: "role-1",
+        name: "ADMIN",
+        description: "Administrator",
+        is_system: true,
+        updated_at: new Date("2024-01-01"),
+        permissions: [
+          {
+            permission: {
+              id: "perm-1",
+              name: "READ_USERS",
+              description: "View users",
+              category: "user_management",
+            },
+          },
+        ],
+        accounts: [{ id: "account-1" }],
+      },
+    ];
+
+    prisma.role.findMany.mockResolvedValue(rolesWithoutSuperAdmin);
+
+    await getAllRolesWithPermissions();
+
+    // Should not call permission.findMany when no SUPER_ADMIN
+    expect(prisma.permission.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("getRoleById - SUPER_ADMIN permissions", () => {
+  it("should return all permissions for SUPER_ADMIN role", async () => {
+    const allPermissions = [
+      { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
+      { id: "perm-3", name: "DELETE_USERS", description: "Delete users", category: "user_management" },
+    ];
+
+    const superAdminRole = {
+      id: "role-1",
+      name: "SUPER_ADMIN",
+      description: "Super Administrator",
+      is_system: true,
+      updated_at: new Date("2024-01-01"),
+      permissions: [], // No permissions explicitly assigned
+      accounts: [{ id: "account-1" }],
+    };
+
+    prisma.role.findFirst.mockResolvedValue(superAdminRole);
+    prisma.permission.findMany.mockResolvedValue(allPermissions);
+
+    const result = await getRoleById("role-1");
+
+    expect(result).toBeDefined();
+    expect(result!.name).toBe("SUPER_ADMIN");
+    // SUPER_ADMIN should have all permissions from the database
+    expect(result!.permissions).toHaveLength(3);
+    expect(result!.permissions.map(p => p.name)).toContain("READ_USERS");
+    expect(result!.permissions.map(p => p.name)).toContain("UPDATE_USERS");
+    expect(result!.permissions.map(p => p.name)).toContain("DELETE_USERS");
+  });
+
+  it("should return only assigned permissions for non-SUPER_ADMIN role", async () => {
+    const adminRole = {
+      id: "role-2",
+      name: "ADMIN",
+      description: "Administrator",
+      is_system: true,
+      updated_at: new Date("2024-01-01"),
+      permissions: [
+        {
+          permission: {
+            id: "perm-1",
+            name: "READ_USERS",
+            description: "View users",
+            category: "user_management",
+          },
+        },
+      ],
+      accounts: [{ id: "account-1" }],
+    };
+
+    prisma.role.findFirst.mockResolvedValue(adminRole);
+
+    const result = await getRoleById("role-2");
+
+    expect(result).toBeDefined();
+    expect(result!.name).toBe("ADMIN");
+    // Non-SUPER_ADMIN should only have assigned permissions
+    expect(result!.permissions).toHaveLength(1);
+    expect(result!.permissions[0].name).toBe("READ_USERS");
+    // Should not call permission.findMany for non-SUPER_ADMIN
+    expect(prisma.permission.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateRoleService - additional permission validation", () => {
+  it("should throw BadRequestError when some permission_ids are invalid", async () => {
+    const mockCustomRole = {
+      id: "role-1",
+      name: "CUSTOM_ROLE",
+      description: "A custom role",
+      is_system: false,
+    };
+
+    prisma.role.findFirst.mockResolvedValue(mockCustomRole);
+    // Return only 1 permission but we're asking for 2
+    prisma.permission.findMany.mockResolvedValue([
+      { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+    ]);
+
+    await expect(
+      updateRoleService(
+        "role-1",
+        { permission_ids: ["perm-1", "perm-nonexistent"] },
+        "account-1",
+        "en"
+      )
+    ).rejects.toThrow(BadRequestError);
+
+    await expect(
+      updateRoleService(
+        "role-1",
+        { permission_ids: ["perm-1", "perm-nonexistent"] },
+        "account-1",
+        "en"
+      )
+    ).rejects.toThrow("Some permissions not found");
+  });
+
+  it("should return German error message for invalid permissions when language is de", async () => {
+    const mockCustomRole = {
+      id: "role-1",
+      name: "CUSTOM_ROLE",
+      description: "A custom role",
+      is_system: false,
+    };
+
+    prisma.role.findFirst.mockResolvedValue(mockCustomRole);
+    prisma.permission.findMany.mockResolvedValue([]);
+
+    await expect(
+      updateRoleService(
+        "role-1",
+        { permission_ids: ["perm-1"] },
+        "account-1",
+        "de"
+      )
+    ).rejects.toThrow("Einige Berechtigungen wurden nicht gefunden");
+  });
+});
+
+describe("createRoleWithPermissions - empty permissions array", () => {
+  it("should create role without calling createMany when permission_ids is empty", async () => {
+    const mockCreatedRole = {
+      id: "role-1",
+      name: "EMPTY_ROLE",
+      description: "A role with no permissions",
+      is_system: false,
+      updated_at: new Date("2024-01-01"),
+      permissions: [],
+      accounts: [],
+    };
+
+    prisma.role.findFirst
+      .mockResolvedValueOnce(null) // Check for existing role
+      .mockResolvedValueOnce(mockCreatedRole); // getRoleById
+    prisma.role.create.mockResolvedValue(mockCreatedRole);
+    prisma.permission.findMany.mockResolvedValue([]); // Empty array for validation
+
+    const result = await createRoleWithPermissions(
+      {
+        name: "EMPTY_ROLE",
+        description: "A role with no permissions",
+        permission_ids: [],
+      },
+      "en"
+    );
+
+    expect(prisma.rolePermission.createMany).not.toHaveBeenCalled();
+    expect(result.name).toBe("EMPTY_ROLE");
+  });
+});

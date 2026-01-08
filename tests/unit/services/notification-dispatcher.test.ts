@@ -487,4 +487,259 @@ describe("Notification Dispatcher Service", () => {
       expect(announcementEvents).toContain("PLATFORM_UPDATE");
     });
   });
+
+  describe("Channel Handlers - Additional Branch Tests", () => {
+    describe("Email Channel", () => {
+      it("should skip email channel with not_implemented reason", async () => {
+        mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+
+        const result = await dispatch({
+          event: "BOOKING_APPROVED",
+          recipientAccountId: "account-123",
+          data: { title: "Test", body: "Test" },
+          channels: ["email"],
+        });
+
+        expect(result.channels.email?.skipped).toBe(true);
+        expect(result.channels.email?.skipReason).toBe("not_implemented");
+        expect(result.channels.email?.sent).toBe(false);
+      });
+    });
+
+    describe("SMS Channel", () => {
+      it("should skip SMS channel with not_implemented reason", async () => {
+        mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+
+        const result = await dispatch({
+          event: "BOOKING_APPROVED",
+          recipientAccountId: "account-123",
+          data: { title: "Test", body: "Test" },
+          channels: ["sms"],
+        });
+
+        expect(result.channels.sms?.skipped).toBe(true);
+        expect(result.channels.sms?.skipReason).toBe("not_implemented");
+        expect(result.channels.sms?.sent).toBe(false);
+      });
+    });
+
+    describe("In-App Channel", () => {
+      it("should skip in-app channel with not_implemented reason", async () => {
+        mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+
+        const result = await dispatch({
+          event: "BOOKING_APPROVED",
+          recipientAccountId: "account-123",
+          data: { title: "Test", body: "Test" },
+          channels: ["inapp"],
+        });
+
+        expect(result.channels.inapp?.skipped).toBe(true);
+        expect(result.channels.inapp?.skipReason).toBe("not_implemented");
+        expect(result.channels.inapp?.sent).toBe(false);
+      });
+
+      it("should always allow in-app channel (no preference check)", async () => {
+        // Even if preference check fails for other channels,
+        // in-app should still be processed (though currently returns not_implemented)
+        mockIsNotificationEnabledForChannel.mockResolvedValue(false);
+
+        const result = await dispatch({
+          event: "BOOKING_APPROVED",
+          recipientAccountId: "account-123",
+          data: { title: "Test", body: "Test" },
+          channels: ["inapp"],
+        });
+
+        // In-app channel should NOT check preferences
+        // The preference check should not be called for inapp channel
+        expect(result.channels.inapp?.skipped).toBe(true);
+        expect(result.channels.inapp?.skipReason).toBe("not_implemented");
+      });
+    });
+
+    describe("Unknown Channel", () => {
+      it("should handle unknown channel with no_handler reason", async () => {
+        mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+
+        const result = await dispatch({
+          event: "BOOKING_APPROVED",
+          recipientAccountId: "account-123",
+          data: { title: "Test", body: "Test" },
+          channels: ["unknown_channel" as any],
+        });
+
+        expect(result.channels["unknown_channel" as any]?.skipped).toBe(true);
+        expect(result.channels["unknown_channel" as any]?.skipReason).toBe("no_handler");
+        expect(result.channels["unknown_channel" as any]?.sent).toBe(false);
+      });
+    });
+  });
+
+  describe("Push Notification Data Transformation", () => {
+    it("should transform notification data correctly for push", async () => {
+      mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+      mockSendPushNotification.mockResolvedValue({
+        success: true,
+        accountId: "account-123",
+        ticketId: "ticket-123",
+      });
+
+      await dispatch({
+        event: "BOOKING_APPROVED",
+        recipientAccountId: "account-123",
+        data: {
+          title: "Booking Approved",
+          body: "Your booking has been approved",
+          entityType: "BOOKING",
+          entityId: "booking-456",
+          screen: "bookings",
+        },
+        channels: ["push"],
+      });
+
+      expect(mockSendPushNotification).toHaveBeenCalledWith(
+        "account-123",
+        expect.objectContaining({
+          title: "Booking Approved",
+          body: "Your booking has been approved",
+          data: expect.objectContaining({
+            type: "booking_approved",
+            entityType: "BOOKING",
+            entityId: "booking-456",
+            screen: "bookings",
+          }),
+        })
+      );
+    });
+
+    it("should use empty strings for missing title/body", async () => {
+      mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+      mockSendPushNotification.mockResolvedValue({
+        success: true,
+        accountId: "account-123",
+        ticketId: "ticket-123",
+      });
+
+      await dispatch({
+        event: "BOOKING_APPROVED",
+        recipientAccountId: "account-123",
+        data: {}, // No title or body
+        channels: ["push"],
+      });
+
+      expect(mockSendPushNotification).toHaveBeenCalledWith(
+        "account-123",
+        expect.objectContaining({
+          title: "",
+          body: "",
+        })
+      );
+    });
+  });
+
+  describe("dispatchBulk - Additional Tests", () => {
+    it("should pass forceBypassPreferences option to all dispatches", async () => {
+      mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+      mockSendPushNotification.mockResolvedValue({
+        success: true,
+        accountId: "test",
+        ticketId: "ticket",
+      });
+
+      const results = await dispatchBulk(
+        "PAYMENT_REMINDER",
+        ["account-1", "account-2"],
+        { title: "Reminder", body: "Please pay" },
+        { forceBypassPreferences: true }
+      );
+
+      // Both results should have bypassedPreferences = true
+      expect(results[0].bypassedPreferences).toBe(true);
+      expect(results[1].bypassedPreferences).toBe(true);
+
+      // Preferences should not have been checked
+      expect(mockIsNotificationEnabledForChannel).not.toHaveBeenCalled();
+    });
+
+    it("should use default channels when not specified in options", async () => {
+      mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+      mockSendPushNotification.mockResolvedValue({
+        success: true,
+        accountId: "test",
+        ticketId: "ticket",
+      });
+
+      const results = await dispatchBulk(
+        "LESSON_REMINDER",
+        ["account-1"],
+        { title: "Reminder", body: "Lesson soon" }
+        // No options - should use default channels
+      );
+
+      // LESSON_REMINDER defaults to ["push"]
+      expect(results[0].channels.push).toBeDefined();
+      expect(results[0].channels.email).toBeUndefined();
+    });
+  });
+
+  describe("Push Notification Error Handling", () => {
+    it("should handle non-Error objects thrown by push service", async () => {
+      mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+      mockSendPushNotification.mockRejectedValue("String error");
+
+      const result = await dispatch({
+        event: "BOOKING_APPROVED",
+        recipientAccountId: "account-123",
+        data: { title: "Test", body: "Test" },
+        channels: ["push"],
+      });
+
+      expect(result.channels.push?.sent).toBe(false);
+      expect(result.channels.push?.error).toBe("Unknown error");
+    });
+
+    it("should include error message from push notification failure", async () => {
+      mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+      mockSendPushNotification.mockResolvedValue({
+        success: false,
+        accountId: "account-123",
+        error: "No push token registered",
+      });
+
+      const result = await dispatch({
+        event: "BOOKING_APPROVED",
+        recipientAccountId: "account-123",
+        data: { title: "Test", body: "Test" },
+        channels: ["push"],
+      });
+
+      expect(result.channels.push?.sent).toBe(false);
+      expect(result.channels.push?.error).toBe("No push token registered");
+    });
+  });
+
+  describe("Preference Key Handling", () => {
+    it("should allow notification when no preference key is defined for event", async () => {
+      // Mock an event that would have no preference key
+      mockIsNotificationEnabledForChannel.mockResolvedValue(true);
+      mockSendPushNotification.mockResolvedValue({
+        success: true,
+        accountId: "account-123",
+        ticketId: "ticket-123",
+      });
+
+      // Use a transactional event which has null preference key
+      const result = await dispatch({
+        event: "PASSWORD_RESET",
+        recipientAccountId: "account-123",
+        data: { title: "Reset", body: "Password reset" },
+        channels: ["push"],
+      });
+
+      // Should succeed without checking preferences
+      expect(result.channels.push?.sent).toBe(true);
+      expect(mockIsNotificationEnabledForChannel).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -267,6 +267,7 @@
     "appointment_conflict": "Der Termin überschneidet sich mit einem anderen Termin: {{appointmentType}} der für den {{date}} von {{startTime}} bis {{endTime}} Uhr angesetzt ist. Wähle einen anderen Termin.",
     "already_cancelled": "Dieser Termin wurde bereits storniert und kann nicht erneut storniert werden.",
     "already_refunded": "Dieser Termin wurde bereits erstattet und kann nicht erneut storniert werden.",
+    "cancellation_reason_required": "Ein Stornierungsgrund ist erforderlich. Bitte geben Sie mindestens 3 Zeichen ein.",
     "price_list_item_not_found": "Für die Ausbildungsklasse {{className}} wurde noch kein Preislisteneintrag für den Produkttyp \"{{productName}}\" (ID: {{productId}}) erstellt. Bitte lege zuerst einen Preislisteneintrag für diese Klasse und diesen Produkttyp an.",
     "training_hours_not_configured": "Für die Ausbildungsklasse {{className}} und den Produkttyp \"{{productName}}\" (ID: {{productId}}) wurden keine Ausbildungsstunden angelegt. Bitte lege zuerst die Ausbildungsstunden für diese Klasse und diesen Produkttyp an.",
     "time_slot_not_divisible": "Die gewählte Zeitspanne ({{minutes}} Minuten) ist nicht durch die für diese Klasse und diesen Produkttyp festgelegte Ausbildungsstundenlänge ({{minsPerHour}} Minuten) teilbar.",

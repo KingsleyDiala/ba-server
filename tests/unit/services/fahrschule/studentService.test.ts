@@ -33,6 +33,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     studentExistingLicense: {
       createMany: jest.fn(),
@@ -59,6 +60,9 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
     validation: {
       alreadyExists: (entity: string) => `${entity} already exists`,
       recordNotFound: (entity: string) => `${entity} not found`,
+      idsRequired: (entity: string) => `${entity} IDs are required`,
+      idRequired: (entity: string) => `${entity} ID is required`,
+      invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
     },
   },
   createServiceMessages: () => ({
@@ -74,6 +78,9 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
     validation: {
       alreadyExists: (entity: string) => `${entity} already exists`,
       recordNotFound: (entity: string) => `${entity} not found`,
+      idsRequired: (entity: string) => `${entity} IDs are required`,
+      idRequired: (entity: string) => `${entity} ID is required`,
+      invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
     },
   }),
 }));
@@ -244,5 +251,270 @@ describe("Existing License Auto-Verification", () => {
     expect(trustedRoles).toContain("super_admin");
     expect(trustedRoles).not.toContain("instructor");
     expect(trustedRoles).not.toContain("student");
+  });
+});
+
+// ============================================================================
+// getAllStudentsService Tests
+// ============================================================================
+
+describe("getAllStudentsService", () => {
+  let prisma: any;
+  let getAllStudentsService: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import("../../../../src/services/db/fahrschule/students.js");
+    getAllStudentsService = service.getAllStudentsService;
+  });
+
+  it("should return all students with the first class name", async () => {
+    const mockStudents = [
+      {
+        id: "student-1",
+        first_name: "Max",
+        last_name: "Mustermann",
+        classes: [{ name: "B" }, { name: "BE" }],
+      },
+      {
+        id: "student-2",
+        first_name: "Anna",
+        last_name: "Schmidt",
+        classes: [{ name: "A1" }],
+      },
+    ];
+
+    prisma.student.findMany.mockResolvedValue(mockStudents);
+
+    const result = await getAllStudentsService();
+
+    expect(result).toHaveLength(2);
+    expect(result[0].class).toBe("B");
+    expect(result[1].class).toBe("A1");
+    expect(prisma.student.findMany).toHaveBeenCalledWith({
+      where: { deleted_at: null },
+      include: expect.any(Object),
+      orderBy: { first_name: "asc" },
+    });
+  });
+
+  it("should return empty array when no students found", async () => {
+    prisma.student.findMany.mockResolvedValue([]);
+
+    const result = await getAllStudentsService();
+
+    expect(result).toEqual([]);
+  });
+});
+
+// ============================================================================
+// getStudentService Tests
+// ============================================================================
+
+describe("getStudentService", () => {
+  let prisma: any;
+  let getStudentService: any;
+  let checkStudentExist: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import("../../../../src/services/db/fahrschule/students.js");
+    getStudentService = service.getStudentService;
+    checkStudentExist = service.checkStudentExist;
+  });
+
+  it("should return a student by ID", async () => {
+    const mockStudent = {
+      id: "student-1",
+      first_name: "Max",
+      last_name: "Mustermann",
+      email: "max@test.de",
+    };
+
+    prisma.student.findMany.mockResolvedValue([mockStudent]); // For checkStudentExist
+    prisma.student.findFirst.mockResolvedValue(mockStudent);
+
+    const result = await getStudentService({ id: "student-1" });
+
+    expect(result).toEqual(mockStudent);
+  });
+
+  it("should return a student by email", async () => {
+    const mockStudent = {
+      id: "student-1",
+      first_name: "Max",
+      last_name: "Mustermann",
+      email: "max@test.de",
+    };
+
+    prisma.student.findMany.mockResolvedValue([mockStudent]); // For checkStudentExist
+    prisma.student.findFirst.mockResolvedValue(mockStudent);
+
+    const result = await getStudentService({ email: "max@test.de" });
+
+    expect(result).toEqual(mockStudent);
+  });
+
+  it("should throw NotFoundError when student does not exist", async () => {
+    prisma.student.findMany.mockResolvedValue([]); // No student found
+
+    await expect(getStudentService({ id: "non-existent" })).rejects.toThrow("Student not found");
+  });
+});
+
+// ============================================================================
+// checkStudentExist Tests
+// ============================================================================
+
+describe("checkStudentExist", () => {
+  let prisma: any;
+  let checkStudentExist: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import("../../../../src/services/db/fahrschule/students.js");
+    checkStudentExist = service.checkStudentExist;
+  });
+
+  it("should return true when student exists by ID", async () => {
+    prisma.student.findMany.mockResolvedValue([{ id: "student-1" }]);
+
+    const result = await checkStudentExist({ id: "student-1" });
+
+    expect(result).toBe(true);
+  });
+
+  it("should return true when student exists by email", async () => {
+    prisma.student.findMany.mockResolvedValue([{ id: "student-1", email: "test@test.de" }]);
+
+    const result = await checkStudentExist({ email: "test@test.de" });
+
+    expect(result).toBe(true);
+  });
+
+  it("should return false when student does not exist", async () => {
+    prisma.student.findMany.mockResolvedValue([]);
+
+    const result = await checkStudentExist({ id: "non-existent" });
+
+    expect(result).toBe(false);
+  });
+});
+
+// ============================================================================
+// validateStudents Tests
+// ============================================================================
+
+describe("validateStudents", () => {
+  let prisma: any;
+  let validateStudents: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import("../../../../src/services/db/fahrschule/students.js");
+    validateStudents = service.validateStudents;
+  });
+
+  it("should throw error when no ID is provided", async () => {
+    await expect(validateStudents(null as any)).rejects.toThrow();
+    await expect(validateStudents(undefined as any)).rejects.toThrow();
+  });
+
+  it("should validate single student ID successfully", async () => {
+    prisma.student.findUnique.mockResolvedValue({ id: "student-valid" });
+
+    await expect(validateStudents("student-valid")).resolves.not.toThrow();
+  });
+
+  it("should throw NotFoundError for non-existent single student ID", async () => {
+    prisma.student.findUnique.mockResolvedValue(null);
+
+    await expect(validateStudents("non-existent")).rejects.toThrow("Student not found");
+  });
+
+  it("should validate multiple student IDs successfully", async () => {
+    prisma.student.findMany.mockResolvedValue([
+      { id: "student-1" },
+      { id: "student-2" },
+      { id: "student-3" },
+    ]);
+
+    await expect(
+      validateStudents(["student-1", "student-2", "student-3"])
+    ).resolves.not.toThrow();
+
+    expect(prisma.student.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ["student-1", "student-2", "student-3"] },
+        deleted_at: null,
+      },
+      select: { id: true },
+    });
+  });
+
+  it("should throw NotFoundError for partially invalid student IDs", async () => {
+    prisma.student.findMany.mockResolvedValue([{ id: "student-1" }, { id: "student-2" }]);
+
+    await expect(
+      validateStudents(["student-1", "student-2", "student-invalid"])
+    ).rejects.toThrow(/student-invalid/);
+  });
+});
+
+// ============================================================================
+// deleteStudentsService Tests
+// ============================================================================
+
+describe("deleteStudentsService", () => {
+  let prisma: any;
+  let deleteStudentsService: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import("../../../../src/services/db/fahrschule/students.js");
+    deleteStudentsService = service.deleteStudentsService;
+  });
+
+  it("should soft-delete students successfully", async () => {
+    // Mock student exists
+    prisma.student.findMany.mockResolvedValue([{ id: "student-1" }]);
+    prisma.student.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await deleteStudentsService(["student-1"]);
+
+    expect(result).toBe(true);
+    expect(prisma.student.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["student-1"] } },
+      data: { deleted_at: expect.any(Date) },
+    });
+  });
+
+  it("should throw error when no IDs are provided", async () => {
+    await expect(deleteStudentsService([])).rejects.toThrow();
+    await expect(deleteStudentsService(null as any)).rejects.toThrow();
+  });
+
+  it("should throw NotFoundError when student does not exist", async () => {
+    prisma.student.findMany.mockResolvedValue([]); // No student found
+
+    await expect(deleteStudentsService(["non-existent"])).rejects.toThrow("Student not found");
+  });
+
+  it("should soft-delete multiple students", async () => {
+    prisma.student.findMany.mockResolvedValue([{ id: "student-1" }, { id: "student-2" }]);
+    prisma.student.updateMany.mockResolvedValue({ count: 2 });
+
+    const result = await deleteStudentsService(["student-1", "student-2"]);
+
+    expect(result).toBe(true);
+    expect(prisma.student.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["student-1", "student-2"] } },
+      data: { deleted_at: expect.any(Date) },
+    });
   });
 });

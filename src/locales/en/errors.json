@@ -267,6 +267,7 @@
     "appointment_conflict": "The appointment overlaps with another appointment: {{appointmentType}} scheduled for {{date}} from {{startTime}} to {{endTime}}. Please choose another time.",
     "already_cancelled": "This appointment has already been cancelled and cannot be cancelled again.",
     "already_refunded": "This appointment has already been refunded and cannot be cancelled again.",
+    "cancellation_reason_required": "A cancellation reason is required. Please provide at least 3 characters.",
     "price_list_item_not_found": "No price list entry has been created yet for the training class {{className}} for the product type \"{{productName}}\" (ID: {{productId}}). Please create a price list entry for this class and product type first.",
     "training_hours_not_configured": "No training hours have been configured for the training class {{className}} and product type \"{{productName}}\" (ID: {{productId}}). Please configure the training hours for this class and product type first.",
     "time_slot_not_divisible": "The selected time slot ({{minutes}} minutes) is not divisible by the training hour length configured for this class and product type ({{minsPerHour}} minutes).",

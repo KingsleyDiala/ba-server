@@ -424,4 +424,397 @@ describe("Vehicle Routes Integration Tests", () => {
       expect(response.body).toHaveProperty("message");
     });
   });
+
+  describe("Vehicle Creation with Full Data", () => {
+    it("should create vehicle with all fields", async () => {
+      const fullVehicleData = {
+        brand: "Mercedes-Benz",
+        model: "A 180",
+        license_plate: "B-MB 2024",
+        year: 2024,
+        color: "Weiß",
+        transmission: "AUTOMATIC",
+        fuel_type: "DIESEL",
+        class_id: "class-b",
+        branch_id: "branch-123",
+        tuv_date: "2026-01-15",
+        next_service: "2024-06-01",
+        mileage: 15000,
+        notes: "New vehicle for practical lessons",
+      };
+
+      mockRegisterVehicle.mockImplementation((req: any, res: any) => {
+        res.status(201).json({ success: true, data: { id: "vehicle-new", ...fullVehicleData } });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/fahrschule/vehicles")
+        .send(fullVehicleData)
+        .expect(201);
+
+      expect(response.body.data.transmission).toBe("AUTOMATIC");
+      expect(response.body.data.fuel_type).toBe("DIESEL");
+    });
+
+    it("should create vehicle with minimal required fields", async () => {
+      const minimalData = {
+        brand: "VW",
+        model: "Polo",
+        license_plate: "B-VW 1234",
+      };
+
+      mockRegisterVehicle.mockImplementation((req: any, res: any) => {
+        res.status(201).json({ success: true, data: { id: "vehicle-new", ...minimalData } });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/fahrschule/vehicles")
+        .send(minimalData)
+        .expect(201);
+
+      expect(response.body.data.brand).toBe("VW");
+    });
+  });
+
+  describe("Vehicle Update Scenarios", () => {
+    it("should update vehicle mileage", async () => {
+      mockUpdateVehicle.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: { id: "vehicle-123", mileage: 25000 } });
+      });
+
+      const response = await request(app)
+        .patch("/api/v1/fahrschule/vehicles/vehicle-123")
+        .send({ id: "vehicle-123", mileage: 25000 })
+        .expect(200);
+
+      expect(response.body.data.mileage).toBe(25000);
+    });
+
+    it("should update vehicle TUV date", async () => {
+      mockUpdateVehicle.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: { id: "vehicle-123", tuv_date: "2026-06-15" } });
+      });
+
+      const response = await request(app)
+        .patch("/api/v1/fahrschule/vehicles/vehicle-123")
+        .send({ id: "vehicle-123", tuv_date: "2026-06-15" })
+        .expect(200);
+
+      expect(response.body.data.tuv_date).toBe("2026-06-15");
+    });
+
+    it("should update vehicle status to inactive", async () => {
+      mockUpdateVehicle.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: { id: "vehicle-123", status: "INACTIVE" } });
+      });
+
+      const response = await request(app)
+        .patch("/api/v1/fahrschule/vehicles/vehicle-123")
+        .send({ id: "vehicle-123", status: "INACTIVE" })
+        .expect(200);
+
+      expect(response.body.data.status).toBe("INACTIVE");
+    });
+
+    it("should update vehicle service information", async () => {
+      mockUpdateVehicle.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          data: {
+            id: "vehicle-123",
+            next_service: "2024-07-01",
+            last_service: "2024-01-15",
+          },
+        });
+      });
+
+      const response = await request(app)
+        .patch("/api/v1/fahrschule/vehicles/vehicle-123")
+        .send({ id: "vehicle-123", next_service: "2024-07-01", last_service: "2024-01-15" })
+        .expect(200);
+
+      expect(response.body.data.next_service).toBe("2024-07-01");
+    });
+  });
+
+  describe("Vehicle Availability - Extended", () => {
+    it("should check availability with time range", async () => {
+      mockCheckVehicleAvailability.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          isAvailable: true,
+          vehicle_id: req.params.id,
+          start: req.query.start,
+          end: req.query.end,
+        });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles/availability/vehicle-123?start=2024-01-01T09:00:00Z&end=2024-01-01T11:00:00Z")
+        .expect(200);
+
+      expect(response.body.isAvailable).toBe(true);
+    });
+
+    it("should return unavailable with multiple conflicts", async () => {
+      mockCheckVehicleAvailability.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          isAvailable: false,
+          conflicts: [
+            { id: "apt-1", start: "2024-01-01T09:00:00Z", end: "2024-01-01T10:00:00Z", student: "Max M." },
+            { id: "apt-2", start: "2024-01-01T10:30:00Z", end: "2024-01-01T11:30:00Z", student: "Anna S." },
+          ],
+        });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles/availability/vehicle-123?start=2024-01-01T09:00:00Z&end=2024-01-01T12:00:00Z")
+        .expect(200);
+
+      expect(response.body.isAvailable).toBe(false);
+      expect(response.body.conflicts).toHaveLength(2);
+    });
+
+    it("should check availability for all-day request", async () => {
+      mockCheckVehicleAvailability.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          isAvailable: false,
+          availableSlots: [
+            { start: "2024-01-01T08:00:00Z", end: "2024-01-01T09:00:00Z" },
+            { start: "2024-01-01T17:00:00Z", end: "2024-01-01T18:00:00Z" },
+          ],
+        });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles/availability/vehicle-123?start=2024-01-01T00:00:00Z&end=2024-01-01T23:59:59Z")
+        .expect(200);
+
+      expect(response.body.availableSlots).toBeDefined();
+    });
+  });
+
+  describe("Vehicle Appointments - Extended", () => {
+    it("should get appointments for a specific week", async () => {
+      mockGetVehicleAppointments.mockImplementation((req: any, res: any) => {
+        res.json([
+          { id: "apt-1", day: "Monday", start: "09:00", end: "10:30" },
+          { id: "apt-2", day: "Wednesday", start: "14:00", end: "15:30" },
+          { id: "apt-3", day: "Friday", start: "11:00", end: "12:30" },
+        ]);
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles/vehicle-123/appointments?from=2024-01-01&to=2024-01-07")
+        .expect(200);
+
+      expect(response.body).toHaveLength(3);
+    });
+
+    it("should get appointments with student information", async () => {
+      mockGetVehicleAppointments.mockImplementation((req: any, res: any) => {
+        res.json([
+          {
+            id: "apt-1",
+            start: "2024-01-01T09:00:00Z",
+            end: "2024-01-01T10:30:00Z",
+            student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
+            instructor: { id: "instructor-1", first_name: "Hans", last_name: "Schmidt" },
+          },
+        ]);
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles/vehicle-123/appointments")
+        .expect(200);
+
+      expect(response.body[0].student).toBeDefined();
+      expect(response.body[0].instructor).toBeDefined();
+    });
+
+    it("should return empty array when no appointments", async () => {
+      mockGetVehicleAppointments.mockImplementation((req: any, res: any) => {
+        res.json([]);
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles/vehicle-123/appointments")
+        .expect(200);
+
+      expect(response.body).toEqual([]);
+    });
+  });
+
+  describe("Form Dependencies - Extended", () => {
+    it("should return all form dependencies", async () => {
+      mockGetVehicleFormDependencies.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          data: {
+            classes: [
+              { id: "class-b", name: "Klasse B" },
+              { id: "class-be", name: "Klasse BE" },
+            ],
+            branches: [
+              { id: "branch-1", name: "Berlin Mitte" },
+              { id: "branch-2", name: "Berlin Kreuzberg" },
+            ],
+            fuelTypes: ["BENZIN", "DIESEL", "ELEKTRO", "HYBRID"],
+            transmissions: ["MANUAL", "AUTOMATIC"],
+            instructors: [
+              { id: "instructor-1", name: "Hans Schmidt" },
+              { id: "instructor-2", name: "Maria Müller" },
+            ],
+          },
+        });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles/form-dependencies")
+        .expect(200);
+
+      expect(response.body.data.fuelTypes).toContain("ELEKTRO");
+      expect(response.body.data.transmissions).toContain("AUTOMATIC");
+    });
+  });
+
+  describe("Bulk Delete Vehicles", () => {
+    it("should delete multiple vehicles", async () => {
+      mockDeleteVehicle.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          deleted: 2,
+          message: "Records deleted",
+          records: ["vehicle-1", "vehicle-2"],
+        });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/fahrschule/vehicles/delete")
+        .send({ ids: ["vehicle-1", "vehicle-2"] })
+        .expect(200);
+
+      expect(response.body.deleted).toBe(2);
+    });
+
+    it("should handle single vehicle deletion", async () => {
+      mockDeleteVehicle.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          deleted: 1,
+          message: "Record deleted",
+          records: ["vehicle-1"],
+        });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/fahrschule/vehicles/delete")
+        .send({ ids: ["vehicle-1"] })
+        .expect(200);
+
+      expect(response.body.deleted).toBe(1);
+    });
+  });
+
+  describe("Vehicle Data Retrieval with Relations", () => {
+    it("should get vehicle with all related data", async () => {
+      mockGetVehicle.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          data: {
+            id: "vehicle-123",
+            brand: "Mercedes-Benz",
+            model: "A 180",
+            license_plate: "B-MB 2024",
+            class: { id: "class-b", name: "Klasse B" },
+            branch: { id: "branch-1", name: "Berlin Mitte" },
+            instructors: [{ id: "instructor-1", name: "Hans Schmidt" }],
+            upcoming_appointments: [
+              { id: "apt-1", date: "2024-01-15", time: "09:00" },
+            ],
+          },
+        });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles/vehicle-123")
+        .expect(200);
+
+      expect(response.body.data.class).toBeDefined();
+      expect(response.body.data.branch).toBeDefined();
+      expect(response.body.data.instructors).toHaveLength(1);
+    });
+  });
+
+  describe("Authentication for All Endpoints", () => {
+    it("should return 401 for unauthenticated POST /vehicles", async () => {
+      shouldAuthenticate = false;
+      await request(app).post("/api/v1/fahrschule/vehicles").send({}).expect(401);
+    });
+
+    it("should return 401 for unauthenticated PATCH /vehicles/:id", async () => {
+      shouldAuthenticate = false;
+      await request(app).patch("/api/v1/fahrschule/vehicles/vehicle-123").send({}).expect(401);
+    });
+
+    it("should return 401 for unauthenticated POST /vehicles/delete", async () => {
+      shouldAuthenticate = false;
+      await request(app).post("/api/v1/fahrschule/vehicles/delete").send({ ids: [] }).expect(401);
+    });
+
+    it("should return 401 for unauthenticated /vehicles/form-dependencies", async () => {
+      shouldAuthenticate = false;
+      await request(app).get("/api/v1/fahrschule/vehicles/form-dependencies").expect(401);
+    });
+
+    it("should return 401 for unauthenticated /vehicles/availability/:id", async () => {
+      shouldAuthenticate = false;
+      await request(app).get("/api/v1/fahrschule/vehicles/availability/vehicle-123").expect(401);
+    });
+
+    it("should return 401 for unauthenticated /vehicles/:id/appointments", async () => {
+      shouldAuthenticate = false;
+      await request(app).get("/api/v1/fahrschule/vehicles/vehicle-123/appointments").expect(401);
+    });
+  });
+
+  describe("Query Parameters for Vehicle List", () => {
+    it("should filter vehicles by branch", async () => {
+      mockGetVehicles.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: [], query: req.query });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles?branch_id=branch-123")
+        .expect(200);
+
+      expect(response.body.query.branch_id).toBe("branch-123");
+    });
+
+    it("should filter vehicles by class", async () => {
+      mockGetVehicles.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: [], query: req.query });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles?class_id=class-b")
+        .expect(200);
+
+      expect(response.body.query.class_id).toBe("class-b");
+    });
+
+    it("should filter vehicles by transmission type", async () => {
+      mockGetVehicles.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: [], query: req.query });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/fahrschule/vehicles?transmission=AUTOMATIC")
+        .expect(200);
+
+      expect(response.body.query.transmission).toBe("AUTOMATIC");
+    });
+  });
 });
