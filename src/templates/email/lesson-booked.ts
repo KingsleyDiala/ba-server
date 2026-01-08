@@ -4,6 +4,8 @@
  */
 
 import { buildEmailTemplate } from "./base-template.js";
+import { buildDetailRow, escapeHtml, renderListItems } from "./helpers.js";
+import { emailTheme } from "./theme.js";
 import type { EmailCompanyData, LessonBookedEmailData } from "./types.js";
 
 /**
@@ -31,18 +33,6 @@ const translations = {
 };
 
 /**
- * Build a detail row for the lesson info
- */
-function buildDetailRow(label: string, value: string): string {
-  return `
-    <tr>
-      <td style="padding: 6px 10px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; width: 120px;">${label}</td>
-      <td style="padding: 6px 10px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; font-weight: bold;">${value}</td>
-    </tr>
-  `;
-}
-
-/**
  * Generate the lesson booked email HTML
  */
 export function lessonBookedEmail(data: LessonBookedEmailData, company: EmailCompanyData): string {
@@ -59,23 +49,25 @@ export function lessonBookedEmail(data: LessonBookedEmailData, company: EmailCom
   } = data;
   const t = translations;
 
+  const { colors } = emailTheme;
+
   const content = `
     <!-- Greeting -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
-        ${t.greeting(studentName)}
+      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: ${colors.text.primary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
+        ${t.greeting(escapeHtml(studentName))}
       </td>
     </tr>
     <!-- Description -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
+      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
         ${t.description}
       </td>
     </tr>
     <!-- Lesson Details Box -->
     <tr>
       <td class="pb-25" style="padding-bottom: 25px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #e3f2fd; border-radius: 10px; border-left: 4px solid #25a0d5;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.info.bg}; border-radius: 10px; border-left: 4px solid ${colors.info.border};">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
@@ -94,26 +86,16 @@ export function lessonBookedEmail(data: LessonBookedEmailData, company: EmailCom
     <!-- Preparation Section -->
     <tr>
       <td class="pb-20" style="padding-bottom: 20px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8f9fa; border-radius: 10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.neutral.bg}; border-radius: 10px;">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="font-size: 16px; font-weight: bold; color: #282828; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
+                  <td style="font-size: 16px; font-weight: bold; color: ${colors.text.primary}; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
                     ${t.preparationTitle}
                   </td>
                 </tr>
-                ${t.preparationTips
-                  .map(
-                    tip => `
-                <tr>
-                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 4px 0 4px 15px;">
-                    • ${tip}
-                  </td>
-                </tr>
-                `
-                  )
-                  .join("")}
+                ${renderListItems(t.preparationTips, { padding: "6px 0 6px 15px" })}
               </table>
             </td>
           </tr>
@@ -125,8 +107,8 @@ export function lessonBookedEmail(data: LessonBookedEmailData, company: EmailCom
         ? `
     <!-- Cancellation Note -->
     <tr>
-      <td class="text-12 lh-20 a-center pb-20" style="font-size: 12px; color: #dc3545; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 20px; text-align: center; padding-bottom: 20px;">
-        ${cancellationNote}
+      <td class="text-12 lh-20 a-center pb-20" style="font-size: 12px; color: ${colors.text.error}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 20px; text-align: center; padding-bottom: 20px;">
+        ${escapeHtml(cancellationNote)}
       </td>
     </tr>
     `
@@ -134,13 +116,13 @@ export function lessonBookedEmail(data: LessonBookedEmailData, company: EmailCom
     }
     <!-- Questions Note -->
     <tr>
-      <td class="text-14 lh-22 a-center pb-20" style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center; padding-bottom: 20px;">
+      <td class="text-14 lh-22 a-center pb-20" style="font-size: 14px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center; padding-bottom: 20px;">
         ${t.questionsNote}
       </td>
     </tr>
     <!-- Closing -->
     <tr>
-      <td class="text-16 lh-26 a-center" style="font-size: 16px; color: #0a3172; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; font-weight: bold;">
+      <td class="text-16 lh-26 a-center" style="font-size: 16px; color: ${colors.text.brand}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; font-weight: bold;">
         ${t.closing}
       </td>
     </tr>

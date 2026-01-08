@@ -4,6 +4,8 @@
  */
 
 import { buildEmailTemplate } from "./base-template.js";
+import { escapeHtml } from "./helpers.js";
+import { emailTheme } from "./theme.js";
 import type { EmailCompanyData, ExamResultEmailData } from "./types.js";
 
 /**
@@ -50,15 +52,20 @@ const translations = {
 };
 
 /**
- * Build a detail row
+ * Build a detail row with conditional coloring for exam results
  */
-function buildDetailRow(label: string, value: string, isPassed = true): string {
+function buildExamDetailRow(label: string, value: string, isPassed = true): string {
+  const { colors } = emailTheme;
   const valueColor =
-    label === translations.resultLabel ? (isPassed ? "#28a745" : "#dc3545") : "#282828";
+    label === translations.resultLabel
+      ? isPassed
+        ? colors.text.success
+        : colors.text.error
+      : colors.text.primary;
   return `
     <tr>
-      <td style="padding: 6px 10px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; width: 140px;">${label}</td>
-      <td style="padding: 6px 10px; color: ${valueColor}; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; font-weight: bold;">${value}</td>
+      <td style="padding: 6px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; line-height: 20px; width: 140px;">${escapeHtml(label)}</td>
+      <td style="padding: 6px; color: ${valueColor}; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; line-height: 20px; font-weight: bold;">${escapeHtml(value)}</td>
     </tr>
   `;
 }
@@ -85,8 +92,9 @@ export function examResultEmail(data: ExamResultEmailData, company: EmailCompany
   const nextStepsText = nextSteps || defaultNextSteps;
   const closing = passed ? t.closingPassed : t.closingFailed;
 
-  const boxBgColor = passed ? "#d4edda" : "#f8d7da";
-  const boxBorderColor = passed ? "#28a745" : "#dc3545";
+  const { colors } = emailTheme;
+  const boxBgColor = passed ? colors.success.bg : colors.error.bg;
+  const boxBorderColor = passed ? colors.success.border : colors.error.border;
   const headerImage = passed
     ? "https://cdn-icons-png.flaticon.com/512/9470/9470047.png" // Trophy
     : "https://cdn-icons-png.flaticon.com/512/18605/18605343.png"; // Clipboard
@@ -94,13 +102,13 @@ export function examResultEmail(data: ExamResultEmailData, company: EmailCompany
   const content = `
     <!-- Greeting -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
-        ${t.greeting(studentName)}
+      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: ${colors.text.primary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
+        ${t.greeting(escapeHtml(studentName))}
       </td>
     </tr>
     <!-- Intro -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
+      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
         ${intro}
       </td>
     </tr>
@@ -111,11 +119,11 @@ export function examResultEmail(data: ExamResultEmailData, company: EmailCompany
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                ${buildDetailRow(t.examTypeLabel, examTypeName, passed)}
-                ${buildDetailRow(t.dateLabel, examDate, passed)}
-                ${buildDetailRow(t.resultLabel, resultText, passed)}
-                ${score !== undefined && examType === "theory" ? buildDetailRow(t.scoreLabel, `${score}%`, passed) : ""}
-                ${errorPoints !== undefined && examType === "theory" ? buildDetailRow(t.errorPointsLabel, `${errorPoints}`, passed) : ""}
+                ${buildExamDetailRow(t.examTypeLabel, examTypeName, passed)}
+                ${buildExamDetailRow(t.dateLabel, examDate, passed)}
+                ${buildExamDetailRow(t.resultLabel, resultText, passed)}
+                ${score !== undefined && examType === "theory" ? buildExamDetailRow(t.scoreLabel, `${score}%`, passed) : ""}
+                ${errorPoints !== undefined && examType === "theory" ? buildExamDetailRow(t.errorPointsLabel, `${errorPoints}`, passed) : ""}
               </table>
             </td>
           </tr>
@@ -127,7 +135,7 @@ export function examResultEmail(data: ExamResultEmailData, company: EmailCompany
         ? `
     <!-- Congrats Message -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-20" style="font-size: 16px; color: #28a745; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 20px; font-weight: bold;">
+      <td class="text-16 lh-26 a-center pb-20" style="font-size: 16px; color: ${colors.text.success}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 20px; font-weight: bold;">
         ${t.passedCongrats}
       </td>
     </tr>
@@ -135,7 +143,7 @@ export function examResultEmail(data: ExamResultEmailData, company: EmailCompany
         : `
     <!-- Encouragement Message -->
     <tr>
-      <td class="text-14 lh-22 a-center pb-20" style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center; padding-bottom: 20px;">
+      <td class="text-14 lh-22 a-center pb-20" style="font-size: 14px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center; padding-bottom: 20px;">
         ${t.encouragement}
       </td>
     </tr>
@@ -144,18 +152,18 @@ export function examResultEmail(data: ExamResultEmailData, company: EmailCompany
     <!-- Next Steps Section -->
     <tr>
       <td class="pb-20" style="padding-bottom: 20px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8f9fa; border-radius: 10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.neutral.bg}; border-radius: 10px;">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="font-size: 16px; font-weight: bold; color: #282828; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
+                  <td style="font-size: 16px; font-weight: bold; color: ${colors.text.primary}; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
                     ${t.nextStepsTitle}
                   </td>
                 </tr>
                 <tr>
-                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; line-height: 22px;">
-                    ${nextStepsText}
+                  <td style="font-size: 14px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; line-height: 22px;">
+                    ${escapeHtml(nextStepsText)}
                   </td>
                 </tr>
               </table>
@@ -166,7 +174,7 @@ export function examResultEmail(data: ExamResultEmailData, company: EmailCompany
     </tr>
     <!-- Closing -->
     <tr>
-      <td class="text-18 lh-26 a-center" style="font-size: 18px; color: ${passed ? "#28a745" : "#0a3172"}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; font-weight: bold;">
+      <td class="text-18 lh-26 a-center" style="font-size: 18px; color: ${passed ? colors.text.success : colors.text.brand}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; font-weight: bold;">
         ${closing}
       </td>
     </tr>

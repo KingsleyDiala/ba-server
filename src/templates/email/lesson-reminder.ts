@@ -4,6 +4,8 @@
  */
 
 import { buildEmailTemplate } from "./base-template.js";
+import { buildDetailRow, escapeHtml } from "./helpers.js";
+import { emailTheme } from "./theme.js";
 import type { EmailCompanyData, LessonReminderEmailData } from "./types.js";
 
 /**
@@ -34,18 +36,6 @@ const translations = {
 };
 
 /**
- * Build a detail row for the lesson info
- */
-function buildDetailRow(label: string, value: string): string {
-  return `
-    <tr>
-      <td style="padding: 6px 10px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; width: 120px;">${label}</td>
-      <td style="padding: 6px 10px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; font-weight: bold;">${value}</td>
-    </tr>
-  `;
-}
-
-/**
  * Generate the lesson reminder email HTML
  */
 export function lessonReminderEmail(
@@ -64,24 +54,25 @@ export function lessonReminderEmail(
     hoursUntilLesson,
   } = data;
   const t = translations;
+  const { colors } = emailTheme;
 
   const content = `
     <!-- Greeting -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
-        ${t.greeting(studentName)}
+      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: ${colors.text.primary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
+        ${t.greeting(escapeHtml(studentName))}
       </td>
     </tr>
     <!-- Reminder Intro -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
+      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
         ${t.reminderIntro(hoursUntilLesson)}
       </td>
     </tr>
     <!-- Lesson Details Box -->
     <tr>
       <td class="pb-25" style="padding-bottom: 25px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #fff3cd; border-radius: 10px; border-left: 4px solid #ffc107;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.warning.bg}; border-radius: 10px; border-left: 4px solid ${colors.warning.border};">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
@@ -100,12 +91,12 @@ export function lessonReminderEmail(
     <!-- Checklist Section -->
     <tr>
       <td class="pb-20" style="padding-bottom: 20px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8f9fa; border-radius: 10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.neutral.bg}; border-radius: 10px;">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="font-size: 16px; font-weight: bold; color: #282828; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
+                  <td style="font-size: 16px; font-weight: bold; color: ${colors.text.primary}; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
                     ✓ ${t.checklistTitle}
                   </td>
                 </tr>
@@ -113,7 +104,7 @@ export function lessonReminderEmail(
                   .map(
                     item => `
                 <tr>
-                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 4px 0 4px 15px;">
+                  <td style="font-size: 14px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; padding: 8px 0 8px 15px; line-height: 20px;">
                     ☐ ${item}
                   </td>
                 </tr>
@@ -128,13 +119,13 @@ export function lessonReminderEmail(
     </tr>
     <!-- Can't Make It Note -->
     <tr>
-      <td class="text-12 lh-20 a-center pb-20" style="font-size: 12px; color: #dc3545; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 20px; text-align: center; padding-bottom: 20px;">
+      <td class="text-12 lh-20 a-center pb-20" style="font-size: 12px; color: ${colors.text.error}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 20px; text-align: center; padding-bottom: 20px;">
         ${t.cantMakeIt}
       </td>
     </tr>
     <!-- Closing -->
     <tr>
-      <td class="text-16 lh-26 a-center" style="font-size: 16px; color: #0a3172; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; font-weight: bold;">
+      <td class="text-16 lh-26 a-center" style="font-size: 16px; color: ${colors.text.brand}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; font-weight: bold;">
         ${t.seeYou}
       </td>
     </tr>

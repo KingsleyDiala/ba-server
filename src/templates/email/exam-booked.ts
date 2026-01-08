@@ -4,6 +4,8 @@
  */
 
 import { buildEmailTemplate } from "./base-template.js";
+import { buildDetailRow, escapeHtml } from "./helpers.js";
+import { emailTheme } from "./theme.js";
 import type { EmailCompanyData, ExamBookedEmailData } from "./types.js";
 
 /**
@@ -44,23 +46,12 @@ const translations = {
 };
 
 /**
- * Build a detail row
- */
-function buildDetailRow(label: string, value: string): string {
-  return `
-    <tr>
-      <td style="padding: 6px 10px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; width: 120px;">${label}</td>
-      <td style="padding: 6px 10px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; font-weight: bold;">${value}</td>
-    </tr>
-  `;
-}
-
-/**
  * Generate the exam booked email HTML
  */
 export function examBookedEmail(data: ExamBookedEmailData, company: EmailCompanyData): string {
   const { studentName, examType, examDate, examTime, examLocation, whatToBring } = data;
   const t = translations;
+  const { colors } = emailTheme;
 
   const description = examType === "theory" ? t.descriptionTheory : t.descriptionPractical;
   const examTypeName = examType === "theory" ? t.examTypeTheory : t.examTypePractical;
@@ -70,20 +61,20 @@ export function examBookedEmail(data: ExamBookedEmailData, company: EmailCompany
   const content = `
     <!-- Greeting -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
-        ${t.greeting(studentName)}
+      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: ${colors.text.primary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
+        ${t.greeting(escapeHtml(studentName))}
       </td>
     </tr>
     <!-- Description -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
+      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
         ${description}
       </td>
     </tr>
     <!-- Exam Details Box -->
     <tr>
       <td class="pb-25" style="padding-bottom: 25px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #e8f5e9; border-radius: 10px; border-left: 4px solid #4caf50;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.success.bg}; border-radius: 10px; border-left: 4px solid ${colors.success.border};">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
@@ -100,12 +91,12 @@ export function examBookedEmail(data: ExamBookedEmailData, company: EmailCompany
     <!-- What to Bring Section -->
     <tr>
       <td class="pb-20" style="padding-bottom: 20px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #fff3e0; border-radius: 10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.orange.bg}; border-radius: 10px;">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="font-size: 16px; font-weight: bold; color: #e65100; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
+                  <td style="font-size: 16px; font-weight: bold; color: ${colors.text.warning}; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
                     📋 ${t.whatToBringTitle}
                   </td>
                 </tr>
@@ -113,7 +104,7 @@ export function examBookedEmail(data: ExamBookedEmailData, company: EmailCompany
                   .map(
                     item => `
                 <tr>
-                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 4px 0 4px 15px;">
+                  <td style="font-size: 14px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; padding: 8px 0 8px 15px; line-height: 20px;">
                     ✓ ${item}
                   </td>
                 </tr>
@@ -129,12 +120,12 @@ export function examBookedEmail(data: ExamBookedEmailData, company: EmailCompany
     <!-- Tips Section -->
     <tr>
       <td class="pb-20" style="padding-bottom: 20px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8f9fa; border-radius: 10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.neutral.bg}; border-radius: 10px;">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="font-size: 16px; font-weight: bold; color: #282828; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
+                  <td style="font-size: 16px; font-weight: bold; color: ${colors.text.primary}; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 10px;">
                     💡 ${t.tipsTitle}
                   </td>
                 </tr>
@@ -142,7 +133,7 @@ export function examBookedEmail(data: ExamBookedEmailData, company: EmailCompany
                   .map(
                     tip => `
                 <tr>
-                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 4px 0 4px 15px;">
+                  <td style="font-size: 14px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; padding: 8px 0 8px 15px; line-height: 20px;">
                     • ${tip}
                   </td>
                 </tr>
@@ -157,7 +148,7 @@ export function examBookedEmail(data: ExamBookedEmailData, company: EmailCompany
     </tr>
     <!-- Good Luck -->
     <tr>
-      <td class="text-18 lh-26 a-center" style="font-size: 18px; color: #4caf50; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; font-weight: bold;">
+      <td class="text-18 lh-26 a-center" style="font-size: 18px; color: ${colors.text.success}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; font-weight: bold;">
         🍀 ${t.goodLuck}
       </td>
     </tr>

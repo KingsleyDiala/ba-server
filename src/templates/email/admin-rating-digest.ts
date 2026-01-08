@@ -6,6 +6,8 @@
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { buildEmailTemplate } from "./base-template.js";
+import { escapeHtml, renderStars, truncateText } from "./helpers.js";
+import { emailTheme } from "./theme.js";
 import type { EmailCompanyData, AdminRatingDigestEmailData } from "./types.js";
 
 /**
@@ -28,15 +30,6 @@ const translations = {
 };
 
 /**
- * Generate star rating HTML
- */
-function renderStars(rating: number): string {
-  const filled = "★".repeat(rating);
-  const empty = "☆".repeat(5 - rating);
-  return `<span style="color: #ed8936; font-weight: bold;">${filled}${empty}</span> (${rating}/5)`;
-}
-
-/**
  * Format a date for display
  */
 function formatDate(date: Date): string {
@@ -52,6 +45,7 @@ export function adminRatingDigestEmail(
 ): string {
   const { weekStart, weekEnd, totalLowRatings, instructorDigests } = data;
   const t = translations;
+  const { colors } = emailTheme;
 
   const hasIssues = instructorDigests.length > 0;
   const heading = hasIssues ? t.headingWithIssues : t.headingNoIssues;
@@ -60,22 +54,22 @@ export function adminRatingDigestEmail(
   const summaryContent = `
     <tr>
       <td class="pb-25" style="padding-bottom: 25px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f7fafc; border-radius: 10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.summaryBox.bg}; border-radius: 10px;">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 4px 0;">
+                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 6px; line-height: 20px;">
                     <strong>${t.periodLabel}</strong> ${weekStart} - ${weekEnd}
                   </td>
                 </tr>
                 <tr>
-                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 4px 0;">
+                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 6px; line-height: 20px;">
                     <strong>${t.totalRatingsLabel}</strong> ${totalLowRatings}
                   </td>
                 </tr>
                 <tr>
-                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 4px 0;">
+                  <td style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; padding: 6px; line-height: 20px;">
                     <strong>${t.instructorsLabel}</strong> ${instructorDigests.length}
                   </td>
                 </tr>
@@ -123,17 +117,17 @@ export function adminRatingDigestEmail(
       detailsContent += `
         <tr>
           <td class="pb-20" style="padding-bottom: 20px;">
-            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #ffffff; border-radius: 10px; border: 1px solid #e2e8f0;">
+            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.instructorCard.bg}; border-radius: 10px; border: 1px solid ${colors.instructorCard.border};">
               <tr>
                 <td style="padding: 15px;">
                   <table width="100%" border="0" cellspacing="0" cellpadding="0">
                     <tr>
-                      <td style="font-size: 16px; font-weight: bold; color: #2d3748; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 5px;">
-                        ${instructor.instructorName}
+                      <td style="font-size: 16px; font-weight: bold; color: #2d3748; font-family: 'PT Sans', Arial, sans-serif; padding: 6px; line-height: 20px;">
+                        ${escapeHtml(instructor.instructorName)}
                       </td>
                     </tr>
                     <tr>
-                      <td style="font-size: 12px; color: #718096; font-family: 'PT Sans', Arial, sans-serif; padding-bottom: 15px;">
+                      <td style="font-size: 12px; color: ${colors.text.muted}; font-family: 'PT Sans', Arial, sans-serif; padding: 6px 6px 15px 6px; line-height: 20px;">
                         ${t.lowRatingsCount(instructor.lowRatings.length)}
                       </td>
                     </tr>
@@ -141,27 +135,28 @@ export function adminRatingDigestEmail(
 
       for (const rating of instructor.lowRatings) {
         const formattedDate = formatDate(rating.lessonDate);
+        const feedbackText = rating.feedback ? truncateText(rating.feedback, 200) : "";
 
         detailsContent += `
                     <tr>
-                      <td style="padding: 10px; background-color: #fff5f5; border-left: 3px solid #fc8181; margin-bottom: 10px;">
+                      <td style="padding: 10px; background-color: ${colors.ratingBox.bg}; border-left: 3px solid ${colors.ratingBox.border}; margin-bottom: 10px;">
                         <table width="100%" border="0" cellspacing="0" cellpadding="0">
                           <tr>
-                            <td style="font-size: 14px; font-family: 'PT Sans', Arial, sans-serif;">
+                            <td style="font-size: 14px; font-family: 'PT Sans', Arial, sans-serif; padding: 6px; line-height: 20px;">
                               ${renderStars(rating.rating)}
                             </td>
                           </tr>
                           <tr>
-                            <td style="font-size: 12px; color: #718096; font-family: 'PT Sans', Arial, sans-serif; padding-top: 5px;">
-                              ${t.lessonLabel} ${formattedDate} | ${t.studentLabel} ${rating.studentName}
+                            <td style="font-size: 12px; color: ${colors.text.muted}; font-family: 'PT Sans', Arial, sans-serif; padding: 6px; line-height: 20px;">
+                              ${t.lessonLabel} ${formattedDate} | ${t.studentLabel} ${escapeHtml(rating.studentName)}
                             </td>
                           </tr>
                           ${
-                            rating.feedback
+                            feedbackText
                               ? `
                           <tr>
-                            <td style="font-size: 13px; font-style: italic; color: #4a5568; font-family: 'PT Sans', Arial, sans-serif; padding-top: 8px;">
-                              "${rating.feedback}"
+                            <td style="font-size: 13px; font-style: italic; color: #4a5568; font-family: 'PT Sans', Arial, sans-serif; padding: 6px; line-height: 20px; word-break: break-word;">
+                              "${escapeHtml(feedbackText)}"
                             </td>
                           </tr>
                           `

@@ -4,6 +4,8 @@
  */
 
 import { buildEmailTemplate } from "./base-template.js";
+import { buildDetailRow, escapeHtml } from "./helpers.js";
+import { emailTheme } from "./theme.js";
 import type { EmailCompanyData, LessonCancelledEmailData } from "./types.js";
 
 /**
@@ -31,18 +33,6 @@ const translations = {
 };
 
 /**
- * Build a detail row for the lesson info
- */
-function buildDetailRow(label: string, value: string): string {
-  return `
-    <tr>
-      <td style="padding: 6px 10px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px; width: 120px;">${label}</td>
-      <td style="padding: 6px 10px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; font-size: 14px;">${value}</td>
-    </tr>
-  `;
-}
-
-/**
  * Generate the lesson cancelled email HTML
  */
 export function lessonCancelledEmail(
@@ -60,6 +50,7 @@ export function lessonCancelledEmail(
     cancelledBy,
   } = data;
   const t = translations;
+  const { colors } = emailTheme;
 
   const description =
     cancelledBy === "student"
@@ -74,20 +65,20 @@ export function lessonCancelledEmail(
   const content = `
     <!-- Greeting -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
-        ${t.greeting(studentName)}
+      <td class="text-16 lh-26 a-center pb-15" style="font-size: 16px; color: ${colors.text.primary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 15px;">
+        ${t.greeting(escapeHtml(studentName))}
       </td>
     </tr>
     <!-- Description -->
     <tr>
-      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
+      <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
         ${description}
       </td>
     </tr>
     <!-- Cancelled Lesson Details Box -->
     <tr>
       <td class="pb-25" style="padding-bottom: 25px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8d7da; border-radius: 10px; border-left: 4px solid #dc3545;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${colors.error.bg}; border-radius: 10px; border-left: 4px solid ${colors.error.border};">
           <tr>
             <td style="padding: 20px;">
               <table width="100%" border="0" cellspacing="0" cellpadding="0">
@@ -107,7 +98,7 @@ export function lessonCancelledEmail(
         ? `
     <!-- Apology Note -->
     <tr>
-      <td class="text-14 lh-22 a-center pb-20" style="font-size: 14px; color: #dc3545; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center; padding-bottom: 20px; font-weight: bold;">
+      <td class="text-14 lh-22 a-center pb-20" style="font-size: 14px; color: ${colors.text.error}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center; padding-bottom: 20px; font-weight: bold;">
         ${t.apologyNote}
       </td>
     </tr>
@@ -116,13 +107,13 @@ export function lessonCancelledEmail(
     }
     <!-- Rebook Note -->
     <tr>
-      <td class="text-14 lh-22 a-center pb-20" style="font-size: 14px; color: #0a3172; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center; padding-bottom: 20px; font-weight: bold;">
+      <td class="text-14 lh-22 a-center pb-20" style="font-size: 14px; color: ${colors.text.brand}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center; padding-bottom: 20px; font-weight: bold;">
         ${t.rebookNote}
       </td>
     </tr>
     <!-- Questions Note -->
     <tr>
-      <td class="text-14 lh-22 a-center" style="font-size: 14px; color: #6e6e6e; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center;">
+      <td class="text-14 lh-22 a-center" style="font-size: 14px; color: ${colors.text.secondary}; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 22px; text-align: center;">
         ${t.questionsNote}
       </td>
     </tr>
