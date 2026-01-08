@@ -1,0 +1,189 @@
+import { jest, describe, it, expect, beforeAll, beforeEach } from "@jest/globals";
+
+// Mock the payment reminder service
+const mockProcessPaymentRemindersService = jest.fn();
+
+jest.unstable_mockModule("../../../src/services/db/fahrschule/paymentReminderService.js", () => ({
+  __esModule: true,
+  processPaymentRemindersService: mockProcessPaymentRemindersService,
+}));
+
+// Mock session service
+jest.unstable_mockModule("../../../src/services/db/auth/session-service.js", () => ({
+  __esModule: true,
+  createAuditLogService: jest.fn(),
+}));
+
+// Mock node-cron
+jest.unstable_mockModule("node-cron", () => ({
+  __esModule: true,
+  default: {
+    schedule: jest.fn(() => ({
+      stop: jest.fn(),
+    })),
+    getTasks: jest.fn(() => new Map()),
+  },
+}));
+
+// Mock logger
+jest.unstable_mockModule("../../../src/utils/logger.js", () => ({
+  __esModule: true,
+  logger: {
+    info: jest.fn(),
+    error: jest.fn(),
+    warn: jest.fn(),
+  },
+}));
+
+describe("Payment Reminder Job", () => {
+  let paymentReminderJob: typeof import("../../../src/jobs/payment-reminder.js");
+  let createAuditLogService: jest.Mock<any>;
+  let cron: any;
+
+  beforeAll(async () => {
+    const sessionModule = await import("../../../src/services/db/auth/session-service.js");
+    createAuditLogService = sessionModule.createAuditLogService as jest.Mock<any>;
+
+    cron = (await import("node-cron")).default;
+
+    paymentReminderJob = await import("../../../src/jobs/payment-reminder.js");
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe("executePaymentReminderJob", () => {
+    it("should process payment reminders successfully", async () => {
+      mockProcessPaymentRemindersService.mockResolvedValue({
+        processed: 10,
+        remindersCreated: 5,
+        bookingsRestricted: 2,
+        errors: [],
+      });
+      createAuditLogService.mockResolvedValue({});
+
+      await paymentReminderJob.executePaymentReminderJob();
+
+      expect(mockProcessPaymentRemindersService).toHaveBeenCalled();
+      expect(createAuditLogService).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "PAYMENT_REMINDER_JOB_SUCCESS",
+          entity: "PaymentReminder",
+          new_values: expect.objectContaining({
+            invoices_processed: 10,
+            reminders_created: 5,
+            bookings_restricted: 2,
+          }),
+        })
+      );
+    });
+
+    it("should log errors when reminders fail", async () => {
+      mockProcessPaymentRemindersService.mockResolvedValue({
+        processed: 5,
+        remindersCreated: 2,
+        bookingsRestricted: 0,
+        errors: ["Failed to send reminder to student-1", "Email service unavailable"],
+      });
+      createAuditLogService.mockResolvedValue({});
+
+      await paymentReminderJob.executePaymentReminderJob();
+
+      expect(createAuditLogService).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "PAYMENT_REMINDER_JOB_SUCCESS",
+          new_values: expect.objectContaining({
+            errors_count: 2,
+          }),
+        })
+      );
+    });
+
+    it("should handle service errors and create failure audit log", async () => {
+      const error = new Error("Database connection failed");
+      mockProcessPaymentRemindersService.mockRejectedValue(error);
+      createAuditLogService.mockResolvedValue({});
+
+      await expect(paymentReminderJob.executePaymentReminderJob()).rejects.toThrow(
+        "Database connection failed"
+      );
+
+      expect(createAuditLogService).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "PAYMENT_REMINDER_JOB_FAILED",
+          entity: "PaymentReminder",
+          new_values: expect.objectContaining({
+            error: "Database connection failed",
+          }),
+        })
+      );
+    });
+
+    it("should handle audit log creation failure gracefully", async () => {
+      mockProcessPaymentRemindersService.mockResolvedValue({
+        processed: 5,
+        remindersCreated: 3,
+        bookingsRestricted: 1,
+        errors: [],
+      });
+      createAuditLogService.mockRejectedValue(new Error("Audit log failed"));
+
+      // Should not throw even if audit log fails
+      await expect(paymentReminderJob.executePaymentReminderJob()).resolves.not.toThrow();
+    });
+  });
+
+  describe("startPaymentReminderJob", () => {
+    it("should schedule the cron job", () => {
+      paymentReminderJob.startPaymentReminderJob();
+
+      expect(cron.schedule).toHaveBeenCalledWith(
+        "0 9 * * *", // Every day at 9:00 AM
+        expect.any(Function)
+      );
+    });
+  });
+
+  describe("stopPaymentReminderJob", () => {
+    it("should stop the job gracefully", () => {
+      // Call stop (may or may not have task running)
+      expect(() => {
+        paymentReminderJob.stopPaymentReminderJob();
+      }).not.toThrow();
+    });
+  });
+
+  describe("isPaymentReminderJobRunning", () => {
+    it("should return job running status", () => {
+      const isRunning = paymentReminderJob.isPaymentReminderJobRunning();
+
+      expect(typeof isRunning).toBe("boolean");
+    });
+  });
+
+  describe("triggerPaymentReminderJob", () => {
+    it("should trigger job manually", async () => {
+      mockProcessPaymentRemindersService.mockResolvedValue({
+        processed: 3,
+        remindersCreated: 2,
+        bookingsRestricted: 0,
+        errors: [],
+      });
+      createAuditLogService.mockResolvedValue({});
+
+      await expect(paymentReminderJob.triggerPaymentReminderJob()).resolves.not.toThrow();
+
+      expect(mockProcessPaymentRemindersService).toHaveBeenCalled();
+    });
+
+    it("should propagate errors on manual trigger", async () => {
+      mockProcessPaymentRemindersService.mockRejectedValue(new Error("Service unavailable"));
+      createAuditLogService.mockResolvedValue({});
+
+      await expect(paymentReminderJob.triggerPaymentReminderJob()).rejects.toThrow(
+        "Service unavailable"
+      );
+    });
+  });
+});

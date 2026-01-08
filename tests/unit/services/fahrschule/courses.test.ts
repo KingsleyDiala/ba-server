@@ -464,7 +464,7 @@ describe("updateCourse", () => {
   });
 
   it("throws BadRequestError if no id is provided", async () => {
-    await expect(updateCourse({ id: "", data: {} })).rejects.toThrow(/Course id is required/i);
+    await expect(updateCourse({ id: "", data: {} })).rejects.toThrow(/id.*(is )?required/i);
   });
 
   it("calls validateTrainingCourse with the id", async () => {

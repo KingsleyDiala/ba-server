@@ -24,6 +24,7 @@
     "test:coverage": "NODE_OPTIONS=--experimental-vm-modules jest --coverage --detectOpenHandles",
     "test:coverage:unit": "NODE_OPTIONS=--experimental-vm-modules jest --testPathPattern=tests/unit --coverage --detectOpenHandles",
     "test:ci": "NODE_OPTIONS=--experimental-vm-modules jest --ci --coverage --watchAll=false --detectOpenHandles",
+    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.integration.config.js --runInBand --detectOpenHandles",
     "test:debug": "NODE_OPTIONS='--experimental-vm-modules --inspect-brk' jest --runInBand --no-cache --detectOpenHandles",
     "prepare": "husky install",
     "typecheck": "tsc --noEmit",

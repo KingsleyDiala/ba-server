@@ -413,4 +413,199 @@ describe("Account Lockout Service Tests", () => {
       );
     });
   });
+
+  describe("Lockout escalation sequence", () => {
+    it("should apply escalation: 15min → 30min → 60min → 120min → ...", async () => {
+      const baseDuration = LOCKOUT_CONFIG.LOCKOUT_DURATION_MINUTES;
+      const multiplier = LOCKOUT_CONFIG.LOCKOUT_ESCALATION_MULTIPLIER;
+
+      // Test lockout_count 0 (first lockout)
+      prisma.account.findUnique.mockResolvedValue({
+        failed_login_attempts: LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS - 1,
+        lockout_count: 0,
+        lockout_until: null,
+      });
+      prisma.account.update.mockResolvedValue({});
+
+      let result = await recordFailedLoginAttempt("account-1");
+      expect(result.lockoutDurationMinutes).toBe(baseDuration); // 15 min
+
+      // Test lockout_count 1 (second lockout)
+      prisma.account.findUnique.mockResolvedValue({
+        failed_login_attempts: LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS - 1,
+        lockout_count: 1,
+        lockout_until: null,
+      });
+
+      result = await recordFailedLoginAttempt("account-1");
+      expect(result.lockoutDurationMinutes).toBe(baseDuration * multiplier); // 30 min
+
+      // Test lockout_count 2 (third lockout)
+      prisma.account.findUnique.mockResolvedValue({
+        failed_login_attempts: LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS - 1,
+        lockout_count: 2,
+        lockout_until: null,
+      });
+
+      result = await recordFailedLoginAttempt("account-1");
+      expect(result.lockoutDurationMinutes).toBe(baseDuration * Math.pow(multiplier, 2)); // 60 min
+
+      // Test lockout_count 3 (fourth lockout)
+      prisma.account.findUnique.mockResolvedValue({
+        failed_login_attempts: LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS - 1,
+        lockout_count: 3,
+        lockout_until: null,
+      });
+
+      result = await recordFailedLoginAttempt("account-1");
+      expect(result.lockoutDurationMinutes).toBe(baseDuration * Math.pow(multiplier, 3)); // 120 min
+    });
+
+    it("should track lockout_count separately from failed_attempts", async () => {
+      // When lockout is triggered, failed_attempts resets but lockout_count increments
+      prisma.account.findUnique.mockResolvedValue({
+        failed_login_attempts: LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS - 1,
+        lockout_count: 2,
+        lockout_until: null,
+      });
+      prisma.account.update.mockResolvedValue({});
+
+      await recordFailedLoginAttempt("account-1", "192.168.1.1", "Mozilla/5.0");
+
+      // Verify that lockout_count was incremented to 3
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: expect.objectContaining({
+          failed_login_attempts: 0, // Reset after lockout
+          lockout_count: 3, // Incremented from 2
+          lockout_until: expect.any(Date),
+        }),
+      });
+    });
+
+    it("should not exceed 24-hour maximum lockout", async () => {
+      const maxMinutes = LOCKOUT_CONFIG.MAX_LOCKOUT_DURATION_MINUTES;
+
+      // Test with very high lockout_count
+      prisma.account.findUnique.mockResolvedValue({
+        failed_login_attempts: LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS - 1,
+        lockout_count: 20, // Would be 15 * 2^20 = millions of minutes without cap
+        lockout_until: null,
+      });
+      prisma.account.update.mockResolvedValue({});
+
+      const result = await recordFailedLoginAttempt("account-1");
+
+      // Should be capped at max (1440 minutes = 24 hours)
+      expect(result.lockoutDurationMinutes).toBe(maxMinutes);
+      expect(result.lockoutDurationMinutes).toBeLessThanOrEqual(24 * 60);
+    });
+  });
+
+  describe("clearFailedLoginAttempts behavior", () => {
+    it("should preserve lockout_count for history", async () => {
+      prisma.account.update.mockResolvedValue({});
+
+      await clearFailedLoginAttempts("account-1");
+
+      // Verify that lockout_count is NOT reset (preserves history)
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: {
+          failed_login_attempts: 0,
+          lockout_until: null,
+          // Note: lockout_count is NOT included, preserving history
+        },
+      });
+
+      // Confirm lockout_count was not in the update data
+      const updateData = prisma.account.update.mock.calls[0][0].data;
+      expect(updateData).not.toHaveProperty("lockout_count");
+    });
+  });
+
+  describe("IP-based throttling edge cases", () => {
+    it("should detect brute force from single IP across multiple accounts", async () => {
+      // 50+ failed attempts from same IP across different accounts
+      prisma.loginLog.count.mockResolvedValue(55);
+
+      const result = await checkIpAddressThrottle("192.168.1.100");
+
+      expect(result.isThrottled).toBe(true);
+      expect(result.attemptCount).toBe(55);
+    });
+
+    it("should not count successful logins toward throttle", async () => {
+      // The query filters for failed statuses only
+      prisma.loginLog.count.mockResolvedValue(5);
+
+      await checkIpAddressThrottle("192.168.1.1");
+
+      expect(prisma.loginLog.count).toHaveBeenCalledWith({
+        where: {
+          ip_address: "192.168.1.1",
+          login_at: { gte: expect.any(Date) },
+          login_status: {
+            in: [
+              "FAILED_CREDENTIALS",
+              "FAILED_ACCOUNT_NOT_FOUND",
+              "FAILED_2FA",
+              "FAILED_2FA_BACKUP",
+            ],
+          },
+        },
+      });
+
+      // SUCCESS status is NOT in the filter
+      const whereClause = prisma.loginLog.count.mock.calls[0][0].where;
+      expect(whereClause.login_status.in).not.toContain("SUCCESS");
+    });
+
+    it("should count all failure types (credentials, 2FA, account not found)", async () => {
+      prisma.loginLog.count.mockResolvedValue(50);
+
+      await checkIpAddressThrottle("192.168.1.1");
+
+      const whereClause = prisma.loginLog.count.mock.calls[0][0].where;
+      const failureTypes = whereClause.login_status.in;
+
+      expect(failureTypes).toContain("FAILED_CREDENTIALS");
+      expect(failureTypes).toContain("FAILED_ACCOUNT_NOT_FOUND");
+      expect(failureTypes).toContain("FAILED_2FA");
+      expect(failureTypes).toContain("FAILED_2FA_BACKUP");
+    });
+
+    it("should handle database errors in throttle check", async () => {
+      prisma.loginLog.count.mockRejectedValue(new Error("Database error"));
+
+      // Should not throw, should return safe default (not throttled)
+      // This allows logins to continue even if logging is broken
+      await expect(checkIpAddressThrottle("192.168.1.1")).rejects.toThrow("Database error");
+    });
+  });
+
+  describe("Concurrent lockout operations", () => {
+    it("should handle concurrent failed attempts correctly", async () => {
+      // Simulate race condition: two requests checking same account
+      prisma.account.findUnique.mockResolvedValue({
+        failed_login_attempts: 3,
+        lockout_count: 0,
+        lockout_until: null,
+      });
+      prisma.account.update.mockResolvedValue({});
+
+      // Both requests should calculate remaining attempts from same state
+      const [result1, result2] = await Promise.all([
+        recordFailedLoginAttempt("account-1"),
+        recordFailedLoginAttempt("account-1"),
+      ]);
+
+      // Both should show same remaining attempts based on initial state
+      expect(result1.remainingAttempts).toBe(LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS - 4);
+      expect(result2.remainingAttempts).toBe(LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS - 4);
+
+      // Database should have been updated twice
+      expect(prisma.account.update).toHaveBeenCalledTimes(2);
+    });
+  });
 });

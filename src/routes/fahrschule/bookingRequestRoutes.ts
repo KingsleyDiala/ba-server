@@ -76,6 +76,38 @@ bookingRequestRoutes.get(
 // Get pending count for instructor (must be before /:id route)
 bookingRequestRoutes.get("/pending-count", authenticateAccount, getPendingCountHandler);
 
+// ============================================================================
+// Reschedule Request Routes (must be before /:id route)
+// ============================================================================
+
+// Get pending reschedule requests for a student
+bookingRequestRoutes.get(
+  "/reschedule-requests",
+  authenticateAccount,
+  getStudentRescheduleRequestsHandler
+);
+
+// Get pending reschedule requests count for a student
+bookingRequestRoutes.get(
+  "/reschedule-requests/count",
+  authenticateAccount,
+  getStudentRescheduleRequestsCountHandler
+);
+
+// Get reschedule requests created by an instructor (to track status)
+bookingRequestRoutes.get(
+  "/instructor-reschedule-requests",
+  authenticateAccount,
+  getInstructorRescheduleRequestsHandler
+);
+
+// Get reschedule requests count for an instructor
+bookingRequestRoutes.get(
+  "/instructor-reschedule-requests/count",
+  authenticateAccount,
+  getInstructorRescheduleRequestsCountHandler
+);
+
 // Get all booking requests with filters
 bookingRequestRoutes.get(
   "/",
@@ -94,7 +126,7 @@ bookingRequestRoutes.post(
   createBookingRequestHandler
 );
 
-// Get a single booking request
+// Get a single booking request (must be after all named routes)
 bookingRequestRoutes.get("/:id", authenticateAccount, getBookingRequestHandler);
 
 // Cancel a booking request (Student)
@@ -124,38 +156,6 @@ bookingRequestRoutes.patch(
   rejectBookingRequestValidatorMiddleware,
   auditLogMiddleware("BookingRequest"),
   rejectBookingRequestHandler
-);
-
-// ============================================================================
-// Reschedule Request Routes
-// ============================================================================
-
-// Get pending reschedule requests for a student (must be before /:id routes)
-bookingRequestRoutes.get(
-  "/reschedule-requests",
-  authenticateAccount,
-  getStudentRescheduleRequestsHandler
-);
-
-// Get pending reschedule requests count for a student
-bookingRequestRoutes.get(
-  "/reschedule-requests/count",
-  authenticateAccount,
-  getStudentRescheduleRequestsCountHandler
-);
-
-// Get reschedule requests created by an instructor (to track status)
-bookingRequestRoutes.get(
-  "/instructor-reschedule-requests",
-  authenticateAccount,
-  getInstructorRescheduleRequestsHandler
-);
-
-// Get reschedule requests count for an instructor
-bookingRequestRoutes.get(
-  "/instructor-reschedule-requests/count",
-  authenticateAccount,
-  getInstructorRescheduleRequestsCountHandler
 );
 
 // Create a reschedule request (Instructor)

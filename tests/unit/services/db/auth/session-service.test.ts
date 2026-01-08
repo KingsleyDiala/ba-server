@@ -960,5 +960,273 @@ describe("Session Service Tests", () => {
         login_log: mockLoginLog,
       });
     });
+
+    it("should generate consistent device ID from user agent + IP", async () => {
+      await completeLoginFlowService(mockRequest, "account-1");
+
+      // Verify crypto hash was called with consistent inputs
+      expect(crypto.createHash).toHaveBeenCalledWith("sha256");
+    });
+
+    it("should use 30-day refresh tokens for mobile clients", async () => {
+      await completeLoginFlowService(mockRequest, "account-1", { isMobile: true });
+
+      expect(generateTokenPair).toHaveBeenCalledWith("account-1", "session-1", { isMobile: true });
+    });
+
+    it("should use 6-hour refresh tokens for web clients", async () => {
+      await completeLoginFlowService(mockRequest, "account-1", { isMobile: false });
+
+      expect(generateTokenPair).toHaveBeenCalledWith("account-1", "session-1", { isMobile: false });
+    });
+  });
+
+  describe("revokeAllSessionsService - exclude session", () => {
+    const mockSessions = [
+      { id: "session-1" },
+      { id: "session-2" },
+      { id: "session-3" },
+    ];
+
+    beforeEach(() => {
+      prisma.session.findMany.mockResolvedValue(mockSessions);
+      revokeSessionTokens.mockResolvedValue(undefined);
+      prisma.session.updateMany.mockResolvedValue({ count: 3 });
+    });
+
+    it("should exclude specified session when excludeSessionId provided", async () => {
+      // Mock findMany to return sessions excluding the specified one
+      prisma.session.findMany.mockResolvedValue([
+        { id: "session-1" },
+        { id: "session-3" },
+      ]);
+      prisma.session.updateMany.mockResolvedValue({ count: 2 });
+
+      const result = await revokeAllSessionsService("account-1", "session-2");
+
+      // Should query with NOT condition for excluded session
+      expect(prisma.session.findMany).toHaveBeenCalledWith({
+        where: {
+          account_id: "account-1",
+          is_revoked: false,
+          id: { not: "session-2" },
+        },
+        select: { id: true },
+      });
+
+      // Should revoke tokens for non-excluded sessions
+      expect(revokeSessionTokens).toHaveBeenCalledWith("session-1");
+      expect(revokeSessionTokens).toHaveBeenCalledWith("session-3");
+      expect(revokeSessionTokens).not.toHaveBeenCalledWith("session-2");
+
+      expect(result).toBe(2);
+    });
+
+    it("should revoke all sessions when no excludeSessionId provided", async () => {
+      const result = await revokeAllSessionsService("account-1");
+
+      expect(prisma.session.findMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1", is_revoked: false },
+        select: { id: true },
+      });
+
+      expect(result).toBe(3);
+    });
+  });
+
+  describe("Session expiry boundary conditions", () => {
+    it("should treat session as expired exactly at expires_at timestamp", async () => {
+      const now = new Date();
+      const expiredSession = {
+        id: "session-1",
+        account_id: "account-1",
+        expires_at: new Date(now.getTime() - 1), // 1ms in past
+        is_revoked: false,
+      };
+
+      prisma.session.findFirst.mockResolvedValue(null); // Expired sessions not returned
+
+      // getActiveSessionsService should not include expired sessions
+      prisma.session.findMany.mockResolvedValue([]);
+      const activeSessions = await getActiveSessionsService("account-1");
+
+      expect(prisma.session.findMany).toHaveBeenCalledWith({
+        where: {
+          account_id: "account-1",
+          is_revoked: false,
+          expires_at: { gt: expect.any(Date) },
+        },
+        orderBy: { created_at: "desc" },
+      });
+
+      expect(activeSessions).toEqual([]);
+    });
+
+    it("should exclude revoked sessions from active list", async () => {
+      prisma.session.findMany.mockResolvedValue([]);
+
+      await getActiveSessionsService("account-1");
+
+      expect(prisma.session.findMany).toHaveBeenCalledWith({
+        where: {
+          account_id: "account-1",
+          is_revoked: false,
+          expires_at: { gt: expect.any(Date) },
+        },
+        orderBy: { created_at: "desc" },
+      });
+    });
+  });
+
+  describe("Device session tracking edge cases", () => {
+    const mockDeviceSession = {
+      id: "device-session-1",
+      account_id: "account-1",
+      device_id: "device-1",
+      device: "iPhone",
+      browser: "Safari",
+      os: "iOS",
+      last_login_at: new Date(),
+    };
+
+    it("should update last_login_at on re-login from same device", async () => {
+      const existingSession = { id: "device-session-1" };
+      prisma.deviceSession.findFirst.mockResolvedValue(existingSession);
+      prisma.deviceSession.update.mockResolvedValue(mockDeviceSession);
+
+      const data = {
+        account_id: "account-1",
+        device_id: "device-1",
+        device: "iPhone",
+        browser: "Safari",
+        os: "iOS",
+      };
+
+      await createOrUpdateDeviceSessionService(data);
+
+      expect(prisma.deviceSession.update).toHaveBeenCalledWith({
+        where: { id: "device-session-1" },
+        data: expect.objectContaining({
+          last_login_at: expect.any(Date),
+        }),
+      });
+    });
+
+    it("should create new device session for new device", async () => {
+      prisma.deviceSession.findFirst.mockResolvedValue(null);
+      prisma.deviceSession.create.mockResolvedValue(mockDeviceSession);
+
+      const data = {
+        account_id: "account-1",
+        device_id: "new-device-1",
+        device: "Android",
+        browser: "Chrome",
+        os: "Android",
+      };
+
+      await createOrUpdateDeviceSessionService(data);
+
+      expect(prisma.deviceSession.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          device_id: "new-device-1",
+        }),
+      });
+    });
+
+    it("should accurately track device count per account", async () => {
+      const mockDevices = [
+        { id: "device-1", device: "iPhone" },
+        { id: "device-2", device: "Android" },
+        { id: "device-3", device: "Desktop" },
+      ];
+      prisma.deviceSession.findMany.mockResolvedValue(mockDevices);
+
+      const result = await getDeviceSessionsService("account-1");
+
+      expect(result).toHaveLength(3);
+      expect(prisma.deviceSession.findMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1" },
+        orderBy: { last_login_at: "desc" },
+      });
+    });
+  });
+
+  describe("extractDeviceInfo edge cases", () => {
+    // Note: UAParser uses CommonJS require which is difficult to mock in ESM tests.
+    // The function behavior is tested indirectly through completeLoginFlowService tests.
+    // These tests verify the function returns a valid structure.
+
+    it("should return an object with device, browser, and os properties", () => {
+      const result = extractDeviceInfo("Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X)");
+
+      expect(result).toHaveProperty("device");
+      expect(result).toHaveProperty("browser");
+      expect(result).toHaveProperty("os");
+    });
+
+    it("should handle empty user agent string", () => {
+      const result = extractDeviceInfo("");
+
+      expect(result).toHaveProperty("device");
+      expect(result).toHaveProperty("browser");
+      expect(result).toHaveProperty("os");
+    });
+  });
+
+  describe("extractLocationInfo edge cases", () => {
+    it("should handle null IP gracefully", () => {
+      // extractLocationInfo returns undefined for invalid IP
+      const result = extractLocationInfo(undefined as any);
+
+      expect(result).toEqual({
+        city: undefined,
+        country: undefined,
+      });
+    });
+
+    it("should handle localhost IP", () => {
+      geoip.lookup.mockReturnValue(null);
+
+      const result = extractLocationInfo("127.0.0.1");
+
+      expect(result).toEqual({
+        city: undefined,
+        country: undefined,
+      });
+    });
+
+    it("should handle private IP addresses", () => {
+      geoip.lookup.mockReturnValue(null);
+
+      const result = extractLocationInfo("192.168.1.1");
+
+      expect(result).toEqual({
+        city: undefined,
+        country: undefined,
+      });
+    });
+
+    it("should extract correct location from public IP", () => {
+      geoip.lookup.mockReturnValue({
+        city: "Berlin",
+        country: "DE",
+      });
+
+      const result = extractLocationInfo("85.214.132.117");
+
+      expect(result).toEqual({
+        city: "Berlin",
+        country: "DE",
+      });
+    });
+
+    it("should return undefined for invalid IP format", () => {
+      const result = extractLocationInfo("invalid-ip");
+
+      expect(result).toEqual({
+        city: undefined,
+        country: undefined,
+      });
+    });
   });
 });

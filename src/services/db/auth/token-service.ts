@@ -387,11 +387,12 @@ export function setTokenCookies(
 
   // CRITICAL: Use lowercase 'none' not 'None'
   // For production cross-origin requests (e.g., Vercel frontend), use 'none'
-  // For development same-origin requests, use 'strict'
+  // For development cross-origin requests (localhost:3000 → localhost:8000), use 'lax'
+  // Note: 'strict' blocks cookies on cross-origin requests, causing auth failures in dev
   const cookieOptions = {
     httpOnly: true,
     secure: isProduction, // true in production (HTTPS required)
-    sameSite: (isProduction ? "none" : "strict") as "none" | "strict",
+    sameSite: (isProduction ? "none" : "lax") as "none" | "lax",
     path: "/",
     // DO NOT set domain - let browser handle it for cross-origin
     // Only include domain if explicitly provided (usually for subdomain sharing)
