@@ -746,11 +746,13 @@ async function getStudentInstructorsService(id: string, options: { start?: strin
           ...(startDate && endDate
             ? {
                 // Ensure instructor has no conflicting training appointments in the range
+                // Exclude cancelled appointments - they should not block availability
                 training_appointments: {
                   none: {
                     OR: [
                       {
                         deleted_at: null,
+                        status: { not: "CANCELLED" },
                         start: { lt: endDate },
                         end: { gt: startDate },
                       },

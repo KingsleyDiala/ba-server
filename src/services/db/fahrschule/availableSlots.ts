@@ -146,11 +146,12 @@ async function getAvailableSlotsForDate(
     return []; // No availability for this day
   }
 
-  // Get existing appointments for this date
+  // Get existing appointments for this date (exclude cancelled appointments)
   const appointments = await client.trainingAppointment.findMany({
     where: {
       instructor_id: instructorId,
       deleted_at: null,
+      status: { not: "CANCELLED" },
       start: { gte: startOfDay(date) },
       end: { lte: endOfDay(date) },
     },
@@ -429,11 +430,12 @@ async function isSlotAvailable(
     return { available: false, reason: "Day is blocked" };
   }
 
-  // Check for existing appointment
+  // Check for existing appointment (exclude cancelled appointments)
   const existingAppointment = await client.trainingAppointment.findFirst({
     where: {
       instructor_id: instructorId,
       deleted_at: null,
+      status: { not: "CANCELLED" },
       OR: [
         {
           start: { lte: start },

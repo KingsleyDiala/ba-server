@@ -329,11 +329,12 @@ async function createBookingRequest(
     throw new Error("A pending booking request already exists for this time slot");
   }
 
-  // Check for existing appointment at this time
+  // Check for existing appointment at this time (exclude cancelled appointments)
   const existingAppointment = await client.trainingAppointment.findFirst({
     where: {
       instructor_id: data.instructor_id,
       deleted_at: null,
+      status: { not: "CANCELLED" },
       OR: [
         {
           start: { lte: data.requested_start },
@@ -1281,11 +1282,12 @@ async function createLessonOffer(
     throw new Error("Es gibt bereits eine ausstehende Anfrage für diesen Zeitraum");
   }
 
-  // Check for existing appointment at this time
+  // Check for existing appointment at this time (exclude cancelled appointments)
   const existingAppointment = await client.trainingAppointment.findFirst({
     where: {
       instructor_id: data.instructor_id,
       deleted_at: null,
+      status: { not: "CANCELLED" },
       OR: [
         {
           start: { lte: data.requested_start },

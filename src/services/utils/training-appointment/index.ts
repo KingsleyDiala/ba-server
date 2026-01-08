@@ -233,7 +233,12 @@ export function findOverlappingAppointment(
   excludeId: string | null = null
 ) {
   return appointments.find(appointment => {
+    // Skip excluded appointment (when updating)
     if (excludeId && appointment.id === excludeId) {
+      return false;
+    }
+    // Skip cancelled appointments - they should not block new bookings
+    if (appointment.status === "CANCELLED") {
       return false;
     }
     const appointmentStart = parseISO(appointment.start.toISOString());

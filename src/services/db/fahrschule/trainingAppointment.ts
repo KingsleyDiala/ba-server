@@ -403,7 +403,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
       const instructor = await tx.drivingInstructor.findUnique({
         where: { id: payload.instructor, deleted_at: null },
         select: {
-          training_appointments: { where: { deleted_at: null } },
+          training_appointments: { where: { deleted_at: null, status: { not: "CANCELLED" } } },
           lessons: { where: { deleted_at: null } },
           availability: true,
           first_name: true,
@@ -733,6 +733,7 @@ async function updateDriveAppointment(
       signatureId?: string; // Accept signatureId from controller
       vehicle_mileage?: string;
       instructor_notes?: string;
+      cancellation_reason?: string; // Reason for cancellation
     }
   >,
   language: string = "en"
@@ -747,7 +748,7 @@ async function updateDriveAppointment(
           instructor: {
             include: {
               availability: true,
-              training_appointments: true,
+              training_appointments: { where: { deleted_at: null, status: { not: "CANCELLED" } } },
               lessons: true,
             },
           },
@@ -761,6 +762,11 @@ async function updateDriveAppointment(
       // --- Handle cancellation and refund ---
       if (payload.status && payload.status === TrainingAppointmentStatus.CANCELLED) {
         const localizedSm = createServiceMessages(language);
+
+        // Require cancellation reason
+        if (!payload.cancellation_reason || payload.cancellation_reason.trim().length < 3) {
+          throw new BadRequestError(localizedSm.custom("appointment.cancellation_reason_required"));
+        }
 
         // Check if appointment is already cancelled
         if (current.status === TrainingAppointmentStatus.CANCELLED) {
@@ -802,6 +808,7 @@ async function updateDriveAppointment(
               data: {
                 status: payload.status,
                 is_payment_refunded: true,
+                cancellation_reason: payload.cancellation_reason,
               },
               include: trainingAppointmentInclude,
             });
@@ -815,6 +822,7 @@ async function updateDriveAppointment(
             data: {
               status: payload.status,
               is_payment_refunded: false,
+              cancellation_reason: payload.cancellation_reason,
             },
             include: trainingAppointmentInclude,
           });

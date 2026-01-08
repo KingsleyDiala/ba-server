@@ -818,12 +818,13 @@ async function checkConflictsForTimeSlot(
   const slotStart = new Date(`${dateStr}T${fromTime}:00`);
   const slotEnd = new Date(`${dateStr}T${tillTime}:00`);
 
-  // Find appointments that overlap with the time slot
+  // Find appointments that overlap with the time slot (exclude cancelled appointments)
   // An appointment overlaps if: appointment.start < slotEnd AND appointment.end > slotStart
   const appointments = await client.trainingAppointment.findMany({
     where: {
       instructor_id: instructorId,
       deleted_at: null,
+      status: { not: "CANCELLED" },
       AND: [{ start: { lt: slotEnd } }, { end: { gt: slotStart } }],
     },
     include: {
@@ -909,11 +910,12 @@ async function checkConflictsForDates(
     const dayStart = startOfDay(date);
     const dayEnd = endOfDay(date);
 
-    // Check for training appointments on this date
+    // Check for training appointments on this date (exclude cancelled appointments)
     const appointments = await client.trainingAppointment.findMany({
       where: {
         instructor_id: instructorId,
         deleted_at: null,
+        status: { not: "CANCELLED" },
         start: { gte: dayStart },
         end: { lte: dayEnd },
       },

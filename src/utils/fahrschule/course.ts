@@ -48,7 +48,7 @@ export async function validateInstructorAvailability(
     where: { id: instructorId },
     include: {
       availability: { where: { deleted_at: null } },
-      training_appointments: { where: { deleted_at: null } },
+      training_appointments: { where: { deleted_at: null, status: { not: "CANCELLED" } } },
       lessons: { where: { deleted_at: null } },
     },
   });
