@@ -81,7 +81,7 @@ jobs:
       - name: Run Prisma migrations on test database
         run: pnpm exec prisma migrate deploy
         env:
-          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          REMOTE_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
       - name: Run jest tests
         run: pnpm test
