@@ -21,10 +21,51 @@ export const testPrisma = new PrismaClient({
   },
 });
 
+// Track if database is available
+let databaseAvailable: boolean | null = null;
+
+/**
+ * Check if the test database is available
+ * Returns true if connection succeeds, false otherwise
+ */
+export async function isDatabaseAvailable(): Promise<boolean> {
+  if (databaseAvailable !== null) {
+    return databaseAvailable;
+  }
+
+  try {
+    await testPrisma.$connect();
+    await testPrisma.$disconnect();
+    databaseAvailable = true;
+    return true;
+  } catch {
+    console.log("⚠️  Test database not available - E2E tests will be skipped");
+    databaseAvailable = false;
+    return false;
+  }
+}
+
+/**
+ * Skip test if database is not available
+ * Use in beforeAll: await skipIfNoDatabaseConnection();
+ */
+export async function skipIfNoDatabaseConnection(): Promise<void> {
+  const available = await isDatabaseAvailable();
+  if (!available) {
+    throw new Error("SKIP_TEST: Database not available");
+  }
+}
+
 /**
  * Setup test database - run migrations and seed initial data
  */
 export async function setupTestDatabase(): Promise<void> {
+  // Check if database is available first
+  const available = await isDatabaseAvailable();
+  if (!available) {
+    throw new Error("SKIP_TEST: Database not available at " + TEST_DATABASE_URL);
+  }
+
   try {
     // Connect to database
     await testPrisma.$connect();

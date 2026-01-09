@@ -6,6 +6,9 @@
  * - Account lockout after failed attempts
  * - Token generation and refresh
  * - Session management
+ *
+ * Note: These tests require a real PostgreSQL database. They will be skipped
+ * in CI environments without a database connection.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "@jest/globals";
@@ -17,11 +20,18 @@ import {
   teardownTestDatabase,
   cleanDatabase,
   testDataGenerators,
+  isDatabaseAvailable,
 } from "./setup.js";
 import bcrypt from "bcryptjs";
 import type { Express } from "express";
 
-describe("E2E: Authentication Flow (Real Database)", () => {
+// Check database availability before running tests
+const dbAvailable = await isDatabaseAvailable();
+
+// Skip all tests if database is not available
+const describeIfDb = dbAvailable ? describe : describe.skip;
+
+describeIfDb("E2E: Authentication Flow (Real Database)", () => {
   let app: Express;
   const testPassword = "Test@Password123";
   let hashedPassword: string;

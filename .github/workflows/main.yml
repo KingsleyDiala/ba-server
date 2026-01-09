@@ -11,6 +11,24 @@ jobs:
     # Name of the job as it will be displayed in GitHub
     name: Jest Tests
     runs-on: ubuntu-latest
+
+    # PostgreSQL service container for E2E tests
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        # Health checks to wait for PostgreSQL to be ready
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     env:
       # App environment variables
       PORT: ${{ secrets.PORT }}
@@ -26,6 +44,8 @@ jobs:
       REMOTE_DATABASE_URL: ${{ secrets.REMOTE_DATABASE_URL }}
       UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
       CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
+      # Test database URL for E2E tests
+      TEST_DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_db
       # PNPM optimization variables
       PNPM_CONFIG_PROGRESS: false
       PNPM_CONFIG_AUDIT: false
@@ -57,6 +77,11 @@ jobs:
 
       - name: Generate Prisma client
         run: pnpm exec prisma generate
+
+      - name: Run Prisma migrations on test database
+        run: pnpm exec prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
       - name: Run jest tests
         run: pnpm test

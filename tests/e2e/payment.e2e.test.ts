@@ -9,8 +9,8 @@
  * - Invoice payment marks PAID
  * - Refund creates reverse transaction
  *
- * Note: These tests use direct database operations to verify business logic
- * since API authentication would require complex session setup.
+ * Note: These tests require a real PostgreSQL database. They will be skipped
+ * in CI environments without a database connection.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "@jest/globals";
@@ -20,11 +20,18 @@ import {
   teardownTestDatabase,
   cleanDatabase,
   testDataGenerators,
+  isDatabaseAvailable,
 } from "./setup.js";
 import bcrypt from "bcryptjs";
 import { Decimal } from "@prisma/client/runtime/library";
 
-describe("E2E: Payment Processing Flow (Real Database)", () => {
+// Check database availability before running tests
+const dbAvailable = await isDatabaseAvailable();
+
+// Skip all tests if database is not available
+const describeIfDb = dbAvailable ? describe : describe.skip;
+
+describeIfDb("E2E: Payment Processing Flow (Real Database)", () => {
   const testPassword = "Test@Password123";
   let hashedPassword: string;
 

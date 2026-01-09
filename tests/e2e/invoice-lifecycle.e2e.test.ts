@@ -8,6 +8,9 @@
  * - Void with reason
  * - Credit note creation
  * - Audit log verification
+ *
+ * Note: These tests require a real PostgreSQL database. They will be skipped
+ * in CI environments without a database connection.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "@jest/globals";
@@ -19,12 +22,19 @@ import {
   teardownTestDatabase,
   cleanDatabase,
   testDataGenerators,
+  isDatabaseAvailable,
 } from "./setup.js";
 import bcrypt from "bcryptjs";
 import type { Express } from "express";
 import { Decimal } from "@prisma/client/runtime/library";
 
-describe("E2E: Invoice Lifecycle Flow (Real Database)", () => {
+// Check database availability before running tests
+const dbAvailable = await isDatabaseAvailable();
+
+// Skip all tests if database is not available
+const describeIfDb = dbAvailable ? describe : describe.skip;
+
+describeIfDb("E2E: Invoice Lifecycle Flow (Real Database)", () => {
   let app: Express;
   const testPassword = "Test@Password123";
   let hashedPassword: string;
