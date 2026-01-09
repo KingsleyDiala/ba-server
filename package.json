@@ -47,7 +47,6 @@
   "license": "ISC",
   "devDependencies": {
     "@jest/globals": "^30.2.0",
-    "@types/bcrypt": "^5.0.2",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/ejs": "^3.1.5",
@@ -93,7 +92,6 @@
     "@types/geoip-lite": "^1.4.4",
     "@types/ua-parser-js": "^0.7.39",
     "axios": "^1.13.2",
-    "bcrypt": "^5.1.1",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

@@ -20,7 +20,7 @@ import {
   cleanDatabase,
   testDataGenerators,
 } from "./setup.js";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import type { Express } from "express";
 import { Decimal } from "@prisma/client/runtime/library";
 

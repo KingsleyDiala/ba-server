@@ -21,7 +21,7 @@ import {
   cleanDatabase,
   testDataGenerators,
 } from "./setup.js";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import { Decimal } from "@prisma/client/runtime/library";
 
 describe("E2E: Payment Processing Flow (Real Database)", () => {

@@ -18,7 +18,7 @@ import {
   cleanDatabase,
   testDataGenerators,
 } from "./setup.js";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import type { Express } from "express";
 
 describe("E2E: Authentication Flow (Real Database)", () => {

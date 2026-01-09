@@ -22,7 +22,7 @@ import {
   cleanDatabase,
   testDataGenerators,
 } from "./setup.js";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import type { Express } from "express";
 import { env } from "../../src/config/env.js";
