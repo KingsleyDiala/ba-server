@@ -19,6 +19,14 @@ jest.unstable_mockModule("../../../src/services/db/fahrschule/paymentService.js"
   recordInvoicePaymentService: jest.fn(),
 }));
 
+// Mock cash payment service
+jest.unstable_mockModule("../../../src/services/db/fahrschule/cashPaymentService.js", () => ({
+  __esModule: true,
+  recordCashPaymentService: jest.fn(),
+  getStudentCashPaymentsService: jest.fn(),
+  CashPaymentMethod: {},
+}));
+
 // Mock translation helpers
 jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", () => ({
   __esModule: true,
@@ -32,11 +40,17 @@ jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", ()
 
 jest.unstable_mockModule("../../../src/utils/translate.js", () => ({
   __esModule: true,
+  DEFAULT_LANGUAGE: "en",
   translateSuccess: jest.fn(
     (key: string, _lang: string, params?: Record<string, any>) =>
       `Success: ${key} ${params ? JSON.stringify(params) : ""}`
   ),
   translateError: jest.fn((key: string) => `Error: ${key}`),
+  createTranslationHelpers: jest.fn(() => ({
+    tError: jest.fn((key: string) => `Error: ${key}`),
+    tSuccess: jest.fn((key: string) => `Success: ${key}`),
+    language: "en",
+  })),
 }));
 
 // Import mocked services
@@ -145,10 +159,11 @@ describe("Payment Controller Tests", () => {
       mockReq.params = { studentId: "student-1" };
       mockReq.query = {};
 
+      // Include Prisma relation fields that get transformed
       const mockResult = {
         transactions: [
-          { id: "tx-1", amount: new Decimal(100), type: "TOP_UP" },
-          { id: "tx-2", amount: new Decimal(-50), type: "DEDUCTION" },
+          { id: "tx-1", amount: new Decimal(100), type: "TOP_UP", other_CreditTransaction: [], CreditTransaction: null },
+          { id: "tx-2", amount: new Decimal(-50), type: "DEDUCTION", other_CreditTransaction: [], CreditTransaction: null },
         ],
         total: 2,
       };
@@ -163,9 +178,16 @@ describe("Payment Controller Tests", () => {
         startDate: undefined,
         endDate: undefined,
       });
+      // Controller transforms transactions (renames Prisma relation fields)
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
-        data: mockResult,
+        data: {
+          transactions: [
+            { id: "tx-1", amount: new Decimal(100), type: "TOP_UP", refund_transactions: [], original_transaction: null },
+            { id: "tx-2", amount: new Decimal(-50), type: "DEDUCTION", refund_transactions: [], original_transaction: null },
+          ],
+          total: 2,
+        },
       });
     });
 
@@ -204,11 +226,14 @@ describe("Payment Controller Tests", () => {
         gateway_reference: "pi_123456",
       };
 
+      // Mock includes Prisma relation fields
       const mockTransaction = {
         id: "tx-1",
         amount: new Decimal(100),
         type: "TOP_UP",
         student_id: "student-1",
+        other_CreditTransaction: [],
+        CreditTransaction: null,
       };
       paymentService.createTopUpService.mockResolvedValue(mockTransaction);
 
@@ -222,11 +247,15 @@ describe("Payment Controller Tests", () => {
         gateway_reference: "pi_123456",
       });
       expect(mockRes.status).toHaveBeenCalledWith(201);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: true,
-        message: expect.stringContaining("payment.top_up_success"),
-        data: mockTransaction,
-      });
+      // Controller transforms Prisma fields (Decimal serializes to string via JSON)
+      expect(mockRes.json).toHaveBeenCalled();
+      const jsonCall = mockRes.json.mock.calls[0][0];
+      expect(jsonCall.success).toBe(true);
+      expect(jsonCall.message).toContain("payment.top_up_success");
+      expect(jsonCall.data.id).toBe("tx-1");
+      expect(jsonCall.data.amount.toString()).toBe("100");
+      expect(jsonCall.data.type).toBe("TOP_UP");
+      expect(jsonCall.data.student_id).toBe("student-1");
     });
   });
 
@@ -267,11 +296,14 @@ describe("Payment Controller Tests", () => {
         reason: "Customer request",
       };
 
+      // Mock includes Prisma relation fields
       const mockRefund = {
         id: "tx-refund",
         amount: new Decimal(25),
         type: "REFUND",
         original_transaction_id: "tx-original",
+        other_CreditTransaction: [],
+        CreditTransaction: null,
       };
       paymentService.createRefundService.mockResolvedValue(mockRefund);
 
@@ -283,11 +315,15 @@ describe("Payment Controller Tests", () => {
         reason: "Customer request",
       });
       expect(mockRes.status).toHaveBeenCalledWith(201);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: true,
-        message: expect.stringContaining("payment.refund_processed"),
-        data: mockRefund,
-      });
+      // Controller transforms Prisma fields (Decimal serializes to string via JSON)
+      expect(mockRes.json).toHaveBeenCalled();
+      const jsonCall = mockRes.json.mock.calls[0][0];
+      expect(jsonCall.success).toBe(true);
+      expect(jsonCall.message).toContain("payment.refund_processed");
+      expect(jsonCall.data.id).toBe("tx-refund");
+      expect(jsonCall.data.amount.toString()).toBe("25");
+      expect(jsonCall.data.type).toBe("REFUND");
+      expect(jsonCall.data.original_transaction_id).toBe("tx-original");
     });
   });
 

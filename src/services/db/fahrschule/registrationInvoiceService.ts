@@ -78,10 +78,14 @@ export interface CreateRegistrationInvoiceResult {
 /**
  * Create a registration invoice for a student from auto-booked fees
  *
+ * IMPORTANT: This function is atomic - invoice creation, line items, and
+ * transaction linking are all wrapped in a single database transaction.
+ * If any operation fails, all changes are rolled back.
+ *
  * @param studentId - The student's ID
  * @param transactions - Array of CreditTransactions from auto-booking
  * @param totalAmount - Total amount of all transactions
- * @param tx - Optional transaction client for atomic operations
+ * @param tx - Optional transaction client for atomic operations (if already in a transaction)
  * @returns The created invoice with line items
  */
 export async function createRegistrationInvoiceService(
@@ -90,12 +94,32 @@ export async function createRegistrationInvoiceService(
   totalAmount: Decimal,
   tx?: Prisma.TransactionClient
 ): Promise<CreateRegistrationInvoiceResult> {
-  const client = tx || prisma;
-
   if (transactions.length === 0) {
     throw new Error("Cannot create invoice with no transactions");
   }
 
+  // If already in a transaction, use the provided client
+  // Otherwise, wrap everything in a new transaction for atomicity
+  if (tx) {
+    return executeCreateRegistrationInvoice(studentId, transactions, totalAmount, tx);
+  }
+
+  // Wrap in transaction for atomicity
+  return prisma.$transaction(async txClient => {
+    return executeCreateRegistrationInvoice(studentId, transactions, totalAmount, txClient);
+  });
+}
+
+/**
+ * Internal implementation - executes the registration invoice creation
+ * Must always be called within a transaction context
+ */
+async function executeCreateRegistrationInvoice(
+  studentId: string,
+  transactions: CreditTransaction[],
+  totalAmount: Decimal,
+  client: Prisma.TransactionClient
+): Promise<CreateRegistrationInvoiceResult> {
   // Get student information for the invoice
   const student = await client.student.findUnique({
     where: { id: studentId },

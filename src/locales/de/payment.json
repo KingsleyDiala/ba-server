@@ -16,7 +16,8 @@
     "top_up_success": "Konto mit €{{amount}} aufgeladen",
     "refund_processed": "Erstattung von €{{amount}} erfolgreich verarbeitet",
     "auto_applied": "Zahlung automatisch auf {{count}} offene Rechnung(en) angewendet",
-    "restriction_lifted": "Buchungssperre wurde aufgehoben"
+    "restriction_lifted": "Buchungssperre wurde aufgehoben",
+    "cash_received": "Zahlung von €{{amount}} erhalten. Quittung {{receipt_number}} wurde erstellt."
   },
   "coupon": {
     "created": "Gutschein erfolgreich erstellt",

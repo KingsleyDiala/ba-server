@@ -27,6 +27,40 @@ import {
   GetStudentDocumentsRequest,
 } from "@/types/api/studentController.js";
 
+// Helper to transform credit transaction relations for frontend compatibility
+// Renames Prisma relation fields to more intuitive names
+function transformCreditTransaction(transaction: any) {
+  if (!transaction) {
+    return transaction;
+  }
+  const { other_CreditTransaction, CreditTransaction, ...rest } = transaction;
+  return {
+    ...rest,
+    refund_transactions: other_CreditTransaction || [],
+    original_transaction: CreditTransaction || null,
+  };
+}
+
+// Transform all credit transactions in a student object
+function transformStudentCreditTransactions(student: any) {
+  if (!student) {
+    return student;
+  }
+  if (!student.credit_transactions) {
+    return student;
+  }
+
+  return {
+    ...student,
+    credit_transactions: student.credit_transactions.map(transformCreditTransaction),
+  };
+}
+
+// Transform an array of students
+function transformStudents(students: any[]) {
+  return students.map(transformStudentCreditTransactions);
+}
+
 // @desc        Get students
 // route        GET api/v1/students/
 // @access      Private
@@ -34,7 +68,8 @@ const getStudents: RequestHandler = asyncHandler(async (_, res, next) => {
   try {
     const record = await getAllStudentsService();
 
-    res.status(200).json(record);
+    // Transform credit transactions for frontend compatibility
+    res.status(200).json(transformStudents(record));
   } catch (error) {
     next(error);
   }
@@ -51,7 +86,8 @@ const getStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 
     const record = await getStudentService({ id: id, email: email, language });
 
-    res.status(200).json(record);
+    // Transform credit transactions for frontend compatibility
+    res.status(200).json(transformStudentCreditTransactions(record));
   } catch (error) {
     next(error);
   }
@@ -77,7 +113,8 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res, next) => {
       language,
     });
 
-    res.status(201).json(student);
+    // Transform credit transactions for frontend compatibility
+    res.status(201).json(transformStudentCreditTransactions(student));
   } catch (error) {
     next(error);
   }
@@ -96,7 +133,8 @@ const updateStudent: RequestHandler = asyncHandler(async (req, res, next) => {
     // Patch student with new data
     const updatedRecord = await updateStudentService(id, data);
 
-    res.status(200).json(updatedRecord);
+    // Transform credit transactions for frontend compatibility
+    res.status(200).json(transformStudentCreditTransactions(updatedRecord));
   } catch (error) {
     next(error);
   }

@@ -451,6 +451,7 @@ describe("PaymentService", () => {
             create: jest.fn<any>().mockResolvedValue(mockRefundTransaction),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(50) }),
             update: jest.fn(),
           },
           trainingInvoice: {
@@ -538,6 +539,7 @@ describe("PaymentService", () => {
             create: jest.fn<any>().mockResolvedValue(mockRefundTransaction),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ balance: new Decimal(100) }),
             update: jest.fn<any>().mockImplementation((args: any) => {
               capturedBalanceIncrement = args.data.balance?.increment;
               return {};
@@ -590,6 +592,7 @@ describe("PaymentService", () => {
             create: jest.fn<any>().mockResolvedValue(mockRefundTransaction),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ balance: new Decimal(-50) }),
             update: jest.fn<any>().mockImplementation((args: any) => {
               capturedBalanceIncrement = args.data.balance?.increment;
               return {};
@@ -640,6 +643,7 @@ describe("PaymentService", () => {
             create: jest.fn<any>().mockResolvedValue(mockRefundTransaction),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ balance: new Decimal(100) }),
             update: jest.fn<any>().mockImplementation((args: any) => {
               capturedBalanceIncrement = args.data.balance?.increment;
               return {};

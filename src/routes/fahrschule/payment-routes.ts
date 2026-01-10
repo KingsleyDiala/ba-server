@@ -7,6 +7,8 @@ import {
   createDeductionController,
   createRefundController,
   recordInvoicePaymentController,
+  recordCashPaymentController,
+  getStudentCashPaymentsController,
 } from "@/controllers/fahrschule/payment-controller.js";
 import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
@@ -14,6 +16,7 @@ import {
   deductionValidatorMiddleware,
   refundValidatorMiddleware,
   invoicePaymentValidatorMiddleware,
+  cashPaymentValidatorMiddleware,
 } from "@/middleware/validators/fahrschule/payment-validation-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
@@ -80,6 +83,24 @@ paymentRoutes.post(
   invoicePaymentValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   recordInvoicePaymentController
+);
+
+// Cash/Card/Bank transfer payment (generates Quittung)
+paymentRoutes.post(
+  "/cash",
+  authenticateAccount,
+  requirePermissions("MANAGE_PAYMENTS"),
+  cashPaymentValidatorMiddleware,
+  auditLogMiddleware("CreditTransaction"),
+  recordCashPaymentController
+);
+
+// Get student cash payments
+paymentRoutes.get(
+  "/students/:studentId/cash-payments",
+  authenticateAccount,
+  requirePermissions("MANAGE_PAYMENTS"),
+  getStudentCashPaymentsController
 );
 
 export default paymentRoutes;

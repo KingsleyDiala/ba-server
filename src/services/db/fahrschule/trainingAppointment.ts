@@ -48,6 +48,8 @@ import {
   findOverlappingAppointment,
   isInstructorUnavailable,
   refundToOriginalPayer,
+  createAppointmentCreditNote,
+  RefundResult,
 } from "@/services/utils/training-appointment/index.js";
 import { trainingAppointmentInclude } from "./include-objects.js";
 import {
@@ -1628,7 +1630,7 @@ async function cancelAppointment(
 ): Promise<CancelAppointmentResult> {
   const localizedSm = createServiceMessages(language);
 
-  return await prisma.$transaction(async tx => {
+  const result = await prisma.$transaction(async tx => {
     const appointment = await tx.trainingAppointment.findUnique({
       where: { id: appointmentId, deleted_at: null },
       include: {
@@ -1685,6 +1687,8 @@ async function cancelAppointment(
 
     // Handle refund/fee based on cancellation timing
     let feePercent = 0;
+    let refundResult: RefundResult | null = null;
+
     if (appointment.price && !appointment.price.isZero()) {
       if (isLateCancellation && lateCancellationFeePercent > 0) {
         // Late cancellation - apply fee
@@ -1693,12 +1697,12 @@ async function cancelAppointment(
           // Partial refund
           const refundPercent = 100 - lateCancellationFeePercent;
           const refundAmount = new Prisma.Decimal(appointment.price).mul(refundPercent).div(100);
-          await refundToOriginalPayer(tx, appointmentId, refundAmount);
+          refundResult = await refundToOriginalPayer(tx, appointmentId, refundAmount);
         }
         // If fee is 100%, no refund needed - amount is already charged
       } else {
         // Normal cancellation - full refund
-        await refundToOriginalPayer(tx, appointmentId, appointment.price);
+        refundResult = await refundToOriginalPayer(tx, appointmentId, appointment.price);
       }
     }
 
@@ -1728,8 +1732,40 @@ async function cancelAppointment(
       appointment: updatedAppointment,
       isLateCancellation,
       feePercent: isLateCancellation ? feePercent : undefined,
+      refundResult, // Include refund info for Gutschrift creation
     };
   });
+
+  // After transaction completes, create Gutschrift (credit note) if needed
+  if (result.refundResult?.needsGutschrift && result.refundResult.invoiceId) {
+    try {
+      const cancellationReason =
+        reason || (result.isLateCancellation ? "Verspätete Stornierung" : "Stornierung");
+      await createAppointmentCreditNote(
+        result.refundResult.invoiceId,
+        result.refundResult.refundAmount,
+        cancellationReason
+      );
+      console.log(
+        `✅ Gutschrift created for cancelled appointment ${appointmentId}: ${result.refundResult.refundAmount.toString()} EUR`
+      );
+    } catch (gutschriftError) {
+      // Log but don't fail the cancellation if Gutschrift fails
+      console.error(
+        `⚠️ Failed to create Gutschrift for appointment ${appointmentId}:`,
+        gutschriftError
+      );
+    }
+  }
+
+  // Return result without internal refundResult
+  return {
+    success: result.success,
+    message: result.message,
+    appointment: result.appointment,
+    isLateCancellation: result.isLateCancellation,
+    feePercent: result.feePercent,
+  };
 }
 
 export {

@@ -50,6 +50,7 @@ jest.unstable_mockModule(
     calculateOverlapMinutes: jest.fn().mockReturnValue(0),
     findOverlappingAppointment: jest.fn().mockReturnValue(null),
     isInstructorUnavailable: jest.fn().mockReturnValue(false),
+    createAppointmentCreditNote: jest.fn().mockResolvedValue(undefined),
   })
 );
 

@@ -8,6 +8,10 @@ import { CoverageCategory, Prisma } from "@prisma/client";
 /**
  * Invoice Line Item Service
  * Manages individual line items on training invoices for detailed billing
+ *
+ * IMPORTANT: All CRUD operations are atomic - line item changes and invoice
+ * total recalculations are wrapped in a single database transaction.
+ * If any operation fails, all changes are rolled back.
  */
 
 const invoiceLineItemInclude: Prisma.invoice_line_itemsInclude = {
@@ -34,87 +38,112 @@ async function getInvoiceLineItemService(id: string) {
   return record;
 }
 
+/**
+ * Create a new invoice line item and recalculate invoice totals
+ * ATOMIC: Line item creation and total recalculation happen in a single transaction
+ */
 async function createInvoiceLineItemService(data: InvoiceLineItemCreateInput) {
-  const invoice = await prisma.trainingInvoice.findUnique({
-    where: { id: data.invoice_id },
+  return prisma.$transaction(async tx => {
+    const invoice = await tx.trainingInvoice.findUnique({
+      where: { id: data.invoice_id },
+    });
+    if (!invoice) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Invoice"));
+    }
+
+    const unitPrice = new Decimal(data.unit_price);
+    const taxRate = data.tax_rate ? new Decimal(data.tax_rate) : new Decimal(0.19);
+    const quantity = data.quantity || 1;
+
+    const lineTotal = unitPrice.times(quantity);
+    const lineTax = lineTotal.times(taxRate);
+
+    const lineItem = await tx.invoice_line_items.create({
+      data: {
+        id: uuidv4(),
+        TrainingInvoice: { connect: { id: data.invoice_id } },
+        description: data.description,
+        quantity,
+        unit_price: unitPrice,
+        tax_rate: taxRate,
+        line_total: lineTotal,
+        line_tax: lineTax,
+        category: data.category || "ALL",
+        ...(data.appointment_id && { appointment_id: data.appointment_id }),
+        ...(data.class_id && { class_id: data.class_id }),
+      },
+      include: invoiceLineItemInclude,
+    });
+
+    await recalculateInvoiceTotals(data.invoice_id, tx);
+    return lineItem;
   });
-  if (!invoice) {
-    throw new NotFoundError(serviceMessages.validation.recordNotFound("Invoice"));
-  }
-
-  const unitPrice = new Decimal(data.unit_price);
-  const taxRate = data.tax_rate ? new Decimal(data.tax_rate) : new Decimal(0.19);
-  const quantity = data.quantity || 1;
-
-  const lineTotal = unitPrice.times(quantity);
-  const lineTax = lineTotal.times(taxRate);
-
-  const lineItem = await prisma.invoice_line_items.create({
-    data: {
-      id: uuidv4(),
-      TrainingInvoice: { connect: { id: data.invoice_id } },
-      description: data.description,
-      quantity,
-      unit_price: unitPrice,
-      tax_rate: taxRate,
-      line_total: lineTotal,
-      line_tax: lineTax,
-      category: data.category || "ALL",
-      ...(data.appointment_id && { appointment_id: data.appointment_id }),
-      ...(data.class_id && { class_id: data.class_id }),
-    },
-    include: invoiceLineItemInclude,
-  });
-
-  await recalculateInvoiceTotals(data.invoice_id);
-  return lineItem;
 }
 
+/**
+ * Update an invoice line item and recalculate invoice totals
+ * ATOMIC: Line item update and total recalculation happen in a single transaction
+ */
 async function updateInvoiceLineItemService(id: string, data: InvoiceLineItemUpdateInput) {
-  const existing = await prisma.invoice_line_items.findUnique({ where: { id } });
-  if (!existing) {
-    throw new NotFoundError(serviceMessages.validation.recordNotFound("Invoice line item"));
-  }
+  return prisma.$transaction(async tx => {
+    const existing = await tx.invoice_line_items.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Invoice line item"));
+    }
 
-  const unitPrice =
-    data.unit_price !== undefined ? new Decimal(data.unit_price) : existing.unit_price;
-  const taxRate = data.tax_rate !== undefined ? new Decimal(data.tax_rate) : existing.tax_rate;
-  const quantity = data.quantity !== undefined ? data.quantity : existing.quantity;
+    const unitPrice =
+      data.unit_price !== undefined ? new Decimal(data.unit_price) : existing.unit_price;
+    const taxRate = data.tax_rate !== undefined ? new Decimal(data.tax_rate) : existing.tax_rate;
+    const quantity = data.quantity !== undefined ? data.quantity : existing.quantity;
 
-  const lineTotal = unitPrice.times(quantity);
-  const lineTax = lineTotal.times(taxRate);
+    const lineTotal = unitPrice.times(quantity);
+    const lineTax = lineTotal.times(taxRate);
 
-  const lineItem = await prisma.invoice_line_items.update({
-    where: { id },
-    data: {
-      ...(data.description !== undefined && { description: data.description }),
-      ...(data.quantity !== undefined && { quantity: data.quantity }),
-      ...(data.unit_price !== undefined && { unit_price: unitPrice }),
-      ...(data.tax_rate !== undefined && { tax_rate: taxRate }),
-      ...(data.category !== undefined && { category: data.category }),
-      line_total: lineTotal,
-      line_tax: lineTax,
-    },
-    include: invoiceLineItemInclude,
+    const lineItem = await tx.invoice_line_items.update({
+      where: { id },
+      data: {
+        ...(data.description !== undefined && { description: data.description }),
+        ...(data.quantity !== undefined && { quantity: data.quantity }),
+        ...(data.unit_price !== undefined && { unit_price: unitPrice }),
+        ...(data.tax_rate !== undefined && { tax_rate: taxRate }),
+        ...(data.category !== undefined && { category: data.category }),
+        line_total: lineTotal,
+        line_tax: lineTax,
+      },
+      include: invoiceLineItemInclude,
+    });
+
+    await recalculateInvoiceTotals(existing.invoice_id, tx);
+    return lineItem;
   });
-
-  await recalculateInvoiceTotals(existing.invoice_id);
-  return lineItem;
 }
 
+/**
+ * Delete an invoice line item and recalculate invoice totals
+ * ATOMIC: Line item deletion and total recalculation happen in a single transaction
+ */
 async function deleteInvoiceLineItemService(id: string) {
-  const existing = await prisma.invoice_line_items.findUnique({ where: { id } });
-  if (!existing) {
-    throw new NotFoundError(serviceMessages.validation.recordNotFound("Invoice line item"));
-  }
+  return prisma.$transaction(async tx => {
+    const existing = await tx.invoice_line_items.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Invoice line item"));
+    }
 
-  await prisma.invoice_line_items.delete({ where: { id } });
-  await recalculateInvoiceTotals(existing.invoice_id);
-  return true;
+    await tx.invoice_line_items.delete({ where: { id } });
+    await recalculateInvoiceTotals(existing.invoice_id, tx);
+    return true;
+  });
 }
 
-async function recalculateInvoiceTotals(invoiceId: string) {
-  const lineItems = await prisma.invoice_line_items.findMany({
+/**
+ * Recalculate invoice totals based on line items
+ * @param invoiceId - The invoice to recalculate
+ * @param tx - Transaction client (required for atomicity)
+ */
+async function recalculateInvoiceTotals(invoiceId: string, tx?: Prisma.TransactionClient) {
+  const client = tx || prisma;
+
+  const lineItems = await client.invoice_line_items.findMany({
     where: { invoice_id: invoiceId },
   });
 
@@ -127,7 +156,7 @@ async function recalculateInvoiceTotals(invoiceId: string) {
   }
 
   const totalAmount = subtotal.plus(taxAmount);
-  const invoice = await prisma.trainingInvoice.findUnique({
+  const invoice = await client.trainingInvoice.findUnique({
     where: { id: invoiceId },
     select: { amount_paid: true },
   });
@@ -135,7 +164,7 @@ async function recalculateInvoiceTotals(invoiceId: string) {
   const amountPaid = invoice?.amount_paid || new Decimal(0);
   const balanceDue = totalAmount.minus(amountPaid);
 
-  await prisma.trainingInvoice.update({
+  await client.trainingInvoice.update({
     where: { id: invoiceId },
     data: { subtotal, tax_amount: taxAmount, total_amount: totalAmount, balance_due: balanceDue },
   });

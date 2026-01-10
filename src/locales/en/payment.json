@@ -16,7 +16,8 @@
     "top_up_success": "Account credited with €{{amount}}",
     "refund_processed": "Refund of €{{amount}} processed successfully",
     "auto_applied": "Payment automatically applied to {{count}} outstanding invoice(s)",
-    "restriction_lifted": "Booking restriction has been lifted"
+    "restriction_lifted": "Booking restriction has been lifted",
+    "cash_received": "Payment of €{{amount}} received. Receipt {{receipt_number}} has been created."
   },
   "coupon": {
     "created": "Coupon created successfully",

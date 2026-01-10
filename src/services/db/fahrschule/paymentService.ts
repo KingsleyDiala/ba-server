@@ -13,6 +13,16 @@ import {
 } from "@prisma/client";
 import { calculateBenefactorCoverage } from "./studentBenefactorConfigService.js";
 import { clearBookingRestrictionService } from "./paymentReminderService.js";
+import {
+  createGutschriftForRefund,
+  generateAndStoreGutschriftPDF,
+  formatGermanDate,
+} from "./gutschriftService.js";
+import { sendGutschriftEmailService } from "./studentEmailService.js";
+import { sendPushNotification, notificationTemplates } from "../../push-notification-service.js";
+import { createRefundNotification, formatGermanAmount } from "../../payment-notification-helper.js";
+import { getCompanySettings } from "./companySettings.js";
+import { logger } from "@/utils/logger.js";
 
 /**
  * Payment Service
@@ -57,6 +67,7 @@ async function generateInvoiceNumber(
     CREDIT_NOTE: "GS", // Gutschrift (Credit Note)
     STATEMENT: "KA", // Kontoauszug (Statement)
     REGISTRATION: "RE", // Anmelderechnung (Registration Invoice)
+    RECEIPT: "QU", // Quittung (Receipt)
   };
 
   const prefix = prefixMap[invoiceType];
@@ -407,7 +418,7 @@ async function createRefundService(data: RefundInput) {
         }),
         type: "REFUND",
         amount: balanceChange, // Store with correct sign for ledger
-        description: data.reason || `Refund for transaction ${originalTransaction.id}`,
+        description: data.reason || "Rückerstattung",
         refund_reason: data.reason,
         CreditTransaction: { connect: { id: data.original_transaction_id } },
         gateway_provider: data.gateway_provider,
@@ -417,12 +428,31 @@ async function createRefundService(data: RefundInput) {
       include: transactionInclude,
     });
 
-    // Update student balance
+    // Update student balance and recalculate to_pay
     if (originalTransaction.student_id) {
+      // Get current student balance to calculate new to_pay
+      const student = await tx.student.findUnique({
+        where: { id: originalTransaction.student_id },
+        select: { balance: true },
+      });
+
+      const currentBalance = student?.balance ?? new Decimal(0);
+      const newBalance = currentBalance.plus(balanceChange);
+      // to_pay = how much they still owe (when balance is negative)
+      const newToPay = newBalance.isNegative() ? newBalance.abs() : new Decimal(0);
+
+      // Calculate total change: when refunding, total paid should decrease
+      // For TOP_UP refund: money was returned, so total paid decreases
+      // For DEDUCTION refund: money was credited back to account (not returned to school)
+      // In both cases, the refund amount should be subtracted from total
+      const totalChange = refundAmount.negated(); // Always negative for refunds
+
       await tx.student.update({
         where: { id: originalTransaction.student_id },
         data: {
           balance: { increment: balanceChange }, // Use calculated balance change
+          total: { increment: totalChange }, // Decrease total paid by refund amount
+          to_pay: newToPay,
           last_transaction_at: new Date(),
         },
       });
@@ -453,7 +483,173 @@ async function createRefundService(data: RefundInput) {
     return refundTransaction;
   });
 
+  // Generate Gutschrift (Credit Note) document for the refund
+  // This is done outside the transaction to avoid blocking and potential PDF generation failures
+  let gutschriftId: string | null = null;
+  let pdfBuffer: Buffer | null = null;
+
+  try {
+    gutschriftId = await createGutschriftForRefund(
+      result.id,
+      {
+        id: originalTransaction.id,
+        type: originalTransaction.type as CreditTransactionType,
+        amount: originalTransaction.amount,
+        description: originalTransaction.description,
+        date: originalTransaction.date,
+        student_id: originalTransaction.student_id,
+      },
+      refundAmount,
+      data.reason
+    );
+
+    // Generate and store PDF, capture buffer for email
+    pdfBuffer = await generateAndStoreGutschriftPDF(gutschriftId);
+  } catch (err) {
+    // Log error but don't fail the refund - the transaction is already complete
+    logger.error(
+      "Failed to create Gutschrift document for refund:",
+      err instanceof Error ? err : { error: err }
+    );
+  }
+
+  // Send notifications (email, push, in-app) - fire and forget to not block response
+  if (originalTransaction.student_id && gutschriftId) {
+    sendRefundNotifications({
+      studentId: originalTransaction.student_id,
+      gutschriftId,
+      refundAmount,
+      reason: data.reason || "Rückerstattung",
+      pdfBuffer,
+    }).catch(error => {
+      logger.error(
+        "Failed to send refund notifications:",
+        error instanceof Error ? error : { error }
+      );
+    });
+  }
+
   return result;
+}
+
+/**
+ * Send all notifications for a refund (email, push, in-app)
+ * This is a fire-and-forget operation - errors are logged but don't block the main flow
+ */
+async function sendRefundNotifications(params: {
+  studentId: string;
+  gutschriftId: string;
+  refundAmount: Decimal;
+  reason: string;
+  pdfBuffer: Buffer | null;
+}): Promise<void> {
+  const { studentId, gutschriftId, refundAmount, reason, pdfBuffer } = params;
+
+  // Get student info and account
+  const student = await prisma.student.findUnique({
+    where: { id: studentId },
+    select: {
+      first_name: true,
+      email: true,
+      balance: true,
+    },
+  });
+
+  if (!student) {
+    logger.warn("Cannot send refund notifications: student not found");
+    return;
+  }
+
+  // Look up account by entity_type and entity_id
+  const account = await prisma.account.findFirst({
+    where: {
+      entity_type: "STUDENT",
+      entity_id: studentId,
+      is_active: true,
+    },
+    select: { id: true, email: true },
+  });
+
+  const accountId = account?.id || null;
+  const email = account?.email || student.email || null;
+  const firstName = student.first_name || "";
+  const newBalance = student.balance;
+
+  // Get the gutschrift record for the credit note number
+  const gutschrift = await prisma.trainingInvoice.findUnique({
+    where: { id: gutschriftId },
+    select: { invoice_number_formatted: true, issue_date: true },
+  });
+
+  if (!gutschrift) {
+    logger.warn("Cannot send refund notifications: gutschrift not found");
+    return;
+  }
+
+  // Get company settings for branch name
+  const companySettings = await getCompanySettings();
+  const branchName = companySettings?.company_name || "Fahrschule";
+
+  // Format amounts for display
+  const amountFormatted = formatGermanAmount(Number(refundAmount.abs()));
+  const newBalanceFormatted = formatGermanAmount(Number(newBalance));
+  const creditNoteNumber = gutschrift.invoice_number_formatted || gutschriftId;
+
+  // 1. Send email with PDF attachment
+  if (email && pdfBuffer) {
+    try {
+      await sendGutschriftEmailService({
+        email,
+        firstName,
+        creditNoteNumber,
+        amount: amountFormatted,
+        reason,
+        refundDate: formatGermanDate(gutschrift.issue_date || new Date()),
+        newBalance: newBalanceFormatted,
+        branchName,
+        pdfBuffer,
+      });
+      logger.info(`📧 Gutschrift email sent to ${email} (${creditNoteNumber})`);
+    } catch (error) {
+      logger.error("Failed to send gutschrift email:", error instanceof Error ? error : { error });
+    }
+  }
+
+  // 2. Send push notification
+  if (accountId) {
+    try {
+      await sendPushNotification(
+        accountId,
+        notificationTemplates.refundProcessed(amountFormatted, newBalanceFormatted)
+      );
+      logger.info(`📱 Refund push notification sent to account ${accountId}`);
+    } catch (error) {
+      logger.error(
+        "Failed to send refund push notification:",
+        error instanceof Error ? error : { error }
+      );
+    }
+  }
+
+  // 3. Create in-app notification
+  if (accountId) {
+    try {
+      await createRefundNotification({
+        accountId,
+        creditNoteId: gutschriftId,
+        creditNoteNumber,
+        amount: amountFormatted,
+        newBalance: newBalanceFormatted,
+        reason,
+      });
+      logger.info(`🔔 Refund in-app notification created for account ${accountId}`);
+    } catch (error) {
+      logger.error(
+        "Failed to create refund in-app notification:",
+        error instanceof Error ? error : { error }
+      );
+    }
+  }
 }
 
 /**

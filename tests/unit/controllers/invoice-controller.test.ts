@@ -12,15 +12,40 @@ jest.unstable_mockModule("../../../src/services/db/fahrschule/invoiceService.js"
   __esModule: true,
   getAllInvoicesService: jest.fn(),
   getInvoicePDFService: jest.fn(),
-  createInvoiceService: jest.fn(),
   updateInvoiceService: jest.fn(),
   deleteInvoicesService: jest.fn(),
   checkInvoiceExist: jest.fn(),
 }));
 
+// Mock payment service (createInvoiceService is in paymentService)
+jest.unstable_mockModule("../../../src/services/db/fahrschule/paymentService.js", () => ({
+  __esModule: true,
+  createInvoiceService: jest.fn(),
+  getStudentBalanceService: jest.fn(),
+  canStudentBookService: jest.fn(),
+  createTopUpService: jest.fn(),
+  createDeductionService: jest.fn(),
+  createRefundService: jest.fn(),
+  updateInvoiceService: jest.fn(),
+  finalizeInvoiceService: jest.fn(),
+  voidInvoiceService: jest.fn(),
+  createCreditNoteService: jest.fn(),
+  recordInvoicePaymentService: jest.fn(),
+  getStudentTransactionsService: jest.fn(),
+  getStudentInvoicesService: jest.fn(),
+  generateInvoiceNumber: jest.fn(),
+  DEFAULT_CREDIT_LIMIT: -500,
+  DEFAULT_BENEFACTOR_CREDIT_LIMIT: 0,
+  TAX_RATE: 0.19,
+}));
+
 // Import mocked services
 const invoiceService = (await import(
   "../../../src/services/db/fahrschule/invoiceService.js"
+)) as any;
+
+const paymentService = (await import(
+  "../../../src/services/db/fahrschule/paymentService.js"
 )) as any;
 
 // Import controller functions dynamically after all mocks
@@ -98,7 +123,11 @@ describe("Invoice Controller Tests", () => {
       await getAllInvoicesController(mockReq, mockRes, mockNext);
 
       expect(invoiceService.getAllInvoicesService).toHaveBeenCalledWith({});
-      expect(mockRes.json).toHaveBeenCalledWith(mockInvoices);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Invoices fetched successfully",
+        data: mockInvoices,
+      });
     });
 
     it("should return empty array when no invoices exist", async () => {
@@ -106,7 +135,11 @@ describe("Invoice Controller Tests", () => {
 
       await getAllInvoicesController(mockReq, mockRes, mockNext);
 
-      expect(mockRes.json).toHaveBeenCalledWith([]);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Invoices fetched successfully",
+        data: [],
+      });
     });
 
     it("should call next on error", async () => {
@@ -183,12 +216,17 @@ describe("Invoice Controller Tests", () => {
   describe("getInvoiceController", () => {
     it("should return a single invoice by ID", async () => {
       mockReq.params = { id: "invoice-1" };
-      invoiceService.getAllInvoicesService.mockResolvedValue(mockInvoice);
+      // Service now returns { invoices: [...], total, page, limit }
+      invoiceService.getAllInvoicesService.mockResolvedValue({ invoices: [mockInvoice], total: 1, page: 1, limit: 20 });
 
       await getInvoiceController(mockReq, mockRes, mockNext);
 
       expect(invoiceService.getAllInvoicesService).toHaveBeenCalledWith({ id: "invoice-1" });
-      expect(mockRes.json).toHaveBeenCalledWith(mockInvoice);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Invoice fetched successfully",
+        data: mockInvoice,
+      });
     });
 
     it("should call next on error", async () => {
@@ -229,34 +267,51 @@ describe("Invoice Controller Tests", () => {
           },
         ],
       };
+      mockReq.account = { id: "account-1" };
+      mockReq.ip = "127.0.0.1";
+      mockReq.headers = { "user-agent": "test-agent" };
 
-      invoiceService.createInvoiceService.mockResolvedValue(mockInvoice);
+      paymentService.createInvoiceService.mockResolvedValue(mockInvoice);
 
       await createInvoiceController(mockReq, mockRes, mockNext);
 
-      expect(invoiceService.createInvoiceService).toHaveBeenCalledWith(mockReq.body);
+      expect(paymentService.createInvoiceService).toHaveBeenCalledWith(
+        mockReq.body,
+        { userId: "account-1", ipAddress: "127.0.0.1", userAgent: "test-agent" }
+      );
       expect(mockRes.status).toHaveBeenCalledWith(201);
-      expect(mockRes.json).toHaveBeenCalledWith(mockInvoice);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Invoice created successfully",
+        data: mockInvoice,
+      });
     });
 
     it("should create invoice with minimal data", async () => {
       mockReq.body = {
         student_id: "student-1",
       };
+      mockReq.account = { id: "account-1" };
+      mockReq.ip = "127.0.0.1";
+      mockReq.headers = { "user-agent": "test-agent" };
 
       const createdInvoice = { ...mockInvoice, line_items: [] };
-      invoiceService.createInvoiceService.mockResolvedValue(createdInvoice);
+      paymentService.createInvoiceService.mockResolvedValue(createdInvoice);
 
       await createInvoiceController(mockReq, mockRes, mockNext);
 
-      expect(invoiceService.createInvoiceService).toHaveBeenCalledWith(mockReq.body);
+      expect(paymentService.createInvoiceService).toHaveBeenCalledWith(
+        mockReq.body,
+        expect.any(Object)
+      );
       expect(mockRes.status).toHaveBeenCalledWith(201);
     });
 
     it("should call next on error", async () => {
       mockReq.body = { student_id: "student-1" };
+      mockReq.headers = { "user-agent": "test-agent" };
       const error = new Error("Student not found");
-      invoiceService.createInvoiceService.mockRejectedValue(error);
+      paymentService.createInvoiceService.mockRejectedValue(error);
 
       await createInvoiceController(mockReq, mockRes, mockNext);
 
@@ -265,8 +320,9 @@ describe("Invoice Controller Tests", () => {
 
     it("should handle validation error", async () => {
       mockReq.body = {};
+      mockReq.headers = { "user-agent": "test-agent" };
       const error = new Error("student_id is required");
-      invoiceService.createInvoiceService.mockRejectedValue(error);
+      paymentService.createInvoiceService.mockRejectedValue(error);
 
       await createInvoiceController(mockReq, mockRes, mockNext);
 
@@ -299,7 +355,11 @@ describe("Invoice Controller Tests", () => {
         id: "invoice-1",
         data: mockReq.body,
       });
-      expect(mockRes.json).toHaveBeenCalledWith(updatedInvoice);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Invoice updated successfully",
+        data: updatedInvoice,
+      });
     });
 
     it("should update invoice status", async () => {
@@ -354,7 +414,10 @@ describe("Invoice Controller Tests", () => {
       await deleteInvoicesController(mockReq, mockRes, mockNext);
 
       expect(invoiceService.deleteInvoicesService).toHaveBeenCalledWith(["invoice-1"]);
-      expect(mockRes.json).toHaveBeenCalledWith({ success: true });
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Invoices deleted successfully",
+      });
     });
 
     it("should delete multiple invoices successfully", async () => {
@@ -368,7 +431,10 @@ describe("Invoice Controller Tests", () => {
         "invoice-2",
         "invoice-3",
       ]);
-      expect(mockRes.json).toHaveBeenCalledWith({ success: true });
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Invoices deleted successfully",
+      });
     });
 
     it("should call next on error", async () => {
@@ -388,7 +454,10 @@ describe("Invoice Controller Tests", () => {
       await deleteInvoicesController(mockReq, mockRes, mockNext);
 
       expect(invoiceService.deleteInvoicesService).toHaveBeenCalledWith([]);
-      expect(mockRes.json).toHaveBeenCalledWith({ success: true });
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        message: "Invoices deleted successfully",
+      });
     });
   });
 
@@ -404,7 +473,7 @@ describe("Invoice Controller Tests", () => {
       await checkInvoiceExistController(mockReq, mockRes, mockNext);
 
       expect(invoiceService.checkInvoiceExist).toHaveBeenCalledWith("invoice-1");
-      expect(mockRes.json).toHaveBeenCalledWith({ exists: true });
+      expect(mockRes.json).toHaveBeenCalledWith({ success: true, data: { exists: true } });
     });
 
     it("should return false when invoice does not exist", async () => {
@@ -414,7 +483,7 @@ describe("Invoice Controller Tests", () => {
       await checkInvoiceExistController(mockReq, mockRes, mockNext);
 
       expect(invoiceService.checkInvoiceExist).toHaveBeenCalledWith("nonexistent");
-      expect(mockRes.json).toHaveBeenCalledWith({ exists: false });
+      expect(mockRes.json).toHaveBeenCalledWith({ success: true, data: { exists: false } });
     });
 
     it("should call next on error", async () => {

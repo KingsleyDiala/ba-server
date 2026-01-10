@@ -46,11 +46,36 @@ function createPaymentSchemas(language: string = "en") {
     })
     .strict();
 
+  // Cash payment schema (for recording cash/card/bank transfer payments)
+  const cashPaymentSchema = z
+    .object({
+      student_id: z.string().uuid().optional(),
+      benefactor_id: z.string().uuid().optional(),
+      amount: z
+        .number({ required_error: vm.general.required("amount") })
+        .positive(vm.payment.amountPositive()),
+      payment_method: z.enum(["CASH", "CARD", "BANK_TRANSFER"], {
+        required_error: vm.general.required("payment_method"),
+        invalid_type_error: "Payment method must be CASH, CARD, or BANK_TRANSFER",
+      }),
+      description: z.string().max(500, vm.general.maxLength(500)).optional(),
+      notes: z.string().max(1000, vm.general.maxLength(1000)).optional(),
+      transaction_reference: z.string().max(100).optional(),
+    })
+    .strict()
+    .refine(data => data.student_id || data.benefactor_id, {
+      message: "Either student_id or benefactor_id is required",
+    })
+    .refine(data => !(data.student_id && data.benefactor_id), {
+      message: "Only one of student_id or benefactor_id should be provided",
+    });
+
   return {
     topUpSchema,
     deductionSchema,
     refundSchema,
     invoicePaymentSchema,
+    cashPaymentSchema,
     vm,
   };
 }
@@ -138,9 +163,32 @@ const invoicePaymentValidatorMiddleware = expressAsyncHandler(
   }
 );
 
+const cashPaymentValidatorMiddleware = expressAsyncHandler(
+  async (req: any, res: any, next: any) => {
+    try {
+      const language = req.getLanguage?.() || "en";
+      const { cashPaymentSchema } = createPaymentSchemas(language);
+
+      cashPaymentSchema.parse(req.body);
+      next();
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res.status(400).json({
+          success: false,
+          message: err.errors[0]?.message || "Validation failed",
+          errors: err.errors,
+        });
+      } else {
+        next(err);
+      }
+    }
+  }
+);
+
 export {
   topUpValidatorMiddleware,
   deductionValidatorMiddleware,
   refundValidatorMiddleware,
   invoicePaymentValidatorMiddleware,
+  cashPaymentValidatorMiddleware,
 };

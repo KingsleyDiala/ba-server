@@ -7,6 +7,7 @@ import {
   updateInvoiceController,
   deleteInvoicesController,
   checkInvoiceExistController,
+  regenerateReceiptsController,
 } from "@/controllers/fahrschule/invoice-controller.js";
 import {
   finalizeInvoiceController,
@@ -116,6 +117,14 @@ invoiceRoutes.post(
   createCreditNoteValidatorMiddleware,
   auditLogMiddleware("TrainingInvoice"),
   createCreditNoteController
+);
+
+// POST /invoices/admin/regenerate-receipts - Regenerate all receipt PDFs (admin only)
+invoiceRoutes.post(
+  "/admin/regenerate-receipts",
+  authenticateAccount,
+  requirePermissions("UPDATE_INVOICES"),
+  regenerateReceiptsController
 );
 
 export default invoiceRoutes;

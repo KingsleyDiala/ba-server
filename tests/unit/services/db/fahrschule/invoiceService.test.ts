@@ -26,6 +26,7 @@ const mockPrisma = {
     create: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
+    count: jest.fn(),
   },
 };
 
@@ -108,9 +109,11 @@ jest.unstable_mockModule("path", () => ({
   default: {
     join: (...args: string[]) => args.join("/"),
     dirname: (p: string) => p.substring(0, p.lastIndexOf("/")),
+    resolve: (...args: string[]) => args.join("/"),
   },
   join: (...args: string[]) => args.join("/"),
   dirname: (p: string) => p.substring(0, p.lastIndexOf("/")),
+  resolve: (...args: string[]) => args.join("/"),
 }));
 
 // Mock url
@@ -210,15 +213,18 @@ describe("InvoiceService", () => {
   describe("getAllInvoicesService", () => {
     it("should return all invoices", async () => {
       mockPrisma.trainingInvoice.findMany.mockResolvedValue([mockInvoice]);
+      mockPrisma.trainingInvoice.count.mockResolvedValue(1);
 
       const result = await invoiceService.getAllInvoicesService({});
 
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe("invoice-1");
+      expect(result.invoices).toHaveLength(1);
+      expect(result.invoices[0].id).toBe("invoice-1");
+      expect(result.total).toBe(1);
     });
 
     it("should return invoice by ID when id provided", async () => {
       mockPrisma.trainingInvoice.findMany.mockResolvedValue([mockInvoice]);
+      mockPrisma.trainingInvoice.count.mockResolvedValue(1);
 
       const result = await invoiceService.getAllInvoicesService({ id: "invoice-1" });
 
@@ -232,6 +238,7 @@ describe("InvoiceService", () => {
     });
 
     it("should exclude deleted invoices", async () => {
+      mockPrisma.trainingInvoice.count.mockResolvedValue(1);
       await invoiceService.getAllInvoicesService({});
 
       expect(mockPrisma.trainingInvoice.findMany).toHaveBeenCalledWith(
@@ -244,6 +251,7 @@ describe("InvoiceService", () => {
     });
 
     it("should include related data", async () => {
+      mockPrisma.trainingInvoice.count.mockResolvedValue(1);
       await invoiceService.getAllInvoicesService({});
 
       expect(mockPrisma.trainingInvoice.findMany).toHaveBeenCalledWith(
@@ -260,10 +268,12 @@ describe("InvoiceService", () => {
 
     it("should return empty array when no invoices exist", async () => {
       mockPrisma.trainingInvoice.findMany.mockResolvedValue([]);
+      mockPrisma.trainingInvoice.count.mockResolvedValue(0);
 
       const result = await invoiceService.getAllInvoicesService({});
 
-      expect(result).toHaveLength(0);
+      expect(result.invoices).toHaveLength(0);
+      expect(result.total).toBe(0);
     });
   });
 
@@ -383,13 +393,13 @@ describe("InvoiceService", () => {
       expect(result).toBeInstanceOf(Buffer);
     });
 
-    it("should close browser after PDF generation", async () => {
+    it("should close page after PDF generation (browser is shared singleton)", async () => {
       mockPrisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
 
       await invoiceService.getInvoicePDFService("invoice-1");
 
       expect(mockPage.close).toHaveBeenCalled();
-      expect(mockBrowser.close).toHaveBeenCalled();
+      // Note: Browser is NOT closed because it's a shared singleton managed by getPuppeteerBrowser()
     });
 
     it("should generate PDF with ADVANCE_PAYMENT type", async () => {

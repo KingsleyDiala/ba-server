@@ -60,7 +60,35 @@ describe("Registration Fee Service Tests", () => {
       },
     ];
 
+    // Create mock transaction client that mirrors prisma methods
+    let mockTxClient: any;
+
     beforeEach(() => {
+      // Setup mock transaction client with all necessary methods
+      mockTxClient = {
+        priceListItem: {
+          findMany: jest.fn().mockResolvedValue(mockPriceListItems),
+        },
+        creditTransaction: {
+          create: jest.fn().mockImplementation((args: any) =>
+            Promise.resolve({
+              id: `tx-${Date.now()}`,
+              ...args.data,
+              created_at: new Date(),
+            })
+          ),
+        },
+        student: {
+          update: jest.fn().mockResolvedValue({ id: "student-1" }),
+        },
+      };
+
+      // Mock $transaction to execute callback with the mock tx client
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        return callback(mockTxClient);
+      });
+
+      // Also set up direct prisma mocks for backward compatibility
       prisma.priceListItem.findMany.mockResolvedValue(mockPriceListItems);
       prisma.creditTransaction.create.mockImplementation((args: any) =>
         Promise.resolve({
@@ -73,7 +101,8 @@ describe("Registration Fee Service Tests", () => {
     });
 
     it("should return empty result when no auto-book items exist", async () => {
-      prisma.priceListItem.findMany.mockResolvedValue([]);
+      // Override mock for this test to return empty array
+      mockTxClient.priceListItem.findMany.mockResolvedValue([]);
 
       const result = await autoBookRegistrationFeesService(
         "student-1",
@@ -93,7 +122,8 @@ describe("Registration Fee Service Tests", () => {
         "price-list-1"
       );
 
-      expect(prisma.priceListItem.findMany).toHaveBeenCalledWith({
+      // Check that the transaction client's findMany was called with correct params
+      expect(mockTxClient.priceListItem.findMany).toHaveBeenCalledWith({
         where: {
           price_list_id: "price-list-1",
           auto_book_on_registration: true,
@@ -112,7 +142,8 @@ describe("Registration Fee Service Tests", () => {
     });
 
     it("should charge once when charge_per_class=false", async () => {
-      prisma.priceListItem.findMany.mockResolvedValue([
+      // Override mock for this test
+      mockTxClient.priceListItem.findMany.mockResolvedValue([
         {
           ...mockPriceListItems[0],
           charge_per_class: false,
@@ -155,7 +186,8 @@ describe("Registration Fee Service Tests", () => {
         },
       ];
 
-      prisma.priceListItem.findMany.mockResolvedValue(multiClassItems);
+      // Override mock for this test
+      mockTxClient.priceListItem.findMany.mockResolvedValue(multiClassItems);
 
       const result = await autoBookRegistrationFeesService(
         "student-1",
@@ -172,7 +204,8 @@ describe("Registration Fee Service Tests", () => {
     it("should create transactions with auto_booked=true", async () => {
       await autoBookRegistrationFeesService("student-1", ["class-b"], "price-list-1");
 
-      expect(prisma.creditTransaction.create).toHaveBeenCalledWith({
+      // Check the transaction client's creditTransaction.create was called
+      expect(mockTxClient.creditTransaction.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           auto_booked: true,
           type: "DEDUCTION",
@@ -183,7 +216,8 @@ describe("Registration Fee Service Tests", () => {
     it("should update student.to_pay balance", async () => {
       await autoBookRegistrationFeesService("student-1", ["class-b"], "price-list-1");
 
-      expect(prisma.student.update).toHaveBeenCalledWith({
+      // Check the transaction client's student.update was called
+      expect(mockTxClient.student.update).toHaveBeenCalledWith({
         where: { id: "student-1" },
         data: {
           to_pay: {
@@ -194,11 +228,13 @@ describe("Registration Fee Service Tests", () => {
     });
 
     it("should not update to_pay when total is zero", async () => {
-      prisma.priceListItem.findMany.mockResolvedValue([]);
+      // Override mock for this test to return empty array
+      mockTxClient.priceListItem.findMany.mockResolvedValue([]);
 
       await autoBookRegistrationFeesService("student-1", ["class-b"], "price-list-1");
 
-      expect(prisma.student.update).not.toHaveBeenCalled();
+      // Verify student.update was NOT called
+      expect(mockTxClient.student.update).not.toHaveBeenCalled();
     });
   });
 

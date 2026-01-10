@@ -83,7 +83,13 @@ type PrismaTransactionClient = Parameters<Parameters<typeof prisma.$transaction>
  * Format: RE-YYYY-XXXXX (e.g., RE-2025-00001)
  */
 async function generateInvoiceNumber(
-  invoiceType: "SERVICE" | "REGISTRATION" | "ADVANCE_PAYMENT" | "CREDIT_NOTE" | "STATEMENT",
+  invoiceType:
+    | "SERVICE"
+    | "REGISTRATION"
+    | "ADVANCE_PAYMENT"
+    | "CREDIT_NOTE"
+    | "STATEMENT"
+    | "RECEIPT",
   tx: PrismaTransactionClient
 ): Promise<{
   prefix: string;
@@ -97,6 +103,7 @@ async function generateInvoiceNumber(
     ADVANCE_PAYMENT: "VZ",
     CREDIT_NOTE: "GS",
     STATEMENT: "KA",
+    RECEIPT: "QU", // Quittung - payment received confirmation
   };
 
   const prefix = prefixes[invoiceType] || "RE";
@@ -218,6 +225,12 @@ export async function createAppointmentInvoice(
     const dueDate = new Date();
     dueDate.setDate(dueDate.getDate() + 14);
 
+    // Determine delivery date (Leistungsdatum) - required by §14 UStG
+    // For ADVANCE_PAYMENT: delivery_date is the scheduled lesson date
+    // For SERVICE: delivery_date is the completed lesson date
+    const deliveryDate =
+      billing_timing === "IMMEDIATE" ? lesson_date : completed_date || new Date();
+
     // Create the invoice
     const createdInvoice = await tx.trainingInvoice.create({
       data: {
@@ -230,6 +243,7 @@ export async function createAppointmentInvoice(
         invoice_type: invoiceType,
         issue_date: new Date(),
         due_date: dueDate,
+        delivery_date: deliveryDate, // Leistungsdatum (§14 UStG)
         subtotal,
         tax_amount: taxAmount,
         total_amount: totalAmount,

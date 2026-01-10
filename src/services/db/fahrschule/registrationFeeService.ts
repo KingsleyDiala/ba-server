@@ -33,10 +33,14 @@ export interface AutoBookRegistrationFeesResult {
  * Queries PriceListItems where `auto_book_on_registration = true` and creates
  * CreditTransactions (DEDUCTION type) for each applicable fee.
  *
+ * IMPORTANT: This function is atomic - all transactions and balance updates
+ * are wrapped in a single database transaction. If any operation fails,
+ * all changes are rolled back.
+ *
  * @param studentId - The student's ID
  * @param classIds - Array of class IDs the student is enrolled in
  * @param priceListId - The price list ID to use for pricing
- * @param tx - Optional transaction client for atomic operations
+ * @param tx - Optional transaction client for atomic operations (if already in a transaction)
  * @returns Object containing created transactions and total amount
  */
 export async function autoBookRegistrationFeesService(
@@ -45,8 +49,28 @@ export async function autoBookRegistrationFeesService(
   priceListId: string,
   tx?: Prisma.TransactionClient
 ): Promise<AutoBookRegistrationFeesResult> {
-  const client = tx || prisma;
+  // If already in a transaction, use the provided client
+  // Otherwise, wrap everything in a new transaction for atomicity
+  if (tx) {
+    return executeAutoBookRegistrationFees(studentId, classIds, priceListId, tx);
+  }
 
+  // Wrap in transaction for atomicity
+  return prisma.$transaction(async txClient => {
+    return executeAutoBookRegistrationFees(studentId, classIds, priceListId, txClient);
+  });
+}
+
+/**
+ * Internal implementation - executes the auto-booking logic
+ * Must always be called within a transaction context
+ */
+async function executeAutoBookRegistrationFees(
+  studentId: string,
+  classIds: string[],
+  priceListId: string,
+  client: Prisma.TransactionClient
+): Promise<AutoBookRegistrationFeesResult> {
   // Query price list items that should be auto-booked
   const autoBookItems = await client.priceListItem.findMany({
     where: {

@@ -93,9 +93,36 @@ describe("Registration Invoice Service Tests", () => {
       amount_paid: new Decimal(0),
     };
 
+    // Helper to create mock transaction client
+    const createMockTxClient = () => ({
+      student: {
+        findUnique: jest.fn().mockResolvedValue(mockStudent),
+      },
+      trainingInvoice: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue(mockCreatedInvoice),
+      },
+      invoice_line_items: {
+        create: jest.fn().mockResolvedValue({ id: "line-item-1" }),
+      },
+      creditTransaction: {
+        update: jest.fn().mockResolvedValue({ id: "tx-1" }),
+      },
+    });
+
+    let mockTxClient: ReturnType<typeof createMockTxClient>;
+
     beforeEach(() => {
+      mockTxClient = createMockTxClient();
+
+      // Setup $transaction to execute callback with mock tx client
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        return callback(mockTxClient);
+      });
+
+      // Also set up direct prisma mocks for non-transactional tests
       prisma.student.findUnique.mockResolvedValue(mockStudent);
-      prisma.trainingInvoice.findFirst.mockResolvedValue(null); // No previous invoices
+      prisma.trainingInvoice.findFirst.mockResolvedValue(null);
       prisma.trainingInvoice.create.mockResolvedValue(mockCreatedInvoice);
       prisma.invoice_line_items.create.mockResolvedValue({ id: "line-item-1" });
       prisma.creditTransaction.update.mockResolvedValue({ id: "tx-1" });
@@ -108,7 +135,7 @@ describe("Registration Invoice Service Tests", () => {
     });
 
     it("should throw error if student not found", async () => {
-      prisma.student.findUnique.mockResolvedValue(null);
+      mockTxClient.student.findUnique.mockResolvedValue(null);
 
       await expect(
         createRegistrationInvoiceService("nonexistent", mockTransactions, new Decimal(400))
@@ -120,7 +147,7 @@ describe("Registration Invoice Service Tests", () => {
 
       await createRegistrationInvoiceService("student-1", mockTransactions, totalAmount);
 
-      expect(prisma.trainingInvoice.create).toHaveBeenCalledWith({
+      expect(mockTxClient.trainingInvoice.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           student_id: "student-1",
           invoice_type: "REGISTRATION",
@@ -131,7 +158,7 @@ describe("Registration Invoice Service Tests", () => {
 
     it("should generate correct invoice number format", async () => {
       // Simulate existing invoice
-      prisma.trainingInvoice.findFirst.mockResolvedValue({
+      mockTxClient.trainingInvoice.findFirst.mockResolvedValue({
         invoice_sequence: 5,
       });
 
@@ -141,7 +168,7 @@ describe("Registration Invoice Service Tests", () => {
         new Decimal(400)
       );
 
-      expect(prisma.trainingInvoice.create).toHaveBeenCalledWith({
+      expect(mockTxClient.trainingInvoice.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           invoice_prefix: "RE",
           invoice_sequence: 6,
@@ -155,7 +182,7 @@ describe("Registration Invoice Service Tests", () => {
 
       await createRegistrationInvoiceService("student-1", [mockTransactions[0]], subtotal);
 
-      expect(prisma.trainingInvoice.create).toHaveBeenCalledWith({
+      expect(mockTxClient.trainingInvoice.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           subtotal: subtotal,
           tax_amount: expect.any(Decimal), // Should be 19
@@ -171,8 +198,8 @@ describe("Registration Invoice Service Tests", () => {
         new Decimal(400)
       );
 
-      expect(prisma.invoice_line_items.create).toHaveBeenCalledTimes(2);
-      expect(prisma.invoice_line_items.create).toHaveBeenCalledWith({
+      expect(mockTxClient.invoice_line_items.create).toHaveBeenCalledTimes(2);
+      expect(mockTxClient.invoice_line_items.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           description: "Grundbetrag",
           quantity: 1,
@@ -188,8 +215,8 @@ describe("Registration Invoice Service Tests", () => {
         new Decimal(400)
       );
 
-      expect(prisma.creditTransaction.update).toHaveBeenCalledTimes(2);
-      expect(prisma.creditTransaction.update).toHaveBeenCalledWith({
+      expect(mockTxClient.creditTransaction.update).toHaveBeenCalledTimes(2);
+      expect(mockTxClient.creditTransaction.update).toHaveBeenCalledWith({
         where: { id: "tx-1" },
         data: { invoice_id: "invoice-1" },
       });

@@ -929,6 +929,7 @@ model TrainingInvoice {
   id                       String               @id @default(uuid())
   issue_date               DateTime             @db.Timestamp(6)
   due_date                 DateTime             @db.Timestamp(6)
+  delivery_date            DateTime?            @db.Timestamp(6) // Leistungsdatum (§14 UStG)
   student_id               String?
   created_at               DateTime             @default(now()) @db.Timestamp(6)
   deleted_at               DateTime?            @db.Timestamp(6)
@@ -1166,6 +1167,22 @@ model CompanySettings {
 
   // Billing Configuration
   billing_timing String? @default("IMMEDIATE") @db.VarChar(20) // IMMEDIATE | ON_COMPLETION
+
+  // Invoice Configuration
+  default_tax_rate             Decimal? @default(0.19) @db.Decimal(5, 4)
+  invoice_payment_terms_days   Int?     @default(14)
+  invoice_footer_text          String?  @db.Text
+  invoice_terms_conditions     String?  @db.Text
+  invoice_legal_disclaimer     String?  @db.Text
+  invoice_payment_instructions String?  @db.Text
+
+  // Invoice Display Toggles (which optional company info to show on invoices)
+  invoice_show_tax_id       Boolean @default(true)
+  invoice_show_vat_number   Boolean @default(true)
+  invoice_show_registration Boolean @default(false)
+  invoice_show_court        Boolean @default(false)
+  invoice_show_directors    Boolean @default(false)
+  invoice_show_contact      Boolean @default(false)
 
   // Opening Hours (per day: is_open, open_time HH:MM, close_time HH:MM)
   monday_is_open    Boolean @default(true)
@@ -2085,8 +2102,9 @@ enum InvoiceType {
   REGISTRATION // Anmelderechnung - registration fees
   ADVANCE_PAYMENT // Vorauszahlung - credit top-ups
   SERVICE // Leistungsrechnung - lessons/exams
-  CREDIT_NOTE
-  STATEMENT
+  CREDIT_NOTE // Gutschrift - credit note/refund
+  STATEMENT // Kontoauszug - account statement
+  RECEIPT // Quittung - payment received confirmation
 }
 
 enum ReminderType {

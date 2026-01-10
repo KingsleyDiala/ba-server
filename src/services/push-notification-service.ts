@@ -595,6 +595,36 @@ export const notificationTemplates = {
       entityType: "BookingRequest",
     },
   }),
+
+  // ============================================================================
+  // Payment & Receipt Templates
+  // ============================================================================
+
+  // Payment received - receipt generated (sent to student/benefactor)
+  paymentReceived: (amount: string, newBalance: string): PushNotificationData => ({
+    title: "Zahlung erhalten! ✅",
+    body: `${amount} € wurden deinem Konto gutgeschrieben. Neuer Kontostand: ${newBalance} €`,
+    data: {
+      type: "payment_received",
+      entityType: "Receipt",
+      screen: "/(student)/balance",
+    },
+    sound: "default",
+    priority: "high",
+  }),
+
+  // Refund processed - credit note generated (sent to student)
+  refundProcessed: (amount: string, newBalance: string): PushNotificationData => ({
+    title: "Rückerstattung verarbeitet",
+    body: `${amount} € wurden von deinem Konto abgebucht. Neuer Kontostand: ${newBalance} €`,
+    data: {
+      type: "refund_processed",
+      entityType: "CreditNote",
+      screen: "/(student)/balance",
+    },
+    sound: "default",
+    priority: "high",
+  }),
 };
 
 export { expo };

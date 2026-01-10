@@ -42,6 +42,8 @@ const mockCreateTopUp = jest.fn();
 const mockCreateDeduction = jest.fn();
 const mockCreateRefund = jest.fn();
 const mockRecordInvoicePayment = jest.fn();
+const mockRecordCashPayment = jest.fn();
+const mockGetStudentCashPayments = jest.fn();
 
 jest.unstable_mockModule("../../../../src/controllers/fahrschule/payment-controller.js", () => ({
   __esModule: true,
@@ -52,6 +54,8 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/payment-control
   createDeductionController: mockCreateDeduction,
   createRefundController: mockCreateRefund,
   recordInvoicePaymentController: mockRecordInvoicePayment,
+  recordCashPaymentController: mockRecordCashPayment,
+  getStudentCashPaymentsController: mockGetStudentCashPayments,
 }));
 
 // Mock validators
@@ -63,6 +67,7 @@ jest.unstable_mockModule(
     deductionValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
     refundValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
     invoicePaymentValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
+    cashPaymentValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
   })
 );
 

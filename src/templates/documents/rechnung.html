@@ -3,207 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rechnung</title>
+    <title>{{invoice.title}} {{invoice.number}}</title>
     <style>
       @page {
-        margin: 2cm;
+        margin: 0;
         size: A4;
       }
 
-      body {
-        font-family: Arial, sans-serif;
-        font-size: 11px;
-        line-height: 1.4;
-        color: #333;
+      * {
         margin: 0;
         padding: 0;
+        box-sizing: border-box;
       }
 
-      .header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 25px;
-        border-bottom: 2px solid #333;
-        padding-bottom: 10px;
-      }
-
-      .header h1 {
-        font-size: 18px;
-        font-weight: bold;
-        margin: 0;
-        color: #dc3545;
-      }
-
-      .invoice-number {
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
         font-size: 14px;
-        font-weight: bold;
-        color: #0066cc;
-      }
-
-      .business-info {
-        margin-bottom: 20px;
-        background-color: #f5f5f5;
-        padding: 15px;
-        border-radius: 5px;
-      }
-
-      .customer-info {
-        margin-bottom: 20px;
-        border: 1px solid #ccc;
-        padding: 15px;
-        border-radius: 5px;
-        background-color: #f8f9fa;
-      }
-
-      .invoice-details {
+        line-height: 1.5;
+        color: #111827;
+        background: white;
+        padding: 15mm;
+        min-height: 297mm;
         display: flex;
-        justify-content: space-between;
-        margin-bottom: 20px;
-        background-color: #e9ecef;
-        padding: 15px;
-        border-radius: 5px;
+        flex-direction: column;
       }
 
-      .invoice-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 20px 0;
-        font-size: 11px;
+      .invoice-document {
+        max-width: 800px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(297mm - 30mm);
+        position: relative;
       }
 
-      .invoice-table th {
-        background-color: #dc3545;
-        color: white;
-        padding: 12px 8px;
-        text-align: left;
-        font-weight: bold;
+      .invoice-content {
+        flex: 1;
       }
 
-      .invoice-table td {
-        border: 1px solid #ddd;
-        padding: 10px 8px;
-        vertical-align: top;
+      .invoice-footer-section {
+        margin-top: auto;
       }
 
-      .invoice-table tr:nth-child(even) {
-        background-color: #f9f9f9;
-      }
-
-      .invoice-table .pos-col {
-        width: 40px;
-        text-align: center;
-      }
-
-      .invoice-table .date-col {
-        width: 80px;
-      }
-
-      .invoice-table .qty-col {
-        width: 60px;
-        text-align: center;
-      }
-
-      .invoice-table .price-col {
-        width: 80px;
-        text-align: right;
-      }
-
-      .invoice-table .total-col {
-        width: 100px;
-        text-align: right;
-        font-weight: bold;
-      }
-
-      .subtotal-row {
-        background-color: #f8f9fa !important;
-        font-weight: bold;
-      }
-
-      .total-row {
-        background-color: #dc3545 !important;
-        color: white !important;
-        font-weight: bold;
-        font-size: 12px;
-      }
-
-      .payment-status {
-        padding: 10px;
-        margin: 15px 0;
-        border-radius: 5px;
-        text-align: center;
-        font-weight: bold;
-      }
-
-      .payment-status.paid {
-        background-color: #d4edda;
-        border: 2px solid #28a745;
-        color: #155724;
-      }
-
-      .payment-status.overdue {
-        background-color: #f8d7da;
-        border: 2px solid #dc3545;
-        color: #721c24;
-      }
-
-      .payment-status.pending {
-        background-color: #fff3cd;
-        border: 2px solid #ffc107;
-        color: #856404;
-      }
-
-      .payment-info {
-        background-color: #d1ecf1;
-        padding: 15px;
-        border-left: 4px solid #0c5460;
-        margin: 20px 0;
-      }
-
-      .bank-details {
-        background-color: #e9ecef;
-        padding: 15px;
-        border-radius: 5px;
-        margin: 15px 0;
-      }
-
-      .legal-text {
-        font-size: 10px;
-        color: #666;
-        margin: 20px 0;
-        line-height: 1.2;
-      }
-
-      .footer {
-        margin-top: 30px;
-        font-size: 10px;
-        color: #666;
-        border-top: 1px solid #ccc;
-        padding-top: 10px;
-      }
-
-      .highlight {
-        background-color: #fff3cd;
-        padding: 2px 4px;
-        border-radius: 2px;
-      }
-
-      .amount-due {
-        background-color: #f8d7da;
-        border: 2px solid #dc3545;
-        padding: 15px;
-        text-align: center;
-        margin: 20px 0;
-        border-radius: 5px;
-      }
-
-      .amount-due .amount {
-        font-size: 18px;
-        font-weight: bold;
-        color: #dc3545;
-      }
-
-      /* STORNIERT Watermark styles */
+      /* Watermark for voided invoices */
       .watermark-container {
         position: fixed;
         top: 0;
@@ -219,61 +61,500 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%) rotate(-45deg);
-        font-size: 120px;
+        font-size: 100px;
         font-weight: bold;
-        color: rgba(220, 53, 69, 0.25);
+        color: rgba(220, 53, 69, 0.2);
         text-transform: uppercase;
-        letter-spacing: 15px;
+        letter-spacing: 10px;
         white-space: nowrap;
         user-select: none;
       }
 
+      /* Header */
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 24px;
+        margin-bottom: 24px;
+      }
+
+      .logo-container img,
+      .logo-container svg {
+        max-width: 180px;
+        height: auto;
+        max-height: 60px;
+        object-fit: contain;
+      }
+
+      .header-right {
+        text-align: right;
+      }
+
+      .document-title {
+        font-size: 30px;
+        font-weight: 700;
+        color: #2563eb;
+        margin: 0;
+      }
+
+      .document-title.voided {
+        color: #dc2626;
+      }
+
+      .document-title.advance-payment {
+        color: #f59e0b;
+      }
+
+      .status-badge {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .status-badge.paid {
+        background-color: #dcfce7;
+        color: #166534;
+      }
+
+      .status-badge.pending {
+        background-color: #dbeafe;
+        color: #1e40af;
+      }
+
+      .status-badge.overdue {
+        background-color: #fee2e2;
+        color: #991b1b;
+      }
+
+      .status-badge.voided {
+        background-color: #fecaca;
+        color: #991b1b;
+      }
+
+      .status-badge.draft {
+        background-color: #f3f4f6;
+        color: #374151;
+      }
+
+      /* Void Banner */
       .void-banner {
-        background-color: #dc3545;
-        color: white;
+        background-color: #fee2e2;
+        border: 2px solid #dc2626;
+        color: #991b1b;
         text-align: center;
-        padding: 15px;
-        font-size: 18px;
-        font-weight: bold;
-        margin-bottom: 20px;
-        border-radius: 5px;
+        padding: 12px;
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 24px;
+        border-radius: 8px;
       }
 
       .void-info {
-        background-color: #f8d7da;
-        border: 2px solid #dc3545;
-        padding: 15px;
-        margin: 20px 0;
-        border-radius: 5px;
+        margin-top: 16px;
+        padding: 16px;
+        background-color: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
       }
 
-      .void-info strong {
-        color: #721c24;
+      .void-info-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #991b1b;
+        margin-bottom: 4px;
       }
 
-      /* Advance Payment styles */
-      .advance-payment-banner {
-        background-color: #cce5ff;
-        border: 2px solid #004085;
-        color: #004085;
-        text-align: center;
-        padding: 15px;
+      .void-info-text {
         font-size: 14px;
-        font-weight: bold;
-        margin-bottom: 20px;
-        border-radius: 5px;
+        color: #7f1d1d;
       }
 
-      .advance-payment-info {
-        background-color: #e7f3ff;
-        border-left: 4px solid #004085;
-        padding: 15px;
-        margin: 20px 0;
-        font-size: 11px;
+      /* Advance Payment Banner */
+      .advance-payment-banner {
+        background-color: #fef3c7;
+        border: 1px solid #fbbf24;
+        color: #92400e;
+        text-align: center;
+        padding: 12px;
+        font-size: 14px;
+        font-weight: 500;
+        margin-bottom: 24px;
+        border-radius: 8px;
       }
 
-      .advance-payment-info strong {
-        color: #004085;
+      /* Meta Section */
+      .meta-section {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 32px;
+        margin-top: 24px;
+      }
+
+      .company-info {
+        font-size: 14px;
+        color: #4b5563;
+      }
+
+      .company-info .company-name {
+        font-weight: 500;
+        color: #111827;
+      }
+
+      .company-info .tax-info {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #6b7280;
+      }
+
+      .invoice-details {
+        text-align: right;
+      }
+
+      .invoice-details h3 {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 8px;
+      }
+
+      .invoice-details table {
+        margin-left: auto;
+        font-size: 14px;
+      }
+
+      .invoice-details td {
+        padding: 2px 0;
+      }
+
+      .invoice-details td:first-child {
+        color: #4b5563;
+        padding-right: 16px;
+      }
+
+      .invoice-details td:last-child {
+        color: #111827;
+        font-weight: 500;
+      }
+
+      /* Customer Block */
+      .customer-section {
+        margin-top: 32px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+      }
+
+      .customer-info-block {
+        font-size: 14px;
+      }
+
+      .customer-salutation {
+        color: #6b7280;
+      }
+
+      .customer-name {
+        font-weight: 500;
+        color: #111827;
+      }
+
+      .customer-address {
+        color: #4b5563;
+      }
+
+      .customer-meta {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #6b7280;
+        line-height: 1.4;
+      }
+
+      /* QR Code Section */
+      .qr-code-section {
+        text-align: right;
+      }
+
+      .qr-code-section img {
+        width: 100px;
+        height: 100px;
+      }
+
+      .qr-code-label {
+        font-size: 10px;
+        color: #6b7280;
+        margin-top: 4px;
+      }
+
+      /* Line Items Table */
+      .line-items-section {
+        margin-top: 32px;
+      }
+
+      .line-items-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      .line-items-table thead tr {
+        border-bottom: 2px solid #d1d5db;
+        background-color: #f9fafb;
+      }
+
+      .line-items-table th {
+        padding: 12px 16px;
+        text-align: left;
+        font-size: 14px;
+        font-weight: 600;
+        color: #374151;
+      }
+
+      .line-items-table th.text-center {
+        text-align: center;
+      }
+
+      .line-items-table th.text-right {
+        text-align: right;
+      }
+
+      .line-items-table tbody tr {
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .line-items-table td {
+        padding: 12px 16px;
+        font-size: 14px;
+        color: #374151;
+      }
+
+      .line-items-table td.text-center {
+        text-align: center;
+      }
+
+      .line-items-table td.text-right {
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      .line-items-table td.font-medium {
+        font-weight: 500;
+        color: #111827;
+      }
+
+      /* Totals Section */
+      .totals-section {
+        margin-top: 24px;
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      .totals-table {
+        font-size: 14px;
+      }
+
+      .totals-table td {
+        padding: 4px 16px;
+      }
+
+      .totals-table td:first-child {
+        color: #4b5563;
+      }
+
+      .totals-table td:last-child {
+        text-align: right;
+        font-weight: 500;
+        color: #111827;
+        white-space: nowrap;
+      }
+
+      .totals-table tr.total-row {
+        border-top: 2px solid #d1d5db;
+      }
+
+      .totals-table tr.total-row td:first-child {
+        font-weight: 600;
+        color: #111827;
+        padding-top: 8px;
+      }
+
+      .totals-table tr.total-row td:last-child {
+        font-size: 18px;
+        font-weight: 700;
+        color: #111827;
+        padding-top: 8px;
+        white-space: nowrap;
+      }
+
+      /* Amount Due Box */
+      .amount-due-section {
+        margin-top: 24px;
+        padding: 16px;
+        background-color: #dbeafe;
+        border: 1px solid #93c5fd;
+        border-radius: 8px;
+        text-align: center;
+      }
+
+      .amount-due-section.overdue {
+        background-color: #fee2e2;
+        border-color: #fecaca;
+      }
+
+      .amount-due-label {
+        font-size: 14px;
+        font-weight: 600;
+        color: #1e40af;
+      }
+
+      .amount-due-section.overdue .amount-due-label {
+        color: #991b1b;
+      }
+
+      .amount-due-amount {
+        font-size: 24px;
+        font-weight: 700;
+        color: #1d4ed8;
+        margin: 4px 0;
+        white-space: nowrap;
+      }
+
+      .amount-due-section.overdue .amount-due-amount {
+        color: #dc2626;
+      }
+
+      .amount-due-due-date {
+        font-size: 12px;
+        color: #3b82f6;
+      }
+
+      .amount-due-section.overdue .amount-due-due-date {
+        color: #ef4444;
+      }
+
+      /* Bank Details Section */
+      .bank-details-section {
+        margin-top: 24px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+
+      .bank-details-box {
+        padding: 16px;
+        background-color: #f9fafb;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+      }
+
+      .bank-details-box h3 {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 12px;
+      }
+
+      .bank-details-box table {
+        font-size: 13px;
+      }
+
+      .bank-details-box td {
+        padding: 4px 0;
+      }
+
+      .bank-details-box td:first-child {
+        color: #6b7280;
+        padding-right: 12px;
+        white-space: nowrap;
+      }
+
+      .bank-details-box td:last-child {
+        color: #111827;
+        font-weight: 500;
+      }
+
+      .opening-hours-box {
+        padding: 16px;
+        background-color: #f9fafb;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+      }
+
+      .opening-hours-box h3 {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 12px;
+      }
+
+      .opening-hours-box table {
+        font-size: 13px;
+      }
+
+      .opening-hours-box td {
+        padding: 2px 0;
+      }
+
+      .opening-hours-box td:first-child {
+        color: #6b7280;
+        padding-right: 12px;
+        font-weight: 500;
+      }
+
+      .opening-hours-box td:last-child {
+        color: #111827;
+      }
+
+      /* Footer Section */
+      .footer-section {
+        margin-top: 32px;
+      }
+
+      .thank-you-section {
+        text-align: center;
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px solid #e5e7eb;
+      }
+
+      .thank-you-section .thank-you-text {
+        font-size: 14px;
+        font-weight: 500;
+        color: #374151;
+      }
+
+      .thank-you-section .payment-terms-text {
+        margin-top: 4px;
+        font-size: 12px;
+        color: #6b7280;
+      }
+
+      .footer-section h3 {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 8px;
+      }
+
+      .footer-section .terms-text {
+        font-size: 12px;
+        color: #6b7280;
+        margin-bottom: 12px;
+      }
+
+      .footer-section .legal-text {
+        font-size: 12px;
+        color: #9ca3af;
+      }
+
+      /* Print styles */
+      @media print {
+        body {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
       }
     </style>
   </head>
@@ -282,208 +563,260 @@
     <div class="watermark-container">
       <div class="watermark">STORNIERT</div>
     </div>
-    <div class="void-banner">⚠️ DIESE RECHNUNG WURDE STORNIERT ⚠️</div>
     {{/if}}
 
-    {{#if invoice.is_advance_payment}}
-    <div class="advance-payment-banner">
-      💳 VORAUSZAHLUNG - Zahlung vor Leistungserbringung
-    </div>
-    {{/if}}
-
-    <div class="header">
-      <h1>{{invoice.title}}</h1>
-      <div class="invoice-number">Nr. {{invoice.number}}</div>
-    </div>
-
-    <div class="business-info">
-      <strong>{{branch.name}}</strong><br />
-      {{branch.address}}, {{branch.postcode}} {{branch.city}}<br />
-      Tel: {{branch.phone}} | E-Mail: {{branch.email}}<br />
-      {{#if branch.website}}Website: {{branch.website}}{{/if}}<br />
-      {{#if branch.vat_number}}USt-IdNr.: {{branch.vat_number}}{{/if}}<br />
-      {{#if branch.tax_number}}Steuernummer: {{branch.tax_number}}{{/if}}
-    </div>
-
-    <div class="customer-info">
-      <strong>Rechnungsempfänger:</strong><br />
-      {{customer.first_name}} {{customer.last_name}}<br />
-      {{customer.address}}<br />
-      {{customer.postcode}} {{customer.city}}<br />
-      {{#if customer.company}} {{customer.company}}<br />
-      {{/if}} {{#if customer.vat_number}} USt-IdNr.: {{customer.vat_number}}<br />
-      {{/if}} Kundennummer: {{customer.number}}
-    </div>
-
-    <div class="invoice-details">
-      <div>
-        <strong>Rechnungsdatum:</strong> {{invoice.date}}<br />
-        <strong>Leistungszeitraum:</strong> {{invoice.service_period}}<br />
-        <strong>Fahrschüler:</strong> {{student.first_name}} {{student.last_name}}
-      </div>
-      <div>
-        <strong>Fälligkeitsdatum:</strong> {{invoice.due_date}}<br />
-        <strong>Zahlungsziel:</strong> {{invoice.payment_terms}} Tage<br />
-        <strong>Ausbildungsklasse:</strong> {{student.license_class}}
-      </div>
-    </div>
-
-    <div class="payment-status {{invoice.payment_status}}">
-      {{#if invoice.is_paid}} ✓ BEZAHLT am {{invoice.payment_date}} {{else if invoice.is_overdue}}
-      ⚠ ÜBERFÄLLIG seit {{invoice.overdue_days}} Tagen {{else}} ⏰ ZAHLUNGSEINGANG AUSSTEHEND
-      {{/if}}
-    </div>
-
-    {{#if invoice.is_void}}
-    <div class="void-info">
-      <strong>⚠️ Stornierungsinformation:</strong><br />
-      Diese Rechnung wurde am <strong>{{invoice.voided_at}}</strong> storniert.<br />
-      {{#if invoice.void_reason}}
-      <strong>Grund:</strong> {{invoice.void_reason}}<br />
-      {{/if}} {{#if invoice.credit_note_number}}
-      <strong>Zugehörige Gutschrift:</strong> {{invoice.credit_note_number}}<br />
-      {{/if}}
-      <em>Diese Rechnung hat keine rechtliche Gültigkeit mehr.</em>
-    </div>
-    {{/if}}
-
-    <table class="invoice-table">
-      <thead>
-        <tr>
-          <th class="pos-col">Pos.</th>
-          <th class="date-col">Datum</th>
-          <th>Beschreibung</th>
-          <th class="qty-col">Anzahl</th>
-          <th class="price-col">Einzelpreis</th>
-          <th class="total-col">Gesamtpreis</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{#each invoice.items}}
-        <tr>
-          <td class="pos-col">{{position}}</td>
-          <td class="date-col">{{date}}</td>
-          <td>{{description}}{{#if instructor}} (Fahrlehrer: {{instructor}}){{/if}}</td>
-          <td class="qty-col">{{quantity}}</td>
-          <td class="price-col">{{unit_price}} €</td>
-          <td class="total-col">{{total_price}} €</td>
-        </tr>
-        {{/each}}
-
-        <!-- Zwischensumme -->
-        <tr class="subtotal-row">
-          <td colspan="5">Zwischensumme (netto)</td>
-          <td class="total-col">{{invoice.subtotal_net}} €</td>
-        </tr>
-
-        {{#if invoice.discount_percentage}}
-        <tr>
-          <td colspan="5">Rabatt ({{invoice.discount_percentage}}%)</td>
-          <td class="total-col">-{{invoice.discount_amount}} €</td>
-        </tr>
+    <div class="invoice-document">
+      <div class="invoice-content">
+        {{#if invoice.is_void}}
+        <div class="void-banner">
+          Diese Rechnung wurde storniert und ist nicht mehr gültig.
+        </div>
         {{/if}}
 
-        <tr>
-          <td colspan="5">zzgl. MwSt. ({{invoice.vat_rate}}%)</td>
-          <td class="total-col">{{invoice.vat_amount}} €</td>
-        </tr>
+        {{#if invoice.is_advance_payment}}
+        <div class="advance-payment-banner">
+          Vorauszahlung – Zahlung vor Leistungserbringung
+        </div>
+        {{/if}}
 
-        <tr class="total-row">
-          <td colspan="5"><strong>RECHNUNGSBETRAG (brutto)</strong></td>
-          <td class="total-col"><strong>{{invoice.total_gross}} €</strong></td>
-        </tr>
-      </tbody>
-    </table>
+        <!-- Header -->
+        <div class="header">
+          <div class="logo-container">
+            {{#if branch.logo_is_svg}}
+            {{{branch.logo_svg_content}}}
+            {{else if branch.logo_url}}
+            <img src="{{branch.logo_url}}" alt="{{branch.name}}" />
+            {{else}}
+            <div style="font-size: 24px; font-weight: bold; color: #111827;">{{branch.name}}</div>
+            {{/if}}
+          </div>
+          <div class="header-right">
+            <h1 class="document-title {{#if invoice.is_void}}voided{{/if}} {{#if invoice.is_advance_payment}}advance-payment{{/if}}">{{invoice.title}}</h1>
+            <span class="status-badge {{invoice.payment_status}}">
+              {{#if invoice.is_void}}STORNIERT{{else}}
+              {{#if invoice.is_paid}}BEZAHLT{{else}}
+              {{#if invoice.is_overdue}}ÜBERFÄLLIG{{else}}
+              {{#if invoice.is_draft}}ENTWURF{{else}}
+              OFFEN{{/if}}{{/if}}{{/if}}{{/if}}
+            </span>
+          </div>
+        </div>
 
-    {{#unless invoice.is_paid}}
-    <div class="amount-due">
-      <strong>OFFENER BETRAG</strong><br />
-      <div class="amount">{{invoice.amount_due}} €</div>
-      Fällig bis: {{invoice.due_date}}
-    </div>
-    {{/unless}}
+        <!-- Meta Section -->
+        <div class="meta-section">
+          <!-- Company Address -->
+          <div class="company-info">
+            <p class="company-name">{{branch.name}}</p>
+            {{#if branch.address}}<p>{{branch.address}}</p>{{/if}}
+            {{#if branch.postcode}}<p>{{branch.postcode}} {{branch.city}}</p>{{/if}}
+            {{#if branch.vat_number}}
+            <div class="tax-info">
+              <p>USt-IdNr.: {{branch.vat_number}}</p>
+              {{#if branch.tax_number}}<p>Steuernummer: {{branch.tax_number}}</p>{{/if}}
+            </div>
+            {{/if}}
+          </div>
 
-    {{#if invoice.is_advance_payment}}
-    <div class="advance-payment-info">
-      <strong>Hinweis zur Vorauszahlung:</strong><br />
-      • Diese Rechnung betrifft eine <strong>Vorauszahlung</strong> für noch nicht erbrachte Leistungen.<br />
-      • Die Leistung wird zum vereinbarten Termin erbracht.<br />
-      • Bei Stornierung des Termins wird die Vorauszahlung gemäß unseren AGB erstattet oder gutgeschrieben.<br />
-      • Eine abschließende Rechnung über die erbrachte Leistung kann nach Terminabschluss angefordert werden.
-    </div>
-    {{/if}}
+          <!-- Invoice Details -->
+          <div class="invoice-details">
+            <h3>Rechnungsdetails</h3>
+            <table>
+              <tbody>
+                <tr>
+                  <td>Rechnungsnummer:</td>
+                  <td>{{invoice.number}}</td>
+                </tr>
+                <tr>
+                  <td>Rechnungsdatum:</td>
+                  <td>{{invoice.date}}</td>
+                </tr>
+                {{#if invoice.delivery_date}}
+                <tr>
+                  <td>Leistungsdatum:</td>
+                  <td>{{invoice.delivery_date}}</td>
+                </tr>
+                {{/if}}
+                <tr>
+                  <td>Fälligkeitsdatum:</td>
+                  <td>{{invoice.due_date}}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
 
-    <div class="payment-info">
-      <strong>Zahlungshinweise:</strong><br />
-      • Bitte überweisen Sie den fälligen Betrag bis zum {{invoice.due_date}}<br />
-      • Geben Sie bei der Überweisung unbedingt die Rechnungsnummer {{invoice.number}} an<br />
-      •
-      <span class="highlight"
-        >Bei verspäteter Zahlung werden Verzugszinsen in Höhe von {{invoice.late_fee_rate}}% über
-        dem Basiszinssatz berechnet</span
-      ><br />
-      {{#if invoice.cash_discount}} • Bei Zahlung innerhalb von {{invoice.cash_discount_days}} Tagen
-      gewähren wir {{invoice.cash_discount_rate}}% Skonto {{/if}}
-    </div>
+        <!-- Customer Block -->
+        <div class="customer-section">
+          <div class="customer-info-block">
+            <p class="customer-salutation">An</p>
+            <p class="customer-name">{{customer.first_name}} {{customer.last_name}}</p>
+            {{#if customer.company}}<p class="customer-address">{{customer.company}}</p>{{/if}}
+            {{#if customer.address}}<p class="customer-address">{{customer.address}}</p>{{/if}}
+            {{#if customer.postcode}}<p class="customer-address">{{customer.postcode}} {{customer.city}}</p>{{/if}}
+            <div class="customer-meta">
+              <span>Kundennummer: {{customer.number}}</span>
+              {{#if student.license_class}}<br/><span>Ausbildungsklasse: {{student.license_class}}</span>{{/if}}
+            </div>
+          </div>
 
-    <div class="bank-details">
-      <strong>Bankverbindung:</strong><br />
-      {{#if bank.account_holder}}Kontoinhaber: {{bank.account_holder}}<br />{{/if}}
-      {{#if bank.name}}Bank: {{bank.name}}<br />{{/if}}
-      {{#if bank.iban}}IBAN: {{bank.iban}}<br />{{/if}}
-      {{#if bank.bic}}BIC: {{bank.bic}}<br />{{/if}}
-      Verwendungszweck: Rechnung {{invoice.number}}
-    </div>
+          {{#if qr_code_data_url}}
+          <div class="qr-code-section">
+            <img src="{{qr_code_data_url}}" alt="EPC QR Code" />
+            <p class="qr-code-label">QR-Code für Überweisung</p>
+          </div>
+          {{/if}}
+        </div>
 
-    <div class="legal-text">
-      <strong>Widerrufsbelehrung:</strong><br />
-      Ihnen steht ein gesetzliches Widerrufsrecht zu. Sie haben das Recht, binnen vierzehn Tagen
-      ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage
-      ab dem Tag des Vertragsabschlusses. Das Widerrufsrecht erlischt bei vollständiger Erbringung
-      der Dienstleistung durch beide Vertragsparteien auf ausdrücklichen Wunsch des Verbrauchers.
-    </div>
+        <!-- Line Items Table -->
+        <div class="line-items-section">
+          <table class="line-items-table">
+            <thead>
+              <tr>
+                <th>Beschreibung</th>
+                <th class="text-center">Menge</th>
+                <th class="text-right">Einzelpreis</th>
+                <th class="text-right">Gesamt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each invoice.items}}
+              <tr>
+                <td>{{description}}{{#if instructor}} ({{instructor}}){{/if}}</td>
+                <td class="text-center">{{quantity}}</td>
+                <td class="text-right">{{unit_price}} €</td>
+                <td class="text-right font-medium">{{total_price}} €</td>
+              </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
 
-    <div class="legal-text">
-      <strong>Umsatzsteuer:</strong><br />
-      {{#if invoice.is_reverse_charge}} Die Umsatzsteuer wird gemäß § 13b UStG vom
-      Leistungsempfänger geschuldet (Reverse Charge). {{else}} Alle Preise verstehen sich
-      einschließlich der gesetzlichen Umsatzsteuer von {{invoice.vat_rate}}%. {{/if}}
-    </div>
+        <!-- Totals Section -->
+        <div class="totals-section">
+          <table class="totals-table">
+            <tbody>
+              <tr>
+                <td>Zwischensumme</td>
+                <td>{{invoice.subtotal_net}} €</td>
+              </tr>
+              {{#if invoice.discount_amount}}
+              <tr>
+                <td>Rabatt ({{invoice.discount_percentage}}%)</td>
+                <td>-{{invoice.discount_amount}} €</td>
+              </tr>
+              {{/if}}
+              <tr>
+                <td>MwSt. ({{invoice.vat_rate}}%)</td>
+                <td>{{invoice.vat_amount}} €</td>
+              </tr>
+              <tr class="total-row">
+                <td>Gesamtbetrag</td>
+                <td>{{invoice.total_gross}} €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-    <div class="legal-text">
-      <strong>Eigentumsvorbehalt:</strong><br />
-      Die gelieferten Lehrmaterialien bleiben bis zur vollständigen Bezahlung Eigentum der
-      Fahrschule. Bei Zahlungsverzug sind wir berechtigt, diese zurückzufordern.
-    </div>
+        <!-- Void Info -->
+        {{#if invoice.is_void}}
+        <div class="void-info">
+          <p class="void-info-label">Stornierungsinformation</p>
+          <p class="void-info-text">
+            Storniert am: {{invoice.voided_at}}<br/>
+            {{#if invoice.void_reason}}Grund: {{invoice.void_reason}}{{/if}}
+          </p>
+        </div>
+        {{/if}}
 
-    {{#if opening_hours.has_hours}}
-    <div class="bank-details">
-      <strong>Öffnungszeiten:</strong><br />
-      {{#if opening_hours.monday}}<strong>Mo:</strong> {{opening_hours.monday}}<br />{{/if}}
-      {{#if opening_hours.tuesday}}<strong>Di:</strong> {{opening_hours.tuesday}}<br />{{/if}}
-      {{#if opening_hours.wednesday}}<strong>Mi:</strong> {{opening_hours.wednesday}}<br />{{/if}}
-      {{#if opening_hours.thursday}}<strong>Do:</strong> {{opening_hours.thursday}}<br />{{/if}}
-      {{#if opening_hours.friday}}<strong>Fr:</strong> {{opening_hours.friday}}<br />{{/if}}
-      {{#if opening_hours.saturday}}<strong>Sa:</strong> {{opening_hours.saturday}}<br />{{/if}}
-      {{#if opening_hours.sunday}}<strong>So:</strong> {{opening_hours.sunday}}<br />{{/if}}
-    </div>
-    {{/if}}
+        <!-- Amount Due (only if not paid and not voided) -->
+        {{#unless invoice.is_paid}}
+        {{#unless invoice.is_void}}
+        <div class="amount-due-section {{#if invoice.is_overdue}}overdue{{/if}}">
+          <p class="amount-due-label">{{#if invoice.is_overdue}}Überfälliger Betrag{{else}}Offener Betrag{{/if}}</p>
+          <p class="amount-due-amount">{{invoice.amount_due}} €</p>
+          <p class="amount-due-due-date">Fällig bis {{invoice.due_date}}</p>
+        </div>
+        {{/unless}}
+        {{/unless}}
 
-    <div class="footer">
-      {{#if branch.owner_name}}<strong>Geschäftsführung:</strong> {{branch.owner_name}}<br />{{/if}}
-      {{#if branch.registration_number}}<strong>Handelsregister:</strong> {{branch.registration_number}}{{#if branch.court_jurisdiction}}, {{branch.court_jurisdiction}}{{/if}}<br />{{/if}}
-      {{#if branch.court_jurisdiction}}<strong>Gerichtsstand:</strong> {{branch.court_jurisdiction}}<br />{{/if}}
-      {{#if branch.city}}<strong>Erfüllungsort:</strong> {{branch.city}}<br />{{/if}}<br />
+        <!-- Bank Details and Opening Hours -->
+        {{#unless invoice.is_paid}}
+        {{#unless invoice.is_void}}
+        <div class="bank-details-section">
+          <div class="bank-details-box">
+            <h3>Bankverbindung</h3>
+            <table>
+              <tbody>
+                {{#if bank.account_holder}}
+                <tr>
+                  <td>Kontoinhaber:</td>
+                  <td>{{bank.account_holder}}</td>
+                </tr>
+                {{/if}}
+                {{#if bank.name}}
+                <tr>
+                  <td>Bank:</td>
+                  <td>{{bank.name}}</td>
+                </tr>
+                {{/if}}
+                {{#if bank.iban}}
+                <tr>
+                  <td>IBAN:</td>
+                  <td>{{bank.iban}}</td>
+                </tr>
+                {{/if}}
+                {{#if bank.bic}}
+                <tr>
+                  <td>BIC:</td>
+                  <td>{{bank.bic}}</td>
+                </tr>
+                {{/if}}
+                <tr>
+                  <td>Verwendungszweck:</td>
+                  <td>{{invoice.number}}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
-      <strong>Bei Fragen zu dieser Rechnung wenden Sie sich bitte an:</strong><br />
-      {{branch.accounting_contact}} | Tel: {{branch.phone}} | E-Mail: {{branch.accounting_email}}<br /><br />
+          {{#if opening_hours.has_hours}}
+          <div class="opening-hours-box">
+            <h3>Öffnungszeiten</h3>
+            <table>
+              <tbody>
+                {{#if opening_hours.monday}}<tr><td>Mo:</td><td>{{opening_hours.monday}}</td></tr>{{/if}}
+                {{#if opening_hours.tuesday}}<tr><td>Di:</td><td>{{opening_hours.tuesday}}</td></tr>{{/if}}
+                {{#if opening_hours.wednesday}}<tr><td>Mi:</td><td>{{opening_hours.wednesday}}</td></tr>{{/if}}
+                {{#if opening_hours.thursday}}<tr><td>Do:</td><td>{{opening_hours.thursday}}</td></tr>{{/if}}
+                {{#if opening_hours.friday}}<tr><td>Fr:</td><td>{{opening_hours.friday}}</td></tr>{{/if}}
+                {{#if opening_hours.saturday}}<tr><td>Sa:</td><td>{{opening_hours.saturday}}</td></tr>{{/if}}
+                {{#if opening_hours.sunday}}<tr><td>So:</td><td>{{opening_hours.sunday}}</td></tr>{{/if}}
+              </tbody>
+            </table>
+          </div>
+          {{/if}}
+        </div>
+        {{/unless}}
+        {{/unless}}
+      </div>
 
-      <strong>Dokument-ID:</strong> {{document.id}}<br />
-      <strong>Erstellt am:</strong> {{document.generated_date}}<br />
+      <!-- Footer Section - Always at bottom -->
+      <div class="invoice-footer-section">
+        <div class="footer-section">
+          <h3>Zahlungshinweise</h3>
+          <p class="terms-text">
+            Bitte überweisen Sie den fälligen Betrag unter Angabe der Rechnungsnummer auf das angegebene Konto. Bei Fragen zu dieser Rechnung wenden Sie sich bitte an unsere Buchhaltung.
+          </p>
+          <p class="legal-text">
+            Diese Rechnung wurde gemäß §14 UStG erstellt.
+          </p>
 
-      {{#if invoice.is_copy}}
-      <strong>KOPIE - Das Original wurde am {{invoice.original_sent_date}} versendet</strong>
-      {{/if}}
+          <div class="thank-you-section">
+            <p class="thank-you-text">Vielen Dank für Ihr Vertrauen!</p>
+            <p class="payment-terms-text">Zahlungsziel: {{invoice.payment_terms}} Tage</p>
+          </div>
+        </div>
+      </div>
     </div>
   </body>
 </html>

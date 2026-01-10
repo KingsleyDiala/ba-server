@@ -4,11 +4,20 @@ import { serviceMessages } from "@/utils/service-translation-helper.js";
 import prisma from "../../../prismaClient.js";
 import { File, PaymentType, Prisma, InvoiceType } from "@prisma/client";
 import { getInvoicePDFService, validateInvoice } from "./invoiceService.js";
+import { getReceiptPDFService, formatGermanDate } from "./receiptService.js";
 import { generateInvoiceNumber } from "./paymentService.js";
 import { uploadFileService, updateFileService, deleteFileService } from "./files-service.js";
 import dotenv from "dotenv";
 import { env } from "@/config/env.js";
 import { validateStudents } from "./students.js";
+import { sendReceiptEmailService } from "./studentEmailService.js";
+import { sendPushNotification, notificationTemplates } from "../../push-notification-service.js";
+import {
+  createPaymentReceivedNotification,
+  formatGermanAmount,
+} from "../../payment-notification-helper.js";
+import { getCompanySettings } from "./companySettings.js";
+import { logger } from "@/utils/logger.js";
 
 // Centralized include object for credit transaction queries
 const creditTransactionInclude: Prisma.CreditTransactionInclude = {
@@ -16,7 +25,18 @@ const creditTransactionInclude: Prisma.CreditTransactionInclude = {
   benefactor: true,
   appointment: { include: { class: true, instructor: true } },
   payment_method: true,
-  invoice: true,
+  invoice: {
+    include: {
+      invoice_line_items: {
+        orderBy: { created_at: "asc" },
+      },
+    },
+  },
+  // Include refund transactions to check if transaction is fully refunded
+  other_CreditTransaction: {
+    where: { type: "REFUND", deleted_at: null },
+    select: { id: true, amount: true, type: true },
+  },
 };
 
 dotenv.config();
@@ -87,8 +107,8 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
   const netAmount = grossAmount.dividedBy(new Decimal(1).plus(vatRate));
   const taxAmount = grossAmount.minus(netAmount);
 
-  // Generate German-compliant invoice number
-  const invoiceNumberData = await generateInvoiceNumber(InvoiceType.SERVICE);
+  // Generate German-compliant receipt number (Quittung)
+  const invoiceNumberData = await generateInvoiceNumber(InvoiceType.RECEIPT);
 
   // Prepare transaction data
   const transactionData: Prisma.CreditTransactionCreateInput = {
@@ -110,10 +130,11 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
       create: {
         due_date: data.date,
         issue_date: data.date,
+        delivery_date: new Date(data.date), // Leistungsdatum (§14 UStG)
         status: "PAID",
         payment_type: PaymentType.CREDIT,
-        invoice_type: InvoiceType.SERVICE,
-        // German-compliant invoice numbering
+        invoice_type: InvoiceType.RECEIPT, // Quittung for payment received
+        // German-compliant receipt numbering
         invoice_prefix: invoiceNumberData.prefix,
         invoice_year: invoiceNumberData.year,
         invoice_sequence: invoiceNumberData.sequence,
@@ -132,6 +153,18 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
           benefactor: { connect: { id: data.benefactor_id } },
         }),
         note: data.description,
+        // Create line item for the receipt
+        invoice_line_items: {
+          create: {
+            id: crypto.randomUUID(),
+            description: data.description || "Guthaben-Aufladung",
+            quantity: 1,
+            unit_price: netAmount,
+            tax_rate: vatRate,
+            line_total: netAmount,
+            line_tax: taxAmount,
+          },
+        },
       },
     },
   };
@@ -211,30 +244,259 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
       : prisma.benefactor.update({ where: entityWhere, data: entityUpdate }),
   ]);
 
-  // Generate PDF and upload to S3, then save file metadata and connect to invoice
+  // Generate Quittung PDF and upload to S3, then save file metadata and connect to receipt
+  // CRITICAL: If this fails, we must rollback the transaction to maintain data integrity
+  let generatedPdfBuffer: Buffer | null = null;
   if (transaction.invoice?.id) {
-    const pdfBuffer = await getInvoicePDFService(transaction.invoice.id);
-    // Use the formatted invoice number in the filename
-    const invoiceNumber = invoiceNumberData.formatted;
-    const fileName = `Rechnung-${invoiceNumber}.pdf`;
-    const file = {
-      name: fileName,
-      data: pdfBuffer,
-      mimetype: "application/pdf",
-      size: pdfBuffer.length,
-    };
-    const { fileRecord } = await uploadFileService({
-      file,
-      bucket: env.AWS_S3_PRIVATE_BUCKET_NAME,
-    });
-    // Connect file to invoice
-    await prisma.trainingInvoice.update({
-      where: { id: transaction.invoice.id },
-      data: { file: { connect: { id: fileRecord.id } } },
-    });
+    try {
+      generatedPdfBuffer = await getReceiptPDFService(transaction.invoice.id);
+      const pdfBuffer = generatedPdfBuffer;
+      // Use the formatted receipt number in the filename
+      const receiptNumber = invoiceNumberData.formatted;
+      const fileName = `Quittung-${receiptNumber}.pdf`;
+      const file = {
+        name: fileName,
+        data: pdfBuffer,
+        mimetype: "application/pdf",
+        size: pdfBuffer.length,
+      };
+      const { fileRecord } = await uploadFileService({
+        file,
+        bucket: env.AWS_S3_PRIVATE_BUCKET_NAME,
+      });
+      // Connect file to invoice
+      await prisma.trainingInvoice.update({
+        where: { id: transaction.invoice.id },
+        data: { file: { connect: { id: fileRecord.id } } },
+      });
+    } catch (pdfError) {
+      // PDF generation failed - rollback the entire operation
+      console.error("PDF generation failed, rolling back transaction:", pdfError);
+
+      // Compensating transaction: reverse everything
+      // First, get current balance to recalculate to_pay
+      let newToPay = new Decimal(0);
+      if (entityType === "student") {
+        const student = await prisma.student.findUnique({
+          where: entityWhere,
+          select: { balance: true },
+        });
+        const newBalance = new Decimal(student?.balance || 0).minus(grossAmount);
+        newToPay = newBalance.isNegative() ? newBalance.abs() : new Decimal(0);
+      } else {
+        const benefactor = await prisma.benefactor.findUnique({
+          where: entityWhere,
+          select: { balance: true },
+        });
+        const newBalance = new Decimal(benefactor?.balance || 0).minus(grossAmount);
+        newToPay = newBalance.isNegative() ? newBalance.abs() : new Decimal(0);
+      }
+
+      // Perform the rollback
+      const invoiceId = transaction.invoice?.id;
+      await prisma.$transaction(async tx => {
+        // First disconnect and delete the credit transaction
+        await tx.creditTransaction.delete({ where: { id: transaction.id } });
+
+        // Delete the invoice separately (CreditTransaction -> TrainingInvoice is a reference, not cascade)
+        if (invoiceId) {
+          // Delete associated line items first
+          await tx.invoice_line_items.deleteMany({ where: { invoice_id: invoiceId } });
+          // Delete audit logs
+          await tx.invoiceAuditLog.deleteMany({ where: { invoice_id: invoiceId } });
+          // Delete the invoice
+          await tx.trainingInvoice.delete({ where: { id: invoiceId } });
+        }
+
+        // Reverse the balance update
+        if (entityType === "student") {
+          await tx.student.update({
+            where: entityWhere,
+            data: {
+              total: { decrement: grossAmount },
+              balance: { decrement: grossAmount },
+              to_pay: { set: newToPay },
+            },
+          });
+        } else {
+          await tx.benefactor.update({
+            where: entityWhere,
+            data: {
+              total: { decrement: grossAmount },
+              balance: { decrement: grossAmount },
+              to_pay: { set: newToPay },
+            },
+          });
+        }
+      });
+
+      // Re-throw the error so the caller knows the operation failed
+      throw new BadRequestError(
+        `Transaction rolled back: PDF generation failed. ${pdfError instanceof Error ? pdfError.message : "Unknown error"}`
+      );
+    }
+
+    // Send notifications after successful PDF generation (fire and forget)
+    if (generatedPdfBuffer) {
+      sendTopUpReceiptNotifications({
+        transaction,
+        invoiceNumberFormatted: invoiceNumberData.formatted,
+        pdfBuffer: generatedPdfBuffer,
+        entityType,
+      }).catch(error => {
+        logger.error(
+          "Failed to send receipt notifications:",
+          error instanceof Error ? error : { error }
+        );
+      });
+    }
   }
 
   return transaction;
+}
+
+/**
+ * Send all notifications for a top-up receipt (email, push, in-app)
+ * This is a fire-and-forget operation - errors are logged but don't block the main flow
+ */
+async function sendTopUpReceiptNotifications(params: {
+  transaction: any;
+  invoiceNumberFormatted: string;
+  pdfBuffer: Buffer;
+  entityType: "student" | "benefactor";
+}): Promise<void> {
+  const { transaction, invoiceNumberFormatted, pdfBuffer, entityType } = params;
+
+  // Get recipient's account ID, email, and name
+  let accountId: string | null = null;
+  let email: string | null = null;
+  let firstName: string = "";
+  let newBalance: Decimal = new Decimal(0);
+
+  if (entityType === "student" && transaction.student_id) {
+    const student = await prisma.student.findUnique({
+      where: { id: transaction.student_id },
+      select: {
+        first_name: true,
+        email: true,
+        balance: true,
+      },
+    });
+    // Look up account by entity_type and entity_id
+    const account = await prisma.account.findFirst({
+      where: {
+        entity_type: "STUDENT",
+        entity_id: transaction.student_id,
+        is_active: true,
+      },
+      select: { id: true, email: true },
+    });
+    accountId = account?.id || null;
+    email = account?.email || student?.email || null;
+    firstName = student?.first_name || "";
+    newBalance = student?.balance || new Decimal(0);
+  } else if (entityType === "benefactor" && transaction.benefactor_id) {
+    // Benefactors don't have accounts in the system (no BENEFACTOR entity type)
+    // They can still receive emails but not push/in-app notifications
+    const benefactor = await prisma.benefactor.findUnique({
+      where: { id: transaction.benefactor_id },
+      select: {
+        name: true,
+        email: true,
+        balance: true,
+      },
+    });
+    accountId = null; // Benefactors don't have accounts
+    email = benefactor?.email || null;
+    firstName = benefactor?.name?.split(" ")[0] || "";
+    newBalance = benefactor?.balance || new Decimal(0);
+  }
+
+  if (!accountId && !email) {
+    logger.warn("Cannot send receipt notifications: no recipient found");
+    return;
+  }
+
+  // Get company settings for branch name
+  const companySettings = await getCompanySettings();
+  const branchName = companySettings?.company_name || "Fahrschule";
+
+  // Format amounts for display
+  const amountFormatted = formatGermanAmount(Number(transaction.amount));
+  const newBalanceFormatted = formatGermanAmount(Number(newBalance));
+  const paymentMethodLabel = transaction.gateway_provider
+    ? getPaymentMethodLabel(transaction.gateway_provider)
+    : "Guthaben-Aufladung";
+
+  // 1. Send email with PDF attachment
+  if (email) {
+    try {
+      await sendReceiptEmailService({
+        email,
+        firstName,
+        receiptNumber: invoiceNumberFormatted,
+        amount: amountFormatted,
+        paymentMethod: paymentMethodLabel,
+        paymentDate: formatGermanDate(transaction.date ? new Date(transaction.date) : new Date()),
+        newBalance: newBalanceFormatted,
+        branchName,
+        pdfBuffer,
+      });
+      logger.info(`📧 Receipt email sent to ${email} (${invoiceNumberFormatted})`);
+    } catch (error) {
+      logger.error("Failed to send receipt email:", error instanceof Error ? error : { error });
+    }
+  }
+
+  // 2. Send push notification
+  if (accountId) {
+    try {
+      await sendPushNotification(
+        accountId,
+        notificationTemplates.paymentReceived(amountFormatted, newBalanceFormatted)
+      );
+      logger.info(`📱 Receipt push notification sent to account ${accountId}`);
+    } catch (error) {
+      logger.error(
+        "Failed to send receipt push notification:",
+        error instanceof Error ? error : { error }
+      );
+    }
+  }
+
+  // 3. Create in-app notification
+  if (accountId && transaction.invoice?.id) {
+    try {
+      await createPaymentReceivedNotification({
+        accountId,
+        receiptId: transaction.invoice.id,
+        receiptNumber: invoiceNumberFormatted,
+        amount: amountFormatted,
+        newBalance: newBalanceFormatted,
+        paymentMethod: paymentMethodLabel,
+      });
+      logger.info(`🔔 Receipt in-app notification created for account ${accountId}`);
+    } catch (error) {
+      logger.error(
+        "Failed to create receipt in-app notification:",
+        error instanceof Error ? error : { error }
+      );
+    }
+  }
+}
+
+/**
+ * Get German label for payment method
+ */
+function getPaymentMethodLabel(gateway: string): string {
+  const labels: Record<string, string> = {
+    CASH: "Barzahlung",
+    CARD: "Kartenzahlung",
+    BANK_TRANSFER: "Überweisung",
+    ONLINE: "Online-Zahlung",
+    CREDIT: "Guthaben",
+  };
+  return labels[gateway] || "Zahlung";
 }
 
 // Update credit transaction
@@ -297,6 +559,23 @@ async function updateCreditTransactionService(id: string, data: CreditTransactio
   }
   if (data.description !== undefined) {
     invoiceUpdateData.note = data.description;
+  }
+
+  // Calculate new VAT amounts if amount is being updated
+  let newGrossAmount: Decimal | undefined;
+  let newNetAmount: Decimal | undefined;
+  let newTaxAmount: Decimal | undefined;
+  if (data.amount !== undefined) {
+    const vatRate = new Decimal(0.19); // 19% German VAT
+    newGrossAmount = new Decimal(data.amount);
+    newNetAmount = newGrossAmount.dividedBy(new Decimal(1).plus(vatRate));
+    newTaxAmount = newGrossAmount.minus(newNetAmount);
+
+    // Update invoice totals
+    invoiceUpdateData.subtotal = newNetAmount;
+    invoiceUpdateData.tax_amount = newTaxAmount;
+    invoiceUpdateData.total_amount = newGrossAmount;
+    invoiceUpdateData.amount_paid = newGrossAmount;
   }
 
   // Prepare entity update based on amount difference and transaction type
@@ -399,21 +678,77 @@ async function updateCreditTransactionService(id: string, data: CreditTransactio
       : []),
   ]);
 
-  // Regenerate PDF and upload to S3, then update file metadata and connect to invoice
+  // Update line item if description or amount changed
+  if (
+    updatedTransaction.invoice?.id &&
+    (data.description !== undefined || data.amount !== undefined)
+  ) {
+    // Find the first line item for this invoice
+    const lineItem = await prisma.invoice_line_items.findFirst({
+      where: { invoice_id: updatedTransaction.invoice.id },
+    });
+
+    if (lineItem) {
+      const vatRate = new Decimal(0.19);
+      const lineItemUpdate: Prisma.invoice_line_itemsUpdateInput = {};
+
+      if (data.description !== undefined) {
+        lineItemUpdate.description = data.description || "Guthaben-Aufladung";
+      }
+
+      if (newNetAmount !== undefined && newTaxAmount !== undefined) {
+        lineItemUpdate.unit_price = newNetAmount;
+        lineItemUpdate.line_total = newNetAmount;
+        lineItemUpdate.line_tax = newTaxAmount;
+        lineItemUpdate.tax_rate = vatRate;
+      }
+
+      await prisma.invoice_line_items.update({
+        where: { id: lineItem.id },
+        data: lineItemUpdate,
+      });
+    } else if (data.description !== undefined || data.amount !== undefined) {
+      // Create line item if it doesn't exist (for backwards compatibility)
+      const vatRate = new Decimal(0.19);
+      const grossAmount = newGrossAmount || new Decimal(current?.amount || 0);
+      const netAmount = newNetAmount || grossAmount.dividedBy(new Decimal(1).plus(vatRate));
+      const taxAmount = newTaxAmount || grossAmount.minus(netAmount);
+
+      await prisma.invoice_line_items.create({
+        data: {
+          id: crypto.randomUUID(),
+          TrainingInvoice: { connect: { id: updatedTransaction.invoice.id } },
+          description: data.description || current?.description || "Guthaben-Aufladung",
+          quantity: 1,
+          unit_price: netAmount,
+          tax_rate: vatRate,
+          line_total: netAmount,
+          line_tax: taxAmount,
+        },
+      });
+    }
+  }
+
+  // Regenerate PDF and upload to S3, then update file metadata
+  // Use appropriate service based on invoice type (RECEIPT = Quittung, others = Rechnung)
   if (updatedTransaction.invoice?.id) {
-    const pdfBuffer = await getInvoicePDFService(updatedTransaction.invoice.id);
-    const fileName = `Rechnung-${updatedTransaction.invoice.id}.pdf`;
+    const invoice = await prisma.trainingInvoice.findUnique({
+      where: { id: updatedTransaction.invoice.id },
+      select: { file_id: true, invoice_type: true, invoice_number_formatted: true },
+    });
+
+    const isReceipt = invoice?.invoice_type === InvoiceType.RECEIPT;
+    const pdfBuffer = isReceipt
+      ? await getReceiptPDFService(updatedTransaction.invoice.id)
+      : await getInvoicePDFService(updatedTransaction.invoice.id);
+    const docNumber = invoice?.invoice_number_formatted || updatedTransaction.invoice.id;
+    const fileName = isReceipt ? `Quittung-${docNumber}.pdf` : `Rechnung-${docNumber}.pdf`;
     const file = {
       name: fileName,
       data: pdfBuffer,
       mimetype: "application/pdf",
       size: pdfBuffer.length,
     };
-    // Find the invoice to get the file_id
-    const invoice = await prisma.trainingInvoice.findUnique({
-      where: { id: updatedTransaction.invoice.id },
-      select: { file_id: true },
-    });
     let fileRecord: File;
     if (invoice?.file_id) {
       // Update the existing file on S3 and DB

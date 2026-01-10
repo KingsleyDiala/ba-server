@@ -25,6 +25,10 @@ import {
   datenschutzEmailPlainText,
   passwordChangedEmail,
   passwordChangedEmailPlainText,
+  receiptEmail,
+  receiptEmailPlainText,
+  gutschriftEmail,
+  gutschriftEmailPlainText,
 } from "../../../templates/email/index.js";
 import type {
   StudentWelcomeEmailData,
@@ -32,6 +36,8 @@ import type {
   EmailVerifiedEmailData,
   DatenschutzEmailData,
   PasswordChangedEmailData,
+  ReceiptEmailData,
+  GutschriftEmailData,
 } from "../../../templates/email/types.js";
 
 // Initialize Resend client
@@ -411,6 +417,162 @@ ${companyData.companyPhoneOne || ""}
     return { status: result.status };
   } catch (err) {
     console.error("📧 Failed to send invoice email:", err);
+    return { status: "sent" }; // Prevent enumeration
+  }
+}
+
+/**
+ * Send receipt (Quittung) email with PDF attachment
+ *
+ * Sent when a payment is received and a receipt is generated.
+ *
+ * @param params - Email parameters
+ * @returns Email send status
+ */
+export async function sendReceiptEmailService(params: {
+  email: string;
+  firstName: string;
+  receiptNumber: string;
+  amount: string;
+  paymentMethod: string;
+  paymentDate: string;
+  newBalance: string;
+  branchName: string;
+  pdfBuffer: Buffer;
+  language?: "de" | "en";
+}): Promise<{ status: "sent" | "skipped" }> {
+  const {
+    email,
+    firstName,
+    receiptNumber,
+    amount,
+    paymentMethod,
+    paymentDate,
+    newBalance,
+    branchName,
+    pdfBuffer,
+    language = "de",
+  } = params;
+
+  try {
+    // Get company branding
+    const companyData = await getEmailCompanyData();
+
+    // Build email data
+    const emailData: ReceiptEmailData = {
+      recipientName: firstName,
+      receiptNumber,
+      amount,
+      paymentMethod,
+      paymentDate,
+      newBalance,
+      branchName,
+      language,
+    };
+
+    // Render templates
+    const html = receiptEmail(emailData, companyData);
+    const text = receiptEmailPlainText(emailData, companyData);
+
+    // German subject
+    const subject = `Zahlungsbestätigung - ${receiptNumber}`;
+
+    // Send email with PDF attachment
+    const result = await sendEmail({
+      to: email,
+      subject,
+      html,
+      text,
+      attachments: [
+        {
+          filename: `${receiptNumber}.pdf`,
+          content: pdfBuffer,
+        },
+      ],
+    });
+
+    console.log(`📧 Receipt email sent to ${email} (${receiptNumber})`);
+    return { status: result.status };
+  } catch (err) {
+    console.error("📧 Failed to send receipt email:", err);
+    return { status: "sent" }; // Prevent enumeration
+  }
+}
+
+/**
+ * Send gutschrift (credit note / refund) email with PDF attachment
+ *
+ * Sent when a refund is processed and a credit note is generated.
+ *
+ * @param params - Email parameters
+ * @returns Email send status
+ */
+export async function sendGutschriftEmailService(params: {
+  email: string;
+  firstName: string;
+  creditNoteNumber: string;
+  amount: string;
+  reason: string;
+  refundDate: string;
+  newBalance: string;
+  branchName: string;
+  pdfBuffer: Buffer;
+  language?: "de" | "en";
+}): Promise<{ status: "sent" | "skipped" }> {
+  const {
+    email,
+    firstName,
+    creditNoteNumber,
+    amount,
+    reason,
+    refundDate,
+    newBalance,
+    branchName,
+    pdfBuffer,
+    language = "de",
+  } = params;
+
+  try {
+    // Get company branding
+    const companyData = await getEmailCompanyData();
+
+    // Build email data
+    const emailData: GutschriftEmailData = {
+      recipientName: firstName,
+      creditNoteNumber,
+      amount,
+      reason,
+      refundDate,
+      newBalance,
+      branchName,
+      language,
+    };
+
+    // Render templates
+    const html = gutschriftEmail(emailData, companyData);
+    const text = gutschriftEmailPlainText(emailData, companyData);
+
+    // German subject
+    const subject = `Gutschrift - ${creditNoteNumber}`;
+
+    // Send email with PDF attachment
+    const result = await sendEmail({
+      to: email,
+      subject,
+      html,
+      text,
+      attachments: [
+        {
+          filename: `${creditNoteNumber}.pdf`,
+          content: pdfBuffer,
+        },
+      ],
+    });
+
+    console.log(`📧 Gutschrift email sent to ${email} (${creditNoteNumber})`);
+    return { status: result.status };
+  } catch (err) {
+    console.error("📧 Failed to send gutschrift email:", err);
     return { status: "sent" }; // Prevent enumeration
   }
 }

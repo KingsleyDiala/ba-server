@@ -518,6 +518,7 @@ describe("PaymentService", () => {
             create: jest.fn().mockResolvedValue(mockRefundTransaction),
           },
           student: {
+            findUnique: jest.fn().mockResolvedValue({ id: "student-1", balance: new Decimal(100) }),
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
@@ -559,6 +560,7 @@ describe("PaymentService", () => {
             create: jest.fn().mockResolvedValue(mockRefundTransaction),
           },
           student: {
+            findUnique: jest.fn().mockResolvedValue({ id: "student-1", balance: new Decimal(-50) }),
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
@@ -650,6 +652,7 @@ describe("PaymentService", () => {
             }),
           },
           student: {
+            findUnique: jest.fn().mockResolvedValue({ id: "student-1", balance: new Decimal(100) }),
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
@@ -692,6 +695,7 @@ describe("PaymentService", () => {
             create: jest.fn().mockResolvedValue({ id: "tx-refund", type: "REFUND" }),
           },
           student: {
+            findUnique: jest.fn().mockResolvedValue({ id: "student-1", balance: new Decimal(-50) }),
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {

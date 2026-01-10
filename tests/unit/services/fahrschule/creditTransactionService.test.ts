@@ -49,6 +49,11 @@ const mockPrisma = {
   trainingInvoice: {
     findUnique: jest.fn(),
     update: jest.fn(),
+    updateMany: jest.fn(),
+  },
+  invoice_line_items: {
+    findFirst: jest.fn(),
+    update: jest.fn(),
   },
   $transaction: jest.fn(),
 };
@@ -78,6 +83,17 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/invoiceService.
   __esModule: true,
   getInvoicePDFService: jest.fn().mockResolvedValue(Buffer.from("PDF content")),
   validateInvoice: jest.fn().mockResolvedValue(undefined),
+}));
+
+// Mock receipt service for Quittung PDF generation
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/receiptService.js", () => ({
+  __esModule: true,
+  getReceiptPDFService: jest.fn().mockResolvedValue(Buffer.from("Receipt PDF content")),
+  formatGermanDate: jest.fn().mockReturnValue("01.01.2025"),
+  generateAndStoreReceiptPDF: jest.fn().mockResolvedValue({
+    fileRecord: { id: "file-1", name: "Quittung-QU-2025-00001.pdf" },
+    pdfBuffer: Buffer.from("Receipt PDF content"),
+  }),
 }));
 
 // Mock payment service for invoice number generation
@@ -163,6 +179,14 @@ beforeAll(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // Set up default mock for invoice_line_items.findFirst
+  mockPrisma.invoice_line_items.findFirst.mockResolvedValue({
+    id: "line-item-1",
+    invoice_id: "inv-1",
+    description: "Test item",
+    quantity: 1,
+    unit_price: new Decimal(100),
+  });
 });
 
 describe("CreditTransactionService", () => {
@@ -209,17 +233,19 @@ describe("CreditTransactionService", () => {
       expect(result).toHaveLength(2);
       expect(result[0].id).toBe("tx-1");
       expect(result[1].id).toBe("tx-2");
-      expect(mockPrisma.creditTransaction.findMany).toHaveBeenCalledWith({
-        where: { deleted_at: null },
-        include: expect.objectContaining({
-          student: true,
-          benefactor: true,
-          appointment: expect.any(Object),
-          payment_method: true,
-          invoice: true,
-        }),
-        orderBy: { created_at: "desc" },
-      });
+      expect(mockPrisma.creditTransaction.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { deleted_at: null },
+          include: expect.objectContaining({
+            student: true,
+            benefactor: true,
+            appointment: expect.any(Object),
+            payment_method: true,
+            invoice: expect.any(Object), // Can be boolean or nested include
+          }),
+          orderBy: { created_at: "desc" },
+        })
+      );
     });
 
     it("should return empty array when no transactions found", async () => {

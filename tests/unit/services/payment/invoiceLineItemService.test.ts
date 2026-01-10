@@ -17,11 +17,27 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    $transaction: jest.fn(),
   },
 }));
 
 // Import modules after mocking
 const prisma = (await import("../../../../src/prismaClient.js")).default as any;
+
+// Helper to create a mock transaction client
+const createMockTxClient = () => ({
+  invoice_line_items: {
+    findMany: jest.fn(),
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
+  trainingInvoice: {
+    findUnique: jest.fn(),
+    update: jest.fn(),
+  },
+});
 
 const {
   getInvoiceLineItemsService,
@@ -129,10 +145,15 @@ describe("InvoiceLineItemService", () => {
         category: "PRACTICAL" as CoverageCategory,
       };
 
-      prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
-      prisma.invoice_line_items.create.mockResolvedValue(mockLineItem);
-      prisma.invoice_line_items.findMany.mockResolvedValue([mockLineItem]);
-      prisma.trainingInvoice.update.mockResolvedValue({});
+      // Mock $transaction to execute the callback with a mock tx client
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        const mockTx = createMockTxClient();
+        mockTx.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
+        mockTx.invoice_line_items.create.mockResolvedValue(mockLineItem);
+        mockTx.invoice_line_items.findMany.mockResolvedValue([mockLineItem]);
+        mockTx.trainingInvoice.update.mockResolvedValue({});
+        return callback(mockTx);
+      });
 
       const result = await createInvoiceLineItemService({
         invoice_id: "inv1",
@@ -147,7 +168,12 @@ describe("InvoiceLineItemService", () => {
     });
 
     it("should throw error for non-existent invoice", async () => {
-      prisma.trainingInvoice.findUnique.mockResolvedValue(null);
+      // Mock $transaction to execute the callback with a mock tx client
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        const mockTx = createMockTxClient();
+        mockTx.trainingInvoice.findUnique.mockResolvedValue(null);
+        return callback(mockTx);
+      });
 
       await expect(
         createInvoiceLineItemService({
@@ -172,10 +198,14 @@ describe("InvoiceLineItemService", () => {
         line_tax: new Decimal(19),
       };
 
-      prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
-      prisma.invoice_line_items.create.mockResolvedValue(mockLineItem);
-      prisma.invoice_line_items.findMany.mockResolvedValue([mockLineItem]);
-      prisma.trainingInvoice.update.mockResolvedValue({});
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        const mockTx = createMockTxClient();
+        mockTx.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
+        mockTx.invoice_line_items.create.mockResolvedValue(mockLineItem);
+        mockTx.invoice_line_items.findMany.mockResolvedValue([mockLineItem]);
+        mockTx.trainingInvoice.update.mockResolvedValue({});
+        return callback(mockTx);
+      });
 
       const result = await createInvoiceLineItemService({
         invoice_id: "inv1",
@@ -200,10 +230,14 @@ describe("InvoiceLineItemService", () => {
         line_tax: new Decimal(0),
       };
 
-      prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
-      prisma.invoice_line_items.create.mockResolvedValue(mockLineItem);
-      prisma.invoice_line_items.findMany.mockResolvedValue([mockLineItem]);
-      prisma.trainingInvoice.update.mockResolvedValue({});
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        const mockTx = createMockTxClient();
+        mockTx.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
+        mockTx.invoice_line_items.create.mockResolvedValue(mockLineItem);
+        mockTx.invoice_line_items.findMany.mockResolvedValue([mockLineItem]);
+        mockTx.trainingInvoice.update.mockResolvedValue({});
+        return callback(mockTx);
+      });
 
       const result = await createInvoiceLineItemService({
         invoice_id: "inv1",
@@ -235,13 +269,17 @@ describe("InvoiceLineItemService", () => {
         line_tax: new Decimal(28.5),
       };
 
-      prisma.invoice_line_items.findUnique.mockResolvedValue(mockExistingItem);
-      prisma.invoice_line_items.update.mockResolvedValue(mockUpdatedItem);
-      prisma.invoice_line_items.findMany.mockResolvedValue([mockUpdatedItem]);
-      prisma.trainingInvoice.findUnique.mockResolvedValue({
-        amount_paid: new Decimal(0),
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        const mockTx = createMockTxClient();
+        mockTx.invoice_line_items.findUnique.mockResolvedValue(mockExistingItem);
+        mockTx.invoice_line_items.update.mockResolvedValue(mockUpdatedItem);
+        mockTx.invoice_line_items.findMany.mockResolvedValue([mockUpdatedItem]);
+        mockTx.trainingInvoice.findUnique.mockResolvedValue({
+          amount_paid: new Decimal(0),
+        });
+        mockTx.trainingInvoice.update.mockResolvedValue({});
+        return callback(mockTx);
       });
-      prisma.trainingInvoice.update.mockResolvedValue({});
 
       const result = await updateInvoiceLineItemService("li1", { quantity: 3 });
 
@@ -250,7 +288,11 @@ describe("InvoiceLineItemService", () => {
     });
 
     it("should throw error for non-existent line item", async () => {
-      prisma.invoice_line_items.findUnique.mockResolvedValue(null);
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        const mockTx = createMockTxClient();
+        mockTx.invoice_line_items.findUnique.mockResolvedValue(null);
+        return callback(mockTx);
+      });
 
       await expect(updateInvoiceLineItemService("INVALID", { quantity: 2 })).rejects.toThrow();
     });
@@ -263,22 +305,31 @@ describe("InvoiceLineItemService", () => {
         invoice_id: "inv1",
       };
 
-      prisma.invoice_line_items.findUnique.mockResolvedValue(mockExistingItem);
-      prisma.invoice_line_items.delete.mockResolvedValue(mockExistingItem);
-      prisma.invoice_line_items.findMany.mockResolvedValue([]);
-      prisma.trainingInvoice.findUnique.mockResolvedValue({
-        amount_paid: new Decimal(0),
+      let mockTxClient: ReturnType<typeof createMockTxClient>;
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        mockTxClient = createMockTxClient();
+        mockTxClient.invoice_line_items.findUnique.mockResolvedValue(mockExistingItem);
+        mockTxClient.invoice_line_items.delete.mockResolvedValue(mockExistingItem);
+        mockTxClient.invoice_line_items.findMany.mockResolvedValue([]);
+        mockTxClient.trainingInvoice.findUnique.mockResolvedValue({
+          amount_paid: new Decimal(0),
+        });
+        mockTxClient.trainingInvoice.update.mockResolvedValue({});
+        return callback(mockTxClient);
       });
-      prisma.trainingInvoice.update.mockResolvedValue({});
 
       const result = await deleteInvoiceLineItemService("li1");
 
       expect(result).toBe(true);
-      expect(prisma.invoice_line_items.delete).toHaveBeenCalledWith({ where: { id: "li1" } });
+      expect(mockTxClient!.invoice_line_items.delete).toHaveBeenCalledWith({ where: { id: "li1" } });
     });
 
     it("should throw error for non-existent line item", async () => {
-      prisma.invoice_line_items.findUnique.mockResolvedValue(null);
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        const mockTx = createMockTxClient();
+        mockTx.invoice_line_items.findUnique.mockResolvedValue(null);
+        return callback(mockTx);
+      });
 
       await expect(deleteInvoiceLineItemService("INVALID")).rejects.toThrow();
     });
@@ -346,10 +397,14 @@ describe("InvoiceLineItemService", () => {
         line_tax: new Decimal(18.9981),
       };
 
-      prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
-      prisma.invoice_line_items.create.mockResolvedValue(mockLineItem);
-      prisma.invoice_line_items.findMany.mockResolvedValue([mockLineItem]);
-      prisma.trainingInvoice.update.mockResolvedValue({});
+      prisma.$transaction.mockImplementation(async (callback: any) => {
+        const mockTx = createMockTxClient();
+        mockTx.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);
+        mockTx.invoice_line_items.create.mockResolvedValue(mockLineItem);
+        mockTx.invoice_line_items.findMany.mockResolvedValue([mockLineItem]);
+        mockTx.trainingInvoice.update.mockResolvedValue({});
+        return callback(mockTx);
+      });
 
       const result = await createInvoiceLineItemService({
         invoice_id: "inv1",

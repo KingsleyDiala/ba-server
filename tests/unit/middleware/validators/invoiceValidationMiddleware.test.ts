@@ -67,11 +67,17 @@ describe("Invoice Validation Middleware", () => {
   // ==========================================================================
 
   describe("createInvoiceValidatorMiddleware", () => {
+    // New schema requires student_id and line_items
+    const validLineItem = {
+      description: "Driving lesson",
+      quantity: 2,
+      unit_price: 50,
+      tax_rate: 0.19,
+    };
+
     const validPayload = {
-      issue_date: "2025-01-15T10:00:00.000Z",
-      due_date: "2025-02-15T10:00:00.000Z",
-      status: "PENDING",
-      payment_type: "BANK_TRANSFER",
+      student_id: "student-1",
+      line_items: [validLineItem],
     };
 
     it("should call next() for valid payload", async () => {
@@ -84,7 +90,7 @@ describe("Invoice Validation Middleware", () => {
     });
 
     it("should call next() for valid payload with student_id", async () => {
-      mockReq.body = { ...validPayload, student_id: "student-1" };
+      mockReq.body = { ...validPayload };
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -99,25 +105,29 @@ describe("Invoice Validation Middleware", () => {
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it("should call next() for valid payload with null student_id", async () => {
-      mockReq.body = { ...validPayload, student_id: null };
+    it("should call next() for valid payload with optional dates", async () => {
+      mockReq.body = {
+        ...validPayload,
+        issue_date: "2025-01-15T10:00:00.000Z",
+        due_date: "2025-02-15T10:00:00.000Z",
+      };
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it("should call next() for valid payload with note", async () => {
-      mockReq.body = { ...validPayload, note: "Test invoice note" };
+    it("should call next() for valid payload with notes", async () => {
+      mockReq.body = { ...validPayload, notes: "Test invoice note" };
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it("should return 400 for missing issue_date", async () => {
-      const { issue_date, ...payloadWithoutIssueDate } = validPayload;
-      mockReq.body = payloadWithoutIssueDate;
+    it("should return 400 for missing student_id", async () => {
+      const { student_id, ...payloadWithoutStudentId } = validPayload;
+      mockReq.body = payloadWithoutStudentId;
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -128,8 +138,9 @@ describe("Invoice Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for invalid issue_date format", async () => {
-      mockReq.body = { ...validPayload, issue_date: "not-a-date" };
+    it("should return 400 for missing line_items", async () => {
+      const { line_items, ...payloadWithoutLineItems } = validPayload;
+      mockReq.body = payloadWithoutLineItems;
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -137,9 +148,17 @@ describe("Invoice Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for missing due_date", async () => {
-      const { due_date, ...payloadWithoutDueDate } = validPayload;
-      mockReq.body = payloadWithoutDueDate;
+    it("should return 400 for empty line_items array", async () => {
+      mockReq.body = { ...validPayload, line_items: [] };
+
+      await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should return 400 for invalid issue_date format", async () => {
+      mockReq.body = { ...validPayload, issue_date: "not-a-date" };
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -156,30 +175,11 @@ describe("Invoice Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for missing status", async () => {
-      const { status, ...payloadWithoutStatus } = validPayload;
-      mockReq.body = payloadWithoutStatus;
+    it("should accept all valid invoice_type values", async () => {
+      const validInvoiceTypes = ["SERVICE", "ADVANCE_PAYMENT", "CREDIT_NOTE", "STATEMENT", "REGISTRATION", "RECEIPT"];
 
-      await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockNext).not.toHaveBeenCalled();
-    });
-
-    it("should return 400 for invalid status enum", async () => {
-      mockReq.body = { ...validPayload, status: "INVALID_STATUS" };
-
-      await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockNext).not.toHaveBeenCalled();
-    });
-
-    it("should accept all valid status values", async () => {
-      const validStatuses = ["PENDING", "PAID", "CANCELLED", "OVERDUE"];
-
-      for (const status of validStatuses) {
-        mockReq.body = { ...validPayload, status };
+      for (const invoice_type of validInvoiceTypes) {
+        mockReq.body = { ...validPayload, invoice_type };
         mockNext.mockClear();
         mockRes.status.mockClear();
 
@@ -187,16 +187,6 @@ describe("Invoice Validation Middleware", () => {
 
         expect(mockNext).toHaveBeenCalledTimes(1);
       }
-    });
-
-    it("should return 400 for missing payment_type", async () => {
-      const { payment_type, ...payloadWithoutPaymentType } = validPayload;
-      mockReq.body = payloadWithoutPaymentType;
-
-      await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockNext).not.toHaveBeenCalled();
     });
 
     it("should return 400 for invalid payment_type enum", async () => {
@@ -209,7 +199,7 @@ describe("Invoice Validation Middleware", () => {
     });
 
     it("should accept all valid payment_type values", async () => {
-      const validPaymentTypes = ["CASH", "CARD", "BANK_TRANSFER"];
+      const validPaymentTypes = ["CREDIT", "STANDARD"];
 
       for (const payment_type of validPaymentTypes) {
         mockReq.body = { ...validPayload, payment_type };
@@ -222,8 +212,8 @@ describe("Invoice Validation Middleware", () => {
       }
     });
 
-    it("should return 400 for note exceeding max length", async () => {
-      mockReq.body = { ...validPayload, note: "a".repeat(1001) };
+    it("should return 400 for notes exceeding max length", async () => {
+      mockReq.body = { ...validPayload, notes: "a".repeat(1001) };
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -231,21 +221,23 @@ describe("Invoice Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should accept null note", async () => {
-      mockReq.body = { ...validPayload, note: null };
+    it("should accept null notes", async () => {
+      mockReq.body = { ...validPayload, notes: null };
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it("should return 400 for extra fields (strict mode)", async () => {
-      mockReq.body = { ...validPayload, extra_field: "not allowed" };
+    it("should accept valid line item with category", async () => {
+      mockReq.body = {
+        ...validPayload,
+        line_items: [{ ...validLineItem, category: "THEORY" }],
+      };
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockNext).not.toHaveBeenCalled();
+      expect(mockNext).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -256,7 +248,7 @@ describe("Invoice Validation Middleware", () => {
   describe("updateInvoiceValidatorMiddleware", () => {
     const validUpdatePayload = {
       id: "invoice-1",
-      status: "PAID",
+      notes: "Updated notes",
     };
 
     it("should call next() for valid update payload with id only", async () => {
@@ -268,7 +260,7 @@ describe("Invoice Validation Middleware", () => {
       expect(mockRes.status).not.toHaveBeenCalled();
     });
 
-    it("should call next() for valid update payload with status", async () => {
+    it("should call next() for valid update payload with notes", async () => {
       mockReq.body = { ...validUpdatePayload };
 
       await updateInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -277,7 +269,7 @@ describe("Invoice Validation Middleware", () => {
     });
 
     it("should return 400 for missing id", async () => {
-      mockReq.body = { status: "PAID" };
+      mockReq.body = { notes: "Some notes" };
 
       await updateInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -286,7 +278,7 @@ describe("Invoice Validation Middleware", () => {
     });
 
     it("should return 400 for empty id", async () => {
-      mockReq.body = { id: "", status: "PAID" };
+      mockReq.body = { id: "", notes: "Some notes" };
 
       await updateInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -311,15 +303,15 @@ describe("Invoice Validation Middleware", () => {
     });
 
     it("should call next() for valid update with payment_type", async () => {
-      mockReq.body = { id: "invoice-1", payment_type: "CASH" };
+      mockReq.body = { id: "invoice-1", payment_type: "CREDIT" };
 
       await updateInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it("should return 400 for invalid status in update", async () => {
-      mockReq.body = { id: "invoice-1", status: "INVALID" };
+    it("should return 400 for invalid payment_type in update", async () => {
+      mockReq.body = { id: "invoice-1", payment_type: "INVALID" };
 
       await updateInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -453,13 +445,17 @@ describe("Invoice Validation Middleware", () => {
   // ==========================================================================
 
   describe("Language Support", () => {
+    const validLineItem = {
+      description: "Driving lesson",
+      quantity: 2,
+      unit_price: 50,
+    };
+
     it("should use language from request", async () => {
       mockReq.getLanguage = jest.fn(() => "de");
       mockReq.body = {
-        issue_date: "2025-01-15T10:00:00.000Z",
-        due_date: "2025-02-15T10:00:00.000Z",
-        status: "PENDING",
-        payment_type: "BANK_TRANSFER",
+        student_id: "student-1",
+        line_items: [validLineItem],
       };
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -471,10 +467,9 @@ describe("Invoice Validation Middleware", () => {
     it("should default to English when no language function", async () => {
       mockReq.getLanguage = undefined;
       mockReq.body = {
-        issue_date: "invalid-date",
-        due_date: "2025-02-15T10:00:00.000Z",
-        status: "PENDING",
-        payment_type: "BANK_TRANSFER",
+        student_id: "student-1",
+        line_items: [validLineItem],
+        issue_date: "invalid-date", // Invalid date to trigger validation error
       };
 
       await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);

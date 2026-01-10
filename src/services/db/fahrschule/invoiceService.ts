@@ -1,7 +1,7 @@
 import Handlebars from "handlebars";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import prisma from "../../../prismaClient.js";
-import { TrainingInvoice, InvoiceType } from "@prisma/client";
+import { TrainingInvoice, InvoiceType, InvoiceStatus, Prisma } from "@prisma/client";
 import { Browser, Page } from "puppeteer";
 import { getPuppeteerBrowser } from "@/utils/puppeteer-browser.js";
 import { Decimal } from "@prisma/client/runtime/library";
@@ -9,6 +9,108 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { getCompanySettings } from "./companySettings.js";
+import { getReceiptPDFService } from "./receiptService.js";
+import { getGutschriftPDFService } from "./gutschriftService.js";
+import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import { env } from "@/config/env.js";
+
+// S3 client for fetching files directly
+const s3Client = new S3Client({
+  region: env.AWS_REGION,
+  credentials: {
+    accessKeyId: env.AWS_ACCESS_KEY_ID!,
+    secretAccessKey: env.AWS_SECRET_ACCESS_KEY!,
+  },
+});
+
+/**
+ * Result from fetching an image from S3
+ */
+interface S3ImageResult {
+  dataUri: string;
+  isSvg: boolean;
+  svgContent: string;
+}
+
+/**
+ * Fetch an image from S3 using AWS SDK and convert to base64 data URI for embedding in PDFs.
+ * This uses direct S3 access with credentials, which works even for private buckets.
+ * For SVG files, also returns the raw SVG content for inline embedding (better PDF rendering).
+ *
+ * @param fileRecord - The File record with bucket, file_name, and type
+ * @returns Object with dataUri, isSvg flag, and svgContent for inline embedding
+ */
+async function fetchS3ImageAsBase64(
+  fileRecord:
+    | {
+        bucket: string;
+        file_name: string;
+        type: string;
+      }
+    | null
+    | undefined
+): Promise<S3ImageResult> {
+  const emptyResult: S3ImageResult = { dataUri: "", isSvg: false, svgContent: "" };
+
+  if (!fileRecord) {
+    return emptyResult;
+  }
+
+  try {
+    const command = new GetObjectCommand({
+      Bucket: fileRecord.bucket,
+      Key: fileRecord.file_name,
+    });
+
+    const response = await s3Client.send(command);
+
+    if (!response.Body) {
+      return emptyResult;
+    }
+
+    // Convert stream to buffer
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
+      chunks.push(chunk);
+    }
+    const buffer = Buffer.concat(chunks);
+
+    const contentType = fileRecord.type || response.ContentType || "image/png";
+    const isSvg = contentType.includes("svg");
+
+    // For SVG, return both base64 and raw content
+    if (isSvg) {
+      const svgContent = buffer.toString("utf-8");
+      const base64 = buffer.toString("base64");
+      return {
+        dataUri: `data:${contentType};base64,${base64}`,
+        isSvg: true,
+        svgContent: svgContent,
+      };
+    }
+
+    // For other image types, just return base64 data URI
+    const base64 = buffer.toString("base64");
+    return {
+      dataUri: `data:${contentType};base64,${base64}`,
+      isSvg: false,
+      svgContent: "",
+    };
+  } catch (error) {
+    console.error("Error fetching logo from S3:", error);
+    return emptyResult;
+  }
+}
+
+// Parameters for getAllInvoicesService
+interface GetAllInvoicesParams {
+  id?: string;
+  page?: number;
+  limit?: number;
+  status?: InvoiceStatus;
+  studentId?: string;
+  search?: string;
+}
 
 // Invoice title based on type
 const INVOICE_TITLES: Record<InvoiceType, string> = {
@@ -17,6 +119,7 @@ const INVOICE_TITLES: Record<InvoiceType, string> = {
   SERVICE: "RECHNUNG",
   CREDIT_NOTE: "GUTSCHRIFT",
   STATEMENT: "KONTOAUSZUG",
+  RECEIPT: "QUITTUNG",
 };
 
 // Get the directory name for ES modules
@@ -32,18 +135,44 @@ Handlebars.registerHelper("formatCurrency", function (value: number | Decimal) {
   return num.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 });
 
-// Return all invoices
-async function getAllInvoicesService(props: { id?: string }) {
-  const record = await prisma.trainingInvoice.findMany({
-    where: { deleted_at: null, ...(props.id && { id: props.id }) },
-    include: {
-      student: true,
-      benefactor: true,
-      invoice_line_items: true,
-      credit_transactions: true,
-    },
-  });
-  return record;
+// Return all invoices with pagination
+async function getAllInvoicesService(params: GetAllInvoicesParams) {
+  const { id, page = 1, limit = 10, status, studentId, search } = params;
+
+  // Build where clause
+  const where: Prisma.TrainingInvoiceWhereInput = {
+    deleted_at: null,
+    ...(id && { id }),
+    ...(status && { status }),
+    ...(studentId && { student_id: studentId }),
+    ...(search && {
+      OR: [
+        { invoice_number_formatted: { contains: search, mode: "insensitive" as const } },
+        { student: { first_name: { contains: search, mode: "insensitive" as const } } },
+        { student: { last_name: { contains: search, mode: "insensitive" as const } } },
+        { benefactor: { name: { contains: search, mode: "insensitive" as const } } },
+      ],
+    }),
+  };
+
+  // Run queries in parallel for better performance
+  const [invoices, total] = await Promise.all([
+    prisma.trainingInvoice.findMany({
+      where,
+      include: {
+        student: true,
+        benefactor: true,
+        invoice_line_items: true,
+        credit_transactions: true,
+      },
+      orderBy: { created_at: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.trainingInvoice.count({ where }),
+  ]);
+
+  return { invoices, total, page, limit };
 }
 
 // Format a number as German currency string (without € symbol)
@@ -193,6 +322,26 @@ function calculateInvoiceTotals(
 async function getInvoicePDFService(id: string) {
   await validateInvoice(id);
 
+  // First check the invoice type to route to the correct PDF generator
+  const invoiceCheck = await prisma.trainingInvoice.findUnique({
+    where: { id },
+    select: { invoice_type: true },
+  });
+
+  if (!invoiceCheck) {
+    throw new NotFoundError("Invoice not found");
+  }
+
+  // Use the receipt-specific PDF generator for RECEIPT type
+  if (invoiceCheck.invoice_type === InvoiceType.RECEIPT) {
+    return getReceiptPDFService(id);
+  }
+
+  // Use the gutschrift-specific PDF generator for CREDIT_NOTE type
+  if (invoiceCheck.invoice_type === InvoiceType.CREDIT_NOTE) {
+    return getGutschriftPDFService(id);
+  }
+
   const invoice = await prisma.trainingInvoice.findUnique({
     where: { id },
     include: {
@@ -308,6 +457,16 @@ async function getInvoicePDFService(id: string) {
   const invoiceType = invoice.invoice_type || InvoiceType.SERVICE;
   const invoiceTitle = INVOICE_TITLES[invoiceType];
 
+  // Determine if draft
+  const isDraft = invoice.status === "DRAFT";
+
+  // Calculate amount paid for display
+  const amountPaid = Number(invoice.amount_paid || 0);
+  const amountPaidDisplay = amountPaid > 0 ? formatGermanNumber(amountPaid) : "";
+
+  // Fetch logo directly from S3 and convert to base64 for PDF embedding
+  const logoResult = await fetchS3ImageAsBase64(companySettings.logo_file);
+
   // Build template data
   const templateData = {
     invoice: {
@@ -318,6 +477,7 @@ async function getInvoicePDFService(id: string) {
         `${invoice.invoice_prefix}-${invoice.invoice_year}-${String(invoice.invoice_sequence || invoice.invoice_number).padStart(5, "0")}`,
       date: formatGermanDate(invoice.issue_date),
       due_date: formatGermanDate(invoice.due_date),
+      delivery_date: formatGermanDate(invoice.delivery_date || invoice.issue_date),
       service_period: formatGermanDate(invoice.issue_date), // Could be enhanced with actual period
       payment_terms: "14",
       items: invoiceItems,
@@ -326,10 +486,20 @@ async function getInvoicePDFService(id: string) {
       vat_amount: formatGermanNumber(taxAmount),
       total_gross: formatGermanNumber(totalGross),
       amount_due: formatGermanNumber(balanceDue),
+      amount_paid_display: amountPaidDisplay,
       is_paid: isPaid,
       is_overdue: isOverdue,
       is_void: isVoid,
-      payment_status: isPaid ? "paid" : isOverdue ? "overdue" : "pending",
+      is_draft: isDraft,
+      payment_status: isVoid
+        ? "voided"
+        : isPaid
+          ? "paid"
+          : isOverdue
+            ? "overdue"
+            : isDraft
+              ? "draft"
+              : "pending",
       payment_date: invoice.paid_at ? formatGermanDate(invoice.paid_at) : "",
       overdue_days: overdueDays,
       late_fee_rate: "5",
@@ -342,6 +512,9 @@ async function getInvoicePDFService(id: string) {
     branch: {
       // Prefer branch data, fall back to company settings
       name: branch?.name || companySettings.company_name,
+      logo_url: logoResult.dataUri,
+      logo_is_svg: logoResult.isSvg,
+      logo_svg_content: logoResult.svgContent,
       address: branch?.address || companySettings.address || "",
       postcode: branch?.postcode || companySettings.postcode || "",
       city: branch?.city || companySettings.city || "",
@@ -407,11 +580,11 @@ async function getInvoicePDFService(id: string) {
   const pdfUint8Array: Uint8Array = await page.pdf({
     format: "A4",
     printBackground: true,
-    margin: { top: "20mm", right: "15mm", bottom: "20mm", left: "15mm" },
+    margin: { top: "0", right: "0", bottom: "0", left: "0" }, // Template has built-in padding
   });
 
   await page.close();
-  await browser.close();
+  // Note: Do NOT close browser - it's a shared singleton managed by getPuppeteerBrowser()
 
   const pdfBuffer: Buffer = Buffer.from(pdfUint8Array);
 
@@ -491,6 +664,90 @@ async function validateInvoice(ids: string | string[]): Promise<void> {
   }
 }
 
+/**
+ * Regenerate all invoice PDFs with the updated template design
+ * This function fetches all non-RECEIPT and non-CREDIT_NOTE invoices and regenerates their PDFs
+ * (RECEIPT and CREDIT_NOTE types have their own regeneration functions)
+ */
+async function regenerateAllInvoicePDFs(): Promise<{
+  total: number;
+  success: number;
+  failed: number;
+  errors: Array<{ invoiceId: string; error: string }>;
+}> {
+  // Find all invoices that use the rechnung.html template (excluding RECEIPT and CREDIT_NOTE)
+  const invoices = await prisma.trainingInvoice.findMany({
+    where: {
+      invoice_type: {
+        notIn: [InvoiceType.RECEIPT, InvoiceType.CREDIT_NOTE],
+      },
+      deleted_at: null,
+    },
+    select: {
+      id: true,
+      invoice_number_formatted: true,
+      invoice_type: true,
+    },
+  });
+
+  const results = {
+    total: invoices.length,
+    success: 0,
+    failed: 0,
+    errors: [] as Array<{ invoiceId: string; error: string }>,
+  };
+
+  console.log(`🔄 Starting regeneration of ${invoices.length} invoice PDFs...`);
+
+  for (const invoice of invoices) {
+    try {
+      console.log(
+        `  📄 Regenerating PDF for ${invoice.invoice_type} ${invoice.invoice_number_formatted}...`
+      );
+
+      // Generate new PDF
+      const pdfBuffer = await getInvoicePDFService(invoice.id);
+
+      // Upload to S3 and update invoice record
+      const { uploadFileService } = await import("./files-service.js");
+      const fileName = `Rechnung-${invoice.invoice_number_formatted}.pdf`;
+
+      const file = {
+        name: fileName,
+        data: pdfBuffer,
+        mimetype: "application/pdf",
+        size: pdfBuffer.length,
+      };
+
+      const { fileRecord } = await uploadFileService({
+        file,
+        bucket: env.AWS_S3_PRIVATE_BUCKET_NAME,
+      });
+
+      // Connect new file to invoice
+      await prisma.trainingInvoice.update({
+        where: { id: invoice.id },
+        data: { file: { connect: { id: fileRecord.id } } },
+      });
+
+      results.success++;
+      console.log(`  ✅ Success: ${invoice.invoice_number_formatted}`);
+    } catch (error) {
+      results.failed++;
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      results.errors.push({ invoiceId: invoice.id, error: errorMessage });
+      console.error(`  ❌ Failed: ${invoice.invoice_number_formatted} - ${errorMessage}`);
+    }
+  }
+
+  console.log(`\n📊 Regeneration complete:`);
+  console.log(`   Total: ${results.total}`);
+  console.log(`   Success: ${results.success}`);
+  console.log(`   Failed: ${results.failed}`);
+
+  return results;
+}
+
 export {
   getAllInvoicesService,
   getInvoicePDFService,
@@ -499,4 +756,5 @@ export {
   deleteInvoicesService,
   checkInvoiceExist,
   validateInvoice,
+  regenerateAllInvoicePDFs,
 };

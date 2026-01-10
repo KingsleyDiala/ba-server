@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gutschrift {{credit_note.number}}</title>
+    <style>
+      @page {
+        margin: 0;
+        size: A4;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+        color: #111827;
+        background: white;
+        padding: 15mm;
+        min-height: 297mm;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .invoice-document {
+        max-width: 800px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(297mm - 30mm);
+      }
+
+      .invoice-content {
+        flex: 1;
+      }
+
+      .invoice-footer-section {
+        margin-top: auto;
+      }
+
+      /* Header */
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 24px;
+        margin-bottom: 24px;
+      }
+
+      .logo-container img,
+      .logo-container svg {
+        max-width: 180px;
+        height: auto;
+        max-height: 60px;
+        object-fit: contain;
+      }
+
+      .header-right {
+        text-align: right;
+      }
+
+      .document-title {
+        font-size: 30px;
+        font-weight: 700;
+        color: #f59e0b;
+        margin: 0;
+      }
+
+      .status-badge {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        font-size: 12px;
+        font-weight: 600;
+        background-color: #fef3c7;
+        color: #92400e;
+      }
+
+      .confirmation-text {
+        margin-top: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #f59e0b;
+      }
+
+      /* Meta Section */
+      .meta-section {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 32px;
+        margin-top: 24px;
+      }
+
+      .company-info {
+        font-size: 14px;
+        color: #4b5563;
+      }
+
+      .company-info .company-name {
+        font-weight: 500;
+        color: #111827;
+      }
+
+      .company-info .tax-info {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #6b7280;
+      }
+
+      .credit-note-details {
+        text-align: right;
+      }
+
+      .credit-note-details h3 {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 8px;
+      }
+
+      .credit-note-details table {
+        margin-left: auto;
+        font-size: 14px;
+      }
+
+      .credit-note-details td {
+        padding: 2px 0;
+      }
+
+      .credit-note-details td:first-child {
+        color: #4b5563;
+        padding-right: 16px;
+      }
+
+      .credit-note-details td:last-child {
+        color: #111827;
+        font-weight: 500;
+      }
+
+      /* Customer Block */
+      .customer-section {
+        margin-top: 32px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+      }
+
+      .customer-info-block {
+        font-size: 14px;
+      }
+
+      .customer-salutation {
+        color: #6b7280;
+      }
+
+      .customer-name {
+        font-weight: 500;
+        color: #111827;
+      }
+
+      .customer-address {
+        color: #4b5563;
+      }
+
+      .customer-number {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #6b7280;
+      }
+
+      /* Line Items Table */
+      .line-items-section {
+        margin-top: 32px;
+      }
+
+      .line-items-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      .line-items-table thead tr {
+        border-bottom: 2px solid #d1d5db;
+        background-color: #f9fafb;
+      }
+
+      .line-items-table th {
+        padding: 12px 16px;
+        text-align: left;
+        font-size: 14px;
+        font-weight: 600;
+        color: #374151;
+      }
+
+      .line-items-table th.text-center {
+        text-align: center;
+      }
+
+      .line-items-table th.text-right {
+        text-align: right;
+      }
+
+      .line-items-table tbody tr {
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .line-items-table td {
+        padding: 12px 16px;
+        font-size: 14px;
+        color: #374151;
+      }
+
+      .line-items-table td.text-center {
+        text-align: center;
+      }
+
+      .line-items-table td.text-right {
+        text-align: right;
+      }
+
+      .line-items-table td.font-medium {
+        font-weight: 500;
+        color: #111827;
+      }
+
+      /* Totals Section */
+      .totals-section {
+        margin-top: 24px;
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      .totals-table {
+        font-size: 14px;
+      }
+
+      .totals-table td {
+        padding: 8px 16px;
+      }
+
+      .totals-table td:first-child {
+        color: #4b5563;
+      }
+
+      .totals-table td:last-child {
+        text-align: right;
+        font-weight: 500;
+        color: #111827;
+      }
+
+      .totals-table tr.total-row {
+        border-top: 2px solid #d1d5db;
+      }
+
+      .totals-table tr.total-row td:first-child {
+        font-weight: 600;
+        color: #111827;
+        padding-top: 12px;
+      }
+
+      .totals-table tr.total-row td:last-child {
+        font-size: 18px;
+        font-weight: 700;
+        color: #111827;
+        padding-top: 12px;
+      }
+
+      /* Refund Reason Box */
+      .refund-reason {
+        margin-top: 24px;
+        padding: 16px;
+        background-color: #fffbeb;
+        border: 1px solid #fbbf24;
+        border-radius: 8px;
+      }
+
+      .refund-reason-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #92400e;
+        margin-bottom: 4px;
+      }
+
+      .refund-reason-text {
+        font-size: 14px;
+        color: #78350f;
+      }
+
+      /* Footer Section */
+      .footer-section {
+        margin-top: 32px;
+        border-top: 1px solid #e5e7eb;
+        padding-top: 24px;
+      }
+
+      .footer-section h3 {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 8px;
+      }
+
+      .footer-section .terms-text {
+        font-size: 12px;
+        color: #6b7280;
+      }
+
+      .footer-section .legal-text {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #9ca3af;
+      }
+
+      .thank-you-section {
+        margin-top: 24px;
+        border-top: 1px solid #f3f4f6;
+        padding-top: 16px;
+        text-align: center;
+      }
+
+      .thank-you-section .thank-you-text {
+        font-size: 14px;
+        font-weight: 500;
+        color: #374151;
+      }
+
+      .thank-you-section .refund-confirmed {
+        margin-top: 4px;
+        font-size: 12px;
+        color: #f59e0b;
+      }
+
+      /* Print styles */
+      @media print {
+        body {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="invoice-document">
+      <div class="invoice-content">
+        <!-- Header -->
+        <div class="header">
+          <div class="logo-container">
+            {{#if branch.logo_is_svg}}
+            {{{branch.logo_svg_content}}}
+            {{else if branch.logo_url}}
+            <img src="{{branch.logo_url}}" alt="{{branch.name}}" />
+            {{else}}
+            <div style="font-size: 24px; font-weight: bold; color: #111827;">{{branch.name}}</div>
+            {{/if}}
+          </div>
+          <div class="header-right">
+            <h1 class="document-title">GUTSCHRIFT</h1>
+            <span class="status-badge">ERSTATTET</span>
+            <p class="confirmation-text">Erstattung dem Kundenkonto gutgeschrieben</p>
+          </div>
+        </div>
+
+        <!-- Meta Section -->
+        <div class="meta-section">
+          <!-- Company Address -->
+          <div class="company-info">
+            <p class="company-name">{{branch.name}}</p>
+            {{#if branch.address}}<p>{{branch.address}}</p>{{/if}}
+            {{#if branch.postcode}}<p>{{branch.postcode}} {{branch.city}}</p>{{/if}}
+            {{#if branch.country}}<p>{{branch.country}}</p>{{/if}}
+            {{#if branch.vat_number}}
+            <div class="tax-info">
+              <p>USt-IdNr.: {{branch.vat_number}}</p>
+              {{#if branch.tax_number}}<p>Steuernummer: {{branch.tax_number}}</p>{{/if}}
+            </div>
+            {{/if}}
+          </div>
+
+          <!-- Credit Note Details -->
+          <div class="credit-note-details">
+            <h3>Gutschriftdetails</h3>
+            <table>
+              <tbody>
+                <tr>
+                  <td>Gutschriftnummer:</td>
+                  <td>{{credit_note.number}}</td>
+                </tr>
+                <tr>
+                  <td>Ausstellungsdatum:</td>
+                  <td>{{credit_note.date}}</td>
+                </tr>
+                {{#if credit_note.original_transaction_type}}
+                <tr>
+                  <td>Ursprungstransaktion:</td>
+                  <td>{{credit_note.original_transaction_type}}</td>
+                </tr>
+                {{/if}}
+                {{#if credit_note.original_transaction_date}}
+                <tr>
+                  <td>Ursprungsdatum:</td>
+                  <td>{{credit_note.original_transaction_date}}</td>
+                </tr>
+                {{/if}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Customer Block -->
+        <div class="customer-section">
+          <div class="customer-info-block">
+            {{#if customer.salutation}}<p class="customer-salutation">{{customer.salutation}}</p>{{/if}}
+            <p class="customer-name">{{customer.first_name}} {{customer.last_name}}</p>
+            {{#if customer.address}}<p class="customer-address">{{customer.address}}</p>{{/if}}
+            {{#if customer.postcode}}<p class="customer-address">{{customer.postcode}} {{customer.city}}</p>{{/if}}
+            {{#if customer.email}}<p class="customer-address">{{customer.email}}</p>{{/if}}
+            <p class="customer-number">Kundennummer: {{customer.number}}</p>
+          </div>
+        </div>
+
+        <!-- Line Items Table -->
+        <div class="line-items-section">
+          <table class="line-items-table">
+            <thead>
+              <tr>
+                <th>Beschreibung</th>
+                <th class="text-center">Menge</th>
+                <th class="text-right">Einzelpreis</th>
+                <th class="text-right">Gesamt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each credit_note.items}}
+              <tr>
+                <td>{{description}}</td>
+                <td class="text-center">1</td>
+                <td class="text-right">{{unit_price}} €</td>
+                <td class="text-right font-medium">{{total_price}} €</td>
+              </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Totals Section -->
+        <!-- Note: No VAT breakdown for credit notes - refunds are for prepayments which are not taxable -->
+        <div class="totals-section">
+          <table class="totals-table">
+            <tbody>
+              <tr class="total-row">
+                <td>Erstattungsbetrag</td>
+                <td>{{credit_note.total_amount}} €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Refund Reason (if provided) -->
+        {{#if credit_note.reason}}
+        <div class="refund-reason">
+          <p class="refund-reason-label">Erstattungsgrund:</p>
+          <p class="refund-reason-text">{{credit_note.reason}}</p>
+        </div>
+        {{/if}}
+      </div>
+
+      <!-- Footer Section - Always at bottom -->
+      <div class="invoice-footer-section">
+        <div class="footer-section">
+          <h3>Hinweise</h3>
+          <p class="terms-text">
+            Diese Gutschrift dokumentiert die Erstattung des oben genannten Betrages. Der Betrag wurde Ihrem Kundenkonto gutgeschrieben und kann fuer zukuenftige Leistungen verwendet oder auf Wunsch ausgezahlt werden.
+          </p>
+          <p class="legal-text">
+            Erstattungen von Vorauszahlungen sind keine umsatzsteuerpflichtigen Vorgaenge. Die Umsatzsteuer wird erst bei Erbringung der jeweiligen Leistung ausgewiesen.
+          </p>
+
+          <div class="thank-you-section">
+            <p class="thank-you-text">Vielen Dank fuer Ihr Verstaendnis!</p>
+            <p class="refund-confirmed">Erstattung verarbeitet und verbucht</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

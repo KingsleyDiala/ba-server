@@ -208,6 +208,52 @@ export interface InvoiceVoidEmailData {
   language?: "de" | "en";
 }
 
+/**
+ * Receipt (Quittung) email data
+ * Sent when a payment is received and a receipt is generated
+ */
+export interface ReceiptEmailData {
+  /** Recipient's name */
+  recipientName: string;
+  /** Receipt number (e.g., "QU-2026-00001") */
+  receiptNumber: string;
+  /** Payment amount in euros (formatted, e.g., "150,00") */
+  amount: string;
+  /** Payment method (e.g., "Barzahlung", "Kartenzahlung") */
+  paymentMethod: string;
+  /** Payment date (formatted, e.g., "09.01.2026") */
+  paymentDate: string;
+  /** New account balance in euros (formatted, e.g., "150,00") */
+  newBalance: string;
+  /** Branch/company name */
+  branchName: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Gutschrift (Credit Note / Refund) email data
+ * Sent when a refund is processed and a credit note is generated
+ */
+export interface GutschriftEmailData {
+  /** Recipient's name */
+  recipientName: string;
+  /** Credit note number (e.g., "GS-2026-00001") */
+  creditNoteNumber: string;
+  /** Refund amount in euros (formatted, e.g., "50,00") */
+  amount: string;
+  /** Refund reason */
+  reason: string;
+  /** Refund date (formatted, e.g., "09.01.2026") */
+  refundDate: string;
+  /** New account balance in euros (formatted, e.g., "100,00") */
+  newBalance: string;
+  /** Branch/company name */
+  branchName: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
 // ==========================================
 // LESSON & BOOKING EMAIL TYPES
 // ==========================================

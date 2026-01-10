@@ -122,8 +122,15 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
 jest.unstable_mockModule("../../../../src/services/db/fahrschule/paymentService.js", () => ({
   __esModule: true,
   canStudentBookService: jest.fn(),
+  createInvoiceService: jest.fn(),
+  createTopUpService: jest.fn(),
+  createDeductionService: jest.fn(),
+  createRefundService: jest.fn(),
+  createCreditNoteService: jest.fn(),
+  generateInvoiceNumber: jest.fn(),
   DEFAULT_CREDIT_LIMIT: new Decimal(500),
   DEFAULT_BENEFACTOR_CREDIT_LIMIT: new Decimal(2000),
+  TAX_RATE: 0.19,
 }));
 
 // Mock document validation
@@ -144,6 +151,7 @@ jest.unstable_mockModule("../../../../src/services/utils/training-appointment/in
   calculateOverlapMinutes: jest.fn().mockReturnValue(0),
   findOverlappingAppointment: jest.fn().mockReturnValue(null),
   isInstructorUnavailable: jest.fn().mockReturnValue(false),
+  createAppointmentCreditNote: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Mock include-objects

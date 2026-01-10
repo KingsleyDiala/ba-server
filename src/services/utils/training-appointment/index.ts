@@ -18,6 +18,7 @@ import {
 } from "@prisma/client";
 import { DefaultArgs } from "@prisma/client/runtime/library";
 import { de } from "date-fns/locale";
+import { createCreditNoteService } from "@/services/db/fahrschule/paymentService.js";
 
 // Calculate overlap in minutes between two intervals
 export function calculateOverlapMinutes(startA: Date, endA: Date, startB: Date, endB: Date) {
@@ -152,6 +153,16 @@ export async function chargeStudentOrBenefactorOnCreate(
   return { payer_student_id, payer_benefactor_id };
 }
 
+/**
+ * Return type for refundToOriginalPayer with Gutschrift info
+ */
+export type RefundResult = {
+  success: boolean;
+  invoiceId?: string;
+  refundAmount: Prisma.Decimal;
+  needsGutschrift: boolean;
+};
+
 export async function refundToOriginalPayer(
   tx: Omit<
     PrismaClient<Prisma.PrismaClientOptions, never, DefaultArgs>,
@@ -159,16 +170,32 @@ export async function refundToOriginalPayer(
   >,
   appointmentId: string,
   refundValue: Prisma.Decimal
-) {
+): Promise<RefundResult> {
   const appointment = await tx.trainingAppointment.findUnique({
     where: { id: appointmentId },
     select: {
       payer_student_id: true,
       payer_benefactor_id: true,
       student_id: true,
+      is_charged: true,
+      // Get invoice_id from the credit transaction (not directly on appointment)
+      credit_transaction: {
+        where: { deleted_at: null },
+        select: { invoice_id: true },
+        take: 1,
+        orderBy: { created_at: "desc" },
+      },
     },
   });
 
+  if (!appointment) {
+    return { success: false, refundAmount: refundValue, needsGutschrift: false };
+  }
+
+  // Get invoice_id from the first credit transaction (if any)
+  const invoiceId = appointment.credit_transaction?.[0]?.invoice_id || null;
+
+  // Update payer's balance
   if (appointment.payer_benefactor_id) {
     const benefactor = await tx.benefactor.findUnique({
       where: { id: appointment.payer_benefactor_id },
@@ -215,6 +242,44 @@ export async function refundToOriginalPayer(
         },
       });
     }
+  }
+
+  // Return info about whether Gutschrift is needed
+  const needsGutschrift = !!(invoiceId && appointment.is_charged);
+
+  return {
+    success: true,
+    invoiceId: invoiceId || undefined,
+    refundAmount: refundValue,
+    needsGutschrift,
+  };
+}
+
+/**
+ * Create Gutschrift (credit note) for cancelled appointment
+ * This should be called AFTER the main transaction completes
+ */
+export async function createAppointmentCreditNote(
+  invoiceId: string,
+  refundAmount: Prisma.Decimal,
+  reason: string
+): Promise<void> {
+  try {
+    await createCreditNoteService(invoiceId, {
+      reason,
+      line_items: [
+        {
+          description: `Gutschrift - ${reason}`,
+          quantity: 1,
+          unit_price: refundAmount.negated(), // Negative amount for credit note
+          tax_rate: new Prisma.Decimal(0.19),
+        },
+      ],
+    });
+    console.log(`✅ Gutschrift created for invoice ${invoiceId}: ${refundAmount.toString()} EUR`);
+  } catch (error) {
+    console.error(`❌ Failed to create Gutschrift for invoice ${invoiceId}:`, error);
+    throw error;
   }
 }
 
