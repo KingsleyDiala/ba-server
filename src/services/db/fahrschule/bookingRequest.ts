@@ -968,18 +968,17 @@ async function _approveBookingRequestCore(
       // Use transaction-aware invoice creation to ensure atomicity
       // If this fails, the entire transaction (including appointment) will be rolled back
       const invoiceResult = await createAppointmentInvoiceWithTx(client, {
-          appointment_id: appointment.id,
-          student_id: request.student_id,
-          benefactor_id: payerBenefactorId || undefined,
-          product_id: request.product_id,
-          class_id: request.class_id,
-          units: Math.round(hours),
-          price_per_unit: pricePerUnit,
-          description: finalLessonType || undefined,
-          billing_timing: "IMMEDIATE",
-          lesson_date: finalStart,
-        }
-      );
+        appointment_id: appointment.id,
+        student_id: request.student_id,
+        benefactor_id: payerBenefactorId || undefined,
+        product_id: request.product_id,
+        class_id: request.class_id,
+        units: Math.round(hours),
+        price_per_unit: pricePerUnit,
+        description: finalLessonType || undefined,
+        billing_timing: "IMMEDIATE",
+        lesson_date: finalStart,
+      });
       createdInvoiceId = invoiceResult.invoice_id;
       console.log(`📧 Advance payment invoice created for approved booking ${appointment.id}`);
     } else {
@@ -1649,9 +1648,7 @@ async function _acceptLessonOfferCore(
       lesson_date: request.requested_start,
     });
     createdInvoiceId = invoiceResult.invoice_id;
-    console.log(
-      `📄 Invoice ${invoiceResult.invoice_number} created for lesson offer acceptance`
-    );
+    console.log(`📄 Invoice ${invoiceResult.invoice_number} created for lesson offer acceptance`);
   }
 
   // Send appointment confirmation email to student (if email notifications enabled)

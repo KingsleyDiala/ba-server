@@ -509,8 +509,7 @@ async function getInvoicePDFService(id: string) {
       is_advance_payment: invoiceType === InvoiceType.ADVANCE_PAYMENT,
       is_service: invoiceType === InvoiceType.SERVICE,
       // Show bank details unless voided, or if setting is enabled and invoice is paid
-      show_bank_details:
-        !isVoid && (!companySettings.invoice_hide_bank_when_paid || !isPaid),
+      show_bank_details: !isVoid && (!companySettings.invoice_hide_bank_when_paid || !isPaid),
     },
     branch: {
       // Prefer branch data, fall back to company settings

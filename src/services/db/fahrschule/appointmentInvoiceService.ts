@@ -13,10 +13,7 @@ import { sendInvoiceEmail } from "../../email/invoiceEmailService.js";
 import { getInvoicePDFService } from "./invoiceService.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { NotFoundError } from "@/middleware/appError.js";
-import {
-  createGutschriftForRefund,
-  generateAndStoreGutschriftPDF,
-} from "./gutschriftService.js";
+import { createGutschriftForRefund, generateAndStoreGutschriftPDF } from "./gutschriftService.js";
 
 // German VAT rate
 const TAX_RATE = new Decimal(0.19);
@@ -525,8 +522,7 @@ export async function createAppointmentInvoiceWithTx(
   // Determine delivery date (Leistungsdatum) - required by §14 UStG
   // For ADVANCE_PAYMENT: delivery_date is the scheduled lesson date
   // For SERVICE: delivery_date is the completed lesson date
-  const deliveryDate =
-    billing_timing === "IMMEDIATE" ? lesson_date : completed_date || new Date();
+  const deliveryDate = billing_timing === "IMMEDIATE" ? lesson_date : completed_date || new Date();
 
   // Create the invoice (within the provided transaction)
   const createdInvoice = await tx.trainingInvoice.create({
@@ -863,9 +859,7 @@ export async function processAppointmentCancellationRefund(
   for (const [invoiceId, { invoice, lineItems: items }] of invoiceMap) {
     // Skip already voided or deleted invoices
     if (invoice.status === "VOID" || invoice.deleted_at) {
-      console.log(
-        `Skipping invoice ${invoice.invoice_number_formatted} - already voided/deleted`
-      );
+      console.log(`Skipping invoice ${invoice.invoice_number_formatted} - already voided/deleted`);
       continue;
     }
 
@@ -993,9 +987,7 @@ export async function processAppointmentCancellationRefund(
       }
     } else if (invoice.status === "SENT" || invoice.status === "OVERDUE") {
       // SENT or OVERDUE (unpaid): Just void the invoice
-      console.log(
-        `Voiding unpaid invoice ${invoice.invoice_number_formatted}`
-      );
+      console.log(`Voiding unpaid invoice ${invoice.invoice_number_formatted}`);
 
       await prisma.$transaction(async tx => {
         await tx.trainingInvoice.update({
@@ -1027,9 +1019,7 @@ export async function processAppointmentCancellationRefund(
       console.log(`✅ Voided invoice ${invoice.invoice_number_formatted}`);
     } else if (invoice.status === "DRAFT") {
       // DRAFT: Soft delete (never sent to customer)
-      console.log(
-        `Deleting draft invoice ${invoice.invoice_number_formatted}`
-      );
+      console.log(`Deleting draft invoice ${invoice.invoice_number_formatted}`);
 
       await prisma.$transaction(async tx => {
         await tx.trainingInvoice.update({
