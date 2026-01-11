@@ -426,6 +426,20 @@ export async function getGutschriftPDFService(gutschriftId: string): Promise<Buf
       website: companySettings.company_website || "",
       vat_number: companySettings.vat_number || "",
       tax_number: companySettings.tax_id || "",
+      owner_name: companySettings.managing_directors || "",
+      court_jurisdiction: companySettings.registration_court || companySettings.city || "",
+      registration_number: companySettings.registration_number || "",
+      // Display toggles
+      show_tax_id: companySettings.invoice_show_tax_id !== false,
+      show_vat_number: companySettings.invoice_show_vat_number !== false,
+      show_registration: companySettings.invoice_show_registration === true,
+      show_court: companySettings.invoice_show_court === true,
+      show_directors: companySettings.invoice_show_directors === true,
+      show_contact: companySettings.invoice_show_contact === true,
+    },
+    custom_texts: {
+      footer_text: companySettings.invoice_footer_text || "",
+      legal_disclaimer: companySettings.invoice_legal_disclaimer || "",
     },
     customer: gutschrift.student_id
       ? {

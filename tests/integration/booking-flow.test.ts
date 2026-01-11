@@ -161,6 +161,11 @@ jest.unstable_mockModule("../../src/services/db/fahrschule/appointmentConflict.j
 jest.unstable_mockModule("../../src/services/db/fahrschule/companySettings.js", () => ({
   __esModule: true,
   getBillingTiming: jest.fn().mockResolvedValue("IMMEDIATE"),
+  getCancellationPolicy: jest.fn().mockResolvedValue({
+    feePercent: 100,
+    isLateCancellation: true,
+    matchedTier: { hours_before: 24, fee_percent: 100 },
+  }),
 }));
 
 jest.unstable_mockModule("../../src/services/push-notification-service.js", () => ({
@@ -190,7 +195,18 @@ jest.unstable_mockModule("../../src/services/db/fahrschule/appointmentInvoiceSer
     email_sent: false,
     total_amount: mockDecimal(59.5),
   }),
+  createAppointmentInvoiceWithTx: jest.fn().mockResolvedValue({
+    invoice_id: "invoice-1",
+    invoice_number: "VZ-2025-00001",
+    status: "DRAFT",
+    email_sent: false,
+    total_amount: mockDecimal(59.5),
+  }),
   voidAppointmentInvoice: jest.fn().mockResolvedValue(undefined),
+  processAppointmentCancellationRefund: jest.fn().mockResolvedValue({
+    refundAmount: 0,
+    creditNoteId: undefined,
+  }),
 }));
 
 jest.unstable_mockModule("../../src/services/email/appointmentEmailService.js", () => ({
@@ -209,6 +225,7 @@ describe("Student Booking Flow Integration Tests", () => {
   let sendPushNotification: jest.Mock<any>;
   let createNotification: jest.Mock<any>;
   let createAppointmentInvoice: jest.Mock<any>;
+  let createAppointmentInvoiceWithTx: jest.Mock<any>;
   let getBillingTiming: jest.Mock<any>;
   let sendAppointmentConfirmationEmail: jest.Mock<any>;
 
@@ -287,6 +304,7 @@ describe("Student Booking Flow Integration Tests", () => {
       "../../src/services/db/fahrschule/appointmentInvoiceService.js"
     );
     createAppointmentInvoice = invoiceModule.createAppointmentInvoice as jest.Mock<any>;
+    createAppointmentInvoiceWithTx = invoiceModule.createAppointmentInvoiceWithTx as jest.Mock<any>;
 
     const companySettingsModule = await import(
       "../../src/services/db/fahrschule/companySettings.js"
@@ -324,6 +342,30 @@ describe("Student Booking Flow Integration Tests", () => {
     prisma.account.findFirst.mockResolvedValue({ id: "account-1" });
     prisma.drivingInstructor.findFirst.mockResolvedValue(mockInstructor);
     prisma.priceListEntryType.findUnique.mockResolvedValue(mockProduct);
+
+    // Setup transaction mock to execute callback
+    prisma.$transaction.mockImplementation(async (callbackOrPromises: any) => {
+      if (typeof callbackOrPromises === "function") {
+        // Transaction with callback - create a mock transaction client that uses the same mocks
+        const txClient = {
+          bookingRequest: prisma.bookingRequest,
+          trainingAppointment: prisma.trainingAppointment,
+          trainingInvoice: prisma.trainingInvoice,
+          invoice_line_items: prisma.invoice_line_items,
+          invoiceAuditLog: prisma.invoiceAuditLog,
+          student: prisma.student,
+          creditTransaction: prisma.creditTransaction,
+          notification: prisma.notification,
+          vehicle: prisma.vehicle,
+          trainingHours: prisma.trainingHours,
+          priceListEntryType: prisma.priceListEntryType,
+          drivingInstructor: prisma.drivingInstructor,
+        };
+        return callbackOrPromises(txClient);
+      }
+      // Array of promises - resolve all
+      return Promise.all(callbackOrPromises);
+    });
   });
 
   // ============= Complete Booking Flow Tests =============
@@ -413,8 +455,9 @@ describe("Student Booking Flow Integration Tests", () => {
         })
       );
 
-      // Verify invoice was generated
-      expect(createAppointmentInvoice).toHaveBeenCalled();
+      // Verify invoice was generated within transaction
+      // Note: createAppointmentInvoiceWithTx is called inside the transaction
+      expect(createAppointmentInvoiceWithTx).toHaveBeenCalled();
 
       // Verify email notification was sent
       expect(sendAppointmentConfirmationEmail).toHaveBeenCalled();
@@ -981,7 +1024,9 @@ describe("Student Booking Flow Integration Tests", () => {
 
       await bookingRequestService.approveBookingRequest("request-1", "instructor-1", {});
 
-      expect(createAppointmentInvoice).toHaveBeenCalledWith(
+      // Invoice is created within transaction using createAppointmentInvoiceWithTx
+      expect(createAppointmentInvoiceWithTx).toHaveBeenCalledWith(
+        expect.anything(), // Transaction client
         expect.objectContaining({
           appointment_id: "appointment-1",
           student_id: "student-1",
@@ -1017,7 +1062,7 @@ describe("Student Booking Flow Integration Tests", () => {
       await bookingRequestService.approveBookingRequest("request-1", "instructor-1", {});
 
       // Invoice should NOT be created immediately for ON_COMPLETION
-      expect(createAppointmentInvoice).not.toHaveBeenCalled();
+      expect(createAppointmentInvoiceWithTx).not.toHaveBeenCalled();
     });
   });
 

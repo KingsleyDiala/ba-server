@@ -448,6 +448,17 @@ export async function getReceiptPDFService(receiptId: string): Promise<Buffer> {
       registration_number: companySettings.registration_number || "",
       accounting_contact: "Buchhaltung",
       accounting_email: companySettings.company_email || "",
+      // Display toggles
+      show_tax_id: companySettings.invoice_show_tax_id !== false,
+      show_vat_number: companySettings.invoice_show_vat_number !== false,
+      show_registration: companySettings.invoice_show_registration === true,
+      show_court: companySettings.invoice_show_court === true,
+      show_directors: companySettings.invoice_show_directors === true,
+      show_contact: companySettings.invoice_show_contact === true,
+    },
+    custom_texts: {
+      footer_text: companySettings.invoice_footer_text || "",
+      legal_disclaimer: companySettings.invoice_legal_disclaimer || "",
     },
     customer: receipt.student_id
       ? {

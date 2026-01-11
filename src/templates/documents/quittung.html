@@ -354,10 +354,18 @@
             {{#if branch.address}}<p>{{branch.address}}</p>{{/if}}
             {{#if branch.postcode}}<p>{{branch.postcode}} {{branch.city}}</p>{{/if}}
             {{#if branch.country}}<p>{{branch.country}}</p>{{/if}}
-            {{#if branch.vat_number}}
+            <!-- Tax Information - controlled by display toggles -->
             <div class="tax-info">
-              <p>USt-IdNr.: {{branch.vat_number}}</p>
-              {{#if branch.tax_number}}<p>Steuernummer: {{branch.tax_number}}</p>{{/if}}
+              {{#if branch.show_vat_number}}{{#if branch.vat_number}}<p>USt-IdNr.: {{branch.vat_number}}</p>{{/if}}{{/if}}
+              {{#if branch.show_tax_id}}{{#if branch.tax_number}}<p>Steuernummer: {{branch.tax_number}}</p>{{/if}}{{/if}}
+              {{#if branch.show_registration}}{{#if branch.registration_number}}<p>Handelsregister: {{branch.registration_number}}</p>{{/if}}{{/if}}
+              {{#if branch.show_court}}{{#if branch.court_jurisdiction}}<p>Registergericht: {{branch.court_jurisdiction}}</p>{{/if}}{{/if}}
+              {{#if branch.show_directors}}{{#if branch.owner_name}}<p>Geschäftsführer: {{branch.owner_name}}</p>{{/if}}{{/if}}
+            </div>
+            {{#if branch.show_contact}}
+            <div class="contact-info">
+              {{#if branch.phone}}<p>Tel: {{branch.phone}}</p>{{/if}}
+              {{#if branch.email}}<p>E-Mail: {{branch.email}}</p>{{/if}}
             </div>
             {{/if}}
           </div>
@@ -445,15 +453,25 @@
         <div class="footer-section">
           <h3>Hinweise</h3>
           <p class="terms-text">
-            Diese Quittung bestätigt den Erhalt der oben genannten Zahlung als Vorauszahlung auf Ihr Guthaben-Konto. Bitte bewahren Sie dieses Dokument für Ihre Unterlagen auf.
+            Diese Quittung bestaetigt den Erhalt der oben genannten Zahlung als Vorauszahlung auf Ihr Guthaben-Konto. Bitte bewahren Sie dieses Dokument fuer Ihre Unterlagen auf.
           </p>
           <p class="legal-text">
+            {{#if custom_texts.legal_disclaimer}}
+            {{custom_texts.legal_disclaimer}}
+            {{else}}
             Vorauszahlungen sind keine umsatzsteuerpflichtigen Leistungen. Die Umsatzsteuer wird bei Erbringung der jeweiligen Leistung ausgewiesen.
+            {{/if}}
           </p>
 
           <div class="thank-you-section">
-            <p class="thank-you-text">Vielen Dank für Ihr Vertrauen!</p>
-            <p class="payment-confirmed">✓ Zahlung erhalten und verbucht</p>
+            <p class="thank-you-text">
+              {{#if custom_texts.footer_text}}
+              {{custom_texts.footer_text}}
+              {{else}}
+              Vielen Dank fuer Ihr Vertrauen!
+              {{/if}}
+            </p>
+            <p class="payment-confirmed">&#10003; Zahlung erhalten und verbucht</p>
           </div>
         </div>
       </div>

@@ -40,7 +40,10 @@ import { chargeStudentOrBenefactorOnCreate } from "@/services/utils/training-app
 import { createServiceMessages } from "@/utils/service-translation-helper.js";
 import { validateStudentDocumentsForActivity } from "@/utils/document-validation-helper.js";
 import { getBillingTiming } from "./companySettings.js";
-import { createAppointmentInvoice } from "./appointmentInvoiceService.js";
+import {
+  createAppointmentInvoice,
+  createAppointmentInvoiceWithTx,
+} from "./appointmentInvoiceService.js";
 import { sendAppointmentConfirmationEmail } from "../../email/appointmentEmailService.js";
 
 // Type for creating a booking request
@@ -727,6 +730,13 @@ async function cancelBookingRequest(
 
 /**
  * Approve a booking request (by instructor)
+ *
+ * This function ensures atomic execution of:
+ * 1. Creating the training appointment
+ * 2. Updating the booking request status
+ * 3. Creating the invoice (if IMMEDIATE billing)
+ *
+ * If any step fails, the entire operation is rolled back.
  */
 async function approveBookingRequest(
   id: string,
@@ -734,7 +744,31 @@ async function approveBookingRequest(
   modifications: ApproveBookingRequestData = {},
   tx?: Prisma.TransactionClient
 ): Promise<BookingRequest> {
-  const client = tx || prisma;
+  // If a transaction is provided, use it directly
+  // Otherwise, create a new transaction to ensure atomicity
+  if (tx) {
+    return _approveBookingRequestCore(id, instructorId, modifications, tx);
+  }
+
+  // Wrap in transaction to ensure appointment + invoice are atomic
+  return prisma.$transaction(
+    async newTx => {
+      return _approveBookingRequestCore(id, instructorId, modifications, newTx);
+    },
+    { timeout: 30000 } // 30 second timeout for complex operation
+  );
+}
+
+/**
+ * Core logic for approving a booking request.
+ * Must be called within a transaction to ensure atomicity.
+ */
+async function _approveBookingRequestCore(
+  id: string,
+  instructorId: string,
+  modifications: ApproveBookingRequestData,
+  client: Prisma.TransactionClient
+): Promise<BookingRequest> {
   const messages = createServiceMessages(modifications.language || "en");
 
   const request = await client.bookingRequest.findFirst({
@@ -922,15 +956,18 @@ async function approveBookingRequest(
   });
 
   // Create invoice for the approved appointment (IMMEDIATE billing only)
+  // Invoice creation is now part of the same transaction as appointment creation
+  // If invoice fails, the entire booking approval will be rolled back
   let createdInvoiceId: string | undefined;
 
   if (request.product_id && priceValue.greaterThan(0)) {
-    try {
-      if (billingTiming === "IMMEDIATE") {
-        // Calculate price per unit
-        const pricePerUnit = hours > 0 ? priceValue.dividedBy(hours) : priceValue;
+    if (billingTiming === "IMMEDIATE") {
+      // Calculate price per unit
+      const pricePerUnit = hours > 0 ? priceValue.dividedBy(hours) : priceValue;
 
-        const invoiceResult = await createAppointmentInvoice({
+      // Use transaction-aware invoice creation to ensure atomicity
+      // If this fails, the entire transaction (including appointment) will be rolled back
+      const invoiceResult = await createAppointmentInvoiceWithTx(client, {
           appointment_id: appointment.id,
           student_id: request.student_id,
           benefactor_id: payerBenefactorId || undefined,
@@ -938,22 +975,17 @@ async function approveBookingRequest(
           class_id: request.class_id,
           units: Math.round(hours),
           price_per_unit: pricePerUnit,
-          email_invoice: false, // Email sent separately with confirmation
-          language: "de",
           description: finalLessonType || undefined,
           billing_timing: "IMMEDIATE",
           lesson_date: finalStart,
-        });
-        createdInvoiceId = invoiceResult.invoice_id;
-        console.log(`📧 Advance payment invoice created for approved booking ${appointment.id}`);
-      } else {
-        console.log(
-          `⏳ Invoice will be created on lesson completion for booking ${appointment.id} (ON_COMPLETION billing)`
-        );
-      }
-    } catch (error) {
-      // Log but don't fail - appointment creation is the primary operation
-      console.error("Failed to create appointment invoice for booking request:", error);
+        }
+      );
+      createdInvoiceId = invoiceResult.invoice_id;
+      console.log(`📧 Advance payment invoice created for approved booking ${appointment.id}`);
+    } else {
+      console.log(
+        `⏳ Invoice will be created on lesson completion for booking ${appointment.id} (ON_COMPLETION billing)`
+      );
     }
   }
 
@@ -1416,14 +1448,39 @@ async function createLessonOffer(
 /**
  * Accept a lesson offer (by student)
  * This converts the pending offer into an approved booking with appointment
+ *
+ * IMPORTANT: This function now always runs in a transaction to ensure atomicity.
+ * If invoice creation fails, the entire operation (including appointment creation) is rolled back.
  */
 async function acceptLessonOffer(
   id: string,
   studentId: string,
   tx?: Prisma.TransactionClient
 ): Promise<BookingRequest> {
-  const client = tx || prisma;
+  // If a transaction is provided, use it directly
+  // Otherwise, create a new transaction to ensure atomicity
+  if (tx) {
+    return _acceptLessonOfferCore(id, studentId, tx);
+  }
 
+  // Wrap in transaction to ensure appointment + invoice are atomic
+  return prisma.$transaction(
+    async newTx => {
+      return _acceptLessonOfferCore(id, studentId, newTx);
+    },
+    { timeout: 30000 } // 30 second timeout for complex operation
+  );
+}
+
+/**
+ * Core implementation of acceptLessonOffer that runs within a transaction.
+ * All database operations use the provided transaction client.
+ */
+async function _acceptLessonOfferCore(
+  id: string,
+  studentId: string,
+  client: Prisma.TransactionClient
+): Promise<BookingRequest> {
   // Validate that student has all required documents signed
   // (Documents may have changed since the offer was created)
   await validateStudentDocumentsForActivity(studentId, "lesson");
@@ -1574,32 +1631,27 @@ async function acceptLessonOffer(
   });
 
   // Create invoice if billing timing is IMMEDIATE and price > 0
+  // IMPORTANT: No try/catch here - if invoice creation fails, the entire transaction
+  // (including appointment creation) will be rolled back. This ensures data integrity.
   let createdInvoiceId: string | undefined;
-  if (request.product_id && priceValue.greaterThan(0)) {
-    if (billingTiming === "IMMEDIATE") {
-      try {
-        const invoiceResult = await createAppointmentInvoice({
-          appointment_id: appointment.id,
-          student_id: request.student_id,
-          benefactor_id: payerBenefactorId || undefined,
-          product_id: request.product_id,
-          class_id: request.class_id,
-          units: Math.ceil(hours),
-          price_per_unit: priceValue.toNumber() / Math.max(1, Math.ceil(hours)),
-          email_invoice: false, // Will be sent with confirmation email instead
-          language: "de",
-          billing_timing: "IMMEDIATE",
-          lesson_date: request.requested_start,
-        });
-        createdInvoiceId = invoiceResult.invoice_id;
-        console.log(
-          `📄 Invoice ${invoiceResult.invoice_number} created for lesson offer acceptance`
-        );
-      } catch (invoiceError) {
-        console.error("Failed to create invoice for lesson offer:", invoiceError);
-        // Don't fail the lesson offer acceptance if invoice creation fails
-      }
-    }
+  if (request.product_id && priceValue.greaterThan(0) && billingTiming === "IMMEDIATE") {
+    // Use transaction-aware invoice creation to ensure atomicity
+    const invoiceResult = await createAppointmentInvoiceWithTx(client, {
+      appointment_id: appointment.id,
+      student_id: request.student_id,
+      benefactor_id: payerBenefactorId || undefined,
+      product_id: request.product_id,
+      class_id: request.class_id,
+      units: Math.ceil(hours),
+      price_per_unit: priceValue.toNumber() / Math.max(1, Math.ceil(hours)),
+      description: request.lesson_type || undefined,
+      billing_timing: "IMMEDIATE",
+      lesson_date: request.requested_start,
+    });
+    createdInvoiceId = invoiceResult.invoice_id;
+    console.log(
+      `📄 Invoice ${invoiceResult.invoice_number} created for lesson offer acceptance`
+    );
   }
 
   // Send appointment confirmation email to student (if email notifications enabled)

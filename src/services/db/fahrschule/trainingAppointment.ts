@@ -29,6 +29,7 @@ import {
 } from "../../Types/index.js";
 import { cleanObject } from "@/utils/cleanObjects.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
+import { logger } from "@/utils/logger.js";
 import {
   addMinutes,
   areIntervalsOverlapping,
@@ -58,8 +59,13 @@ import {
   DEFAULT_BENEFACTOR_CREDIT_LIMIT,
 } from "./paymentService.js";
 import { translateError } from "@/utils/translate.js";
-import { getBillingTiming } from "./companySettings.js";
-import { createAppointmentInvoice } from "./appointmentInvoiceService.js";
+import { Decimal } from "@prisma/client/runtime/library";
+import { getBillingTiming, getCancellationPolicy } from "./companySettings.js";
+import {
+  createAppointmentInvoiceWithTx,
+  voidAppointmentInvoice,
+} from "./appointmentInvoiceService.js";
+import { sendInvoiceEmail } from "../../email/invoiceEmailService.js";
 
 // Return all training appointments
 async function getAllTrainingAppointments() {
@@ -152,6 +158,42 @@ export type TrainingAppointmentBody = {
   class?: string;
 };
 
+/**
+ * Helper function to find the exam price from student's price list
+ * @param priceListItems - Array of price list items with entry types
+ * @param examType - THEORY or PRACTICAL
+ * @returns The price list item for the exam type, or null if not found
+ */
+function findExamPriceItem(
+  priceListItems:
+    | Array<{
+        main_class_price: number;
+        entry_type_id: string;
+        entry_type: { name: string; category: string } | null;
+      }>
+    | undefined
+    | null,
+  examType: string
+): { main_class_price: number; entry_type_id: string } | null {
+  if (!priceListItems) return null;
+
+  // Map exam types to possible entry type names
+  const examNames =
+    examType.toUpperCase() === "THEORY"
+      ? ["theoretische prüfung", "theorieprüfung", "theory exam"]
+      : ["praktische prüfung", "prüfungsfahrt", "practical exam"];
+
+  const item = priceListItems.find(
+    item =>
+      item.entry_type?.category === "EXAM" &&
+      examNames.some(name => item.entry_type?.name.toLowerCase().includes(name))
+  );
+
+  return item
+    ? { main_class_price: item.main_class_price, entry_type_id: item.entry_type_id }
+    : null;
+}
+
 // Create new training appointment
 async function createTestAppointment(
   payload: TrainingAppointmentBody,
@@ -185,7 +227,24 @@ async function createTestAppointment(
         }));
       const student = await prisma.student.findUnique({
         where: { id: payload.student },
-        select: { tests: true },
+        include: {
+          tests: true,
+          // Include price list for exam invoice generation
+          price_list: {
+            include: {
+              items: {
+                where: { deleted_at: null },
+                include: {
+                  entry_type: true,
+                },
+              },
+            },
+          },
+          // Include benefactors to determine payer (first active benefactor will be used)
+          benefactors: {
+            where: { deleted_at: null },
+          },
+        },
       });
 
       // Check if test plan has valid id
@@ -257,7 +316,24 @@ async function createTestAppointment(
         end: endTime,
       };
 
-      // Prepare create data object
+      // --- Invoice Generation Logic ---
+      // Find exam price from student's price list
+      const examPriceItem = findExamPriceItem(student?.price_list?.items, payload.type);
+      const examPrice = examPriceItem
+        ? new Decimal(examPriceItem.main_class_price)
+        : new Decimal(0);
+      const examProductId = examPriceItem?.entry_type_id || null;
+
+      // Determine payer (student or primary benefactor)
+      const primaryBenefactor = student?.benefactors?.[0];
+      const payer_student_id = primaryBenefactor ? null : payload.student;
+      const payer_benefactor_id = primaryBenefactor?.id || null;
+
+      // Get billing timing setting
+      const billingTiming = await getBillingTiming(prisma);
+      const isCharged = billingTiming === "IMMEDIATE" && examPrice.greaterThan(0);
+
+      // Prepare create data object with price and payer info
       const crateData: any = {
         start: payload.start,
         end: payload.end,
@@ -267,6 +343,12 @@ async function createTestAppointment(
         instructor_id: payload.instructor,
         notes: payload.notes,
         student_id: payload.student,
+        // Add price and payer fields for invoice generation
+        price: examPrice,
+        product_id: examProductId,
+        payer_student_id,
+        payer_benefactor_id,
+        is_charged: isCharged,
       };
 
       if (payload.vehicle) {
@@ -288,11 +370,43 @@ async function createTestAppointment(
         },
       });
 
+      // Create invoice INSIDE the transaction for IMMEDIATE billing
+      // IMPORTANT: No try/catch - if invoice creation fails, the entire transaction
+      // (including appointment creation) will be rolled back. This ensures data integrity.
+      if (billingTiming === "IMMEDIATE" && examPrice.greaterThan(0)) {
+        const examDescription =
+          payload.type.toUpperCase() === "THEORY" ? "Theoretische Prüfung" : "Praktische Prüfung";
+
+        const invoiceResult = await createAppointmentInvoiceWithTx(prisma, {
+          appointment_id: appointment.id,
+          student_id: payload.student,
+          benefactor_id: payer_benefactor_id || undefined,
+          product_id: examProductId || undefined,
+          class_id: payload.class,
+          units: 1,
+          price_per_unit: examPrice.toNumber(),
+          description: examDescription,
+          billing_timing: "IMMEDIATE",
+          lesson_date: new Date(payload.start),
+        });
+        console.log(
+          `📄 Invoice ${invoiceResult.invoice_number} created for exam appointment ${appointment.id} (${examDescription})`
+        );
+      } else if (billingTiming === "ON_COMPLETION") {
+        console.log(
+          `⏳ Invoice will be created on exam completion for appointment ${appointment.id} (ON_COMPLETION billing)`
+        );
+      } else if (examPrice.isZero()) {
+        console.log(
+          `ℹ️ No invoice created for exam appointment ${appointment.id} - no exam price configured in price list`
+        );
+      }
+
       return appointment;
     },
     {
-      maxWait: 10000, // 10 seconds
-      timeout: 15000, // 15 seconds
+      maxWait: 15000, // 15 seconds
+      timeout: 30000, // 30 seconds - increased for invoice creation
     }
   );
 
@@ -670,8 +784,35 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
           },
         });
 
+        const appointment = updatedStudent.appointments[0];
+
+        // Create invoice INSIDE the transaction for IMMEDIATE billing
+        // IMPORTANT: No try/catch - if invoice creation fails, the entire transaction
+        // (including appointment creation) will be rolled back. This ensures data integrity.
+        if (billingTiming === "IMMEDIATE" && price.greaterThan(0)) {
+          const invoiceResult = await createAppointmentInvoiceWithTx(tx, {
+            appointment_id: appointment.id,
+            student_id: payload.student,
+            benefactor_id: payer_benefactor_id || undefined,
+            product_id: payload.product_id,
+            class_id: payload.class,
+            units: payload.units,
+            price_per_unit: priceListItem.main_class_price,
+            description: product.name || undefined,
+            billing_timing: "IMMEDIATE",
+            lesson_date: new Date(payload.start),
+          });
+          console.log(
+            `📄 Invoice ${invoiceResult.invoice_number} created for manual appointment ${appointment.id}`
+          );
+        } else if (billingTiming === "ON_COMPLETION") {
+          console.log(
+            `⏳ Invoice will be created on lesson completion for appointment ${appointment.id} (ON_COMPLETION billing)`
+          );
+        }
+
         return {
-          data: updatedStudent.appointments[0],
+          data: appointment,
           isOverlapping: false,
           pricePerUnit: priceListItem.main_class_price,
           benefactorId: payer_benefactor_id,
@@ -681,46 +822,10 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
       }
     },
     {
-      maxWait: 10000, // 10 seconds
-      timeout: 15000, // 15 seconds
+      maxWait: 15000, // 15 seconds
+      timeout: 30000, // 30 seconds - increased for invoice creation
     }
   );
-
-  // Create invoice if appointment was successfully created (not overlapping)
-  // Only create invoice on booking for IMMEDIATE billing timing
-  if (!result.isOverlapping && result.data && result.pricePerUnit !== null) {
-    try {
-      const billingTiming = await getBillingTiming();
-
-      // Only create invoice immediately for IMMEDIATE billing
-      // ON_COMPLETION invoices are created when the lesson is completed
-      if (billingTiming === "IMMEDIATE") {
-        const appointment = result.data;
-        await createAppointmentInvoice({
-          appointment_id: appointment.id,
-          student_id: payload.student,
-          benefactor_id: result.benefactorId || undefined,
-          product_id: payload.product_id,
-          class_id: payload.class,
-          units: payload.units,
-          price_per_unit: result.pricePerUnit,
-          email_invoice: payload.email_invoice,
-          language,
-          description: appointment.type || undefined,
-          billing_timing: "IMMEDIATE",
-          lesson_date: new Date(payload.start),
-        });
-        console.log(`📧 Advance payment invoice created for appointment ${appointment.id}`);
-      } else {
-        console.log(
-          `⏳ Invoice will be created on lesson completion for appointment ${result.data.id} (ON_COMPLETION billing)`
-        );
-      }
-    } catch (error) {
-      // Log but don't fail - appointment creation is the primary operation
-      console.error("Failed to create appointment invoice:", error);
-    }
-  }
 
   // Return original format (without pricePerUnit to maintain API compatibility)
   return { data: result.data, isOverlapping: result.isOverlapping };
@@ -1415,7 +1520,8 @@ async function completeLesson(
 ): Promise<CompleteLessonResult> {
   const localizedSm = createServiceMessages(language);
 
-  return await prisma.$transaction(async tx => {
+  // Run the main transaction
+  const result = await prisma.$transaction(async tx => {
     const appointment = await tx.trainingAppointment.findUnique({
       where: { id: appointmentId, deleted_at: null },
       include: {
@@ -1483,29 +1589,6 @@ async function completeLesson(
         calculatedUnits
       );
       chargeApplied = true;
-
-      // Create SERVICE invoice for ON_COMPLETION billing
-      try {
-        // Get first benefactor if student has one (for billing purposes)
-        const benefactor = appointment.student.benefactors?.[0];
-
-        await createAppointmentInvoice({
-          appointment_id: appointmentId,
-          student_id: appointment.student_id,
-          benefactor_id: benefactor?.id,
-          product_id: appointment.product_id || "",
-          class_id: appointment.class_id,
-          units: calculatedUnits,
-          price_per_unit: priceValue,
-          email_invoice: true, // Always email on completion
-          language,
-          billing_timing: "ON_COMPLETION",
-          completed_date: now,
-        });
-      } catch (invoiceError) {
-        // Log error but don't fail the lesson completion
-        console.error("Failed to create invoice on lesson completion:", invoiceError);
-      }
     }
 
     // Update appointment to COMPLETED (and mark as charged if we charged now)
@@ -1520,12 +1603,58 @@ async function completeLesson(
       include: trainingAppointmentInclude,
     });
 
+    // Create SERVICE invoice for ON_COMPLETION billing
+    // IMPORTANT: No try/catch - if invoice creation fails, the entire transaction
+    // (including the charge and status update) will be rolled back. This ensures data integrity.
+    let invoiceId: string | undefined;
+    if (shouldChargeNow && appointment.student) {
+      const benefactor = appointment.student.benefactors?.[0];
+
+      const invoiceResult = await createAppointmentInvoiceWithTx(tx, {
+        appointment_id: appointmentId,
+        student_id: appointment.student_id,
+        benefactor_id: benefactor?.id,
+        product_id: appointment.product_id || "",
+        class_id: appointment.class_id,
+        units: calculatedUnits,
+        price_per_unit: priceValue,
+        billing_timing: "ON_COMPLETION",
+        completed_date: now,
+      });
+      invoiceId = invoiceResult.invoice_id;
+      console.log(
+        `📄 Invoice ${invoiceResult.invoice_number} created for completed lesson ${appointmentId}`
+      );
+    }
+
     return {
       success: true,
       message: localizedSm.booking.lessonCompleted(),
       appointment: updatedAppointment,
+      invoiceId,
     };
   });
+
+  // Send invoice email AFTER transaction commits successfully
+  // This ensures the invoice exists before we try to email it
+  if (result.invoiceId) {
+    try {
+      await sendInvoiceEmail({
+        invoiceId: result.invoiceId,
+        templateType: "invoice",
+      });
+      console.log(`📧 Invoice email sent for invoice ${result.invoiceId}`);
+    } catch (emailError) {
+      // Log but don't fail - the lesson completion succeeded
+      console.error("Failed to send invoice email after lesson completion:", emailError);
+    }
+  }
+
+  return {
+    success: result.success,
+    message: result.message,
+    appointment: result.appointment,
+  };
 }
 
 /**
@@ -1676,26 +1805,38 @@ async function cancelAppointment(
       throw new BadRequestError(localizedSm.booking.cannotCancelPastAppointment());
     }
 
-    // Get cancellation window configuration from branch
-    const cancellationWindowHours = appointment.instructor?.branch?.cancellation_window_hours ?? 24;
-    const lateCancellationFeePercent =
-      appointment.instructor?.branch?.late_cancellation_fee_percent ?? 100;
-
-    // Check if this is a late cancellation
+    // Calculate hours until appointment start
     const hoursUntilStart = differenceInMinutes(appointmentStart, now) / 60;
-    const isLateCancellation = hoursUntilStart < cancellationWindowHours;
+
+    // Get cancellation policy from company settings (with branch fallback)
+    const branchFallback = appointment.instructor?.branch
+      ? {
+          cancellation_window_hours: appointment.instructor.branch.cancellation_window_hours,
+          late_cancellation_fee_percent:
+            appointment.instructor.branch.late_cancellation_fee_percent,
+        }
+      : null;
+
+    const policyResult = await getCancellationPolicy(tx, hoursUntilStart, branchFallback);
+    const { feePercent, isLateCancellation, matchedTier } = policyResult;
+
+    // Log matched tier for debugging
+    if (matchedTier) {
+      logger.debug(
+        `Cancellation policy tier matched: ${matchedTier.hours_before}h → ${matchedTier.fee_percent}% fee`,
+        { appointmentId: appointment.id, hoursUntilStart, matchedTier }
+      );
+    }
 
     // Handle refund/fee based on cancellation timing
-    let feePercent = 0;
     let refundResult: RefundResult | null = null;
 
     if (appointment.price && !appointment.price.isZero()) {
-      if (isLateCancellation && lateCancellationFeePercent > 0) {
+      if (feePercent > 0) {
         // Late cancellation - apply fee
-        feePercent = lateCancellationFeePercent;
-        if (lateCancellationFeePercent < 100) {
+        if (feePercent < 100) {
           // Partial refund
-          const refundPercent = 100 - lateCancellationFeePercent;
+          const refundPercent = 100 - feePercent;
           const refundAmount = new Prisma.Decimal(appointment.price).mul(refundPercent).div(100);
           refundResult = await refundToOriginalPayer(tx, appointmentId, refundAmount);
         }
@@ -1715,7 +1856,7 @@ async function cancelAppointment(
         cancelled_by: role === "INSTRUCTOR" ? "INSTRUCTOR" : "STUDENT",
         cancellation_reason: reason,
         is_late_cancellation: isLateCancellation,
-        is_payment_refunded: !isLateCancellation || lateCancellationFeePercent < 100,
+        is_payment_refunded: feePercent < 100,
       },
       include: trainingAppointmentInclude,
     });
@@ -1737,6 +1878,7 @@ async function cancelAppointment(
   });
 
   // After transaction completes, create Gutschrift (credit note) if needed
+  let gutschriftCreated = false;
   if (result.refundResult?.needsGutschrift && result.refundResult.invoiceId) {
     try {
       const cancellationReason =
@@ -1746,6 +1888,7 @@ async function cancelAppointment(
         result.refundResult.refundAmount,
         cancellationReason
       );
+      gutschriftCreated = true;
       console.log(
         `✅ Gutschrift created for cancelled appointment ${appointmentId}: ${result.refundResult.refundAmount.toString()} EUR`
       );
@@ -1756,6 +1899,27 @@ async function cancelAppointment(
         gutschriftError
       );
     }
+  }
+
+  // Void/delete any associated invoices
+  // - For PAID invoices: Void only after Gutschrift is created (paper trail)
+  // - For SENT/OVERDUE invoices: Void (no payment, no Gutschrift needed)
+  // - For DRAFT invoices: Soft delete (never sent to customer)
+  try {
+    const cancellationReason =
+      reason || (result.isLateCancellation ? "Verspätete Stornierung" : "Stornierung");
+    await voidAppointmentInvoice(
+      appointmentId,
+      `Termin storniert: ${cancellationReason}`,
+      { userId },
+      {
+        includePaid: gutschriftCreated, // Only void PAID invoices if Gutschrift was created
+        softDeleteDrafts: true, // Soft delete drafts instead of voiding
+      }
+    );
+  } catch (voidError) {
+    // Log but don't fail the cancellation if invoice voiding fails
+    console.error(`⚠️ Failed to void invoice for appointment ${appointmentId}:`, voidError);
   }
 
   // Return result without internal refundResult

@@ -18,42 +18,69 @@
 import { jest, describe, it, expect, beforeEach, beforeAll } from "@jest/globals";
 import { Decimal } from "@prisma/client/runtime/library";
 
-// Mock Prisma client
+// Mock Prisma models
+const mockStudent = { findUnique: jest.fn(), update: jest.fn() };
+const mockDrivingInstructor = { findUnique: jest.fn(), findFirst: jest.fn() };
+const mockBookingRequest = {
+  findFirst: jest.fn(),
+  findMany: jest.fn(),
+  create: jest.fn(),
+  update: jest.fn(),
+  updateMany: jest.fn(),
+  count: jest.fn(),
+};
+const mockTrainingAppointment = {
+  findFirst: jest.fn(),
+  findMany: jest.fn(),
+  create: jest.fn(),
+  update: jest.fn(),
+};
+const mockPriceListEntryType = { findUnique: jest.fn() };
+const mockTrainingHours = { findFirst: jest.fn() };
+const mockVehicle = { findMany: jest.fn() };
+const mockAccount = { findFirst: jest.fn() };
+const mockTrainingInvoice = { create: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() };
+const mockInvoiceLineItems = { create: jest.fn(), findMany: jest.fn() };
+const mockInvoiceAuditLog = { create: jest.fn() };
+const mockCreditTransaction = { create: jest.fn() };
+const mockNotification = { create: jest.fn() };
+
+// Mock Prisma client with transaction support
 const mockPrisma = {
-  student: {
-    findUnique: jest.fn(),
-    update: jest.fn(),
-  },
-  drivingInstructor: {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-  },
-  bookingRequest: {
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
-    count: jest.fn(),
-  },
-  trainingAppointment: {
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    create: jest.fn(),
-  },
-  priceListEntryType: {
-    findUnique: jest.fn(),
-  },
-  trainingHours: {
-    findFirst: jest.fn(),
-  },
-  vehicle: {
-    findMany: jest.fn(),
-  },
-  account: {
-    findFirst: jest.fn(),
-  },
-  $transaction: jest.fn(),
+  student: mockStudent,
+  drivingInstructor: mockDrivingInstructor,
+  bookingRequest: mockBookingRequest,
+  trainingAppointment: mockTrainingAppointment,
+  priceListEntryType: mockPriceListEntryType,
+  trainingHours: mockTrainingHours,
+  vehicle: mockVehicle,
+  account: mockAccount,
+  trainingInvoice: mockTrainingInvoice,
+  invoice_line_items: mockInvoiceLineItems,
+  invoiceAuditLog: mockInvoiceAuditLog,
+  creditTransaction: mockCreditTransaction,
+  notification: mockNotification,
+  $transaction: jest.fn(async (callbackOrPromises: any) => {
+    if (typeof callbackOrPromises === "function") {
+      const txClient = {
+        student: mockStudent,
+        drivingInstructor: mockDrivingInstructor,
+        bookingRequest: mockBookingRequest,
+        trainingAppointment: mockTrainingAppointment,
+        priceListEntryType: mockPriceListEntryType,
+        trainingHours: mockTrainingHours,
+        vehicle: mockVehicle,
+        account: mockAccount,
+        trainingInvoice: mockTrainingInvoice,
+        invoice_line_items: mockInvoiceLineItems,
+        invoiceAuditLog: mockInvoiceAuditLog,
+        creditTransaction: mockCreditTransaction,
+        notification: mockNotification,
+      };
+      return callbackOrPromises(txClient);
+    }
+    return Promise.all(callbackOrPromises);
+  }),
 };
 
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
@@ -194,6 +221,11 @@ jest.unstable_mockModule("../../../../../src/utils/document-validation-helper.js
 // Mock company settings
 jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySettings.js", () => ({
   getBillingTiming: jest.fn().mockResolvedValue("IMMEDIATE"),
+  getCancellationPolicy: jest.fn().mockResolvedValue({
+    feePercent: 100,
+    isLateCancellation: true,
+    matchedTier: { hours_before: 24, fee_percent: 100 },
+  }),
 }));
 
 // Mock appointment invoice service
@@ -206,6 +238,18 @@ jest.unstable_mockModule(
       status: "DRAFT",
       email_sent: false,
       total_amount: new Decimal(119),
+    }),
+    createAppointmentInvoiceWithTx: jest.fn().mockResolvedValue({
+      invoice_id: "invoice-1",
+      invoice_number: "RE-2024-00001",
+      status: "DRAFT",
+      email_sent: false,
+      total_amount: new Decimal(119),
+    }),
+    voidAppointmentInvoice: jest.fn().mockResolvedValue(undefined),
+    processAppointmentCancellationRefund: jest.fn().mockResolvedValue({
+      refundAmount: 0,
+      creditNoteId: undefined,
     }),
   })
 );

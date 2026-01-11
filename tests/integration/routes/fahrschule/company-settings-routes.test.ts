@@ -51,6 +51,8 @@ const mockUploadLogo = jest.fn();
 const mockDeleteLogo = jest.fn();
 const mockUploadFavicon = jest.fn();
 const mockDeleteFavicon = jest.fn();
+const mockGetCancellationPolicy = jest.fn();
+const mockUpdateCancellationPolicy = jest.fn();
 
 jest.unstable_mockModule("../../../../src/controllers/fahrschule/companySettingsController.js", () => ({
   __esModule: true,
@@ -60,6 +62,8 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/companySettings
   deleteLogo: mockDeleteLogo,
   uploadFavicon: mockUploadFavicon,
   deleteFavicon: mockDeleteFavicon,
+  getCancellationPolicy: mockGetCancellationPolicy,
+  updateCancellationPolicy: mockUpdateCancellationPolicy,
 }));
 
 // Mock validators
@@ -68,6 +72,7 @@ jest.unstable_mockModule(
   () => ({
     __esModule: true,
     updateCompanySettingsValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
+    updateCancellationPolicyValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
   })
 );
 

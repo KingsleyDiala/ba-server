@@ -6,6 +6,9 @@ import {
   updateLogoFile,
   updateFaviconFile,
   CompanySettingsData,
+  getCancellationPolicySettings,
+  updateCancellationPolicySettings,
+  CancellationPolicyTierInput,
 } from "@/services/db/fahrschule/companySettings.js";
 import {
   uploadFileService,
@@ -260,6 +263,64 @@ const deleteFavicon: RequestHandler = asyncHandler(async (req, res, next) => {
   }
 });
 
+// ============================================================================
+// Cancellation Policy Controllers
+// ============================================================================
+
+// @desc        Get cancellation policy settings and tiers
+// @route       GET /api/v1/fahrschule/company-settings/cancellation-policy
+// @access      Private (Admin/Owner only)
+const getCancellationPolicy: RequestHandler = asyncHandler(async (_req, res, next) => {
+  try {
+    const policy = await getCancellationPolicySettings();
+    res.status(200).json({
+      data: policy,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// @desc        Update cancellation policy settings and tiers
+// @route       PUT /api/v1/fahrschule/company-settings/cancellation-policy
+// @access      Private (Admin/Owner only)
+const updateCancellationPolicy: RequestHandler<
+  {},
+  {},
+  {
+    enabled: boolean;
+    default_cancellation_window_hours?: number;
+    default_late_cancellation_fee_percent?: number;
+    tiers: CancellationPolicyTierInput[];
+  }
+> = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const {
+      enabled,
+      default_cancellation_window_hours,
+      default_late_cancellation_fee_percent,
+      tiers,
+    } = req.body;
+
+    const updatedPolicy = await updateCancellationPolicySettings({
+      enabled,
+      default_cancellation_window_hours,
+      default_late_cancellation_fee_percent,
+      tiers: tiers || [],
+    });
+
+    res.status(200).json({
+      data: updatedPolicy,
+      message: rm.general.dataSaved(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   getCompanySettings,
   updateCompanySettings,
@@ -267,4 +328,6 @@ export {
   deleteLogo,
   uploadFavicon,
   deleteFavicon,
+  getCancellationPolicy,
+  updateCancellationPolicy,
 };

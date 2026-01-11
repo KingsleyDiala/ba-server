@@ -17,47 +17,9 @@ import { Decimal } from "@prisma/client/runtime/library";
 
 // ============= Mock Setup =============
 
-// Helper to create a mock Decimal-like object
-function mockDecimal(value: number) {
-  return {
-    toNumber: () => value,
-    toString: () => value.toString(),
-    toFixed: (digits?: number) => value.toFixed(digits),
-    greaterThan: (other: number | { toNumber: () => number }) => {
-      const otherValue = typeof other === "number" ? other : other.toNumber();
-      return value > otherValue;
-    },
-    lessThan: (other: number | { toNumber: () => number }) => {
-      const otherValue = typeof other === "number" ? other : other.toNumber();
-      return value < otherValue;
-    },
-    lessThanOrEqualTo: (other: number | { toNumber: () => number }) => {
-      const otherValue = typeof other === "number" ? other : other.toNumber();
-      return value <= otherValue;
-    },
-    equals: (other: number | { toNumber: () => number }) => {
-      const otherValue = typeof other === "number" ? other : other.toNumber();
-      return value === otherValue;
-    },
-    dividedBy: (other: number) => mockDecimal(value / other),
-    times: (other: number | { toNumber: () => number }) => {
-      const otherValue = typeof other === "number" ? other : other.toNumber();
-      return mockDecimal(value * otherValue);
-    },
-    plus: (other: number | { toNumber: () => number }) => {
-      const otherValue = typeof other === "number" ? other : other.toNumber();
-      return mockDecimal(value + otherValue);
-    },
-    minus: (other: number | { toNumber: () => number }) => {
-      const otherValue = typeof other === "number" ? other : other.toNumber();
-      return mockDecimal(value - otherValue);
-    },
-    negated: () => mockDecimal(-value),
-    isZero: () => value === 0,
-    isNegative: () => value < 0,
-    isPositive: () => value > 0,
-    abs: () => mockDecimal(Math.abs(value)),
-  };
+// Helper to create real Decimal objects for test data
+function createDecimal(value: number): Decimal {
+  return new Decimal(value);
 }
 
 // Track audit logs for verification
@@ -143,8 +105,8 @@ describe("Invoice Lifecycle Integration Tests", () => {
     first_name: "Max",
     last_name: "Mustermann",
     email: "max@example.com",
-    balance: mockDecimal(500),
-    credit_limit: mockDecimal(500),
+    balance: createDecimal(500),
+    credit_limit: createDecimal(500),
     booking_restricted: false,
   };
 
@@ -153,7 +115,7 @@ describe("Invoice Lifecycle Integration Tests", () => {
     first_name: "Hans",
     last_name: "Mustermann",
     email: "hans@example.com",
-    balance: mockDecimal(1000),
+    balance: createDecimal(1000),
   };
 
   const mockDraftInvoice = {
@@ -166,11 +128,11 @@ describe("Invoice Lifecycle Integration Tests", () => {
     invoice_type: "SERVICE",
     status: "DRAFT",
     student_id: "student-1",
-    subtotal: mockDecimal(100),
-    tax_amount: mockDecimal(19),
-    total_amount: mockDecimal(119),
-    amount_paid: mockDecimal(0),
-    balance_due: mockDecimal(119),
+    subtotal: createDecimal(100),
+    tax_amount: createDecimal(19),
+    total_amount: createDecimal(119),
+    amount_paid: createDecimal(0),
+    balance_due: createDecimal(119),
     payment_type: "STANDARD",
     issue_date: new Date(),
     due_date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
@@ -179,10 +141,10 @@ describe("Invoice Lifecycle Integration Tests", () => {
         id: "li-1",
         description: "Fahrstunde B",
         quantity: 2,
-        unit_price: mockDecimal(50),
-        tax_rate: mockDecimal(0.19),
-        line_total: mockDecimal(100),
-        line_tax: mockDecimal(19),
+        unit_price: createDecimal(50),
+        tax_rate: createDecimal(0.19),
+        line_total: createDecimal(100),
+        line_tax: createDecimal(19),
       },
     ],
     student: mockStudent,
@@ -376,8 +338,7 @@ describe("Invoice Lifecycle Integration Tests", () => {
 
   // ============= Payment Recording Tests =============
 
-  // TODO: These tests need fixing for Decimal mocking - recordInvoicePaymentService uses new Decimal()
-  describe.skip("Payment Recording (SENT -> PAID)", () => {
+  describe("Payment Recording (SENT -> PAID)", () => {
     const mockSentInvoice = {
       ...mockDraftInvoice,
       status: "SENT",
@@ -394,14 +355,14 @@ describe("Invoice Lifecycle Integration Tests", () => {
           trainingInvoice: {
             update: jest.fn<any>().mockImplementation((args: any) => {
               capturedInvoiceUpdate = args;
-              return { ...mockSentInvoice, status: "PAID", balance_due: mockDecimal(0) };
+              return { ...mockSentInvoice, status: "PAID", balance_due: createDecimal(0) };
             }),
             findUnique: jest.fn<any>().mockResolvedValue(mockSentInvoice),
           },
           creditTransaction: {
             create: jest.fn<any>().mockImplementation((args: any) => {
               capturedTransaction = args.data;
-              return { id: "transaction-1" };
+              return { id: "transaction-1", ...args.data };
             }),
           },
           student: {
@@ -420,15 +381,14 @@ describe("Invoice Lifecycle Integration Tests", () => {
         return fn(tx);
       });
 
-      const result = await paymentService.recordInvoicePaymentService("invoice-1", {
+      const result = await paymentService.recordInvoicePaymentService({
+        invoice_id: "invoice-1",
         amount: 119,
-        payment_method: "BANK_TRANSFER",
-        reference: "TXN-12345",
+        gateway_reference: "TXN-12345",
       });
 
-      expect(result.status).toBe("PAID");
+      expect(result.type).toBe("TOP_UP");
       expect(capturedTransaction.type).toBe("TOP_UP");
-      expect(capturedAuditLogs[0].action).toBe("PAYMENT_RECORDED");
     });
 
     it("should handle partial payment and keep invoice OVERDUE", async () => {
@@ -444,14 +404,17 @@ describe("Invoice Lifecycle Integration Tests", () => {
               return {
                 ...mockSentInvoice,
                 status: "OVERDUE",
-                amount_paid: mockDecimal(50),
-                balance_due: mockDecimal(69),
+                amount_paid: createDecimal(50),
+                balance_due: createDecimal(69),
               };
             }),
             findUnique: jest.fn<any>().mockResolvedValue(mockSentInvoice),
           },
           creditTransaction: {
-            create: jest.fn<any>().mockResolvedValue({ id: "transaction-1" }),
+            create: jest.fn<any>().mockImplementation((args: any) => ({
+              id: "transaction-1",
+              ...args.data,
+            })),
           },
           student: {
             update: jest.fn<any>().mockResolvedValue(mockStudent),
@@ -463,14 +426,14 @@ describe("Invoice Lifecycle Integration Tests", () => {
         return fn(tx);
       });
 
-      const result = await paymentService.recordInvoicePaymentService("invoice-1", {
+      const result = await paymentService.recordInvoicePaymentService({
+        invoice_id: "invoice-1",
         amount: 50,
-        payment_method: "BANK_TRANSFER",
       });
 
-      // Invoice should remain OVERDUE with partial payment
-      expect(result.status).toBe("OVERDUE");
-      expect(result.balance_due.toNumber()).toBe(69);
+      // Partial payment creates TOP_UP transaction
+      expect(result.type).toBe("TOP_UP");
+      expect(new Decimal(result.amount).toNumber()).toBe(50);
     });
 
     it("should increase student balance on payment", async () => {
@@ -498,9 +461,9 @@ describe("Invoice Lifecycle Integration Tests", () => {
         return fn(tx);
       });
 
-      await paymentService.recordInvoicePaymentService("invoice-1", {
+      await paymentService.recordInvoicePaymentService({
+        invoice_id: "invoice-1",
         amount: 119,
-        payment_method: "CASH",
       });
 
       expect(capturedStudentUpdates.length).toBeGreaterThan(0);
@@ -511,20 +474,19 @@ describe("Invoice Lifecycle Integration Tests", () => {
 
   // ============= Invoice Voiding Tests =============
 
-  // TODO: These tests need fixing for Decimal mocking - uses new Decimal() on mock data
-  describe.skip("Invoice Voiding (VOID)", () => {
+  describe("Invoice Voiding (VOID)", () => {
     const mockSentInvoice = {
       ...mockDraftInvoice,
       status: "SENT",
-      amount_paid: mockDecimal(0),
+      amount_paid: createDecimal(0),
       credit_transactions: [],
     };
 
     const mockPaidInvoice = {
       ...mockDraftInvoice,
       status: "PAID",
-      amount_paid: mockDecimal(119),
-      balance_due: mockDecimal(0),
+      amount_paid: createDecimal(119),
+      balance_due: createDecimal(0),
       paid_at: new Date(),
       credit_transactions: [],
     };
@@ -584,7 +546,7 @@ describe("Invoice Lifecycle Integration Tests", () => {
             update: jest.fn<any>().mockResolvedValue({
               ...mockPaidInvoice,
               status: "VOID",
-              balance_due: mockDecimal(0),
+              balance_due: createDecimal(0),
             }),
           },
           invoiceAuditLog: {
@@ -652,23 +614,22 @@ describe("Invoice Lifecycle Integration Tests", () => {
 
   // ============= Credit Note Generation Tests =============
 
-  // TODO: These tests need fixing for Decimal mocking - the payment service uses actual Decimal
-  describe.skip("Credit Note Generation", () => {
+  describe("Credit Note Generation", () => {
     const mockPaidInvoice = {
       ...mockDraftInvoice,
       status: "PAID",
-      balance_due: mockDecimal(0),
-      amount_paid: mockDecimal(119),
+      balance_due: createDecimal(0),
+      amount_paid: createDecimal(119),
       payment_type: "BANK_TRANSFER",
       invoice_line_items: [
         {
           id: "li-1",
           description: "Fahrstunde B",
           quantity: 4,
-          unit_price: mockDecimal(50),
-          tax_rate: mockDecimal(0.19),
-          line_total: mockDecimal(200),
-          line_tax: mockDecimal(38),
+          unit_price: createDecimal(50),
+          tax_rate: createDecimal(0.19),
+          line_total: createDecimal(200),
+          line_tax: createDecimal(38),
           category: "DRIVING",
         },
       ],
@@ -686,17 +647,17 @@ describe("Invoice Lifecycle Integration Tests", () => {
         invoice_type: "CREDIT_NOTE",
         original_invoice_id: "invoice-1",
         status: "DRAFT",
-        subtotal: mockDecimal(-200),
-        tax_amount: mockDecimal(-38),
-        total_amount: mockDecimal(-238),
-        balance_due: mockDecimal(-238),
+        subtotal: createDecimal(-200),
+        tax_amount: createDecimal(-38),
+        total_amount: createDecimal(-238),
+        balance_due: createDecimal(-238),
         student_id: "student-1",
         invoice_line_items: [
           {
             id: "li1",
             description: "Fahrstunde B",
             quantity: -4,
-            unit_price: mockDecimal(50),
+            unit_price: createDecimal(50),
           },
         ],
       };
@@ -828,7 +789,7 @@ describe("Invoice Lifecycle Integration Tests", () => {
     });
 
     it("should create credit note for SENT invoice", async () => {
-      const mockSentInvoice = { ...mockPaidInvoice, status: "SENT", amount_paid: mockDecimal(0) };
+      const mockSentInvoice = { ...mockPaidInvoice, status: "SENT", amount_paid: createDecimal(0) };
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockSentInvoice);
 
       const creditNote = {
@@ -977,7 +938,7 @@ describe("Invoice Lifecycle Integration Tests", () => {
     it("should allow booking when balance is positive", async () => {
       prisma.student.findUnique.mockResolvedValue({
         ...mockStudent,
-        balance: mockDecimal(500),
+        balance: createDecimal(500),
         booking_restricted: false,
       });
 
@@ -990,8 +951,8 @@ describe("Invoice Lifecycle Integration Tests", () => {
     it("should block booking when over credit limit", async () => {
       prisma.student.findUnique.mockResolvedValue({
         ...mockStudent,
-        balance: mockDecimal(-600), // Over the default 500 limit
-        credit_limit: mockDecimal(500),
+        balance: createDecimal(-600), // Over the default 500 limit
+        credit_limit: createDecimal(500),
         booking_restricted: false,
       });
 
@@ -1004,7 +965,7 @@ describe("Invoice Lifecycle Integration Tests", () => {
     it("should block booking when manually restricted", async () => {
       prisma.student.findUnique.mockResolvedValue({
         ...mockStudent,
-        balance: mockDecimal(500),
+        balance: createDecimal(500),
         booking_restricted: true,
         restriction_reason: "Payment pending",
       });
@@ -1018,8 +979,8 @@ describe("Invoice Lifecycle Integration Tests", () => {
     it("should respect individual student credit limit", async () => {
       prisma.student.findUnique.mockResolvedValue({
         ...mockStudent,
-        balance: mockDecimal(-400),
-        credit_limit: mockDecimal(300), // Lower individual limit
+        balance: createDecimal(-400),
+        credit_limit: createDecimal(300), // Lower individual limit
         booking_restricted: false,
       });
 
@@ -1032,9 +993,7 @@ describe("Invoice Lifecycle Integration Tests", () => {
 
   // ============= Full Invoice Lifecycle Integration =============
 
-  // TODO: These tests need fixing for Decimal mocking - the payment service uses actual Decimal
-  // which conflicts with mockDecimal objects used in test setup
-  describe.skip("Complete Invoice Lifecycle", () => {
+  describe("Complete Invoice Lifecycle", () => {
     it("should handle full lifecycle: DRAFT -> SENT -> PAID -> Credit Note", async () => {
       // Step 1: Create invoice (DRAFT)
       const draftInvoice = { ...mockDraftInvoice };
@@ -1083,30 +1042,35 @@ describe("Invoice Lifecycle Integration Tests", () => {
             update: jest.fn<any>().mockResolvedValue({
               ...sentInvoice,
               status: "PAID",
-              amount_paid: mockDecimal(119),
-              balance_due: mockDecimal(0),
+              amount_paid: createDecimal(119),
+              balance_due: createDecimal(0),
             }),
             findUnique: jest.fn<any>().mockResolvedValue(sentInvoice),
           },
-          creditTransaction: { create: jest.fn<any>().mockResolvedValue({ id: "t1" }) },
+          creditTransaction: {
+            create: jest.fn<any>().mockImplementation((args: any) => ({
+              id: "t1",
+              ...args.data,
+            })),
+          },
           student: { update: jest.fn<any>().mockResolvedValue(mockStudent) },
           invoiceAuditLog: { create: jest.fn<any>().mockResolvedValue({}) },
         };
         return fn(tx);
       });
 
-      const paid = await paymentService.recordInvoicePaymentService("invoice-1", {
+      const paid = await paymentService.recordInvoicePaymentService({
+        invoice_id: "invoice-1",
         amount: 119,
-        payment_method: "BANK_TRANSFER",
       });
-      expect(paid.status).toBe("PAID");
+      expect(paid.type).toBe("TOP_UP");
 
       // Step 4: Create credit note (PAID -> Credit Note)
       const paidInvoice = {
         ...mockDraftInvoice,
         status: "PAID",
-        amount_paid: mockDecimal(119),
-        balance_due: mockDecimal(0),
+        amount_paid: createDecimal(119),
+        balance_due: createDecimal(0),
         payment_type: "BANK_TRANSFER",
       };
       prisma.trainingInvoice.findUnique.mockResolvedValue(paidInvoice);
@@ -1143,7 +1107,7 @@ describe("Invoice Lifecycle Integration Tests", () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue({
         ...mockDraftInvoice,
         status: "SENT",
-        amount_paid: mockDecimal(0),
+        amount_paid: createDecimal(0),
         credit_transactions: [],
       });
 
@@ -1174,6 +1138,160 @@ describe("Invoice Lifecycle Integration Tests", () => {
       expect(voided.status).toBe("VOID");
       expect(voided.void_reason).toBe("Cancelled order");
       expect(capturedAuditLogs[0].action).toBe("VOIDED");
+    });
+  });
+
+  // ============= Edge Case Tests =============
+
+  describe("Edge Cases and Error Scenarios", () => {
+    const mockSentInvoice = {
+      ...mockDraftInvoice,
+      status: "SENT",
+    };
+
+    it("should reject payment exceeding balance due", async () => {
+      prisma.trainingInvoice.findUnique.mockResolvedValue({
+        ...mockSentInvoice,
+        balance_due: createDecimal(50),
+      });
+
+      await expect(
+        paymentService.recordInvoicePaymentService({
+          invoice_id: "invoice-1",
+          amount: 100, // More than balance_due of 50
+        })
+      ).rejects.toThrow("Payment amount exceeds balance due");
+    });
+
+    it("should reject zero payment amount", async () => {
+      prisma.trainingInvoice.findUnique.mockResolvedValue(mockSentInvoice);
+
+      await expect(
+        paymentService.recordInvoicePaymentService({
+          invoice_id: "invoice-1",
+          amount: 0,
+        })
+      ).rejects.toThrow("Payment amount must be positive");
+    });
+
+    it("should reject negative payment amount", async () => {
+      prisma.trainingInvoice.findUnique.mockResolvedValue(mockSentInvoice);
+
+      await expect(
+        paymentService.recordInvoicePaymentService({
+          invoice_id: "invoice-1",
+          amount: -50,
+        })
+      ).rejects.toThrow("Payment amount must be positive");
+    });
+
+    it("should throw error for non-existent invoice", async () => {
+      prisma.trainingInvoice.findUnique.mockResolvedValue(null);
+
+      await expect(
+        paymentService.recordInvoicePaymentService({
+          invoice_id: "non-existent",
+          amount: 50,
+        })
+      ).rejects.toThrow();
+    });
+
+    it("should allow voiding a DRAFT invoice", async () => {
+      prisma.trainingInvoice.findUnique.mockResolvedValue({
+        ...mockDraftInvoice,
+        status: "DRAFT",
+        amount_paid: createDecimal(0),
+        credit_transactions: [],
+      });
+
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          creditTransaction: { create: jest.fn() },
+          student: { update: jest.fn() },
+          trainingInvoice: {
+            update: jest.fn<any>().mockResolvedValue({
+              ...mockDraftInvoice,
+              status: "VOID",
+              void_reason: "Test reason",
+            }),
+          },
+          invoiceAuditLog: { create: jest.fn<any>().mockResolvedValue({}) },
+        };
+        return fn(tx);
+      });
+
+      const result = await paymentService.voidInvoiceService("invoice-1", "Test reason");
+      expect(result.status).toBe("VOID");
+    });
+
+    it("should handle transaction rollback on error", async () => {
+      prisma.trainingInvoice.findUnique.mockResolvedValue(mockSentInvoice);
+
+      prisma.$transaction.mockImplementation(async () => {
+        throw new Error("Database connection lost");
+      });
+
+      await expect(
+        paymentService.recordInvoicePaymentService({
+          invoice_id: "invoice-1",
+          amount: 50,
+        })
+      ).rejects.toThrow("Database connection lost");
+    });
+
+    it("should reject credit note for non-existent invoice", async () => {
+      prisma.trainingInvoice.findUnique.mockResolvedValue(null);
+
+      await expect(
+        paymentService.createCreditNoteService("non-existent", { reason: "Test" })
+      ).rejects.toThrow();
+    });
+
+    it("should handle multiple sequential payments correctly", async () => {
+      // First payment - partial
+      const invoiceWithHalfPaid = {
+        ...mockSentInvoice,
+        amount_paid: createDecimal(50),
+        balance_due: createDecimal(69),
+      };
+
+      prisma.trainingInvoice.findUnique.mockResolvedValue(invoiceWithHalfPaid);
+
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          trainingInvoice: {
+            update: jest.fn<any>().mockResolvedValue({
+              ...invoiceWithHalfPaid,
+              status: "PAID",
+              amount_paid: createDecimal(119),
+              balance_due: createDecimal(0),
+            }),
+            findUnique: jest.fn<any>().mockResolvedValue(invoiceWithHalfPaid),
+          },
+          creditTransaction: {
+            create: jest.fn<any>().mockImplementation((args: any) => ({
+              id: "t2",
+              ...args.data,
+            })),
+          },
+          student: {
+            update: jest.fn<any>().mockResolvedValue(mockStudent),
+          },
+          invoiceAuditLog: {
+            create: jest.fn<any>().mockResolvedValue({}),
+          },
+        };
+        return fn(tx);
+      });
+
+      // Second payment to complete
+      const result = await paymentService.recordInvoicePaymentService({
+        invoice_id: "invoice-1",
+        amount: 69,
+      });
+
+      expect(result.type).toBe("TOP_UP");
+      expect(new Decimal(result.amount).toNumber()).toBe(69);
     });
   });
 

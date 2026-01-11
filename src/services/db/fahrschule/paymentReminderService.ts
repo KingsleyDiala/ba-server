@@ -8,6 +8,7 @@ import {
   sendPaymentReminderEmail,
   isConfigured as isEmailConfigured,
 } from "@/services/email/invoiceEmailService.js";
+import { getCompanySettings } from "./companySettings.js";
 
 /**
  * Payment Reminder Service
@@ -22,14 +23,57 @@ const reminderInclude: Prisma.payment_remindersInclude = {
 };
 
 /**
- * Reminder schedule in days after invoice due date
+ * Default reminder schedule in days after invoice due date (fallback if not configured)
  */
-const REMINDER_SCHEDULE: { type: ReminderType; daysAfterDue: number }[] = [
+const DEFAULT_REMINDER_SCHEDULE: { type: ReminderType; daysAfterDue: number }[] = [
   { type: "FIRST_REMINDER", daysAfterDue: 7 },
   { type: "SECOND_REMINDER", daysAfterDue: 14 },
   { type: "THIRD_REMINDER", daysAfterDue: 21 },
   { type: "FINAL_NOTICE", daysAfterDue: 30 },
 ];
+
+/**
+ * Get reminder schedule from CompanySettings (or use defaults)
+ */
+async function getReminderSchedule(): Promise<{
+  schedule: { type: ReminderType; daysAfterDue: number }[];
+  enabled: boolean;
+  restrictBookingOnFinal: boolean;
+}> {
+  try {
+    const settings = await getCompanySettings();
+
+    // Check if reminders are enabled
+    const enabled = settings.payment_reminder_enabled ?? true;
+
+    // Use configurable days from settings, fallback to defaults
+    const firstDays = settings.payment_reminder_first_days ?? 7;
+    const secondDays = settings.payment_reminder_second_days ?? 14;
+    const thirdDays = settings.payment_reminder_final_days ?? 21; // Third reminder uses final_days setting
+    const finalDays = thirdDays + 9; // Final notice is 9 days after third reminder (default: 21 + 9 = 30)
+
+    const schedule: { type: ReminderType; daysAfterDue: number }[] = [
+      { type: "FIRST_REMINDER", daysAfterDue: firstDays },
+      { type: "SECOND_REMINDER", daysAfterDue: secondDays },
+      { type: "THIRD_REMINDER", daysAfterDue: thirdDays },
+      { type: "FINAL_NOTICE", daysAfterDue: finalDays },
+    ];
+
+    const restrictBookingOnFinal = settings.payment_reminder_restrict_booking ?? true;
+
+    return { schedule, enabled, restrictBookingOnFinal };
+  } catch {
+    // If settings can't be read, use defaults
+    return {
+      schedule: DEFAULT_REMINDER_SCHEDULE,
+      enabled: true,
+      restrictBookingOnFinal: true,
+    };
+  }
+}
+
+// For backwards compatibility - export the default schedule
+const REMINDER_SCHEDULE = DEFAULT_REMINDER_SCHEDULE;
 
 async function getPaymentRemindersService(invoiceId: string) {
   return prisma.payment_reminders.findMany({
@@ -107,6 +151,14 @@ async function updatePaymentReminderService(id: string, data: PaymentReminderUpd
  * Find overdue invoices that need reminders
  */
 async function getOverdueInvoicesNeedingRemindersService(branchId?: string) {
+  // Get configurable reminder settings
+  const { schedule, enabled, restrictBookingOnFinal } = await getReminderSchedule();
+
+  // If reminders are disabled, return empty array
+  if (!enabled) {
+    return [];
+  }
+
   const now = new Date();
 
   // Find invoices with balance due and past due date
@@ -134,7 +186,7 @@ async function getOverdueInvoicesNeedingRemindersService(branchId?: string) {
 
     // Find the next reminder type based on days past due and already sent reminders
     const sentReminderTypes = invoice.payment_reminders.map(r => r.reminder_type);
-    const nextReminder = REMINDER_SCHEDULE.find(
+    const nextReminder = schedule.find(
       r => daysPastDue >= r.daysAfterDue && !sentReminderTypes.includes(r.type)
     );
 
@@ -143,7 +195,8 @@ async function getOverdueInvoicesNeedingRemindersService(branchId?: string) {
         invoice,
         daysPastDue,
         nextReminderType: nextReminder.type,
-        shouldRestrictBooking: nextReminder.type === "FINAL_NOTICE",
+        // Only restrict booking if setting is enabled and it's the final notice
+        shouldRestrictBooking: restrictBookingOnFinal && nextReminder.type === "FINAL_NOTICE",
       });
     }
   }

@@ -114,6 +114,18 @@ jest.unstable_mockModule(
       id: "company-settings-1",
       billing_timing: "IMMEDIATE",
     }),
+    // Dynamic mock that returns policy based on hoursUntilStart
+    getCancellationPolicy: jest.fn().mockImplementation(async (_tx: any, hoursUntilStart: number, branchFallback: any) => {
+      // Simulate real policy: use branch fallback logic
+      const windowHours = branchFallback?.cancellation_window_hours ?? 24;
+      const feePercent = branchFallback?.late_cancellation_fee_percent ?? 100;
+      const isLate = hoursUntilStart < windowHours;
+      return {
+        feePercent: isLate ? feePercent : 0,
+        isLateCancellation: isLate,
+        matchedTier: isLate ? { hours_before: windowHours, fee_percent: feePercent } : undefined,
+      };
+    }),
   })
 );
 

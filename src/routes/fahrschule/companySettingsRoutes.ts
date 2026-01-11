@@ -7,10 +7,15 @@ import {
   deleteLogo,
   uploadFavicon,
   deleteFavicon,
+  getCancellationPolicy,
+  updateCancellationPolicy,
 } from "@/controllers/fahrschule/companySettingsController.js";
 import { authenticateAccount, requireRoles } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
-import { updateCompanySettingsValidatorMiddleware } from "@/middleware/validators/fahrschule/companySettingsMiddleware.js";
+import {
+  updateCompanySettingsValidatorMiddleware,
+  updateCancellationPolicyValidatorMiddleware,
+} from "@/middleware/validators/fahrschule/companySettingsMiddleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const companySettingsRoutes = express.Router();
@@ -54,6 +59,28 @@ const updateFields = [
   "bank_account_holder",
   // Billing Configuration
   "billing_timing",
+  // Invoice Configuration
+  "default_tax_rate",
+  "invoice_payment_terms_days",
+  "invoice_footer_text",
+  "invoice_terms_conditions",
+  "invoice_legal_disclaimer",
+  "invoice_payment_instructions",
+  // Invoice Display Toggles
+  "invoice_show_tax_id",
+  "invoice_show_vat_number",
+  "invoice_show_registration",
+  "invoice_show_court",
+  "invoice_show_directors",
+  "invoice_show_contact",
+  "invoice_hide_bank_when_paid",
+  // Payment Reminder Settings (Mahnwesen)
+  "payment_reminder_enabled",
+  "payment_reminder_first_days",
+  "payment_reminder_second_days",
+  "payment_reminder_final_days",
+  "payment_reminder_restrict_booking",
+  "auto_mark_overdue",
   // Opening Hours
   "monday_is_open",
   "monday_open_time",
@@ -131,6 +158,28 @@ companySettingsRoutes.delete(
   requireRoles(manageSettingsRoles),
   auditLogMiddleware("CompanySettings"),
   deleteFavicon
+);
+
+// ============================================================================
+// Cancellation Policy Routes
+// ============================================================================
+
+// GET - Get cancellation policy settings and tiers
+companySettingsRoutes.get(
+  "/cancellation-policy",
+  authenticateAccount,
+  requireRoles(manageSettingsRoles),
+  getCancellationPolicy
+);
+
+// PUT - Update cancellation policy settings and tiers
+companySettingsRoutes.put(
+  "/cancellation-policy",
+  authenticateAccount,
+  requireRoles(manageSettingsRoles),
+  updateCancellationPolicyValidatorMiddleware,
+  auditLogMiddleware("CompanySettings"),
+  updateCancellationPolicy
 );
 
 export default companySettingsRoutes;

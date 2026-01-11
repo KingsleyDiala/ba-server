@@ -42,8 +42,16 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
 
 // Mock invoice email service
 const mockSendInvoiceEmail = jest.fn();
+const mockSendPaymentReminderEmail = jest.fn();
+const mockSendCreditNoteEmail = jest.fn();
+const mockSendVoidNotificationEmail = jest.fn();
+const mockIsConfigured = jest.fn().mockReturnValue(true);
 jest.unstable_mockModule("../../../../../src/services/email/invoiceEmailService.js", () => ({
   sendInvoiceEmail: mockSendInvoiceEmail,
+  sendPaymentReminderEmail: mockSendPaymentReminderEmail,
+  sendCreditNoteEmail: mockSendCreditNoteEmail,
+  sendVoidNotificationEmail: mockSendVoidNotificationEmail,
+  isConfigured: mockIsConfigured,
 }));
 
 // Mock invoice PDF service
@@ -677,7 +685,7 @@ describe("AppointmentInvoiceService", () => {
       const mockInvoice = {
         id: "invoice-1",
         invoice_number_formatted: "VZ-2024-00001",
-        status: "DRAFT",
+        status: "SENT", // Use SENT status to test voided action (DRAFT would use DELETED action)
       };
 
       mockPrisma.invoice_line_items.findMany.mockResolvedValue(mockLineItems);

@@ -208,6 +208,11 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/companySettings
     id: "company-settings-1",
     billing_timing: "ON_BOOKING",
   }),
+  getCancellationPolicy: jest.fn().mockResolvedValue({
+    feePercent: 100,
+    isLateCancellation: true,
+    matchedTier: { hours_before: 24, fee_percent: 100 },
+  }),
 }));
 
 // Dynamic imports after mocks

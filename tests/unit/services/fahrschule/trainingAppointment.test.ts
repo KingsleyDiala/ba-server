@@ -78,7 +78,13 @@ const mockPrisma = {
   account: {
     findFirst: jest.fn(),
   },
-  $transaction: jest.fn(),
+  $transaction: jest.fn(async (callbackOrPromises: any) => {
+    if (typeof callbackOrPromises === "function") {
+      // Execute callback with mock transaction client
+      return callbackOrPromises(mockPrisma);
+    }
+    return Promise.all(callbackOrPromises);
+  }),
 };
 
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
@@ -175,6 +181,38 @@ jest.unstable_mockModule(
       id: "company-settings-1",
       billing_timing: "IMMEDIATE",
     }),
+    getCancellationPolicy: jest.fn().mockResolvedValue({
+      feePercent: 100,
+      isLateCancellation: true,
+      matchedTier: { hours_before: 24, fee_percent: 100 },
+    }),
+  })
+);
+
+// Mock appointmentInvoiceService
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/appointmentInvoiceService.js",
+  () => ({
+    __esModule: true,
+    createAppointmentInvoice: jest.fn().mockResolvedValue({
+      invoice_id: "invoice-1",
+      invoice_number: "VZ-2025-00001",
+      status: "DRAFT",
+      email_sent: false,
+      total_amount: mockDecimal(59.5),
+    }),
+    createAppointmentInvoiceWithTx: jest.fn().mockResolvedValue({
+      invoice_id: "invoice-1",
+      invoice_number: "VZ-2025-00001",
+      status: "DRAFT",
+      email_sent: false,
+      total_amount: mockDecimal(59.5),
+    }),
+    voidAppointmentInvoice: jest.fn().mockResolvedValue(undefined),
+    processAppointmentCancellationRefund: jest.fn().mockResolvedValue({
+      refundAmount: 0,
+      creditNoteId: undefined,
+    }),
   })
 );
 
@@ -211,17 +249,11 @@ jest.unstable_mockModule("../../../../src/utils/document-validation-helper.js", 
   validateStudentDocumentsForActivity: jest.fn().mockResolvedValue(undefined),
 }));
 
-// Mock appointmentInvoiceService
-jest.unstable_mockModule(
-  "../../../../src/services/db/fahrschule/appointmentInvoiceService.js",
-  () => ({
-    __esModule: true,
-    createAppointmentInvoice: jest.fn().mockResolvedValue({
-      invoice_id: "invoice-1",
-      invoice_number: "RE-2025-00001",
-    }),
-  })
-);
+// Mock invoiceEmailService
+jest.unstable_mockModule("../../../../src/services/email/invoiceEmailService.js", () => ({
+  __esModule: true,
+  sendInvoiceEmail: jest.fn().mockResolvedValue({ success: true }),
+}));
 
 // Mock messages config
 jest.unstable_mockModule("../../../../src/config/messages.js", () => ({
@@ -245,6 +277,9 @@ let checkTrainingAppointmentExist: any;
 let validateTrainingAppointmentExist: any;
 let deleteTrainingAppointments: any;
 let updateTestAppointment: any;
+let createTestAppointment: any;
+let getBillingTiming: any;
+let createAppointmentInvoiceWithTx: any;
 
 beforeAll(async () => {
   const module = await import(
@@ -255,6 +290,18 @@ beforeAll(async () => {
   validateTrainingAppointmentExist = module.validateTrainingAppointmentExist;
   deleteTrainingAppointments = module.deleteTrainingAppointments;
   updateTestAppointment = module.updateTestAppointment;
+  createTestAppointment = module.createTestAppointment;
+
+  // Import mocks for assertions
+  const companySettingsMock = await import(
+    "../../../../src/services/db/fahrschule/companySettings.js"
+  );
+  getBillingTiming = companySettingsMock.getBillingTiming;
+
+  const invoiceServiceMock = await import(
+    "../../../../src/services/db/fahrschule/appointmentInvoiceService.js"
+  );
+  createAppointmentInvoiceWithTx = invoiceServiceMock.createAppointmentInvoiceWithTx;
 });
 
 beforeEach(() => {
@@ -862,6 +909,290 @@ describe("Training Appointment Service - Soft Delete Behavior", () => {
       expect(mockPrisma.trainingAppointment.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { deleted_at: null },
+        })
+      );
+    });
+  });
+});
+
+describe("createTestAppointment - Invoice Generation", () => {
+  const mockTestPlanner = {
+    id: "test-planner-1",
+    students: [],
+    seats_available: 10,
+    seats_booked: 0,
+    classes: [{ id: "class-1", name: "B" }],
+  };
+
+  const mockStudentWithPriceList = {
+    id: "student-1",
+    tests: [],
+    price_list: {
+      id: "price-list-1",
+      items: [
+        {
+          id: "item-1",
+          main_class_price: 120.0,
+          entry_type_id: "exam-theory-type",
+          entry_type: {
+            id: "exam-theory-type",
+            name: "Theoretische Prüfung",
+            category: "EXAM",
+          },
+        },
+        {
+          id: "item-2",
+          main_class_price: 180.0,
+          entry_type_id: "exam-practical-type",
+          entry_type: {
+            id: "exam-practical-type",
+            name: "Praktische Prüfung",
+            category: "EXAM",
+          },
+        },
+      ],
+    },
+    benefactors: [],
+  };
+
+  const mockAppointment = {
+    id: "appt-1",
+    type: "THEORY",
+    start: new Date("2025-01-20T09:00:00Z"),
+    end: new Date("2025-01-20T09:45:00Z"),
+    student_id: "student-1",
+    test_info_id: "test-planner-1",
+    price: mockDecimal(120),
+    product_id: "exam-theory-type",
+    is_charged: true,
+    payer_student_id: "student-1",
+    payer_benefactor_id: null,
+    student: { id: "student-1", first_name: "Max", last_name: "Mustermann" },
+  };
+
+  beforeEach(() => {
+    // Setup default mocks for transaction
+    mockPrisma.$transaction.mockImplementation(async (callback: any) => {
+      return callback(mockPrisma);
+    });
+
+    mockPrisma.testPlanner.findUnique.mockResolvedValue(mockTestPlanner);
+    mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithPriceList);
+    mockPrisma.class.findUnique.mockResolvedValue({ id: "class-1", name: "B" });
+    mockPrisma.trainingAppointment.create.mockResolvedValue(mockAppointment);
+    mockPrisma.testPlanner.update.mockResolvedValue({ ...mockTestPlanner, seats_booked: 1 });
+  });
+
+  describe("when billing timing is IMMEDIATE", () => {
+    it("should create invoice for theory exam with correct price", async () => {
+      const payload = {
+        type: "THEORY",
+        student: "student-1",
+        test_info: "test-planner-1",
+        start: "2025-01-20T09:00:00Z",
+        email_invoice: true,
+        class: "class-1",
+      };
+
+      await createTestAppointment(payload, "de");
+
+      // Verify invoice creation was called with correct parameters
+      expect(createAppointmentInvoiceWithTx).toHaveBeenCalledWith(
+        expect.anything(), // transaction client
+        expect.objectContaining({
+          appointment_id: "appt-1",
+          student_id: "student-1",
+          product_id: "exam-theory-type",
+          units: 1,
+          price_per_unit: 120.0,
+          description: "Theoretische Prüfung",
+          billing_timing: "IMMEDIATE",
+        })
+      );
+    });
+
+    it("should create invoice for practical exam with correct price", async () => {
+      const practicalAppointment = {
+        ...mockAppointment,
+        type: "PRACTICAL",
+        price: mockDecimal(180),
+        product_id: "exam-practical-type",
+      };
+      mockPrisma.trainingAppointment.create.mockResolvedValue(practicalAppointment);
+
+      const payload = {
+        type: "PRACTICAL",
+        student: "student-1",
+        test_info: "test-planner-1",
+        start: "2025-01-20T09:00:00Z",
+        email_invoice: true,
+        class: "class-1",
+      };
+
+      await createTestAppointment(payload, "de");
+
+      expect(createAppointmentInvoiceWithTx).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          price_per_unit: 180.0,
+          description: "Praktische Prüfung",
+        })
+      );
+    });
+
+    it("should set is_charged to true when invoice is created", async () => {
+      const payload = {
+        type: "THEORY",
+        student: "student-1",
+        test_info: "test-planner-1",
+        start: "2025-01-20T09:00:00Z",
+        email_invoice: true,
+        class: "class-1",
+      };
+
+      await createTestAppointment(payload, "de");
+
+      expect(mockPrisma.trainingAppointment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            is_charged: true,
+          }),
+        })
+      );
+    });
+  });
+
+  describe("when billing timing is ON_COMPLETION", () => {
+    beforeEach(() => {
+      (getBillingTiming as jest.Mock).mockResolvedValue("ON_COMPLETION");
+    });
+
+    it("should NOT create invoice immediately", async () => {
+      const payload = {
+        type: "THEORY",
+        student: "student-1",
+        test_info: "test-planner-1",
+        start: "2025-01-20T09:00:00Z",
+        email_invoice: true,
+        class: "class-1",
+      };
+
+      mockPrisma.trainingAppointment.create.mockResolvedValue({
+        ...mockAppointment,
+        is_charged: false,
+      });
+
+      await createTestAppointment(payload, "de");
+
+      expect(createAppointmentInvoiceWithTx).not.toHaveBeenCalled();
+    });
+
+    it("should set is_charged to false", async () => {
+      const payload = {
+        type: "THEORY",
+        student: "student-1",
+        test_info: "test-planner-1",
+        start: "2025-01-20T09:00:00Z",
+        email_invoice: true,
+        class: "class-1",
+      };
+
+      await createTestAppointment(payload, "de");
+
+      expect(mockPrisma.trainingAppointment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            is_charged: false,
+          }),
+        })
+      );
+    });
+  });
+
+  describe("when no exam price is configured", () => {
+    beforeEach(() => {
+      (getBillingTiming as jest.Mock).mockResolvedValue("IMMEDIATE");
+      mockPrisma.student.findUnique.mockResolvedValue({
+        ...mockStudentWithPriceList,
+        price_list: null, // No price list
+      });
+    });
+
+    it("should NOT create invoice when no price list exists", async () => {
+      const payload = {
+        type: "THEORY",
+        student: "student-1",
+        test_info: "test-planner-1",
+        start: "2025-01-20T09:00:00Z",
+        email_invoice: true,
+        class: "class-1",
+      };
+
+      mockPrisma.trainingAppointment.create.mockResolvedValue({
+        ...mockAppointment,
+        price: mockDecimal(0),
+        is_charged: false,
+      });
+
+      await createTestAppointment(payload, "de");
+
+      expect(createAppointmentInvoiceWithTx).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("with benefactor payer", () => {
+    beforeEach(() => {
+      (getBillingTiming as jest.Mock).mockResolvedValue("IMMEDIATE");
+      mockPrisma.student.findUnique.mockResolvedValue({
+        ...mockStudentWithPriceList,
+        benefactors: [{ id: "benefactor-1" }],
+      });
+    });
+
+    it("should pass benefactor_id to invoice creation", async () => {
+      const payload = {
+        type: "THEORY",
+        student: "student-1",
+        test_info: "test-planner-1",
+        start: "2025-01-20T09:00:00Z",
+        email_invoice: true,
+        class: "class-1",
+      };
+
+      mockPrisma.trainingAppointment.create.mockResolvedValue({
+        ...mockAppointment,
+        payer_student_id: null,
+        payer_benefactor_id: "benefactor-1",
+      });
+
+      await createTestAppointment(payload, "de");
+
+      expect(createAppointmentInvoiceWithTx).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          benefactor_id: "benefactor-1",
+        })
+      );
+    });
+
+    it("should set payer_benefactor_id on appointment", async () => {
+      const payload = {
+        type: "THEORY",
+        student: "student-1",
+        test_info: "test-planner-1",
+        start: "2025-01-20T09:00:00Z",
+        email_invoice: true,
+        class: "class-1",
+      };
+
+      await createTestAppointment(payload, "de");
+
+      expect(mockPrisma.trainingAppointment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            payer_benefactor_id: "benefactor-1",
+            payer_student_id: null,
+          }),
         })
       );
     });

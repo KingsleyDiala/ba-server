@@ -126,6 +126,14 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
     // Billing Configuration
     billing_timing: z.enum(["IMMEDIATE", "ON_COMPLETION"]).optional().nullable(),
 
+    // Payment Reminder Settings (Mahnwesen)
+    payment_reminder_enabled: z.boolean().optional().nullable(),
+    payment_reminder_first_days: z.number().min(1).max(90).optional().nullable(),
+    payment_reminder_second_days: z.number().min(1).max(90).optional().nullable(),
+    payment_reminder_final_days: z.number().min(1).max(90).optional().nullable(),
+    payment_reminder_restrict_booking: z.boolean().optional().nullable(),
+    auto_mark_overdue: z.boolean().optional().nullable(),
+
     // Opening Hours - Time fields (HH:MM format)
     monday_is_open: z.boolean().optional(),
     monday_open_time: z
@@ -240,6 +248,107 @@ export const updateCompanySettingsValidatorMiddleware = expressAsyncHandler(
 
     try {
       updateCompanySettingsSchema.parse(req.body);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+// ============================================================================
+// Cancellation Policy Validation
+// ============================================================================
+
+// Create cancellation policy validation schema
+function createCancellationPolicyValidationSchema(language: string = "en") {
+  const vm = createValidationMessages(language);
+
+  // Individual tier schema
+  const cancellationPolicyTierSchema = z.object({
+    hours_before: z
+      .number({
+        required_error: vm.general.requiredField(),
+        invalid_type_error: vm.general.invalidFormat(),
+      })
+      .int(vm.general.invalidFormat())
+      .min(1, vm.general.positiveNumber())
+      .max(8760, vm.general.maxLength(8760)), // Max 1 year in hours
+    fee_percent: z
+      .number({
+        required_error: vm.general.requiredField(),
+        invalid_type_error: vm.general.invalidFormat(),
+      })
+      .int(vm.general.invalidFormat())
+      .min(0, vm.general.positiveNumber())
+      .max(100, vm.general.maxLength(100)),
+  });
+
+  // Full cancellation policy schema
+  const updateCancellationPolicySchema = z
+    .object({
+      enabled: z.boolean({
+        required_error: vm.general.requiredField(),
+        invalid_type_error: vm.general.invalidFormat(),
+      }),
+      default_cancellation_window_hours: z.number().int().min(1).max(8760).optional().nullable(),
+      default_late_cancellation_fee_percent: z.number().int().min(0).max(100).optional().nullable(),
+      tiers: z.array(cancellationPolicyTierSchema).max(10, vm.general.maxLength(10)),
+    })
+    .refine(
+      data => {
+        // Validate that tier hours_before values are unique
+        if (!data.tiers || data.tiers.length === 0) return true;
+        const hourValues = data.tiers.map(t => t.hours_before);
+        const uniqueHours = new Set(hourValues);
+        return uniqueHours.size === hourValues.length;
+      },
+      {
+        message:
+          language === "de"
+            ? "Stundenwerte der Stufen müssen eindeutig sein"
+            : "Tier hours_before values must be unique",
+        path: ["tiers"],
+      }
+    )
+    .refine(
+      data => {
+        // Validate that tiers are in ascending order by hours_before
+        if (!data.tiers || data.tiers.length <= 1) return true;
+        const sortedTiers = [...data.tiers].sort((a, b) => a.hours_before - b.hours_before);
+        return JSON.stringify(sortedTiers) === JSON.stringify(data.tiers);
+      },
+      {
+        message:
+          language === "de"
+            ? "Stufen müssen aufsteigend nach Stunden sortiert sein"
+            : "Tiers must be in ascending order by hours_before",
+        path: ["tiers"],
+      }
+    );
+
+  return {
+    updateCancellationPolicySchema,
+    vm,
+  };
+}
+
+// Export cancellation policy validation middleware
+export const updateCancellationPolicyValidatorMiddleware = expressAsyncHandler(
+  async (req, res, next) => {
+    const language = req.getLanguage?.() || "en";
+    const { updateCancellationPolicySchema, vm } =
+      createCancellationPolicyValidationSchema(language);
+
+    try {
+      updateCancellationPolicySchema.parse(req.body);
       next();
     } catch (error) {
       if (error instanceof z.ZodError) {

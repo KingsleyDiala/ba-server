@@ -54,6 +54,10 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
 
 jest.unstable_mockModule("../../../../src/services/email/invoiceEmailService.js", () => ({
   sendInvoiceEmail: jest.fn().mockResolvedValue({ success: true, messageId: "msg-123" }),
+  sendPaymentReminderEmail: jest.fn().mockResolvedValue({ success: true }),
+  sendCreditNoteEmail: jest.fn().mockResolvedValue({ success: true }),
+  sendVoidNotificationEmail: jest.fn().mockResolvedValue({ success: true }),
+  isConfigured: jest.fn().mockReturnValue(true),
 }));
 
 jest.unstable_mockModule("../../../../src/services/db/fahrschule/invoiceService.js", () => ({

@@ -15,6 +15,8 @@ import {
   startDataRetentionCleanupJob,
   stopDataRetentionCleanupJob,
 } from "./data-retention-cleanup.js";
+import { startPaymentReminderJob, stopPaymentReminderJob } from "./payment-reminder.js";
+import { startInvoiceStatusJob, stopInvoiceStatusJob } from "./invoice-status.js";
 import { logger } from "../utils/logger.js";
 
 /**
@@ -84,6 +86,12 @@ export function startAllJobs(): void {
 
     // Start data retention cleanup job
     startDataRetentionCleanupJob();
+
+    // Start payment reminder job
+    startPaymentReminderJob();
+
+    // Start invoice status job (auto-mark overdue)
+    startInvoiceStatusJob();
   } catch (error) {
     logger.error("Failed to start cron jobs", error as Error);
     throw error;
@@ -124,6 +132,12 @@ export function stopAllJobs(): void {
 
     // Stop data retention cleanup job
     stopDataRetentionCleanupJob();
+
+    // Stop payment reminder job
+    stopPaymentReminderJob();
+
+    // Stop invoice status job
+    stopInvoiceStatusJob();
   } catch (error) {
     logger.error("Failed to stop cron jobs", error as Error);
     throw error;
@@ -138,3 +152,5 @@ export * from "./booking-request-expiration.js";
 export * from "./student-request-escalation.js";
 export * from "./lesson-rating-digest.js";
 export * from "./data-retention-cleanup.js";
+export * from "./payment-reminder.js";
+export * from "./invoice-status.js";

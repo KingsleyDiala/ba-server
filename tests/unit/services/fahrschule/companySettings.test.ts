@@ -11,6 +11,10 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       create: jest.fn(),
       update: jest.fn(),
     },
+    cancellationPolicyTier: {
+      updateMany: jest.fn(),
+      createMany: jest.fn(),
+    },
   },
 }));
 
@@ -19,6 +23,16 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
 const DEFAULT_COMPANY_NAME = "Meine Fahrschule";
 
 const mockCompanySettingsId = "cs-test-uuid-12345";
+
+// Standard include clause used by the service
+const standardInclude = {
+  logo_file: true,
+  favicon_file: true,
+  cancellation_policy_tiers: {
+    where: { deleted_at: null },
+    orderBy: { hours_before: "asc" },
+  },
+};
 
 const createMockCompanySettings = (overrides: Partial<any> = {}) => ({
   id: mockCompanySettingsId,
@@ -113,7 +127,7 @@ describe("CompanySettings Service", () => {
         expect(prisma.companySettings.create).toHaveBeenCalledTimes(1);
         expect(prisma.companySettings.create).toHaveBeenCalledWith({
           data: { company_name: DEFAULT_COMPANY_NAME },
-          include: { logo_file: true, favicon_file: true },
+          include: standardInclude,
         });
         expect(result.company_name).toBe(DEFAULT_COMPANY_NAME);
       });
@@ -195,7 +209,7 @@ describe("CompanySettings Service", () => {
         await companySettingsService.getCompanySettings();
 
         expect(prisma.companySettings.findFirst).toHaveBeenCalledWith({
-          include: { logo_file: true, favicon_file: true },
+          include: standardInclude,
         });
       });
     });
@@ -221,7 +235,7 @@ describe("CompanySettings Service", () => {
         expect(prisma.companySettings.update).toHaveBeenCalledWith({
           where: { id: existingSettings.id },
           data: { company_name: "Neue Fahrschule GmbH" },
-          include: { logo_file: true, favicon_file: true },
+          include: standardInclude,
         });
         expect(result.company_name).toBe("Neue Fahrschule GmbH");
       });
@@ -244,7 +258,7 @@ describe("CompanySettings Service", () => {
         expect(prisma.companySettings.update).toHaveBeenCalledWith({
           where: { id: existingSettings.id },
           data: updateData,
-          include: { logo_file: true, favicon_file: true },
+          include: standardInclude,
         });
         expect(result.company_email).toBe("new@email.de");
         expect(result.address).toBe("Neue Straße 123");
@@ -604,6 +618,284 @@ describe("CompanySettings Service", () => {
 
         expect(txClient.companySettings.findFirst).toHaveBeenCalled();
         expect(txClient.companySettings.update).toHaveBeenCalled();
+      });
+    });
+  });
+
+  // ============= getCancellationPolicy Tests =============
+
+  describe("getCancellationPolicy", () => {
+    const createMockTier = (hours_before: number, fee_percent: number) => ({
+      id: `tier-${hours_before}`,
+      company_settings_id: mockCompanySettingsId,
+      hours_before,
+      fee_percent,
+      created_at: new Date(),
+      updated_at: new Date(),
+      deleted_at: null,
+    });
+
+    describe("when policy is enabled with tiers", () => {
+      it("should return 100% fee for cancellation within 24 hours when tier matches", async () => {
+        const settingsWithTiers = createMockCompanySettings({
+          cancellation_policy_enabled: true,
+          cancellation_policy_tiers: [
+            createMockTier(24, 100), // < 24h = 100% fee
+            createMockTier(48, 50), // 24-48h = 50% fee
+            createMockTier(72, 25), // 48-72h = 25% fee
+          ],
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsWithTiers),
+          },
+        };
+
+        const result = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          12, // 12 hours until start
+          null
+        );
+
+        expect(result.feePercent).toBe(100);
+        expect(result.isLateCancellation).toBe(true);
+        expect(result.matchedTier).toEqual({ hours_before: 24, fee_percent: 100 });
+      });
+
+      it("should return 50% fee for cancellation between 24-48 hours", async () => {
+        const settingsWithTiers = createMockCompanySettings({
+          cancellation_policy_enabled: true,
+          cancellation_policy_tiers: [
+            createMockTier(24, 100),
+            createMockTier(48, 50),
+            createMockTier(72, 25),
+          ],
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsWithTiers),
+          },
+        };
+
+        const result = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          36, // 36 hours until start (between 24-48)
+          null
+        );
+
+        expect(result.feePercent).toBe(50);
+        expect(result.isLateCancellation).toBe(true);
+        expect(result.matchedTier).toEqual({ hours_before: 48, fee_percent: 50 });
+      });
+
+      it("should return 0% fee when cancellation is beyond all tiers", async () => {
+        const settingsWithTiers = createMockCompanySettings({
+          cancellation_policy_enabled: true,
+          cancellation_policy_tiers: [
+            createMockTier(24, 100),
+            createMockTier(48, 50),
+            createMockTier(72, 25),
+          ],
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsWithTiers),
+          },
+        };
+
+        const result = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          100, // 100 hours until start (beyond 72h tier)
+          null
+        );
+
+        expect(result.feePercent).toBe(0);
+        expect(result.isLateCancellation).toBe(false);
+        expect(result.matchedTier).toBeUndefined();
+      });
+
+      it("should handle exact tier boundary correctly", async () => {
+        const settingsWithTiers = createMockCompanySettings({
+          cancellation_policy_enabled: true,
+          cancellation_policy_tiers: [
+            createMockTier(24, 100),
+            createMockTier(48, 50),
+          ],
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsWithTiers),
+          },
+        };
+
+        // Exactly 24 hours should NOT trigger the 24h tier (it's < 24h only)
+        const result = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          24, // Exactly 24 hours
+          null
+        );
+
+        expect(result.feePercent).toBe(50); // Falls into 48h tier
+        expect(result.matchedTier?.hours_before).toBe(48);
+      });
+    });
+
+    describe("when policy is disabled", () => {
+      it("should fall back to branch settings", async () => {
+        const settingsDisabled = createMockCompanySettings({
+          cancellation_policy_enabled: false,
+          default_cancellation_window_hours: 24,
+          default_late_cancellation_fee_percent: 100,
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsDisabled),
+          },
+        };
+
+        const branchFallback = {
+          cancellation_window_hours: 12,
+          late_cancellation_fee_percent: 80,
+        };
+
+        const result = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          6, // 6 hours until start (within 12h window)
+          branchFallback
+        );
+
+        expect(result.feePercent).toBe(80);
+        expect(result.isLateCancellation).toBe(true);
+      });
+
+      it("should fall back to company defaults when no branch settings", async () => {
+        const settingsDisabled = createMockCompanySettings({
+          cancellation_policy_enabled: false,
+          default_cancellation_window_hours: 48,
+          default_late_cancellation_fee_percent: 75,
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsDisabled),
+          },
+        };
+
+        const result = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          24, // 24 hours until start (within 48h window)
+          null
+        );
+
+        expect(result.feePercent).toBe(75);
+        expect(result.isLateCancellation).toBe(true);
+      });
+
+      it("should return 0% fee when outside cancellation window", async () => {
+        const settingsDisabled = createMockCompanySettings({
+          cancellation_policy_enabled: false,
+          default_cancellation_window_hours: 24,
+          default_late_cancellation_fee_percent: 100,
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsDisabled),
+          },
+        };
+
+        const result = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          48, // 48 hours until start (outside 24h window)
+          null
+        );
+
+        expect(result.feePercent).toBe(0);
+        expect(result.isLateCancellation).toBe(false);
+      });
+    });
+
+    describe("when no tiers are configured", () => {
+      it("should fall back to default settings even if policy is enabled", async () => {
+        const settingsNoTiers = createMockCompanySettings({
+          cancellation_policy_enabled: true,
+          cancellation_policy_tiers: [], // Empty tiers
+          default_cancellation_window_hours: 24,
+          default_late_cancellation_fee_percent: 100,
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsNoTiers),
+          },
+        };
+
+        const result = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          12,
+          null
+        );
+
+        expect(result.feePercent).toBe(100);
+        expect(result.isLateCancellation).toBe(true);
+      });
+    });
+
+    describe("edge cases", () => {
+      it("should handle 0 hours until start", async () => {
+        const settingsWithTiers = createMockCompanySettings({
+          cancellation_policy_enabled: true,
+          cancellation_policy_tiers: [createMockTier(24, 100)],
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsWithTiers),
+          },
+        };
+
+        const result = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          0, // Cancelling at start time
+          null
+        );
+
+        expect(result.feePercent).toBe(100);
+        expect(result.isLateCancellation).toBe(true);
+      });
+
+      it("should handle single tier correctly", async () => {
+        const settingsWithSingleTier = createMockCompanySettings({
+          cancellation_policy_enabled: true,
+          cancellation_policy_tiers: [createMockTier(24, 50)],
+        });
+
+        const txClient = {
+          companySettings: {
+            findFirst: jest.fn().mockResolvedValue(settingsWithSingleTier),
+          },
+        };
+
+        // Within the single tier
+        const result1 = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          12,
+          null
+        );
+        expect(result1.feePercent).toBe(50);
+
+        // Beyond the single tier
+        const result2 = await companySettingsService.getCancellationPolicy(
+          txClient as any,
+          36,
+          null
+        );
+        expect(result2.feePercent).toBe(0);
       });
     });
   });

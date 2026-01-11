@@ -137,7 +137,7 @@ Handlebars.registerHelper("formatCurrency", function (value: number | Decimal) {
 
 // Return all invoices with pagination
 async function getAllInvoicesService(params: GetAllInvoicesParams) {
-  const { id, page = 1, limit = 10, status, studentId, search } = params;
+  const { id, page = 1, limit = 100, status, studentId, search } = params;
 
   // Build where clause
   const where: Prisma.TrainingInvoiceWhereInput = {
@@ -479,10 +479,10 @@ async function getInvoicePDFService(id: string) {
       due_date: formatGermanDate(invoice.due_date),
       delivery_date: formatGermanDate(invoice.delivery_date || invoice.issue_date),
       service_period: formatGermanDate(invoice.issue_date), // Could be enhanced with actual period
-      payment_terms: "14",
+      payment_terms: String(companySettings.invoice_payment_terms_days || 14),
       items: invoiceItems,
       subtotal_net: formatGermanNumber(subtotalNet),
-      vat_rate: "19",
+      vat_rate: String(Math.round((Number(companySettings.default_tax_rate) || 0.19) * 100)),
       vat_amount: formatGermanNumber(taxAmount),
       total_gross: formatGermanNumber(totalGross),
       amount_due: formatGermanNumber(balanceDue),
@@ -508,6 +508,9 @@ async function getInvoicePDFService(id: string) {
       credit_note_number: "", // Could be fetched from related credit note
       is_advance_payment: invoiceType === InvoiceType.ADVANCE_PAYMENT,
       is_service: invoiceType === InvoiceType.SERVICE,
+      // Show bank details unless voided, or if setting is enabled and invoice is paid
+      show_bank_details:
+        !isVoid && (!companySettings.invoice_hide_bank_when_paid || !isPaid),
     },
     branch: {
       // Prefer branch data, fall back to company settings
@@ -529,9 +532,24 @@ async function getInvoicePDFService(id: string) {
       registration_number: companySettings.registration_number || "",
       accounting_contact: "Buchhaltung",
       accounting_email: companySettings.company_email || "",
+      // Display toggles for invoice
+      show_tax_id: companySettings.invoice_show_tax_id !== false,
+      show_vat_number: companySettings.invoice_show_vat_number !== false,
+      show_registration: companySettings.invoice_show_registration === true,
+      show_court: companySettings.invoice_show_court === true,
+      show_directors: companySettings.invoice_show_directors === true,
+      show_contact: companySettings.invoice_show_contact === true,
+    },
+    // Custom invoice texts
+    custom_texts: {
+      footer_text: companySettings.invoice_footer_text || "",
+      payment_instructions: companySettings.invoice_payment_instructions || "",
+      terms_conditions: companySettings.invoice_terms_conditions || "",
+      legal_disclaimer: companySettings.invoice_legal_disclaimer || "",
     },
     customer: invoice.student_id
       ? {
+          salutation: invoice.student?.salutation || "",
           first_name: invoice.student?.first_name || "",
           last_name: invoice.student?.last_name || "",
           address: invoice.student?.address || "",
@@ -541,6 +559,7 @@ async function getInvoicePDFService(id: string) {
           number: invoice.student?.id || invoice.student_id, // Student ID is the student number
         }
       : {
+          salutation: "", // Benefactors don't have salutation
           first_name: invoice.benefactor?.name || "",
           last_name: "",
           address: invoice.benefactor?.address || "",

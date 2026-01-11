@@ -43,6 +43,8 @@
 
       .invoice-footer-section {
         margin-top: auto;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
 
       /* Watermark for voided invoices */
@@ -349,6 +351,8 @@
         margin-top: 24px;
         display: flex;
         justify-content: flex-end;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
 
       .totals-table {
@@ -434,12 +438,14 @@
         color: #ef4444;
       }
 
-      /* Bank Details Section */
+      /* Bank Details Section - 60% bank details, 40% opening hours */
       .bank-details-section {
         margin-top: 24px;
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: 6fr 4fr;
         gap: 24px;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
 
       .bank-details-box {
@@ -510,6 +516,8 @@
       /* Footer Section */
       .footer-section {
         margin-top: 32px;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
 
       .thank-you-section {
@@ -609,12 +617,17 @@
             <p class="company-name">{{branch.name}}</p>
             {{#if branch.address}}<p>{{branch.address}}</p>{{/if}}
             {{#if branch.postcode}}<p>{{branch.postcode}} {{branch.city}}</p>{{/if}}
-            {{#if branch.vat_number}}
-            <div class="tax-info">
-              <p>USt-IdNr.: {{branch.vat_number}}</p>
-              {{#if branch.tax_number}}<p>Steuernummer: {{branch.tax_number}}</p>{{/if}}
-            </div>
+            {{#if branch.show_contact}}
+            {{#if branch.phone}}<p>Tel: {{branch.phone}}</p>{{/if}}
+            {{#if branch.email}}<p>{{branch.email}}</p>{{/if}}
             {{/if}}
+            <div class="tax-info">
+              {{#if branch.show_vat_number}}{{#if branch.vat_number}}<p>USt-IdNr.: {{branch.vat_number}}</p>{{/if}}{{/if}}
+              {{#if branch.show_tax_id}}{{#if branch.tax_number}}<p>Steuernummer: {{branch.tax_number}}</p>{{/if}}{{/if}}
+              {{#if branch.show_registration}}{{#if branch.registration_number}}<p>Handelsregister: {{branch.registration_number}}</p>{{/if}}{{/if}}
+              {{#if branch.show_court}}{{#if branch.court_jurisdiction}}<p>Registergericht: {{branch.court_jurisdiction}}</p>{{/if}}{{/if}}
+              {{#if branch.show_directors}}{{#if branch.owner_name}}<p>Geschäftsführer: {{branch.owner_name}}</p>{{/if}}{{/if}}
+            </div>
           </div>
 
           <!-- Invoice Details -->
@@ -648,7 +661,7 @@
         <!-- Customer Block -->
         <div class="customer-section">
           <div class="customer-info-block">
-            <p class="customer-salutation">An</p>
+            {{#if customer.salutation}}<p class="customer-salutation">{{customer.salutation}}</p>{{/if}}
             <p class="customer-name">{{customer.first_name}} {{customer.last_name}}</p>
             {{#if customer.company}}<p class="customer-address">{{customer.company}}</p>{{/if}}
             {{#if customer.address}}<p class="customer-address">{{customer.address}}</p>{{/if}}
@@ -739,9 +752,8 @@
         {{/unless}}
         {{/unless}}
 
-        <!-- Bank Details and Opening Hours -->
-        {{#unless invoice.is_paid}}
-        {{#unless invoice.is_void}}
+        <!-- Bank Details and Opening Hours - Configurable visibility based on company settings -->
+        {{#if invoice.show_bank_details}}
         <div class="bank-details-section">
           <div class="bank-details-box">
             <h3>Bankverbindung</h3>
@@ -796,8 +808,7 @@
           </div>
           {{/if}}
         </div>
-        {{/unless}}
-        {{/unless}}
+        {{/if}}
       </div>
 
       <!-- Footer Section - Always at bottom -->
@@ -805,14 +816,35 @@
         <div class="footer-section">
           <h3>Zahlungshinweise</h3>
           <p class="terms-text">
+            {{#if custom_texts.payment_instructions}}
+            {{custom_texts.payment_instructions}}
+            {{else}}
             Bitte überweisen Sie den fälligen Betrag unter Angabe der Rechnungsnummer auf das angegebene Konto. Bei Fragen zu dieser Rechnung wenden Sie sich bitte an unsere Buchhaltung.
+            {{/if}}
           </p>
+
+          {{#if custom_texts.terms_conditions}}
+          <p class="terms-text" style="margin-top: 8px;">
+            {{custom_texts.terms_conditions}}
+          </p>
+          {{/if}}
+
           <p class="legal-text">
+            {{#if custom_texts.legal_disclaimer}}
+            {{custom_texts.legal_disclaimer}}
+            {{else}}
             Diese Rechnung wurde gemäß §14 UStG erstellt.
+            {{/if}}
           </p>
 
           <div class="thank-you-section">
-            <p class="thank-you-text">Vielen Dank für Ihr Vertrauen!</p>
+            <p class="thank-you-text">
+              {{#if custom_texts.footer_text}}
+              {{custom_texts.footer_text}}
+              {{else}}
+              Vielen Dank für Ihr Vertrauen!
+              {{/if}}
+            </p>
             <p class="payment-terms-text">Zahlungsziel: {{invoice.payment_terms}} Tage</p>
           </div>
         </div>

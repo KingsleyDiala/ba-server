@@ -26,6 +26,8 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/companySettings
   updateCompanySettings: jest.fn() as jest.Mock<any>,
   updateLogoFile: jest.fn() as jest.Mock<any>,
   updateFaviconFile: jest.fn() as jest.Mock<any>,
+  getCancellationPolicySettings: jest.fn() as jest.Mock<any>,
+  updateCancellationPolicySettings: jest.fn() as jest.Mock<any>,
 }));
 
 // Mock file upload service

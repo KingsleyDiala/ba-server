@@ -375,10 +375,18 @@
             {{#if branch.address}}<p>{{branch.address}}</p>{{/if}}
             {{#if branch.postcode}}<p>{{branch.postcode}} {{branch.city}}</p>{{/if}}
             {{#if branch.country}}<p>{{branch.country}}</p>{{/if}}
-            {{#if branch.vat_number}}
+            <!-- Tax Information - controlled by display toggles -->
             <div class="tax-info">
-              <p>USt-IdNr.: {{branch.vat_number}}</p>
-              {{#if branch.tax_number}}<p>Steuernummer: {{branch.tax_number}}</p>{{/if}}
+              {{#if branch.show_vat_number}}{{#if branch.vat_number}}<p>USt-IdNr.: {{branch.vat_number}}</p>{{/if}}{{/if}}
+              {{#if branch.show_tax_id}}{{#if branch.tax_number}}<p>Steuernummer: {{branch.tax_number}}</p>{{/if}}{{/if}}
+              {{#if branch.show_registration}}{{#if branch.registration_number}}<p>Handelsregister: {{branch.registration_number}}</p>{{/if}}{{/if}}
+              {{#if branch.show_court}}{{#if branch.court_jurisdiction}}<p>Registergericht: {{branch.court_jurisdiction}}</p>{{/if}}{{/if}}
+              {{#if branch.show_directors}}{{#if branch.owner_name}}<p>Geschäftsführer: {{branch.owner_name}}</p>{{/if}}{{/if}}
+            </div>
+            {{#if branch.show_contact}}
+            <div class="contact-info">
+              {{#if branch.phone}}<p>Tel: {{branch.phone}}</p>{{/if}}
+              {{#if branch.email}}<p>E-Mail: {{branch.email}}</p>{{/if}}
             </div>
             {{/if}}
           </div>
@@ -479,11 +487,21 @@
             Diese Gutschrift dokumentiert die Erstattung des oben genannten Betrages. Der Betrag wurde Ihrem Kundenkonto gutgeschrieben und kann fuer zukuenftige Leistungen verwendet oder auf Wunsch ausgezahlt werden.
           </p>
           <p class="legal-text">
+            {{#if custom_texts.legal_disclaimer}}
+            {{custom_texts.legal_disclaimer}}
+            {{else}}
             Erstattungen von Vorauszahlungen sind keine umsatzsteuerpflichtigen Vorgaenge. Die Umsatzsteuer wird erst bei Erbringung der jeweiligen Leistung ausgewiesen.
+            {{/if}}
           </p>
 
           <div class="thank-you-section">
-            <p class="thank-you-text">Vielen Dank fuer Ihr Verstaendnis!</p>
+            <p class="thank-you-text">
+              {{#if custom_texts.footer_text}}
+              {{custom_texts.footer_text}}
+              {{else}}
+              Vielen Dank fuer Ihr Verstaendnis!
+              {{/if}}
+            </p>
             <p class="refund-confirmed">Erstattung verarbeitet und verbucht</p>
           </div>
         </div>

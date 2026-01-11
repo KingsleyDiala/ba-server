@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
+import { BadRequestError } from "@/middleware/appError.js";
 
 import { Decimal } from "@prisma/client/runtime/library";
 
@@ -39,6 +40,32 @@ export type CompanySettingsData = {
   bank_account_holder?: string | null;
   // Billing Configuration
   billing_timing?: "IMMEDIATE" | "ON_COMPLETION" | null;
+  // Invoice Configuration
+  default_tax_rate?: number | null;
+  invoice_payment_terms_days?: number | null;
+  invoice_footer_text?: string | null;
+  invoice_terms_conditions?: string | null;
+  invoice_legal_disclaimer?: string | null;
+  invoice_payment_instructions?: string | null;
+  // Invoice Display Toggles
+  invoice_show_tax_id?: boolean;
+  invoice_show_vat_number?: boolean;
+  invoice_show_registration?: boolean;
+  invoice_show_court?: boolean;
+  invoice_show_directors?: boolean;
+  invoice_show_contact?: boolean;
+  invoice_hide_bank_when_paid?: boolean;
+  // Payment Reminder Settings
+  payment_reminder_enabled?: boolean;
+  payment_reminder_first_days?: number | null;
+  payment_reminder_second_days?: number | null;
+  payment_reminder_final_days?: number | null;
+  payment_reminder_restrict_booking?: boolean;
+  auto_mark_overdue?: boolean;
+  // Cancellation Policy Settings
+  cancellation_policy_enabled?: boolean;
+  default_cancellation_window_hours?: number;
+  default_late_cancellation_fee_percent?: number;
   // Opening Hours
   monday_is_open?: boolean;
   monday_open_time?: string | null;
@@ -63,10 +90,14 @@ export type CompanySettingsData = {
   sunday_close_time?: string | null;
 };
 
-// Include relations for logo and favicon files
+// Include relations for logo, favicon files, and cancellation policy tiers
 const companySettingsInclude: Prisma.CompanySettingsInclude = {
   logo_file: true,
   favicon_file: true,
+  cancellation_policy_tiers: {
+    where: { deleted_at: null },
+    orderBy: { hours_before: "asc" },
+  },
 };
 
 /**
@@ -143,10 +174,217 @@ async function getBillingTiming(
   return timing || "IMMEDIATE";
 }
 
+// ============================================================================
+// Cancellation Policy Functions
+// ============================================================================
+
+/**
+ * Result type for cancellation policy evaluation
+ */
+export interface CancellationPolicyResult {
+  feePercent: number;
+  isLateCancellation: boolean;
+  matchedTier?: {
+    hours_before: number;
+    fee_percent: number;
+  };
+}
+
+/**
+ * Input type for cancellation policy tier
+ */
+export interface CancellationPolicyTierInput {
+  hours_before: number;
+  fee_percent: number;
+}
+
+/**
+ * Branch fallback settings type
+ */
+interface BranchCancellationSettings {
+  cancellation_window_hours: number;
+  late_cancellation_fee_percent: number;
+}
+
+/**
+ * Get the cancellation fee based on company policy or branch fallback
+ *
+ * @param tx - Transaction client
+ * @param hoursUntilStart - Hours until the appointment starts
+ * @param branchFallback - Optional branch settings to use if company policy is disabled
+ * @returns CancellationPolicyResult with fee percent and late cancellation flag
+ */
+async function getCancellationPolicy(
+  tx: Prisma.TransactionClient,
+  hoursUntilStart: number,
+  branchFallback?: BranchCancellationSettings | null
+): Promise<CancellationPolicyResult> {
+  const settings = await tx.companySettings.findFirst({
+    include: {
+      cancellation_policy_tiers: {
+        where: { deleted_at: null },
+        orderBy: { hours_before: "asc" },
+      },
+    },
+  });
+
+  // If company policy disabled or no tiers, fall back to branch/default settings
+  if (!settings?.cancellation_policy_enabled || !settings.cancellation_policy_tiers?.length) {
+    const windowHours =
+      branchFallback?.cancellation_window_hours ??
+      settings?.default_cancellation_window_hours ??
+      24;
+    const feePercent =
+      branchFallback?.late_cancellation_fee_percent ??
+      settings?.default_late_cancellation_fee_percent ??
+      100;
+    const isLate = hoursUntilStart < windowHours;
+
+    return {
+      feePercent: isLate ? feePercent : 0,
+      isLateCancellation: isLate,
+    };
+  }
+
+  // Find matching tier - tiers are ordered by hours_before ascending
+  // Find the first tier where hoursUntilStart < tier.hours_before
+  for (const tier of settings.cancellation_policy_tiers) {
+    if (hoursUntilStart < tier.hours_before) {
+      return {
+        feePercent: tier.fee_percent,
+        isLateCancellation: tier.fee_percent > 0,
+        matchedTier: {
+          hours_before: tier.hours_before,
+          fee_percent: tier.fee_percent,
+        },
+      };
+    }
+  }
+
+  // No tier matched (cancellation is very early, beyond all tiers)
+  return {
+    feePercent: 0,
+    isLateCancellation: false,
+  };
+}
+
+/**
+ * Get cancellation policy settings and tiers
+ */
+async function getCancellationPolicySettings(tx?: Prisma.TransactionClient) {
+  const client = tx || prisma;
+  const settings = await client.companySettings.findFirst({
+    select: {
+      cancellation_policy_enabled: true,
+      default_cancellation_window_hours: true,
+      default_late_cancellation_fee_percent: true,
+      cancellation_policy_tiers: {
+        where: { deleted_at: null },
+        orderBy: { hours_before: "asc" },
+        select: {
+          id: true,
+          hours_before: true,
+          fee_percent: true,
+        },
+      },
+    },
+  });
+
+  return {
+    enabled: settings?.cancellation_policy_enabled ?? false,
+    default_cancellation_window_hours: settings?.default_cancellation_window_hours ?? 24,
+    default_late_cancellation_fee_percent: settings?.default_late_cancellation_fee_percent ?? 100,
+    tiers: settings?.cancellation_policy_tiers ?? [],
+  };
+}
+
+/**
+ * Update cancellation policy settings and tiers
+ * This replaces all existing tiers with the new ones
+ */
+async function updateCancellationPolicySettings(
+  data: {
+    enabled: boolean;
+    default_cancellation_window_hours?: number;
+    default_late_cancellation_fee_percent?: number;
+    tiers: CancellationPolicyTierInput[];
+  },
+  tx?: Prisma.TransactionClient
+) {
+  const client = tx || prisma;
+
+  // Service-layer validation for tiers
+  if (data.tiers.length > 0) {
+    // Check for valid tier values
+    for (const tier of data.tiers) {
+      if (tier.hours_before < 1 || tier.hours_before > 8760) {
+        throw new BadRequestError(
+          `Invalid hours_before value: ${tier.hours_before}. Must be between 1 and 8760.`
+        );
+      }
+      if (tier.fee_percent < 0 || tier.fee_percent > 100) {
+        throw new BadRequestError(
+          `Invalid fee_percent value: ${tier.fee_percent}. Must be between 0 and 100.`
+        );
+      }
+    }
+
+    // Check for duplicate hours_before values
+    const hoursSet = new Set<number>();
+    for (const tier of data.tiers) {
+      if (hoursSet.has(tier.hours_before)) {
+        throw new BadRequestError(
+          `Duplicate hours_before value: ${tier.hours_before}. Tier hours must be unique.`
+        );
+      }
+      hoursSet.add(tier.hours_before);
+    }
+
+    // Note: We allow any order on input - tiers are sorted by hours_before when queried
+  }
+
+  // Get or create the settings record first
+  const existingSettings = await getCompanySettings(tx);
+
+  // Update settings
+  await client.companySettings.update({
+    where: { id: existingSettings.id },
+    data: {
+      cancellation_policy_enabled: data.enabled,
+      default_cancellation_window_hours: data.default_cancellation_window_hours ?? 24,
+      default_late_cancellation_fee_percent: data.default_late_cancellation_fee_percent ?? 100,
+    },
+  });
+
+  // Hard delete all existing tiers (tiers are config data, replaced entirely on update)
+  await client.cancellationPolicyTier.deleteMany({
+    where: {
+      company_settings_id: existingSettings.id,
+    },
+  });
+
+  // Create new tiers
+  if (data.tiers.length > 0) {
+    await client.cancellationPolicyTier.createMany({
+      data: data.tiers.map(tier => ({
+        company_settings_id: existingSettings.id,
+        hours_before: tier.hours_before,
+        fee_percent: tier.fee_percent,
+      })),
+    });
+  }
+
+  // Return updated settings
+  return getCancellationPolicySettings(tx);
+}
+
 export {
   getCompanySettings,
   updateCompanySettings,
   updateLogoFile,
   updateFaviconFile,
   getBillingTiming,
+  getCancellationPolicy,
+  getCancellationPolicySettings,
+  updateCancellationPolicySettings,
 };
