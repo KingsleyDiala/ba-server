@@ -8,7 +8,7 @@
     "init": "ts-patch install -s",
     "dev": "lsof -ti:8000 | xargs kill -9 2>/dev/null; nodemon",
     "dev:kill": "lsof -ti:8000 | xargs kill -9 2>/dev/null || true",
-    "build": "tsc && pnpm exec tsc-alias -p tsconfig.json",
+    "build": "tsc && pnpm exec tsc-alias -p tsconfig.json && cp -r src/templates dist/",
     "start": "node dist/server.js",
     "generate-dbml": "source .env && db2dbml postgres \"postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?schemas=$DB_SCHEMAS\" -o database.dbml",
     "clean": "rimraf node_modules dist build coverage .cache && pnpm install && npx prisma generate",
