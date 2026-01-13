@@ -352,7 +352,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-1" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       const result = await createCreditTransactionService(validTopUpData);
@@ -382,7 +382,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-2" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-2" });
 
       const result = await createCreditTransactionService(deductionData);
@@ -411,7 +411,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-3" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-3" });
 
       const result = await createCreditTransactionService(benefactorData);
@@ -491,7 +491,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-1" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       await createCreditTransactionService(dataWithAppointment);
@@ -522,7 +522,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-1" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       await createCreditTransactionService(dataWithPaymentMethod);
@@ -578,7 +578,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-1" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([updatedTransaction]);
+      mockPrisma.$transaction.mockResolvedValue(updatedTransaction);
       mockPrisma.trainingInvoice.findUnique.mockResolvedValue({ file_id: "file-1" });
 
       const result = await updateCreditTransactionService("tx-1", updateData);
@@ -632,7 +632,7 @@ describe("CreditTransactionService", () => {
         invoice: null,
       };
 
-      mockPrisma.$transaction.mockResolvedValue([updatedTransaction]);
+      mockPrisma.$transaction.mockResolvedValue(updatedTransaction);
 
       await updateCreditTransactionService("tx-1", {
         payment_method_id: "pm-1",
@@ -668,6 +668,9 @@ describe("CreditTransactionService", () => {
           student: {
             findUnique: jest.fn().mockResolvedValue({ id: "student-1", balance: toDecimal(100) }),
             update: jest.fn().mockResolvedValue(undefined),
+          },
+          financialLedger: {
+            deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
           },
         };
         return callback(tx);
@@ -730,6 +733,9 @@ describe("CreditTransactionService", () => {
           student: {
             findUnique: jest.fn().mockResolvedValue({ id: "student-1", balance: toDecimal(50) }),
             update: jest.fn().mockResolvedValue(undefined),
+          },
+          financialLedger: {
+            deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
           },
         };
         return callback(tx);
@@ -852,7 +858,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-1" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       await createCreditTransactionService(topUpData);
@@ -882,7 +888,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-1" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       await createCreditTransactionService(deductionData);
@@ -912,7 +918,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-1" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       await createCreditTransactionService(deductionData);
@@ -947,7 +953,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-1" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       await createCreditTransactionService(benefactorTopUp);
@@ -976,7 +982,7 @@ describe("CreditTransactionService", () => {
         invoice: { id: "inv-1" },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       await createCreditTransactionService(benefactorDeduction);
@@ -1013,7 +1019,7 @@ describe("CreditTransactionService", () => {
         },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       const result = await createCreditTransactionService(topUpData);
@@ -1046,7 +1052,7 @@ describe("CreditTransactionService", () => {
         },
       };
 
-      mockPrisma.$transaction.mockResolvedValue([createdTransaction, {}]);
+      mockPrisma.$transaction.mockResolvedValue(createdTransaction);
       mockPrisma.trainingInvoice.update.mockResolvedValue({ id: "inv-1" });
 
       await createCreditTransactionService(topUpData);

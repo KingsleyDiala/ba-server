@@ -1353,6 +1353,9 @@ describe("PaymentService", () => {
             create: jest.fn().mockResolvedValue({}),
           },
           student: {
+            findUnique: jest
+              .fn()
+              .mockResolvedValue({ id: "student-1", balance: new Decimal(0) }),
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           creditTransaction: {
@@ -1360,6 +1363,10 @@ describe("PaymentService", () => {
           },
           invoiceAuditLog: {
             create: jest.fn().mockResolvedValue({}),
+          },
+          financialLedger: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            create: jest.fn().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -1417,6 +1424,9 @@ describe("PaymentService", () => {
             }),
           },
           student: {
+            findUnique: jest
+              .fn()
+              .mockResolvedValue({ id: "student-1", balance: new Decimal(0) }),
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           creditTransaction: {
@@ -1424,6 +1434,10 @@ describe("PaymentService", () => {
           },
           invoiceAuditLog: {
             create: jest.fn().mockResolvedValue({}),
+          },
+          financialLedger: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            create: jest.fn().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);

@@ -594,9 +594,15 @@ describe("Payment Collection Service", () => {
               credit_applied: new Decimal(0),
               overpayment_credited: new Decimal(0),
             }),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           paymentAllocation: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
           },
           paymentReceipt: {
             findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -607,13 +613,36 @@ describe("Payment Collection Service", () => {
           },
           trainingInvoice: {
             findMany: jest.fn<any>().mockResolvedValue([mockInvoice]),
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            findUnique: jest.fn<any>().mockResolvedValue({
+              id: "inv1",
+              total_amount: new Decimal(200),
+              amount_paid: new Decimal(0),
+              balance_due: new Decimal(200),
+            }),
             update: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           student: {
+            findUnique: jest
+              .fn<any>()
+              .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({}),
           },
           creditTransaction: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
+          financialDiscrepancy: {
+            create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
           },
         };
         return await fn(tx);
@@ -653,9 +682,15 @@ describe("Payment Collection Service", () => {
               credit_applied: new Decimal(50),
               overpayment_credited: new Decimal(0),
             }),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           paymentAllocation: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
           },
           paymentReceipt: {
             findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -666,13 +701,36 @@ describe("Payment Collection Service", () => {
           },
           trainingInvoice: {
             findMany: jest.fn<any>().mockResolvedValue([mockInvoice]),
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            findUnique: jest.fn<any>().mockResolvedValue({
+              id: "inv1",
+              total_amount: new Decimal(200),
+              amount_paid: new Decimal(0),
+              balance_due: new Decimal(200),
+            }),
             update: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(50) } }),
           },
           student: {
+            findUnique: jest
+              .fn<any>()
+              .mockResolvedValue({ id: "student1", balance: new Decimal(50) }),
             update: jest.fn<any>().mockResolvedValue({}),
           },
           creditTransaction: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(50) } }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
+          financialDiscrepancy: {
+            create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
           },
         };
         return await fn(tx);
@@ -705,9 +763,15 @@ describe("Payment Collection Service", () => {
               credit_applied: new Decimal(0),
               overpayment_credited: new Decimal(50), // 50€ overpayment
             }),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           paymentAllocation: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
           },
           paymentReceipt: {
             findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -718,12 +782,49 @@ describe("Payment Collection Service", () => {
           },
           trainingInvoice: {
             findMany: jest.fn<any>().mockResolvedValue([mockInvoice]),
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            findUnique: jest.fn<any>().mockResolvedValue({
+              id: "inv1",
+              total_amount: new Decimal(200),
+              amount_paid: new Decimal(0),
+              balance_due: new Decimal(200),
+            }),
+            create: jest.fn<any>().mockResolvedValue({
+              id: "receipt-inv1",
+              invoice_number: "GU-2025-00001",
+              invoice_type: "RECEIPT",
+              total_amount: new Decimal(50),
+            }),
             update: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           student: {
+            findUnique: jest
+              .fn<any>()
+              .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({}),
           },
           creditTransaction: {
+            create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
+          financialDiscrepancy: {
+            create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
+          },
+          creditNote: {
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { applied_amount: new Decimal(0) } }),
+          },
+          invoice_line_items: {
             create: jest.fn<any>().mockResolvedValue({}),
           },
         };
@@ -760,9 +861,15 @@ describe("Payment Collection Service", () => {
               credit_applied: new Decimal(0),
               overpayment_credited: new Decimal(100), // All goes to credit
             }),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           paymentAllocation: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
           },
           paymentReceipt: {
             findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -773,12 +880,44 @@ describe("Payment Collection Service", () => {
           },
           trainingInvoice: {
             findMany: jest.fn<any>().mockResolvedValue([]),
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            findUnique: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({
+              id: "receipt-inv1",
+              invoice_number: "GU-2025-00001",
+              invoice_type: "RECEIPT",
+              total_amount: new Decimal(100),
+            }),
             update: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           student: {
+            findUnique: jest
+              .fn<any>()
+              .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({}),
           },
           creditTransaction: {
+            create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
+          financialDiscrepancy: {
+            create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
+          },
+          creditNote: {
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { applied_amount: new Decimal(0) } }),
+          },
+          invoice_line_items: {
             create: jest.fn<any>().mockResolvedValue({}),
           },
         };
@@ -813,9 +952,15 @@ describe("Payment Collection Service", () => {
               credit_applied: new Decimal(0),
               overpayment_credited: new Decimal(0),
             }),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           paymentAllocation: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
           },
           paymentReceipt: {
             findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -826,13 +971,36 @@ describe("Payment Collection Service", () => {
           },
           trainingInvoice: {
             findMany: jest.fn<any>().mockResolvedValue([mockInvoice]),
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            findUnique: jest.fn<any>().mockResolvedValue({
+              id: "inv1",
+              total_amount: new Decimal(200),
+              amount_paid: new Decimal(0),
+              balance_due: new Decimal(200),
+            }),
             update: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           student: {
+            findUnique: jest
+              .fn<any>()
+              .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({}),
           },
           creditTransaction: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
+          financialDiscrepancy: {
+            create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
           },
         };
         return await fn(tx);
@@ -931,12 +1099,18 @@ describe("Payment Collection Service", () => {
                 credit_applied: new Decimal(0),
                 overpayment_credited: new Decimal(0), // 150 for 200 total = no excess
               }),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
             },
             paymentAllocation: {
               create: jest.fn<any>().mockImplementation((args: any) => {
                 capturedAllocations.push(args.data);
                 return Promise.resolve({});
               }),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
             },
             paymentReceipt: {
               findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -947,13 +1121,36 @@ describe("Payment Collection Service", () => {
             },
             trainingInvoice: {
               findMany: jest.fn<any>().mockResolvedValue(mockOpenInvoices),
+              findFirst: jest.fn<any>().mockResolvedValue(null),
+              findUnique: jest.fn<any>().mockResolvedValue({
+                id: "inv1",
+                total_amount: new Decimal(120),
+                amount_paid: new Decimal(0),
+                balance_due: new Decimal(120),
+              }),
               update: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
             },
             student: {
+              findUnique: jest
+                .fn<any>()
+                .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
               update: jest.fn<any>().mockResolvedValue({}),
             },
             creditTransaction: {
               create: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+            },
+            financialLedger: {
+              findFirst: jest.fn<any>().mockResolvedValue(null),
+              create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+            },
+            financialDiscrepancy: {
+              create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
             },
           };
           return await fn(tx);
@@ -1027,9 +1224,15 @@ describe("Payment Collection Service", () => {
                   overpayment_credited: new Decimal(100), // 200 - 100 = 100€ excess
                 });
               }),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
             },
             paymentAllocation: {
               create: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
             },
             paymentReceipt: {
               findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -1040,9 +1243,28 @@ describe("Payment Collection Service", () => {
             },
             trainingInvoice: {
               findMany: jest.fn<any>().mockResolvedValue(mockOpenInvoices),
+              findFirst: jest.fn<any>().mockResolvedValue(null),
+              findUnique: jest.fn<any>().mockResolvedValue({
+                id: "inv1",
+                total_amount: new Decimal(100),
+                amount_paid: new Decimal(0),
+                balance_due: new Decimal(100),
+              }),
+              create: jest.fn<any>().mockResolvedValue({
+                id: "receipt-inv1",
+                invoice_number: "GU-2025-00001",
+                invoice_type: "RECEIPT",
+                total_amount: new Decimal(100),
+              }),
               update: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
             },
             student: {
+              findUnique: jest
+                .fn<any>()
+                .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
               update: jest.fn<any>().mockResolvedValue({}),
             },
             creditTransaction: {
@@ -1052,6 +1274,24 @@ describe("Payment Collection Service", () => {
                 }
                 return Promise.resolve({});
               }),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+            },
+            financialLedger: {
+              findFirst: jest.fn<any>().mockResolvedValue(null),
+              create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+            },
+            financialDiscrepancy: {
+              create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
+            },
+            creditNote: {
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { applied_amount: new Decimal(0) } }),
+            },
+            invoice_line_items: {
+              create: jest.fn<any>().mockResolvedValue({}),
             },
           };
           return await fn(tx);
@@ -1112,9 +1352,15 @@ describe("Payment Collection Service", () => {
                 credit_applied: new Decimal(0),
                 overpayment_credited: new Decimal(100), // All goes to credit
               }),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
             },
             paymentAllocation: {
               create: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
             },
             paymentReceipt: {
               findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -1125,12 +1371,49 @@ describe("Payment Collection Service", () => {
             },
             trainingInvoice: {
               findMany: jest.fn<any>().mockResolvedValue([]),
+              findFirst: jest.fn<any>().mockResolvedValue(null),
+              findUnique: jest.fn<any>().mockResolvedValue({
+                id: "inv1",
+                total_amount: new Decimal(100),
+                amount_paid: new Decimal(0),
+                balance_due: new Decimal(100),
+              }),
+              create: jest.fn<any>().mockResolvedValue({
+                id: "receipt-inv1",
+                invoice_number: "GU-2025-00001",
+                invoice_type: "RECEIPT",
+                total_amount: new Decimal(100),
+              }),
               update: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
             },
             student: {
+              findUnique: jest
+                .fn<any>()
+                .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
               update: jest.fn<any>().mockResolvedValue({}),
             },
             creditTransaction: {
+              create: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+            },
+            financialLedger: {
+              findFirst: jest.fn<any>().mockResolvedValue(null),
+              create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+            },
+            financialDiscrepancy: {
+              create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
+            },
+            creditNote: {
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { applied_amount: new Decimal(0) } }),
+            },
+            invoice_line_items: {
               create: jest.fn<any>().mockResolvedValue({}),
             },
           };
@@ -1169,9 +1452,15 @@ describe("Payment Collection Service", () => {
                 credit_applied: new Decimal(0),
                 overpayment_credited: new Decimal(0),
               }),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
             },
             paymentAllocation: {
               create: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
             },
             paymentReceipt: {
               findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -1182,13 +1471,36 @@ describe("Payment Collection Service", () => {
             },
             trainingInvoice: {
               findMany: jest.fn<any>().mockResolvedValue([mockInvoice]),
+              findFirst: jest.fn<any>().mockResolvedValue(null),
+              findUnique: jest.fn<any>().mockResolvedValue({
+                id: "inv1",
+                total_amount: new Decimal(200),
+                amount_paid: new Decimal(0),
+                balance_due: new Decimal(200),
+              }),
               update: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
             },
             student: {
+              findUnique: jest
+                .fn<any>()
+                .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
               update: jest.fn<any>().mockResolvedValue({}),
             },
             creditTransaction: {
               create: jest.fn<any>().mockResolvedValue({}),
+              aggregate: jest
+                .fn<any>()
+                .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+            },
+            financialLedger: {
+              findFirst: jest.fn<any>().mockResolvedValue(null),
+              create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+            },
+            financialDiscrepancy: {
+              create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
             },
           };
           return await fn(tx);
@@ -1245,15 +1557,46 @@ describe("Payment Collection Service", () => {
         const tx = {
           trainingInvoice: {
             update: jest.fn<any>().mockResolvedValue({}),
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            findUnique: jest.fn<any>().mockResolvedValue({
+              id: "inv1",
+              total_amount: new Decimal(200),
+              amount_paid: new Decimal(200),
+              balance_due: new Decimal(0),
+            }),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           student: {
+            findUnique: jest
+              .fn<any>()
+              .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({}),
           },
           creditTransaction: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
           },
           paymentRecord: {
             update: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
+          },
+          paymentAllocation: {
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
+          financialDiscrepancy: {
+            create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
           },
         };
         return await fn(tx);
@@ -1528,9 +1871,15 @@ describe("Payment Collection Service", () => {
               credit_applied: new Decimal(100),
               overpayment_credited: new Decimal(0),
             }),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           paymentAllocation: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
           },
           paymentReceipt: {
             findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -1548,9 +1897,26 @@ describe("Payment Collection Service", () => {
                 invoice_number_formatted: "RE-2025-00001",
               },
             ]),
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            findUnique: jest.fn<any>().mockResolvedValue({
+              id: "inv1",
+              invoice_number: "INV-2025-00001",
+              total_amount: new Decimal(200),
+              amount_paid: new Decimal(0),
+              balance_due: new Decimal(200),
+              status: InvoiceStatus.SENT,
+            }),
             update: jest.fn<any>().mockResolvedValue({}),
+            // Balance formula: invoiceTotal - paymentTotal - creditNoteTotal - topUpTotal + refundTotal + adjustmentTotal
+            // For stored balance 100: 100 = invoiceTotal - 0 - 0 - 0 + 0 + 0, so invoiceTotal = 100
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(100) } }),
           },
           student: {
+            findUnique: jest
+              .fn<any>()
+              .mockResolvedValue({ id: "student1", balance: new Decimal(100) }),
             update: jest.fn<any>().mockImplementation((args: any) => {
               capturedStudentUpdate = args;
               return Promise.resolve({});
@@ -1558,6 +1924,22 @@ describe("Payment Collection Service", () => {
           },
           creditTransaction: {
             create: jest.fn<any>().mockResolvedValue({}),
+            // Return 0 for all credit transaction types (TOP_UP, REFUND, ADJUSTMENT)
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+          },
+          creditNote: {
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { applied_amount: new Decimal(0) } }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
+          financialDiscrepancy: {
+            create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
           },
         };
         return await fn(tx);
@@ -1616,9 +1998,15 @@ describe("Payment Collection Service", () => {
               credit_applied: new Decimal(0),
               overpayment_credited: new Decimal(50), // 50€ overpayment
             }),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           paymentAllocation: {
             create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
           },
           paymentReceipt: {
             findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -1636,15 +2024,55 @@ describe("Payment Collection Service", () => {
                 invoice_number_formatted: "RE-2025-00001",
               },
             ]),
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            findUnique: jest.fn<any>().mockResolvedValue({
+              id: "inv1",
+              invoice_number: "INV-2025-00001",
+              total_amount: new Decimal(100),
+              amount_paid: new Decimal(0),
+              balance_due: new Decimal(100),
+              status: InvoiceStatus.SENT,
+            }),
+            create: jest.fn<any>().mockResolvedValue({
+              id: "receipt-inv1",
+              invoice_number: "GU-2025-00001",
+              invoice_type: "RECEIPT",
+              total_amount: new Decimal(50),
+            }),
             update: jest.fn<any>().mockResolvedValue({}),
+            // Balance formula: For stored balance 0, all aggregates should sum to 0
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { total_amount: new Decimal(0) } }),
           },
           student: {
+            findUnique: jest
+              .fn<any>()
+              .mockResolvedValue({ id: "student1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockImplementation((args: any) => {
               capturedStudentUpdate = args;
               return Promise.resolve({});
             }),
           },
           creditTransaction: {
+            create: jest.fn<any>().mockResolvedValue({}),
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { amount: new Decimal(0) } }),
+          },
+          creditNote: {
+            aggregate: jest
+              .fn<any>()
+              .mockResolvedValue({ _sum: { applied_amount: new Decimal(0) } }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
+          financialDiscrepancy: {
+            create: jest.fn<any>().mockResolvedValue({ id: "discrepancy1" }),
+          },
+          invoice_line_items: {
             create: jest.fn<any>().mockResolvedValue({}),
           },
         };

@@ -46,6 +46,7 @@ const mockPrisma = {
   financialLedger: {
     create: jest.fn(),
     deleteMany: jest.fn(),
+    findFirst: jest.fn(),
   },
   $transaction: jest.fn((callback) => callback(mockPrisma)),
 };
@@ -115,6 +116,14 @@ describe("Invoice Lifecycle Tests", () => {
               action: "FINALIZED",
             }),
           },
+          student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
+            update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
         };
         return fn(tx);
       });
@@ -144,6 +153,14 @@ describe("Invoice Lifecycle Tests", () => {
               capturedAuditLog = args.data;
               return { id: "audit1" };
             }),
+          },
+          student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
+            update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -258,6 +275,7 @@ describe("Invoice Lifecycle Tests", () => {
             create: jest.fn(),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
             update: jest.fn(),
           },
           trainingInvoice: {
@@ -265,6 +283,10 @@ describe("Invoice Lifecycle Tests", () => {
           },
           invoiceAuditLog: {
             create: jest.fn<any>().mockResolvedValue({ id: "audit1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -291,6 +313,7 @@ describe("Invoice Lifecycle Tests", () => {
             }),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockImplementation((args: any) => {
               capturedStudentUpdate = args;
               return { id: "s1" };
@@ -305,6 +328,10 @@ describe("Invoice Lifecycle Tests", () => {
           },
           invoiceAuditLog: {
             create: jest.fn<any>().mockResolvedValue({ id: "audit1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -331,7 +358,10 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           creditTransaction: { create: jest.fn() },
-          student: { update: jest.fn() },
+          student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
+            update: jest.fn(),
+          },
           trainingInvoice: {
             update: jest.fn<any>().mockResolvedValue({
               ...mockSentInvoice,
@@ -343,6 +373,10 @@ describe("Invoice Lifecycle Tests", () => {
               capturedAuditLog = args.data;
               return { id: "audit1" };
             }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -386,7 +420,10 @@ describe("Invoice Lifecycle Tests", () => {
               return { id: "t1" };
             }),
           },
-          student: { update: jest.fn() },
+          student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
+            update: jest.fn(),
+          },
           trainingInvoice: {
             update: jest.fn<any>().mockResolvedValue({
               ...mockSentInvoice,
@@ -395,6 +432,10 @@ describe("Invoice Lifecycle Tests", () => {
           },
           invoiceAuditLog: {
             create: jest.fn<any>().mockResolvedValue({ id: "audit1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -482,6 +523,7 @@ describe("Invoice Lifecycle Tests", () => {
             create: jest.fn<any>().mockResolvedValue({}),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
           },
           creditTransaction: {
@@ -489,6 +531,10 @@ describe("Invoice Lifecycle Tests", () => {
           },
           invoiceAuditLog: {
             create: jest.fn<any>().mockResolvedValue({ id: "audit1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -523,6 +569,7 @@ describe("Invoice Lifecycle Tests", () => {
             create: jest.fn<any>().mockResolvedValue({}),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
           },
           creditTransaction: {
@@ -530,6 +577,10 @@ describe("Invoice Lifecycle Tests", () => {
           },
           invoiceAuditLog: {
             create: jest.fn<any>().mockResolvedValue({ id: "audit1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -561,6 +612,7 @@ describe("Invoice Lifecycle Tests", () => {
             create: jest.fn<any>().mockResolvedValue({}),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockImplementation((args: any) => {
               capturedBalanceIncrement = args.data.balance.increment;
               return { id: "s1" };
@@ -574,6 +626,10 @@ describe("Invoice Lifecycle Tests", () => {
           },
           invoiceAuditLog: {
             create: jest.fn<any>().mockResolvedValue({ id: "audit1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -610,6 +666,7 @@ describe("Invoice Lifecycle Tests", () => {
             }),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
           },
           creditTransaction: {
@@ -617,6 +674,10 @@ describe("Invoice Lifecycle Tests", () => {
           },
           invoiceAuditLog: {
             create: jest.fn<any>().mockResolvedValue({ id: "audit1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -681,6 +742,7 @@ describe("Invoice Lifecycle Tests", () => {
             create: jest.fn<any>().mockResolvedValue({}),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
           },
           creditTransaction: {
@@ -688,6 +750,10 @@ describe("Invoice Lifecycle Tests", () => {
           },
           invoiceAuditLog: {
             create: jest.fn<any>().mockResolvedValue({ id: "audit1" }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -717,6 +783,7 @@ describe("Invoice Lifecycle Tests", () => {
             create: jest.fn<any>().mockResolvedValue({}),
           },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
           },
           creditTransaction: {
@@ -727,6 +794,10 @@ describe("Invoice Lifecycle Tests", () => {
               capturedAuditLog = args.data;
               return { id: "audit1" };
             }),
+          },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
           },
         };
         return fn(tx);
@@ -823,6 +894,7 @@ describe("Invoice Lifecycle Tests", () => {
           },
           invoice_line_items: { create: jest.fn() },
           student: {
+            findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
             update: jest.fn<any>().mockImplementation(() => {
               balanceIncreased = true;
               return { id: "s1" };
@@ -835,6 +907,10 @@ describe("Invoice Lifecycle Tests", () => {
             }),
           },
           invoiceAuditLog: { create: jest.fn<any>().mockResolvedValue({}) },
+          financialLedger: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "ledger1" }),
+          },
         };
         return fn(tx);
       });
