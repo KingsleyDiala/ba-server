@@ -23,6 +23,7 @@ import { sendPushNotification, notificationTemplates } from "../../push-notifica
 import { createRefundNotification, formatGermanAmount } from "../../payment-notification-helper.js";
 import { getCompanySettings } from "./companySettings.js";
 import { logger } from "@/utils/logger.js";
+import { createLedgerEntry, LedgerEntryType, LedgerReferenceType } from "./reconciliation/index.js";
 
 /**
  * Payment Service
@@ -1021,6 +1022,26 @@ async function finalizeInvoiceService(
       },
     });
 
+    // Create ledger entry for the finalized invoice (debt obligation)
+    const entityType = finalizedInvoice.student_id ? "student" : "benefactor";
+    const entityId = finalizedInvoice.student_id || finalizedInvoice.benefactor_id;
+
+    if (entityId && finalizedInvoice.total_amount) {
+      await createLedgerEntry(
+        {
+          entityType: entityType as "student" | "benefactor",
+          entityId,
+          entryType: LedgerEntryType.INVOICE_ISSUED,
+          amount: new Decimal(finalizedInvoice.total_amount),
+          referenceType: LedgerReferenceType.INVOICE,
+          referenceId: invoiceId,
+          description: `Rechnung ${finalizedInvoice.invoice_number_formatted || finalizedInvoice.invoice_number} erstellt`,
+          recordedById: auditContext?.userId,
+        },
+        tx
+      );
+    }
+
     return {
       invoice: finalizedInvoice,
       message: "Invoice finalized successfully. PDF generation will be handled separately.",
@@ -1105,6 +1126,28 @@ async function voidInvoiceService(
         user_agent: auditContext?.userAgent,
       },
     });
+
+    // Create ledger entry for the voided invoice (reverses the original debt)
+    const entityType = invoice.student_id ? "student" : "benefactor";
+    const entityId = invoice.student_id || invoice.benefactor_id;
+
+    if (entityId && invoice.total_amount) {
+      // ADJUSTMENT_CREDIT entry to reverse the original INVOICE_ISSUED
+      // (Voiding reduces the debt/balance)
+      await createLedgerEntry(
+        {
+          entityType: entityType as "student" | "benefactor",
+          entityId,
+          entryType: LedgerEntryType.ADJUSTMENT_CREDIT,
+          amount: new Decimal(invoice.total_amount),
+          referenceType: LedgerReferenceType.INVOICE,
+          referenceId: invoiceId,
+          description: `Stornierung: Rechnung ${invoice.invoice_number_formatted || invoice.invoice_number} - ${reason}`,
+          recordedById: auditContext?.userId,
+        },
+        tx
+      );
+    }
 
     return voidedInvoice;
   });
@@ -1247,6 +1290,21 @@ async function createCreditNoteService(
           date: new Date(),
         },
       });
+
+      // Create ledger entry for the credit note
+      await createLedgerEntry(
+        {
+          entityType: "student",
+          entityId: originalInvoice.student_id,
+          entryType: LedgerEntryType.CREDIT_NOTE_APPLIED,
+          amount: totalAmount.abs(),
+          referenceType: LedgerReferenceType.CREDIT_NOTE,
+          referenceId: creditNote.id,
+          description: `Gutschrift ${formatted} für Rechnung ${originalInvoice.invoice_number_formatted || originalInvoice.invoice_number}`,
+          recordedById: auditContext?.userId,
+        },
+        tx
+      );
     }
 
     // Log audit

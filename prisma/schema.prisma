@@ -138,12 +138,17 @@ model Account {
   verified_compliance        StudentComplianceDocument[] @relation("ComplianceVerifier")
   verified_licenses          StudentExistingLicense[]    @relation("LicenseVerifier")
   admin_created_requests     BookingRequest[]            @relation("AdminCreatedRequests")
+  payment_records_recorded   PaymentRecord[]             @relation("PaymentRecordRecordedBy")
+
+  // Financial Reconciliation relations
+  ledger_entries_recorded    FinancialLedger[]           @relation("LedgerRecordedBy")
+  discrepancies_resolved     FinancialDiscrepancy[]      @relation("DiscrepancyResolvedBy")
 
   // Account lockout fields for security
-  failed_login_attempts    Int       @default(0)
-  lockout_until           DateTime?  @db.Timestamp(6)
-  last_failed_login_at    DateTime?  @db.Timestamp(6)
-  lockout_count           Int        @default(0)
+  failed_login_attempts Int       @default(0)
+  lockout_until         DateTime? @db.Timestamp(6)
+  last_failed_login_at  DateTime? @db.Timestamp(6)
+  lockout_count         Int       @default(0)
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -206,24 +211,24 @@ model DeviceSession {
 }
 
 model LoginLog {
-  id              String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  account_id      String
-  ip_address      String
-  device          String?
-  browser         String?
-  os              String?
-  city            String?
-  country         String?
-  login_at        DateTime @default(now()) @db.Timestamp(6)
+  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id String
+  ip_address String
+  device     String?
+  browser    String?
+  os         String?
+  city       String?
+  country    String?
+  login_at   DateTime @default(now()) @db.Timestamp(6)
 
   // Security tracking fields
-  login_status    String?  @db.VarChar(30) // SUCCESS, FAILED_CREDENTIALS, FAILED_2FA, ACCOUNT_LOCKED, RATE_LIMITED
-  failure_reason  String?  @db.VarChar(100)
-  is_new_device   Boolean  @default(false)
-  is_new_location Boolean  @default(false)
-  device_id       String?  @db.VarChar(255)
+  login_status    String? @db.VarChar(30) // SUCCESS, FAILED_CREDENTIALS, FAILED_2FA, ACCOUNT_LOCKED, RATE_LIMITED
+  failure_reason  String? @db.VarChar(100)
+  is_new_device   Boolean @default(false)
+  is_new_location Boolean @default(false)
+  device_id       String? @db.VarChar(255)
 
-  account         Account  @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([account_id, login_at])
   @@index([account_id, login_status])
@@ -386,6 +391,8 @@ model Student {
   courses                    TrainingCourse[]             @relation("StudentToTrainingCourse")
   tuvs                       Tuv[]                        @relation("StudentToTuv")
   lesson_ratings             LessonRating[]
+  payment_records            PaymentRecord[]              @relation("PaymentRecordStudent")
+  financial_ledger           FinancialLedger[]            @relation("StudentFinancialLedger")
 
   // Analytics indexes
   @@index([created_at, branch_id])
@@ -580,6 +587,7 @@ model File {
   users                       User[]
   company_settings_logos      CompanySettings[]             @relation("CompanySettingsLogo")
   company_settings_favicons   CompanySettings[]             @relation("CompanySettingsFavicon")
+  payment_receipts            PaymentReceipt[]              @relation("PaymentReceiptPdf")
 }
 
 model FeaturedImage {
@@ -923,6 +931,8 @@ model Benefactor {
   invoice                    TrainingInvoice[]
   student_benefactor_configs student_benefactor_configs[]
   students                   Student[]                    @relation("BenefactorToStudent")
+  payment_records            PaymentRecord[]              @relation("PaymentRecordBenefactor")
+  financial_ledger           FinancialLedger[]            @relation("BenefactorFinancialLedger")
 }
 
 model TrainingInvoice {
@@ -965,6 +975,7 @@ model TrainingInvoice {
   student                  Student?             @relation(fields: [student_id], references: [id])
   invoice_line_items       invoice_line_items[]
   payment_reminders        payment_reminders[]
+  payment_allocations      PaymentAllocation[]
 
   @@unique([invoice_prefix, invoice_year, invoice_sequence])
   // Analytics indexes
@@ -1177,19 +1188,19 @@ model CompanySettings {
   invoice_payment_instructions String?  @db.Text
 
   // Invoice Display Toggles (which optional company info to show on invoices)
-  invoice_show_tax_id             Boolean @default(true)
-  invoice_show_vat_number         Boolean @default(true)
-  invoice_show_registration       Boolean @default(false)
-  invoice_show_court              Boolean @default(false)
-  invoice_show_directors          Boolean @default(false)
-  invoice_show_contact            Boolean @default(false)
-  invoice_hide_bank_when_paid     Boolean @default(false) // Hide bank details section when invoice is fully paid
+  invoice_show_tax_id         Boolean @default(true)
+  invoice_show_vat_number     Boolean @default(true)
+  invoice_show_registration   Boolean @default(false)
+  invoice_show_court          Boolean @default(false)
+  invoice_show_directors      Boolean @default(false)
+  invoice_show_contact        Boolean @default(false)
+  invoice_hide_bank_when_paid Boolean @default(false) // Hide bank details section when invoice is fully paid
 
   // Payment Reminder Settings
-  payment_reminder_enabled         Boolean @default(true)  // Enable/disable automated payment reminders
-  payment_reminder_first_days      Int     @default(7)     // Days after due date for first reminder
-  payment_reminder_second_days     Int     @default(14)    // Days after due date for second reminder
-  payment_reminder_final_days      Int     @default(21)    // Days after due date for final reminder
+  payment_reminder_enabled          Boolean @default(true) // Enable/disable automated payment reminders
+  payment_reminder_first_days       Int     @default(7) // Days after due date for first reminder
+  payment_reminder_second_days      Int     @default(14) // Days after due date for second reminder
+  payment_reminder_final_days       Int     @default(21) // Days after due date for final reminder
   payment_reminder_restrict_booking Boolean @default(true) // Restrict new bookings on final reminder
 
   // Invoice Status Automation
@@ -1197,8 +1208,14 @@ model CompanySettings {
 
   // Cancellation Policy Settings
   cancellation_policy_enabled           Boolean @default(false) // Enable multi-tier cancellation policy
-  default_cancellation_window_hours     Int     @default(24)    // Fallback window when policy disabled
-  default_late_cancellation_fee_percent Int     @default(100)   // Fallback fee when policy disabled
+  default_cancellation_window_hours     Int     @default(24) // Fallback window when policy disabled
+  default_late_cancellation_fee_percent Int     @default(100) // Fallback fee when policy disabled
+
+  // Payment Collection Settings
+  minimum_payment_amount          Decimal @default(1.00) @db.Decimal(10, 2) // Minimum payment allowed
+  minimum_overdue_payment_percent Int     @default(0) // Min % of overdue invoice (0 = no minimum)
+  allow_advance_payments          Boolean @default(true) // Allow payments without selecting invoices
+  auto_apply_credit_to_invoices   Boolean @default(true) // Auto-deduct existing credit when paying
 
   // Relations
   cancellation_policy_tiers CancellationPolicyTier[]
@@ -1245,8 +1262,8 @@ model CompanySettings {
 
 // Cancellation Policy Tier - defines graduated cancellation fees
 model CancellationPolicyTier {
-  id                  String   @id @default(uuid()) @db.VarChar(36)
-  company_settings_id String   @db.VarChar(36)
+  id                  String @id @default(uuid()) @db.VarChar(36)
+  company_settings_id String @db.VarChar(36)
 
   // Tier configuration
   hours_before Int // Hours before appointment start (e.g., 24, 48, 72)
@@ -1263,6 +1280,102 @@ model CancellationPolicyTier {
   @@unique([company_settings_id, hours_before])
   @@index([company_settings_id])
   @@map("cancellation_policy_tiers")
+}
+
+// =============================================================================
+// Payment Collection Wizard - New Models
+// =============================================================================
+
+// PaymentRecord - Records payment collection transactions with invoice linking
+model PaymentRecord {
+  id               String @id @default(uuid()) @db.VarChar(36)
+  payment_number   String @unique @db.VarChar(20) // P-2026-0001 format
+  payment_prefix   String @default("P") @db.VarChar(5)
+  payment_year     Int
+  payment_sequence Int
+
+  // Payer (exactly one must be set)
+  student_id    String? @db.VarChar(10)
+  benefactor_id String? @db.VarChar(50)
+
+  // Payment amounts
+  total_amount         Decimal @db.Decimal(10, 2) // Total payment received
+  credit_applied       Decimal @default(0) @db.Decimal(10, 2) // Existing credit used
+  overpayment_credited Decimal @default(0) @db.Decimal(10, 2) // Excess credited to balance
+
+  // Payment methods (supports split payments)
+  // JSON format: [{method: "CASH", amount: 100.00}, {method: "BANK_TRANSFER", amount: 50.00}]
+  payment_methods Json
+
+  // Calculation helper data (for audit)
+  // JSON format: {amount_given: 200, change_due: 50, denomination_breakdown: {...}}
+  calculation_data Json?
+
+  // Metadata
+  recorded_by_id String              @db.VarChar(36)
+  notes          String?             @db.VarChar(500)
+  status         PaymentRecordStatus @default(COMPLETED)
+
+  // Timestamps
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime  @updatedAt @db.Timestamp(6)
+  voided_at   DateTime? @db.Timestamp(6)
+  void_reason String?   @db.VarChar(500)
+
+  // Relations
+  student     Student?            @relation("PaymentRecordStudent", fields: [student_id], references: [id], onDelete: SetNull)
+  benefactor  Benefactor?         @relation("PaymentRecordBenefactor", fields: [benefactor_id], references: [id], onDelete: SetNull)
+  recorded_by Account             @relation("PaymentRecordRecordedBy", fields: [recorded_by_id], references: [id])
+  allocations PaymentAllocation[]
+  receipt     PaymentReceipt?
+
+  @@unique([payment_prefix, payment_year, payment_sequence])
+  @@index([student_id])
+  @@index([benefactor_id])
+  @@index([created_at])
+  @@index([status])
+  @@map("payment_records")
+}
+
+// PaymentAllocation - Links payments to specific invoices
+model PaymentAllocation {
+  id         String  @id @default(uuid()) @db.VarChar(36)
+  payment_id String  @db.VarChar(36)
+  invoice_id String
+  amount     Decimal @db.Decimal(10, 2)
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  // Relations
+  payment PaymentRecord   @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+  invoice TrainingInvoice @relation(fields: [invoice_id], references: [id])
+
+  @@index([payment_id])
+  @@index([invoice_id])
+  @@map("payment_allocations")
+}
+
+// PaymentReceipt - Receipt/Quittung for payment confirmations
+model PaymentReceipt {
+  id               String @id @default(uuid()) @db.VarChar(36)
+  receipt_number   String @unique @db.VarChar(20) // QU-2026-0001 format
+  receipt_prefix   String @default("QU") @db.VarChar(5)
+  receipt_year     Int
+  receipt_sequence Int
+
+  payment_id String @unique @db.VarChar(36)
+
+  type        ReceiptType @default(QUITTUNG)
+  pdf_file_id String?
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  // Relations
+  payment  PaymentRecord @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+  pdf_file File?         @relation("PaymentReceiptPdf", fields: [pdf_file_id], references: [id])
+
+  @@unique([receipt_prefix, receipt_year, receipt_sequence])
+  @@map("payment_receipts")
 }
 
 model Notification {
@@ -2322,4 +2435,204 @@ enum DataRetentionAction {
   HARD_DELETED
   ANONYMIZED
   RESTORED
+}
+
+// Payment Collection Wizard - Payment Record Status
+enum PaymentRecordStatus {
+  COMPLETED
+  VOIDED
+}
+
+// Receipt Types (German compliance)
+enum ReceiptType {
+  QUITTUNG // German receipt for cash/card
+  RECEIPT // English receipt
+}
+
+// ============================================================
+// Financial Reconciliation System Models
+// ============================================================
+
+/// Immutable financial ledger for audit trail and tamper detection
+model FinancialLedger {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Entity reference (exactly one must be set)
+  student_id    String?  @db.VarChar(10)
+  benefactor_id String?  @db.VarChar(50)
+  student       Student? @relation("StudentFinancialLedger", fields: [student_id], references: [id], onDelete: SetNull)
+  benefactor    Benefactor? @relation("BenefactorFinancialLedger", fields: [benefactor_id], references: [id], onDelete: SetNull)
+
+  // Transaction type
+  entry_type LedgerEntryType
+
+  // Amounts (always positive, entry_type determines direction)
+  amount Decimal @db.Decimal(10, 2)
+
+  // Balance snapshot (calculated balance AFTER this entry)
+  balance_before Decimal @db.Decimal(10, 2)
+  balance_after  Decimal @db.Decimal(10, 2)
+
+  // Reference to source transaction
+  reference_type LedgerReferenceType
+  reference_id   String @db.VarChar(36)
+
+  // Checksum for tamper detection (SHA-256 of previous entry + this entry data)
+  previous_entry_id String? @db.VarChar(36)
+  checksum          String  @db.VarChar(64)
+
+  // Metadata
+  description    String   @db.VarChar(500)
+  recorded_by_id String?  @db.VarChar(36)
+  recorded_by    Account? @relation("LedgerRecordedBy", fields: [recorded_by_id], references: [id], onDelete: SetNull)
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([student_id, created_at])
+  @@index([benefactor_id, created_at])
+  @@index([reference_type, reference_id])
+  @@index([checksum])
+  @@map("financial_ledger")
+}
+
+/// Tracks financial discrepancies that require manual review
+model FinancialDiscrepancy {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Entity with discrepancy
+  entity_type DiscrepancyEntityType
+  entity_id   String @db.VarChar(50)
+
+  // Discrepancy details
+  discrepancy_type DiscrepancyType
+  stored_value     Decimal @db.Decimal(10, 2)
+  calculated_value Decimal @db.Decimal(10, 2)
+  difference       Decimal @db.Decimal(10, 2)
+
+  // Context
+  description  String @db.Text
+  context_data Json? // Additional debugging info
+
+  // Resolution
+  status           DiscrepancyStatus @default(PENDING)
+  resolution_notes String?           @db.Text
+  resolved_by_id   String?           @db.VarChar(36)
+  resolved_by      Account?          @relation("DiscrepancyResolvedBy", fields: [resolved_by_id], references: [id], onDelete: SetNull)
+  resolved_at      DateTime?         @db.Timestamp(6)
+
+  // Timestamps
+  detected_at DateTime @default(now()) @db.Timestamp(6)
+  created_at  DateTime @default(now()) @db.Timestamp(6)
+  updated_at  DateTime @updatedAt @db.Timestamp(6)
+
+  // Link to reconciliation run
+  reconciliation_run_id String?            @db.VarChar(36)
+  reconciliation_run    ReconciliationRun? @relation("ReconciliationRunDiscrepancies", fields: [reconciliation_run_id], references: [id], onDelete: SetNull)
+
+  @@index([entity_type, entity_id])
+  @@index([status])
+  @@index([detected_at])
+  @@index([reconciliation_run_id])
+  @@map("financial_discrepancies")
+}
+
+/// Records reconciliation run history and statistics
+model ReconciliationRun {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  run_type ReconciliationRunType
+  status   ReconciliationRunStatus @default(RUNNING)
+
+  // Statistics
+  entities_checked    Int @default(0)
+  discrepancies_found Int @default(0)
+
+  // Timing
+  started_at   DateTime  @default(now()) @db.Timestamp(6)
+  completed_at DateTime? @db.Timestamp(6)
+  duration_ms  Int?
+
+  // Who triggered it
+  triggered_by    ReconciliationTrigger
+  triggered_by_id String?               @db.VarChar(36) // Account ID if manual
+
+  // Results
+  summary       Json?
+  error_message String? @db.Text
+
+  // Related discrepancies
+  discrepancies FinancialDiscrepancy[] @relation("ReconciliationRunDiscrepancies")
+
+  @@index([started_at])
+  @@index([status])
+  @@map("reconciliation_runs")
+}
+
+// ============================================================
+// Financial Reconciliation Enums
+// ============================================================
+
+enum LedgerEntryType {
+  INVOICE_ISSUED // Increases balance (debt)
+  PAYMENT_RECEIVED // Decreases balance
+  CREDIT_NOTE_APPLIED // Decreases balance
+  CREDIT_TOP_UP // Decreases balance (credit added)
+  CREDIT_DEDUCTION // Increases balance (credit used)
+  ADJUSTMENT_CREDIT // Decreases balance
+  ADJUSTMENT_DEBIT // Increases balance
+  REFUND_ISSUED // Increases balance
+  VOID_REVERSAL // Reverses previous entry
+}
+
+enum LedgerReferenceType {
+  INVOICE
+  PAYMENT_RECORD
+  CREDIT_TRANSACTION
+  CREDIT_NOTE
+  ADJUSTMENT
+  APPOINTMENT
+}
+
+enum DiscrepancyEntityType {
+  STUDENT
+  BENEFACTOR
+  INVOICE
+  APPOINTMENT
+}
+
+enum DiscrepancyType {
+  BALANCE_MISMATCH // Stored balance != calculated balance
+  INVOICE_BALANCE_MISMATCH // Invoice balance_due != total - paid
+  APPOINTMENT_PRICE_ERROR // Appointment price inconsistent
+  LEDGER_CHAIN_BROKEN // Checksum verification failed
+  MISSING_LEDGER_ENTRY // Transaction without ledger entry
+  ORPHAN_LEDGER_ENTRY // Ledger entry without source transaction
+}
+
+enum DiscrepancyStatus {
+  PENDING // Awaiting review
+  UNDER_REVIEW // Being investigated
+  RESOLVED // Fixed and verified
+  ACKNOWLEDGED // Known issue, won't fix
+  FALSE_POSITIVE // Incorrectly flagged
+}
+
+enum ReconciliationRunType {
+  FULL // Check everything
+  QUICK // Per-transaction verification
+  ONE_TIME_MIGRATION // Initial data cleanup
+}
+
+enum ReconciliationRunStatus {
+  RUNNING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+}
+
+enum ReconciliationTrigger {
+  SCHEDULED // Cron job
+  MANUAL // Admin triggered
+  TRANSACTION // Pre-transaction check
+  MIGRATION // One-time script
 }

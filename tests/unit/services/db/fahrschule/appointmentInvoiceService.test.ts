@@ -19,6 +19,9 @@ const mockPrisma = {
   priceListEntryType: {
     findUnique: jest.fn(),
   },
+  trainingAppointment: {
+    findUnique: jest.fn(),
+  },
   trainingInvoice: {
     findFirst: jest.fn(),
     findUnique: jest.fn(),
@@ -43,12 +46,14 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
 // Mock invoice email service
 const mockSendInvoiceEmail = jest.fn();
 const mockSendPaymentReminderEmail = jest.fn();
+const mockSendConsolidatedReminderEmail = jest.fn();
 const mockSendCreditNoteEmail = jest.fn();
 const mockSendVoidNotificationEmail = jest.fn();
 const mockIsConfigured = jest.fn().mockReturnValue(true);
 jest.unstable_mockModule("../../../../../src/services/email/invoiceEmailService.js", () => ({
   sendInvoiceEmail: mockSendInvoiceEmail,
   sendPaymentReminderEmail: mockSendPaymentReminderEmail,
+  sendConsolidatedReminderEmail: mockSendConsolidatedReminderEmail,
   sendCreditNoteEmail: mockSendCreditNoteEmail,
   sendVoidNotificationEmail: mockSendVoidNotificationEmail,
   isConfigured: mockIsConfigured,
@@ -58,6 +63,19 @@ jest.unstable_mockModule("../../../../../src/services/email/invoiceEmailService.
 const mockGetInvoicePDFService = jest.fn();
 jest.unstable_mockModule("../../../../../src/services/db/fahrschule/invoiceService.js", () => ({
   getInvoicePDFService: mockGetInvoicePDFService,
+}));
+
+// Mock benefactor financials service to prevent aggregate calls
+jest.unstable_mockModule("../../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js", () => ({
+  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+  syncAllBenefactorFinancials: jest.fn().mockResolvedValue({ updated: 0, errors: [] }),
+  calculateBenefactorFinancials: jest.fn().mockResolvedValue({
+    totalInvoiced: 0,
+    totalPaid: 0,
+    totalCredits: 0,
+    totalDebits: 0,
+    currentBalance: 0,
+  }),
 }));
 
 // Mock service translation helper
@@ -93,6 +111,15 @@ describe("AppointmentInvoiceService", () => {
     name: "Fahrstunde B",
   };
 
+  const mockAppointment = {
+    start: new Date("2024-01-15T10:00:00"),
+    end: new Date("2024-01-15T11:30:00"),
+    instructor: {
+      first_name: "Hans",
+      last_name: "Schmidt",
+    },
+  };
+
   const baseInvoiceOptions = {
     appointment_id: "appt-123",
     student_id: "student-1",
@@ -118,6 +145,7 @@ describe("AppointmentInvoiceService", () => {
     // Default mocks
     mockPrisma.student.findUnique.mockResolvedValue(mockStudent);
     mockPrisma.priceListEntryType.findUnique.mockResolvedValue(mockProduct);
+    mockPrisma.trainingAppointment.findUnique.mockResolvedValue(mockAppointment);
     mockSendInvoiceEmail.mockResolvedValue({ success: true });
     mockGetInvoicePDFService.mockResolvedValue(Buffer.from("mock-pdf"));
   });
@@ -1071,6 +1099,300 @@ describe("AppointmentInvoiceService", () => {
       await appointmentInvoiceService.createAppointmentInvoice(options);
 
       expect(capturedLineItemData.description).toBe("Fahrstunde");
+    });
+
+    it("should include student name in description for benefactor invoices", async () => {
+      const options = {
+        ...baseInvoiceOptions,
+        benefactor_id: "benefactor-1",
+        lesson_date: new Date("2024-03-15"),
+      };
+
+      const mockCreatedInvoice = {
+        id: "invoice-1",
+        invoice_number: 1,
+        invoice_number_formatted: "VZ-2024-00001",
+        status: "DRAFT",
+        subtotal: new Decimal(100),
+        tax_amount: new Decimal(19),
+        total_amount: new Decimal(119),
+        balance_due: new Decimal(119),
+        amount_paid: new Decimal(0),
+      };
+
+      let capturedLineItemData: any;
+      mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            create: jest.fn().mockResolvedValue(mockCreatedInvoice),
+            findUnique: jest.fn().mockResolvedValue(mockCreatedInvoice),
+          },
+          invoice_line_items: {
+            create: jest.fn().mockImplementation(args => {
+              capturedLineItemData = args.data;
+              return {};
+            }),
+          },
+          invoiceAuditLog: {
+            create: jest.fn().mockResolvedValue({}),
+          },
+        };
+        return fn(tx);
+      });
+
+      await appointmentInvoiceService.createAppointmentInvoice(options);
+
+      // Should include student name "Max Mustermann"
+      expect(capturedLineItemData.description).toContain("Max Mustermann");
+      expect(capturedLineItemData.description).toContain("Vorauszahlung");
+    });
+
+    it("should include appointment time in description when available", async () => {
+      const options = {
+        ...baseInvoiceOptions,
+        lesson_date: new Date("2024-03-15"),
+      };
+
+      const mockCreatedInvoice = {
+        id: "invoice-1",
+        invoice_number: 1,
+        invoice_number_formatted: "VZ-2024-00001",
+        status: "DRAFT",
+        subtotal: new Decimal(100),
+        tax_amount: new Decimal(19),
+        total_amount: new Decimal(119),
+        balance_due: new Decimal(119),
+        amount_paid: new Decimal(0),
+      };
+
+      let capturedLineItemData: any;
+      mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            create: jest.fn().mockResolvedValue(mockCreatedInvoice),
+            findUnique: jest.fn().mockResolvedValue(mockCreatedInvoice),
+          },
+          invoice_line_items: {
+            create: jest.fn().mockImplementation(args => {
+              capturedLineItemData = args.data;
+              return {};
+            }),
+          },
+          invoiceAuditLog: {
+            create: jest.fn().mockResolvedValue({}),
+          },
+        };
+        return fn(tx);
+      });
+
+      await appointmentInvoiceService.createAppointmentInvoice(options);
+
+      // Should include time "10:00 Uhr" from the mock appointment
+      expect(capturedLineItemData.description).toContain("Uhr");
+    });
+
+    it("should include instructor name in description for benefactor invoices", async () => {
+      const options = {
+        ...baseInvoiceOptions,
+        benefactor_id: "benefactor-1",
+        lesson_date: new Date("2024-03-15"),
+      };
+
+      const mockCreatedInvoice = {
+        id: "invoice-1",
+        invoice_number: 1,
+        invoice_number_formatted: "VZ-2024-00001",
+        status: "DRAFT",
+        subtotal: new Decimal(100),
+        tax_amount: new Decimal(19),
+        total_amount: new Decimal(119),
+        balance_due: new Decimal(119),
+        amount_paid: new Decimal(0),
+      };
+
+      let capturedLineItemData: any;
+      mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            create: jest.fn().mockResolvedValue(mockCreatedInvoice),
+            findUnique: jest.fn().mockResolvedValue(mockCreatedInvoice),
+          },
+          invoice_line_items: {
+            create: jest.fn().mockImplementation(args => {
+              capturedLineItemData = args.data;
+              return {};
+            }),
+          },
+          invoiceAuditLog: {
+            create: jest.fn().mockResolvedValue({}),
+          },
+        };
+        return fn(tx);
+      });
+
+      await appointmentInvoiceService.createAppointmentInvoice(options);
+
+      // Should include instructor name "Hans Schmidt" for benefactor invoices
+      expect(capturedLineItemData.description).toContain("Fahrlehrer");
+      expect(capturedLineItemData.description).toContain("Hans Schmidt");
+    });
+
+    it("should NOT include student name in description for direct student invoices", async () => {
+      const options = {
+        ...baseInvoiceOptions,
+        benefactor_id: undefined, // No benefactor
+        lesson_date: new Date("2024-03-15"),
+      };
+
+      const mockCreatedInvoice = {
+        id: "invoice-1",
+        invoice_number: 1,
+        invoice_number_formatted: "VZ-2024-00001",
+        status: "DRAFT",
+        subtotal: new Decimal(100),
+        tax_amount: new Decimal(19),
+        total_amount: new Decimal(119),
+        balance_due: new Decimal(119),
+        amount_paid: new Decimal(0),
+      };
+
+      let capturedLineItemData: any;
+      mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            create: jest.fn().mockResolvedValue(mockCreatedInvoice),
+            findUnique: jest.fn().mockResolvedValue(mockCreatedInvoice),
+          },
+          invoice_line_items: {
+            create: jest.fn().mockImplementation(args => {
+              capturedLineItemData = args.data;
+              return {};
+            }),
+          },
+          invoiceAuditLog: {
+            create: jest.fn().mockResolvedValue({}),
+          },
+        };
+        return fn(tx);
+      });
+
+      await appointmentInvoiceService.createAppointmentInvoice(options);
+
+      // Should NOT include student name for direct student invoices
+      expect(capturedLineItemData.description).not.toContain("Max Mustermann");
+      // Should NOT include "Fahrlehrer" for direct student invoices
+      expect(capturedLineItemData.description).not.toContain("Fahrlehrer");
+    });
+
+    it("should handle missing appointment gracefully", async () => {
+      mockPrisma.trainingAppointment.findUnique.mockResolvedValue(null);
+
+      const options = {
+        ...baseInvoiceOptions,
+        benefactor_id: "benefactor-1",
+        lesson_date: new Date("2024-03-15"),
+      };
+
+      const mockCreatedInvoice = {
+        id: "invoice-1",
+        invoice_number: 1,
+        invoice_number_formatted: "VZ-2024-00001",
+        status: "DRAFT",
+        subtotal: new Decimal(100),
+        tax_amount: new Decimal(19),
+        total_amount: new Decimal(119),
+        balance_due: new Decimal(119),
+        amount_paid: new Decimal(0),
+      };
+
+      let capturedLineItemData: any;
+      mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            create: jest.fn().mockResolvedValue(mockCreatedInvoice),
+            findUnique: jest.fn().mockResolvedValue(mockCreatedInvoice),
+          },
+          invoice_line_items: {
+            create: jest.fn().mockImplementation(args => {
+              capturedLineItemData = args.data;
+              return {};
+            }),
+          },
+          invoiceAuditLog: {
+            create: jest.fn().mockResolvedValue({}),
+          },
+        };
+        return fn(tx);
+      });
+
+      await appointmentInvoiceService.createAppointmentInvoice(options);
+
+      // Should still work without appointment details
+      expect(capturedLineItemData.description).toContain("Vorauszahlung");
+      // Should still include student name for benefactor
+      expect(capturedLineItemData.description).toContain("Max Mustermann");
+      // Should NOT include time or instructor (no appointment)
+      expect(capturedLineItemData.description).not.toContain("Uhr");
+      expect(capturedLineItemData.description).not.toContain("Fahrlehrer");
+    });
+
+    it("should include full details for benefactor ON_COMPLETION invoice", async () => {
+      const options = {
+        ...baseInvoiceOptions,
+        benefactor_id: "benefactor-1",
+        billing_timing: "ON_COMPLETION" as const,
+        completed_date: new Date("2024-03-15"),
+      };
+
+      const mockCreatedInvoice = {
+        id: "invoice-1",
+        invoice_number: 1,
+        invoice_number_formatted: "RE-2024-00001",
+        status: "DRAFT",
+        subtotal: new Decimal(100),
+        tax_amount: new Decimal(19),
+        total_amount: new Decimal(119),
+        balance_due: new Decimal(119),
+        amount_paid: new Decimal(0),
+      };
+
+      let capturedLineItemData: any;
+      mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            create: jest.fn().mockResolvedValue(mockCreatedInvoice),
+            findUnique: jest.fn().mockResolvedValue(mockCreatedInvoice),
+          },
+          invoice_line_items: {
+            create: jest.fn().mockImplementation(args => {
+              capturedLineItemData = args.data;
+              return {};
+            }),
+          },
+          invoiceAuditLog: {
+            create: jest.fn().mockResolvedValue({}),
+          },
+        };
+        return fn(tx);
+      });
+
+      await appointmentInvoiceService.createAppointmentInvoice(options);
+
+      // Should include "erbracht am" for ON_COMPLETION
+      expect(capturedLineItemData.description).toContain("erbracht am");
+      // Should include student name
+      expect(capturedLineItemData.description).toContain("Max Mustermann");
+      // Should include time
+      expect(capturedLineItemData.description).toContain("Uhr");
+      // Should include instructor
+      expect(capturedLineItemData.description).toContain("Fahrlehrer");
+      expect(capturedLineItemData.description).toContain("Hans Schmidt");
     });
   });
 });

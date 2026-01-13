@@ -60,6 +60,8 @@ import lessonRatingRoutes from "@/routes/fahrschule/lessonRatingRoutes.js";
 import companySettingsRoutes from "@/routes/fahrschule/companySettingsRoutes.js";
 import calendarRoutes from "@/routes/fahrschule/calendarRoutes.js";
 import analyticsRoutes from "@/routes/fahrschule/analyticsRoutes.js";
+import paymentCollectionRoutes from "@/routes/fahrschule/paymentCollectionRoutes.js";
+import reconciliationRoutes from "@/routes/fahrschule/reconciliationRoutes.js";
 
 export function createServer() {
   dotenv.config();
@@ -179,6 +181,8 @@ export function createServer() {
   app.use("/api/v1/fahrschule/company-settings", customLimiter, companySettingsRoutes);
   app.use("/api/v1/fahrschule/calendar", customLimiter, calendarRoutes);
   app.use("/api/v1/fahrschule/analytics", customLimiter, analyticsRoutes);
+  app.use("/api/v1/fahrschule/payment-collection", customLimiter, paymentCollectionRoutes);
+  app.use("/api/v1/fahrschule/reconciliation", customLimiter, reconciliationRoutes);
 
   app.get("/", (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });

@@ -186,6 +186,7 @@ export function examResultEmail(data: ExamResultEmailData, company: EmailCompany
       heading,
       headerImage,
       headerImageAlt: title,
+      headerImageHeight: 200, // Keep larger icon for congratulations
       content,
       language: "de",
     },

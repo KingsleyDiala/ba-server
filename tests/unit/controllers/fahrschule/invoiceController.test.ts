@@ -25,9 +25,13 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/invoiceService.
   __esModule: true,
   getAllInvoicesService: jest.fn() as jest.Mock<any>,
   getInvoicePDFService: jest.fn() as jest.Mock<any>,
+  createInvoiceService: jest.fn() as jest.Mock<any>,
   updateInvoiceService: jest.fn() as jest.Mock<any>,
   deleteInvoicesService: jest.fn() as jest.Mock<any>,
   checkInvoiceExist: jest.fn() as jest.Mock<any>,
+  validateInvoice: jest.fn() as jest.Mock<any>,
+  regenerateAllInvoicePDFs: jest.fn() as jest.Mock<any>,
+  getInvoiceFilterDependencies: jest.fn() as jest.Mock<any>,
 }));
 
 // Mock the payment service (for createInvoiceService)

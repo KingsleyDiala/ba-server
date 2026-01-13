@@ -1,11 +1,19 @@
 import { jest, describe, it, expect, beforeAll, beforeEach } from "@jest/globals";
 
 // Mock the payment reminder service
-const mockProcessPaymentRemindersService = jest.fn();
+const mockProcessConsolidatedPaymentRemindersService = jest.fn();
 
 jest.unstable_mockModule("../../../src/services/db/fahrschule/paymentReminderService.js", () => ({
   __esModule: true,
-  processPaymentRemindersService: mockProcessPaymentRemindersService,
+  processPaymentRemindersService: jest.fn(),
+  processConsolidatedPaymentRemindersService: mockProcessConsolidatedPaymentRemindersService,
+  getPaymentRemindersService: jest.fn(),
+  getPaymentReminderService: jest.fn(),
+  createPaymentReminderService: jest.fn(),
+  updatePaymentReminderService: jest.fn(),
+  getOverdueInvoicesNeedingRemindersService: jest.fn(),
+  clearBookingRestrictionService: jest.fn(),
+  REMINDER_SCHEDULE: {},
 }));
 
 // Mock session service
@@ -54,10 +62,12 @@ describe("Payment Reminder Job", () => {
   });
 
   describe("executePaymentReminderJob", () => {
-    it("should process payment reminders successfully", async () => {
-      mockProcessPaymentRemindersService.mockResolvedValue({
+    it("should process consolidated payment reminders successfully", async () => {
+      mockProcessConsolidatedPaymentRemindersService.mockResolvedValue({
         processed: 10,
-        remindersCreated: 5,
+        recipientsEmailed: 5,
+        remindersCreated: 10,
+        emailsSent: 5,
         bookingsRestricted: 2,
         errors: [],
       });
@@ -65,14 +75,16 @@ describe("Payment Reminder Job", () => {
 
       await paymentReminderJob.executePaymentReminderJob();
 
-      expect(mockProcessPaymentRemindersService).toHaveBeenCalled();
+      expect(mockProcessConsolidatedPaymentRemindersService).toHaveBeenCalled();
       expect(createAuditLogService).toHaveBeenCalledWith(
         expect.objectContaining({
           action: "PAYMENT_REMINDER_JOB_SUCCESS",
           entity: "PaymentReminder",
           new_values: expect.objectContaining({
             invoices_processed: 10,
-            reminders_created: 5,
+            recipients_emailed: 5,
+            reminders_created: 10,
+            emails_sent: 5,
             bookings_restricted: 2,
           }),
         })
@@ -80,9 +92,11 @@ describe("Payment Reminder Job", () => {
     });
 
     it("should log errors when reminders fail", async () => {
-      mockProcessPaymentRemindersService.mockResolvedValue({
+      mockProcessConsolidatedPaymentRemindersService.mockResolvedValue({
         processed: 5,
-        remindersCreated: 2,
+        recipientsEmailed: 2,
+        remindersCreated: 5,
+        emailsSent: 2,
         bookingsRestricted: 0,
         errors: ["Failed to send reminder to student-1", "Email service unavailable"],
       });
@@ -102,7 +116,7 @@ describe("Payment Reminder Job", () => {
 
     it("should handle service errors and create failure audit log", async () => {
       const error = new Error("Database connection failed");
-      mockProcessPaymentRemindersService.mockRejectedValue(error);
+      mockProcessConsolidatedPaymentRemindersService.mockRejectedValue(error);
       createAuditLogService.mockResolvedValue({});
 
       await expect(paymentReminderJob.executePaymentReminderJob()).rejects.toThrow(
@@ -121,9 +135,11 @@ describe("Payment Reminder Job", () => {
     });
 
     it("should handle audit log creation failure gracefully", async () => {
-      mockProcessPaymentRemindersService.mockResolvedValue({
+      mockProcessConsolidatedPaymentRemindersService.mockResolvedValue({
         processed: 5,
-        remindersCreated: 3,
+        recipientsEmailed: 3,
+        remindersCreated: 5,
+        emailsSent: 3,
         bookingsRestricted: 1,
         errors: [],
       });
@@ -164,9 +180,11 @@ describe("Payment Reminder Job", () => {
 
   describe("triggerPaymentReminderJob", () => {
     it("should trigger job manually", async () => {
-      mockProcessPaymentRemindersService.mockResolvedValue({
+      mockProcessConsolidatedPaymentRemindersService.mockResolvedValue({
         processed: 3,
-        remindersCreated: 2,
+        recipientsEmailed: 2,
+        remindersCreated: 3,
+        emailsSent: 2,
         bookingsRestricted: 0,
         errors: [],
       });
@@ -174,11 +192,11 @@ describe("Payment Reminder Job", () => {
 
       await expect(paymentReminderJob.triggerPaymentReminderJob()).resolves.not.toThrow();
 
-      expect(mockProcessPaymentRemindersService).toHaveBeenCalled();
+      expect(mockProcessConsolidatedPaymentRemindersService).toHaveBeenCalled();
     });
 
     it("should propagate errors on manual trigger", async () => {
-      mockProcessPaymentRemindersService.mockRejectedValue(new Error("Service unavailable"));
+      mockProcessConsolidatedPaymentRemindersService.mockRejectedValue(new Error("Service unavailable"));
       createAuditLogService.mockResolvedValue({});
 
       await expect(paymentReminderJob.triggerPaymentReminderJob()).rejects.toThrow(

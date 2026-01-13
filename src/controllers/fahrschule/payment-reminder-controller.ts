@@ -4,7 +4,7 @@ import {
   getPaymentRemindersService,
   createPaymentReminderService,
   getOverdueInvoicesNeedingRemindersService,
-  processPaymentRemindersService,
+  processConsolidatedPaymentRemindersService,
   clearBookingRestrictionService,
 } from "@/services/db/fahrschule/paymentReminderService.js";
 import { getLanguageFromReq } from "@/utils/response-translation-helper.js";
@@ -80,21 +80,24 @@ export const getOverdueInvoicesController: RequestHandler = asyncHandler(
 );
 
 /**
- * @desc    Process all overdue invoices and send reminders (cron job endpoint)
+ * @desc    Process all overdue invoices and send consolidated reminders
  * @route   POST /api/v1/fahrschule/payment-reminders/process
  * @access  Private (Admin/System)
+ *
+ * Sends ONE consolidated email per recipient with ALL their overdue invoices.
+ * For benefactors, invoices are grouped by student.
  */
 export const processPaymentRemindersController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
       const language = getLanguageFromReq(req);
-      const result = await processPaymentRemindersService();
+      const result = await processConsolidatedPaymentRemindersService();
 
       res.json({
         success: true,
         message: translateSuccess("reminder.reminders_processed", language, {
           processed: result.processed,
-          sent: result.remindersCreated,
+          sent: result.emailsSent,
         }),
         data: result,
       });

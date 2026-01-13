@@ -39,6 +39,9 @@ const mockUpdateInvoice = jest.fn();
 const mockDeleteInvoices = jest.fn();
 const mockCheckInvoiceExist = jest.fn();
 const mockRegenerateReceipts = jest.fn();
+const mockGetInvoiceFilterDependencies = jest.fn();
+const mockRegenerateInvoices = jest.fn();
+const mockRegenerateCreditNotes = jest.fn();
 
 jest.unstable_mockModule("../../../../src/controllers/fahrschule/invoice-controller.js", () => ({
   __esModule: true,
@@ -50,6 +53,9 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/invoice-control
   deleteInvoicesController: mockDeleteInvoices,
   checkInvoiceExistController: mockCheckInvoiceExist,
   regenerateReceiptsController: mockRegenerateReceipts,
+  getInvoiceFilterDependenciesController: mockGetInvoiceFilterDependencies,
+  regenerateInvoicesController: mockRegenerateInvoices,
+  regenerateCreditNotesController: mockRegenerateCreditNotes,
 }));
 
 // Mock invoice lifecycle controller

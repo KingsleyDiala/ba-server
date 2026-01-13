@@ -8,6 +8,9 @@ import {
   deleteInvoicesController,
   checkInvoiceExistController,
   regenerateReceiptsController,
+  regenerateInvoicesController,
+  regenerateCreditNotesController,
+  getInvoiceFilterDependenciesController,
 } from "@/controllers/fahrschule/invoice-controller.js";
 import {
   finalizeInvoiceController,
@@ -27,6 +30,14 @@ import {
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const invoiceRoutes = Router();
+
+// GET /invoices/filter-dependencies - Get students and benefactors for invoice filtering
+invoiceRoutes.get(
+  "/filter-dependencies",
+  authenticateAccount,
+  requirePermissions("READ_INVOICES"),
+  getInvoiceFilterDependenciesController
+);
 
 // GET /invoices
 invoiceRoutes.get(
@@ -125,6 +136,22 @@ invoiceRoutes.post(
   authenticateAccount,
   requirePermissions("UPDATE_INVOICES"),
   regenerateReceiptsController
+);
+
+// POST /invoices/admin/regenerate-invoices - Regenerate all invoice PDFs (admin only)
+invoiceRoutes.post(
+  "/admin/regenerate-invoices",
+  authenticateAccount,
+  requirePermissions("UPDATE_INVOICES"),
+  regenerateInvoicesController
+);
+
+// POST /invoices/admin/regenerate-credit-notes - Regenerate all credit note PDFs (admin only)
+invoiceRoutes.post(
+  "/admin/regenerate-credit-notes",
+  authenticateAccount,
+  requirePermissions("UPDATE_INVOICES"),
+  regenerateCreditNotesController
 );
 
 export default invoiceRoutes;

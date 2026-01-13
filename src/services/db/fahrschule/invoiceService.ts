@@ -11,6 +11,7 @@ import { fileURLToPath } from "url";
 import { getCompanySettings } from "./companySettings.js";
 import { getReceiptPDFService } from "./receiptService.js";
 import { getGutschriftPDFService } from "./gutschriftService.js";
+import { buildOpeningHours } from "@/utils/opening-hours.js";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "@/config/env.js";
 
@@ -109,6 +110,7 @@ interface GetAllInvoicesParams {
   limit?: number;
   status?: InvoiceStatus;
   studentId?: string;
+  benefactorId?: string;
   search?: string;
 }
 
@@ -137,7 +139,7 @@ Handlebars.registerHelper("formatCurrency", function (value: number | Decimal) {
 
 // Return all invoices with pagination
 async function getAllInvoicesService(params: GetAllInvoicesParams) {
-  const { id, page = 1, limit = 100, status, studentId, search } = params;
+  const { id, page = 1, limit = 100, status, studentId, benefactorId, search } = params;
 
   // Build where clause
   const where: Prisma.TrainingInvoiceWhereInput = {
@@ -145,6 +147,7 @@ async function getAllInvoicesService(params: GetAllInvoicesParams) {
     ...(id && { id }),
     ...(status && { status }),
     ...(studentId && { student_id: studentId }),
+    ...(benefactorId && { benefactor_id: benefactorId }),
     ...(search && {
       OR: [
         { invoice_number_formatted: { contains: search, mode: "insensitive" as const } },
@@ -194,95 +197,6 @@ function formatGermanDate(date: Date | null | undefined): string {
     month: "2-digit",
     year: "numeric",
   });
-}
-
-// Format day opening hours
-function formatDayHours(
-  isOpen: boolean | null | undefined,
-  openTime: string | null | undefined,
-  closeTime: string | null | undefined
-): string | null {
-  if (!isOpen) {
-    return null;
-  }
-  if (!openTime || !closeTime) {
-    return null;
-  }
-  return `${openTime} - ${closeTime}`;
-}
-
-// Build opening hours object from company settings
-function buildOpeningHours(settings: {
-  monday_is_open?: boolean | null;
-  monday_open_time?: string | null;
-  monday_close_time?: string | null;
-  tuesday_is_open?: boolean | null;
-  tuesday_open_time?: string | null;
-  tuesday_close_time?: string | null;
-  wednesday_is_open?: boolean | null;
-  wednesday_open_time?: string | null;
-  wednesday_close_time?: string | null;
-  thursday_is_open?: boolean | null;
-  thursday_open_time?: string | null;
-  thursday_close_time?: string | null;
-  friday_is_open?: boolean | null;
-  friday_open_time?: string | null;
-  friday_close_time?: string | null;
-  saturday_is_open?: boolean | null;
-  saturday_open_time?: string | null;
-  saturday_close_time?: string | null;
-  sunday_is_open?: boolean | null;
-  sunday_open_time?: string | null;
-  sunday_close_time?: string | null;
-}) {
-  const monday = formatDayHours(
-    settings.monday_is_open,
-    settings.monday_open_time,
-    settings.monday_close_time
-  );
-  const tuesday = formatDayHours(
-    settings.tuesday_is_open,
-    settings.tuesday_open_time,
-    settings.tuesday_close_time
-  );
-  const wednesday = formatDayHours(
-    settings.wednesday_is_open,
-    settings.wednesday_open_time,
-    settings.wednesday_close_time
-  );
-  const thursday = formatDayHours(
-    settings.thursday_is_open,
-    settings.thursday_open_time,
-    settings.thursday_close_time
-  );
-  const friday = formatDayHours(
-    settings.friday_is_open,
-    settings.friday_open_time,
-    settings.friday_close_time
-  );
-  const saturday = formatDayHours(
-    settings.saturday_is_open,
-    settings.saturday_open_time,
-    settings.saturday_close_time
-  );
-  const sunday = formatDayHours(
-    settings.sunday_is_open,
-    settings.sunday_open_time,
-    settings.sunday_close_time
-  );
-
-  const hasHours = !!(monday || tuesday || wednesday || thursday || friday || saturday || sunday);
-
-  return {
-    has_hours: hasHours,
-    monday,
-    tuesday,
-    wednesday,
-    thursday,
-    friday,
-    saturday,
-    sunday,
-  };
 }
 
 // Calculate invoice totals from line items
@@ -766,6 +680,58 @@ async function regenerateAllInvoicePDFs(): Promise<{
   return results;
 }
 
+/**
+ * Get filter dependencies for the invoice page
+ * Returns students and benefactors for filtering invoices
+ */
+async function getInvoiceFilterDependencies() {
+  const [students, benefactors] = await Promise.all([
+    prisma.student.findMany({
+      where: {
+        deleted_at: null,
+      },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        email: true,
+        image: {
+          select: {
+            url: true,
+          },
+        },
+      },
+      orderBy: [{ first_name: "asc" }, { last_name: "asc" }],
+    }),
+    prisma.benefactor.findMany({
+      where: {
+        deleted_at: null,
+        archived_at: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+      },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+
+  // Transform to include avatar URL
+  const transformedStudents = students.map(student => ({
+    id: student.id,
+    first_name: student.first_name,
+    last_name: student.last_name,
+    email: student.email,
+    avatar: student.image?.url ?? null,
+  }));
+
+  return {
+    students: transformedStudents,
+    benefactors,
+  };
+}
+
 export {
   getAllInvoicesService,
   getInvoicePDFService,
@@ -775,4 +741,5 @@ export {
   checkInvoiceExist,
   validateInvoice,
   regenerateAllInvoicePDFs,
+  getInvoiceFilterDependencies,
 };

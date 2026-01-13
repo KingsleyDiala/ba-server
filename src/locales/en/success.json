@@ -282,5 +282,25 @@
     "cleanup_completed": "Data cleanup completed successfully",
     "logs_retrieved": "Retention logs retrieved successfully",
     "log_stats_retrieved": "Log statistics retrieved successfully"
+  },
+  "payment": {
+    "recorded": "Payment recorded successfully",
+    "voided": "Payment voided successfully",
+    "credit_applied": "€{{amount}} credit has been applied",
+    "overpayment_credited": "€{{amount}} overpayment has been credited to the account"
+  },
+  "reconciliation": {
+    "runStarted": "Reconciliation run started",
+    "runCompleted": "Reconciliation completed successfully. {{entitiesChecked}} entities checked, {{discrepanciesFound}} discrepancies found.",
+    "discrepancyUpdated": "Discrepancy has been updated",
+    "discrepancyResolved": "Discrepancy resolved successfully",
+    "discrepancyAcknowledged": "Discrepancy acknowledged as known issue",
+    "discrepancyUnderReview": "Discrepancy marked for review",
+    "verificationPassed": "Balance verification passed",
+    "dashboardRetrieved": "Reconciliation dashboard retrieved successfully",
+    "discrepanciesRetrieved": "Discrepancies retrieved successfully",
+    "discrepancyRetrieved": "Discrepancy retrieved successfully",
+    "runsRetrieved": "Reconciliation runs retrieved successfully",
+    "runRetrieved": "Reconciliation run retrieved successfully"
   }
 }

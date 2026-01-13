@@ -8,6 +8,7 @@
 import { Resend } from "resend";
 import { getCompanySettings } from "../../services/db/fahrschule/companySettings.js";
 import { getRecipientEmail } from "../../utils/email-utils.js";
+import { getEmailCompatibleLogoUrl } from "../../utils/svg-to-png.js";
 import { env } from "../../config/env.js";
 import { twoFactorCodeEmail, twoFactorCodeEmailPlainText } from "./two-factor-code.js";
 import type { EmailCompanyData, TwoFactorEmailData } from "./types.js";
@@ -17,12 +18,15 @@ const resend = new Resend(env.RESEND_API_KEY);
 
 /**
  * Fetch company settings and transform to email template format
+ * Converts SVG logos to PNG for email compatibility (most email clients don't support SVG)
  */
 async function getEmailCompanyData(): Promise<EmailCompanyData> {
   const settings = await getCompanySettings();
 
   // Build logo URL from file if available
-  const logoUrl = settings.logo_file?.url ?? null;
+  // Convert SVG to PNG for email compatibility (most email clients don't support SVG)
+  const originalLogoUrl = settings.logo_file?.url ?? null;
+  const logoUrl = await getEmailCompatibleLogoUrl(originalLogoUrl);
 
   // Build full address
   const addressParts = [settings.address, settings.postcode, settings.city, settings.country]

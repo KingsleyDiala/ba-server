@@ -17,6 +17,16 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    trainingAppointment: {
+      findUnique: jest.fn().mockResolvedValue({
+        id: "appt-123",
+        start: new Date("2025-01-15T10:00:00Z"),
+        instructor: {
+          first_name: "Max",
+          last_name: "Mustermann",
+        },
+      }),
+    },
     invoice_line_items: {
       create: jest.fn(),
       findMany: jest.fn(),
@@ -55,6 +65,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
 jest.unstable_mockModule("../../../../src/services/email/invoiceEmailService.js", () => ({
   sendInvoiceEmail: jest.fn().mockResolvedValue({ success: true, messageId: "msg-123" }),
   sendPaymentReminderEmail: jest.fn().mockResolvedValue({ success: true }),
+  sendConsolidatedReminderEmail: jest.fn().mockResolvedValue({ success: true }),
   sendCreditNoteEmail: jest.fn().mockResolvedValue({ success: true }),
   sendVoidNotificationEmail: jest.fn().mockResolvedValue({ success: true }),
   isConfigured: jest.fn().mockReturnValue(true),
@@ -62,6 +73,19 @@ jest.unstable_mockModule("../../../../src/services/email/invoiceEmailService.js"
 
 jest.unstable_mockModule("../../../../src/services/db/fahrschule/invoiceService.js", () => ({
   getInvoicePDFService: jest.fn().mockResolvedValue(Buffer.from("PDF content")),
+}));
+
+// Mock benefactor financials service to prevent aggregate calls
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js", () => ({
+  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+  syncAllBenefactorFinancials: jest.fn().mockResolvedValue({ updated: 0, errors: [] }),
+  calculateBenefactorFinancials: jest.fn().mockResolvedValue({
+    totalInvoiced: 0,
+    totalPaid: 0,
+    totalCredits: 0,
+    totalDebits: 0,
+    currentBalance: 0,
+  }),
 }));
 
 // Import modules after mocking

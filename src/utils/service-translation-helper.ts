@@ -439,6 +439,49 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
     },
 
     // =========================================================================
+    // Student Service Messages
+    // =========================================================================
+    student: {
+      notFound: () => tError("student.not_found"),
+      hasBookingRestriction: () => tError("student.has_booking_restriction"),
+    },
+
+    // =========================================================================
+    // Benefactor Service Messages
+    // =========================================================================
+    benefactor: {
+      notFound: () => tError("benefactor.not_found"),
+    },
+
+    // =========================================================================
+    // Payment Collection Service Messages
+    // =========================================================================
+    payment: {
+      // Errors
+      notFound: () => tError("payment.not_found"),
+      belowMinimum: (minAmount: string) => tError("payment.below_minimum", { minAmount }),
+      advancePaymentsNotAllowed: () => tError("payment.advance_payments_not_allowed"),
+      alreadyVoided: () => tError("payment.already_voided"),
+      overdueMinimumNotMet: (minPercent: number, minAmount: string) =>
+        tError("payment.overdue_minimum_not_met", { minPercent, minAmount }),
+      insufficientCredit: (available: string, requested: string) =>
+        tError("payment.insufficient_credit", { available, requested }),
+      invoiceNotFound: (invoiceId: string) => tError("payment.invoice_not_found", { invoiceId }),
+      invoiceAlreadyPaid: (invoiceNumber: string) =>
+        tError("payment.invoice_already_paid", { invoiceNumber }),
+      invoiceVoided: (invoiceNumber: string) => tError("payment.invoice_voided", { invoiceNumber }),
+      payerMismatch: () => tError("payment.payer_mismatch"),
+      noPaymentMethod: () => tError("payment.no_payment_method"),
+      amountMismatch: () => tError("payment.amount_mismatch"),
+
+      // Success
+      recorded: () => tSuccess("payment.recorded"),
+      voided: () => tSuccess("payment.voided"),
+      creditApplied: (amount: string) => tSuccess("payment.credit_applied", { amount }),
+      overpaymentCredited: (amount: string) => tSuccess("payment.overpayment_credited", { amount }),
+    },
+
+    // =========================================================================
     // Custom Translation (Fallback)
     // =========================================================================
 

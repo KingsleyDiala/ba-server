@@ -14,6 +14,7 @@ import { getInvoicePDFService } from "./invoiceService.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { NotFoundError } from "@/middleware/appError.js";
 import { createGutschriftForRefund, generateAndStoreGutschriftPDF } from "./gutschriftService.js";
+import { syncBenefactorFinancials } from "./reconciliation/index.js";
 
 // German VAT rate
 const TAX_RATE = new Decimal(0.19);
@@ -182,6 +183,21 @@ export async function createAppointmentInvoice(
     select: { name: true },
   });
 
+  // Fetch appointment details with instructor for enhanced line description
+  const appointment = await prisma.trainingAppointment.findUnique({
+    where: { id: appointment_id },
+    select: {
+      start: true,
+      end: true,
+      instructor: {
+        select: {
+          first_name: true,
+          last_name: true,
+        },
+      },
+    },
+  });
+
   // Calculate totals
   const unitPrice = new Decimal(price_per_unit.toString());
   const quantity = units;
@@ -203,19 +219,48 @@ export async function createAppointmentInvoice(
     });
   };
 
+  // Format time for description (HH:MM Uhr)
+  const formatTimeForDescription = (date: Date | undefined): string => {
+    if (!date) {
+      return "";
+    }
+    return (
+      date.toLocaleTimeString("de-DE", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }) + " Uhr"
+    );
+  };
+
   // Build line item description based on billing timing
+  // For benefactor invoices, includes student name and appointment details for clarity
   const buildLineDescription = (): string => {
     const productName = product?.name || "Fahrstunde";
     if (description) {
       return description;
     }
 
+    // For benefactor invoices, include student name for clarity
+    const studentRef =
+      benefactor_id && student ? ` - ${student.first_name} ${student.last_name}` : "";
+
+    // Include appointment time if available
+    const timeRef = appointment?.start ? `, ${formatTimeForDescription(appointment.start)}` : "";
+
+    // Include instructor name if available (for benefactor invoices)
+    const instructorRef =
+      benefactor_id && appointment?.instructor
+        ? `, Fahrlehrer: ${appointment.instructor.first_name} ${appointment.instructor.last_name}`
+        : "";
+
     if (billing_timing === "IMMEDIATE" && lesson_date) {
-      return `Vorauszahlung: ${productName} am ${formatDateForDescription(lesson_date)}`;
+      // Advance payment format with student and appointment details
+      return `Vorauszahlung: ${productName}${studentRef}, ${formatDateForDescription(lesson_date)}${timeRef}${instructorRef}`;
     } else if (billing_timing === "ON_COMPLETION" && completed_date) {
-      return `${productName} (erbracht am ${formatDateForDescription(completed_date)})`;
+      // Service invoice format with student and appointment details
+      return `${productName}${studentRef} (erbracht am ${formatDateForDescription(completed_date)}${timeRef})${instructorRef}`;
     }
-    return productName;
+    return `${productName}${studentRef}`;
   };
 
   // Create invoice with line items in a transaction
@@ -294,6 +339,11 @@ export async function createAppointmentInvoice(
         },
       },
     });
+
+    // Sync benefactor financials if this is a benefactor invoice
+    if (benefactor_id) {
+      await syncBenefactorFinancials(benefactor_id, tx);
+    }
 
     return tx.trainingInvoice.findUnique({
       where: { id: createdInvoice.id },
@@ -477,6 +527,21 @@ export async function createAppointmentInvoiceWithTx(
     productName = product?.name || "Fahrstunde";
   }
 
+  // Fetch appointment details with instructor for enhanced line description (within transaction)
+  const appointment = await tx.trainingAppointment.findUnique({
+    where: { id: appointment_id },
+    select: {
+      start: true,
+      end: true,
+      instructor: {
+        select: {
+          first_name: true,
+          last_name: true,
+        },
+      },
+    },
+  });
+
   // Calculate totals
   const unitPrice = new Decimal(price_per_unit.toString());
   const quantity = units;
@@ -498,18 +563,47 @@ export async function createAppointmentInvoiceWithTx(
     });
   };
 
+  // Format time for description (HH:MM Uhr)
+  const formatTimeForDescription = (date: Date | undefined): string => {
+    if (!date) {
+      return "";
+    }
+    return (
+      date.toLocaleTimeString("de-DE", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }) + " Uhr"
+    );
+  };
+
   // Build line item description based on billing timing
+  // For benefactor invoices, includes student name and appointment details for clarity
   const buildLineDescription = (): string => {
     if (description) {
       return description;
     }
 
+    // For benefactor invoices, include student name for clarity
+    const studentRef =
+      benefactor_id && student ? ` - ${student.first_name} ${student.last_name}` : "";
+
+    // Include appointment time if available
+    const timeRef = appointment?.start ? `, ${formatTimeForDescription(appointment.start)}` : "";
+
+    // Include instructor name if available (for benefactor invoices)
+    const instructorRef =
+      benefactor_id && appointment?.instructor
+        ? `, Fahrlehrer: ${appointment.instructor.first_name} ${appointment.instructor.last_name}`
+        : "";
+
     if (billing_timing === "IMMEDIATE" && lesson_date) {
-      return `Vorauszahlung: ${productName} am ${formatDateForDescription(lesson_date)}`;
+      // Advance payment format with student and appointment details
+      return `Vorauszahlung: ${productName}${studentRef}, ${formatDateForDescription(lesson_date)}${timeRef}${instructorRef}`;
     } else if (billing_timing === "ON_COMPLETION" && completed_date) {
-      return `${productName} (erbracht am ${formatDateForDescription(completed_date)})`;
+      // Service invoice format with student and appointment details
+      return `${productName}${studentRef} (erbracht am ${formatDateForDescription(completed_date)}${timeRef})${instructorRef}`;
     }
-    return productName;
+    return `${productName}${studentRef}`;
   };
 
   // Generate invoice number based on invoice type (using transaction)
@@ -585,6 +679,11 @@ export async function createAppointmentInvoiceWithTx(
       },
     },
   });
+
+  // Sync benefactor financials if this is a benefactor invoice
+  if (benefactor_id) {
+    await syncBenefactorFinancials(benefactor_id, tx);
+  }
 
   return {
     invoice_id: createdInvoice.id,

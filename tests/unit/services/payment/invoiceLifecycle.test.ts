@@ -2,38 +2,56 @@ import { jest } from "@jest/globals";
 import { Decimal } from "@prisma/client/runtime/library";
 import { CoverageCategory } from "@prisma/client";
 
+// Mock benefactor financials service
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js", () => ({
+  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+  syncAllBenefactorFinancials: jest.fn().mockResolvedValue({ updated: 0, errors: [] }),
+  calculateBenefactorFinancials: jest.fn().mockResolvedValue({
+    totalInvoiced: 0,
+    totalPaid: 0,
+    totalCredits: 0,
+    totalDebits: 0,
+    currentBalance: 0,
+  }),
+}));
+
 // Mock prisma
+const mockPrisma = {
+  student: {
+    findUnique: jest.fn(),
+    update: jest.fn(),
+  },
+  creditTransaction: {
+    findUnique: jest.fn(),
+    findMany: jest.fn(),
+    create: jest.fn(),
+    count: jest.fn(),
+  },
+  trainingInvoice: {
+    findUnique: jest.fn(),
+    findMany: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    count: jest.fn(),
+  },
+  invoice_line_items: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+  },
+  invoiceAuditLog: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+  },
+  financialLedger: {
+    create: jest.fn(),
+    deleteMany: jest.fn(),
+  },
+  $transaction: jest.fn((callback) => callback(mockPrisma)),
+};
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,
-  default: {
-    student: {
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-    creditTransaction: {
-      findUnique: jest.fn(),
-      findMany: jest.fn(),
-      create: jest.fn(),
-      count: jest.fn(),
-    },
-    trainingInvoice: {
-      findUnique: jest.fn(),
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      count: jest.fn(),
-    },
-    invoice_line_items: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-    },
-    invoiceAuditLog: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-    },
-    $transaction: jest.fn(),
-  },
+  default: mockPrisma,
 }));
 
 // Import modules after mocking

@@ -6,8 +6,14 @@ import prisma from "../../../prismaClient.js";
 import { Prisma, ReminderType } from "@prisma/client";
 import {
   sendPaymentReminderEmail,
+  sendConsolidatedReminderEmail,
   isConfigured as isEmailConfigured,
 } from "@/services/email/invoiceEmailService.js";
+import type {
+  ConsolidatedReminderEmailData,
+  InvoiceSummaryData,
+  StudentInvoiceGroup,
+} from "@/templates/email/types.js";
 import { getCompanySettings } from "./companySettings.js";
 
 /**
@@ -171,7 +177,18 @@ async function getOverdueInvoicesNeedingRemindersService(branchId?: string) {
       ...(branchId && { student: { branch_id: branchId } }),
     },
     include: {
-      student: true,
+      student: {
+        include: {
+          branch: true,
+        },
+      },
+      benefactor: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
       payment_reminders: { orderBy: { sent_at: "desc" } },
     },
     orderBy: { due_date: "asc" },
@@ -287,6 +304,310 @@ async function processPaymentRemindersService(
 }
 
 /**
+ * Map reminder type to level (1-4)
+ */
+function reminderTypeToLevel(type: ReminderType): 1 | 2 | 3 | 4 {
+  const levels: Record<ReminderType, 1 | 2 | 3 | 4> = {
+    FIRST_REMINDER: 1,
+    SECOND_REMINDER: 2,
+    THIRD_REMINDER: 3,
+    FINAL_NOTICE: 4,
+  };
+  return levels[type];
+}
+
+/**
+ * Format date for email display (DD.MM.YYYY)
+ */
+function formatDateForEmail(date: Date): string {
+  return date.toLocaleDateString("de-DE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+/**
+ * Format currency for email display
+ */
+function formatCurrencyForEmail(amount: Decimal): string {
+  return `${amount.toFixed(2).replace(".", ",")} €`;
+}
+
+/**
+ * Grouped recipient data for consolidated processing
+ */
+interface GroupedRecipient {
+  recipientType: "student" | "benefactor";
+  recipientId: string;
+  recipientName: string;
+  recipientEmail: string;
+  branchName: string;
+  invoices: {
+    invoice: OverdueInvoiceWithNextReminder;
+    studentId?: string;
+    studentName?: string;
+  }[];
+}
+
+/**
+ * Process consolidated payment reminders (ONE email per recipient)
+ * Groups all overdue invoices by recipient and sends a single email
+ */
+async function processConsolidatedPaymentRemindersService(
+  branchId?: string
+): Promise<ConsolidatedReminderProcessResult> {
+  const overdueInvoices = await getOverdueInvoicesNeedingRemindersService(branchId);
+  const results: ConsolidatedReminderProcessResult = {
+    processed: 0,
+    recipientsEmailed: 0,
+    remindersCreated: 0,
+    emailsSent: 0,
+    bookingsRestricted: 0,
+    errors: [],
+  };
+
+  if (overdueInvoices.length === 0) {
+    return results;
+  }
+
+  // Group invoices by recipient (student or benefactor)
+  const recipientGroups = new Map<string, GroupedRecipient>();
+
+  for (const item of overdueInvoices) {
+    const { invoice } = item;
+
+    // Determine the recipient (benefactor takes priority if set)
+    const isBenefactorInvoice = !!invoice.benefactor_id;
+    let recipientKey: string;
+    let recipientType: "student" | "benefactor";
+    let recipientId: string;
+    let recipientName: string;
+    let recipientEmail: string;
+
+    if (isBenefactorInvoice) {
+      // Use benefactor from included relation (already loaded in getOverdueInvoicesNeedingRemindersService)
+      const benefactor = invoice.benefactor;
+
+      if (!benefactor || !benefactor.email) {
+        results.errors.push({
+          invoiceId: invoice.id,
+          error: "Benefactor not found or missing email",
+        });
+        continue;
+      }
+
+      recipientKey = `benefactor:${benefactor.id}`;
+      recipientType = "benefactor";
+      recipientId = benefactor.id;
+      recipientName = benefactor.name;
+      recipientEmail = benefactor.email;
+    } else {
+      // Direct student invoice
+      if (!invoice.student || !invoice.student.email) {
+        results.errors.push({
+          invoiceId: invoice.id,
+          error: "Student not found or missing email",
+        });
+        continue;
+      }
+
+      recipientKey = `student:${invoice.student.id}`;
+      recipientType = "student";
+      recipientId = invoice.student.id;
+      recipientName = `${invoice.student.first_name} ${invoice.student.last_name}`.trim();
+      recipientEmail = invoice.student.email;
+    }
+
+    const branchName = invoice.student?.branch?.name || "Fahrschule";
+
+    // Add to recipient group
+    if (!recipientGroups.has(recipientKey)) {
+      recipientGroups.set(recipientKey, {
+        recipientType,
+        recipientId,
+        recipientName,
+        recipientEmail,
+        branchName,
+        invoices: [],
+      });
+    }
+
+    const group = recipientGroups.get(recipientKey)!;
+    group.invoices.push({
+      invoice: item,
+      studentId: invoice.student_id || undefined,
+      studentName: invoice.student
+        ? `${invoice.student.first_name} ${invoice.student.last_name}`.trim()
+        : undefined,
+    });
+  }
+
+  // Process each recipient group
+  for (const [, group] of recipientGroups) {
+    try {
+      // Calculate totals and determine highest reminder level
+      let totalOutstanding = new Decimal(0);
+      let highestReminderLevel: 1 | 2 | 3 | 4 = 1;
+      const invoiceSummaries: InvoiceSummaryData[] = [];
+      const studentGroupsMap = new Map<
+        string,
+        {
+          studentId: string;
+          studentName: string;
+          invoices: InvoiceSummaryData[];
+          subtotal: Decimal;
+        }
+      >();
+
+      for (const { invoice: item, studentId, studentName } of group.invoices) {
+        const {
+          invoice,
+          daysPastDue,
+          nextReminderType,
+          shouldRestrictBooking: shouldRestrict,
+        } = item;
+
+        totalOutstanding = totalOutstanding.plus(invoice.balance_due);
+
+        const reminderLevel = reminderTypeToLevel(nextReminderType);
+        if (reminderLevel > highestReminderLevel) {
+          highestReminderLevel = reminderLevel;
+        }
+
+        const summary: InvoiceSummaryData = {
+          invoiceId: invoice.id,
+          invoiceNumber: invoice.invoice_number_formatted || `RE-${invoice.invoice_number}`,
+          issueDate: formatDateForEmail(invoice.issue_date),
+          dueDate: formatDateForEmail(invoice.due_date),
+          balanceDue: formatCurrencyForEmail(invoice.balance_due),
+          daysOverdue: daysPastDue,
+        };
+
+        invoiceSummaries.push(summary);
+
+        // For benefactor emails, group by student
+        if (group.recipientType === "benefactor" && studentId && studentName) {
+          if (!studentGroupsMap.has(studentId)) {
+            studentGroupsMap.set(studentId, {
+              studentId,
+              studentName,
+              invoices: [],
+              subtotal: new Decimal(0),
+            });
+          }
+          const studentGroup = studentGroupsMap.get(studentId)!;
+          studentGroup.invoices.push(summary);
+          studentGroup.subtotal = studentGroup.subtotal.plus(invoice.balance_due);
+        }
+
+        // Create reminder record for each invoice
+        await createPaymentReminderService({
+          invoice_id: invoice.id,
+          student_id: invoice.student_id || undefined,
+          benefactor_id: invoice.benefactor_id || undefined,
+          reminder_type: nextReminderType,
+          sent_to_email: group.recipientEmail,
+          email_sent: false, // Will be updated after consolidated email is sent
+          booking_restricted: shouldRestrict,
+        });
+
+        results.remindersCreated++;
+
+        // Apply booking restriction if needed
+        if (shouldRestrict && invoice.student_id) {
+          await prisma.student.update({
+            where: { id: invoice.student_id },
+            data: {
+              booking_restricted: true,
+              restriction_reason: `Overdue invoice ${invoice.invoice_number_formatted} - Final notice sent`,
+            },
+          });
+          results.bookingsRestricted++;
+        }
+      }
+
+      // Build student groups for benefactor email
+      const studentGroups: StudentInvoiceGroup[] = Array.from(studentGroupsMap.values()).map(
+        sg => ({
+          studentId: sg.studentId,
+          studentName: sg.studentName,
+          invoices: sg.invoices,
+          subtotal: formatCurrencyForEmail(sg.subtotal),
+        })
+      );
+
+      // Build consolidated email data
+      const emailData: ConsolidatedReminderEmailData = {
+        recipientType: group.recipientType,
+        recipientName: group.recipientName,
+        totalOutstanding: formatCurrencyForEmail(totalOutstanding),
+        invoiceCount: group.invoices.length,
+        reminderLevel: highestReminderLevel,
+        branchName: group.branchName,
+        ...(group.recipientType === "student" && { invoices: invoiceSummaries }),
+        ...(group.recipientType === "benefactor" && { studentGroups }),
+      };
+
+      // Send consolidated email
+      if (isEmailConfigured()) {
+        try {
+          const emailResult = await sendConsolidatedReminderEmail(emailData, group.recipientEmail);
+
+          if (emailResult.success) {
+            // Update all reminders for this recipient as email sent
+            for (const { invoice: item } of group.invoices) {
+              const latestReminder = await prisma.payment_reminders.findFirst({
+                where: { invoice_id: item.invoice.id },
+                orderBy: { sent_at: "desc" },
+              });
+              if (latestReminder) {
+                await prisma.payment_reminders.update({
+                  where: { id: latestReminder.id },
+                  data: { email_sent: true, email_error: null },
+                });
+              }
+            }
+            results.emailsSent++;
+          } else {
+            // Update all reminders with email error
+            for (const { invoice: item } of group.invoices) {
+              const latestReminder = await prisma.payment_reminders.findFirst({
+                where: { invoice_id: item.invoice.id },
+                orderBy: { sent_at: "desc" },
+              });
+              if (latestReminder) {
+                await prisma.payment_reminders.update({
+                  where: { id: latestReminder.id },
+                  data: { email_sent: false, email_error: emailResult.error || "Unknown error" },
+                });
+              }
+            }
+          }
+        } catch (emailError) {
+          const errorMessage =
+            emailError instanceof Error ? emailError.message : "Email sending failed";
+          console.error(
+            `Failed to send consolidated reminder email to ${group.recipientEmail}:`,
+            errorMessage
+          );
+        }
+      }
+
+      results.recipientsEmailed++;
+      results.processed += group.invoices.length;
+    } catch (error) {
+      results.errors.push({
+        invoiceId: group.invoices[0]?.invoice.invoice.id || "unknown",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }
+
+  return results;
+}
+
+/**
  * Clear booking restriction for a student after payment
  */
 async function clearBookingRestrictionService(studentId: string) {
@@ -325,6 +646,7 @@ export {
   updatePaymentReminderService,
   getOverdueInvoicesNeedingRemindersService,
   processPaymentRemindersService,
+  processConsolidatedPaymentRemindersService,
   clearBookingRestrictionService,
   REMINDER_SCHEDULE,
 };
@@ -349,8 +671,19 @@ export type PaymentReminderUpdateInput = {
   restriction_lifted_at?: Date | null;
 };
 
+type StudentWithBranch = Awaited<ReturnType<typeof prisma.student.findFirst>> & {
+  branch: Awaited<ReturnType<typeof prisma.branch.findFirst>> | null;
+};
+
+type BenefactorSelect = {
+  id: string;
+  name: string;
+  email: string | null;
+} | null;
+
 type InvoiceWithReminders = Awaited<ReturnType<typeof prisma.trainingInvoice.findFirst>> & {
-  student: Awaited<ReturnType<typeof prisma.student.findFirst>> | null;
+  student: StudentWithBranch | null;
+  benefactor: BenefactorSelect;
   payment_reminders: Awaited<ReturnType<typeof prisma.payment_reminders.findMany>>;
 };
 
@@ -363,6 +696,15 @@ export type OverdueInvoiceWithNextReminder = {
 
 export type PaymentReminderProcessResult = {
   processed: number;
+  remindersCreated: number;
+  emailsSent: number;
+  bookingsRestricted: number;
+  errors: { invoiceId: string; error: string }[];
+};
+
+export type ConsolidatedReminderProcessResult = {
+  processed: number;
+  recipientsEmailed: number;
   remindersCreated: number;
   emailsSent: number;
   bookingsRestricted: number;

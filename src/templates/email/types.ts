@@ -36,6 +36,8 @@ export interface BaseEmailOptions {
   headerImage?: string;
   /** Header image alt text */
   headerImageAlt?: string;
+  /** Header image height in pixels (default: 100) */
+  headerImageHeight?: number;
   /** Content HTML to render in the main section */
   content: string;
   /** Footer note text (optional) */
@@ -170,6 +172,63 @@ export interface PaymentReminderEmailData {
   reminderLevel: 1 | 2 | 3 | 4;
   /** Branch/company name */
   branchName: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Invoice summary for consolidated reminder
+ */
+export interface InvoiceSummaryData {
+  /** Invoice ID */
+  invoiceId: string;
+  /** Invoice number (formatted) */
+  invoiceNumber: string;
+  /** Issue date (formatted) */
+  issueDate: string;
+  /** Due date (formatted) */
+  dueDate: string;
+  /** Outstanding balance in euros (formatted) */
+  balanceDue: string;
+  /** Days overdue */
+  daysOverdue: number;
+}
+
+/**
+ * Student group for benefactor consolidated reminder
+ */
+export interface StudentInvoiceGroup {
+  /** Student ID */
+  studentId: string;
+  /** Student full name */
+  studentName: string;
+  /** List of invoices for this student */
+  invoices: InvoiceSummaryData[];
+  /** Subtotal for this student (formatted) */
+  subtotal: string;
+}
+
+/**
+ * Consolidated payment reminder email data
+ * Sends ONE email per recipient with ALL their overdue invoices
+ */
+export interface ConsolidatedReminderEmailData {
+  /** Recipient type */
+  recipientType: "student" | "benefactor";
+  /** Recipient's name (individual or company) */
+  recipientName: string;
+  /** Total outstanding amount (formatted) */
+  totalOutstanding: string;
+  /** Number of overdue invoices */
+  invoiceCount: number;
+  /** Highest reminder level among all invoices (1-4) */
+  reminderLevel: 1 | 2 | 3 | 4;
+  /** Branch/company name */
+  branchName: string;
+  /** For direct students: flat list of invoices */
+  invoices?: InvoiceSummaryData[];
+  /** For benefactors: invoices grouped by student */
+  studentGroups?: StudentInvoiceGroup[];
   /** Language for localized content */
   language?: "de" | "en";
 }

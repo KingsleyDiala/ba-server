@@ -45,7 +45,11 @@ const mockPrisma = {
   invoiceAuditLog: {
     create: jest.fn(),
   },
-  $transaction: jest.fn(),
+  financialLedger: {
+    create: jest.fn(),
+    deleteMany: jest.fn(),
+  },
+  $transaction: jest.fn((callback) => callback(mockPrisma)),
 };
 
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
@@ -92,6 +96,19 @@ jest.unstable_mockModule(
 // Mock uuid
 jest.unstable_mockModule("uuid", () => ({
   v4: jest.fn(() => "mock-uuid-123"),
+}));
+
+// Mock benefactor financials service
+jest.unstable_mockModule("../../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js", () => ({
+  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+  syncAllBenefactorFinancials: jest.fn().mockResolvedValue({ updated: 0, errors: [] }),
+  calculateBenefactorFinancials: jest.fn().mockResolvedValue({
+    totalInvoiced: 0,
+    totalPaid: 0,
+    totalCredits: 0,
+    totalDebits: 0,
+    currentBalance: 0,
+  }),
 }));
 
 describe("PaymentService", () => {

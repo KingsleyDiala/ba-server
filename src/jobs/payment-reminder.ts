@@ -1,11 +1,11 @@
 import cron from "node-cron";
-import { processPaymentRemindersService } from "../services/db/fahrschule/paymentReminderService.js";
+import { processConsolidatedPaymentRemindersService } from "../services/db/fahrschule/paymentReminderService.js";
 import { createAuditLogService } from "../services/db/auth/session-service.js";
 import { logger } from "../utils/logger.js";
 
 /**
  * Payment Reminder Job
- * Runs daily at 9:00 AM to process overdue invoices and send payment reminders
+ * Runs daily at 9:00 AM to process overdue invoices and send consolidated payment reminders
  * Schedule: "0 9 * * *" = At 09:00 every day
  *
  * Reminder Schedule:
@@ -13,6 +13,11 @@ import { logger } from "../utils/logger.js";
  * - 14 days overdue: Second reminder
  * - 21 days overdue: Third (urgent) reminder
  * - 30 days overdue: Final notice + booking restriction
+ *
+ * Consolidated emails:
+ * - ONE email per recipient (student or benefactor) with ALL their overdue invoices
+ * - For benefactors: invoices are grouped by student they're paying for
+ * - Reminder level is determined by the highest level among all invoices
  */
 
 // Configuration
@@ -23,21 +28,24 @@ let scheduledTask: cron.ScheduledTask | null = null;
 
 /**
  * Execute the payment reminder processing
+ * Uses consolidated emails: ONE email per recipient with ALL their overdue invoices
  */
 async function executePaymentReminderJob(): Promise<void> {
   const startTime = Date.now();
 
   try {
-    logger.info("Starting payment reminder job");
+    logger.info("Starting consolidated payment reminder job");
 
-    // Process overdue invoices and send reminders
-    const result = await processPaymentRemindersService();
+    // Process overdue invoices and send consolidated reminders (one email per recipient)
+    const result = await processConsolidatedPaymentRemindersService();
 
     const duration = Date.now() - startTime;
 
-    logger.info("Payment reminder job completed", {
+    logger.info("Consolidated payment reminder job completed", {
       invoicesProcessed: result.processed,
+      recipientsEmailed: result.recipientsEmailed,
       remindersCreated: result.remindersCreated,
+      emailsSent: result.emailsSent,
       bookingsRestricted: result.bookingsRestricted,
       errorsCount: result.errors.length,
       durationMs: duration,
@@ -56,7 +64,9 @@ async function executePaymentReminderJob(): Promise<void> {
         entity_id: "bulk",
         new_values: {
           invoices_processed: result.processed,
+          recipients_emailed: result.recipientsEmailed,
           reminders_created: result.remindersCreated,
+          emails_sent: result.emailsSent,
           bookings_restricted: result.bookingsRestricted,
           errors_count: result.errors.length,
           duration_ms: duration,
@@ -136,7 +146,7 @@ export function isPaymentReminderJobRunning(): boolean {
  * Manually trigger the payment reminder job (useful for testing)
  */
 export async function triggerPaymentReminderJob(): Promise<void> {
-  logger.info("Manually triggering payment reminder job");
+  logger.info("Manually triggering consolidated payment reminder job");
   await executePaymentReminderJob();
 }
 

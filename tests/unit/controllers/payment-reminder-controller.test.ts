@@ -14,6 +14,7 @@ jest.unstable_mockModule("../../../src/services/db/fahrschule/paymentReminderSer
   createPaymentReminderService: jest.fn(),
   getOverdueInvoicesNeedingRemindersService: jest.fn(),
   processPaymentRemindersService: jest.fn(),
+  processConsolidatedPaymentRemindersService: jest.fn(),
   clearBookingRestrictionService: jest.fn(),
 }));
 
@@ -178,18 +179,20 @@ describe("Payment Reminder Controller Tests", () => {
   });
 
   describe("processPaymentRemindersController", () => {
-    it("should process payment reminders and return results", async () => {
+    it("should process consolidated payment reminders and return results", async () => {
       const mockResult = {
         processed: 5,
-        remindersCreated: 3,
+        recipientsEmailed: 3,
+        remindersCreated: 5,
+        emailsSent: 3,
         bookingsRestricted: 1,
         errors: [],
       };
-      reminderService.processPaymentRemindersService.mockResolvedValue(mockResult);
+      reminderService.processConsolidatedPaymentRemindersService.mockResolvedValue(mockResult);
 
       await processPaymentRemindersController(mockReq, mockRes, mockNext);
 
-      expect(reminderService.processPaymentRemindersService).toHaveBeenCalled();
+      expect(reminderService.processConsolidatedPaymentRemindersService).toHaveBeenCalled();
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         message: expect.stringContaining("reminder.reminders_processed"),
@@ -200,11 +203,13 @@ describe("Payment Reminder Controller Tests", () => {
     it("should include errors when some reminders fail", async () => {
       const mockResult = {
         processed: 3,
-        remindersCreated: 2,
+        recipientsEmailed: 2,
+        remindersCreated: 3,
+        emailsSent: 2,
         bookingsRestricted: 0,
         errors: [{ invoiceId: "invoice-3", error: "Student not found" }],
       };
-      reminderService.processPaymentRemindersService.mockResolvedValue(mockResult);
+      reminderService.processConsolidatedPaymentRemindersService.mockResolvedValue(mockResult);
 
       await processPaymentRemindersController(mockReq, mockRes, mockNext);
 

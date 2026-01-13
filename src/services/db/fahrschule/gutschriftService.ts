@@ -11,6 +11,7 @@ import { fileURLToPath } from "url";
 import { v4 as uuidv4 } from "uuid";
 import { getCompanySettings } from "./companySettings.js";
 import { generateInvoiceNumber } from "./paymentService.js";
+import { buildOpeningHours } from "@/utils/opening-hours.js";
 import { uploadFileService } from "./files-service.js";
 import { env } from "@/config/env.js";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
@@ -132,93 +133,6 @@ function formatGermanDate(date: Date | null | undefined): string {
     month: "2-digit",
     year: "numeric",
   });
-}
-
-// Format day opening hours
-function formatDayHours(
-  isOpen: boolean | null | undefined,
-  openTime: string | null | undefined,
-  closeTime: string | null | undefined
-): string | null {
-  if (!isOpen) {
-    return null;
-  }
-  if (!openTime || !closeTime) {
-    return null;
-  }
-  return `${openTime} - ${closeTime}`;
-}
-
-// Build opening hours object from company settings
-function buildOpeningHours(settings: {
-  monday_is_open?: boolean | null;
-  monday_open_time?: string | null;
-  monday_close_time?: string | null;
-  tuesday_is_open?: boolean | null;
-  tuesday_open_time?: string | null;
-  tuesday_close_time?: string | null;
-  wednesday_is_open?: boolean | null;
-  wednesday_open_time?: string | null;
-  wednesday_close_time?: string | null;
-  thursday_is_open?: boolean | null;
-  thursday_open_time?: string | null;
-  thursday_close_time?: string | null;
-  friday_is_open?: boolean | null;
-  friday_open_time?: string | null;
-  friday_close_time?: string | null;
-  saturday_is_open?: boolean | null;
-  saturday_open_time?: string | null;
-  saturday_close_time?: string | null;
-  sunday_is_open?: boolean | null;
-  sunday_open_time?: string | null;
-  sunday_close_time?: string | null;
-}) {
-  const monday = formatDayHours(
-    settings.monday_is_open,
-    settings.monday_open_time,
-    settings.monday_close_time
-  );
-  const tuesday = formatDayHours(
-    settings.tuesday_is_open,
-    settings.tuesday_open_time,
-    settings.tuesday_close_time
-  );
-  const wednesday = formatDayHours(
-    settings.wednesday_is_open,
-    settings.wednesday_open_time,
-    settings.wednesday_close_time
-  );
-  const thursday = formatDayHours(
-    settings.thursday_is_open,
-    settings.thursday_open_time,
-    settings.thursday_close_time
-  );
-  const friday = formatDayHours(
-    settings.friday_is_open,
-    settings.friday_open_time,
-    settings.friday_close_time
-  );
-  const saturday = formatDayHours(
-    settings.saturday_is_open,
-    settings.saturday_open_time,
-    settings.saturday_close_time
-  );
-  const sunday = formatDayHours(
-    settings.sunday_is_open,
-    settings.sunday_open_time,
-    settings.sunday_close_time
-  );
-
-  return {
-    has_hours: !!(monday || tuesday || wednesday || thursday || friday || saturday || sunday),
-    monday,
-    tuesday,
-    wednesday,
-    thursday,
-    friday,
-    saturday,
-    sunday,
-  };
 }
 
 // Map transaction types to German labels

@@ -380,6 +380,10 @@
                   <td>{{receipt.number}}</td>
                 </tr>
                 <tr>
+                  <td>Kundennummer:</td>
+                  <td>{{customer.number}}</td>
+                </tr>
+                <tr>
                   <td>Ausstellungsdatum:</td>
                   <td>{{receipt.date}}</td>
                 </tr>
@@ -406,7 +410,6 @@
             {{#if customer.address}}<p class="customer-address">{{customer.address}}</p>{{/if}}
             {{#if customer.postcode}}<p class="customer-address">{{customer.postcode}} {{customer.city}}</p>{{/if}}
             {{#if customer.email}}<p class="customer-address">{{customer.email}}</p>{{/if}}
-            <p class="customer-number">Kundennummer: {{customer.number}}</p>
           </div>
         </div>
 

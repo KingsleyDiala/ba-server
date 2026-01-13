@@ -314,8 +314,12 @@
     "credit_deducted_title": "Guthaben abgebucht",
     "credit_deducted_message": "{{amount}} {{currency}} vom Konto von {{studentName}} abgebucht für: {{reason}}"
   },
+  "benefactor": {
+    "not_found": "Kostenträger nicht gefunden"
+  },
   "student": {
     "not_found": "Fahrschüler nicht gefunden",
+    "has_booking_restriction": "Fahrschüler hat eine Buchungssperre",
     "email_exists_in_account": "Ein Konto mit dieser E-Mail-Adresse existiert bereits",
     "email_exists_in_instructor": "Diese E-Mail-Adresse wird bereits von einem Fahrlehrer verwendet",
     "class_not_assigned": "Klasse '{{classId}}' ist diesem Fahrschüler nicht zugewiesen",
@@ -447,5 +451,33 @@
   },
   "retention": {
     "config_not_found": "Aufbewahrungskonfiguration nicht gefunden"
+  },
+  "payment": {
+    "not_found": "Zahlung nicht gefunden",
+    "below_minimum": "Zahlungsbetrag muss mindestens {{minAmount}} € betragen",
+    "advance_payments_not_allowed": "Vorauszahlungen sind derzeit nicht erlaubt",
+    "already_voided": "Diese Zahlung wurde bereits storniert",
+    "overdue_minimum_not_met": "Bei überfälligen Rechnungen müssen mindestens {{minPercent}}% ({{minAmount}} €) bezahlt werden",
+    "insufficient_credit": "Unzureichendes Guthaben. Verfügbar: {{available}} €, Angefordert: {{requested}} €",
+    "invoice_not_found": "Rechnung {{invoiceId}} nicht gefunden",
+    "invoice_already_paid": "Rechnung {{invoiceNumber}} ist bereits vollständig bezahlt",
+    "invoice_voided": "Rechnung {{invoiceNumber}} wurde storniert und kann nicht bezahlt werden",
+    "payer_mismatch": "Die ausgewählten Rechnungen gehören nicht zu diesem Zahler",
+    "no_payment_method": "Mindestens eine Zahlungsmethode ist erforderlich",
+    "amount_mismatch": "Die Summe der Zahlungsmethoden stimmt nicht mit dem zu zahlenden Betrag überein"
+  },
+  "reconciliation": {
+    "alreadyRunning": "Ein Abstimmungslauf ist bereits aktiv. Bitte warten Sie, bis er abgeschlossen ist, bevor Sie einen neuen starten.",
+    "balanceMismatch": "Transaktion blockiert: Saldenabweichung festgestellt. Gespeicherter Saldo: {{stored}} €, Berechneter Saldo: {{calculated}} €, Differenz: {{difference}} €. Manuelle Überprüfung erforderlich.",
+    "invoiceBalanceMismatch": "Transaktion blockiert: Rechnungssaldo-Abweichung festgestellt. Rechnung {{invoiceNumber}}: Gespeicherter Saldo: {{stored}} €, Berechneter Saldo: {{calculated}} €.",
+    "discrepancyNotFound": "Abweichung nicht gefunden",
+    "reconciliationRunNotFound": "Abstimmungslauf nicht gefunden",
+    "ledgerChainBroken": "Hauptbuch-Integritätsfehler: Prüfsummenkette gebrochen. Eintrag {{entryId}} hat ungültige Prüfsumme.",
+    "entityNotFound": "Entität nicht gefunden: {{entityType}} mit ID {{entityId}}",
+    "invalidStatus": "Ungültiger Status: {{status}}",
+    "cannotResolveWithoutNotes": "Abweichung kann nicht ohne Auflösungsnotizen abgeschlossen werden",
+    "runAlreadyCompleted": "Abstimmungslauf ist bereits abgeschlossen",
+    "runFailed": "Abstimmungslauf fehlgeschlagen: {{error}}",
+    "verificationFailed": "Verifizierung fehlgeschlagen für {{entityType}} {{entityId}}: {{reason}}"
   }
 }

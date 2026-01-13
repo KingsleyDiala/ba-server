@@ -18,6 +18,7 @@ import {
 } from "../../payment-notification-helper.js";
 import { getCompanySettings } from "./companySettings.js";
 import { logger } from "@/utils/logger.js";
+import { createLedgerEntry, LedgerEntryType, LedgerReferenceType } from "./reconciliation/index.js";
 
 // Centralized include object for credit transaction queries
 const creditTransactionInclude: Prisma.CreditTransactionInclude = {
@@ -233,16 +234,55 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
     entityType = "benefactor";
   }
 
-  // Create transaction and update entity atomically
-  const [transaction] = await prisma.$transaction([
-    prisma.creditTransaction.create({
+  // Create transaction, update entity, and create ledger entry atomically
+  const transaction = await prisma.$transaction(async tx => {
+    // Create the credit transaction
+    const creditTx = await tx.creditTransaction.create({
       data: transactionData,
       include: creditTransactionInclude,
-    }),
-    entityType === "student"
-      ? prisma.student.update({ where: entityWhere, data: entityUpdate })
-      : prisma.benefactor.update({ where: entityWhere, data: entityUpdate }),
-  ]);
+    });
+
+    // Update entity balance
+    if (entityType === "student") {
+      await tx.student.update({ where: entityWhere, data: entityUpdate });
+    } else {
+      await tx.benefactor.update({ where: entityWhere, data: entityUpdate });
+    }
+
+    // Create ledger entry based on transaction type
+    const entityId = data.student_id || data.benefactor_id;
+    if (entityId) {
+      let ledgerEntryType: LedgerEntryType;
+
+      if (data.type === "TOP_UP") {
+        // TOP_UP decreases debt (adds credit)
+        ledgerEntryType = LedgerEntryType.CREDIT_TOP_UP;
+      } else if (data.type === "DEDUCTION") {
+        // DEDUCTION increases debt (removes credit)
+        ledgerEntryType = LedgerEntryType.CREDIT_DEDUCTION;
+      } else {
+        // ADJUSTMENT - treat as credit adjustment (decreases debt)
+        ledgerEntryType = LedgerEntryType.ADJUSTMENT_CREDIT;
+      }
+
+      await createLedgerEntry(
+        {
+          entityType,
+          entityId,
+          entryType: ledgerEntryType,
+          amount: new Decimal(data.amount),
+          referenceType: LedgerReferenceType.CREDIT_TRANSACTION,
+          referenceId: creditTx.id,
+          description:
+            data.description ||
+            `${data.type === "TOP_UP" ? "Guthaben-Aufladung" : data.type === "DEDUCTION" ? "Guthaben-Abzug" : "Anpassung"}`,
+        },
+        tx
+      );
+    }
+
+    return creditTx;
+  });
 
   // Generate Quittung PDF and upload to S3, then save file metadata and connect to receipt
   // CRITICAL: If this fails, we must rollback the transaction to maintain data integrity
@@ -295,6 +335,14 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
       // Perform the rollback
       const invoiceId = transaction.invoice?.id;
       await prisma.$transaction(async tx => {
+        // Delete associated ledger entry first
+        await tx.financialLedger.deleteMany({
+          where: {
+            reference_type: "CREDIT_TRANSACTION",
+            reference_id: transaction.id,
+          },
+        });
+
         // First disconnect and delete the credit transaction
         await tx.creditTransaction.delete({ where: { id: transaction.id } });
 
@@ -656,27 +704,73 @@ async function updateCreditTransactionService(id: string, data: CreditTransactio
     }
   }
 
-  // Update transaction, invoice, and entity atomically
-  const [updatedTransaction] = await prisma.$transaction([
-    prisma.creditTransaction.update({
+  // Update transaction, invoice, entity, and ledger atomically
+  const updatedTransaction = await prisma.$transaction(async tx => {
+    // Update the credit transaction
+    const updated = await tx.creditTransaction.update({
       where: { id },
       data: {
         ...transactionUpdateData,
         invoice: Object.keys(invoiceUpdateData).length ? { update: invoiceUpdateData } : undefined,
       },
       include: creditTransactionInclude,
-    }),
-    ...(entityType && Object.keys(entityUpdate).length
-      ? [
-          entityType === "student"
-            ? prisma.student.update({ where: entityWhere, data: entityUpdate })
-            : prisma.benefactor.update({
-                where: entityWhere,
-                data: entityUpdate,
-              }),
-        ]
-      : []),
-  ]);
+    });
+
+    // Update entity balance if amount changed
+    if (entityType && Object.keys(entityUpdate).length) {
+      if (entityType === "student") {
+        await tx.student.update({ where: entityWhere, data: entityUpdate });
+      } else {
+        await tx.benefactor.update({ where: entityWhere, data: entityUpdate });
+      }
+
+      // Create adjustment ledger entry for the amount difference
+      if (!amountDifference.equals(0) && current) {
+        const entityId = current.student_id || current.benefactor_id;
+        if (entityId) {
+          const isTopUp = current.type === "TOP_UP";
+          const isDeduction = current.type === "DEDUCTION";
+
+          // Determine ledger entry type based on transaction type and direction
+          let ledgerEntryType: LedgerEntryType;
+          if (amountDifference.greaterThan(0)) {
+            // Amount increased
+            if (isTopUp) {
+              ledgerEntryType = LedgerEntryType.CREDIT_TOP_UP; // More credit added
+            } else if (isDeduction) {
+              ledgerEntryType = LedgerEntryType.CREDIT_DEDUCTION; // More deduction
+            } else {
+              ledgerEntryType = LedgerEntryType.ADJUSTMENT_CREDIT;
+            }
+          } else {
+            // Amount decreased (difference is negative)
+            if (isTopUp) {
+              ledgerEntryType = LedgerEntryType.CREDIT_DEDUCTION; // Credit reduced
+            } else if (isDeduction) {
+              ledgerEntryType = LedgerEntryType.CREDIT_TOP_UP; // Deduction reduced
+            } else {
+              ledgerEntryType = LedgerEntryType.ADJUSTMENT_DEBIT;
+            }
+          }
+
+          await createLedgerEntry(
+            {
+              entityType,
+              entityId,
+              entryType: ledgerEntryType,
+              amount: amountDifference.abs(),
+              referenceType: LedgerReferenceType.ADJUSTMENT,
+              referenceId: id,
+              description: `Anpassung Transaktion: ${current.description || "Betrag geändert"} (${amountDifference.greaterThan(0) ? "+" : ""}${amountDifference.toFixed(2)}€)`,
+            },
+            tx
+          );
+        }
+      }
+    }
+
+    return updated;
+  });
 
   // Update line item if description or amount changed
   if (
@@ -787,7 +881,7 @@ async function deleteCreditTransactionsService(ids: string[]): Promise<boolean> 
     }
   }
 
-  // Delete transactions and adjust balances atomically
+  // Delete transactions, ledger entries, and adjust balances atomically
   await prisma.$transaction(async tx => {
     for (const id of ids) {
       const transaction = await tx.creditTransaction.findUnique({
@@ -798,6 +892,20 @@ async function deleteCreditTransactionsService(ids: string[]): Promise<boolean> 
       if (transaction?.invoice?.file) {
         await deleteFileService(transaction.invoice.file.id, tx);
       }
+      // Delete associated ledger entries
+      await tx.financialLedger.deleteMany({
+        where: {
+          reference_type: "CREDIT_TRANSACTION",
+          reference_id: id,
+        },
+      });
+      // Also delete any adjustment ledger entries referencing this transaction
+      await tx.financialLedger.deleteMany({
+        where: {
+          reference_type: "ADJUSTMENT",
+          reference_id: id,
+        },
+      });
       await tx.creditTransaction.delete({ where: { id } });
       const isTopUp = transaction.type === "TOP_UP";
       const isDeduction = transaction.type === "DEDUCTION";

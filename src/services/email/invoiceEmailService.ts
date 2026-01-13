@@ -7,11 +7,14 @@ import {
   invoiceEmailPlainText,
   paymentReminderEmail,
   paymentReminderEmailPlainText,
+  consolidatedPaymentReminderEmail,
+  consolidatedPaymentReminderEmailPlainText,
   creditNoteEmail,
   creditNoteEmailPlainText,
   invoiceVoidEmail,
   invoiceVoidEmailPlainText,
   getEmailCompanyData,
+  type ConsolidatedReminderEmailData,
 } from "../../templates/email/index.js";
 
 /**
@@ -206,6 +209,83 @@ async function sendPaymentReminderEmail(
 }
 
 /**
+ * Send consolidated payment reminder email
+ * Groups all overdue invoices for a recipient into ONE email
+ */
+async function sendConsolidatedReminderEmail(
+  data: ConsolidatedReminderEmailData,
+  recipientEmail: string
+): Promise<EmailResult> {
+  // Check configuration
+  if (!isConfigured()) {
+    console.warn("Resend not configured. Consolidated reminder email not sent.");
+    if (process.env.NODE_ENV === "development") {
+      console.log("📧 Development Mode - Consolidated reminder would be sent to:", recipientEmail);
+    }
+    return { success: false, error: "Resend not configured" };
+  }
+
+  try {
+    // Get company data for email template
+    const company = await getEmailCompanyData();
+
+    // Build subject based on reminder level and invoice count
+    const reminderSubjects: Record<number, string> = {
+      1: "Zahlungserinnerung",
+      2: "2. Zahlungserinnerung - Rechnungen überfällig",
+      3: "3. Zahlungserinnerung - Dringend",
+      4: "Letzte Mahnung - Rechnungen stark überfällig",
+    };
+
+    const subject = `${reminderSubjects[data.reminderLevel]} - ${data.invoiceCount} ${data.invoiceCount === 1 ? "Rechnung" : "Rechnungen"} offen`;
+
+    // Build email content
+    const html = consolidatedPaymentReminderEmail(data, company);
+    const text = consolidatedPaymentReminderEmailPlainText(data, company);
+
+    // Apply development email override if configured
+    const finalRecipient = getRecipientEmail(recipientEmail);
+
+    console.log(
+      `📧 Sending consolidated reminder email (level ${data.reminderLevel}, ${data.invoiceCount} invoices) to: ${finalRecipient}`
+    );
+
+    // Send email via Resend
+    const { data: responseData, error } = await resend.emails.send({
+      from: env.RESEND_FROM_EMAIL,
+      to: finalRecipient,
+      subject,
+      html,
+      text,
+    });
+
+    if (error) {
+      console.error("❌ Resend error:", {
+        name: error.name,
+        message: error.message,
+      });
+      return {
+        success: false,
+        error: error.message || "Failed to send email",
+      };
+    }
+
+    console.log(
+      `✅ Consolidated reminder email sent successfully. Message ID: ${responseData?.id}`
+    );
+
+    return { success: true, messageId: responseData?.id };
+  } catch (error: any) {
+    console.error("❌ Failed to send consolidated reminder email:", error.message);
+
+    return {
+      success: false,
+      error: error.message || "Failed to send email",
+    };
+  }
+}
+
+/**
  * Send credit note notification
  */
 async function sendCreditNoteEmail(invoiceId: string): Promise<EmailResult> {
@@ -372,6 +452,7 @@ async function buildEmailContent(params: {
 export {
   sendInvoiceEmail,
   sendPaymentReminderEmail,
+  sendConsolidatedReminderEmail,
   sendCreditNoteEmail,
   sendVoidNotificationEmail,
   isConfigured,

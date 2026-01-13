@@ -76,6 +76,10 @@ export const benefactorInclude: Prisma.BenefactorInclude = {
   payment_method: true,
   credit_transactions: {
     where: { deleted_at: null },
+    include: {
+      invoice: true,
+      student: true,
+    },
     orderBy: { created_at: "desc" },
   },
 };

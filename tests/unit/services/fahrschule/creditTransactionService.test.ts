@@ -23,6 +23,19 @@ function toDecimal(value: number): Decimal {
   return new Decimal(value);
 }
 
+// Mock benefactor financials service
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js", () => ({
+  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+  syncAllBenefactorFinancials: jest.fn().mockResolvedValue({ updated: 0, errors: [] }),
+  calculateBenefactorFinancials: jest.fn().mockResolvedValue({
+    totalInvoiced: 0,
+    totalPaid: 0,
+    totalCredits: 0,
+    totalDebits: 0,
+    currentBalance: 0,
+  }),
+}));
+
 // Mock Prisma client
 const mockPrisma = {
   creditTransaction: {
@@ -55,7 +68,11 @@ const mockPrisma = {
     findFirst: jest.fn(),
     update: jest.fn(),
   },
-  $transaction: jest.fn(),
+  financialLedger: {
+    create: jest.fn(),
+    deleteMany: jest.fn(),
+  },
+  $transaction: jest.fn((callback) => callback(mockPrisma)),
 };
 
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({

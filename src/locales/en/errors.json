@@ -314,8 +314,12 @@
     "credit_deducted_title": "Credit Deducted",
     "credit_deducted_message": "{{amount}} {{currency}} deducted from {{studentName}}'s account for: {{reason}}"
   },
+  "benefactor": {
+    "not_found": "Benefactor not found"
+  },
   "student": {
     "not_found": "Student not found",
+    "has_booking_restriction": "Student has a booking restriction",
     "email_exists_in_account": "An account with this email address already exists",
     "email_exists_in_instructor": "This email address is already used by an instructor",
     "class_not_assigned": "Class '{{classId}}' is not assigned to this student",
@@ -430,5 +434,33 @@
   },
   "retention": {
     "config_not_found": "Retention configuration not found"
+  },
+  "payment": {
+    "not_found": "Payment not found",
+    "below_minimum": "Payment amount must be at least €{{minAmount}}",
+    "advance_payments_not_allowed": "Advance payments are not currently allowed",
+    "already_voided": "This payment has already been voided",
+    "overdue_minimum_not_met": "For overdue invoices, at least {{minPercent}}% (€{{minAmount}}) must be paid",
+    "insufficient_credit": "Insufficient credit. Available: €{{available}}, Requested: €{{requested}}",
+    "invoice_not_found": "Invoice {{invoiceId}} not found",
+    "invoice_already_paid": "Invoice {{invoiceNumber}} is already fully paid",
+    "invoice_voided": "Invoice {{invoiceNumber}} has been voided and cannot be paid",
+    "payer_mismatch": "The selected invoices do not belong to this payer",
+    "no_payment_method": "At least one payment method is required",
+    "amount_mismatch": "The sum of payment methods does not match the amount to pay"
+  },
+  "reconciliation": {
+    "alreadyRunning": "A reconciliation is already in progress. Please wait for it to complete before starting a new one.",
+    "balanceMismatch": "Transaction blocked: Balance mismatch detected. Stored balance: €{{stored}}, Calculated balance: €{{calculated}}, Difference: €{{difference}}. Manual review required.",
+    "invoiceBalanceMismatch": "Transaction blocked: Invoice balance mismatch detected. Invoice {{invoiceNumber}}: Stored balance: €{{stored}}, Calculated balance: €{{calculated}}.",
+    "discrepancyNotFound": "Discrepancy not found",
+    "reconciliationRunNotFound": "Reconciliation run not found",
+    "ledgerChainBroken": "Ledger integrity error: Checksum chain broken. Entry {{entryId}} has invalid checksum.",
+    "entityNotFound": "Entity not found: {{entityType}} with ID {{entityId}}",
+    "invalidStatus": "Invalid status: {{status}}",
+    "cannotResolveWithoutNotes": "Cannot resolve discrepancy without resolution notes",
+    "runAlreadyCompleted": "Reconciliation run is already completed",
+    "runFailed": "Reconciliation run failed: {{error}}",
+    "verificationFailed": "Verification failed for {{entityType}} {{entityId}}: {{reason}}"
   }
 }

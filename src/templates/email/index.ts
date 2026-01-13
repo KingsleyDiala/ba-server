@@ -16,6 +16,10 @@ export { resetPasswordEmail, resetPasswordEmailPlainText } from "./resetPassword
 // Template functions - Invoices & Payments
 export { invoiceEmail, invoiceEmailPlainText } from "./invoice.js";
 export { paymentReminderEmail, paymentReminderEmailPlainText } from "./payment-reminder.js";
+export {
+  consolidatedPaymentReminderEmail,
+  consolidatedPaymentReminderEmailPlainText,
+} from "./consolidated-payment-reminder.js";
 export { creditNoteEmail, creditNoteEmailPlainText } from "./credit-note.js";
 export { invoiceVoidEmail, invoiceVoidEmailPlainText } from "./invoice-void.js";
 export { receiptEmail, receiptEmailPlainText } from "./receipt.js";
@@ -54,6 +58,9 @@ export type {
   // Invoice & Payment types
   InvoiceEmailData,
   PaymentReminderEmailData,
+  ConsolidatedReminderEmailData,
+  InvoiceSummaryData,
+  StudentInvoiceGroup,
   CreditNoteEmailData,
   InvoiceVoidEmailData,
   ReceiptEmailData,

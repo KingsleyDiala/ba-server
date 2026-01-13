@@ -251,7 +251,15 @@ const renderFooterContact = (company: EmailCompanyData): string => {
  * Build the complete email HTML using the base template
  */
 export function buildEmailTemplate(options: BaseEmailOptions, company: EmailCompanyData): string {
-  const { title, heading, headerImage, headerImageAlt, content, footerNote } = options;
+  const {
+    title,
+    heading,
+    headerImage,
+    headerImageAlt,
+    headerImageHeight = 100,
+    content,
+    footerNote,
+  } = options;
 
   // Default header image - 2FA/security themed
   const defaultHeaderImage = "https://cdn-icons-png.flaticon.com/512/17361/17361298.png";
@@ -336,7 +344,7 @@ export function buildEmailTemplate(options: BaseEmailOptions, company: EmailComp
                                                 <!-- Header Image -->
                                                 <tr>
                                                   <td class="fluid-img img-center pb-50" style="font-size: 0pt; line-height: 0pt; text-align: center; padding-bottom: 50px;">
-                                                    <img src="${imageUrl}" width="auto" height="200" border="0" alt="${imageAlt}" />
+                                                    <img src="${imageUrl}" width="auto" height="${headerImageHeight}" border="0" alt="${imageAlt}" />
                                                   </td>
                                                 </tr>
                                                 <!-- Heading -->

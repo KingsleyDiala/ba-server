@@ -287,5 +287,25 @@
     "cleanup_completed": "Datenbereinigung erfolgreich abgeschlossen",
     "logs_retrieved": "Aufbewahrungsprotokolle erfolgreich abgerufen",
     "log_stats_retrieved": "Protokollstatistiken erfolgreich abgerufen"
+  },
+  "payment": {
+    "recorded": "Zahlung erfolgreich erfasst",
+    "voided": "Zahlung erfolgreich storniert",
+    "credit_applied": "{{amount}} € Guthaben wurde angerechnet",
+    "overpayment_credited": "{{amount}} € Überzahlung wurde dem Konto gutgeschrieben"
+  },
+  "reconciliation": {
+    "runStarted": "Abstimmungslauf gestartet",
+    "runCompleted": "Abstimmung erfolgreich abgeschlossen. {{entitiesChecked}} Entitäten geprüft, {{discrepanciesFound}} Abweichungen gefunden.",
+    "discrepancyUpdated": "Diskrepanz wurde aktualisiert",
+    "discrepancyResolved": "Abweichung erfolgreich aufgelöst",
+    "discrepancyAcknowledged": "Abweichung als bekannt anerkannt",
+    "discrepancyUnderReview": "Abweichung zur Überprüfung markiert",
+    "verificationPassed": "Saldenverifizierung bestanden",
+    "dashboardRetrieved": "Abstimmungs-Dashboard erfolgreich abgerufen",
+    "discrepanciesRetrieved": "Abweichungen erfolgreich abgerufen",
+    "discrepancyRetrieved": "Abweichung erfolgreich abgerufen",
+    "runsRetrieved": "Abstimmungsläufe erfolgreich abgerufen",
+    "runRetrieved": "Abstimmungslauf erfolgreich abgerufen"
   }
 }
