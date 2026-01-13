@@ -23,7 +23,9 @@ const cacheWithExpiry = new Map<string, CacheEntry>();
  * Check if a URL points to an SVG file
  */
 export function isSvgUrl(url: string): boolean {
-  if (!url) return false;
+  if (!url) {
+    return false;
+  }
   const lowercaseUrl = url.toLowerCase();
   return lowercaseUrl.endsWith(".svg") || lowercaseUrl.includes(".svg?");
 }
@@ -40,7 +42,9 @@ export async function convertSvgToPngDataUri(
     background?: string;
   } = {}
 ): Promise<string> {
-  if (!svgUrl) return "";
+  if (!svgUrl) {
+    return "";
+  }
 
   // If not an SVG, return the original URL
   if (!isSvgUrl(svgUrl)) {
@@ -110,7 +114,9 @@ export async function convertSvgToPngDataUri(
  * Converts SVG to PNG, returns original URL for other formats
  */
 export async function getEmailCompatibleLogoUrl(logoUrl: string | null): Promise<string | null> {
-  if (!logoUrl) return null;
+  if (!logoUrl) {
+    return null;
+  }
 
   // If it's an SVG, convert to PNG data URI
   if (isSvgUrl(logoUrl)) {

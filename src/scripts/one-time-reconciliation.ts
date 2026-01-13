@@ -11,14 +11,13 @@
  * verification.
  */
 
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, ReconciliationTrigger } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 import { runFullReconciliation } from "@/services/db/fahrschule/reconciliation/fullReconciliationService.js";
 import {
   calculateStudentBalance,
   calculateBenefactorBalance,
 } from "@/services/db/fahrschule/reconciliation/balanceCalculator.js";
-import { ReconciliationTrigger } from "@prisma/client";
 
 const prisma = new PrismaClient();
 

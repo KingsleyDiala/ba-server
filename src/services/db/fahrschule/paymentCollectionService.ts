@@ -448,7 +448,9 @@ export async function getAdvancePaymentPreview(
   let invoiceToPartiallyPay: AdvancePaymentPreview["invoiceToPartiallyPay"] = undefined;
 
   for (const invoice of openInvoices) {
-    if (remainingPayment.lessThanOrEqualTo(0)) break;
+    if (remainingPayment.lessThanOrEqualTo(0)) {
+      break;
+    }
 
     const balanceDue = invoice.balanceDue;
 
@@ -759,7 +761,9 @@ export async function processPaymentCollection(
       let remainingFunds = totalFundsAvailable;
 
       for (const invoice of invoices) {
-        if (remainingFunds.lessThanOrEqualTo(0)) break;
+        if (remainingFunds.lessThanOrEqualTo(0)) {
+          break;
+        }
 
         const balanceDue = new Decimal(invoice.balance_due ?? 0);
         const amountToAllocate = Decimal.min(remainingFunds, balanceDue);

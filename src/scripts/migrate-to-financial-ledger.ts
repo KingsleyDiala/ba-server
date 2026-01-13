@@ -132,7 +132,9 @@ async function collectStudentEvents(studentId: string): Promise<FinancialEvent[]
 
   for (const invoice of invoices) {
     const amount = invoice.total_amount ? new Decimal(invoice.total_amount) : new Decimal(0);
-    if (amount.isZero()) continue;
+    if (amount.isZero()) {
+      continue;
+    }
 
     events.push({
       date: invoice.created_at,
@@ -158,7 +160,9 @@ async function collectStudentEvents(studentId: string): Promise<FinancialEvent[]
 
   for (const payment of payments) {
     const amount = payment.total_amount ? new Decimal(payment.total_amount) : new Decimal(0);
-    if (amount.isZero()) continue;
+    if (amount.isZero()) {
+      continue;
+    }
 
     events.push({
       date: payment.created_at,
@@ -184,9 +188,13 @@ async function collectStudentEvents(studentId: string): Promise<FinancialEvent[]
 
   for (const ct of creditTransactions) {
     // Skip if amount is null or 0
-    if (!ct.amount) continue;
+    if (!ct.amount) {
+      continue;
+    }
     const ctAmount = new Decimal(ct.amount);
-    if (ctAmount.isZero()) continue;
+    if (ctAmount.isZero()) {
+      continue;
+    }
 
     const entryType = mapCreditTransactionType(ct.type);
     const amount = ctAmount.abs(); // Always positive in ledger
@@ -225,7 +233,9 @@ async function collectBenefactorEvents(benefactorId: string): Promise<FinancialE
 
   for (const invoice of invoices) {
     const amount = invoice.total_amount ? new Decimal(invoice.total_amount) : new Decimal(0);
-    if (amount.isZero()) continue;
+    if (amount.isZero()) {
+      continue;
+    }
 
     events.push({
       date: invoice.created_at,
@@ -251,7 +261,9 @@ async function collectBenefactorEvents(benefactorId: string): Promise<FinancialE
 
   for (const payment of payments) {
     const amount = payment.total_amount ? new Decimal(payment.total_amount) : new Decimal(0);
-    if (amount.isZero()) continue;
+    if (amount.isZero()) {
+      continue;
+    }
 
     events.push({
       date: payment.created_at,
@@ -276,9 +288,13 @@ async function collectBenefactorEvents(benefactorId: string): Promise<FinancialE
   });
 
   for (const ct of creditTransactions) {
-    if (!ct.amount) continue;
+    if (!ct.amount) {
+      continue;
+    }
     const ctAmount = new Decimal(ct.amount);
-    if (ctAmount.isZero()) continue;
+    if (ctAmount.isZero()) {
+      continue;
+    }
 
     const entryType = mapCreditTransactionType(ct.type);
     const amount = ctAmount.abs();
@@ -311,7 +327,9 @@ async function createLedgerEntriesForEntity(
   events: FinancialEvent[],
   stats: MigrationStats
 ): Promise<void> {
-  if (events.length === 0) return;
+  if (events.length === 0) {
+    return;
+  }
 
   // Check for existing ledger entries
   const existingCount = await prisma.financialLedger.count({
@@ -371,9 +389,13 @@ async function createLedgerEntriesForEntity(
 
       stats.ledgerEntriesCreated++;
 
-      if (event.type === "invoice") stats.invoiceEntries++;
-      else if (event.type === "payment") stats.paymentEntries++;
-      else if (event.type === "credit_transaction") stats.creditTransactionEntries++;
+      if (event.type === "invoice") {
+        stats.invoiceEntries++;
+      } else if (event.type === "payment") {
+        stats.paymentEntries++;
+      } else if (event.type === "credit_transaction") {
+        stats.creditTransactionEntries++;
+      }
     } catch (error) {
       console.error(`    ❌ Failed to create ledger entry for ${event.referenceId}:`, error);
       stats.errors++;

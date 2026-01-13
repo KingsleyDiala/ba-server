@@ -479,7 +479,9 @@ async function verifyAllLedgerChains(
 
   // Verify student ledger chains
   for (const entry of studentEntries) {
-    if (!entry.student_id) continue;
+    if (!entry.student_id) {
+      continue;
+    }
 
     const result = await verifyLedgerChain("student", entry.student_id);
     entriesChecked++;
@@ -507,7 +509,9 @@ async function verifyAllLedgerChains(
 
   // Verify benefactor ledger chains
   for (const entry of benefactorEntries) {
-    if (!entry.benefactor_id) continue;
+    if (!entry.benefactor_id) {
+      continue;
+    }
 
     const result = await verifyLedgerChain("benefactor", entry.benefactor_id);
     entriesChecked++;
@@ -620,7 +624,9 @@ export async function getRunProgress(runId: string): Promise<{
     },
   });
 
-  if (!run) return null;
+  if (!run) {
+    return null;
+  }
 
   // Calculate percent complete based on status
   // If running, we estimate based on typical entity count (100 entities typical)

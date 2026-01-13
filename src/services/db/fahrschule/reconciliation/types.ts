@@ -3,8 +3,8 @@
  */
 
 import { Decimal } from "@prisma/client/runtime/library";
-import type { PrismaClient } from "@prisma/client";
 import {
+  type PrismaClient,
   LedgerEntryType,
   LedgerReferenceType,
   DiscrepancyEntityType,

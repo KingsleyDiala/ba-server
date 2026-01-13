@@ -305,7 +305,9 @@ function createCancellationPolicyValidationSchema(language: string = "en") {
     .refine(
       data => {
         // Validate that tier hours_before values are unique
-        if (!data.tiers || data.tiers.length === 0) return true;
+        if (!data.tiers || data.tiers.length === 0) {
+          return true;
+        }
         const hourValues = data.tiers.map(t => t.hours_before);
         const uniqueHours = new Set(hourValues);
         return uniqueHours.size === hourValues.length;
@@ -321,7 +323,9 @@ function createCancellationPolicyValidationSchema(language: string = "en") {
     .refine(
       data => {
         // Validate that tiers are in ascending order by hours_before
-        if (!data.tiers || data.tiers.length <= 1) return true;
+        if (!data.tiers || data.tiers.length <= 1) {
+          return true;
+        }
         const sortedTiers = [...data.tiers].sort((a, b) => a.hours_before - b.hours_before);
         return JSON.stringify(sortedTiers) === JSON.stringify(data.tiers);
       },

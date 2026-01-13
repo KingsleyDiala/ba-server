@@ -175,7 +175,9 @@ function findExamPriceItem(
     | null,
   examType: string
 ): { main_class_price: number; entry_type_id: string } | null {
-  if (!priceListItems) return null;
+  if (!priceListItems) {
+    return null;
+  }
 
   // Map exam types to possible entry type names
   const examNames =
