@@ -120,6 +120,13 @@ export const PERMISSIONS = {
   READ_ANALYTICS: "READ_ANALYTICS",
   READ_FINANCIAL_ANALYTICS: "READ_FINANCIAL_ANALYTICS",
   READ_OWN_ANALYTICS: "READ_OWN_ANALYTICS",
+
+  // Contacts Management (Granular CRUD)
+  CREATE_CONTACTS: "CREATE_CONTACTS",
+  READ_CONTACTS: "READ_CONTACTS",
+  UPDATE_CONTACTS: "UPDATE_CONTACTS",
+  DELETE_CONTACTS: "DELETE_CONTACTS",
+  MANAGE_CONTACTS: "MANAGE_CONTACTS", // Manage contact settings (auto-create, etc.)
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -215,6 +222,13 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.READ_ANALYTICS,
     PERMISSIONS.READ_FINANCIAL_ANALYTICS,
     PERMISSIONS.READ_OWN_ANALYTICS,
+  ],
+  Contacts: [
+    PERMISSIONS.CREATE_CONTACTS,
+    PERMISSIONS.READ_CONTACTS,
+    PERMISSIONS.UPDATE_CONTACTS,
+    PERMISSIONS.DELETE_CONTACTS,
+    PERMISSIONS.MANAGE_CONTACTS,
   ],
 } as const;
 
@@ -337,6 +351,12 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       // Analytics
       PERMISSIONS.READ_ANALYTICS,
       PERMISSIONS.READ_FINANCIAL_ANALYTICS,
+      // Contacts
+      PERMISSIONS.CREATE_CONTACTS,
+      PERMISSIONS.READ_CONTACTS,
+      PERMISSIONS.UPDATE_CONTACTS,
+      PERMISSIONS.DELETE_CONTACTS,
+      PERMISSIONS.MANAGE_CONTACTS,
     ],
   },
   {
@@ -411,6 +431,12 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       // Analytics
       PERMISSIONS.READ_ANALYTICS,
       PERMISSIONS.READ_FINANCIAL_ANALYTICS,
+      // Contacts
+      PERMISSIONS.CREATE_CONTACTS,
+      PERMISSIONS.READ_CONTACTS,
+      PERMISSIONS.UPDATE_CONTACTS,
+      PERMISSIONS.DELETE_CONTACTS,
+      PERMISSIONS.MANAGE_CONTACTS,
     ],
   },
   {
@@ -461,6 +487,10 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.READ_FAHRSCHULE,
       // Analytics
       PERMISSIONS.READ_ANALYTICS,
+      // Contacts (limited - can create and read/update)
+      PERMISSIONS.CREATE_CONTACTS,
+      PERMISSIONS.READ_CONTACTS,
+      PERMISSIONS.UPDATE_CONTACTS,
     ],
   },
   {
@@ -489,6 +519,8 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.READ_FAHRSCHULE,
       // Analytics (own data only)
       PERMISSIONS.READ_OWN_ANALYTICS,
+      // Contacts (read only)
+      PERMISSIONS.READ_CONTACTS,
     ],
   },
   {
@@ -623,6 +655,13 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [PERMISSIONS.READ_ANALYTICS]: "Analysen und Berichte anzeigen",
   [PERMISSIONS.READ_FINANCIAL_ANALYTICS]: "Finanzanalysen anzeigen",
   [PERMISSIONS.READ_OWN_ANALYTICS]: "Eigene Analysen anzeigen",
+
+  // Contacts
+  [PERMISSIONS.CREATE_CONTACTS]: "Neue Kontakte erstellen",
+  [PERMISSIONS.READ_CONTACTS]: "Kontakte anzeigen",
+  [PERMISSIONS.UPDATE_CONTACTS]: "Bestehende Kontakte bearbeiten",
+  [PERMISSIONS.DELETE_CONTACTS]: "Kontakte löschen",
+  [PERMISSIONS.MANAGE_CONTACTS]: "Kontakteinstellungen verwalten",
 };
 
 // ============================================================================

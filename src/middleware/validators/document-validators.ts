@@ -381,7 +381,6 @@ export const validateDocumentQuery = expressAsyncHandler(
             "DATA_PROTECTION",
             "CONSENT_FORM",
             "COST_ESTIMATE",
-            "INVOICE",
             "CERTIFICATE",
             "OTHER",
           ])

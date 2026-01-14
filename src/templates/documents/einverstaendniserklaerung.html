@@ -10,6 +10,10 @@
         size: A4;
       }
 
+      @page :first {
+        margin-top: 0.5cm;
+      }
+
       body {
         font-family: Arial, sans-serif;
         font-size: 11px;
@@ -21,15 +25,20 @@
 
       .header {
         text-align: center;
-        margin-bottom: 25px;
+        margin-bottom: 12px;
         border-bottom: 2px solid #333;
-        padding-bottom: 10px;
+        padding-bottom: 8px;
       }
 
       .header h1 {
         font-size: 16px;
         font-weight: bold;
         margin: 0;
+      }
+
+      .header p {
+        margin: 4px 0 0 0;
+        font-size: 11px;
       }
 
       .business-info {
@@ -313,7 +322,8 @@
         (Erziehungsberechtigte/r)
       </div>
     </div>
-    {{/if}} {{else}}
+    {{/if}}
+    {{else}}
     <div class="signature-section">
       <div class="signature-box">
         {{student.city}}, den {{document.generated_date}}<br /><br />
@@ -321,7 +331,11 @@
         {{student.first_name}} {{student.last_name}}<br />
         (Fahrschüler/in)
       </div>
+    </div>
+    {{/if}}
 
+    <!-- Driving school signature - always shown for both minors and adults -->
+    <div class="signature-section">
       <div class="signature-box">
         {{branch.city}}, den {{document.generated_date}}<br /><br />
         _________________________________<br />
@@ -329,16 +343,11 @@
         (Fahrschule)
       </div>
     </div>
-    {{/if}}
 
     <div class="footer">
       <strong>Aufbewahrung:</strong><br />
       Diese Einverständniserklärung wird gemäß den gesetzlichen Bestimmungen aufbewahrt und nach
-      Ablauf der Aufbewahrungsfrist ordnungsgemäß vernichtet.<br /><br />
-
-      <strong>Dokument-ID:</strong> {{document.id}}<br />
-      <strong>Erstellt am:</strong> {{document.generated_date}}<br />
-      <strong>Gültig bis:</strong> {{consent.valid_until}}
+      Ablauf der Aufbewahrungsfrist ordnungsgemäß vernichtet.
     </div>
   </body>
 </html>

@@ -131,15 +131,6 @@ describe("document-validation-helper", () => {
         expect(mockCustom).toHaveBeenCalledWith("appointment.cost_estimate_required");
       });
 
-      it("should translate INVOICE", () => {
-        const serviceMessages = { custom: mockCustom } as any;
-        const missingDocs = [{ document_type: "INVOICE" }];
-
-        translateDocumentTypes(missingDocs, serviceMessages);
-
-        expect(mockCustom).toHaveBeenCalledWith("appointment.invoice_required");
-      });
-
       it("should translate CERTIFICATE", () => {
         const serviceMessages = { custom: mockCustom } as any;
         const missingDocs = [{ document_type: "CERTIFICATE" }];

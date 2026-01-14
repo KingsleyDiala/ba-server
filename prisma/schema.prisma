@@ -394,6 +394,17 @@ model Student {
   payment_records            PaymentRecord[]              @relation("PaymentRecordStudent")
   financial_ledger           FinancialLedger[]            @relation("StudentFinancialLedger")
 
+  // Guardian information (required for minors)
+  guardian_name              String?                      @db.VarChar(200)
+  guardian_phone             String?                      @db.VarChar(50)
+  guardian_email             String?                      @db.VarChar(255)
+  guardian_relationship      String?                      @db.VarChar(100)
+
+  // Second guardian (optional, for joint custody)
+  second_guardian_name       String?                      @db.VarChar(200)
+  second_guardian_phone      String?                      @db.VarChar(50)
+  second_guardian_relationship String?                    @db.VarChar(100)
+
   // Analytics indexes
   @@index([created_at, branch_id])
   @@index([status, branch_id])
@@ -555,11 +566,14 @@ model Branch {
   cancellation_window_hours     Int                 @default(24)
   late_cancellation_fee_percent Int                 @default(100)
   no_show_fee_percent           Int                 @default(100)
+  owner_name                    String?             @db.VarChar(200)
   benefactors                   Benefactor[]
   instructors                   DrivingInstructor[]
   students                      Student[]
   courses                       TrainingCourse[]
   document_templates            DocumentTemplate[]  @relation("BranchToDocumentTemplate")
+  contacts                      Contact[]
+  contact_tags                  ContactTag[]
 }
 
 model File {
@@ -2101,7 +2115,6 @@ enum DocumentType {
   DATA_PROTECTION
   CONSENT_FORM
   COST_ESTIMATE
-  INVOICE
   CERTIFICATE
   OTHER
 }
@@ -2635,4 +2648,178 @@ enum ReconciliationTrigger {
   MANUAL // Admin triggered
   TRANSACTION // Pre-transaction check
   MIGRATION // One-time script
+}
+
+// ============================================================
+// CONTACTS APP
+// ============================================================
+
+enum ContactEmailLabel {
+  PRIMARY
+  WORK
+  PERSONAL
+  OTHER
+}
+
+enum ContactPhoneLabel {
+  MOBILE
+  WORK
+  HOME
+  FAX
+  OTHER
+}
+
+enum ContactEntityType {
+  STUDENT
+  INSTRUCTOR
+  BENEFACTOR
+}
+
+enum GuardianRelationType {
+  PARENT
+  GUARDIAN
+  LEGAL_REPRESENTATIVE
+  EMERGENCY_CONTACT
+}
+
+model Contact {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  first_name  String    @db.VarChar(50)
+  last_name   String    @db.VarChar(50)
+  company     String?   @db.VarChar(100)
+  position    String?   @db.VarChar(100)
+  birthday    DateTime? @db.Timestamp(6)
+  notes       String?   @db.Text
+  avatar_url  String?   @db.VarChar(500)
+  is_favorite Boolean   @default(false)
+  street      String?   @db.VarChar(100)
+  city        String?   @db.VarChar(50)
+  postal_code String?   @db.VarChar(10)
+  country     String?   @db.VarChar(50)
+  branch_id   String?   @db.VarChar(50)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime? @updatedAt
+  deleted_at  DateTime? @db.Timestamp(6)
+  archived_at DateTime? @db.Timestamp(6)
+
+  branch       Branch?                @relation(fields: [branch_id], references: [id])
+  emails       ContactEmail[]
+  phones       ContactPhone[]
+  tags         ContactTagAssignment[]
+  entity_links ContactEntityLink[]
+  guardian_of  ContactGuardianLink[]
+
+  @@index([first_name, last_name])
+  @@index([deleted_at])
+  @@index([branch_id])
+  @@map("contacts")
+}
+
+model ContactEmail {
+  id         String            @id @default(uuid()) @db.VarChar(36)
+  contact_id String            @db.VarChar(36)
+  email      String            @db.VarChar(100)
+  label      ContactEmailLabel @default(PRIMARY)
+  is_primary Boolean           @default(false)
+  created_at DateTime          @default(now()) @db.Timestamp(6)
+  updated_at DateTime?         @updatedAt
+  deleted_at DateTime?         @db.Timestamp(6)
+
+  contact Contact @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([contact_id])
+  @@map("contact_emails")
+}
+
+model ContactPhone {
+  id         String            @id @default(uuid()) @db.VarChar(36)
+  contact_id String            @db.VarChar(36)
+  phone      String            @db.VarChar(30)
+  label      ContactPhoneLabel @default(MOBILE)
+  is_primary Boolean           @default(false)
+  created_at DateTime          @default(now()) @db.Timestamp(6)
+  updated_at DateTime?         @updatedAt
+  deleted_at DateTime?         @db.Timestamp(6)
+
+  contact Contact @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+
+  @@index([phone])
+  @@index([contact_id])
+  @@map("contact_phones")
+}
+
+model ContactTag {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  name       String    @db.VarChar(50)
+  color      String    @db.VarChar(7) // Hex color code
+  branch_id  String?   @db.VarChar(50)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
+  deleted_at DateTime? @db.Timestamp(6)
+
+  branch   Branch?                @relation(fields: [branch_id], references: [id])
+  contacts ContactTagAssignment[]
+
+  @@unique([name, branch_id])
+  @@index([deleted_at])
+  @@map("contact_tags")
+}
+
+model ContactTagAssignment {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  contact_id String   @db.VarChar(36)
+  tag_id     String   @db.VarChar(36)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  contact Contact    @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+  tag     ContactTag @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+
+  @@unique([contact_id, tag_id])
+  @@map("contact_tag_assignments")
+}
+
+model ContactEntityLink {
+  id           String            @id @default(uuid()) @db.VarChar(36)
+  contact_id   String            @db.VarChar(36)
+  entity_type  ContactEntityType
+  entity_id    String            @db.VarChar(50)
+  relationship String?           @db.VarChar(50) // e.g., "emergency", "employer"
+  created_at   DateTime          @default(now()) @db.Timestamp(6)
+  updated_at   DateTime?         @updatedAt
+  deleted_at   DateTime?         @db.Timestamp(6)
+
+  contact Contact @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+
+  @@unique([contact_id, entity_type, entity_id])
+  @@index([entity_type, entity_id])
+  @@map("contact_entity_links")
+}
+
+model ContactGuardianLink {
+  id                String               @id @default(uuid()) @db.VarChar(36)
+  contact_id        String               @db.VarChar(36)
+  student_id        String               @db.VarChar(10)
+  relationship_type GuardianRelationType @default(PARENT)
+  is_primary        Boolean              @default(false)
+  created_at        DateTime             @default(now()) @db.Timestamp(6)
+  updated_at        DateTime?            @updatedAt
+
+  contact Contact @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+
+  @@unique([contact_id, student_id])
+  @@index([student_id])
+  @@map("contact_guardian_links")
+}
+
+model ContactAutoCreateSettings {
+  id          String            @id @default(uuid()) @db.VarChar(36)
+  entity_type ContactEntityType
+  enabled     Boolean           @default(false)
+  branch_id   String?           @db.VarChar(50)
+  created_at  DateTime          @default(now()) @db.Timestamp(6)
+  updated_at  DateTime?         @updatedAt
+
+  @@unique([entity_type, branch_id])
+  @@map("contact_auto_create_settings")
 }

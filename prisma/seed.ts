@@ -5,7 +5,7 @@ import {
   PERMISSION_DESCRIPTIONS,
   ROLE_DEFINITIONS,
   getPermissionCategory,
-} from "../src/constants/rbac.js";
+} from "../src/constants/rbac";
 
 const prisma = new PrismaClient();
 

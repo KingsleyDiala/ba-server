@@ -29,8 +29,6 @@ export function translateDocumentTypes(
           return serviceMessages.custom("appointment.consent_form_required");
         case "COST_ESTIMATE":
           return serviceMessages.custom("appointment.cost_estimate_required");
-        case "INVOICE":
-          return serviceMessages.custom("appointment.invoice_required");
         case "CERTIFICATE":
           return serviceMessages.custom("appointment.certificate_required");
         case "OTHER":

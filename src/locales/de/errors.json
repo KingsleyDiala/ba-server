@@ -261,7 +261,6 @@
     "exam_application_required": "Prüfungsantrag",
     "consent_form_required": "Einverständniserklärung",
     "cost_estimate_required": "Kostenvoranschlag",
-    "invoice_required": "Rechnung",
     "certificate_required": "Zertifikat",
     "other_document_required": "Dokument",
     "appointment_conflict": "Der Termin überschneidet sich mit einem anderen Termin: {{appointmentType}} der für den {{date}} von {{startTime}} bis {{endTime}} Uhr angesetzt ist. Wähle einen anderen Termin.",
@@ -336,7 +335,8 @@
     "theory_progress_transferred": "{{count}} Theoriestunde(n) wurden von vorheriger Ausbildung ({{sourceClasses}}) zur Klasse '{{classN}}' übertragen. Diese Stunden müssen nicht wiederholt werden.",
     "license_application_creation_failed": "{{count}} Antrag/Anträge konnten nicht erstellt werden. Diese können manuell erstellt werden.",
     "license_application_creation_failed_general": "Antragserstellung fehlgeschlagen. Anträge können manuell erstellt werden.",
-    "license_applications_restored": "{{count}} frühere(r) Antrag/Anträge aus dem Archiv wiederhergestellt."
+    "license_applications_restored": "{{count}} frühere(r) Antrag/Anträge aus dem Archiv wiederhergestellt.",
+    "guardian_required_for_minor": "Für minderjährige Fahrschüler sind Erziehungsberechtigten-Informationen erforderlich. Fehlende Felder: {{fields}}"
   },
   "license": {
     "license_not_found": "Führerschein nicht gefunden",

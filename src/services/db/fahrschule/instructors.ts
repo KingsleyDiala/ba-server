@@ -394,6 +394,36 @@ async function createInstructor({
     },
   });
 
+  // =================================================================
+  // AUTO-CREATE CONTACT
+  // Creates a contact record linked to this instructor
+  // This runs asynchronously and won't block instructor creation
+  // =================================================================
+  import("./contact-service.js")
+    .then(async ({ autoCreateContactForEntity }) => {
+      const { ContactEntityType } = await import("@prisma/client");
+      await autoCreateContactForEntity({
+        entity_type: ContactEntityType.INSTRUCTOR,
+        entity_id: record.id,
+        first_name: record.first_name,
+        last_name: record.last_name,
+        email: record.email,
+        phone: record.telephone,
+        street: record.address,
+        city: record.city,
+        postal_code: record.postcode,
+        country: record.country,
+        birthday: record.birthday,
+        branch_id: null, // Instructors don't have branch_id field
+      });
+    })
+    .catch(contactError => {
+      console.error(
+        `⚠️  Failed to auto-create contact for instructor ${record.id}:`,
+        contactError instanceof Error ? contactError.message : contactError
+      );
+    });
+
   return record;
 }
 

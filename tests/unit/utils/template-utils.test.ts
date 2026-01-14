@@ -21,7 +21,6 @@ type DocumentType =
   | "DATA_PROTECTION"
   | "CONSENT_FORM"
   | "COST_ESTIMATE"
-  | "INVOICE"
   | "CERTIFICATE"
   | "OTHER";
 
@@ -86,11 +85,6 @@ describe("template-utils", () => {
         expect(result).toBe("Cost estimate");
       });
 
-      it("should return English description for INVOICE", () => {
-        const result = getDocumentTypeDescription("INVOICE", "en");
-        expect(result).toBe("Invoice or bill");
-      });
-
       it("should return English description for CERTIFICATE", () => {
         const result = getDocumentTypeDescription("CERTIFICATE", "en");
         expect(result).toBe("Certificate or confirmation");
@@ -121,11 +115,6 @@ describe("template-utils", () => {
       it("should return German description for DATA_PROTECTION", () => {
         const result = getDocumentTypeDescription("DATA_PROTECTION", "de");
         expect(result).toBe("Datenschutzerklärung");
-      });
-
-      it("should return German description for INVOICE", () => {
-        const result = getDocumentTypeDescription("INVOICE", "de");
-        expect(result).toBe("Rechnung");
       });
 
       it("should return German description for OTHER", () => {

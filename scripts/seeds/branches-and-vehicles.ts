@@ -12,6 +12,7 @@ async function seedBranches() {
       is_active: true,
       email: "artern@ba-fahrschule.de",
       phone: "+49 3466 123456",
+      owner_name: "BA Fahrschule",
     },
     {
       name: "Bad Frankenhausen Niederlassung",
@@ -22,6 +23,7 @@ async function seedBranches() {
       is_active: true,
       email: "bad-frankenhausen@ba-fahrschule.de",
       phone: "+49 34671 987654",
+      owner_name: "BA Fahrschule",
     },
     {
       name: "Erfurt Niederlassung",
@@ -32,6 +34,7 @@ async function seedBranches() {
       is_active: true,
       email: "erfurt@ba-fahrschule.de",
       phone: "+49 361 555123",
+      owner_name: "BA Fahrschule",
     },
     {
       name: "Schlossvipach Niederlassung",
@@ -42,6 +45,7 @@ async function seedBranches() {
       is_active: true,
       email: "schlossvippach@ba-fahrschule.de",
       phone: "+49 36202 789012",
+      owner_name: "BA Fahrschule",
     },
     {
       name: "Sömmerda",
@@ -52,6 +56,7 @@ async function seedBranches() {
       is_active: true,
       email: "soemmerda@ba-fahrschule.de",
       phone: "+49 3634 345678",
+      owner_name: "BA Fahrschule",
     },
   ];
 
@@ -66,6 +71,7 @@ async function seedBranches() {
         is_active: branch.is_active,
         email: branch.email,
         phone: branch.phone,
+        owner_name: branch.owner_name,
       },
       create: {
         name: branch.name,
@@ -76,6 +82,7 @@ async function seedBranches() {
         is_active: branch.is_active,
         email: branch.email,
         phone: branch.phone,
+        owner_name: branch.owner_name,
       },
     });
 

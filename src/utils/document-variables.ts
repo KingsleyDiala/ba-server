@@ -63,6 +63,21 @@ export function getDataProtectionVariables(
 }
 
 /**
+ * Calculate exact age from birthdate
+ */
+function calculateAge(birthDate: Date, today: Date): number {
+  const age = today.getFullYear() - birthDate.getFullYear();
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+  const dayDiff = today.getDate() - birthDate.getDate();
+
+  // If birthday hasn't occurred yet this year, subtract 1
+  if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
+    return age - 1;
+  }
+  return age;
+}
+
+/**
  * Generate variables for EINVERSTAENDNISERKLAERUNG document type
  * Note: This function assumes student.branch is validated and exists
  */
@@ -75,11 +90,12 @@ export function getConsentDeclarationVariables(
   // Calculate if student is minor (under 18)
   const birthDate = new Date(student.birthday);
   const today = new Date();
-  const age = today.getFullYear() - birthDate.getFullYear();
-  const isMinor =
-    age < 18 ||
-    (age === 18 &&
-      today < new Date(birthDate.getFullYear() + 18, birthDate.getMonth(), birthDate.getDate()));
+  const age = calculateAge(birthDate, today);
+  const isMinor = age < 18;
+
+  // Calculate valid_until dynamically (1 year from generation)
+  const validUntil = new Date();
+  validUntil.setFullYear(validUntil.getFullYear() + 1);
 
   return {
     // Branch information
@@ -90,17 +106,17 @@ export function getConsentDeclarationVariables(
       phone: branch.phone || "",
       address: branch.address || "",
       postcode: branch.postcode || "",
-      owner_name: "Herr/Frau [Inhaber Name]", // Placeholder for now as requested
+      owner_name: branch.owner_name || branch.name || "", // Use branch owner_name, fallback to branch name
     },
-    // Consent information - fixed values as requested
+    // Consent information - dynamic values
     consent: {
       newsletter: false,
-      valid_until: "2026-04-30",
+      valid_until: formatDate(validUntil), // Dynamic: 1 year from generation
       medical_disclosure: true,
       special_agreements: "Keine besonderen Vereinbarungen.",
       medication_disclosure: true,
     },
-    // Student information
+    // Student information with real guardian data
     student: {
       city: student.city || "",
       email: student.email || "",
@@ -112,26 +128,26 @@ export function getConsentDeclarationVariables(
       birth_date: formatDate(birthDate),
       first_name: student.first_name || "",
       birth_place: student.place_of_birth || "",
-      guardian_name: isMinor ? "Erziehungsberechtigte(r)" : "", // Placeholder since guardian_name doesn't exist in schema
-      has_second_guardian: false, // Set to false as requested
-      second_guardian_name: "",
+      // Real guardian data from database
+      guardian_name: student.guardian_name || "",
+      guardian_phone: student.guardian_phone || "",
+      guardian_email: student.guardian_email || "",
+      guardian_relationship: student.guardian_relationship || "",
+      has_second_guardian: !!student.second_guardian_name,
+      second_guardian_name: student.second_guardian_name || "",
+      second_guardian_phone: student.second_guardian_phone || "",
+      second_guardian_relationship: student.second_guardian_relationship || "",
     },
     // Document information
     document: {
       id: documentId,
       generated_date: formatDate(new Date()),
     },
-    // Emergency contact - for minors only
-    emergency: isMinor
-      ? {
-          contact_name: "Erziehungsberechtigte(r)", // Placeholder since guardian info not in schema
-          relationship: "Erziehungsberechtigte(r)",
-          contact_phone: student.telephone || "",
-        }
-      : {
-          contact_name: "",
-          relationship: "",
-          contact_phone: "",
-        },
+    // Emergency contact - use guardian data for minors, otherwise empty
+    emergency: {
+      contact_name: student.guardian_name || "",
+      relationship: student.guardian_relationship || "",
+      contact_phone: student.guardian_phone || student.telephone || "",
+    },
   };
 }

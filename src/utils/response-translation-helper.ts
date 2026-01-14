@@ -151,6 +151,43 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
     },
 
     // =========================================================================
+    // Contact Messages
+    // =========================================================================
+    contact: {
+      // Contact CRUD
+      contactsRetrieved: () => tSuccess("contact.contacts_retrieved"),
+      contactRetrieved: () => tSuccess("contact.contact_retrieved"),
+      contactCreated: () => tSuccess("contact.contact_created"),
+      contactUpdated: () => tSuccess("contact.contact_updated"),
+      contactDeleted: () => tSuccess("contact.contact_deleted"),
+      contactsDeleted: (count: number) => tSuccess("contact.contacts_deleted", { count }),
+      // Favorites
+      addedToFavorites: () => tSuccess("contact.added_to_favorites"),
+      removedFromFavorites: () => tSuccess("contact.removed_from_favorites"),
+      // Duplicates
+      duplicatesFound: (count: number) => tSuccess("contact.duplicates_found", { count }),
+      noDuplicatesFound: () => tSuccess("contact.no_duplicates_found"),
+      // Stats
+      statsRetrieved: () => tSuccess("contact.stats_retrieved"),
+      // Entity links
+      entityLinkAdded: () => tSuccess("contact.entity_link_added"),
+      entityLinkRemoved: () => tSuccess("contact.entity_link_removed"),
+      // Guardian links
+      guardianLinkAdded: () => tSuccess("contact.guardian_link_added"),
+      guardianLinkRemoved: () => tSuccess("contact.guardian_link_removed"),
+      // Tags
+      tagsRetrieved: () => tSuccess("contact.tags_retrieved"),
+      tagRetrieved: () => tSuccess("contact.tag_retrieved"),
+      tagCreated: () => tSuccess("contact.tag_created"),
+      tagUpdated: () => tSuccess("contact.tag_updated"),
+      tagDeleted: () => tSuccess("contact.tag_deleted"),
+      tagsDeleted: (count: number) => tSuccess("contact.tags_deleted", { count }),
+      tagsUpdated: () => tSuccess("contact.tags_updated"),
+      predefinedTagsCreated: (count: number) =>
+        tSuccess("contact.predefined_tags_created", { count }),
+    },
+
+    // =========================================================================
     // Document Messages
     // =========================================================================
     document: {

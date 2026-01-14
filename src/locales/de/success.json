@@ -307,5 +307,30 @@
     "discrepancyRetrieved": "Abweichung erfolgreich abgerufen",
     "runsRetrieved": "Abstimmungsläufe erfolgreich abgerufen",
     "runRetrieved": "Abstimmungslauf erfolgreich abgerufen"
+  },
+  "contact": {
+    "contacts_retrieved": "Kontakte erfolgreich abgerufen",
+    "contact_retrieved": "Kontakt erfolgreich abgerufen",
+    "contact_created": "Kontakt erfolgreich erstellt",
+    "contact_updated": "Kontakt erfolgreich aktualisiert",
+    "contact_deleted": "Kontakt erfolgreich gelöscht",
+    "contacts_deleted": "{{count}} Kontakt(e) erfolgreich gelöscht",
+    "added_to_favorites": "Zu Favoriten hinzugefügt",
+    "removed_from_favorites": "Aus Favoriten entfernt",
+    "duplicates_found": "{{count}} mögliche(s) Duplikat(e) gefunden",
+    "no_duplicates_found": "Keine Duplikate gefunden",
+    "stats_retrieved": "Kontaktstatistiken erfolgreich abgerufen",
+    "entity_link_added": "Verknüpfung hinzugefügt",
+    "entity_link_removed": "Verknüpfung entfernt",
+    "guardian_link_added": "Vormundschaft hinzugefügt",
+    "guardian_link_removed": "Vormundschaft entfernt",
+    "tags_retrieved": "Tags erfolgreich abgerufen",
+    "tag_retrieved": "Tag erfolgreich abgerufen",
+    "tag_created": "Tag erfolgreich erstellt",
+    "tag_updated": "Tag erfolgreich aktualisiert",
+    "tag_deleted": "Tag erfolgreich gelöscht",
+    "tags_deleted": "{{count}} Tag(s) erfolgreich gelöscht",
+    "tags_updated": "Tags erfolgreich aktualisiert",
+    "predefined_tags_created": "{{count}} vordefinierte Tags erstellt"
   }
 }

@@ -92,3 +92,57 @@ export const trainingAppointmentInclude: Prisma.TrainingAppointmentInclude = {
   product: true,
   vehicle: true,
 };
+
+// Contact include objects
+export const contactInclude: Prisma.ContactInclude = {
+  branch: true,
+  emails: {
+    where: { deleted_at: null },
+    orderBy: [{ is_primary: "desc" }, { created_at: "asc" }],
+  },
+  phones: {
+    where: { deleted_at: null },
+    orderBy: [{ is_primary: "desc" }, { created_at: "asc" }],
+  },
+  tags: {
+    include: {
+      tag: true,
+    },
+  },
+  entity_links: {
+    where: { deleted_at: null },
+  },
+  guardian_of: true,
+};
+
+export const contactListInclude: Prisma.ContactInclude = {
+  emails: {
+    where: { deleted_at: null, is_primary: true },
+    take: 1,
+  },
+  phones: {
+    where: { deleted_at: null, is_primary: true },
+    take: 1,
+  },
+  tags: {
+    include: {
+      tag: true,
+    },
+  },
+};
+
+export const contactTagInclude: Prisma.ContactTagInclude = {
+  branch: true,
+  contacts: {
+    include: {
+      contact: {
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+          avatar_url: true,
+        },
+      },
+    },
+  },
+};

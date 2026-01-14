@@ -298,9 +298,9 @@
     <div class="signature-section">
       <div class="signature-box">
         {{branch.city}}, den {{document.generated_date}}<br /><br />
-        _________________________________<br />
-        {{branch.owner_name}}<br />
-        (Fahrschulinhaber/Fahrlehrer)
+        <div class="signature-placeholder" data-type="drivingSchool" data-width="150" data-height="75">
+          <div class="signature-label">{{branch.owner_name}}<br />(Fahrschulinhaber/Fahrlehrer)</div>
+        </div>
       </div>
 
       <div class="signature-box">

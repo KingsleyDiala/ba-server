@@ -302,5 +302,30 @@
     "discrepancyRetrieved": "Discrepancy retrieved successfully",
     "runsRetrieved": "Reconciliation runs retrieved successfully",
     "runRetrieved": "Reconciliation run retrieved successfully"
+  },
+  "contact": {
+    "contacts_retrieved": "Contacts retrieved successfully",
+    "contact_retrieved": "Contact retrieved successfully",
+    "contact_created": "Contact created successfully",
+    "contact_updated": "Contact updated successfully",
+    "contact_deleted": "Contact deleted successfully",
+    "contacts_deleted": "{{count}} contact(s) deleted successfully",
+    "added_to_favorites": "Added to favorites",
+    "removed_from_favorites": "Removed from favorites",
+    "duplicates_found": "{{count}} possible duplicate(s) found",
+    "no_duplicates_found": "No duplicates found",
+    "stats_retrieved": "Contact statistics retrieved successfully",
+    "entity_link_added": "Entity link added",
+    "entity_link_removed": "Entity link removed",
+    "guardian_link_added": "Guardian link added",
+    "guardian_link_removed": "Guardian link removed",
+    "tags_retrieved": "Tags retrieved successfully",
+    "tag_retrieved": "Tag retrieved successfully",
+    "tag_created": "Tag created successfully",
+    "tag_updated": "Tag updated successfully",
+    "tag_deleted": "Tag deleted successfully",
+    "tags_deleted": "{{count}} tag(s) deleted successfully",
+    "tags_updated": "Tags updated successfully",
+    "predefined_tags_created": "{{count}} predefined tags created"
   }
 }

@@ -97,6 +97,41 @@ async function createBenefactor(data: CreateUpdateRequestBody & { students?: str
     include: benefactorInclude,
   });
 
+  // =================================================================
+  // AUTO-CREATE CONTACT
+  // Creates a contact record linked to this benefactor
+  // This runs asynchronously and won't block benefactor creation
+  // =================================================================
+  import("./contact-service.js")
+    .then(async ({ autoCreateContactForEntity }) => {
+      const { ContactEntityType } = await import("@prisma/client");
+      // Benefactors have a single 'name' field, so we split it for contact
+      const nameParts = record.name.split(" ");
+      const firstName = nameParts[0] || "";
+      const lastName = nameParts.slice(1).join(" ") || nameParts[0] || "";
+      await autoCreateContactForEntity({
+        entity_type: ContactEntityType.BENEFACTOR,
+        entity_id: record.id,
+        first_name: firstName,
+        last_name: lastName,
+        email: record.email,
+        phone: record.telephone,
+        street: record.address,
+        city: record.city,
+        postal_code: record.postcode,
+        country: null,
+        birthday: null,
+        branch_id: record.branch_id,
+        company: record.name, // Use the full name as company for benefactors
+      });
+    })
+    .catch(contactError => {
+      console.error(
+        `⚠️  Failed to auto-create contact for benefactor ${record.id}:`,
+        contactError instanceof Error ? contactError.message : contactError
+      );
+    });
+
   return record;
 }
 

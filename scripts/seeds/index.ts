@@ -8,6 +8,7 @@ import { seedDocumentLayoutConfig } from "./document-layout-config.js";
 import { seedTrainingHoursData } from "./training-hours.js";
 import { seedDefaultPriceList } from "./default-price-list.js";
 import { seedDataRetentionConfigs } from "./data-retention.js";
+import { seedDocumentTemplates } from "./document-templates.js";
 
 // Initialize Prisma Client
 const prisma = new PrismaClient();
@@ -49,6 +50,9 @@ export async function runAllSeeds() {
     console.log("\n9. Seeding data retention configurations...");
     await seedDataRetentionConfigs();
 
+    console.log("\n10. Seeding document templates...");
+    await seedDocumentTemplates();
+
     console.log("\n==========================================");
     console.log("All seeds completed successfully!");
     console.log("==========================================");
@@ -83,6 +87,7 @@ async function printSummary() {
       prisma.trainingHours.count(),
       prisma.priceList.count({ where: { deleted_at: null } }),
       prisma.priceListItem.count({ where: { deleted_at: null } }),
+      prisma.documentTemplate.count({ where: { deleted_at: null } }),
     ]);
 
     const [
@@ -96,6 +101,7 @@ async function printSummary() {
       trainingHours,
       priceLists,
       priceListItems,
+      documentTemplates,
     ] = counts;
 
     console.log(`Tax Rates: ${taxRates}`);
@@ -108,6 +114,7 @@ async function printSummary() {
     console.log(`Training Hours Configs: ${trainingHours}`);
     console.log(`Price Lists: ${priceLists}`);
     console.log(`Price List Items: ${priceListItems}`);
+    console.log(`Document Templates: ${documentTemplates}`);
 
     console.log("-------------------");
   } catch (error) {

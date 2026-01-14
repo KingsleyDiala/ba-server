@@ -32,6 +32,63 @@ function getMessages(language?: string) {
 }
 
 /**
+ * Calculate if a person is a minor (under 18) based on birthday
+ */
+function calculateIsMinor(birthday: Date | string | null | undefined): boolean {
+  if (!birthday) return false;
+
+  const today = new Date();
+  const birthDate = new Date(birthday);
+
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+  const dayDiff = today.getDate() - birthDate.getDate();
+
+  // If birthday hasn't occurred yet this year, subtract 1
+  if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
+    age -= 1;
+  }
+
+  return age < 18;
+}
+
+/**
+ * Validate guardian fields are provided for minor students (under 18)
+ * @throws BadRequestError if guardian info is missing for minors
+ */
+function validateGuardianForMinor(
+  birthday: Date | string | null | undefined,
+  guardianName: string | null | undefined,
+  guardianPhone: string | null | undefined,
+  guardianRelationship: string | null | undefined,
+  messages: ReturnType<typeof getMessages>
+): void {
+  const isMinor = calculateIsMinor(birthday);
+
+  if (isMinor) {
+    const missingFields: string[] = [];
+
+    if (!guardianName || guardianName.trim() === "") {
+      missingFields.push("guardian_name");
+    }
+    if (!guardianPhone || guardianPhone.trim() === "") {
+      missingFields.push("guardian_phone");
+    }
+    if (!guardianRelationship || guardianRelationship.trim() === "") {
+      missingFields.push("guardian_relationship");
+    }
+
+    if (missingFields.length > 0) {
+      throw new BadRequestError(
+        messages.custom("student.guardian_required_for_minor", {
+          fields: missingFields.join(", "),
+        })
+      );
+    }
+  }
+}
+
+/**
  * Validate that training hours and price list items exist for all classes.
  * This prevents contract generation failures when creating a student.
  *
@@ -197,6 +254,15 @@ async function createStudentService({
   // Validate training hours and price list items exist for all classes
   // This prevents contract generation failures later
   await validateClassRequirements(data.classes, price_list_id, language);
+
+  // Validate guardian information for minors (under 18)
+  validateGuardianForMinor(
+    data.birthday,
+    data.guardian_name,
+    data.guardian_phone,
+    data.guardian_relationship,
+    messages
+  );
 
   // Get company settings for default credit limit
   const companySettings = await getCompanySettings();
@@ -458,6 +524,36 @@ async function createStudentService({
     });
   }
 
+  // =================================================================
+  // AUTO-CREATE CONTACT
+  // Creates a contact record linked to this student
+  // This runs asynchronously and won't block student creation
+  // =================================================================
+  import("./contact-service.js")
+    .then(async ({ autoCreateContactForEntity }) => {
+      const { ContactEntityType } = await import("@prisma/client");
+      await autoCreateContactForEntity({
+        entity_type: ContactEntityType.STUDENT,
+        entity_id: record.id,
+        first_name: record.first_name,
+        last_name: record.last_name,
+        email: record.email,
+        phone: record.telephone,
+        street: record.address,
+        city: record.city,
+        postal_code: record.postcode,
+        country: record.country,
+        birthday: record.birthday,
+        branch_id: record.branch_id,
+      });
+    })
+    .catch(contactError => {
+      console.error(
+        `⚠️  Failed to auto-create contact for student ${record.id}:`,
+        contactError instanceof Error ? contactError.message : contactError
+      );
+    });
+
   // Auto-generate required documents for the student AFTER student is created
   // This runs asynchronously and won't block student creation
   // Errors are logged but don't interrupt the student creation process
@@ -563,6 +659,33 @@ async function updateStudentService(
   if (data.driving_instructors) {
     await validateTrainingInstructors(data.driving_instructors);
   }
+
+  // Validate guardian information for minors (under 18)
+  // Need to get current student data to combine with update data
+  const existingStudent = await prisma.student.findUnique({
+    where: { id },
+    select: {
+      birthday: true,
+      guardian_name: true,
+      guardian_phone: true,
+      guardian_relationship: true,
+    },
+  });
+
+  // Determine final values after update
+  const finalBirthday = data.birthday ?? existingStudent?.birthday;
+  const finalGuardianName = data.guardian_name ?? existingStudent?.guardian_name;
+  const finalGuardianPhone = data.guardian_phone ?? existingStudent?.guardian_phone;
+  const finalGuardianRelationship =
+    data.guardian_relationship ?? existingStudent?.guardian_relationship;
+
+  validateGuardianForMinor(
+    finalBirthday,
+    finalGuardianName,
+    finalGuardianPhone,
+    finalGuardianRelationship,
+    messages
+  );
 
   // Handle new_image upload
   let imageId: string | undefined;
@@ -1060,4 +1183,13 @@ export type StudentCreateInput = {
     issuing_authority?: string;
     is_bf17?: boolean;
   }[];
+  // Guardian information (required for minors under 18)
+  guardian_name?: string;
+  guardian_phone?: string;
+  guardian_email?: string;
+  guardian_relationship?: string;
+  // Second guardian (optional, for joint custody)
+  second_guardian_name?: string;
+  second_guardian_phone?: string;
+  second_guardian_relationship?: string;
 };

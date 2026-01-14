@@ -58,6 +58,75 @@ const s3Client = new S3Client({
 // Translation helper for service errors
 const sm = createServiceMessages("en"); // Services use default English, middleware handles user language
 
+/**
+ * Extracts S3 key from a URL (presigned URL or regular S3 URL)
+ */
+function extractS3KeyFromUrl(url: string): string {
+  try {
+    const urlObj = new URL(url);
+    // Remove leading slash from pathname
+    return urlObj.pathname.slice(1);
+  } catch {
+    // If URL parsing fails, assume it's already a key
+    return url;
+  }
+}
+
+/**
+ * Fetches an image from S3 using AWS SDK and returns it as base64
+ * Uses SDK directly instead of presigned URLs to avoid HTTP client encoding issues
+ */
+async function fetchS3ImageAsBase64(fileUrlOrKey: string): Promise<string | null> {
+  try {
+    // Extract the S3 key from URL if needed
+    const fileKey = extractS3KeyFromUrl(fileUrlOrKey);
+
+    const s3Client = new S3Client({
+      region: env.AWS_REGION,
+      credentials: {
+        accessKeyId: env.AWS_ACCESS_KEY_ID,
+        secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+      },
+    });
+
+    const command = new GetObjectCommand({
+      Bucket: env.AWS_S3_PRIVATE_BUCKET_NAME,
+      Key: fileKey,
+    });
+
+    const response = await s3Client.send(command);
+
+    if (!response.Body) {
+      console.error("S3 response has no body");
+      return null;
+    }
+
+    // Use SDK's built-in method to convert stream to byte array
+    const byteArray = await response.Body.transformToByteArray();
+    let buffer = Buffer.from(byteArray);
+
+    // Fix for corrupted PNG files uploaded with UTF-8 encoding
+    // When a PNG (starting with 0x89) is uploaded as UTF-8 text, the 0x89 byte
+    // gets replaced with UTF-8 replacement character (0xEF 0xBF 0xBD)
+    // Detect and fix this corruption
+    if (buffer[0] === 0xef && buffer[1] === 0xbf && buffer[2] === 0xbd) {
+      // Create a new buffer with correct PNG signature
+      const fixedBuffer = Buffer.alloc(buffer.length - 2); // -2 because we're replacing 3 bytes with 1
+      fixedBuffer[0] = 0x89; // Correct PNG signature first byte
+      buffer.copy(fixedBuffer, 1, 3); // Copy rest of data after the corrupted bytes
+      buffer = fixedBuffer;
+    }
+
+    const contentType = response.ContentType || "image/png";
+    const base64 = buffer.toString("base64");
+
+    return `data:${contentType};base64,${base64}`;
+  } catch (error: any) {
+    console.error(`Failed to fetch S3 image as base64: ${error.message}`);
+    return null;
+  }
+}
+
 // Use Prisma input types for better type safety
 export interface CreateDocumentTemplateData {
   name: string;
@@ -1133,6 +1202,13 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
 
         // Replace placeholder with actual signature image in HTML before PDF generation
         try {
+          // Use AWS SDK directly to fetch the image (avoids HTTP client encoding issues)
+          const signatureBase64 = await fetchS3ImageAsBase64(layoutConfig.signature_file!.url);
+          if (!signatureBase64) {
+            throw new Error("Failed to fetch signature from S3");
+          }
+          const signatureUrl = signatureBase64;
+
           const placeholderRegex =
             /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>.*?<div class="signature-label"[^>]*>.*?<\/div>\s*<\/div>/gis;
 
@@ -1151,7 +1227,7 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
             return `
               <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
                 ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
-                <img src="${layoutConfig.signature_file!.url}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+                <img src="${signatureUrl}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
                 <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
               </div>
             `.trim();
@@ -1535,6 +1611,14 @@ export async function signStudentDocument(
         layoutConfig?.signature_file?.url &&
         renderedContent.includes('data-type="drivingSchool"')
       ) {
+        // Use AWS SDK directly to fetch the image (avoids HTTP client encoding issues)
+        const schoolSignatureBase64 = await fetchS3ImageAsBase64(layoutConfig.signature_file!.url);
+        if (!schoolSignatureBase64) {
+          console.warn("Failed to convert school signature to base64");
+          throw new Error("Failed to fetch school signature from S3");
+        }
+        const schoolSignatureUrl = schoolSignatureBase64;
+
         const schoolPlaceholderRegex =
           /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>.*?<div class="signature-label"[^>]*>.*?<\/div>\s*<\/div>/gis;
 
@@ -1550,7 +1634,7 @@ export async function signStudentDocument(
           return `
             <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
               ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
-              <img src="${layoutConfig.signature_file!.url}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+              <img src="${schoolSignatureUrl}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
               <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
             </div>
           `.trim();
@@ -1666,10 +1750,10 @@ export async function getStudentDocuments(
         template: true,
       },
     }),
-    // Get all document types with their descriptions
+    // Get all document types with their descriptions (excluding OTHER as it's a catch-all)
     Promise.resolve(
       Object.values(DocumentType)
-        .filter(type => type !== DocumentType.INVOICE && type !== DocumentType.OTHER)
+        .filter(type => type !== DocumentType.OTHER)
         .map(type => ({
           value: type,
           label: getDocumentTypeLabel(type, language),
@@ -2451,10 +2535,21 @@ export async function generateDocumentTemplatePreview(
       renderedContent.includes('data-type="drivingSchool"')
     ) {
       try {
+        // Use AWS SDK directly to fetch the image (avoids HTTP client encoding issues)
+        const fileKey = layoutConfig.signature_file!.url;
+        const signatureBase64 = await fetchS3ImageAsBase64(fileKey);
+
+        if (!signatureBase64) {
+          console.warn("Failed to convert signature to base64");
+          throw new Error("Failed to fetch signature from S3");
+        }
+        const signatureUrl = signatureBase64;
+
         // Replace the signature placeholder with the actual signature image
         // Find the placeholder div and replace it with an img tag
+        // Note: Use [^>]* before class attributes to handle newlines/whitespace in generated HTML
         const placeholderRegex =
-          /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>.*?<div class="signature-label"[^>]*>.*?<\/div>\s*<\/div>/gis;
+          /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>[\s\S]*?<div[^>]*class="signature-label"[^>]*>[\s\S]*?<\/div>\s*<\/div>/gi;
 
         renderedContent = renderedContent.replace(placeholderRegex, match => {
           // Extract dimensions from the placeholder
@@ -2463,15 +2558,15 @@ export async function generateDocumentTemplatePreview(
           const width = widthMatch ? widthMatch[1] : "150";
           const height = heightMatch ? heightMatch[1] : "75";
 
-          // Extract the label if present
-          const labelMatch = match.match(/<div class="signature-label"[^>]*>(.*?)<\/div>/);
-          const label = labelMatch ? labelMatch[1] : "";
+          // Extract the label if present (use [\s\S]*? to handle multiline HTML)
+          const labelMatch = match.match(/<div[^>]*class="signature-label"[^>]*>([\s\S]*?)<\/div>/);
+          const label = labelMatch ? labelMatch[1].trim() : "";
 
           // Replace with signature image and dashed line (always rendered) - add page-break-inside: avoid
           return `
             <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
               ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
-              <img src="${layoutConfig.signature_file!.url}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+              <img src="${signatureUrl}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
               <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
             </div>
           `.trim();

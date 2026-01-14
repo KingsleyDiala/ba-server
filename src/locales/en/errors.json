@@ -261,7 +261,6 @@
     "exam_application_required": "Exam Application",
     "consent_form_required": "Consent Form",
     "cost_estimate_required": "Cost Estimate",
-    "invoice_required": "Invoice",
     "certificate_required": "Certificate",
     "other_document_required": "Document",
     "appointment_conflict": "The appointment overlaps with another appointment: {{appointmentType}} scheduled for {{date}} from {{startTime}} to {{endTime}}. Please choose another time.",
@@ -336,7 +335,8 @@
     "theory_progress_transferred": "{{count}} theory lesson(s) transferred to class '{{classN}}' from previous training ({{sourceClasses}}). These lessons don't need to be repeated.",
     "license_application_creation_failed": "{{count}} license application(s) failed to create. These can be created manually.",
     "license_application_creation_failed_general": "License application creation failed. Applications can be created manually.",
-    "license_applications_restored": "{{count}} previous license application(s) restored from archive."
+    "license_applications_restored": "{{count}} previous license application(s) restored from archive.",
+    "guardian_required_for_minor": "Guardian information is required for minor students. Missing fields: {{fields}}"
   },
   "availabilityOverride": {
     "not_found": "Availability override not found",
