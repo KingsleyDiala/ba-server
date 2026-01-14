@@ -256,13 +256,24 @@ describe("deleteTag", () => {
 
     // checkTagExists uses findFirst
     jest.spyOn(prisma.contactTag, "findFirst").mockResolvedValue(existingTag);
-    jest.spyOn(prisma.contactTag, "update").mockResolvedValue(deletedTag);
-    jest.spyOn(prisma.contactTagAssignment, "deleteMany").mockResolvedValue({ count: 0 });
+
+    // Mock transaction - it receives a callback and we need to execute it with a mock tx
+    const mockTx = {
+      contactTag: {
+        update: jest.fn().mockResolvedValue(deletedTag),
+      },
+      contactTagAssignment: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+    };
+    jest.spyOn(prisma, "$transaction").mockImplementation(async (callback: any) => {
+      return callback(mockTx);
+    });
 
     const result = await deleteTag("t1");
 
     expect(result.deleted_at).toBeDefined();
-    expect(prisma.contactTag.update).toHaveBeenCalledWith({
+    expect(mockTx.contactTag.update).toHaveBeenCalledWith({
       where: { id: "t1" },
       data: { deleted_at: expect.any(Date) },
     });
@@ -278,13 +289,25 @@ describe("deleteTag", () => {
     const existingTag = { id: "t1", name: "VIP", color: "#FF0000" };
     const deletedTag = { ...existingTag, deleted_at: new Date() };
 
+    // checkTagExists uses findFirst
     jest.spyOn(prisma.contactTag, "findFirst").mockResolvedValue(existingTag);
-    jest.spyOn(prisma.contactTag, "update").mockResolvedValue(deletedTag);
-    jest.spyOn(prisma.contactTagAssignment, "deleteMany").mockResolvedValue({ count: 5 });
+
+    // Mock transaction
+    const mockTx = {
+      contactTag: {
+        update: jest.fn().mockResolvedValue(deletedTag),
+      },
+      contactTagAssignment: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 5 }),
+      },
+    };
+    jest.spyOn(prisma, "$transaction").mockImplementation(async (callback: any) => {
+      return callback(mockTx);
+    });
 
     await deleteTag("t1");
 
-    expect(prisma.contactTagAssignment.deleteMany).toHaveBeenCalledWith({
+    expect(mockTx.contactTagAssignment.deleteMany).toHaveBeenCalledWith({
       where: { tag_id: "t1" },
     });
   });
