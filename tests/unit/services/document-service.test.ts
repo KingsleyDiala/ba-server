@@ -165,8 +165,8 @@ jest.unstable_mockModule("../../../src/services/files/signedUrlService.js", () =
 // Mock document layout service
 jest.unstable_mockModule("../../../src/services/db/fahrschule/document-layout-service.js", () => ({
   getDocumentLayoutConfigService: jest.fn().mockResolvedValue({
-    signature_file_id: null,
-    signature_file: null,
+    signature_file_id: "signature-file-123",
+    signature_file: { id: "signature-file-123", url: "https://example.com/signature.png" },
     page_margins: { top: 72, right: 72, bottom: 72, left: 72 },
   }),
 }));
@@ -178,6 +178,10 @@ jest.unstable_mockModule("../../../src/utils/tiptap-utils.js", () => ({
     `<html><body><div class="signature-placeholder" data-type="student" data-width="150" data-height="75"><div class="signature-label">Student Signature</div></div></body></html>`
   ),
   jsonToTipTapDocument: jest.fn().mockReturnValue({}),
+  isHTMLTemplate: jest.fn().mockReturnValue(false),
+  processHTMLTemplate: jest.fn().mockReturnValue(
+    `<html><body><div class="signature-placeholder" data-type="student" data-width="150" data-height="75"><div class="signature-label">Student Signature</div></div></body></html>`
+  ),
 }));
 
 // Mock pdf generator
@@ -203,6 +207,12 @@ jest.unstable_mockModule("../../../src/utils/template-utils.js", () => ({
 jest.unstable_mockModule("../../../src/utils/document-variables.js", () => ({
   getDataProtectionVariables: jest.fn().mockReturnValue({ student: {}, branch: {} }),
   getConsentDeclarationVariables: jest.fn().mockReturnValue({ student: {}, branch: {} }),
+  getKostenvoranschlagVariables: jest.fn().mockResolvedValue({
+    student: {},
+    branch: {},
+    costEstimate: {},
+    lineItems: [],
+  }),
 }));
 
 // Mock document translations
@@ -813,7 +823,9 @@ describe("DocumentService", () => {
         signed_at: new Date(),
       });
 
-      const result = await documentService.signStudentDocument("doc-1", signatureFile, "student");
+      const result = await documentService.signStudentDocument("doc-1", signatureFile, "student", {
+        confirmedIdentity: true,
+      });
 
       expect(result.status).toBe(StudentDocumentStatus.SIGNED);
     });
@@ -822,7 +834,9 @@ describe("DocumentService", () => {
       mockPrisma.studentDocument.findUnique.mockResolvedValue(null);
 
       await expect(
-        documentService.signStudentDocument("non-existent", signatureFile, "student")
+        documentService.signStudentDocument("non-existent", signatureFile, "student", {
+          confirmedIdentity: true,
+        })
       ).rejects.toThrow(/not found/i);
     });
 
@@ -833,7 +847,9 @@ describe("DocumentService", () => {
       });
 
       await expect(
-        documentService.signStudentDocument("doc-1", signatureFile, "student")
+        documentService.signStudentDocument("doc-1", signatureFile, "student", {
+          confirmedIdentity: true,
+        })
       ).rejects.toThrow(/generated/i);
     });
 
@@ -844,8 +860,16 @@ describe("DocumentService", () => {
       });
 
       await expect(
-        documentService.signStudentDocument("doc-1", signatureFile, "invalid" as any)
+        documentService.signStudentDocument("doc-1", signatureFile, "invalid" as any, {
+          confirmedIdentity: true,
+        })
       ).rejects.toThrow(/Invalid signature type/i);
+    });
+
+    it("should throw BadRequestError when identity not confirmed", async () => {
+      await expect(
+        documentService.signStudentDocument("doc-1", signatureFile, "student")
+      ).rejects.toThrow(/Identity confirmation is required/i);
     });
   });
 
