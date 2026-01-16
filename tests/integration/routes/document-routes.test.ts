@@ -54,6 +54,8 @@ const mockAutoGenerate = jest.fn((req: any, res: any) => res.status(201).json({ 
 const mockGetExpiring = jest.fn((req: any, res: any) => res.json({ success: true, data: [] }));
 const mockExportData = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockGetTemplateDependencies = jest.fn((req: any, res: any) => res.json({ success: true, data: {} }));
+const mockBulkUpdateStatus = jest.fn((req: any, res: any) => res.json({ success: true }));
+const mockBulkAssignBranches = jest.fn((req: any, res: any) => res.json({ success: true }));
 
 jest.unstable_mockModule("../../../src/controllers/document-controller.js", () => ({
   __esModule: true,
@@ -72,6 +74,8 @@ jest.unstable_mockModule("../../../src/controllers/document-controller.js", () =
   getExpiringController: mockGetExpiring,
   exportDataController: mockExportData,
   getTemplateDependenciesController: mockGetTemplateDependencies,
+  bulkUpdateStatusController: mockBulkUpdateStatus,
+  bulkAssignBranchesController: mockBulkAssignBranches,
 }));
 
 // Mock document layout controllers
