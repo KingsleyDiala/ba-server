@@ -13,6 +13,8 @@
     "generate-dbml": "source .env && db2dbml postgres \"postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?schemas=$DB_SCHEMAS\" -o database.dbml",
     "clean": "rimraf node_modules dist build coverage .cache && pnpm install && npx prisma generate",
     "seed": "tsx scripts/seeds/index.ts",
+    "seed:document-templates": "tsx scripts/seed-document-templates.ts",
+    "update:kostenvoranschlag-template": "tsx scripts/update-kostenvoranschlag-template.ts",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
     "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --testPathPattern=tests/unit --detectOpenHandles",
     "test:feature": "NODE_OPTIONS=--experimental-vm-modules jest --testPathPattern=tests/feature --detectOpenHandles",

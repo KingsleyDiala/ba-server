@@ -574,3 +574,30 @@ export interface AdminRatingDigestEmailData {
   /** Language for localized content */
   language?: "de" | "en";
 }
+
+// ==========================================
+// COST ESTIMATE EMAIL TYPES
+// ==========================================
+
+/**
+ * Cost estimate email data
+ * Sent when a cost estimate (Kostenvoranschlag) is sent to a recipient
+ */
+export interface CostEstimateEmailData {
+  /** Recipient's name */
+  recipientName: string;
+  /** Cost estimate number (formatted, e.g., "KV-2026-00001") */
+  estimateNumber: string;
+  /** Total amount in euros (formatted, e.g., "2.082,50") */
+  totalAmount: string;
+  /** Driver's license class name (e.g., "Klasse B") */
+  className: string;
+  /** Valid until date (formatted, e.g., "16.02.2026") */
+  validUntil: string;
+  /** Branch/company name */
+  branchName: string;
+  /** Optional custom message from the sender */
+  customMessage?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}

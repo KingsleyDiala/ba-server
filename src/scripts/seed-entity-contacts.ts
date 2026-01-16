@@ -36,7 +36,9 @@ interface ContactCreationResult {
  * Handles various formats: "DD.MM.YYYY", "YYYY-MM-DD", etc.
  */
 function parseBirthday(birthday: string | null | undefined): Date | null {
-  if (!birthday) return null;
+  if (!birthday) {
+    return null;
+  }
 
   try {
     // Try DD.MM.YYYY format (German)

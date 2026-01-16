@@ -64,9 +64,14 @@ function transformStudents(students: any[]) {
 // @desc        Get students
 // route        GET api/v1/students/
 // @access      Private
-const getStudents: RequestHandler = asyncHandler(async (_, res, next) => {
+const getStudents: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const record = await getAllStudentsService();
+    const { search, limit } = req.query;
+
+    const record = await getAllStudentsService({
+      search: search as string | undefined,
+      limit: limit ? parseInt(limit as string, 10) : undefined,
+    });
 
     // Transform credit transactions for frontend compatibility
     res.status(200).json(transformStudents(record));
@@ -533,10 +538,44 @@ const checkStudentDocumentStatusController: RequestHandler<StudentDocumentStatus
 // @desc        Sign student document
 // route        POST api/v1/students/:studentId/documents/:documentId/sign
 // @access      Private
+// @desc        Get signature status for a student document
+// route        GET api/v1/fahrschule/students/documents/:documentId/signature-status
+// @access      Private
+const getDocumentSignatureStatusController: RequestHandler<SignDocumentParams> = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { documentId } = req.params;
+      const language = getLanguageFromReq(req);
+
+      await validateDocumentExists(documentId);
+
+      // Import the document service function
+      const { getDocumentSignatureStatus } = await import("../../services/document-service.js");
+
+      const signatureStatus = await getDocumentSignatureStatus(documentId, language);
+
+      res.status(200).json({
+        success: true,
+        data: signatureStatus,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Sign a student document (supports multiple signature types)
+// route        POST api/v1/fahrschule/students/documents/:documentId/sign
+// @access      Private
 const signStudentDocumentController: RequestHandler<
   SignDocumentParams,
   any,
-  { signature?: string; signatureType?: "student" | "instructor" | "guardian" }
+  {
+    signature?: string;
+    signatureType?: "student" | "guardian1" | "guardian2" | "drivingSchool" | "guardian";
+    signerName?: string;
+    confirmedIdentity?: boolean;
+  }
 > = asyncHandler(async (req, res, next) => {
   try {
     const { documentId } = req.params;
@@ -576,24 +615,37 @@ const signStudentDocumentController: RequestHandler<
     }
 
     // Extract signature type from request body
-    const signatureType = (req.body as any).signatureType as
-      | "student"
-      | "instructor"
-      | "guardian"
-      | undefined;
+    const signatureType = req.body.signatureType || "student";
 
     // Validate signature type if provided
-    if (signatureType) {
-      const VALID_SIGNATURE_TYPES = ["student", "instructor", "guardian"];
-      if (!VALID_SIGNATURE_TYPES.includes(signatureType)) {
-        throw new BadRequestError(sm.validation.invalidValue("signatureType"));
-      }
+    const VALID_SIGNATURE_TYPES = [
+      "student",
+      "guardian1",
+      "guardian2",
+      "drivingSchool",
+      "guardian",
+    ];
+    if (!VALID_SIGNATURE_TYPES.includes(signatureType)) {
+      throw new BadRequestError(sm.validation.invalidValue("signatureType"));
     }
+
+    // Extract additional options
+    // Parse confirmedIdentity from form data (comes as string "true"/"false" or boolean)
+    const confirmedIdentityValue = req.body.confirmedIdentity as unknown;
+    const confirmedIdentity =
+      confirmedIdentityValue === true ||
+      confirmedIdentityValue === "true" ||
+      String(confirmedIdentityValue).toLowerCase() === "true";
+
+    const options = {
+      signerName: req.body.signerName,
+      confirmedIdentity,
+    };
 
     // Import the document service function
     const { signStudentDocument } = await import("../../services/document-service.js");
 
-    const document = await signStudentDocument(documentId, fileData, signatureType || "student");
+    const document = await signStudentDocument(documentId, fileData, signatureType, options);
 
     res.status(200).json(document);
   } catch (error) {
@@ -958,6 +1010,7 @@ export {
   generateSpecificStudentDocumentController,
   checkStudentDocumentStatusController,
   signStudentDocumentController,
+  getDocumentSignatureStatusController,
   getStudentFormDependenciesController,
   validateStudentEmailController,
   validateEligibilityController,

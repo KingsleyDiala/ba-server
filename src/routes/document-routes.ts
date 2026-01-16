@@ -15,6 +15,8 @@ import {
   getExpiringController,
   exportDataController,
   getTemplateDependenciesController,
+  bulkUpdateStatusController,
+  bulkAssignBranchesController,
 } from "../controllers/document-controller.js";
 import {
   updateDocumentLayoutConfig,
@@ -73,6 +75,28 @@ documentRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
   getTemplateDependenciesController
+);
+
+/**
+ * Bulk Document Template Operations
+ */
+
+// Bulk update template status
+documentRoutes.patch(
+  "/templates/bulk/status",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
+  auditAction("DocumentTemplate", "BULK_STATUS_UPDATE"),
+  bulkUpdateStatusController
+);
+
+// Bulk assign branches to templates
+documentRoutes.patch(
+  "/templates/bulk/assign-branches",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
+  auditAction("DocumentTemplate", "BULK_ASSIGN_BRANCHES"),
+  bulkAssignBranchesController
 );
 
 // Update document template

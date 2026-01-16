@@ -188,6 +188,21 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
     },
 
     // =========================================================================
+    // Cost Estimate Messages
+    // =========================================================================
+    costEstimate: {
+      costEstimatesRetrieved: () => tSuccess("costEstimate.cost_estimates_retrieved"),
+      costEstimateRetrieved: () => tSuccess("costEstimate.cost_estimate_retrieved"),
+      costEstimateCreated: () => tSuccess("costEstimate.cost_estimate_created"),
+      costEstimateUpdated: () => tSuccess("costEstimate.cost_estimate_updated"),
+      costEstimateDeleted: () => tSuccess("costEstimate.cost_estimate_deleted"),
+      pdfGenerated: () => tSuccess("costEstimate.pdf_generated"),
+      pdfRetrieved: () => tSuccess("costEstimate.pdf_retrieved"),
+      emailSent: () => tSuccess("costEstimate.email_sent"),
+      conversionDataRetrieved: () => tSuccess("costEstimate.conversion_data_retrieved"),
+    },
+
+    // =========================================================================
     // Document Messages
     // =========================================================================
     document: {
@@ -562,6 +577,15 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
         invalidReason: () => tError("validation.invalidField", { field: "reason" }),
         invalidRejectionReason: () =>
           tError("validation.invalidField", { field: "rejection_reason" }),
+      },
+      costEstimate: {
+        notFound: () => tError("costEstimate.not_found"),
+        cannotUpdateSent: () => tError("costEstimate.cannot_update_sent"),
+        classNotFound: () => tError("costEstimate.class_not_found"),
+        priceListNotFound: () => tError("costEstimate.price_list_not_found"),
+        studentNotFound: () => tError("costEstimate.student_not_found"),
+        pdfNotGenerated: () => tError("costEstimate.pdf_not_generated"),
+        emailRequired: () => tError("costEstimate.email_required"),
       },
       /** Generic error translation for custom keys */
       general: (key: string, options?: TranslationOptions) => tError(key, options),

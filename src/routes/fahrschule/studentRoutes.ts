@@ -11,6 +11,7 @@ import {
   generateSpecificStudentDocumentController,
   checkStudentDocumentStatusController,
   signStudentDocumentController,
+  getDocumentSignatureStatusController,
   getStudentFormDependenciesController,
   validateStudentEmailController,
   validateEligibilityController,
@@ -137,6 +138,15 @@ studentRoutes.post(
   authorizeAccountPermissions("CREATE_DOCUMENTS"),
   auditLogMiddleware("StudentDocument"),
   asRequestHandler(generateSpecificStudentDocumentController)
+);
+
+// Get signature status for a student document
+studentRoutes.get(
+  "/:studentId/documents/:documentId/signature-status",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_DOCUMENTS"),
+  validateStudentDocumentParams,
+  asRequestHandler(getDocumentSignatureStatusController)
 );
 
 // Sign student document

@@ -35,7 +35,9 @@ function getMessages(language?: string) {
  * Calculate if a person is a minor (under 18) based on birthday
  */
 function calculateIsMinor(birthday: Date | string | null | undefined): boolean {
-  if (!birthday) return false;
+  if (!birthday) {
+    return false;
+  }
 
   const today = new Date();
   const birthDate = new Date(birthday);
@@ -156,16 +158,47 @@ export async function validateClassRequirements(
   }
 }
 
-// Return all students
-async function getAllStudentsService() {
+// Return all students with optional search and pagination
+async function getAllStudentsService(options?: { search?: string; limit?: number }) {
+  const { search, limit } = options || {};
+
+  // Build where clause with optional search
+  const where: Prisma.StudentWhereInput = {
+    deleted_at: null,
+  };
+
+  // Add search filter if provided
+  if (search && search.trim().length > 0) {
+    const searchTerm = search.trim();
+    where.OR = [
+      { first_name: { contains: searchTerm, mode: "insensitive" } },
+      { last_name: { contains: searchTerm, mode: "insensitive" } },
+      { email: { contains: searchTerm, mode: "insensitive" } },
+      // Also search by full name combination
+      {
+        AND: [
+          { first_name: { contains: searchTerm.split(" ")[0], mode: "insensitive" } },
+          {
+            last_name: {
+              contains: searchTerm.split(" ").slice(1).join(" ") || searchTerm,
+              mode: "insensitive",
+            },
+          },
+        ],
+      },
+    ];
+  }
+
   const record = await prisma.student.findMany({
-    where: { deleted_at: null },
+    where,
     include: studentInclude,
     orderBy: { first_name: "asc" },
+    ...(limit && { take: limit }),
   });
+
   return record.map(student => ({
     ...student,
-    class: student.classes[0].name,
+    class: student.classes[0]?.name || "",
   }));
 }
 

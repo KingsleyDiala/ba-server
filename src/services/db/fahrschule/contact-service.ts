@@ -148,7 +148,9 @@ function buildWhereClause(filters?: ContactFilters): Prisma.ContactWhereInput {
     deleted_at: null,
   };
 
-  if (!filters) return where;
+  if (!filters) {
+    return where;
+  }
 
   // Include archived contacts if requested
   if (filters.include_archived) {

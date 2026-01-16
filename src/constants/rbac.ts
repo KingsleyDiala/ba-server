@@ -127,6 +127,12 @@ export const PERMISSIONS = {
   UPDATE_CONTACTS: "UPDATE_CONTACTS",
   DELETE_CONTACTS: "DELETE_CONTACTS",
   MANAGE_CONTACTS: "MANAGE_CONTACTS", // Manage contact settings (auto-create, etc.)
+
+  // Cost Estimates (Granular CRUD)
+  CREATE_COST_ESTIMATE: "CREATE_COST_ESTIMATE",
+  READ_COST_ESTIMATE: "READ_COST_ESTIMATE",
+  UPDATE_COST_ESTIMATE: "UPDATE_COST_ESTIMATE",
+  DELETE_COST_ESTIMATE: "DELETE_COST_ESTIMATE",
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -229,6 +235,12 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.UPDATE_CONTACTS,
     PERMISSIONS.DELETE_CONTACTS,
     PERMISSIONS.MANAGE_CONTACTS,
+  ],
+  "Cost Estimates": [
+    PERMISSIONS.CREATE_COST_ESTIMATE,
+    PERMISSIONS.READ_COST_ESTIMATE,
+    PERMISSIONS.UPDATE_COST_ESTIMATE,
+    PERMISSIONS.DELETE_COST_ESTIMATE,
   ],
 } as const;
 
@@ -357,6 +369,11 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.UPDATE_CONTACTS,
       PERMISSIONS.DELETE_CONTACTS,
       PERMISSIONS.MANAGE_CONTACTS,
+      // Cost Estimates
+      PERMISSIONS.CREATE_COST_ESTIMATE,
+      PERMISSIONS.READ_COST_ESTIMATE,
+      PERMISSIONS.UPDATE_COST_ESTIMATE,
+      PERMISSIONS.DELETE_COST_ESTIMATE,
     ],
   },
   {
@@ -437,6 +454,11 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.UPDATE_CONTACTS,
       PERMISSIONS.DELETE_CONTACTS,
       PERMISSIONS.MANAGE_CONTACTS,
+      // Cost Estimates
+      PERMISSIONS.CREATE_COST_ESTIMATE,
+      PERMISSIONS.READ_COST_ESTIMATE,
+      PERMISSIONS.UPDATE_COST_ESTIMATE,
+      PERMISSIONS.DELETE_COST_ESTIMATE,
     ],
   },
   {
@@ -662,6 +684,12 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [PERMISSIONS.UPDATE_CONTACTS]: "Bestehende Kontakte bearbeiten",
   [PERMISSIONS.DELETE_CONTACTS]: "Kontakte löschen",
   [PERMISSIONS.MANAGE_CONTACTS]: "Kontakteinstellungen verwalten",
+
+  // Cost Estimates
+  [PERMISSIONS.CREATE_COST_ESTIMATE]: "Kostenvoranschläge erstellen",
+  [PERMISSIONS.READ_COST_ESTIMATE]: "Kostenvoranschläge anzeigen",
+  [PERMISSIONS.UPDATE_COST_ESTIMATE]: "Kostenvoranschläge bearbeiten",
+  [PERMISSIONS.DELETE_COST_ESTIMATE]: "Kostenvoranschläge löschen",
 };
 
 // ============================================================================

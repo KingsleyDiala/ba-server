@@ -128,7 +128,9 @@
     "template_preview_generated": "Document template preview generated successfully",
     "generated": "Document generated successfully",
     "signed": "Document signed successfully",
-    "auto_generated": "Documents auto-generated successfully"
+    "auto_generated": "Documents auto-generated successfully",
+    "bulk_status_updated": "Successfully updated status of {{count}} template(s)",
+    "bulk_branches_assigned": "Successfully assigned branches to {{count}} template(s)"
   },
   "notification": {
     "documents_generated_title": "Documents Generated",
@@ -302,6 +304,17 @@
     "discrepancyRetrieved": "Discrepancy retrieved successfully",
     "runsRetrieved": "Reconciliation runs retrieved successfully",
     "runRetrieved": "Reconciliation run retrieved successfully"
+  },
+  "costEstimate": {
+    "cost_estimates_retrieved": "Cost estimates retrieved successfully",
+    "cost_estimate_retrieved": "Cost estimate retrieved successfully",
+    "cost_estimate_created": "Cost estimate created successfully",
+    "cost_estimate_updated": "Cost estimate updated successfully",
+    "cost_estimate_deleted": "Cost estimate deleted successfully",
+    "pdf_generated": "PDF generated successfully",
+    "pdf_retrieved": "PDF retrieved successfully",
+    "email_sent": "Cost estimate sent via email successfully",
+    "conversion_data_retrieved": "Conversion data retrieved successfully"
   },
   "contact": {
     "contacts_retrieved": "Contacts retrieved successfully",

@@ -204,6 +204,23 @@ async function seedPermissions() {
     { name: "READ_ANALYTICS", description: "Analysen und Berichte anzeigen", category: "analytics" },
     { name: "READ_FINANCIAL_ANALYTICS", description: "Finanzanalysen anzeigen", category: "analytics" },
     { name: "READ_OWN_ANALYTICS", description: "Eigene Analysen anzeigen", category: "analytics" },
+
+    // ============================================
+    // COST ESTIMATES (Granular CRUD)
+    // ============================================
+    { name: "CREATE_COST_ESTIMATE", description: "Kostenvoranschläge erstellen", category: "cost_estimates" },
+    { name: "READ_COST_ESTIMATE", description: "Kostenvoranschläge anzeigen", category: "cost_estimates" },
+    { name: "UPDATE_COST_ESTIMATE", description: "Kostenvoranschläge bearbeiten", category: "cost_estimates" },
+    { name: "DELETE_COST_ESTIMATE", description: "Kostenvoranschläge löschen", category: "cost_estimates" },
+
+    // ============================================
+    // CONTACTS (Granular CRUD)
+    // ============================================
+    { name: "CREATE_CONTACTS", description: "Kontakte erstellen", category: "contacts" },
+    { name: "READ_CONTACTS", description: "Kontakte anzeigen", category: "contacts" },
+    { name: "UPDATE_CONTACTS", description: "Kontakte bearbeiten", category: "contacts" },
+    { name: "DELETE_CONTACTS", description: "Kontakte löschen", category: "contacts" },
+    { name: "MANAGE_CONTACTS", description: "Kontakteinstellungen verwalten", category: "contacts" },
   ];
 
   for (const permData of permissions) {

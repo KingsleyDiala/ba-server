@@ -128,7 +128,9 @@
     "template_preview_generated": "Dokumentvorlagen-Vorschau erfolgreich erstellt",
     "generated": "Dokument erfolgreich generiert",
     "signed": "Dokument erfolgreich signiert",
-    "auto_generated": "Dokumente erfolgreich automatisch generiert"
+    "auto_generated": "Dokumente erfolgreich automatisch generiert",
+    "bulk_status_updated": "Status von {{count}} Vorlage(n) erfolgreich aktualisiert",
+    "bulk_branches_assigned": "Filialen erfolgreich zu {{count}} Vorlage(n) hinzugefügt"
   },
   "notification": {
     "documents_generated_title": "Dokumente erstellt",
@@ -307,6 +309,17 @@
     "discrepancyRetrieved": "Abweichung erfolgreich abgerufen",
     "runsRetrieved": "Abstimmungsläufe erfolgreich abgerufen",
     "runRetrieved": "Abstimmungslauf erfolgreich abgerufen"
+  },
+  "costEstimate": {
+    "cost_estimates_retrieved": "Kostenvoranschläge erfolgreich abgerufen",
+    "cost_estimate_retrieved": "Kostenvoranschlag erfolgreich abgerufen",
+    "cost_estimate_created": "Kostenvoranschlag erfolgreich erstellt",
+    "cost_estimate_updated": "Kostenvoranschlag erfolgreich aktualisiert",
+    "cost_estimate_deleted": "Kostenvoranschlag erfolgreich gelöscht",
+    "pdf_generated": "PDF erfolgreich generiert",
+    "pdf_retrieved": "PDF erfolgreich abgerufen",
+    "email_sent": "Kostenvoranschlag erfolgreich per E-Mail versendet",
+    "conversion_data_retrieved": "Konvertierungsdaten erfolgreich abgerufen"
   },
   "contact": {
     "contacts_retrieved": "Kontakte erfolgreich abgerufen",

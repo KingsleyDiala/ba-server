@@ -66,6 +66,8 @@ export type CompanySettingsData = {
   cancellation_policy_enabled?: boolean;
   default_cancellation_window_hours?: number;
   default_late_cancellation_fee_percent?: number;
+  // Cost Estimate Settings
+  cost_estimate_retention_days?: number | null;
   // Opening Hours
   monday_is_open?: boolean;
   monday_open_time?: string | null;
@@ -172,6 +174,16 @@ async function getBillingTiming(
   const settings = await getCompanySettings(tx);
   const timing = settings.billing_timing as "IMMEDIATE" | "ON_COMPLETION" | null;
   return timing || "IMMEDIATE";
+}
+
+/**
+ * Get the cost estimate retention days setting
+ * Returns the number of days before CUSTOM cost estimates are auto-deleted
+ * Defaults to 30 days if not set
+ */
+async function getCostEstimateRetentionDays(tx?: Prisma.TransactionClient): Promise<number> {
+  const settings = await getCompanySettings(tx);
+  return settings.cost_estimate_retention_days ?? 30;
 }
 
 // ============================================================================
@@ -384,6 +396,7 @@ export {
   updateLogoFile,
   updateFaviconFile,
   getBillingTiming,
+  getCostEstimateRetentionDays,
   getCancellationPolicy,
   getCancellationPolicySettings,
   updateCancellationPolicySettings,

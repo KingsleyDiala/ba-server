@@ -15,7 +15,7 @@ const documentTemplates = [
   {
     name: "Ausbildungsvertrag Standard",
     description: "Standardvertrag für die Fahrschulausbildung nach FahrlG",
-    document_type: "AUSBILDUNGSVERTRAG",
+    document_type: "TRAINING_CONTRACT",
     template_file: "ausbildungsvertrag.html",
     version: "1.0",
     is_required: true,
@@ -52,7 +52,7 @@ const documentTemplates = [
   {
     name: "Allgemeine Geschäftsbedingungen",
     description: "AGB für Fahrschuldienstleistungen gemäß BGB",
-    document_type: "AGB",
+    document_type: "TERMS_AND_CONDITIONS",
     template_file: "agb.html",
     version: "1.0",
     is_required: true,
@@ -66,7 +66,7 @@ const documentTemplates = [
   {
     name: "Ausbildungsnachweis Klasse B",
     description: "Nachweis über den Ausbildungsverlauf für Führerscheinklasse B",
-    document_type: "AUSBILDUNGSNACHWEIS",
+    document_type: "TRAINING_CERTIFICATE",
     template_file: "ausbildungsnachweis.html",
     version: "1.0",
     is_required: true,
@@ -88,7 +88,7 @@ const documentTemplates = [
   {
     name: "Datenschutzerklärung DSGVO",
     description: "Datenschutzerklärung gemäß EU-DSGVO für Fahrschüler",
-    document_type: "DATENSCHUTZ",
+    document_type: "DATA_PROTECTION",
     template_file: "datenschutz.html",
     version: "1.0",
     is_required: true,
@@ -102,7 +102,7 @@ const documentTemplates = [
   {
     name: "Einverständniserklärung Minderjährige",
     description: "Einverständniserklärung der Erziehungsberechtigten für minderjährige Fahrschüler",
-    document_type: "EINVERSTAENDNISERKLAERUNG",
+    document_type: "CONSENT_FORM",
     template_file: "einverstaendniserklaerung.html",
     version: "1.0",
     is_required: false,
@@ -116,7 +116,7 @@ const documentTemplates = [
   {
     name: "Prüfungsantrag TÜV/DEKRA",
     description: "Antrag zur Anmeldung zur theoretischen und praktischen Fahrprüfung",
-    document_type: "PRUEFUNGSANTRAG",
+    document_type: "EXAM_APPLICATION",
     template_file: "pruefungsantrag.html",
     version: "1.0",
     is_required: false,
@@ -129,8 +129,8 @@ const documentTemplates = [
   },
   {
     name: "Kostenvoranschlag",
-    description: "Kostenvoranschlag für die komplette Fahrschulausbildung",
-    document_type: "KOSTENVORANSCHLAG",
+    description: "Kostenvoranschlag für die komplette Fahrschulausbildung - Dynamisch aus Preisliste",
+    document_type: "COST_ESTIMATE",
     template_file: "kostenvoranschlag.html",
     version: "1.0",
     is_required: false,
@@ -144,7 +144,7 @@ const documentTemplates = [
   {
     name: "Bescheinigung Ausbildung",
     description: "Bescheinigung über die erfolgreiche Teilnahme an der Fahrschulausbildung",
-    document_type: "BESCHEINIGUNG",
+    document_type: "CERTIFICATE",
     template_file: "bescheinigung.html",
     version: "1.0",
     is_required: false,

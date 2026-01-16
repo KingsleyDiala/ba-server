@@ -23,6 +23,9 @@ import {
   DocumentSignatureFileData,
   DocumentTemplatePreviewOptions,
   DocumentTemplatePreviewResult,
+  SignatureType,
+  DocumentSignatureStatusResponse,
+  SignatureStatus,
 } from "../types/services/document-service.js";
 
 // Import utility functions
@@ -31,6 +34,8 @@ import {
   validateTipTapJSON,
   processTipTapTemplate,
   jsonToTipTapDocument,
+  isHTMLTemplate,
+  processHTMLTemplate,
 } from "../utils/tiptap-utils.js";
 import { generateDocumentPDF, generatePreviewPDF } from "../utils/pdf-generator.js";
 import { getDocumentLayoutConfigService } from "./db/fahrschule/document-layout-service.js";
@@ -44,6 +49,7 @@ import {
 import {
   getDataProtectionVariables,
   getConsentDeclarationVariables,
+  getKostenvoranschlagVariables,
 } from "../utils/document-variables.js";
 
 // S3 client (reusing existing configuration pattern)
@@ -597,13 +603,19 @@ async function generateAusbildungsvertragDocuments(
       };
 
       try {
-        // Render HTML content using TipTap with Handlebars
-        if (!validateTipTapJSON(activeVersion.template_content)) {
+        // Render HTML content - support both HTML templates and TipTap JSON
+        let renderedContent: string;
+        if (isHTMLTemplate(activeVersion.template_content)) {
+          renderedContent = processHTMLTemplate(
+            activeVersion.template_content as string,
+            templateVariables
+          );
+        } else if (validateTipTapJSON(activeVersion.template_content)) {
+          const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+          renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
+        } else {
           throw new BadRequestError(localizedSm.custom("document.invalid_tiptap_format"));
         }
-
-        const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
-        const renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
 
         // Fetch the global layout configuration
         const layoutConfig = await getDocumentLayoutConfigService();
@@ -1006,6 +1018,162 @@ export async function reactivateDocumentTemplate(id: string) {
   }
 }
 
+/**
+ * Bulk update status for multiple document templates
+ * @param ids - Array of template IDs
+ * @param status - New status to set
+ * @returns Object with success flag, message, and count of updated templates
+ */
+export async function bulkUpdateTemplateStatus(
+  ids: string[],
+  status: DocumentTemplateStatus
+): Promise<{ success: boolean; message: string; updated: number }> {
+  try {
+    if (!ids || ids.length === 0) {
+      throw new BadRequestError(sm.document.bulkNoTemplatesProvided());
+    }
+
+    // Validate status
+    const validStatuses = Object.values(DocumentTemplateStatus);
+    if (!validStatuses.includes(status)) {
+      throw new BadRequestError(sm.document.bulkInvalidStatus());
+    }
+
+    // Verify templates exist
+    const existingTemplates = await prisma.documentTemplate.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, status: true },
+    });
+
+    if (existingTemplates.length === 0) {
+      throw new BadRequestError(sm.document.bulkNoValidTemplatesFound());
+    }
+
+    // Filter out archived templates if trying to reactivate (archived cannot be reactivated)
+    const validTemplateIds = existingTemplates
+      .filter(t => {
+        // If setting to ACTIVE, exclude currently archived templates
+        if (status === DocumentTemplateStatus.ACTIVE) {
+          return t.status !== DocumentTemplateStatus.ARCHIVED;
+        }
+        return true;
+      })
+      .map(t => t.id);
+
+    if (validTemplateIds.length === 0) {
+      throw new BadRequestError(sm.document.bulkNoValidTemplatesFound());
+    }
+
+    // Perform bulk update
+    const updateData: Prisma.DocumentTemplateUpdateManyMutationInput = {
+      status,
+      updated_at: new Date(),
+    };
+
+    // If archiving, set archived_at
+    if (status === DocumentTemplateStatus.ARCHIVED) {
+      updateData.archived_at = new Date();
+    }
+
+    // If reactivating, clear archived_at
+    if (status === DocumentTemplateStatus.ACTIVE) {
+      updateData.archived_at = null;
+    }
+
+    const result = await prisma.documentTemplate.updateMany({
+      where: { id: { in: validTemplateIds } },
+      data: updateData,
+    });
+
+    return {
+      success: true,
+      message: sm.document.bulkStatusUpdated(result.count),
+      updated: result.count,
+    };
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.bulkStatusUpdateFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.bulkStatusUpdateFailed());
+  }
+}
+
+/**
+ * Bulk assign branches to multiple document templates (adds to existing branches)
+ * @param ids - Array of template IDs
+ * @param branchIds - Array of branch IDs to add
+ * @returns Object with success flag, message, and count of updated templates
+ */
+export async function bulkAssignBranchesToTemplates(
+  ids: string[],
+  branchIds: string[]
+): Promise<{ success: boolean; message: string; updated: number }> {
+  try {
+    if (!ids || ids.length === 0) {
+      throw new BadRequestError(sm.document.bulkNoTemplatesProvided());
+    }
+
+    if (!branchIds || branchIds.length === 0) {
+      throw new BadRequestError(sm.document.bulkNoBranchesProvided());
+    }
+
+    // Verify templates exist
+    const existingTemplates = await prisma.documentTemplate.findMany({
+      where: { id: { in: ids } },
+      select: { id: true },
+    });
+
+    if (existingTemplates.length === 0) {
+      throw new BadRequestError(sm.document.bulkNoValidTemplatesFound());
+    }
+
+    // Verify branches exist
+    const existingBranches = await prisma.branch.findMany({
+      where: { id: { in: branchIds }, deleted_at: null },
+      select: { id: true },
+    });
+
+    if (existingBranches.length === 0) {
+      throw new BadRequestError(sm.document.bulkNoBranchesProvided());
+    }
+
+    const validBranchIds = existingBranches.map(b => b.id);
+    const validTemplateIds = existingTemplates.map(t => t.id);
+
+    // Connect branches to templates (this adds to existing, not replaces)
+    let updatedCount = 0;
+    for (const templateId of validTemplateIds) {
+      await prisma.documentTemplate.update({
+        where: { id: templateId },
+        data: {
+          branches: {
+            connect: validBranchIds.map(id => ({ id })),
+          },
+          updated_at: new Date(),
+        },
+      });
+      updatedCount++;
+    }
+
+    return {
+      success: true,
+      message: sm.document.bulkBranchesAssigned(updatedCount),
+      updated: updatedCount,
+    };
+  } catch (error) {
+    if (error instanceof BadRequestError || error instanceof NotFoundError) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new BadRequestError(`${sm.document.bulkAssignBranchesFailed()}: ${error.message}`);
+    }
+    throw new BadRequestError(sm.document.bulkAssignBranchesFailed());
+  }
+}
+
 export async function deleteDocumentTemplate(id: string) {
   try {
     const existingTemplate = await prisma.documentTemplate.findUnique({
@@ -1072,6 +1240,7 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
         where: { id: data.student_id },
         include: {
           branch: true,
+          classes: true, // Required for COST_ESTIMATE document type
         },
       }),
     ]);
@@ -1157,6 +1326,20 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
         student,
         localizedSm
       );
+    } else if (template.document_type === DocumentType.COST_ESTIMATE) {
+      // KOSTENVORANSCHLAG (Cost Estimate) requires price list selection
+      const priceListId = (data.variables_data as Record<string, any>)?.price_list_id;
+      if (!priceListId) {
+        // Clean up the created document
+        await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
+        throw new BadRequestError(localizedSm.custom("document.price_list_required"));
+      }
+
+      // Generate cost estimate variables from price list and training hours
+      templateVariables = {
+        ...((data.variables_data as Record<string, any>) || {}),
+        ...(await getKostenvoranschlagVariables(student, initialDocument.id, priceListId)),
+      };
     } else {
       // For other document types (EINVERSTAENDNISERKLAERUNG, etc.), use generic variables
       templateVariables = {
@@ -1166,17 +1349,24 @@ export async function generateStudentDocument(data: GenerateDocumentData) {
       };
     }
 
-    // Render HTML content using TipTap with Handlebars
+    // Render HTML content - support both HTML templates and TipTap JSON
     let renderedContent: string;
 
-    // Validate and process TipTap JSON
-    if (!validateTipTapJSON(activeVersion.template_content)) {
-      throw new BadRequestError(localizedSm.custom("document.invalid_tiptap_format"));
-    }
-
     try {
-      const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
-      renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
+      // Check if template is HTML format (e.g., Kostenvoranschlag)
+      if (isHTMLTemplate(activeVersion.template_content)) {
+        // Process HTML template directly with Handlebars
+        renderedContent = processHTMLTemplate(
+          activeVersion.template_content as string,
+          templateVariables
+        );
+      } else if (validateTipTapJSON(activeVersion.template_content)) {
+        // Process TipTap JSON template
+        const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+        renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
+      } else {
+        throw new Error("Invalid template format - must be HTML or TipTap JSON");
+      }
     } catch (templateError) {
       // Clean up the created document on template processing failure
       await prisma.studentDocument.delete({ where: { id: initialDocument.id } });
@@ -1432,13 +1622,19 @@ export async function generateDocumentForClass(
   };
 
   try {
-    // Render HTML content using TipTap with Handlebars
-    if (!validateTipTapJSON(activeVersion.template_content)) {
+    // Render HTML content - support both HTML templates and TipTap JSON
+    let renderedContent: string;
+    if (isHTMLTemplate(activeVersion.template_content)) {
+      renderedContent = processHTMLTemplate(
+        activeVersion.template_content as string,
+        templateVariables
+      );
+    } else if (validateTipTapJSON(activeVersion.template_content)) {
+      const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+      renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
+    } else {
       throw new BadRequestError(localizedSm.custom("document.invalid_tiptap_format"));
     }
-
-    const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
-    const renderedContent = processTipTapTemplate(tipTapDoc, templateVariables);
 
     // Fetch the global layout configuration
     const layoutConfig = await getDocumentLayoutConfigService();
@@ -1496,18 +1692,179 @@ export async function generateDocumentForClass(
   }
 }
 
+/**
+ * Get signature status for a student document
+ * Returns which signatures have been collected and which are pending
+ */
+export async function getDocumentSignatureStatus(
+  documentId: string,
+  language: string = "en"
+): Promise<DocumentSignatureStatusResponse> {
+  const sm = createServiceMessages(language);
+
+  const document = await prisma.studentDocument.findUnique({
+    where: { id: documentId },
+    include: {
+      student: true,
+      template: {
+        include: {
+          template_versions: {
+            where: { is_active: true },
+            take: 1,
+          },
+        },
+      },
+    },
+  });
+
+  if (!document) {
+    throw new NotFoundError(sm.document.documentNotFound());
+  }
+
+  const student = document.student;
+  const activeVersion = document.template.template_versions[0];
+
+  // Check if driving school signature is configured
+  const layoutConfig = await getDocumentLayoutConfigService();
+  const drivingSchoolSignatureConfigured = Boolean(layoutConfig?.signature_file_id);
+
+  // Check which signature placeholders exist in the template
+  let hasStudentPlaceholder = false;
+  let hasGuardian1Placeholder = false;
+  let hasGuardian2Placeholder = false;
+  let hasDrivingSchoolPlaceholder = false;
+
+  if (activeVersion) {
+    const tipTapDoc = jsonToTipTapDocument(activeVersion.template_content);
+    const renderedContent = processTipTapTemplate(
+      tipTapDoc,
+      document.variables_data as Record<string, any>
+    );
+    hasStudentPlaceholder = renderedContent.includes('data-type="student"');
+    hasGuardian1Placeholder =
+      renderedContent.includes('data-type="guardian1"') ||
+      renderedContent.includes('data-type="guardian"'); // Support legacy
+    hasGuardian2Placeholder = renderedContent.includes('data-type="guardian2"');
+    hasDrivingSchoolPlaceholder = renderedContent.includes('data-type="drivingSchool"');
+  }
+
+  // Determine if guardians are required based on student record
+  const hasGuardian1 = Boolean(student.guardian_name);
+  const hasGuardian2 = Boolean(student.second_guardian_name);
+
+  // Get student's full name for display
+  const studentFullName = `${student.first_name} ${student.last_name}`.trim();
+
+  // Build signature status response
+  // Driving school signature is auto-embedded when student/guardian signs, not user-signable
+  const drivingSchoolStatus: SignatureStatus = {
+    signed: Boolean(document.signature_file_id),
+    signedAt: document.signed_at,
+    required: hasDrivingSchoolPlaceholder,
+  };
+
+  const studentStatus: SignatureStatus = {
+    signed: Boolean(document.student_signature_file_id),
+    signedAt: document.student_signed_at,
+    required: hasStudentPlaceholder,
+    signerName: studentFullName, // Add student's full name for display
+  };
+
+  const guardian1Status: SignatureStatus = {
+    signed: Boolean(document.guardian1_signature_file_id),
+    signedAt: document.guardian1_signed_at,
+    required: hasGuardian1Placeholder && hasGuardian1,
+    signerName: student.guardian_name,
+    actualSignerName: document.guardian1_signer_name,
+  };
+
+  const guardian2Status: SignatureStatus = {
+    signed: Boolean(document.guardian2_signature_file_id),
+    signedAt: document.guardian2_signed_at,
+    required: hasGuardian2Placeholder && hasGuardian2,
+    signerName: student.second_guardian_name,
+    actualSignerName: document.guardian2_signer_name,
+  };
+
+  // Check if all required signatures are collected
+  const fullySignedRequired =
+    (!drivingSchoolStatus.required || drivingSchoolStatus.signed) &&
+    (!studentStatus.required || studentStatus.signed) &&
+    (!guardian1Status.required || guardian1Status.signed) &&
+    (!guardian2Status.required || guardian2Status.signed);
+
+  return {
+    documentId,
+    fullySignedRequired,
+    drivingSchoolSignatureConfigured, // Frontend needs this to show proper error if not configured
+    drivingSchool: drivingSchoolStatus,
+    student: studentStatus,
+    guardian1: guardian1Status,
+    guardian2: guardian2Status,
+  };
+}
+
+/**
+ * Sign a student document with support for multiple signature types
+ * Note: Driving school signature is NOT user-signable - it's automatically embedded
+ * when a student or guardian signs the document.
+ */
 export async function signStudentDocument(
   documentId: string,
   signatureFile: DocumentSignatureFileData,
-  signatureType: "student" | "instructor" | "guardian" = "student"
+  signatureType: SignatureType | "instructor" | "guardian" = "student",
+  options?: {
+    signerName?: string;
+    confirmedIdentity?: boolean;
+  }
 ) {
+  const language = "de"; // Default to German for service messages
+  const sm = createServiceMessages(language);
+
   try {
-    // Validate signature type
-    const VALID_SIGNATURE_TYPES = ["student", "instructor", "guardian"];
-    if (!VALID_SIGNATURE_TYPES.includes(signatureType)) {
+    // Map legacy signature types to new types
+    let mappedSignatureType: SignatureType = signatureType as SignatureType;
+    if (signatureType === "guardian") {
+      mappedSignatureType = "guardian1"; // Map legacy 'guardian' to 'guardian1'
+    }
+    if (signatureType === "instructor") {
+      throw new BadRequestError("Instructor signature type is not supported for student documents");
+    }
+
+    // Driving school signature is NOT user-signable - it's auto-embedded when student/guardian signs
+    if (mappedSignatureType === "drivingSchool") {
       throw new BadRequestError(
-        `Invalid signature type: ${signatureType}. Must be one of: ${VALID_SIGNATURE_TYPES.join(", ")}`
+        "Driving school signature cannot be added manually. It is automatically embedded when a student or guardian signs the document."
       );
+    }
+
+    // Validate signature type (only student and guardian signatures are user-signable)
+    const VALID_USER_SIGNATURE_TYPES: SignatureType[] = ["student", "guardian1", "guardian2"];
+    if (!VALID_USER_SIGNATURE_TYPES.includes(mappedSignatureType)) {
+      throw new BadRequestError(
+        `Invalid signature type: ${signatureType}. Must be one of: ${VALID_USER_SIGNATURE_TYPES.join(", ")}`
+      );
+    }
+
+    // Check if driving school signature is configured - required before any document can be signed
+    const layoutConfig = await getDocumentLayoutConfigService();
+    if (!layoutConfig?.signature_file_id) {
+      throw new BadRequestError(
+        "Driving school signature is not configured. Please configure the school signature in document layout settings before signing documents."
+      );
+    }
+
+    // Validate identity confirmation
+    if (options?.confirmedIdentity !== true) {
+      throw new BadRequestError("Identity confirmation is required to sign this document");
+    }
+
+    // Validate signer name for guardian signatures
+    if (
+      (mappedSignatureType === "guardian1" || mappedSignatureType === "guardian2") &&
+      !options?.signerName
+    ) {
+      throw new BadRequestError("Signer name is required for guardian signatures");
     }
 
     const document = await prisma.studentDocument.findUnique({
@@ -1531,12 +1888,24 @@ export async function signStudentDocument(
       throw new NotFoundError(sm.document.documentNotFound());
     }
 
-    if (document.status !== StudentDocumentStatus.GENERATED) {
+    // Allow signing if status is GENERATED or partially signed (still GENERATED for multi-sig)
+    if (
+      document.status !== StudentDocumentStatus.GENERATED &&
+      document.status !== StudentDocumentStatus.SIGNED
+    ) {
       throw new BadRequestError(sm.document.mustBeGeneratedToSign());
     }
 
     if (!document.pdf_file_id) {
       throw new BadRequestError("Document has no PDF file to sign");
+    }
+
+    // Check if this signature type has already been signed
+    const alreadySigned = checkSignatureAlreadySigned(document, mappedSignatureType);
+    if (alreadySigned) {
+      throw new BadRequestError(
+        `This document has already been signed with a ${mappedSignatureType} signature`
+      );
     }
 
     const activeVersion = document.template.template_versions[0];
@@ -1551,10 +1920,17 @@ export async function signStudentDocument(
       document.variables_data as Record<string, any>
     );
 
-    // Verify document has this signature type placeholder
-    if (!renderedContent.includes(`data-type="${signatureType}"`)) {
+    // Map signature type to HTML placeholder type
+    const placeholderType = mappedSignatureType === "guardian1" ? "guardian1" : mappedSignatureType;
+
+    // Verify document has this signature type placeholder (also check legacy 'guardian' for guardian1)
+    const hasPlaceholder =
+      renderedContent.includes(`data-type="${placeholderType}"`) ||
+      (mappedSignatureType === "guardian1" && renderedContent.includes('data-type="guardian"'));
+
+    if (!hasPlaceholder) {
       throw new BadRequestError(
-        `Document does not have a ${signatureType} signature placeholder. Cannot sign with this signature type.`
+        `Document does not have a ${mappedSignatureType} signature placeholder. Cannot sign with this signature type.`
       );
     }
 
@@ -1565,64 +1941,22 @@ export async function signStudentDocument(
     });
 
     try {
-      // Use the uploaded signature file directly (already in S3)
       // Generate presigned URL for the signature
       const signaturePresignedUrl = await getFileSignedUrl(signatureFileRecord.id, 7200);
 
-      // Check if placeholder exists in content
-      if (!renderedContent.includes(`data-type="${signatureType}"`)) {
-        throw new BadRequestError(
-          `Document does not contain a ${signatureType} signature placeholder in the rendered HTML.`
-        );
+      // STEP 2: Inject the signature in HTML
+      const placeholderPatterns = [placeholderType];
+      if (mappedSignatureType === "guardian1") {
+        placeholderPatterns.push("guardian"); // Also match legacy 'guardian' type
       }
 
-      // STEP 2: Inject the signature in HTML
-      // Match the entire signature placeholder div including nested content
-      const placeholderRegex = new RegExp(
-        `<div[^>]*class="signature-placeholder"[^>]*data-type="${signatureType}"[^>]*>.*?<div class="signature-label"[^>]*>.*?</div>\\s*</div>`,
-        "gis"
-      );
+      for (const pattern of placeholderPatterns) {
+        const placeholderRegex = new RegExp(
+          `<div[^>]*class="signature-placeholder"[^>]*data-type="${pattern}"[^>]*>.*?<div class="signature-label"[^>]*>.*?</div>\\s*</div>`,
+          "gis"
+        );
 
-      renderedContent = renderedContent.replace(placeholderRegex, match => {
-        // Extract dimensions from the placeholder
-        const widthMatch = match.match(/data-width="(\d+)"/);
-        const heightMatch = match.match(/data-height="(\d+)"/);
-        const width = widthMatch ? widthMatch[1] : "150";
-        const height = heightMatch ? heightMatch[1] : "75";
-
-        // Extract the label if present
-        const labelMatch = match.match(/<div class="signature-label"[^>]*>(.*?)<\/div>/);
-        const label = labelMatch ? labelMatch[1] : "";
-
-        // Replace with signature image and dashed line - tight spacing like driving school signature
-        return `
-          <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
-            ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
-            <img src="${signaturePresignedUrl}" alt="${signatureType} Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
-            <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
-          </div>
-        `.trim();
-      });
-
-      // STEP 3: Also inject school signature if exists
-      const layoutConfig = await getDocumentLayoutConfigService();
-      if (
-        layoutConfig?.signature_file_id &&
-        layoutConfig?.signature_file?.url &&
-        renderedContent.includes('data-type="drivingSchool"')
-      ) {
-        // Use AWS SDK directly to fetch the image (avoids HTTP client encoding issues)
-        const schoolSignatureBase64 = await fetchS3ImageAsBase64(layoutConfig.signature_file!.url);
-        if (!schoolSignatureBase64) {
-          console.warn("Failed to convert school signature to base64");
-          throw new Error("Failed to fetch school signature from S3");
-        }
-        const schoolSignatureUrl = schoolSignatureBase64;
-
-        const schoolPlaceholderRegex =
-          /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>.*?<div class="signature-label"[^>]*>.*?<\/div>\s*<\/div>/gis;
-
-        renderedContent = renderedContent.replace(schoolPlaceholderRegex, match => {
+        renderedContent = renderedContent.replace(placeholderRegex, match => {
           const widthMatch = match.match(/data-width="(\d+)"/);
           const heightMatch = match.match(/data-height="(\d+)"/);
           const width = widthMatch ? widthMatch[1] : "150";
@@ -1634,17 +1968,55 @@ export async function signStudentDocument(
           return `
             <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
               ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
-              <img src="${schoolSignatureUrl}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+              <img src="${signaturePresignedUrl}" alt="${mappedSignatureType} Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
               <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
             </div>
           `.trim();
         });
       }
 
-      // STEP 4: Generate new PDF with signature
+      // STEP 3: Inject any previously collected signatures
+      renderedContent = await injectExistingSignatures(
+        document,
+        renderedContent,
+        mappedSignatureType
+      );
+
+      // STEP 4: Also inject driving school signature if not already embedded
+      // We already verified layoutConfig has signature_file_id at the start
+      let shouldUpdateDrivingSchoolSignature = false;
+      if (!document.signature_file_id && renderedContent.includes('data-type="drivingSchool"')) {
+        const schoolSignatureBase64 = await fetchS3ImageAsBase64(layoutConfig.signature_file!.url);
+        if (schoolSignatureBase64) {
+          const schoolPlaceholderRegex =
+            /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>.*?<div class="signature-label"[^>]*>.*?<\/div>\s*<\/div>/gis;
+
+          renderedContent = renderedContent.replace(schoolPlaceholderRegex, match => {
+            const widthMatch = match.match(/data-width="(\d+)"/);
+            const heightMatch = match.match(/data-height="(\d+)"/);
+            const width = widthMatch ? widthMatch[1] : "150";
+            const height = heightMatch ? heightMatch[1] : "75";
+
+            const labelMatch = match.match(/<div class="signature-label"[^>]*>(.*?)<\/div>/);
+            const label = labelMatch ? labelMatch[1] : "";
+
+            return `
+              <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
+                ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
+                <img src="${schoolSignatureBase64}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+                <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
+              </div>
+            `.trim();
+          });
+          // Mark that we need to update the driving school signature in the database
+          shouldUpdateDrivingSchoolSignature = true;
+        }
+      }
+
+      // STEP 5: Generate new PDF with signature
       const pdfBuffer = await generateDocumentPDF(renderedContent, "de", layoutConfig);
 
-      // STEP 5: Upload new PDF
+      // STEP 6: Upload new PDF
       const fileName = `${document.document_type.toLowerCase()}_signed_${Date.now()}.pdf`;
       const { fileRecord: newPdfFile } = await uploadFileService({
         file: {
@@ -1656,19 +2028,69 @@ export async function signStudentDocument(
         bucket: env.AWS_S3_PRIVATE_BUCKET_NAME!,
       });
 
-      // STEP 6: Delete old PDF
+      // STEP 7: Delete old PDF
       if (document.pdf_file_id) {
         await deleteFileService(document.pdf_file_id);
       }
 
-      // STEP 7: Update document status
+      // STEP 8: Build update data based on signature type
+      const updateData = buildSignatureUpdateData(
+        mappedSignatureType,
+        signatureFileRecord.id,
+        options?.signerName
+      );
+
+      // If driving school signature was embedded, add it to update data
+      if (shouldUpdateDrivingSchoolSignature && layoutConfig.signature_file_id) {
+        // Use the layout config's signature file ID (not creating a new upload)
+        // We reference the same signature file that's in the layout config
+        updateData.signature_file_id = layoutConfig.signature_file_id;
+        updateData.signed_at = new Date();
+      }
+
+      // STEP 9: Determine which signatures are required and check if all will be collected
+      // Check which signature placeholders exist in the template
+      const hasStudentPlaceholder = renderedContent.includes('data-type="student"');
+      const hasGuardian1Placeholder =
+        renderedContent.includes('data-type="guardian1"') ||
+        renderedContent.includes('data-type="guardian"');
+      const hasGuardian2Placeholder = renderedContent.includes('data-type="guardian2"');
+      const hasDrivingSchoolPlaceholder = renderedContent.includes('data-type="drivingSchool"');
+
+      // Check if guardians are required based on student record
+      const hasGuardian1 = Boolean(document.student.guardian_name);
+      const hasGuardian2 = Boolean(document.student.second_guardian_name);
+
+      // Determine what signatures will be present AFTER this update
+      const willHaveDrivingSchool =
+        Boolean(updateData.signature_file_id) || Boolean(document.signature_file_id);
+      const willHaveStudent =
+        mappedSignatureType === "student" || Boolean(document.student_signature_file_id);
+      const willHaveGuardian1 =
+        mappedSignatureType === "guardian1" || Boolean(document.guardian1_signature_file_id);
+      const willHaveGuardian2 =
+        mappedSignatureType === "guardian2" || Boolean(document.guardian2_signature_file_id);
+
+      // Check if all required signatures will be collected after this update
+      const allSignaturesCollected =
+        (!hasDrivingSchoolPlaceholder || willHaveDrivingSchool) &&
+        (!hasStudentPlaceholder || willHaveStudent) &&
+        (!(hasGuardian1Placeholder && hasGuardian1) || willHaveGuardian1) &&
+        (!(hasGuardian2Placeholder && hasGuardian2) || willHaveGuardian2);
+
+      // Only mark as SIGNED if all required signatures are collected
+      // Otherwise keep as GENERATED (partially signed)
+      const newStatus = allSignaturesCollected
+        ? StudentDocumentStatus.SIGNED
+        : StudentDocumentStatus.GENERATED;
+
+      // STEP 10: Update document
       const updatedDocument = await prisma.studentDocument.update({
         where: { id: documentId },
         data: {
-          status: StudentDocumentStatus.SIGNED,
-          signed_at: new Date(),
-          signature_file_id: signatureFileRecord.id,
+          ...updateData,
           pdf_file_id: newPdfFile.id,
+          status: newStatus,
         },
         include: {
           student: {
@@ -1677,6 +2099,7 @@ export async function signStudentDocument(
             },
           },
           template: true,
+          pdf_file: true, // Include pdf_file for frontend to get download URL
         },
       });
 
@@ -1695,6 +2118,134 @@ export async function signStudentDocument(
     }
     throw new BadRequestError(sm.document.signingFailed());
   }
+}
+
+/**
+ * Check if a specific signature type has already been signed
+ */
+function checkSignatureAlreadySigned(
+  document: {
+    signature_file_id: string | null;
+    student_signature_file_id: string | null;
+    guardian1_signature_file_id: string | null;
+    guardian2_signature_file_id: string | null;
+  },
+  signatureType: SignatureType
+): boolean {
+  switch (signatureType) {
+    case "drivingSchool":
+      return Boolean(document.signature_file_id);
+    case "student":
+      return Boolean(document.student_signature_file_id);
+    case "guardian1":
+      return Boolean(document.guardian1_signature_file_id);
+    case "guardian2":
+      return Boolean(document.guardian2_signature_file_id);
+    default:
+      return false;
+  }
+}
+
+/**
+ * Build the Prisma update data for a specific signature type
+ */
+function buildSignatureUpdateData(
+  signatureType: SignatureType,
+  signatureFileId: string,
+  signerName?: string
+): Record<string, any> {
+  const now = new Date();
+
+  switch (signatureType) {
+    case "drivingSchool":
+      return {
+        signature_file_id: signatureFileId,
+        signed_at: now,
+      };
+    case "student":
+      return {
+        student_signature_file_id: signatureFileId,
+        student_signed_at: now,
+      };
+    case "guardian1":
+      return {
+        guardian1_signature_file_id: signatureFileId,
+        guardian1_signed_at: now,
+        guardian1_signer_name: signerName,
+      };
+    case "guardian2":
+      return {
+        guardian2_signature_file_id: signatureFileId,
+        guardian2_signed_at: now,
+        guardian2_signer_name: signerName,
+      };
+    default:
+      return {};
+  }
+}
+
+/**
+ * Inject any existing signatures into the rendered HTML
+ */
+async function injectExistingSignatures(
+  document: {
+    signature_file_id: string | null;
+    student_signature_file_id: string | null;
+    guardian1_signature_file_id: string | null;
+    guardian2_signature_file_id: string | null;
+  },
+  renderedContent: string,
+  currentSignatureType: SignatureType
+): Promise<string> {
+  // Get all existing signatures except the current one being added
+  const signaturestoInject: { type: SignatureType | "guardian"; fileId: string }[] = [];
+
+  if (document.signature_file_id && currentSignatureType !== "drivingSchool") {
+    signaturestoInject.push({ type: "drivingSchool", fileId: document.signature_file_id });
+  }
+  if (document.student_signature_file_id && currentSignatureType !== "student") {
+    signaturestoInject.push({ type: "student", fileId: document.student_signature_file_id });
+  }
+  if (document.guardian1_signature_file_id && currentSignatureType !== "guardian1") {
+    signaturestoInject.push({ type: "guardian1", fileId: document.guardian1_signature_file_id });
+    signaturestoInject.push({ type: "guardian", fileId: document.guardian1_signature_file_id }); // Legacy
+  }
+  if (document.guardian2_signature_file_id && currentSignatureType !== "guardian2") {
+    signaturestoInject.push({ type: "guardian2", fileId: document.guardian2_signature_file_id });
+  }
+
+  for (const sig of signaturestoInject) {
+    try {
+      const signatureUrl = await getFileSignedUrl(sig.fileId, 7200);
+
+      const placeholderRegex = new RegExp(
+        `<div[^>]*class="signature-placeholder"[^>]*data-type="${sig.type}"[^>]*>.*?<div class="signature-label"[^>]*>.*?</div>\\s*</div>`,
+        "gis"
+      );
+
+      renderedContent = renderedContent.replace(placeholderRegex, match => {
+        const widthMatch = match.match(/data-width="(\d+)"/);
+        const heightMatch = match.match(/data-height="(\d+)"/);
+        const width = widthMatch ? widthMatch[1] : "150";
+        const height = heightMatch ? heightMatch[1] : "75";
+
+        const labelMatch = match.match(/<div class="signature-label"[^>]*>(.*?)<\/div>/);
+        const label = labelMatch ? labelMatch[1] : "";
+
+        return `
+          <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
+            ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
+            <img src="${signatureUrl}" alt="${sig.type} Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+            <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
+          </div>
+        `.trim();
+      });
+    } catch (error) {
+      console.warn(`Failed to inject existing ${sig.type} signature:`, error);
+    }
+  }
+
+  return renderedContent;
 }
 
 export async function getStudentDocuments(
@@ -2086,12 +2637,21 @@ export async function generateSpecificDocumentsForStudent(
 
     for (const template of templates) {
       try {
-        // Check if document already exists
+        // Check if document already exists (not deleted, not archived/expired)
+        // This prevents duplicate consent docs per student
         const existingDocument = await prisma.studentDocument.findFirst({
           where: {
             student_id: studentId,
             template_id: template.id,
-            status: { in: [StudentDocumentStatus.GENERATED, StudentDocumentStatus.SIGNED] },
+            deleted_at: null, // Exclude soft-deleted documents
+            status: {
+              in: [
+                StudentDocumentStatus.DRAFT,
+                StudentDocumentStatus.GENERATED,
+                StudentDocumentStatus.SIGNED,
+                StudentDocumentStatus.COMPLETED,
+              ],
+            },
           },
         });
 
@@ -2505,19 +3065,23 @@ export async function generateDocumentTemplatePreview(
     // Generate sample data for preview (only using user-provided sample data, no stored template variables)
     const sampleData = generateSampleDataForTemplate({}, options.sample_data || {});
 
-    // Process TipTap JSON template content
+    // Process template content - support both HTML templates and TipTap JSON
     const templateContent = activeVersion.template_content;
 
-    // Validate and process TipTap JSON
-    if (!validateTipTapJSON(templateContent)) {
-      throw new BadRequestError(sm.custom("document.invalid_tiptap_format"));
-    }
-
-    // Render HTML content using TipTap with Handlebars
+    // Render HTML content
     let renderedContent: string;
     try {
-      const tipTapDoc = jsonToTipTapDocument(templateContent);
-      renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
+      // Check if template is HTML format (e.g., Kostenvoranschlag)
+      if (isHTMLTemplate(templateContent)) {
+        // Process HTML template directly with Handlebars
+        renderedContent = processHTMLTemplate(templateContent as string, sampleData);
+      } else if (validateTipTapJSON(templateContent)) {
+        // Process TipTap JSON template
+        const tipTapDoc = jsonToTipTapDocument(templateContent);
+        renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
+      } else {
+        throw new Error("Invalid template format - must be HTML or TipTap JSON");
+      }
     } catch (templateError) {
       throw new BadRequestError(
         `${sm.custom("document.template_processing_failed")}: ${templateError.message}`
@@ -2529,29 +3093,32 @@ export async function generateDocumentTemplatePreview(
 
     // Check if there's a school signature configured and if the template has drivingSchool placeholders
     // Replace placeholder with actual signature image in HTML before PDF generation
-    if (
-      layoutConfig?.signature_file_id &&
-      layoutConfig?.signature_file?.url &&
-      renderedContent.includes('data-type="drivingSchool"')
-    ) {
+    const hasDrivingSchoolPlaceholder = renderedContent.includes('data-type="drivingSchool"');
+    const hasSignatureConfig = layoutConfig?.signature_file_id && layoutConfig?.signature_file?.url;
+
+    if (hasSignatureConfig && hasDrivingSchoolPlaceholder) {
       try {
         // Use AWS SDK directly to fetch the image (avoids HTTP client encoding issues)
         const fileKey = layoutConfig.signature_file!.url;
         const signatureBase64 = await fetchS3ImageAsBase64(fileKey);
 
         if (!signatureBase64) {
-          console.warn("Failed to convert signature to base64");
+          console.warn(
+            "Failed to convert signature to base64 - signature file may not exist in S3"
+          );
           throw new Error("Failed to fetch signature from S3");
         }
         const signatureUrl = signatureBase64;
 
         // Replace the signature placeholder with the actual signature image
-        // Find the placeholder div and replace it with an img tag
-        // Note: Use [^>]* before class attributes to handle newlines/whitespace in generated HTML
-        const placeholderRegex =
-          /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>[\s\S]*?<div[^>]*class="signature-label"[^>]*>[\s\S]*?<\/div>\s*<\/div>/gi;
+        // Use a flexible regex that handles multi-line HTML with attributes in the known TipTap format
+        // Match div with signature-placeholder class that contains drivingSchool data-type
+        const flexiblePlaceholderRegex =
+          /<div(?=[^>]*class="signature-placeholder")(?=[^>]*data-type="drivingSchool")[^>]*>[\s\S]*?<div[^>]*class="signature-label"[^>]*>[\s\S]*?<\/div>\s*<\/div>/gi;
 
-        renderedContent = renderedContent.replace(placeholderRegex, match => {
+        let matchCount = 0;
+        renderedContent = renderedContent.replace(flexiblePlaceholderRegex, match => {
+          matchCount++;
           // Extract dimensions from the placeholder
           const widthMatch = match.match(/data-width="(\d+)"/);
           const heightMatch = match.match(/data-height="(\d+)"/);
@@ -2571,10 +3138,53 @@ export async function generateDocumentTemplatePreview(
             </div>
           `.trim();
         });
+
+        // If the flexible regex didn't match, try a simpler approach
+        if (matchCount === 0) {
+          console.warn(
+            "Flexible regex did not match any drivingSchool placeholders. Trying simpler pattern..."
+          );
+
+          // Simpler regex: just match the outer structure with signature-placeholder class containing drivingSchool
+          const simpleRegex =
+            /<div\s+class="signature-placeholder"[\s\S]*?data-type="drivingSchool"[\s\S]*?<\/div>\s*<\/div>/gi;
+
+          renderedContent = renderedContent.replace(simpleRegex, match => {
+            matchCount++;
+            const widthMatch = match.match(/data-width="(\d+)"/);
+            const heightMatch = match.match(/data-height="(\d+)"/);
+            const width = widthMatch ? widthMatch[1] : "150";
+            const height = heightMatch ? heightMatch[1] : "75";
+            const labelMatch = match.match(
+              /<div[^>]*class="signature-label"[^>]*>([\s\S]*?)<\/div>/
+            );
+            const label = labelMatch ? labelMatch[1].trim() : "";
+
+            return `
+              <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
+                ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
+                <img src="${signatureUrl}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+                <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
+              </div>
+            `.trim();
+          });
+        }
+
+        if (matchCount === 0) {
+          console.warn(
+            "No drivingSchool signature placeholders were replaced. HTML structure may not match expected pattern."
+          );
+        } else {
+          console.log(`Successfully replaced ${matchCount} drivingSchool signature placeholder(s)`);
+        }
       } catch (error) {
         console.error("Failed to inject school signature in HTML:", error);
         // Continue with original HTML if injection fails
       }
+    } else if (!hasSignatureConfig && hasDrivingSchoolPlaceholder) {
+      console.warn(
+        "Template has drivingSchool placeholder but no signature file is configured in layout settings"
+      );
     }
 
     const format = options.format || "pdf";

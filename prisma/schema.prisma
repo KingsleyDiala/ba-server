@@ -393,6 +393,7 @@ model Student {
   lesson_ratings             LessonRating[]
   payment_records            PaymentRecord[]              @relation("PaymentRecordStudent")
   financial_ledger           FinancialLedger[]            @relation("StudentFinancialLedger")
+  cost_estimates             CostEstimate[]
 
   // Guardian information (required for minors)
   guardian_name              String?                      @db.VarChar(200)
@@ -453,8 +454,9 @@ model PriceList {
   is_standard Boolean?        @default(false)
   id          String          @id @unique(map: "PriceList_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   updated_at  DateTime?       @updatedAt
-  items       PriceListItem[]
-  students    Student[]
+  items          PriceListItem[]
+  students       Student[]
+  cost_estimates CostEstimate[]
 }
 
 model PriceListItem {
@@ -594,6 +596,9 @@ model File {
   students                    Student[]
   student_document_pdfs       StudentDocument[]             @relation("StudentDocumentPdfFile")
   student_document_signatures StudentDocument[]             @relation("StudentDocumentSignature")
+  student_document_student_signatures  StudentDocument[]    @relation("StudentDocumentStudentSignature")
+  student_document_guardian1_signatures StudentDocument[]   @relation("StudentDocumentGuardian1Signature")
+  student_document_guardian2_signatures StudentDocument[]   @relation("StudentDocumentGuardian2Signature")
   training_appointments       TrainingAppointment[]
   training_invoices           TrainingInvoice[]
   compliance_documents        StudentComplianceDocument[]   @relation("ComplianceDocumentFile")
@@ -602,6 +607,7 @@ model File {
   company_settings_logos      CompanySettings[]             @relation("CompanySettingsLogo")
   company_settings_favicons   CompanySettings[]             @relation("CompanySettingsFavicon")
   payment_receipts            PaymentReceipt[]              @relation("PaymentReceiptPdf")
+  cost_estimate_pdfs          CostEstimate[]                @relation("CostEstimatePdf")
 }
 
 model FeaturedImage {
@@ -786,6 +792,7 @@ model Class {
   testPlanners         TestPlanner[]            @relation("ClassToTestPlanner")
   trainingCourses      TrainingCourse[]         @relation("ClassToTrainingCourse")
   vehicles             Vehicle[]                @relation("ClassToVehicle")
+  cost_estimates       CostEstimate[]
 }
 
 model TrainingCourse {
@@ -1080,9 +1087,28 @@ model StudentDocument {
   gdpr_consent_at       DateTime?             @db.Timestamp(6)
   version_used          String?               @db.VarChar(20)
   signature_required    Boolean               @default(false)
+
+  // Multi-signature support for consent forms
+  // Student signature
+  student_signature_file_id   String?
+  student_signed_at           DateTime?             @db.Timestamp(6)
+
+  // First legal guardian signature
+  guardian1_signature_file_id String?
+  guardian1_signed_at         DateTime?             @db.Timestamp(6)
+  guardian1_signer_name       String?               @db.VarChar(200)
+
+  // Second legal guardian signature
+  guardian2_signature_file_id String?
+  guardian2_signed_at         DateTime?             @db.Timestamp(6)
+  guardian2_signer_name       String?               @db.VarChar(200)
+
   audit_logs            DocumentAuditLog[]
   pdf_file              File?                 @relation("StudentDocumentPdfFile", fields: [pdf_file_id], references: [id])
   signature_file        File?                 @relation("StudentDocumentSignature", fields: [signature_file_id], references: [id])
+  student_signature_file    File?             @relation("StudentDocumentStudentSignature", fields: [student_signature_file_id], references: [id])
+  guardian1_signature_file  File?             @relation("StudentDocumentGuardian1Signature", fields: [guardian1_signature_file_id], references: [id])
+  guardian2_signature_file  File?             @relation("StudentDocumentGuardian2Signature", fields: [guardian2_signature_file_id], references: [id])
   student               Student               @relation(fields: [student_id], references: [id], onDelete: Cascade)
   template              DocumentTemplate      @relation(fields: [template_id], references: [id])
 
@@ -1230,6 +1256,9 @@ model CompanySettings {
   minimum_overdue_payment_percent Int     @default(0) // Min % of overdue invoice (0 = no minimum)
   allow_advance_payments          Boolean @default(true) // Allow payments without selecting invoices
   auto_apply_credit_to_invoices   Boolean @default(true) // Auto-deduct existing credit when paying
+
+  // Cost Estimate Settings
+  cost_estimate_retention_days Int @default(30) // Days before CUSTOM cost estimates are auto-deleted
 
   // Relations
   cancellation_policy_tiers CancellationPolicyTier[]
@@ -2682,6 +2711,17 @@ enum GuardianRelationType {
   EMERGENCY_CONTACT
 }
 
+enum CostEstimateStatus {
+  DRAFT
+  SENT
+  EXPIRED
+}
+
+enum CostEstimateType {
+  STUDENT
+  CUSTOM
+}
+
 model Contact {
   id          String    @id @default(uuid()) @db.VarChar(36)
   first_name  String    @db.VarChar(50)
@@ -2822,4 +2862,69 @@ model ContactAutoCreateSettings {
 
   @@unique([entity_type, branch_id])
   @@map("contact_auto_create_settings")
+}
+
+model CostEstimate {
+  id                        String              @id @default(uuid()) @db.VarChar(36)
+
+  // Numbering
+  estimate_number           Int                 @unique @default(autoincrement())
+  estimate_number_formatted String?             @db.VarChar(50) // KV-2026-0001
+
+  // Type & Status
+  type                      CostEstimateType    @default(CUSTOM)
+  status                    CostEstimateStatus  @default(DRAFT)
+
+  // Student reference (null for custom)
+  student_id                String?             @db.VarChar(10)
+
+  // Recipient info
+  recipient_name            String              @db.VarChar(200)
+  recipient_email           String?             @db.VarChar(100)
+  recipient_phone           String?             @db.VarChar(30)
+  recipient_address         String?             @db.VarChar(200)
+  recipient_city            String?             @db.VarChar(100)
+  recipient_postcode        String?             @db.VarChar(20)
+
+  // References
+  class_id                  String              @db.VarChar(50)
+  price_list_id             String
+
+  // Line items snapshot
+  line_items                Json
+
+  // Pricing
+  subtotal                  Decimal             @db.Decimal(10, 2)
+  discount_type             String?             @db.VarChar(20) // PERCENTAGE | FIXED
+  discount_value            Decimal?            @db.Decimal(10, 2)
+  discount_amount           Decimal?            @db.Decimal(10, 2)
+  tax_amount                Decimal             @db.Decimal(10, 2)
+  total_amount              Decimal             @db.Decimal(10, 2)
+
+  // Validity & Notes
+  valid_until               DateTime            @db.Timestamp(6)
+  notes                     String?             @db.VarChar(1000)
+
+  // PDF & Email
+  pdf_file_id               String?
+  sent_at                   DateTime?           @db.Timestamp(6)
+  sent_to_email             String?             @db.VarChar(100)
+
+  // Audit
+  created_by                String?             @db.VarChar(191)
+  created_at                DateTime            @default(now()) @db.Timestamp(6)
+  updated_at                DateTime            @updatedAt
+  expires_at                DateTime?           @db.Timestamp(6) // Auto-delete for CUSTOM type only (null = never delete)
+  deleted_at                DateTime?           @db.Timestamp(6)
+
+  // Relations
+  student                   Student?            @relation(fields: [student_id], references: [id])
+  class                     Class               @relation(fields: [class_id], references: [id])
+  price_list                PriceList           @relation(fields: [price_list_id], references: [id])
+  pdf_file                  File?               @relation("CostEstimatePdf", fields: [pdf_file_id], references: [id])
+
+  @@index([status, created_at])
+  @@index([student_id])
+  @@index([expires_at])
+  @@map("cost_estimates")
 }

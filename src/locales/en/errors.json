@@ -209,7 +209,14 @@
     "failed_generate_all_classes": "Failed to generate training contracts for all classes",
     "no_documents_generated_any_class": "No documents were generated for any class",
     "class_error_format": "Class '{{className}}': {{errorMessage}}",
-    "school_signature_required_but_not_configured": "This document requires a school signature, but no signature has been configured. Please upload a school signature in the document layout settings before generating this document."
+    "school_signature_required_but_not_configured": "This document requires a school signature, but no signature has been configured. Please upload a school signature in the document layout settings before generating this document.",
+    "bulk_status_update_failed": "Failed to update status of templates",
+    "bulk_assign_branches_failed": "Failed to assign branches to templates",
+    "bulk_no_templates_provided": "No template IDs provided for bulk operation",
+    "bulk_no_valid_templates_found": "No valid templates found for the provided IDs",
+    "bulk_no_branches_provided": "No branch IDs provided for bulk assignment",
+    "bulk_invalid_status": "Invalid status provided for bulk update",
+    "price_list_required": "Price list selection is required for cost estimate"
   },
   "booking": {
     "restricted": "Booking is restricted for this student.",
@@ -448,6 +455,16 @@
     "payer_mismatch": "The selected invoices do not belong to this payer",
     "no_payment_method": "At least one payment method is required",
     "amount_mismatch": "The sum of payment methods does not match the amount to pay"
+  },
+  "costEstimate": {
+    "not_found": "Cost estimate not found",
+    "cannot_update_sent": "Sent cost estimates cannot be updated",
+    "only_draft_can_be_edited": "Only cost estimates in draft status can be edited",
+    "class_not_found": "License class not found",
+    "price_list_not_found": "Price list not found",
+    "student_not_found": "Student not found",
+    "pdf_not_generated": "PDF has not been generated yet",
+    "email_required": "Email address is required"
   },
   "reconciliation": {
     "alreadyRunning": "A reconciliation is already in progress. Please wait for it to complete before starting a new one.",

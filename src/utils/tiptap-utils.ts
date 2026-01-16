@@ -53,6 +53,38 @@ export function validateTipTapJSON(json: any): boolean {
 }
 
 /**
+ * Checks if the template content is HTML format (not TipTap JSON)
+ * HTML templates start with HTML tags like <!DOCTYPE, <html, or other HTML elements
+ */
+export function isHTMLTemplate(content: any): boolean {
+  // If it's not a string, it could be TipTap JSON object
+  if (typeof content !== "string") {
+    return false;
+  }
+
+  const trimmedContent = content.trim();
+
+  // Check for common HTML patterns
+  return (
+    trimmedContent.startsWith("<!DOCTYPE") ||
+    trimmedContent.startsWith("<html") ||
+    trimmedContent.startsWith("<HTML") ||
+    trimmedContent.startsWith("<!doctype") ||
+    // Also check for templates that start directly with HTML tags
+    (trimmedContent.startsWith("<") && !trimmedContent.startsWith("<{"))
+  );
+}
+
+/**
+ * Processes an HTML template with Handlebars variable substitution
+ */
+export function processHTMLTemplate(htmlContent: string, variables: Record<string, any>): string {
+  // Process Handlebars template with variables
+  const template = Handlebars.compile(htmlContent);
+  return template(variables);
+}
+
+/**
  * Converts JsonValue to TipTapDocument (with validation)
  */
 export function jsonToTipTapDocument(json: JsonValue): TipTapDocument {

@@ -209,7 +209,14 @@
     "failed_generate_all_classes": "Generierung der Ausbildungsverträge für alle Klassen fehlgeschlagen",
     "no_documents_generated_any_class": "Es wurden keine Dokumente für irgendeine Klasse generiert",
     "class_error_format": "Klasse '{{className}}': {{errorMessage}}",
-    "school_signature_required_but_not_configured": "Dieses Dokument erfordert eine Fahrschul-Unterschrift, aber es wurde keine Unterschrift konfiguriert. Bitte laden Sie eine Fahrschul-Unterschrift in den Dokumentlayout-Einstellungen hoch, bevor Sie dieses Dokument generieren."
+    "school_signature_required_but_not_configured": "Dieses Dokument erfordert eine Fahrschul-Unterschrift, aber es wurde keine Unterschrift konfiguriert. Bitte laden Sie eine Fahrschul-Unterschrift in den Dokumentlayout-Einstellungen hoch, bevor Sie dieses Dokument generieren.",
+    "bulk_status_update_failed": "Fehler beim Aktualisieren des Status der Vorlagen",
+    "bulk_assign_branches_failed": "Fehler beim Zuweisen der Filialen zu Vorlagen",
+    "bulk_no_templates_provided": "Keine Vorlagen-IDs für Massenoperation angegeben",
+    "bulk_no_valid_templates_found": "Keine gültigen Vorlagen für die angegebenen IDs gefunden",
+    "bulk_no_branches_provided": "Keine Filialen-IDs für Massenzuweisung angegeben",
+    "bulk_invalid_status": "Ungültiger Status für Massenaktualisierung angegeben",
+    "price_list_required": "Für den Kostenvoranschlag ist die Auswahl einer Preisliste erforderlich"
   },
   "booking": {
     "restricted": "Die Buchung ist für diesen Fahrschüler gesperrt.",
@@ -465,6 +472,16 @@
     "payer_mismatch": "Die ausgewählten Rechnungen gehören nicht zu diesem Zahler",
     "no_payment_method": "Mindestens eine Zahlungsmethode ist erforderlich",
     "amount_mismatch": "Die Summe der Zahlungsmethoden stimmt nicht mit dem zu zahlenden Betrag überein"
+  },
+  "costEstimate": {
+    "not_found": "Kostenvoranschlag nicht gefunden",
+    "cannot_update_sent": "Versendete Kostenvoranschläge können nicht bearbeitet werden",
+    "only_draft_can_be_edited": "Nur Kostenvoranschläge im Entwurfsstatus können bearbeitet werden",
+    "class_not_found": "Führerscheinklasse nicht gefunden",
+    "price_list_not_found": "Preisliste nicht gefunden",
+    "student_not_found": "Fahrschüler nicht gefunden",
+    "pdf_not_generated": "PDF wurde noch nicht generiert",
+    "email_required": "E-Mail-Adresse ist erforderlich"
   },
   "reconciliation": {
     "alreadyRunning": "Ein Abstimmungslauf ist bereits aktiv. Bitte warten Sie, bis er abgeschlossen ist, bevor Sie einen neuen starten.",

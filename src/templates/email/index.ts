@@ -13,6 +13,9 @@ export { datenschutzEmail, datenschutzEmailPlainText } from "./datenschutz.js";
 export { passwordChangedEmail, passwordChangedEmailPlainText } from "./password-changed.js";
 export { resetPasswordEmail, resetPasswordEmailPlainText } from "./resetPassword.js";
 
+// Template functions - Cost Estimates
+export { costEstimateEmail, costEstimateEmailPlainText } from "./cost-estimate.js";
+
 // Template functions - Invoices & Payments
 export { invoiceEmail, invoiceEmailPlainText } from "./invoice.js";
 export { paymentReminderEmail, paymentReminderEmailPlainText } from "./payment-reminder.js";
@@ -79,4 +82,6 @@ export type {
   AdminRatingDigestEmailData,
   InstructorDigestEntry,
   LowRatingEntry,
+  // Cost Estimate types
+  CostEstimateEmailData,
 } from "./types.js";

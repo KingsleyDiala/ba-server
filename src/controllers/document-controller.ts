@@ -16,6 +16,8 @@ import {
   exportStudentDocumentData,
   getTemplateCreationDependencies,
   generateDocumentTemplatePreview,
+  bulkUpdateTemplateStatus,
+  bulkAssignBranchesToTemplates,
 } from "../services/document-service.js";
 import { BadRequestError } from "../middleware/appError.js";
 import { serviceMessages } from "../utils/service-translation-helper.js";
@@ -425,3 +427,61 @@ export const exportDataController: RequestHandler = asyncHandler(async (req, res
     next(error);
   }
 });
+
+// @desc        Bulk update template status
+// route        PATCH /api/documents/templates/bulk/status
+// @access      Private
+export const bulkUpdateStatusController: RequestHandler = asyncHandler(
+  async (req: Request, res, next) => {
+    try {
+      const { ids, status } = req.body;
+
+      if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        throw new BadRequestError(serviceMessages.document.bulkNoTemplatesProvided());
+      }
+
+      if (!status) {
+        throw new BadRequestError(serviceMessages.document.bulkInvalidStatus());
+      }
+
+      const result = await bulkUpdateTemplateStatus(ids, status as DocumentTemplateStatus);
+
+      res.status(200).json({
+        success: result.success,
+        message: result.message,
+        data: { updated: result.updated },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Bulk assign branches to templates
+// route        PATCH /api/documents/templates/bulk/assign-branches
+// @access      Private
+export const bulkAssignBranchesController: RequestHandler = asyncHandler(
+  async (req: Request, res, next) => {
+    try {
+      const { ids, branch_ids } = req.body;
+
+      if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        throw new BadRequestError(serviceMessages.document.bulkNoTemplatesProvided());
+      }
+
+      if (!branch_ids || !Array.isArray(branch_ids) || branch_ids.length === 0) {
+        throw new BadRequestError(serviceMessages.document.bulkNoBranchesProvided());
+      }
+
+      const result = await bulkAssignBranchesToTemplates(ids, branch_ids);
+
+      res.status(200).json({
+        success: result.success,
+        message: result.message,
+        data: { updated: result.updated },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);

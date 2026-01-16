@@ -63,6 +63,7 @@ import analyticsRoutes from "@/routes/fahrschule/analyticsRoutes.js";
 import paymentCollectionRoutes from "@/routes/fahrschule/paymentCollectionRoutes.js";
 import reconciliationRoutes from "@/routes/fahrschule/reconciliationRoutes.js";
 import contactRoutes from "@/routes/contact-routes.js";
+import costEstimateRoutes from "@/routes/cost-estimate-routes.js";
 
 export function createServer() {
   dotenv.config();
@@ -184,6 +185,7 @@ export function createServer() {
   app.use("/api/v1/fahrschule/analytics", customLimiter, analyticsRoutes);
   app.use("/api/v1/fahrschule/payment-collection", customLimiter, paymentCollectionRoutes);
   app.use("/api/v1/fahrschule/reconciliation", customLimiter, reconciliationRoutes);
+  app.use("/api/v1/fahrschule/cost-estimates", customLimiter, costEstimateRoutes);
   app.use("/api/v1/contacts", customLimiter, contactRoutes);
 
   app.get("/", (_, res) => {

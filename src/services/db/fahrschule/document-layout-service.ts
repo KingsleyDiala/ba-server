@@ -75,6 +75,54 @@ interface UpdateLayoutConfigData {
 }
 
 /**
+ * Validates image file signature (magic bytes) for PNG files
+ * A valid PNG file starts with: 89 50 4E 47 0D 0A 1A 0A
+ * If it starts with EF BF BD, the file was corrupted during upload (UTF-8 encoding issue)
+ */
+function validateImageSignature(data: Buffer, mimetype: string): void {
+  // PNG magic bytes (first 8 bytes)
+  const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  // UTF-8 replacement character signature (indicates corruption)
+  const UTF8_REPLACEMENT = [0xef, 0xbf, 0xbd];
+
+  // Check for UTF-8 corruption marker (applies to all file types)
+  if (
+    data.length >= 3 &&
+    data[0] === UTF8_REPLACEMENT[0] &&
+    data[1] === UTF8_REPLACEMENT[1] &&
+    data[2] === UTF8_REPLACEMENT[2]
+  ) {
+    throw new BadRequestError(
+      "Image file is corrupted - the file data appears to have been incorrectly encoded. Please try selecting the file again."
+    );
+  }
+
+  // For PNG files, validate the PNG signature
+  if (mimetype.toLowerCase() === "image/png") {
+    if (data.length < 8) {
+      throw new BadRequestError("PNG file is too small to be valid");
+    }
+
+    let isValidPng = true;
+    for (let i = 0; i < 8; i++) {
+      if (data[i] !== PNG_SIGNATURE[i]) {
+        isValidPng = false;
+        break;
+      }
+    }
+
+    if (!isValidPng) {
+      console.warn(
+        `Invalid PNG signature. First 8 bytes (hex): ${data.slice(0, 8).toString("hex")}`
+      );
+      throw new BadRequestError(
+        "Invalid PNG file - the file does not have a valid PNG signature. Please ensure you are uploading a PNG image."
+      );
+    }
+  }
+}
+
+/**
  * Validates logo file upload constraints
  */
 function validateLogoFile(file: LogoUploadData): void {
@@ -96,6 +144,12 @@ function validateLogoFile(file: LogoUploadData): void {
   if (!file.data || file.data.length === 0) {
     throw new BadRequestError("Logo file data is empty");
   }
+
+  // Ensure file.data is a Buffer (not a string or other type)
+  const buffer = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data);
+
+  // Validate image file signature to detect corruption
+  validateImageSignature(buffer, file.mimetype);
 }
 
 /**
@@ -178,6 +232,12 @@ function validateSignatureFile(file: SignatureUploadData): void {
   if (!file.data || file.data.length === 0) {
     throw new BadRequestError("Signature file data is empty");
   }
+
+  // Ensure file.data is a Buffer (not a string or other type)
+  const buffer = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data);
+
+  // Validate PNG file signature to detect corruption
+  validateImageSignature(buffer, file.mimetype);
 }
 
 /**
