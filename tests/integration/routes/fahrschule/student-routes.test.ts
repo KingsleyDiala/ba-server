@@ -50,6 +50,7 @@ const mockGenerateStudentDocuments = jest.fn((req: any, res: any) => res.status(
 const mockGenerateSpecificDocument = jest.fn((req: any, res: any) => res.status(201).json({ success: true }));
 const mockCheckDocumentStatus = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockSignDocument = jest.fn((req: any, res: any) => res.json({ success: true }));
+const mockGetDocumentSignatureStatus = jest.fn((req: any, res: any) => res.json({ success: true, data: {} }));
 const mockGetFormDependencies = jest.fn((req: any, res: any) => res.json({ success: true, data: {} }));
 const mockValidateEmail = jest.fn((req: any, res: any) => res.json({ success: true, available: true }));
 const mockValidateEligibility = jest.fn((req: any, res: any) => res.json({ success: true, eligible: true }));
@@ -71,6 +72,7 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/studentControll
   generateSpecificStudentDocumentController: mockGenerateSpecificDocument,
   checkStudentDocumentStatusController: mockCheckDocumentStatus,
   signStudentDocumentController: mockSignDocument,
+  getDocumentSignatureStatusController: mockGetDocumentSignatureStatus,
   getStudentFormDependenciesController: mockGetFormDependencies,
   validateStudentEmailController: mockValidateEmail,
   validateEligibilityController: mockValidateEligibility,
