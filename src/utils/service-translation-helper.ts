@@ -481,6 +481,19 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
     },
 
     // =========================================================================
+    // Bulk Regeneration Service Messages
+    // =========================================================================
+    bulkRegeneration: {
+      templateNotFound: () => tError("bulkRegeneration.template_not_found"),
+      jobNotFound: () => tError("bulkRegeneration.job_not_found"),
+      noStudentsMatch: () => tError("bulkRegeneration.no_students_match"),
+      jobAlreadyCompleted: () => tError("bulkRegeneration.job_already_completed"),
+      jobAlreadyCancelled: () => tError("bulkRegeneration.job_already_cancelled"),
+      cannotCancelJob: () => tError("bulkRegeneration.cannot_cancel_job"),
+      invalidDocumentFilters: () => tError("bulkRegeneration.invalid_document_filters"),
+    },
+
+    // =========================================================================
     // Payment Collection Service Messages
     // =========================================================================
     payment: {

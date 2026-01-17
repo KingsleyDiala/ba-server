@@ -24,6 +24,12 @@ import {
   getDocumentLayoutDefaults,
 } from "../controllers/document-layout-controller.js";
 import {
+  getBulkRegenerationPreviewController,
+  startBulkRegenerationController,
+  getBulkRegenerationStatusController,
+  cancelBulkRegenerationController,
+} from "../controllers/fahrschule/bulk-regeneration-controller.js";
+import {
   authenticateAccount,
   authorizeAccountPermissions,
 } from "../middleware/account-auth-middleware.js";
@@ -97,6 +103,44 @@ documentRoutes.patch(
   authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
   auditAction("DocumentTemplate", "BULK_ASSIGN_BRANCHES"),
   bulkAssignBranchesController
+);
+
+/**
+ * Bulk Document Regeneration Routes
+ */
+
+// Get bulk regeneration preview
+documentRoutes.post(
+  "/templates/:id/bulk-regeneration/preview",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
+  getBulkRegenerationPreviewController
+);
+
+// Start bulk regeneration job
+documentRoutes.post(
+  "/templates/:id/bulk-regeneration/start",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
+  auditAction("BulkRegenerationJob", "START"),
+  startBulkRegenerationController
+);
+
+// Get bulk regeneration job status
+documentRoutes.get(
+  "/bulk-regeneration/:jobId/status",
+  authenticateAccount,
+  authorizeAccountPermissions(["READ_STUDENT_DOCUMENT"]),
+  getBulkRegenerationStatusController
+);
+
+// Cancel bulk regeneration job
+documentRoutes.post(
+  "/bulk-regeneration/:jobId/cancel",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
+  auditAction("BulkRegenerationJob", "CANCEL"),
+  cancelBulkRegenerationController
 );
 
 // Update document template

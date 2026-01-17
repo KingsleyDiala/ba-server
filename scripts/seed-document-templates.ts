@@ -54,12 +54,12 @@ const documentTemplates = [
     description: "AGB für Fahrschuldienstleistungen gemäß BGB",
     document_type: "TERMS_AND_CONDITIONS",
     template_file: "agb.html",
-    version: "1.0",
+    version: "2.0",
     is_required: true,
     legal_basis: "§§ 305 ff. BGB (Allgemeine Geschäftsbedingungen)",
     retention_period_days: 1095, // 3 years
     auto_generate: true,
-    requires_signature: false,
+    requires_signature: true, // Now requires signature (student + guardians for minors)
     priority: "HIGH",
     template_variables: {},
   },

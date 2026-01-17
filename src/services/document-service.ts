@@ -234,7 +234,23 @@ function getGenericDocumentVariables(student: Student & { branch: Branch }, docu
 }
 
 /**
+ * Calculate exact age from birthdate
+ */
+function calculateAge(birthDate: Date, today: Date): number {
+  const age = today.getFullYear() - birthDate.getFullYear();
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+  const dayDiff = today.getDate() - birthDate.getDate();
+
+  // If birthday hasn't occurred yet this year, subtract 1
+  if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
+    return age - 1;
+  }
+  return age;
+}
+
+/**
  * Get AGB (Terms & Conditions) dynamic variables
+ * Enhanced with student info, minor handling, and guardian data
  */
 export function getAGBVariables(
   student: Student & { branch: Branch },
@@ -245,18 +261,71 @@ export function getAGBVariables(
     name: string;
     address: string;
     postcode: string;
+    email: string;
+    phone: string;
+    owner_name: string;
+  };
+  student: {
+    first_name: string;
+    last_name: string;
+    address: string;
+    city: string;
+    postcode: string;
+    email: string;
+    phone: string;
+    birth_date: string;
+    is_minor: boolean;
+    guardian_name: string;
+    guardian_phone: string;
+    guardian_email: string;
+    guardian_relationship: string;
+    has_second_guardian: boolean;
+    second_guardian_name: string;
+    second_guardian_phone: string;
+    second_guardian_relationship: string;
   };
   document: {
     id: string;
     generated_date: string;
   };
 } {
+  const branch = student.branch;
+
+  // Calculate if student is minor (under 18)
+  const birthDate = new Date(student.birthday);
+  const today = new Date();
+  const age = calculateAge(birthDate, today);
+  const isMinor = age < 18;
+
   return {
     branch: {
-      city: student.branch.city,
-      name: student.branch.name,
-      address: student.branch.address,
-      postcode: student.branch.postcode,
+      city: branch.city || "",
+      name: branch.name || "",
+      address: branch.address || "",
+      postcode: branch.postcode || "",
+      email: branch.email || "",
+      phone: branch.phone || "",
+      owner_name: branch.owner_name || branch.name || "",
+    },
+    student: {
+      first_name: student.first_name || "",
+      last_name: student.last_name || "",
+      address: student.address || "",
+      city: student.city || "",
+      postcode: student.postcode || "",
+      email: student.email || "",
+      phone: student.telephone || "",
+      birth_date: formatDate(birthDate),
+      is_minor: isMinor,
+      // Guardian information for minors
+      guardian_name: student.guardian_name || "",
+      guardian_phone: student.guardian_phone || "",
+      guardian_email: student.guardian_email || "",
+      guardian_relationship: student.guardian_relationship || "",
+      has_second_guardian: !!student.second_guardian_name,
+      second_guardian_name: student.second_guardian_name || "",
+      second_guardian_phone: student.second_guardian_phone || "",
+      second_guardian_relationship: student.second_guardian_relationship || "",
     },
     document: {
       id: documentId,
@@ -280,6 +349,9 @@ export async function getAusbildungsvertragVariables(
     address: string;
     country: string;
     postcode: string;
+    phone: string;
+    email: string;
+    owner_name: string;
   };
   payment: {
     terms: string;
@@ -295,12 +367,22 @@ export async function getAusbildungsvertragVariables(
     city: string;
     email: string;
     address: string;
-    birthday: string;
+    birth_date: string;
+    birth_place: string;
     postcode: string;
     last_name: string;
-    telephone: string;
+    phone: string;
     first_name: string;
     salutation: string;
+    is_minor: boolean;
+    guardian_name: string;
+    guardian_phone: string;
+    guardian_email: string;
+    guardian_relationship: string;
+    has_second_guardian: boolean;
+    second_guardian_name: string;
+    second_guardian_phone: string;
+    second_guardian_relationship: string;
   };
   contract: {
     id: string;
@@ -479,6 +561,19 @@ export async function getAusbildungsvertragVariables(
     minute: "2-digit",
   });
 
+  // Calculate if student is minor (under 18)
+  const birthDate = student.birthday ? new Date(student.birthday) : null;
+  let isMinor = false;
+  if (birthDate) {
+    const today = new Date();
+    const age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    const dayDiff = today.getDate() - birthDate.getDate();
+    // If birthday hasn't occurred yet this year, subtract 1
+    const actualAge = monthDiff < 0 || (monthDiff === 0 && dayDiff < 0) ? age - 1 : age;
+    isMinor = actualAge < 18;
+  }
+
   return {
     branch: {
       city: student.branch.city,
@@ -486,6 +581,9 @@ export async function getAusbildungsvertragVariables(
       address: student.branch.address,
       country: student.branch.country || "Deutschland",
       postcode: student.branch.postcode,
+      phone: student.branch.phone || "",
+      email: student.branch.email || "",
+      owner_name: student.branch.owner_name || student.branch.name,
     },
     payment: {
       terms: "innerhalb von 14 Tagen nach Rechnungstellung", // Default payment terms
@@ -501,12 +599,23 @@ export async function getAusbildungsvertragVariables(
       city: student.city,
       email: student.email,
       address: student.address,
-      birthday: student.birthday ? formatDate(new Date(student.birthday)) : "",
+      birth_date: birthDate ? formatDate(birthDate) : "",
+      birth_place: student.place_of_birth || "",
       postcode: student.postcode,
       last_name: student.last_name,
-      telephone: student.telephone,
+      phone: student.telephone || "",
       first_name: student.first_name,
       salutation: student.salutation || "",
+      // Minor and guardian information
+      is_minor: isMinor,
+      guardian_name: student.guardian_name || "",
+      guardian_phone: student.guardian_phone || "",
+      guardian_email: student.guardian_email || "",
+      guardian_relationship: student.guardian_relationship || "",
+      has_second_guardian: !!student.second_guardian_name,
+      second_guardian_name: student.second_guardian_name || "",
+      second_guardian_phone: student.second_guardian_phone || "",
+      second_guardian_relationship: student.second_guardian_relationship || "",
     },
     contract: {
       id: documentId, // Use the generated document ID as contract ID

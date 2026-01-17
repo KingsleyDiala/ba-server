@@ -15,6 +15,7 @@
     "seed": "tsx scripts/seeds/index.ts",
     "seed:document-templates": "tsx scripts/seed-document-templates.ts",
     "update:kostenvoranschlag-template": "tsx scripts/update-kostenvoranschlag-template.ts",
+    "update:agb-template": "tsx scripts/update-agb-template.ts",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
     "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --testPathPattern=tests/unit --detectOpenHandles",
     "test:feature": "NODE_OPTIONS=--experimental-vm-modules jest --testPathPattern=tests/feature --detectOpenHandles",

@@ -316,6 +316,10 @@
     "email_sent": "Cost estimate sent via email successfully",
     "conversion_data_retrieved": "Conversion data retrieved successfully"
   },
+  "bulkRegeneration": {
+    "started": "Regeneration started successfully",
+    "cancelled": "Regeneration cancelled successfully"
+  },
   "contact": {
     "contacts_retrieved": "Contacts retrieved successfully",
     "contact_retrieved": "Contact retrieved successfully",

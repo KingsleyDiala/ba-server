@@ -17,6 +17,16 @@ export function getDataProtectionVariables(
 ) {
   const branch = student.branch;
 
+  // Calculate if student is minor (under 18)
+  const birthDate = new Date(student.birthday);
+  const today = new Date();
+  const age = calculateAge(birthDate, today);
+  const isMinor = age < 18;
+
+  // Calculate valid_until dynamically (1 year from generation)
+  const validUntil = new Date();
+  validUntil.setFullYear(validUntil.getFullYear() + 1);
+
   return {
     // Company information from student's branch
     company: {
@@ -38,15 +48,32 @@ export function getDataProtectionVariables(
       postcode: branch.postcode || "",
       email: branch.email || "",
       phone: branch.phone || "",
+      owner_name: branch.owner_name || branch.name || "",
+      // Data protection contact - use owner as default if no specific DPO
+      data_protection_officer: branch.owner_name || branch.name || "",
+      privacy_email: branch.email || "",
     },
-    // Student information
+    // Student information with full details for the document
     student: {
       first_name: student.first_name || "",
       last_name: student.last_name || "",
       email: student.email || "",
+      phone: student.telephone || "",
       address: student.address || "",
       city: student.city || "",
       postcode: student.postcode || "",
+      birth_date: formatDate(birthDate),
+      birth_place: student.place_of_birth || "",
+      is_minor: isMinor,
+      // Guardian information for minors
+      guardian_name: student.guardian_name || "",
+      guardian_phone: student.guardian_phone || "",
+      guardian_email: student.guardian_email || "",
+      guardian_relationship: student.guardian_relationship || "",
+      has_second_guardian: !!student.second_guardian_name,
+      second_guardian_name: student.second_guardian_name || "",
+      second_guardian_phone: student.second_guardian_phone || "",
+      second_guardian_relationship: student.second_guardian_relationship || "",
     },
     privacy: {
       // Use branch information as privacy authority
@@ -59,6 +86,7 @@ export function getDataProtectionVariables(
     document: {
       id: documentId,
       generated_date: formatDate(new Date()),
+      valid_until: formatDate(validUntil),
     },
   };
 }

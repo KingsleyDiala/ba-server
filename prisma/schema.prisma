@@ -144,6 +144,9 @@ model Account {
   ledger_entries_recorded    FinancialLedger[]           @relation("LedgerRecordedBy")
   discrepancies_resolved     FinancialDiscrepancy[]      @relation("DiscrepancyResolvedBy")
 
+  // Bulk Regeneration Jobs
+  bulk_regeneration_jobs     BulkRegenerationJob[]
+
   // Account lockout fields for security
   failed_login_attempts Int       @default(0)
   lockout_until         DateTime? @db.Timestamp(6)
@@ -1037,9 +1040,10 @@ model DocumentTemplate {
   archived_at           DateTime?                 @db.Timestamp(6)
   applicable_classes    String[]
   template_content      Json
-  template_versions     DocumentTemplateVersion[]
-  student_documents     StudentDocument[]
-  branches              Branch[]                  @relation("BranchToDocumentTemplate")
+  template_versions      DocumentTemplateVersion[]
+  student_documents      StudentDocument[]
+  branches               Branch[]                  @relation("BranchToDocumentTemplate")
+  bulk_regeneration_jobs BulkRegenerationJob[]
 
   @@index([document_type, status])
   @@index([is_required, auto_generate])
@@ -2136,6 +2140,14 @@ enum StudentDocumentStatus {
   EXPIRED
 }
 
+enum BulkRegenerationStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
 enum DocumentType {
   TRAINING_CONTRACT
   TERMS_AND_CONDITIONS
@@ -2927,4 +2939,43 @@ model CostEstimate {
   @@index([student_id])
   @@index([expires_at])
   @@map("cost_estimates")
+}
+
+// ============================================================
+// Bulk Document Regeneration System
+// ============================================================
+
+/// Tracks bulk document regeneration jobs for templates
+model BulkRegenerationJob {
+  id           String                 @id @default(cuid())
+  template_id  String
+  initiated_by String
+
+  // Filters used for this job
+  include_signed   Boolean  @default(false)
+  include_unsigned Boolean  @default(true)
+  student_ids      String[] // Empty = all matching students
+
+  // Progress tracking
+  status          BulkRegenerationStatus @default(PENDING)
+  total_count     Int                    @default(0)
+  processed_count Int                    @default(0)
+  success_count   Int                    @default(0)
+  error_count     Int                    @default(0)
+  error_details   Json?                  // Array of {studentId, studentName, error}
+
+  // Timestamps
+  started_at   DateTime? @db.Timestamp(6)
+  completed_at DateTime? @db.Timestamp(6)
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  updated_at   DateTime  @updatedAt @db.Timestamp(6)
+
+  // Relations
+  template  DocumentTemplate @relation(fields: [template_id], references: [id], onDelete: Cascade)
+  initiator Account          @relation(fields: [initiated_by], references: [id], onDelete: Cascade)
+
+  @@index([template_id, status])
+  @@index([initiated_by])
+  @@index([status, created_at])
+  @@map("bulk_regeneration_jobs")
 }

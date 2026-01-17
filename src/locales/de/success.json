@@ -321,6 +321,10 @@
     "email_sent": "Kostenvoranschlag erfolgreich per E-Mail versendet",
     "conversion_data_retrieved": "Konvertierungsdaten erfolgreich abgerufen"
   },
+  "bulkRegeneration": {
+    "started": "Regenerierung erfolgreich gestartet",
+    "cancelled": "Regenerierung erfolgreich abgebrochen"
+  },
   "contact": {
     "contacts_retrieved": "Kontakte erfolgreich abgerufen",
     "contact_retrieved": "Kontakt erfolgreich abgerufen",
