@@ -17,8 +17,12 @@ if (!process.env.NODE_ENV) {
 // Load test environment variables
 dotenv.config({ path: path.resolve(process.cwd(), ".env.test") });
 
+// In CI, use TEST_DATABASE_URL for all database connections
+// This ensures the Express app uses the same database as testPrisma
+const ciTestDbUrl = process.env.CI ? process.env.TEST_DATABASE_URL : undefined;
+
 // Ensure all required environment variables are set
-const requiredEnvVars = {
+const requiredEnvVars: Record<string, string> = {
   PORT: "8000",
   DB_USER: "kingsley-diala",
   DB_PASSWORD: "",
@@ -31,9 +35,9 @@ const requiredEnvVars = {
   SENDGRID_RESET_PASSWORD_TEMPLATE_ID: "test_reset_password_template_id",
   SENDGRID_SENDER_EMAIL: "test@example.com",
   CLIENT_URL: "http://localhost:3000",
-  DATABASE_URL: "postgres://kingsley-diala@localhost:5432/ba_test_db",
-  REMOTE_DATABASE_URL: "postgres://kingsley-diala@localhost:5432/ba_test_db",
-  TEST_DATABASE_URL: "postgresql://kingsley-diala@localhost:5432/ba_test_db?schema=public",
+  DATABASE_URL: ciTestDbUrl || "postgres://kingsley-diala@localhost:5432/ba_test_db",
+  REMOTE_DATABASE_URL: ciTestDbUrl || "postgres://kingsley-diala@localhost:5432/ba_test_db",
+  TEST_DATABASE_URL: ciTestDbUrl || "postgresql://kingsley-diala@localhost:5432/ba_test_db?schema=public",
   UPLOADTHING_TOKEN: "test_uploadthing_token",
   CORS_ORIGINS: "http://localhost:3000",
   AWS_ACCESS_KEY_ID: "test_access_key",
