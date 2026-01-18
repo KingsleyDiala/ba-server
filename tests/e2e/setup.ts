@@ -26,20 +26,31 @@ let databaseAvailable: boolean | null = null;
 
 /**
  * Check if the test database is available
- * Returns true if connection succeeds, false otherwise
+ * Returns true if connection succeeds and we can run queries, false otherwise
  */
 export async function isDatabaseAvailable(): Promise<boolean> {
   if (databaseAvailable !== null) {
     return databaseAvailable;
   }
 
+  // Skip E2E tests in CI environment without proper database setup
+  // CI sets TEST_DATABASE_URL but DATABASE_URL/REMOTE_DATABASE_URL are empty
+  // which causes the Express app's Prisma client to fail
+  if (process.env.CI === "true" && !process.env.DATABASE_URL && !process.env.REMOTE_DATABASE_URL) {
+    console.log("⚠️  CI environment detected without DATABASE_URL - E2E tests will be skipped");
+    databaseAvailable = false;
+    return false;
+  }
+
   try {
-    await testPrisma.$connect();
-    await testPrisma.$disconnect();
+    // Actually run a query to verify database is accessible
+    // $connect() is lazy and doesn't guarantee the database exists
+    await testPrisma.$queryRaw`SELECT 1`;
     databaseAvailable = true;
     return true;
-  } catch {
+  } catch (error) {
     console.log("⚠️  Test database not available - E2E tests will be skipped");
+    console.log("    Connection error:", (error as Error).message);
     databaseAvailable = false;
     return false;
   }
