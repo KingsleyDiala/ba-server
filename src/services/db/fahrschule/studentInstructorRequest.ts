@@ -16,6 +16,7 @@ import {
   StudentInstructorRequestStatus,
   StudentRequestReason,
   StudentRequestRejection,
+  StudentStatus,
 } from "@prisma/client";
 import { sendPushNotification } from "../../push-notification-service.js";
 import { createNotification } from "../../notification-service.js";
@@ -196,7 +197,7 @@ async function getAvailableStudentsForInstructor(
   const students = await client.student.findMany({
     where: {
       deleted_at: null,
-      status: { notIn: ["Inaktiv", "Gesperrt"] },
+      status: { notIn: [StudentStatus.INACTIVE, StudentStatus.SUSPENDED] },
       classes: {
         some: {
           name: { in: allClassNames },
@@ -289,7 +290,7 @@ async function createStudentRequest(
   }
 
   // Check if student is inactive/suspended
-  if (student.status === "Inaktiv" || student.status === "Gesperrt") {
+  if (student.status === StudentStatus.INACTIVE || student.status === StudentStatus.SUSPENDED) {
     throw new Error("Fahrschüler ist inaktiv oder gesperrt");
   }
 

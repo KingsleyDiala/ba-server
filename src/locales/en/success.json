@@ -344,5 +344,8 @@
     "tags_deleted": "{{count}} tag(s) deleted successfully",
     "tags_updated": "Tags updated successfully",
     "predefined_tags_created": "{{count}} predefined tags created"
+  },
+  "excuseLetter": {
+    "generated": "Excuse letter generated successfully"
   }
 }

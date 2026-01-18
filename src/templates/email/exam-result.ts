@@ -187,6 +187,7 @@ export function examResultEmail(data: ExamResultEmailData, company: EmailCompany
       headerImage,
       headerImageAlt: title,
       headerImageHeight: 200, // Keep larger icon for congratulations
+      skipMobileIconReduction: true, // Don't reduce icon size on mobile for this template
       content,
       language: "de",
     },

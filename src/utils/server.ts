@@ -46,6 +46,7 @@ import {
 } from "@/routes/fahrschule/benefactor-config-routes.js";
 import { errorHandler, notFound } from "@/middleware/errorMiddleware.js";
 import * as dotenv from "dotenv";
+import path from "path";
 import invoiceRoutes from "@/routes/fahrschule/invoice-routes.js";
 import fileUploadRouter from "@/routes/fahrschule/files-routes.js";
 import featuredImageRouter from "@/routes/fahrschule/featured-image-routes.js";
@@ -66,7 +67,12 @@ import contactRoutes from "@/routes/contact-routes.js";
 import costEstimateRoutes from "@/routes/cost-estimate-routes.js";
 
 export function createServer() {
-  dotenv.config();
+  // Load environment variables - use .env.test for test environment
+  if (process.env.NODE_ENV === "test") {
+    dotenv.config({ path: path.resolve(process.cwd(), ".env.test") });
+  } else {
+    dotenv.config();
+  }
   const app = express();
 
   // Trust proxy configuration for cloud deployments (Render, AWS, nginx, etc.)

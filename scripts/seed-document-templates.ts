@@ -155,6 +155,50 @@ const documentTemplates = [
     priority: "MEDIUM",
     template_variables: {},
   },
+  {
+    name: "Entschuldigungsschreiben",
+    description: "Entschuldigungsschreiben für Fahrschüler bei Terminen (Schule, Arbeitgeber)",
+    document_type: "EXCUSE_LETTER",
+    template_file: "entschuldigungsschreiben.html",
+    version: "1.0",
+    is_required: false,
+    legal_basis: "",
+    retention_period_days: 365, // 1 year
+    auto_generate: false,
+    requires_signature: true,
+    priority: "LOW",
+    template_variables: {
+      branch: {
+        name: "Muster Fahrschule",
+        address: "Musterstraße 1",
+        postcode: "12345",
+        city: "Musterstadt",
+        phone: "0123 456789",
+        email: "info@muster-fahrschule.de",
+        owner_name: "Max Mustermann",
+      },
+      student: {
+        first_name: "Max",
+        last_name: "Mustermann",
+        birth_date: "01.01.2000",
+        address: "Schülerweg 5",
+        postcode: "12345",
+        city: "Musterstadt",
+      },
+      appointment: {
+        type: "Fahrstunde",
+        date: "01.01.2026",
+        start_time: "10:00",
+        end_time: "11:30",
+        duration: "1 Stunde 30 Minuten",
+        is_future: true,
+      },
+      recipient: "Musterschule",
+      document: {
+        generated_date: "01.01.2026",
+      },
+    },
+  },
 ];
 
 /**

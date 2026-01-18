@@ -6,8 +6,14 @@
     <title>Ausbildungsnachweis</title>
     <style>
       @page {
-        margin: 1.5cm;
+        margin: 0;
         size: A4;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
       }
 
       body {
@@ -15,27 +21,89 @@
         font-size: 11px;
         line-height: 1.3;
         color: #333;
-        margin: 0;
-        padding: 0;
+        background: white;
+        padding: 15mm 15mm 25mm 15mm;
+        min-height: 297mm;
       }
 
-      .header {
-        text-align: center;
-        margin-bottom: 20px;
+      /* Fixed Header */
+      .page-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 25mm;
+        background: white;
+        padding: 8mm 15mm;
         border-bottom: 2px solid #333;
-        padding-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 100;
       }
 
-      .header h1 {
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+      }
+
+      .logo-container img,
+      .logo-container svg {
+        max-width: 100px;
+        height: auto;
+        max-height: 40px;
+        object-fit: contain;
+      }
+
+      .header-title h1 {
         font-size: 16px;
         font-weight: bold;
         margin: 0;
       }
 
+      .header-title p {
+        font-size: 10px;
+        color: #666;
+        margin: 2px 0 0 0;
+      }
+
+      .header-right {
+        text-align: right;
+        font-size: 10px;
+      }
+
+      .header-right .branch-name {
+        font-weight: bold;
+        font-size: 11px;
+      }
+
+      /* Fixed Footer */
+      .page-footer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 20mm;
+        background: white;
+        padding: 5mm 15mm;
+        border-top: 1px solid #ccc;
+        font-size: 8px;
+        color: #666;
+        text-align: center;
+        z-index: 100;
+      }
+
+      /* Content area with space for header/footer */
+      .content {
+        margin-top: 15mm;
+        padding-bottom: 5mm;
+      }
+
       .student-info {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 20px;
+        margin-bottom: 15px;
         background-color: #f8f9fa;
         padding: 10px;
         border-radius: 5px;
@@ -52,7 +120,7 @@
       }
 
       .progress-overview {
-        margin: 20px 0;
+        margin: 15px 0;
         border: 1px solid #ccc;
         border-radius: 5px;
         overflow: hidden;
@@ -61,9 +129,10 @@
       .progress-header {
         background-color: #007bff;
         color: white;
-        padding: 8px;
+        padding: 6px;
         font-weight: bold;
         text-align: center;
+        font-size: 11px;
       }
 
       .progress-table {
@@ -74,8 +143,9 @@
       .progress-table th,
       .progress-table td {
         border: 1px solid #ddd;
-        padding: 6px;
+        padding: 5px;
         text-align: center;
+        font-size: 10px;
       }
 
       .progress-table th {
@@ -94,20 +164,20 @@
       }
 
       .lesson-log {
-        margin: 20px 0;
+        margin: 15px 0;
       }
 
       .lesson-table {
         width: 100%;
         border-collapse: collapse;
-        margin-top: 10px;
+        margin-top: 8px;
       }
 
       .lesson-table th,
       .lesson-table td {
         border: 1px solid #ddd;
-        padding: 5px;
-        font-size: 10px;
+        padding: 4px;
+        font-size: 9px;
       }
 
       .lesson-table th {
@@ -121,17 +191,18 @@
 
       .section-title {
         font-weight: bold;
-        font-size: 12px;
-        margin: 20px 0 10px 0;
-        padding: 5px;
+        font-size: 11px;
+        margin: 15px 0 8px 0;
+        padding: 4px 6px;
         background-color: #e9ecef;
         border-left: 4px solid #007bff;
       }
 
       .signature-section {
-        margin-top: 30px;
+        margin-top: 25px;
         display: flex;
         justify-content: space-between;
+        page-break-inside: avoid;
       }
 
       .signature-box {
@@ -141,24 +212,17 @@
 
       .signature-line {
         border-top: 1px solid #333;
-        margin-top: 40px;
+        margin-top: 35px;
         padding-top: 5px;
-      }
-
-      .footer {
-        margin-top: 30px;
-        font-size: 9px;
-        color: #666;
-        text-align: center;
-        border-top: 1px solid #ccc;
-        padding-top: 10px;
+        font-size: 10px;
       }
 
       .status-badge {
-        padding: 2px 6px;
-        border-radius: 10px;
-        font-size: 9px;
+        padding: 2px 5px;
+        border-radius: 8px;
+        font-size: 8px;
         font-weight: bold;
+        white-space: nowrap;
       }
 
       .status-completed {
@@ -175,223 +239,250 @@
         background-color: #6c757d;
         color: white;
       }
+
+      .notes-box {
+        min-height: 60px;
+        border: 1px solid #ddd;
+        padding: 8px;
+        margin: 8px 0;
+        border-radius: 3px;
+      }
+
+      /* Print-specific styles */
+      @media print {
+        .page-header {
+          position: fixed;
+        }
+        .page-footer {
+          position: fixed;
+        }
+        .content {
+          margin-top: 15mm;
+        }
+      }
     </style>
   </head>
   <body>
-    <div class="header">
-      <h1>Ausbildungsnachweis</h1>
-      <div>Fahrschulausbildung nach FahrschAusbO</div>
-    </div>
-
-    <div class="student-info">
-      <div class="info-section">
-        <div class="info-title">Fahrschüler/in:</div>
-        <div><strong>{{student.first_name}} {{student.last_name}}</strong></div>
-        <div>Geburtsdatum: {{student.birthday}}</div>
-        <div>Anmeldedatum: {{student.registration_date}}</div>
-        <div>Führerscheinklasse: {{student.license_class}}</div>
+    <!-- Fixed Header -->
+    <div class="page-header">
+      <div class="header-left">
+        {{#if branch.logo_url}}
+        <div class="logo-container">
+          {{#if branch.logo_is_svg}}
+          {{{branch.logo_svg_content}}}
+          {{else}}
+          <img src="{{branch.logo_url}}" alt="{{branch.name}}" />
+          {{/if}}
+        </div>
+        {{/if}}
+        <div class="header-title">
+          <h1>Ausbildungsnachweis</h1>
+          <p>Fahrschulausbildung nach FahrschAusbO</p>
+        </div>
       </div>
-
-      <div class="info-section">
-        <div class="info-title">Fahrschule:</div>
-        <div><strong>{{branch.name}}</strong></div>
+      <div class="header-right">
+        <div class="branch-name">{{branch.name}}</div>
         <div>{{branch.address}}</div>
         <div>{{branch.postcode}} {{branch.city}}</div>
-        <div>Stand: {{document.generated_date}}</div>
       </div>
     </div>
 
-    <div class="progress-overview">
-      <div class="progress-header">Ausbildungsfortschritt Übersicht</div>
-      <table class="progress-table">
-        <thead>
-          <tr>
-            <th>Ausbildungsbereich</th>
-            <th>Soll-Stunden</th>
-            <th>Absolvierte Stunden</th>
-            <th>Noch zu absolvieren</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Theorie Grundstoff</strong></td>
-            <td>{{progress.theory_basic_required}}</td>
-            <td class="{{progress.theory_basic_status}}">{{progress.theory_basic_completed}}</td>
-            <td>{{progress.theory_basic_remaining}}</td>
-            <td>
-              <span class="status-badge status-{{progress.theory_basic_status}}"
-                >{{progress.theory_basic_status_text}}</span
-              >
-            </td>
-          </tr>
-          <tr>
-            <td><strong>Theorie Zusatzstoff</strong></td>
-            <td>{{progress.theory_additional_required}}</td>
-            <td class="{{progress.theory_additional_status}}">
-              {{progress.theory_additional_completed}}
-            </td>
-            <td>{{progress.theory_additional_remaining}}</td>
-            <td>
-              <span class="status-badge status-{{progress.theory_additional_status}}"
-                >{{progress.theory_additional_status_text}}</span
-              >
-            </td>
-          </tr>
-          <tr>
-            <td><strong>Grundausbildung</strong></td>
-            <td>nach Bedarf</td>
-            <td class="{{progress.basic_driving_status}}">{{progress.basic_driving_completed}}</td>
-            <td>-</td>
-            <td>
-              <span class="status-badge status-{{progress.basic_driving_status}}"
-                >{{progress.basic_driving_status_text}}</span
-              >
-            </td>
-          </tr>
-          <tr>
-            <td><strong>Überlandfahrten</strong></td>
-            <td>{{progress.overland_required}}</td>
-            <td class="{{progress.overland_status}}">{{progress.overland_completed}}</td>
-            <td>{{progress.overland_remaining}}</td>
-            <td>
-              <span class="status-badge status-{{progress.overland_status}}"
-                >{{progress.overland_status_text}}</span
-              >
-            </td>
-          </tr>
-          <tr>
-            <td><strong>Autobahnfahrten</strong></td>
-            <td>{{progress.highway_required}}</td>
-            <td class="{{progress.highway_status}}">{{progress.highway_completed}}</td>
-            <td>{{progress.highway_remaining}}</td>
-            <td>
-              <span class="status-badge status-{{progress.highway_status}}"
-                >{{progress.highway_status_text}}</span
-              >
-            </td>
-          </tr>
-          <tr>
-            <td><strong>Nachtfahrten</strong></td>
-            <td>{{progress.night_required}}</td>
-            <td class="{{progress.night_status}}">{{progress.night_completed}}</td>
-            <td>{{progress.night_remaining}}</td>
-            <td>
-              <span class="status-badge status-{{progress.night_status}}"
-                >{{progress.night_status_text}}</span
-              >
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="section-title">Theorieunterricht - Absolvierte Lektionen</div>
-    <div class="lesson-log">
-      <table class="lesson-table">
-        <thead>
-          <tr>
-            <th>Datum</th>
-            <th>Lektion</th>
-            <th>Thema</th>
-            <th>Dauer</th>
-            <th>Dozent</th>
-            <th>Bemerkungen</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{#each theory_lessons}}
-          <tr>
-            <td>{{this.date}}</td>
-            <td>{{this.lesson_number}}</td>
-            <td>{{this.topic}}</td>
-            <td>{{this.duration}} Min.</td>
-            <td>{{this.instructor}}</td>
-            <td>{{this.notes}}</td>
-          </tr>
-          {{/each}}
-        </tbody>
-      </table>
-    </div>
-
-    <div class="section-title">Praktische Fahrstunden - Fahrtenbuch</div>
-    <div class="lesson-log">
-      <table class="lesson-table">
-        <thead>
-          <tr>
-            <th>Datum</th>
-            <th>Art</th>
-            <th>Strecke/Übungsplatz</th>
-            <th>Dauer</th>
-            <th>Fahrlehrer</th>
-            <th>Lernziel/Bemerkungen</th>
-            <th>Unterschrift FL</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{#each practical_lessons}}
-          <tr>
-            <td>{{this.date}}</td>
-            <td>{{this.type}}</td>
-            <td>{{this.route}}</td>
-            <td>{{this.duration}} Min.</td>
-            <td>{{this.instructor}}</td>
-            <td>{{this.objectives}}</td>
-            <td>{{this.signature}}</td>
-          </tr>
-          {{/each}}
-        </tbody>
-      </table>
-    </div>
-
-    <div class="section-title">Prüfungen</div>
-    <div class="lesson-log">
-      <table class="lesson-table">
-        <thead>
-          <tr>
-            <th>Prüfungsart</th>
-            <th>Datum</th>
-            <th>Prüfer</th>
-            <th>Ergebnis</th>
-            <th>Bemerkungen</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{#each exams}}
-          <tr>
-            <td>{{this.type}}</td>
-            <td>{{this.date}}</td>
-            <td>{{this.examiner}}</td>
-            <td><span class="status-badge status-{{this.result_status}}">{{this.result}}</span></td>
-            <td>{{this.notes}}</td>
-          </tr>
-          {{/each}}
-        </tbody>
-      </table>
-    </div>
-
-    <div class="section-title">Bemerkungen und besondere Vorkommnisse</div>
-    <div style="min-height: 80px; border: 1px solid #ddd; padding: 10px; margin: 10px 0">
-      {{notes.general}}
-    </div>
-
-    <div class="signature-section">
-      <div class="signature-box">
-        <div class="signature-line">Datum, Unterschrift Fahrschüler/in</div>
-      </div>
-
-      <div class="signature-box">
-        <div class="signature-line">Datum, Stempel und Unterschrift Fahrschule</div>
-      </div>
-    </div>
-
-    <div class="footer">
+    <!-- Fixed Footer -->
+    <div class="page-footer">
       <strong>Ausbildungsnachweis gemäß § 6 FahrschAusbO</strong><br />
-      Dieser Nachweis dokumentiert den Ausbildungsverlauf und ist bei der Prüfungsanmeldung
-      vorzulegen.<br />
-      Erstellt am: {{document.generated_date}} um {{document.generated_time}} | Dokument-ID:
-      {{document.id}}<br />
-      {{branch.name}} - {{branch.city}}
+      Dieser Nachweis dokumentiert den Ausbildungsverlauf und ist bei der Prüfungsanmeldung vorzulegen.<br />
+      Erstellt am: {{document.generated_date}} um {{document.generated_time}} | Dokument-ID: {{document.id}} | {{branch.name}} - {{branch.city}}
+    </div>
+
+    <!-- Main Content -->
+    <div class="content">
+      <div class="student-info">
+        <div class="info-section">
+          <div class="info-title">Fahrschüler/in:</div>
+          <div><strong>{{student.first_name}} {{student.last_name}}</strong></div>
+          <div>Geburtsdatum: {{student.birthday}}</div>
+          <div>Anmeldedatum: {{student.registration_date}}</div>
+          <div>Führerscheinklasse: {{student.license_class}}</div>
+        </div>
+
+        <div class="info-section">
+          <div class="info-title">Fahrschule:</div>
+          <div><strong>{{branch.name}}</strong></div>
+          <div>{{branch.address}}</div>
+          <div>{{branch.postcode}} {{branch.city}}</div>
+          <div>Stand: {{document.generated_date}}</div>
+        </div>
+      </div>
+
+      <div class="progress-overview">
+        <div class="progress-header">Ausbildungsfortschritt Übersicht</div>
+        <table class="progress-table">
+          <thead>
+            <tr>
+              <th>Ausbildungsbereich</th>
+              <th>Soll-Stunden</th>
+              <th>Absolvierte Stunden</th>
+              <th>Noch zu absolvieren</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Theorie Grundstoff</strong></td>
+              <td>{{progress.theory_basic_required}}</td>
+              <td class="{{progress.theory_basic_status}}">{{progress.theory_basic_completed}}</td>
+              <td>{{progress.theory_basic_remaining}}</td>
+              <td>
+                <span class="status-badge status-{{progress.theory_basic_status}}">{{progress.theory_basic_status_text}}</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Theorie Zusatzstoff</strong></td>
+              <td>{{progress.theory_additional_required}}</td>
+              <td class="{{progress.theory_additional_status}}">{{progress.theory_additional_completed}}</td>
+              <td>{{progress.theory_additional_remaining}}</td>
+              <td>
+                <span class="status-badge status-{{progress.theory_additional_status}}">{{progress.theory_additional_status_text}}</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Grundausbildung</strong></td>
+              <td>nach Bedarf</td>
+              <td class="{{progress.basic_driving_status}}">{{progress.basic_driving_completed}}</td>
+              <td>-</td>
+              <td>
+                <span class="status-badge status-{{progress.basic_driving_status}}">{{progress.basic_driving_status_text}}</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Überlandfahrten</strong></td>
+              <td>{{progress.overland_required}}</td>
+              <td class="{{progress.overland_status}}">{{progress.overland_completed}}</td>
+              <td>{{progress.overland_remaining}}</td>
+              <td>
+                <span class="status-badge status-{{progress.overland_status}}">{{progress.overland_status_text}}</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Autobahnfahrten</strong></td>
+              <td>{{progress.highway_required}}</td>
+              <td class="{{progress.highway_status}}">{{progress.highway_completed}}</td>
+              <td>{{progress.highway_remaining}}</td>
+              <td>
+                <span class="status-badge status-{{progress.highway_status}}">{{progress.highway_status_text}}</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Nachtfahrten</strong></td>
+              <td>{{progress.night_required}}</td>
+              <td class="{{progress.night_status}}">{{progress.night_completed}}</td>
+              <td>{{progress.night_remaining}}</td>
+              <td>
+                <span class="status-badge status-{{progress.night_status}}">{{progress.night_status_text}}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-title">Theorieunterricht - Absolvierte Lektionen</div>
+      <div class="lesson-log">
+        <table class="lesson-table">
+          <thead>
+            <tr>
+              <th>Datum</th>
+              <th>Lektion</th>
+              <th>Thema</th>
+              <th>Dauer</th>
+              <th>Dozent</th>
+              <th>Bemerkungen</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each theory_lessons}}
+            <tr>
+              <td>{{this.date}}</td>
+              <td>{{this.lesson_number}}</td>
+              <td>{{this.topic}}</td>
+              <td>{{this.duration}} Min.</td>
+              <td>{{this.instructor}}</td>
+              <td>{{this.notes}}</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-title">Praktische Fahrstunden - Fahrtenbuch</div>
+      <div class="lesson-log">
+        <table class="lesson-table">
+          <thead>
+            <tr>
+              <th>Datum</th>
+              <th>Art</th>
+              <th>Strecke/Übungsplatz</th>
+              <th>Dauer</th>
+              <th>Fahrlehrer</th>
+              <th>Lernziel/Bemerkungen</th>
+              <th>Unterschrift FL</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each practical_lessons}}
+            <tr>
+              <td>{{this.date}}</td>
+              <td>{{this.type}}</td>
+              <td>{{this.route}}</td>
+              <td>{{this.duration}} Min.</td>
+              <td>{{this.instructor}}</td>
+              <td>{{this.objectives}}</td>
+              <td>{{this.signature}}</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-title">Prüfungen</div>
+      <div class="lesson-log">
+        <table class="lesson-table">
+          <thead>
+            <tr>
+              <th>Prüfungsart</th>
+              <th>Datum</th>
+              <th>Prüfer</th>
+              <th>Ergebnis</th>
+              <th>Bemerkungen</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each exams}}
+            <tr>
+              <td>{{this.type}}</td>
+              <td>{{this.date}}</td>
+              <td>{{this.examiner}}</td>
+              <td><span class="status-badge status-{{this.result_status}}">{{this.result}}</span></td>
+              <td>{{this.notes}}</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-title">Bemerkungen und besondere Vorkommnisse</div>
+      <div class="notes-box">
+        {{notes.general}}
+      </div>
+
+      <div class="signature-section">
+        <div class="signature-box">
+          <div class="signature-line">Datum, Unterschrift Fahrschüler/in</div>
+        </div>
+
+        <div class="signature-box">
+          <div class="signature-line">Datum, Stempel und Unterschrift Fahrschule</div>
+        </div>
+      </div>
     </div>
   </body>
 </html>

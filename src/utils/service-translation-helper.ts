@@ -494,6 +494,37 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
     },
 
     // =========================================================================
+    // Branch Service Messages
+    // =========================================================================
+    branch: {
+      notFound: () => tError("branch.not_found"),
+    },
+
+    // =========================================================================
+    // Appointment Service Messages
+    // =========================================================================
+    appointment: {
+      notFound: () => tError("appointment.not_found"),
+    },
+
+    // =========================================================================
+    // Lesson Service Messages
+    // =========================================================================
+    lesson: {
+      notFound: () => tError("lesson.not_found"),
+    },
+
+    // =========================================================================
+    // Excuse Letter Service Messages
+    // =========================================================================
+    excuseLetter: {
+      studentNotInLesson: () => tError("excuseLetter.student_not_in_lesson"),
+      invalidAppointmentType: () => tError("excuseLetter.invalid_appointment_type"),
+      generationFailed: () => tError("excuseLetter.generation_failed"),
+      generated: () => tSuccess("excuseLetter.generated"),
+    },
+
+    // =========================================================================
     // Payment Collection Service Messages
     // =========================================================================
     payment: {

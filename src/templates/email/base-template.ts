@@ -89,6 +89,8 @@ const getEmailStyles = (): string => `
     .column, .column-top { float: left !important; width: 100% !important; display: block !important; }
     .m-hide { display: none !important; width: 0 !important; height: 0 !important; }
     .mw-100p { width: 100% !important; }
+    /* 30% icon reduction on mobile (100px -> 70px) */
+    .m-icon-reduce img { height: 70px !important; }
   }
 `;
 
@@ -257,6 +259,7 @@ export function buildEmailTemplate(options: BaseEmailOptions, company: EmailComp
     headerImage,
     headerImageAlt,
     headerImageHeight = 100,
+    skipMobileIconReduction = false,
     content,
     footerNote,
   } = options;
@@ -343,7 +346,7 @@ export function buildEmailTemplate(options: BaseEmailOptions, company: EmailComp
                                               <table width="100%" border="0" cellspacing="0" cellpadding="0">
                                                 <!-- Header Image -->
                                                 <tr>
-                                                  <td class="fluid-img img-center pb-50" style="font-size: 0pt; line-height: 0pt; text-align: center; padding-bottom: 50px;">
+                                                  <td class="fluid-img img-center pb-50${skipMobileIconReduction ? "" : " m-icon-reduce"}" style="font-size: 0pt; line-height: 0pt; text-align: center; padding-bottom: 50px;">
                                                     <img src="${imageUrl}" width="auto" height="${headerImageHeight}" border="0" alt="${imageAlt}" />
                                                   </td>
                                                 </tr>

@@ -38,6 +38,8 @@ export interface BaseEmailOptions {
   headerImageAlt?: string;
   /** Header image height in pixels (default: 100) */
   headerImageHeight?: number;
+  /** Skip mobile icon size reduction (default: false). Set to true for special templates like congratulations. */
+  skipMobileIconReduction?: boolean;
   /** Content HTML to render in the main section */
   content: string;
   /** Footer note text (optional) */

@@ -349,5 +349,8 @@
     "tags_deleted": "{{count}} Tag(s) erfolgreich gelöscht",
     "tags_updated": "Tags erfolgreich aktualisiert",
     "predefined_tags_created": "{{count}} vordefinierte Tags erstellt"
+  },
+  "excuseLetter": {
+    "generated": "Entschuldigungsschreiben erfolgreich erstellt"
   }
 }

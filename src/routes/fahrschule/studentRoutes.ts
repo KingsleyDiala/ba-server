@@ -20,6 +20,19 @@ import {
   getStudentClassesController,
   getStudentInvoicesController,
 } from "@/controllers/fahrschule/studentController.js";
+import {
+  generateExcuseLetterController,
+  getStudentAppointmentsController,
+  previewExcuseLetterController,
+  sendExcuseLetterController,
+} from "@/controllers/fahrschule/excuse-letter-controller.js";
+import {
+  generateAusbildungsnachweisController,
+  getStudentTrainingDataController,
+  previewAusbildungsnachweisController,
+  sendAusbildungsnachweisController,
+  getStudentLicenseClassesController,
+} from "@/controllers/fahrschule/ausbildungsnachweis-controller.js";
 
 // Utility type to safely cast typed handlers to Express RequestHandler
 const asRequestHandler = <T>(handler: T): RequestHandler => handler as unknown as RequestHandler;
@@ -200,6 +213,86 @@ studentRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions("READ_INVOICES"),
   asRequestHandler(getStudentInvoicesController)
+);
+
+// ============================================================================
+// Excuse Letter Routes
+// ============================================================================
+
+// Get available appointments for excuse letter
+studentRoutes.get(
+  "/:studentId/excuse-letter/appointments",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_STUDENTS"),
+  asRequestHandler(getStudentAppointmentsController)
+);
+
+// Generate excuse letter PDF
+studentRoutes.post(
+  "/:studentId/excuse-letter",
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_DOCUMENTS"),
+  asRequestHandler(generateExcuseLetterController)
+);
+
+// Generate excuse letter preview (returns base64)
+studentRoutes.post(
+  "/:studentId/excuse-letter/preview",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_STUDENTS"),
+  asRequestHandler(previewExcuseLetterController)
+);
+
+// Send excuse letter via email
+studentRoutes.post(
+  "/:studentId/excuse-letter/send",
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_DOCUMENTS"),
+  asRequestHandler(sendExcuseLetterController)
+);
+
+// ============================================================================
+// Ausbildungsnachweis (Training Record) Routes
+// ============================================================================
+
+// Get available license classes for ausbildungsnachweis
+studentRoutes.get(
+  "/:studentId/ausbildungsnachweis/classes",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_STUDENTS"),
+  asRequestHandler(getStudentLicenseClassesController)
+);
+
+// Get student training data for ausbildungsnachweis
+studentRoutes.get(
+  "/:studentId/ausbildungsnachweis/data",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_STUDENTS"),
+  asRequestHandler(getStudentTrainingDataController)
+);
+
+// Generate ausbildungsnachweis PDF
+studentRoutes.post(
+  "/:studentId/ausbildungsnachweis",
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_DOCUMENTS"),
+  asRequestHandler(generateAusbildungsnachweisController)
+);
+
+// Generate ausbildungsnachweis preview (returns base64)
+studentRoutes.post(
+  "/:studentId/ausbildungsnachweis/preview",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_STUDENTS"),
+  asRequestHandler(previewAusbildungsnachweisController)
+);
+
+// Send ausbildungsnachweis via email
+studentRoutes.post(
+  "/:studentId/ausbildungsnachweis/send",
+  authenticateAccount,
+  authorizeAccountPermissions("CREATE_DOCUMENTS"),
+  asRequestHandler(sendAusbildungsnachweisController)
 );
 
 export default studentRoutes;

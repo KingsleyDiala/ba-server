@@ -4,7 +4,7 @@ import {
   serviceMessages,
   createServiceMessages,
 } from "../../../utils/service-translation-helper.js";
-import { Prisma, Student, LicenseVerificationStatus } from "@prisma/client";
+import { Prisma, Student, LicenseVerificationStatus, StudentStatus } from "@prisma/client";
 import { validateClasses, getAllClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors, getAllInstructors } from "./instructors.js";
@@ -317,12 +317,14 @@ async function createStudentService({
     imageId = data.image_id;
   }
 
-  // Remove image_id from data since it's a relation
-  const { image_id: _image_id, ...restData } = data;
+  // Remove image_id and status from data since they need special handling
+  const { image_id: _image_id, status: _status, ...restData } = data;
 
   // Prepare data object
   const studentData: Prisma.StudentCreateInput = {
     ...restData,
+    // Set status to ACTIVE by default (enum value)
+    status: StudentStatus.ACTIVE,
     // Save registration_date if provided
     ...(registration_date && { registration_date }),
     // Set credit limit from company settings (defaults to 500 if not set)

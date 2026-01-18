@@ -113,7 +113,7 @@ describe("Student-Instructor Assignment Flow Integration Tests", () => {
     last_name: "Mustermann",
     email: "max@example.com",
     telephone: "+49301234567",
-    status: "Aktiv",
+    status: "ACTIVE",
     classes: [{ id: "class-b", name: "B" }],
     driving_instructors: [],
     deleted_at: null,
@@ -125,7 +125,7 @@ describe("Student-Instructor Assignment Flow Integration Tests", () => {
     last_name: "Schmidt",
     email: "anna@example.com",
     telephone: "+49301234568",
-    status: "Aktiv",
+    status: "ACTIVE",
     classes: [{ id: "class-b", name: "B" }],
     driving_instructors: [mockInstructor2],
     deleted_at: null,
@@ -251,7 +251,8 @@ describe("Student-Instructor Assignment Flow Integration Tests", () => {
     it("should throw error if student is inactive", async () => {
       prisma.student.findUnique.mockResolvedValue({
         ...mockStudentUnassigned,
-        status: "Inaktiv",
+        id: "student-inactive",
+        status: "INACTIVE", // Use English enum value
       });
 
       await expect(

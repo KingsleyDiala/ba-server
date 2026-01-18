@@ -20,6 +20,8 @@ export function getDocumentTypeDescription(type: DocumentType, language: string 
       CONSENT_FORM: "Consent declaration",
       COST_ESTIMATE: "Cost estimate",
       CERTIFICATE: "Certificate or confirmation",
+      EXCUSE_LETTER: "Excuse letter for appointments",
+      AUSBILDUNGSNACHWEIS: "Training record for transfer students",
       OTHER: "Other miscellaneous documents",
     },
     de: {
@@ -31,6 +33,8 @@ export function getDocumentTypeDescription(type: DocumentType, language: string 
       CONSENT_FORM: "Einverständniserklärung",
       COST_ESTIMATE: "Kostenvoranschlag",
       CERTIFICATE: "Bescheinigung oder Bestätigung",
+      EXCUSE_LETTER: "Entschuldigungsschreiben für Termine",
+      AUSBILDUNGSNACHWEIS: "Ausbildungsnachweis für Fahrschulwechsel",
       OTHER: "Sonstige Dokumente",
     },
   };
@@ -52,6 +56,8 @@ export function getDocumentTypeLabel(type: DocumentType, language: string = "en"
       CONSENT_FORM: "Consent Declaration",
       COST_ESTIMATE: "Cost Estimate",
       CERTIFICATE: "Certificate",
+      EXCUSE_LETTER: "Excuse Letter",
+      AUSBILDUNGSNACHWEIS: "Training Record (Transfer)",
       OTHER: "Other",
     },
     de: {
@@ -63,6 +69,8 @@ export function getDocumentTypeLabel(type: DocumentType, language: string = "en"
       CONSENT_FORM: "Einverständniserklärung",
       COST_ESTIMATE: "Kostenvoranschlag",
       CERTIFICATE: "Bescheinigung",
+      EXCUSE_LETTER: "Entschuldigungsschreiben",
+      AUSBILDUNGSNACHWEIS: "Ausbildungsnachweis (Wechsel)",
       OTHER: "Sonstiges",
     },
   };

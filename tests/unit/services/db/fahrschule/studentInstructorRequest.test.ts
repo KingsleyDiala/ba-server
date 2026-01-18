@@ -77,7 +77,7 @@ describe("StudentInstructorRequestService", () => {
     last_name: "Mustermann",
     email: "max@example.com",
     telephone: "+49123456789",
-    status: "Aktiv",
+    status: "ACTIVE",
     classes: [{ id: "class-1", name: "B" }],
     driving_instructors: [],
     image: null,
@@ -371,7 +371,7 @@ describe("StudentInstructorRequestService", () => {
     it("should throw error when student is inactive", async () => {
       mockPrisma.student.findUnique.mockResolvedValue({
         ...mockStudent,
-        status: "Inaktiv",
+        status: "INACTIVE",
       });
 
       await expect(
@@ -386,7 +386,7 @@ describe("StudentInstructorRequestService", () => {
     it("should throw error when student is suspended", async () => {
       mockPrisma.student.findUnique.mockResolvedValue({
         ...mockStudent,
-        status: "Gesperrt",
+        status: "SUSPENDED",
       });
 
       await expect(

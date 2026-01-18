@@ -290,9 +290,9 @@ describe("Analytics Service", () => {
         .mockResolvedValueOnce(25); // new
 
       prisma.student.groupBy.mockResolvedValue([
-        { status: "Aktiv", _count: 120 },
-        { status: "Inaktiv", _count: 25 },
-        { status: "Pausiert", _count: 5 },
+        { status: "ACTIVE", _count: 120 },
+        { status: "INACTIVE", _count: 25 },
+        { status: "SUSPENDED", _count: 5 },
       ]);
 
       prisma.$queryRaw
@@ -323,8 +323,8 @@ describe("Analytics Service", () => {
     it("should format by_status correctly", async () => {
       prisma.student.count.mockResolvedValue(100);
       prisma.student.groupBy.mockResolvedValue([
-        { status: "Aktiv", _count: 80 },
-        { status: "Inaktiv", _count: 20 },
+        { status: "ACTIVE", _count: 80 },
+        { status: "INACTIVE", _count: 20 },
       ]);
       prisma.$queryRaw.mockResolvedValue([]);
       prisma.trainingProgress.groupBy.mockResolvedValue([]);
@@ -332,8 +332,8 @@ describe("Analytics Service", () => {
       const params = createAnalyticsParams();
       const result = await analyticsService.getStudentAnalytics(params);
 
-      expect(result.by_status[0]).toEqual({ status: "Aktiv", count: 80 });
-      expect(result.by_status[1]).toEqual({ status: "Inaktiv", count: 20 });
+      expect(result.by_status[0]).toEqual({ status: "ACTIVE", count: 80 });
+      expect(result.by_status[1]).toEqual({ status: "INACTIVE", count: 20 });
     });
 
     it("should convert BigInt counts to numbers", async () => {

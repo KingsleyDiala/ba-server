@@ -354,7 +354,7 @@ model Student {
   total                      Decimal?                     @default(0.00) @db.Decimal(65, 2)
   branch_id                  String?
   registration_date          DateTime?                    @db.Timestamp(6)
-  status                     String?                      @default("Aktiv") @db.VarChar(20)
+  status                     StudentStatus                @default(ACTIVE)
   price_list_id              String?
   image_id                   String?
   to_pay                     Decimal?                     @default(0.00) @db.Decimal(65, 2)
@@ -2084,6 +2084,17 @@ enum UserStatus {
   PENDING
 }
 
+enum StudentStatus {
+  ACTIVE           // Aktiv - Currently training
+  INACTIVE         // Inaktiv - Temporarily paused
+  QUIT             // Abgebrochen - Left voluntarily
+  TRANSFERRED_OUT  // Wechsel (ausgehend) - Transferred to another school
+  TRANSFERRED_IN   // Wechsel (eingehend) - Came from another school
+  COMPLETED        // Abgeschlossen - Finished training
+  SUSPENDED        // Gesperrt - Account suspended
+  ARCHIVED         // Archiviert - Historical record
+}
+
 enum TrainingCourseStatus {
   UPCOMING
   IN_PROGRESS
@@ -2157,6 +2168,8 @@ enum DocumentType {
   CONSENT_FORM
   COST_ESTIMATE
   CERTIFICATE
+  EXCUSE_LETTER
+  AUSBILDUNGSNACHWEIS
   OTHER
 }
 

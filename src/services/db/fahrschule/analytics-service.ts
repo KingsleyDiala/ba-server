@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, StudentStatus } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 
 // ============================================================================
@@ -96,7 +96,7 @@ export async function getOverviewAnalytics(params: AnalyticsParams) {
     prisma.student.count({
       where: {
         deleted_at: null,
-        status: "Aktiv",
+        status: StudentStatus.ACTIVE,
         ...branchFilter,
       },
     }),
@@ -1164,10 +1164,10 @@ export async function getStudentRetentionAnalytics(params: AnalyticsParams) {
     ]);
 
   // Calculate retention metrics
-  const active = statusCounts.find(s => s.status === "Aktiv")?._count || 0;
-  const completed = statusCounts.find(s => s.status === "Abgeschlossen")?._count || 0;
-  const dropped = statusCounts.find(s => s.status === "Abgebrochen")?._count || 0;
-  const inactive = statusCounts.find(s => s.status === "Inaktiv")?._count || 0;
+  const active = statusCounts.find(s => s.status === StudentStatus.ACTIVE)?._count || 0;
+  const completed = statusCounts.find(s => s.status === StudentStatus.COMPLETED)?._count || 0;
+  const dropped = statusCounts.find(s => s.status === StudentStatus.QUIT)?._count || 0;
+  const inactive = statusCounts.find(s => s.status === StudentStatus.INACTIVE)?._count || 0;
   const total = statusCounts.reduce((sum, s) => sum + s._count, 0);
 
   const retentionRate = total > 0 ? Number((((total - dropped) / total) * 100).toFixed(1)) : 0;
@@ -1557,7 +1557,7 @@ export async function getDocumentComplianceAnalytics(params: AnalyticsParams) {
   // Total active students for compliance calculation
   const totalActiveStudents = await prisma.student.count({
     where: {
-      status: "Aktiv",
+      status: StudentStatus.ACTIVE,
       deleted_at: null,
       ...buildBranchFilter(branchId),
     },
