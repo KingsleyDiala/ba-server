@@ -16,31 +16,27 @@ import { BadRequestError } from "@/middleware/appError.js";
  * @access  Private (requires manage_documents permission)
  */
 export const getBulkRegenerationPreviewController: RequestHandler = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const language = getLanguageFromReq(req);
-      const { id: templateId } = req.params;
-      const { includeSignedDocuments, includeUnsignedDocuments, studentIds, branchIds } = req.body;
+  async (req, res) => {
+    const language = getLanguageFromReq(req);
+    const { id: templateId } = req.params;
+    const { includeSignedDocuments, includeUnsignedDocuments, studentIds, branchIds } = req.body;
 
-      if (!branchIds || !Array.isArray(branchIds) || branchIds.length === 0) {
-        throw new BadRequestError(translateError("common.branch_ids_required", language));
-      }
-
-      const preview = await getBulkRegenerationPreview({
-        templateId,
-        includeSignedDocuments: includeSignedDocuments ?? false,
-        includeUnsignedDocuments: includeUnsignedDocuments ?? true,
-        studentIds: studentIds || [],
-        branchIds,
-      });
-
-      res.status(200).json({
-        success: true,
-        data: preview,
-      });
-    } catch (error) {
-      next(error);
+    if (!branchIds || !Array.isArray(branchIds) || branchIds.length === 0) {
+      throw new BadRequestError(translateError("common.branch_ids_required", language));
     }
+
+    const preview = await getBulkRegenerationPreview({
+      templateId,
+      includeSignedDocuments: includeSignedDocuments ?? false,
+      includeUnsignedDocuments: includeUnsignedDocuments ?? true,
+      studentIds: studentIds || [],
+      branchIds,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: preview,
+    });
   }
 );
 
@@ -49,41 +45,35 @@ export const getBulkRegenerationPreviewController: RequestHandler = asyncHandler
  * @route   POST /api/v1/fahrschule/document-templates/:id/bulk-regeneration/start
  * @access  Private (requires manage_documents permission)
  */
-export const startBulkRegenerationController: RequestHandler = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const language = getLanguageFromReq(req);
-      const { id: templateId } = req.params;
-      const { includeSignedDocuments, includeUnsignedDocuments, studentIds, branchIds } = req.body;
-      const accountId = (req as any).account?.id;
+export const startBulkRegenerationController: RequestHandler = asyncHandler(async (req, res) => {
+  const language = getLanguageFromReq(req);
+  const { id: templateId } = req.params;
+  const { includeSignedDocuments, includeUnsignedDocuments, studentIds, branchIds } = req.body;
+  const accountId = (req as any).account?.id;
 
-      if (!branchIds || !Array.isArray(branchIds) || branchIds.length === 0) {
-        throw new BadRequestError(translateError("common.branch_ids_required", language));
-      }
-
-      if (!accountId) {
-        throw new BadRequestError(translateError("auth.unauthorized", language));
-      }
-
-      const result = await startBulkRegeneration({
-        templateId,
-        includeSignedDocuments: includeSignedDocuments ?? false,
-        includeUnsignedDocuments: includeUnsignedDocuments ?? true,
-        studentIds: studentIds || [],
-        initiatedBy: accountId,
-        branchIds,
-      });
-
-      res.status(201).json({
-        success: true,
-        message: translateSuccess("bulkRegeneration.started", language),
-        data: result,
-      });
-    } catch (error) {
-      next(error);
-    }
+  if (!branchIds || !Array.isArray(branchIds) || branchIds.length === 0) {
+    throw new BadRequestError(translateError("common.branch_ids_required", language));
   }
-);
+
+  if (!accountId) {
+    throw new BadRequestError(translateError("auth.unauthorized", language));
+  }
+
+  const result = await startBulkRegeneration({
+    templateId,
+    includeSignedDocuments: includeSignedDocuments ?? false,
+    includeUnsignedDocuments: includeUnsignedDocuments ?? true,
+    studentIds: studentIds || [],
+    initiatedBy: accountId,
+    branchIds,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: translateSuccess("bulkRegeneration.started", language),
+    data: result,
+  });
+});
 
 /**
  * @desc    Get bulk regeneration job status
@@ -91,19 +81,15 @@ export const startBulkRegenerationController: RequestHandler = asyncHandler(
  * @access  Private (requires manage_documents permission)
  */
 export const getBulkRegenerationStatusController: RequestHandler = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const { jobId } = req.params;
+  async (req, res) => {
+    const { jobId } = req.params;
 
-      const status = await getBulkRegenerationStatus(jobId);
+    const status = await getBulkRegenerationStatus(jobId);
 
-      res.status(200).json({
-        success: true,
-        data: status,
-      });
-    } catch (error) {
-      next(error);
-    }
+    res.status(200).json({
+      success: true,
+      data: status,
+    });
   }
 );
 
@@ -112,20 +98,14 @@ export const getBulkRegenerationStatusController: RequestHandler = asyncHandler(
  * @route   POST /api/v1/fahrschule/bulk-regeneration/:jobId/cancel
  * @access  Private (requires manage_documents permission)
  */
-export const cancelBulkRegenerationController: RequestHandler = asyncHandler(
-  async (req, res, next) => {
-    try {
-      const language = getLanguageFromReq(req);
-      const { jobId } = req.params;
+export const cancelBulkRegenerationController: RequestHandler = asyncHandler(async (req, res) => {
+  const language = getLanguageFromReq(req);
+  const { jobId } = req.params;
 
-      await cancelBulkRegeneration(jobId);
+  await cancelBulkRegeneration(jobId);
 
-      res.status(200).json({
-        success: true,
-        message: translateSuccess("bulkRegeneration.cancelled", language),
-      });
-    } catch (error) {
-      next(error);
-    }
-  }
-);
+  res.status(200).json({
+    success: true,
+    message: translateSuccess("bulkRegeneration.cancelled", language),
+  });
+});

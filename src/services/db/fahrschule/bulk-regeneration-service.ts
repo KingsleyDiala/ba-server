@@ -56,8 +56,31 @@ export interface BulkRegenerationStatusResult {
   createdAt: Date;
 }
 
-// In-memory store for cancellation signals
-const cancellationSignals = new Map<string, boolean>();
+// In-memory store for cancellation signals with timestamp tracking
+interface CancellationSignal {
+  cancelled: boolean;
+  createdAt: number;
+}
+const cancellationSignals = new Map<string, CancellationSignal>();
+
+// Cleanup stale entries older than 24 hours (runs every hour)
+const STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000; // 24 hours
+const CLEANUP_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+
+function cleanupStaleCancellationSignals(): void {
+  const now = Date.now();
+  for (const [jobId, signal] of cancellationSignals.entries()) {
+    if (now - signal.createdAt > STALE_THRESHOLD_MS) {
+      cancellationSignals.delete(jobId);
+      logger.debug("Cleaned up stale cancellation signal", { jobId });
+    }
+  }
+}
+
+// Start cleanup interval
+const cleanupInterval = setInterval(cleanupStaleCancellationSignals, CLEANUP_INTERVAL_MS);
+// Prevent the interval from keeping the process alive
+cleanupInterval.unref();
 
 // =============================================================================
 // Service Messages
@@ -206,8 +229,8 @@ export async function startBulkRegeneration(
     },
   });
 
-  // Initialize cancellation signal
-  cancellationSignals.set(job.id, false);
+  // Initialize cancellation signal with timestamp
+  cancellationSignals.set(job.id, { cancelled: false, createdAt: Date.now() });
 
   // Start processing asynchronously
   processBulkRegeneration(job.id, branchIds).catch(error => {
@@ -288,7 +311,7 @@ export async function processBulkRegeneration(jobId: string, branchIds: string[]
     // Process each student
     for (const student of matchingStudents) {
       // Check for cancellation
-      if (cancellationSignals.get(jobId)) {
+      if (cancellationSignals.get(jobId)?.cancelled) {
         await prisma.bulkRegenerationJob.update({
           where: { id: jobId },
           data: {
@@ -456,7 +479,7 @@ export async function cancelBulkRegeneration(jobId: string): Promise<void> {
   }
 
   // Set cancellation signal
-  cancellationSignals.set(jobId, true);
+  cancellationSignals.set(jobId, { cancelled: true, createdAt: Date.now() });
 
   // If job is still pending, update immediately
   if (job.status === BulkRegenerationStatus.PENDING) {

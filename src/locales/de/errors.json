@@ -496,5 +496,22 @@
     "runAlreadyCompleted": "Abstimmungslauf ist bereits abgeschlossen",
     "runFailed": "Abstimmungslauf fehlgeschlagen: {{error}}",
     "verificationFailed": "Verifizierung fehlgeschlagen für {{entityType}} {{entityId}}: {{reason}}"
+  },
+  "branch": {
+    "not_found": "Filiale nicht gefunden"
+  },
+  "excuseLetter": {
+    "student_not_in_lesson": "Fahrschüler ist nicht in dieser Unterrichtsstunde eingeschrieben",
+    "invalid_appointment_type": "Ungültiger Termintyp. Muss 'training_appointment' oder 'lesson' sein.",
+    "generation_failed": "Entschuldigungsschreiben konnte nicht erstellt werden"
+  },
+  "bulkRegeneration": {
+    "template_not_found": "Vorlage nicht gefunden",
+    "job_not_found": "Regenerierungsauftrag nicht gefunden",
+    "no_students_match": "Keine Schüler entsprechen den angegebenen Kriterien",
+    "job_already_completed": "Der Auftrag wurde bereits abgeschlossen",
+    "job_already_cancelled": "Der Auftrag wurde bereits abgebrochen",
+    "cannot_cancel_job": "Der Auftrag kann in seinem aktuellen Status nicht abgebrochen werden",
+    "invalid_document_filters": "Mindestens ein Dokumentstatusfilter muss aktiviert sein"
   }
 }

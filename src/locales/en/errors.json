@@ -479,5 +479,22 @@
     "runAlreadyCompleted": "Reconciliation run is already completed",
     "runFailed": "Reconciliation run failed: {{error}}",
     "verificationFailed": "Verification failed for {{entityType}} {{entityId}}: {{reason}}"
+  },
+  "branch": {
+    "not_found": "Branch not found"
+  },
+  "excuseLetter": {
+    "student_not_in_lesson": "Student is not enrolled in this lesson",
+    "invalid_appointment_type": "Invalid appointment type. Must be 'training_appointment' or 'lesson'.",
+    "generation_failed": "Failed to generate excuse letter"
+  },
+  "bulkRegeneration": {
+    "template_not_found": "Template not found",
+    "job_not_found": "Bulk regeneration job not found",
+    "no_students_match": "No students match the specified criteria",
+    "job_already_completed": "Job has already completed",
+    "job_already_cancelled": "Job has already been cancelled",
+    "cannot_cancel_job": "Job cannot be cancelled in its current state",
+    "invalid_document_filters": "At least one document status filter must be enabled"
   }
 }
