@@ -18,7 +18,7 @@ import { uploadFileService } from "./files-service.js";
 
 // Return all instructors
 async function getAllInstructors() {
-  const record = await prisma.drivingInstructor.findMany({
+  const records = await prisma.drivingInstructor.findMany({
     where: { deleted_at: null },
     include: {
       classes: { where: { deleted_at: null } },
@@ -31,6 +31,28 @@ async function getAllInstructors() {
           image: true,
           classes: { where: { deleted_at: null } },
           branch: { select: { id: true, name: true, address: true, city: true, postcode: true } },
+          // Include training progress to calculate completed/total hours
+          trainings_progress: {
+            where: { deleted_at: null, archived_at: null },
+            select: {
+              completed_hours: true,
+              mandatory_hours: true,
+              type: true,
+            },
+          },
+          // Include exam data for theory and practical exams
+          exams: {
+            where: { deleted_at: null },
+            select: {
+              id: true,
+              exam_type: true,
+              result: true,
+              scheduled_date: true,
+              actual_date: true,
+              attempt_number: true,
+            },
+            orderBy: { scheduled_date: "desc" },
+          },
         },
       },
       training_appointments: {
@@ -39,7 +61,41 @@ async function getAllInstructors() {
       },
     },
   });
-  return record;
+
+  // Calculate completed_hours and total_hours for each student in each instructor
+  return records.map(instructor => {
+    if (instructor.students) {
+      const studentsWithProgress = instructor.students.map(student => {
+        const trainingsProgress = student.trainings_progress || [];
+
+        // Calculate total completed hours
+        const completedHours = trainingsProgress.reduce(
+          (sum, tp) => sum + (tp.completed_hours || 0),
+          0
+        );
+
+        // Calculate total mandatory hours
+        const totalHours = trainingsProgress.reduce(
+          (sum, tp) => sum + (tp.mandatory_hours || 0),
+          0
+        );
+
+        // Return student with calculated hours, excluding raw trainings_progress
+        const { trainings_progress: _tp, ...studentData } = student;
+        return {
+          ...studentData,
+          completed_hours: completedHours,
+          total_hours: totalHours,
+        };
+      });
+
+      return {
+        ...instructor,
+        students: studentsWithProgress,
+      };
+    }
+    return instructor;
+  });
 }
 
 // Return single drivingInstructor
@@ -67,6 +123,28 @@ async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClie
           image: true,
           classes: { where: { deleted_at: null } },
           branch: { select: { id: true, name: true, address: true, city: true, postcode: true } },
+          // Include training progress to calculate completed/total hours
+          trainings_progress: {
+            where: { deleted_at: null, archived_at: null },
+            select: {
+              completed_hours: true,
+              mandatory_hours: true,
+              type: true,
+            },
+          },
+          // Include exam data for theory and practical exams
+          exams: {
+            where: { deleted_at: null },
+            select: {
+              id: true,
+              exam_type: true,
+              result: true,
+              scheduled_date: true,
+              actual_date: true,
+              attempt_number: true,
+            },
+            orderBy: { scheduled_date: "desc" },
+          },
         },
       },
       training_appointments: {
@@ -75,6 +153,36 @@ async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClie
       },
     },
   });
+
+  // If record exists, calculate completed_hours and total_hours for each student
+  if (record && record.students) {
+    const studentsWithProgress = record.students.map(student => {
+      // Aggregate all training progress records for the student
+      const trainingsProgress = student.trainings_progress || [];
+
+      // Calculate total completed hours (sum of all training types)
+      const completedHours = trainingsProgress.reduce(
+        (sum, tp) => sum + (tp.completed_hours || 0),
+        0
+      );
+
+      // Calculate total mandatory hours (sum of all training types)
+      const totalHours = trainingsProgress.reduce((sum, tp) => sum + (tp.mandatory_hours || 0), 0);
+
+      // Return student with calculated hours, excluding raw trainings_progress
+      const { trainings_progress: _tp, ...studentData } = student;
+      return {
+        ...studentData,
+        completed_hours: completedHours,
+        total_hours: totalHours,
+      };
+    });
+
+    return {
+      ...record,
+      students: studentsWithProgress,
+    };
+  }
 
   return record;
 }

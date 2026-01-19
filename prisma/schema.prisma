@@ -141,11 +141,11 @@ model Account {
   payment_records_recorded   PaymentRecord[]             @relation("PaymentRecordRecordedBy")
 
   // Financial Reconciliation relations
-  ledger_entries_recorded    FinancialLedger[]           @relation("LedgerRecordedBy")
-  discrepancies_resolved     FinancialDiscrepancy[]      @relation("DiscrepancyResolvedBy")
+  ledger_entries_recorded FinancialLedger[]      @relation("LedgerRecordedBy")
+  discrepancies_resolved  FinancialDiscrepancy[] @relation("DiscrepancyResolvedBy")
 
   // Bulk Regeneration Jobs
-  bulk_regeneration_jobs     BulkRegenerationJob[]
+  bulk_regeneration_jobs BulkRegenerationJob[]
 
   // Account lockout fields for security
   failed_login_attempts Int       @default(0)
@@ -318,6 +318,7 @@ model DrivingInstructor {
   vehicles                  Vehicle[]                  @relation("DrivingInstructorToVehicle")
   exams                     StudentExam[]              @relation("InstructorExams")
   lesson_ratings            LessonRating[]
+  student_notes             InstructorStudentNote[]
 }
 
 model Student {
@@ -397,17 +398,18 @@ model Student {
   payment_records            PaymentRecord[]              @relation("PaymentRecordStudent")
   financial_ledger           FinancialLedger[]            @relation("StudentFinancialLedger")
   cost_estimates             CostEstimate[]
+  instructor_notes           InstructorStudentNote[]
 
   // Guardian information (required for minors)
-  guardian_name              String?                      @db.VarChar(200)
-  guardian_phone             String?                      @db.VarChar(50)
-  guardian_email             String?                      @db.VarChar(255)
-  guardian_relationship      String?                      @db.VarChar(100)
+  guardian_name         String? @db.VarChar(200)
+  guardian_phone        String? @db.VarChar(50)
+  guardian_email        String? @db.VarChar(255)
+  guardian_relationship String? @db.VarChar(100)
 
   // Second guardian (optional, for joint custody)
-  second_guardian_name       String?                      @db.VarChar(200)
-  second_guardian_phone      String?                      @db.VarChar(50)
-  second_guardian_relationship String?                    @db.VarChar(100)
+  second_guardian_name         String? @db.VarChar(200)
+  second_guardian_phone        String? @db.VarChar(50)
+  second_guardian_relationship String? @db.VarChar(100)
 
   // Analytics indexes
   @@index([created_at, branch_id])
@@ -450,13 +452,13 @@ model TestPlanner {
 }
 
 model PriceList {
-  name        String          @db.VarChar(25)
-  created_at  DateTime?       @default(now()) @db.Timestamp(6)
-  deleted_at  DateTime?       @db.Timestamp(6)
-  archived_at DateTime?       @db.Timestamp(6)
-  is_standard Boolean?        @default(false)
-  id          String          @id @unique(map: "PriceList_new_id_key") @default(dbgenerated("gen_random_uuid()"))
-  updated_at  DateTime?       @updatedAt
+  name           String          @db.VarChar(25)
+  created_at     DateTime?       @default(now()) @db.Timestamp(6)
+  deleted_at     DateTime?       @db.Timestamp(6)
+  archived_at    DateTime?       @db.Timestamp(6)
+  is_standard    Boolean?        @default(false)
+  id             String          @id @unique(map: "PriceList_new_id_key") @default(dbgenerated("gen_random_uuid()"))
+  updated_at     DateTime?       @updatedAt
   items          PriceListItem[]
   students       Student[]
   cost_estimates CostEstimate[]
@@ -582,35 +584,35 @@ model Branch {
 }
 
 model File {
-  id                          String                        @id @default(uuid())
-  bucket                      String
-  file_name                   String
-  original_name               String
-  size                        Int
-  created_at                  DateTime                      @default(now())
-  updated_at                  DateTime?                     @updatedAt
-  type                        String
-  url                         String
-  document_layout_logos       DocumentLayoutConfiguration[] @relation("DocumentLayoutLogo")
-  document_layout_signatures  DocumentLayoutConfiguration[] @relation("DocumentLayoutSignature")
-  instructors                 DrivingInstructor[]
-  feat_images                 FeaturedImage[]
-  lesson_attendances          LessonAttendance[]
-  students                    Student[]
-  student_document_pdfs       StudentDocument[]             @relation("StudentDocumentPdfFile")
-  student_document_signatures StudentDocument[]             @relation("StudentDocumentSignature")
-  student_document_student_signatures  StudentDocument[]    @relation("StudentDocumentStudentSignature")
-  student_document_guardian1_signatures StudentDocument[]   @relation("StudentDocumentGuardian1Signature")
-  student_document_guardian2_signatures StudentDocument[]   @relation("StudentDocumentGuardian2Signature")
-  training_appointments       TrainingAppointment[]
-  training_invoices           TrainingInvoice[]
-  compliance_documents        StudentComplianceDocument[]   @relation("ComplianceDocumentFile")
-  existing_licenses           StudentExistingLicense[]      @relation("ExistingLicenseFile")
-  users                       User[]
-  company_settings_logos      CompanySettings[]             @relation("CompanySettingsLogo")
-  company_settings_favicons   CompanySettings[]             @relation("CompanySettingsFavicon")
-  payment_receipts            PaymentReceipt[]              @relation("PaymentReceiptPdf")
-  cost_estimate_pdfs          CostEstimate[]                @relation("CostEstimatePdf")
+  id                                    String                        @id @default(uuid())
+  bucket                                String
+  file_name                             String
+  original_name                         String
+  size                                  Int
+  created_at                            DateTime                      @default(now())
+  updated_at                            DateTime?                     @updatedAt
+  type                                  String
+  url                                   String
+  document_layout_logos                 DocumentLayoutConfiguration[] @relation("DocumentLayoutLogo")
+  document_layout_signatures            DocumentLayoutConfiguration[] @relation("DocumentLayoutSignature")
+  instructors                           DrivingInstructor[]
+  feat_images                           FeaturedImage[]
+  lesson_attendances                    LessonAttendance[]
+  students                              Student[]
+  student_document_pdfs                 StudentDocument[]             @relation("StudentDocumentPdfFile")
+  student_document_signatures           StudentDocument[]             @relation("StudentDocumentSignature")
+  student_document_student_signatures   StudentDocument[]             @relation("StudentDocumentStudentSignature")
+  student_document_guardian1_signatures StudentDocument[]             @relation("StudentDocumentGuardian1Signature")
+  student_document_guardian2_signatures StudentDocument[]             @relation("StudentDocumentGuardian2Signature")
+  training_appointments                 TrainingAppointment[]
+  training_invoices                     TrainingInvoice[]
+  compliance_documents                  StudentComplianceDocument[]   @relation("ComplianceDocumentFile")
+  existing_licenses                     StudentExistingLicense[]      @relation("ExistingLicenseFile")
+  users                                 User[]
+  company_settings_logos                CompanySettings[]             @relation("CompanySettingsLogo")
+  company_settings_favicons             CompanySettings[]             @relation("CompanySettingsFavicon")
+  payment_receipts                      PaymentReceipt[]              @relation("PaymentReceiptPdf")
+  cost_estimate_pdfs                    CostEstimate[]                @relation("CostEstimatePdf")
 }
 
 model FeaturedImage {
@@ -1020,26 +1022,26 @@ model Theme {
 }
 
 model DocumentTemplate {
-  id                    String                    @id @default(uuid())
-  name                  String                    @db.VarChar(200)
-  description           String?                   @db.VarChar(500)
-  document_type         DocumentType
-  template_variables    Json?
-  version               String                    @db.VarChar(20)
-  status                DocumentTemplateStatus    @default(ACTIVE)
-  is_required           Boolean                   @default(false)
-  legal_basis           String?                   @db.VarChar(500)
-  retention_period_days Int?
-  auto_generate         Boolean                   @default(false)
-  requires_signature    Boolean                   @default(false)
-  priority              DocumentPriority          @default(MEDIUM)
-  created_by            String?
-  created_at            DateTime                  @default(now()) @db.Timestamp(6)
-  updated_at            DateTime                  @updatedAt @db.Timestamp(6)
-  deleted_at            DateTime?                 @db.Timestamp(6)
-  archived_at           DateTime?                 @db.Timestamp(6)
-  applicable_classes    String[]
-  template_content      Json
+  id                     String                    @id @default(uuid())
+  name                   String                    @db.VarChar(200)
+  description            String?                   @db.VarChar(500)
+  document_type          DocumentType
+  template_variables     Json?
+  version                String                    @db.VarChar(20)
+  status                 DocumentTemplateStatus    @default(ACTIVE)
+  is_required            Boolean                   @default(false)
+  legal_basis            String?                   @db.VarChar(500)
+  retention_period_days  Int?
+  auto_generate          Boolean                   @default(false)
+  requires_signature     Boolean                   @default(false)
+  priority               DocumentPriority          @default(MEDIUM)
+  created_by             String?
+  created_at             DateTime                  @default(now()) @db.Timestamp(6)
+  updated_at             DateTime                  @updatedAt @db.Timestamp(6)
+  deleted_at             DateTime?                 @db.Timestamp(6)
+  archived_at            DateTime?                 @db.Timestamp(6)
+  applicable_classes     String[]
+  template_content       Json
   template_versions      DocumentTemplateVersion[]
   student_documents      StudentDocument[]
   branches               Branch[]                  @relation("BranchToDocumentTemplate")
@@ -1094,27 +1096,27 @@ model StudentDocument {
 
   // Multi-signature support for consent forms
   // Student signature
-  student_signature_file_id   String?
-  student_signed_at           DateTime?             @db.Timestamp(6)
+  student_signature_file_id String?
+  student_signed_at         DateTime? @db.Timestamp(6)
 
   // First legal guardian signature
   guardian1_signature_file_id String?
-  guardian1_signed_at         DateTime?             @db.Timestamp(6)
-  guardian1_signer_name       String?               @db.VarChar(200)
+  guardian1_signed_at         DateTime? @db.Timestamp(6)
+  guardian1_signer_name       String?   @db.VarChar(200)
 
   // Second legal guardian signature
   guardian2_signature_file_id String?
-  guardian2_signed_at         DateTime?             @db.Timestamp(6)
-  guardian2_signer_name       String?               @db.VarChar(200)
+  guardian2_signed_at         DateTime? @db.Timestamp(6)
+  guardian2_signer_name       String?   @db.VarChar(200)
 
-  audit_logs            DocumentAuditLog[]
-  pdf_file              File?                 @relation("StudentDocumentPdfFile", fields: [pdf_file_id], references: [id])
-  signature_file        File?                 @relation("StudentDocumentSignature", fields: [signature_file_id], references: [id])
-  student_signature_file    File?             @relation("StudentDocumentStudentSignature", fields: [student_signature_file_id], references: [id])
-  guardian1_signature_file  File?             @relation("StudentDocumentGuardian1Signature", fields: [guardian1_signature_file_id], references: [id])
-  guardian2_signature_file  File?             @relation("StudentDocumentGuardian2Signature", fields: [guardian2_signature_file_id], references: [id])
-  student               Student               @relation(fields: [student_id], references: [id], onDelete: Cascade)
-  template              DocumentTemplate      @relation(fields: [template_id], references: [id])
+  audit_logs               DocumentAuditLog[]
+  pdf_file                 File?              @relation("StudentDocumentPdfFile", fields: [pdf_file_id], references: [id])
+  signature_file           File?              @relation("StudentDocumentSignature", fields: [signature_file_id], references: [id])
+  student_signature_file   File?              @relation("StudentDocumentStudentSignature", fields: [student_signature_file_id], references: [id])
+  guardian1_signature_file File?              @relation("StudentDocumentGuardian1Signature", fields: [guardian1_signature_file_id], references: [id])
+  guardian2_signature_file File?              @relation("StudentDocumentGuardian2Signature", fields: [guardian2_signature_file_id], references: [id])
+  student                  Student            @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  template                 DocumentTemplate   @relation(fields: [template_id], references: [id])
 
   @@index([student_id, document_type])
   @@index([template_id, status])
@@ -2085,14 +2087,14 @@ enum UserStatus {
 }
 
 enum StudentStatus {
-  ACTIVE           // Aktiv - Currently training
-  INACTIVE         // Inaktiv - Temporarily paused
-  QUIT             // Abgebrochen - Left voluntarily
-  TRANSFERRED_OUT  // Wechsel (ausgehend) - Transferred to another school
-  TRANSFERRED_IN   // Wechsel (eingehend) - Came from another school
-  COMPLETED        // Abgeschlossen - Finished training
-  SUSPENDED        // Gesperrt - Account suspended
-  ARCHIVED         // Archiviert - Historical record
+  ACTIVE // Aktiv - Currently training
+  INACTIVE // Inaktiv - Temporarily paused
+  QUIT // Abgebrochen - Left voluntarily
+  TRANSFERRED_OUT // Wechsel (ausgehend) - Transferred to another school
+  TRANSFERRED_IN // Wechsel (eingehend) - Came from another school
+  COMPLETED // Abgeschlossen - Finished training
+  SUSPENDED // Gesperrt - Account suspended
+  ARCHIVED // Archiviert - Historical record
 }
 
 enum TrainingCourseStatus {
@@ -2525,9 +2527,9 @@ model FinancialLedger {
   id String @id @default(uuid()) @db.VarChar(36)
 
   // Entity reference (exactly one must be set)
-  student_id    String?  @db.VarChar(10)
-  benefactor_id String?  @db.VarChar(50)
-  student       Student? @relation("StudentFinancialLedger", fields: [student_id], references: [id], onDelete: SetNull)
+  student_id    String?     @db.VarChar(10)
+  benefactor_id String?     @db.VarChar(50)
+  student       Student?    @relation("StudentFinancialLedger", fields: [student_id], references: [id], onDelete: SetNull)
   benefactor    Benefactor? @relation("BenefactorFinancialLedger", fields: [benefactor_id], references: [id], onDelete: SetNull)
 
   // Transaction type
@@ -2542,7 +2544,7 @@ model FinancialLedger {
 
   // Reference to source transaction
   reference_type LedgerReferenceType
-  reference_id   String @db.VarChar(36)
+  reference_id   String              @db.VarChar(36)
 
   // Checksum for tamper detection (SHA-256 of previous entry + this entry data)
   previous_entry_id String? @db.VarChar(36)
@@ -2568,13 +2570,13 @@ model FinancialDiscrepancy {
 
   // Entity with discrepancy
   entity_type DiscrepancyEntityType
-  entity_id   String @db.VarChar(50)
+  entity_id   String                @db.VarChar(50)
 
   // Discrepancy details
   discrepancy_type DiscrepancyType
-  stored_value     Decimal @db.Decimal(10, 2)
-  calculated_value Decimal @db.Decimal(10, 2)
-  difference       Decimal @db.Decimal(10, 2)
+  stored_value     Decimal         @db.Decimal(10, 2)
+  calculated_value Decimal         @db.Decimal(10, 2)
+  difference       Decimal         @db.Decimal(10, 2)
 
   // Context
   description  String @db.Text
@@ -2890,63 +2892,63 @@ model ContactAutoCreateSettings {
 }
 
 model CostEstimate {
-  id                        String              @id @default(uuid()) @db.VarChar(36)
+  id String @id @default(uuid()) @db.VarChar(36)
 
   // Numbering
-  estimate_number           Int                 @unique @default(autoincrement())
-  estimate_number_formatted String?             @db.VarChar(50) // KV-2026-0001
+  estimate_number           Int     @unique @default(autoincrement())
+  estimate_number_formatted String? @db.VarChar(50) // KV-2026-0001
 
   // Type & Status
-  type                      CostEstimateType    @default(CUSTOM)
-  status                    CostEstimateStatus  @default(DRAFT)
+  type   CostEstimateType   @default(CUSTOM)
+  status CostEstimateStatus @default(DRAFT)
 
   // Student reference (null for custom)
-  student_id                String?             @db.VarChar(10)
+  student_id String? @db.VarChar(10)
 
   // Recipient info
-  recipient_name            String              @db.VarChar(200)
-  recipient_email           String?             @db.VarChar(100)
-  recipient_phone           String?             @db.VarChar(30)
-  recipient_address         String?             @db.VarChar(200)
-  recipient_city            String?             @db.VarChar(100)
-  recipient_postcode        String?             @db.VarChar(20)
+  recipient_name     String  @db.VarChar(200)
+  recipient_email    String? @db.VarChar(100)
+  recipient_phone    String? @db.VarChar(30)
+  recipient_address  String? @db.VarChar(200)
+  recipient_city     String? @db.VarChar(100)
+  recipient_postcode String? @db.VarChar(20)
 
   // References
-  class_id                  String              @db.VarChar(50)
-  price_list_id             String
+  class_id      String @db.VarChar(50)
+  price_list_id String
 
   // Line items snapshot
-  line_items                Json
+  line_items Json
 
   // Pricing
-  subtotal                  Decimal             @db.Decimal(10, 2)
-  discount_type             String?             @db.VarChar(20) // PERCENTAGE | FIXED
-  discount_value            Decimal?            @db.Decimal(10, 2)
-  discount_amount           Decimal?            @db.Decimal(10, 2)
-  tax_amount                Decimal             @db.Decimal(10, 2)
-  total_amount              Decimal             @db.Decimal(10, 2)
+  subtotal        Decimal  @db.Decimal(10, 2)
+  discount_type   String?  @db.VarChar(20) // PERCENTAGE | FIXED
+  discount_value  Decimal? @db.Decimal(10, 2)
+  discount_amount Decimal? @db.Decimal(10, 2)
+  tax_amount      Decimal  @db.Decimal(10, 2)
+  total_amount    Decimal  @db.Decimal(10, 2)
 
   // Validity & Notes
-  valid_until               DateTime            @db.Timestamp(6)
-  notes                     String?             @db.VarChar(1000)
+  valid_until DateTime @db.Timestamp(6)
+  notes       String?  @db.VarChar(1000)
 
   // PDF & Email
-  pdf_file_id               String?
-  sent_at                   DateTime?           @db.Timestamp(6)
-  sent_to_email             String?             @db.VarChar(100)
+  pdf_file_id   String?
+  sent_at       DateTime? @db.Timestamp(6)
+  sent_to_email String?   @db.VarChar(100)
 
   // Audit
-  created_by                String?             @db.VarChar(191)
-  created_at                DateTime            @default(now()) @db.Timestamp(6)
-  updated_at                DateTime            @updatedAt
-  expires_at                DateTime?           @db.Timestamp(6) // Auto-delete for CUSTOM type only (null = never delete)
-  deleted_at                DateTime?           @db.Timestamp(6)
+  created_by String?   @db.VarChar(191)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt
+  expires_at DateTime? @db.Timestamp(6) // Auto-delete for CUSTOM type only (null = never delete)
+  deleted_at DateTime? @db.Timestamp(6)
 
   // Relations
-  student                   Student?            @relation(fields: [student_id], references: [id])
-  class                     Class               @relation(fields: [class_id], references: [id])
-  price_list                PriceList           @relation(fields: [price_list_id], references: [id])
-  pdf_file                  File?               @relation("CostEstimatePdf", fields: [pdf_file_id], references: [id])
+  student    Student?  @relation(fields: [student_id], references: [id])
+  class      Class     @relation(fields: [class_id], references: [id])
+  price_list PriceList @relation(fields: [price_list_id], references: [id])
+  pdf_file   File?     @relation("CostEstimatePdf", fields: [pdf_file_id], references: [id])
 
   @@index([status, created_at])
   @@index([student_id])
@@ -2960,7 +2962,7 @@ model CostEstimate {
 
 /// Tracks bulk document regeneration jobs for templates
 model BulkRegenerationJob {
-  id           String                 @id @default(cuid())
+  id           String @id @default(cuid())
   template_id  String
   initiated_by String
 
@@ -2975,7 +2977,7 @@ model BulkRegenerationJob {
   processed_count Int                    @default(0)
   success_count   Int                    @default(0)
   error_count     Int                    @default(0)
-  error_details   Json?                  // Array of {studentId, studentName, error}
+  error_details   Json? // Array of {studentId, studentName, error}
 
   // Timestamps
   started_at   DateTime? @db.Timestamp(6)
@@ -2991,4 +2993,28 @@ model BulkRegenerationJob {
   @@index([initiated_by])
   @@index([status, created_at])
   @@map("bulk_regeneration_jobs")
+}
+
+// ============================================================
+// Instructor Student Notes
+// ============================================================
+
+/// Private notes instructors can add about students
+model InstructorStudentNote {
+  id            String @id @default(cuid())
+  student_id    String @db.VarChar(10)
+  instructor_id String
+  content       String @db.Text
+
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  student    Student           @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  instructor DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id, created_at])
+  @@index([instructor_id])
+  @@map("instructor_student_notes")
 }

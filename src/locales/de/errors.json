@@ -513,5 +513,10 @@
     "job_already_cancelled": "Der Auftrag wurde bereits abgebrochen",
     "cannot_cancel_job": "Der Auftrag kann in seinem aktuellen Status nicht abgebrochen werden",
     "invalid_document_filters": "Mindestens ein Dokumentstatusfilter muss aktiviert sein"
+  },
+  "notes": {
+    "not_found": "Notiz nicht gefunden",
+    "not_authorized_edit": "Sie sind nicht berechtigt, diese Notiz zu bearbeiten",
+    "not_authorized_delete": "Sie sind nicht berechtigt, diese Notiz zu löschen"
   }
 }

@@ -199,7 +199,8 @@
     "classes_assigned": "{{count}} Klasse(n) erfolgreich dem Fahrschüler zugewiesen",
     "class_removed": "Klasse '{{className}}' erfolgreich vom Fahrschüler entfernt",
     "classes_updated": "Fahrschülerklassen erfolgreich aktualisiert",
-    "form_dependencies_retrieved": "Formularabhängigkeiten erfolgreich abgerufen"
+    "form_dependencies_retrieved": "Formularabhängigkeiten erfolgreich abgerufen",
+    "progress_retrieved": "Fortschrittsdaten des Fahrschülers erfolgreich abgerufen"
   },
   "license": {
     "existing_licenses_retrieved": "Vorhandene Führerscheine erfolgreich abgerufen",
@@ -352,5 +353,10 @@
   },
   "excuseLetter": {
     "generated": "Entschuldigungsschreiben erfolgreich erstellt"
+  },
+  "notes": {
+    "created": "Notiz erfolgreich erstellt",
+    "updated": "Notiz erfolgreich aktualisiert",
+    "deleted": "Notiz erfolgreich gelöscht"
   }
 }

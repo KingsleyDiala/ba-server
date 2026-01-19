@@ -19,6 +19,7 @@ import {
   removeClassFromStudentController,
   getStudentClassesController,
   getStudentInvoicesController,
+  getStudentProgressController,
 } from "@/controllers/fahrschule/studentController.js";
 import {
   generateExcuseLetterController,
@@ -39,6 +40,7 @@ const asRequestHandler = <T>(handler: T): RequestHandler => handler as unknown a
 import {
   authenticateAccount,
   authorizeAccountPermissions,
+  requireEntityOwnerOrPermission,
 } from "@/middleware/account-auth-middleware.js";
 import {
   createStudentValidatorMiddleware as validateCreateBody,
@@ -109,29 +111,33 @@ studentRoutes
     auditLogMiddleware("Student"),
     updateStudent
   )
-  .get(authenticateAccount, authorizeAccountPermissions("READ_STUDENTS"), getStudent);
+  // Allow students to access their own profile, or users with READ_STUDENTS permission
+  .get(authenticateAccount, requireEntityOwnerOrPermission("id", "READ_STUDENTS"), getStudent);
 
+// Allow students to view their own instructors, or users with READ_STUDENTS permission
 studentRoutes.get(
   "/:id/instructors",
   authenticateAccount,
-  authorizeAccountPermissions("READ_STUDENTS"),
+  requireEntityOwnerOrPermission("id", "READ_STUDENTS"),
   getStudentsInstructorsController
 );
 
 // Get student documents
+// Allow students to view their own documents, or users with READ_DOCUMENTS permission
 studentRoutes.get(
   "/:studentId/documents",
   authenticateAccount,
-  authorizeAccountPermissions("READ_DOCUMENTS"),
+  requireEntityOwnerOrPermission("studentId", "READ_DOCUMENTS"),
   validateGetStudentDocuments,
   asRequestHandler(getStudentDocumentsController)
 );
 
 // Check student document status (shows missing/required documents)
+// Allow students to view their own document status, or users with READ_DOCUMENTS permission
 studentRoutes.get(
   "/:studentId/documents/status",
   authenticateAccount,
-  authorizeAccountPermissions("READ_DOCUMENTS"),
+  requireEntityOwnerOrPermission("studentId", "READ_DOCUMENTS"),
   asRequestHandler(checkStudentDocumentStatusController)
 );
 
@@ -178,10 +184,11 @@ studentRoutes.post(
 // ============================================================================
 
 // Get student's assigned classes with training progress
+// Allow students to view their own classes, or users with READ_STUDENTS permission
 studentRoutes.get(
   "/:id/classes",
   authenticateAccount,
-  authorizeAccountPermissions("READ_STUDENTS"),
+  requireEntityOwnerOrPermission("id", "READ_STUDENTS"),
   asRequestHandler(getStudentClassesController)
 );
 
@@ -201,6 +208,19 @@ studentRoutes.delete(
   authorizeAccountPermissions("UPDATE_STUDENTS"),
   auditLogMiddleware("Student"),
   asRequestHandler(removeClassFromStudentController)
+);
+
+// ============================================================================
+// Student Progress Routes
+// ============================================================================
+
+// Get student's aggregated progress data
+// Allow students to view their own progress, or users with READ_STUDENTS permission
+studentRoutes.get(
+  "/:id/progress",
+  authenticateAccount,
+  requireEntityOwnerOrPermission("id", "READ_STUDENTS"),
+  asRequestHandler(getStudentProgressController)
 );
 
 // ============================================================================

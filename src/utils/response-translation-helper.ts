@@ -146,6 +146,7 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       classesAssigned: (count: number) => tSuccess("student.classes_assigned", { count }),
       classRemoved: (className: string) => tSuccess("student.class_removed", { className }),
       classesUpdated: () => tSuccess("student.classes_updated"),
+      progressRetrieved: () => tSuccess("student.progress_retrieved"),
       formDependenciesRetrieved: () => tSuccess("student.form_dependencies_retrieved"),
       notFound: () => tError("student.not_found"),
     },

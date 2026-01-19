@@ -35,6 +35,24 @@ import {
   approveCancellationRequestHandler,
   rejectCancellationRequestHandler,
 } from "@/controllers/fahrschule/studentLessonsController.js";
+import {
+  getAvailableStudents,
+  createRequest,
+  getIncoming,
+  getOutgoing,
+  getCounts,
+  approve as approveStudentRequest,
+  reject as rejectStudentRequest,
+  cancel as cancelStudentRequest,
+} from "@/controllers/fahrschule/studentInstructorRequestController.js";
+import {
+  getStudentNotesHandler,
+  getStudentNotesCountHandler,
+  getNoteByIdHandler,
+  createNoteHandler,
+  updateNoteHandler,
+  deleteNoteHandler,
+} from "@/controllers/fahrschule/instructorStudentNoteController.js";
 import { updateBookingSettingsValidatorMiddleware } from "@/middleware/validators/fahrschule/booking-settings-validation-middleware.js";
 import {
   createOverrideValidatorMiddleware,
@@ -311,6 +329,107 @@ instructorRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions("READ_INSTRUCTORS"),
   getInstructorSuccessRateController
+);
+
+// ============================================================
+// Student Request Routes (instructor-to-instructor transfers)
+// ============================================================
+
+// Get available students for instructor to request
+instructorRoutes.get(
+  "/:instructorId/available-students",
+  authenticateAccount,
+  getAvailableStudents
+);
+
+// Get student request counts (for badges)
+instructorRoutes.get("/:instructorId/student-requests/counts", authenticateAccount, getCounts);
+
+// Get incoming student requests (as current instructor)
+instructorRoutes.get("/:instructorId/student-requests/incoming", authenticateAccount, getIncoming);
+
+// Get outgoing student requests (made by instructor)
+instructorRoutes.get("/:instructorId/student-requests/outgoing", authenticateAccount, getOutgoing);
+
+// Create a student request
+instructorRoutes.post(
+  "/:instructorId/student-requests",
+  authenticateAccount,
+  auditLogMiddleware("StudentInstructorRequest"),
+  createRequest
+);
+
+// Approve a student request (as current instructor)
+instructorRoutes.post(
+  "/:instructorId/student-requests/:requestId/approve",
+  authenticateAccount,
+  auditLogMiddleware("StudentInstructorRequest"),
+  approveStudentRequest
+);
+
+// Reject a student request (as current instructor)
+instructorRoutes.post(
+  "/:instructorId/student-requests/:requestId/reject",
+  authenticateAccount,
+  auditLogMiddleware("StudentInstructorRequest"),
+  rejectStudentRequest
+);
+
+// Cancel a student request (as requesting instructor)
+instructorRoutes.post(
+  "/:instructorId/student-requests/:requestId/cancel",
+  authenticateAccount,
+  auditLogMiddleware("StudentInstructorRequest"),
+  cancelStudentRequest
+);
+
+// ============================================================
+// Instructor Student Notes Routes
+// ============================================================
+
+// Get all notes for a student
+instructorRoutes.get(
+  "/:instructorId/students/:studentId/notes",
+  authenticateAccount,
+  getStudentNotesHandler
+);
+
+// Get notes count for a student
+instructorRoutes.get(
+  "/:instructorId/students/:studentId/notes/count",
+  authenticateAccount,
+  getStudentNotesCountHandler
+);
+
+// Create a new note for a student
+instructorRoutes.post(
+  "/:instructorId/students/:studentId/notes",
+  authenticateAccount,
+  auditLogMiddleware("InstructorStudentNote"),
+  createNoteHandler
+);
+
+// Get a specific note
+instructorRoutes.get(
+  "/:instructorId/students/:studentId/notes/:noteId",
+  authenticateAccount,
+  getNoteByIdHandler
+);
+
+// Update a note
+instructorRoutes.patch(
+  "/:instructorId/students/:studentId/notes/:noteId",
+  authenticateAccount,
+  auditLogMiddleware("InstructorStudentNote"),
+  updateNoteHandler
+);
+
+// Delete a note
+instructorRoutes.delete(
+  "/:instructorId/students/:studentId/notes/:noteId",
+  authenticateAccount,
+  auditLogMiddleware("InstructorStudentNote"),
+  deleteNoteHandler
 );
 
 instructorRoutes

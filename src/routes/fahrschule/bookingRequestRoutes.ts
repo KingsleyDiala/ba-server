@@ -32,7 +32,11 @@ import {
   getAdminRequestsForStudentHandler,
   getAdminRequestsCountForStudentHandler,
 } from "@/controllers/fahrschule/bookingRequestController.js";
-import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
+import {
+  authenticateAccount,
+  requirePermissions,
+  requireEntityFilterOrPermission,
+} from "@/middleware/account-auth-middleware.js";
 import {
   createBookingRequestValidatorMiddleware,
   approveBookingRequestValidatorMiddleware,
@@ -109,10 +113,12 @@ bookingRequestRoutes.get(
 );
 
 // Get all booking requests with filters
+// Allow students to view their own requests (when student_id filter matches their entity_id)
+// Or users with MANAGE_BOOKINGS permission can view all
 bookingRequestRoutes.get(
   "/",
   authenticateAccount,
-  requirePermissions("MANAGE_BOOKINGS"),
+  requireEntityFilterOrPermission("student_id", "MANAGE_BOOKINGS"),
   getBookingRequestsHandler
 );
 

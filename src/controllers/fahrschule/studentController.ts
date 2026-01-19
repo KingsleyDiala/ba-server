@@ -931,6 +931,34 @@ const getStudentClassesController: RequestHandler = asyncHandler(async (req, res
 });
 
 // ============================================================================
+// Student Progress Controllers
+// ============================================================================
+
+// @desc        Get student's aggregated progress data
+// route        GET api/v1/fahrschule/students/:id/progress
+// @access      Private
+const getStudentProgressController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const { getStudentProgressService } =
+      await import("@/services/db/fahrschule/studentProgressService.js");
+
+    const progressData = await getStudentProgressService(id, language);
+
+    res.status(200).json({
+      success: true,
+      message: rm.student.progressRetrieved?.() || "Progress data retrieved successfully",
+      data: progressData,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================================================
 // Student Invoice Controllers
 // ============================================================================
 
@@ -1018,4 +1046,5 @@ export {
   removeClassFromStudentController,
   getStudentClassesController,
   getStudentInvoicesController,
+  getStudentProgressController,
 };

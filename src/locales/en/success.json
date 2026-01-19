@@ -193,7 +193,8 @@
     "classes_assigned": "Successfully assigned {{count}} class(es) to student",
     "class_removed": "Successfully removed class '{{className}}' from student",
     "classes_updated": "Successfully updated student classes",
-    "form_dependencies_retrieved": "Student form dependencies retrieved successfully"
+    "form_dependencies_retrieved": "Student form dependencies retrieved successfully",
+    "progress_retrieved": "Student progress data retrieved successfully"
   },
   "license": {
     "existing_licenses_retrieved": "Existing licenses retrieved successfully",
@@ -347,5 +348,10 @@
   },
   "excuseLetter": {
     "generated": "Excuse letter generated successfully"
+  },
+  "notes": {
+    "created": "Note created successfully",
+    "updated": "Note updated successfully",
+    "deleted": "Note deleted successfully"
   }
 }

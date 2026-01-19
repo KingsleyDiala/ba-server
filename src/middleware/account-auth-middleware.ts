@@ -188,6 +188,88 @@ export const requireSelfOrPermission = (resourceIdParam: string, permission: str
 };
 
 /**
+ * Allow access if user is accessing their own entity resource (by entity_id) OR has the required permission.
+ * Useful for allowing students/instructors to access their own data without needing admin permissions.
+ *
+ * @param resourceIdParam - The route parameter name containing the entity ID (e.g., "id", "studentId")
+ * @param permission - The permission required to access others' resources
+ *
+ * @example
+ * // Allow student to view their own profile, or anyone with READ_STUDENTS to view any student
+ * router.get("/:id", authenticateAccount, requireEntityOwnerOrPermission("id", "READ_STUDENTS"), handler);
+ */
+export const requireEntityOwnerOrPermission = (resourceIdParam: string, permission: string) => {
+  return expressAsyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const account = req.account;
+
+    if (!account) {
+      throw new UnauthorizedError("Account not found in request");
+    }
+
+    const resourceId = req.params[resourceIdParam];
+    // Cast to access entity_id which is set by authenticateAccount middleware
+    const userEntityId = (req.user as { entity_id?: string } | undefined)?.entity_id;
+
+    // If resource ID matches the authenticated user's entity ID, allow access (accessing own data)
+    if (resourceId && userEntityId && resourceId === userEntityId) {
+      return next();
+    }
+
+    // Otherwise, check permission for accessing others' data
+    const hasPermission = await hasAccountPermissions(account.id, [permission]);
+
+    if (!hasPermission) {
+      throw new ForbiddenError(rm.error.auth.accessDenied());
+    }
+
+    next();
+  });
+};
+
+/**
+ * Allow access if user is filtering by their own entity ID in query params OR has the required permission.
+ * Useful for list endpoints where students should only see their own data.
+ *
+ * @param queryParamName - The query parameter name containing the entity ID (e.g., "student_id")
+ * @param permission - The permission required to access all data without filtering
+ *
+ * @example
+ * // Allow students to list their own booking requests, or users with MANAGE_BOOKINGS to list all
+ * router.get("/", authenticateAccount, requireEntityFilterOrPermission("student_id", "MANAGE_BOOKINGS"), handler);
+ */
+export const requireEntityFilterOrPermission = (queryParamName: string, permission: string) => {
+  return expressAsyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const account = req.account;
+
+    if (!account) {
+      throw new UnauthorizedError("Account not found in request");
+    }
+
+    const filterEntityId = req.query[queryParamName] as string | undefined;
+    // Cast to access entity_id which is set by authenticateAccount middleware
+    const userEntityId = (req.user as { entity_id?: string } | undefined)?.entity_id;
+
+    // If filtering by own entity ID, allow access (viewing own data)
+    if (filterEntityId && userEntityId && filterEntityId === userEntityId) {
+      return next();
+    }
+
+    // Otherwise, check permission for accessing all data
+    const hasPermission = await hasAccountPermissions(account.id, [permission]);
+
+    if (!hasPermission) {
+      throw new ForbiddenError(rm.error.auth.accessDenied());
+    }
+
+    next();
+  });
+};
+
+/**
  * Authenticate partial token for 2FA verification
  * Partial tokens are issued after password verification when 2FA is enabled
  * They have limited scope and short expiry (5 minutes)

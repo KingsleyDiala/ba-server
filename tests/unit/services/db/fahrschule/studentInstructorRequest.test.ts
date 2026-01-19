@@ -732,15 +732,17 @@ describe("StudentInstructorRequestService", () => {
   });
 
   describe("getStudentRequestCounts", () => {
-    it("should return incoming and outgoing counts", async () => {
+    it("should return incoming and outgoing counts with pending and total", async () => {
       mockPrisma.studentInstructorRequest.count
-        .mockResolvedValueOnce(2) // incoming
-        .mockResolvedValueOnce(1); // outgoing
+        .mockResolvedValueOnce(2) // incoming pending
+        .mockResolvedValueOnce(5) // incoming total
+        .mockResolvedValueOnce(1) // outgoing pending
+        .mockResolvedValueOnce(3); // outgoing total
 
       const result = await studentInstructorRequestService.getStudentRequestCounts("instructor-1");
 
-      expect(result.incoming).toBe(2);
-      expect(result.outgoing).toBe(1);
+      expect(result.incoming).toEqual({ pending: 2, total: 5 });
+      expect(result.outgoing).toEqual({ pending: 1, total: 3 });
     });
   });
 

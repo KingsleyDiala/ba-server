@@ -496,5 +496,10 @@
     "job_already_cancelled": "Job has already been cancelled",
     "cannot_cancel_job": "Job cannot be cancelled in its current state",
     "invalid_document_filters": "At least one document status filter must be enabled"
+  },
+  "notes": {
+    "not_found": "Note not found",
+    "not_authorized_edit": "You are not authorized to edit this note",
+    "not_authorized_delete": "You are not authorized to delete this note"
   }
 }

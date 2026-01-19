@@ -72,7 +72,7 @@ export interface AvailableStudent {
   first_name: string;
   last_name: string;
   email: string;
-  telephone: string;
+  // Note: telephone removed for privacy - not needed in UI
   image?: { url: string } | null;
   status: string | null;
   classes: { id: string; name: string }[];
@@ -81,7 +81,11 @@ export interface AvailableStudent {
     first_name: string;
     last_name: string;
   } | null;
-  has_pending_request: boolean;
+  /** Whether current instructor already has a pending request for this student */
+  has_own_pending_request: boolean;
+  /** Whether another instructor has a pending request for this student */
+  has_other_pending_request: boolean;
+  /** The instructor who has a pending request (if any, and it's not the current instructor) */
   pending_request_instructor?: {
     id: string;
     first_name: string;
@@ -214,7 +218,7 @@ async function getAvailableStudentsForInstructor(
       first_name: true,
       last_name: true,
       email: true,
-      telephone: true,
+      // Note: telephone excluded for privacy - not needed in UI
       status: true,
       image: { select: { url: true } },
       classes: {
@@ -245,19 +249,27 @@ async function getAvailableStudentsForInstructor(
     take: 50, // Limit results
   });
 
-  return students.map(student => ({
-    id: student.id,
-    first_name: student.first_name,
-    last_name: student.last_name,
-    email: student.email,
-    telephone: student.telephone,
-    image: student.image,
-    status: student.status,
-    classes: student.classes,
-    current_instructor: student.driving_instructors[0] || null,
-    has_pending_request: student.student_requests.length > 0,
-    pending_request_instructor: student.student_requests[0]?.requesting_instructor || null,
-  }));
+  return students.map(student => {
+    const pendingRequest = student.student_requests[0];
+    const pendingRequestInstructor = pendingRequest?.requesting_instructor || null;
+    const isOwnRequest = pendingRequestInstructor?.id === instructorId;
+
+    return {
+      id: student.id,
+      first_name: student.first_name,
+      last_name: student.last_name,
+      email: student.email,
+      // Note: telephone excluded for privacy
+      image: student.image,
+      status: student.status,
+      classes: student.classes,
+      current_instructor: student.driving_instructors[0] || null,
+      has_own_pending_request: isOwnRequest,
+      has_other_pending_request: pendingRequestInstructor !== null && !isOwnRequest,
+      // Only expose other instructor's info, not our own
+      pending_request_instructor: isOwnRequest ? null : pendingRequestInstructor,
+    };
+  });
 }
 
 /**
@@ -968,15 +980,31 @@ async function getOutgoingStudentRequests(
 }
 
 /**
- * Get pending counts for instructor (incoming + outgoing)
+ * Student request counts response type
+ */
+interface StudentRequestCounts {
+  incoming: {
+    pending: number;
+    total: number;
+  };
+  outgoing: {
+    pending: number;
+    total: number;
+  };
+}
+
+/**
+ * Get request counts for instructor (incoming + outgoing)
+ * Returns both pending and total counts for badge display
  */
 async function getStudentRequestCounts(
   instructorId: string,
   tx?: Prisma.TransactionClient
-): Promise<{ incoming: number; outgoing: number }> {
+): Promise<StudentRequestCounts> {
   const client = tx || prisma;
 
-  const [incoming, outgoing] = await Promise.all([
+  const [incomingPending, incomingTotal, outgoingPending, outgoingTotal] = await Promise.all([
+    // Incoming pending (PENDING or ESCALATED)
     client.studentInstructorRequest.count({
       where: {
         current_instructor_id: instructorId,
@@ -984,6 +1012,14 @@ async function getStudentRequestCounts(
         deleted_at: null,
       },
     }),
+    // Incoming total (all statuses)
+    client.studentInstructorRequest.count({
+      where: {
+        current_instructor_id: instructorId,
+        deleted_at: null,
+      },
+    }),
+    // Outgoing pending
     client.studentInstructorRequest.count({
       where: {
         requesting_instructor_id: instructorId,
@@ -991,9 +1027,25 @@ async function getStudentRequestCounts(
         deleted_at: null,
       },
     }),
+    // Outgoing total (all statuses)
+    client.studentInstructorRequest.count({
+      where: {
+        requesting_instructor_id: instructorId,
+        deleted_at: null,
+      },
+    }),
   ]);
 
-  return { incoming, outgoing };
+  return {
+    incoming: {
+      pending: incomingPending,
+      total: incomingTotal,
+    },
+    outgoing: {
+      pending: outgoingPending,
+      total: outgoingTotal,
+    },
+  };
 }
 
 /**

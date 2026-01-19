@@ -876,15 +876,17 @@ describe("Student-Instructor Assignment Flow Integration Tests", () => {
     });
 
     describe("Request Counts", () => {
-      it("should return correct counts for incoming and outgoing", async () => {
+      it("should return correct counts for incoming and outgoing with pending and total", async () => {
         prisma.studentInstructorRequest.count
-          .mockResolvedValueOnce(3) // incoming
-          .mockResolvedValueOnce(2); // outgoing
+          .mockResolvedValueOnce(3) // incoming pending
+          .mockResolvedValueOnce(7) // incoming total
+          .mockResolvedValueOnce(2) // outgoing pending
+          .mockResolvedValueOnce(4); // outgoing total
 
         const result = await studentInstructorService.getStudentRequestCounts("instructor-1");
 
-        expect(result.incoming).toBe(3);
-        expect(result.outgoing).toBe(2);
+        expect(result.incoming).toEqual({ pending: 3, total: 7 });
+        expect(result.outgoing).toEqual({ pending: 2, total: 4 });
       });
     });
   });
