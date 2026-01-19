@@ -160,19 +160,21 @@ studentRoutes.post(
 );
 
 // Get signature status for a student document
+// Allow students to view their own document status, or users with READ_DOCUMENTS permission
 studentRoutes.get(
   "/:studentId/documents/:documentId/signature-status",
   authenticateAccount,
-  authorizeAccountPermissions("READ_DOCUMENTS"),
+  requireEntityOwnerOrPermission("studentId", "READ_DOCUMENTS"),
   validateStudentDocumentParams,
   asRequestHandler(getDocumentSignatureStatusController)
 );
 
 // Sign student document
+// Allow students to sign their own documents, or users with SIGN_DOCUMENTS permission
 studentRoutes.post(
   "/:studentId/documents/:documentId/sign",
   authenticateAccount,
-  authorizeAccountPermissions("SIGN_DOCUMENTS"),
+  requireEntityOwnerOrPermission("studentId", "SIGN_DOCUMENTS"),
   validateStudentDocumentParams,
   validateSignatureUpload,
   auditLogMiddleware("StudentDocument"),
