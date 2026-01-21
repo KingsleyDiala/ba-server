@@ -229,11 +229,11 @@ studentRoutes.get(
 // Student Invoice Routes
 // ============================================================================
 
-// Get student's invoices
+// Get student's invoices - allow students to view their own invoices, or users with READ_INVOICES permission
 studentRoutes.get(
   "/:id/invoices",
   authenticateAccount,
-  authorizeAccountPermissions("READ_INVOICES"),
+  requireEntityOwnerOrPermission("id", "READ_INVOICES"),
   asRequestHandler(getStudentInvoicesController)
 );
 

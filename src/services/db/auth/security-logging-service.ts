@@ -226,16 +226,8 @@ export async function logSecurityEvent(data: LogSecurityEventData): Promise<void
     }
   }
 
-  // Log to application logger for monitoring
-  if (status === "SUCCESS") {
-    logger.info("Login successful", {
-      accountId,
-      email,
-      ipAddress,
-      isNewDevice: anomalies.isNewDevice,
-      isNewLocation: anomalies.isNewLocation,
-    });
-  } else {
+  // Log failed login attempts for security monitoring
+  if (status !== "SUCCESS") {
     logger.warn("Login failed", {
       accountId,
       email,

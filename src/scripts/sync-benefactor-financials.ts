@@ -1,7 +1,7 @@
 /**
  * Benefactor Financials Sync Migration Script
  *
- * This script syncs all benefactor financial fields (balance, to_pay, paid, total)
+ * This script syncs all benefactor financial fields (balance, to_pay, paid)
  * with their calculated values from first principles (invoices and payments).
  *
  * Run with: npx ts-node src/scripts/sync-benefactor-financials.ts
@@ -26,13 +26,11 @@ interface BenefactorUpdate {
     balance: string;
     toPay: string;
     paid: string;
-    total: string;
   };
   after: {
     balance: string;
     toPay: string;
     paid: string;
-    total: string;
   };
   changed: boolean;
 }
@@ -61,7 +59,6 @@ async function runBenefactorFinancialsSync() {
         balance: true,
         to_pay: true,
         paid: true,
-        total: true,
       },
     });
 
@@ -75,21 +72,18 @@ async function runBenefactorFinancialsSync() {
         balance: new Decimal(benefactor.balance ?? 0).toFixed(2),
         toPay: new Decimal(benefactor.to_pay ?? 0).toFixed(2),
         paid: new Decimal(benefactor.paid ?? 0).toFixed(2),
-        total: new Decimal(benefactor.total ?? 0).toFixed(2),
       };
 
       const after = {
         balance: calculated.balance.toFixed(2),
         toPay: calculated.totalToPay.toFixed(2),
         paid: calculated.totalPaid.toFixed(2),
-        total: calculated.totalInvoiced.toFixed(2),
       };
 
       const changed =
         before.balance !== after.balance ||
         before.toPay !== after.toPay ||
-        before.paid !== after.paid ||
-        before.total !== after.total;
+        before.paid !== after.paid;
 
       if (changed) {
         changesNeeded++;
@@ -97,7 +91,6 @@ async function runBenefactorFinancialsSync() {
         console.log(`     balance: ${before.balance}€ → ${after.balance}€`);
         console.log(`     to_pay:  ${before.toPay}€ → ${after.toPay}€`);
         console.log(`     paid:    ${before.paid}€ → ${after.paid}€`);
-        console.log(`     total:   ${before.total}€ → ${after.total}€`);
         console.log("");
       }
 
@@ -163,7 +156,7 @@ async function runBenefactorFinancialsSync() {
     } else {
       console.log("\n✅ ALL BENEFACTOR FINANCIALS SYNCED SUCCESSFULLY");
       console.log("---------------------------------------------------");
-      console.log("Benefactor balance, to_pay, paid, and total fields are now");
+      console.log("Benefactor balance, to_pay, and paid fields are now");
       console.log("correctly calculated from their invoices and payments.\n");
     }
 

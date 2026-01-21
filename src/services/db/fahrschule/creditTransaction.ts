@@ -193,7 +193,7 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
       newBalance = newBalance.minus(amount);
     }
     balanceUpdate = {
-      total: {
+      paid: {
         increment: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
       },
       balance: {
@@ -222,7 +222,7 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
       balance: {
         increment: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
       },
-      total: {
+      paid: {
         increment: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
       },
       to_pay: {
@@ -361,7 +361,7 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
           await tx.student.update({
             where: entityWhere,
             data: {
-              total: { decrement: grossAmount },
+              paid: { decrement: grossAmount },
               balance: { decrement: grossAmount },
               to_pay: { set: newToPay },
             },
@@ -370,7 +370,7 @@ async function createCreditTransactionService(data: CreditTransactionCreateInput
           await tx.benefactor.update({
             where: entityWhere,
             data: {
-              total: { decrement: grossAmount },
+              paid: { decrement: grossAmount },
               balance: { decrement: grossAmount },
               to_pay: { set: newToPay },
             },
@@ -911,7 +911,7 @@ async function deleteCreditTransactionsService(ids: string[]): Promise<boolean> 
       const isDeduction = transaction.type === "DEDUCTION";
       const amount = transaction.amount;
       const balanceUpdate = {
-        total: {
+        paid: {
           decrement: isTopUp ? amount : isDeduction ? amount.negated() : new Decimal(0),
         },
         balance: {
@@ -953,7 +953,7 @@ async function deleteCreditTransactionsService(ids: string[]): Promise<boolean> 
           where: { id: transaction.benefactor_id },
           data: {
             balance: balanceUpdate.balance,
-            total: balanceUpdate.total,
+            paid: balanceUpdate.paid,
             to_pay: {
               set: newBalance.isNegative() ? newBalance.abs() : new Decimal(0),
             },

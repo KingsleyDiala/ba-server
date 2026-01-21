@@ -21,6 +21,7 @@ import {
   verifyInvoiceBeforePayment,
   createLedgerEntry,
   syncBenefactorFinancials,
+  syncStudentFinancials,
 } from "./reconciliation/index.js";
 import { LedgerEntryType, LedgerReferenceType } from "./reconciliation/types.js";
 import { getPuppeteerBrowser } from "@/utils/puppeteer-browser.js";
@@ -626,20 +627,8 @@ export async function processPaymentCollection(
 
       // 3. Apply credit deduction if applicable
       if (creditToApply.greaterThan(0)) {
-        // Update payer balance (decrement because positive balance = credit)
-        if (input.payerType === "student") {
-          await tx.student.update({
-            where: { id: input.payerId },
-            data: { balance: { decrement: creditToApply.toNumber() } },
-          });
-        } else {
-          await tx.benefactor.update({
-            where: { id: input.payerId },
-            data: { balance: { decrement: creditToApply.toNumber() } },
-          });
-        }
-
         // Create DEDUCTION transaction for audit
+        // Note: Balance update is handled by sync function at the end
         await tx.creditTransaction.create({
           data: {
             student_id: input.payerType === "student" ? input.payerId : null,
@@ -655,20 +644,8 @@ export async function processPaymentCollection(
 
       // 4. Handle overpayment (credit to balance)
       if (overpaymentAmount.greaterThan(0)) {
-        // Update payer balance (increment because positive balance = credit)
-        if (input.payerType === "student") {
-          await tx.student.update({
-            where: { id: input.payerId },
-            data: { balance: { increment: overpaymentAmount.toNumber() } },
-          });
-        } else {
-          await tx.benefactor.update({
-            where: { id: input.payerId },
-            data: { balance: { increment: overpaymentAmount.toNumber() } },
-          });
-        }
-
         // Create TOP_UP transaction for audit
+        // Note: Balance update is handled by sync function at the end
         // Description varies based on payment type
         let topUpDescription = "Überzahlung gutgeschrieben";
         if (input.isAdvancePayment && !isSmartTopUp) {
@@ -883,8 +860,10 @@ export async function processPaymentCollection(
         }
       );
 
-      // 9. Sync benefactor financials if this is a benefactor payment
-      if (input.payerType === "benefactor") {
+      // 9. Sync payer financials from first principles
+      if (input.payerType === "student") {
+        await syncStudentFinancials(input.payerId, tx);
+      } else {
         await syncBenefactorFinancials(input.payerId, tx);
       }
 
@@ -958,38 +937,8 @@ export async function voidPayment(
       });
     }
 
-    // 2. Reverse balance changes
-    // Reverse credit deduction (if any) - add back the credit that was used
-    if (payment.credit_applied.greaterThan(0)) {
-      if (payerType === "student") {
-        await tx.student.update({
-          where: { id: payerId },
-          data: { balance: { increment: payment.credit_applied.toNumber() } },
-        });
-      } else {
-        await tx.benefactor.update({
-          where: { id: payerId },
-          data: { balance: { increment: payment.credit_applied.toNumber() } },
-        });
-      }
-    }
-
-    // Reverse overpayment credit (if any) - remove the credit that was added
-    if (payment.overpayment_credited.greaterThan(0)) {
-      if (payerType === "student") {
-        await tx.student.update({
-          where: { id: payerId },
-          data: { balance: { decrement: payment.overpayment_credited.toNumber() } },
-        });
-      } else {
-        await tx.benefactor.update({
-          where: { id: payerId },
-          data: { balance: { decrement: payment.overpayment_credited.toNumber() } },
-        });
-      }
-    }
-
-    // 3. Create reversal transaction
+    // 2. Create reversal transaction
+    // Note: Balance updates are handled by sync function at the end
     await tx.creditTransaction.create({
       data: {
         student_id: payment.student_id,
@@ -1002,7 +951,7 @@ export async function voidPayment(
       },
     });
 
-    // 4. Mark payment as voided
+    // 3. Mark payment as voided
     await tx.paymentRecord.update({
       where: { id: paymentId },
       data: {
@@ -1012,7 +961,7 @@ export async function voidPayment(
       },
     });
 
-    // 5. FINANCIAL RECONCILIATION: Create void reversal ledger entry
+    // 4. FINANCIAL RECONCILIATION: Create void reversal ledger entry
     await createLedgerEntry(
       {
         entityType: payerType as "student" | "benefactor",
@@ -1026,6 +975,13 @@ export async function voidPayment(
       },
       tx
     );
+
+    // 5. Sync payer financials from first principles
+    if (payerType === "student") {
+      await syncStudentFinancials(payerId, tx);
+    } else {
+      await syncBenefactorFinancials(payerId, tx);
+    }
 
     logger.info(`Payment ${payment.payment_number} voided`, {
       paymentId,

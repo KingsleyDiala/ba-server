@@ -353,5 +353,11 @@
     "created": "Note created successfully",
     "updated": "Note updated successfully",
     "deleted": "Note deleted successfully"
+  },
+  "issueReport": {
+    "created": "Issue report submitted successfully",
+    "createdWithJira": "Issue report submitted successfully. Ticket: {{ticketKey}}",
+    "retrieved": "Issue report retrieved successfully",
+    "listRetrieved": "Issue reports retrieved successfully"
   }
 }

@@ -45,7 +45,7 @@ export type StudentInstructorRequestWithRelations = StudentInstructorRequest & {
     first_name: string;
     last_name: string;
     email: string;
-    telephone: string;
+    // Note: telephone removed for privacy - not needed in UI
     image?: { url: string } | null;
     classes: { id: string; name: string }[];
     driving_instructors: { id: string; first_name: string; last_name: string }[];
@@ -850,7 +850,7 @@ async function getIncomingStudentRequests(
               first_name: true,
               last_name: true,
               email: true,
-              telephone: true,
+              // Note: telephone excluded for privacy - not needed in UI
               image: { select: { url: true } },
               classes: { select: { id: true, name: true } },
               driving_instructors: { select: { id: true, first_name: true, last_name: true } },
@@ -933,7 +933,7 @@ async function getOutgoingStudentRequests(
               first_name: true,
               last_name: true,
               email: true,
-              telephone: true,
+              // Note: telephone excluded for privacy - not needed in UI
               image: { select: { url: true } },
               classes: { select: { id: true, name: true } },
               driving_instructors: { select: { id: true, first_name: true, last_name: true } },

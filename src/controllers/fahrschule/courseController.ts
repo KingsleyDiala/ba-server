@@ -12,6 +12,7 @@ import {
 } from "@/services/db/fahrschule/courses.js";
 import { CreateCourseBody } from "@/utils/fahrschule/course.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { BadRequestError } from "@/middleware/appError.js";
 
 // @desc        Get courses
 // route        GET api/v1/courses/
@@ -150,9 +151,14 @@ const getLessonChapterController: RequestHandler = asyncHandler(async (req, res,
       }
     }
 
-    const duplicate: boolean = req.query.duplicate
-      ? JSON.parse(req.query.duplicate as string)
-      : false;
+    let duplicate = false;
+    if (req.query.duplicate) {
+      try {
+        duplicate = JSON.parse(req.query.duplicate as string);
+      } catch {
+        throw new BadRequestError("Invalid duplicate parameter - must be 'true' or 'false'");
+      }
+    }
 
     const record = await getLessonChaptersService({ class_id, duplicate });
     res.status(200).json({

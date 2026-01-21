@@ -67,3 +67,11 @@ export {
   syncAllBenefactorFinancials,
   type BenefactorFinancialSummary,
 } from "./benefactorFinancialsService.js";
+
+// Student Financials Service
+export {
+  calculateStudentFinancials,
+  syncStudentFinancials,
+  syncAllStudentFinancials,
+  type StudentFinancialSummary,
+} from "./studentFinancialsService.js";

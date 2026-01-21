@@ -23,8 +23,7 @@ import { BadRequestError } from "@/middleware/appError.js";
 // @desc        Get instructors
 // route        GET api/v1/instructors/
 // @access      Private
-// @ts-ignore
-const getInstructors: RequestHandler = asyncHandler(async (req, res, next) => {
+const getInstructors: RequestHandler = asyncHandler(async (_req, res, next) => {
   try {
     const record = await getAllInstructors();
     res.status(200).json(record);
@@ -83,7 +82,16 @@ const deleteInstructor: RequestHandler = asyncHandler(async (req, res, next) => 
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
-    const idsArray: string[] = JSON.parse(req.body.ids);
+    let idsArray: string[];
+    try {
+      idsArray = JSON.parse(req.body.ids);
+    } catch {
+      throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+    }
+
+    if (!Array.isArray(idsArray)) {
+      throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+    }
 
     // Delete Record
     const deletedRecord = await deleteInstructors(idsArray);

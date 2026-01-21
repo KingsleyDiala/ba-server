@@ -15,6 +15,27 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/
   }),
 }));
 
+// Mock reconciliation index (for createLedgerEntry, syncStudentFinancials, etc.)
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/index.js", () => ({
+  createLedgerEntry: jest.fn().mockResolvedValue({ id: "ledger-entry-1" }),
+  syncStudentFinancials: jest.fn().mockResolvedValue(undefined),
+  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+  LedgerEntryType: {
+    INVOICE_ISSUED: "INVOICE_ISSUED",
+    PAYMENT_RECEIVED: "PAYMENT_RECEIVED",
+    CREDIT_TOP_UP: "CREDIT_TOP_UP",
+    CREDIT_DEDUCTION: "CREDIT_DEDUCTION",
+    ADJUSTMENT_CREDIT: "ADJUSTMENT_CREDIT",
+    ADJUSTMENT_DEBIT: "ADJUSTMENT_DEBIT",
+    CREDIT_NOTE_APPLIED: "CREDIT_NOTE_APPLIED",
+  },
+  LedgerReferenceType: {
+    INVOICE: "INVOICE",
+    PAYMENT_RECORD: "PAYMENT_RECORD",
+    CREDIT_TRANSACTION: "CREDIT_TRANSACTION",
+  },
+}));
+
 // Mock prisma
 const mockPrisma = {
   student: {
@@ -300,9 +321,11 @@ describe("Invoice Lifecycle Tests", () => {
 
     it("should reverse payment when voiding a PAID invoice", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockPaidInvoice);
+      const reconciliationMock = await import(
+        "../../../../src/services/db/fahrschule/reconciliation/index.js"
+      );
 
       let capturedTransaction: any;
-      let capturedStudentUpdate: any;
 
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
@@ -314,10 +337,7 @@ describe("Invoice Lifecycle Tests", () => {
           },
           student: {
             findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
-            update: jest.fn<any>().mockImplementation((args: any) => {
-              capturedStudentUpdate = args;
-              return { id: "s1" };
-            }),
+            update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
           },
           trainingInvoice: {
             update: jest.fn<any>().mockResolvedValue({
@@ -345,9 +365,11 @@ describe("Invoice Lifecycle Tests", () => {
       expect(new Decimal(capturedTransaction.amount).toNumber()).toBe(119);
       expect(capturedTransaction.description).toContain("Stornierung");
 
-      // Should increase student balance
-      expect(capturedStudentUpdate).toBeDefined();
-      expect(new Decimal(capturedStudentUpdate.data.balance.increment).toNumber()).toBe(119);
+      // Balance is now synced via reconciliation service instead of direct updates
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith(
+        "s1",
+        expect.anything()
+      );
     });
 
     it("should create audit log with void details", async () => {
@@ -596,8 +618,10 @@ describe("Invoice Lifecycle Tests", () => {
 
     it("should adjust student balance when creating credit note", async () => {
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockPaidInvoice);
+      const reconciliationMock = await import(
+        "../../../../src/services/db/fahrschule/reconciliation/index.js"
+      );
 
-      let capturedBalanceIncrement: any;
       let capturedTransaction: any;
 
       prisma.$transaction.mockImplementation(async (fn: any) => {
@@ -613,10 +637,7 @@ describe("Invoice Lifecycle Tests", () => {
           },
           student: {
             findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
-            update: jest.fn<any>().mockImplementation((args: any) => {
-              capturedBalanceIncrement = args.data.balance.increment;
-              return { id: "s1" };
-            }),
+            update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
           },
           creditTransaction: {
             create: jest.fn<any>().mockImplementation((args: any) => {
@@ -637,8 +658,11 @@ describe("Invoice Lifecycle Tests", () => {
 
       await createCreditNoteService("inv1", { reason: "Gutschrift" });
 
-      // Should increase student balance by absolute value
-      expect(new Decimal(capturedBalanceIncrement).toNumber()).toBe(238);
+      // Balance is now synced via reconciliation service instead of direct updates
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith(
+        "s1",
+        expect.anything()
+      );
 
       // Should create ADJUSTMENT transaction
       expect(capturedTransaction.type).toBe("ADJUSTMENT");
@@ -859,6 +883,10 @@ describe("Invoice Lifecycle Tests", () => {
     });
 
     it("should handle credit note flow: PAID → Credit Note → Balance Adjustment", async () => {
+      const reconciliationMock = await import(
+        "../../../../src/services/db/fahrschule/reconciliation/index.js"
+      );
+
       const paidInvoice = {
         id: "inv1",
         status: "PAID",
@@ -878,7 +906,6 @@ describe("Invoice Lifecycle Tests", () => {
         ],
       };
 
-      let balanceIncreased = false;
       let transactionCreated = false;
 
       prisma.trainingInvoice.findUnique.mockResolvedValue(paidInvoice);
@@ -895,10 +922,7 @@ describe("Invoice Lifecycle Tests", () => {
           invoice_line_items: { create: jest.fn() },
           student: {
             findUnique: jest.fn<any>().mockResolvedValue({ id: "s1", balance: new Decimal(0) }),
-            update: jest.fn<any>().mockImplementation(() => {
-              balanceIncreased = true;
-              return { id: "s1" };
-            }),
+            update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
           },
           creditTransaction: {
             create: jest.fn<any>().mockImplementation(() => {
@@ -920,7 +944,11 @@ describe("Invoice Lifecycle Tests", () => {
       });
 
       expect(creditNote!.invoice_type).toBe("CREDIT_NOTE");
-      expect(balanceIncreased).toBe(true);
+      // Balance is now synced via reconciliation service instead of direct updates
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith(
+        "s1",
+        expect.anything()
+      );
       expect(transactionCreated).toBe(true);
     });
   });

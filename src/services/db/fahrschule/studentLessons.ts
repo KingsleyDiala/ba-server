@@ -47,6 +47,20 @@ export interface StudentLesson {
     status: CancellationRequestStatus;
     requested_at: Date;
   } | null;
+  invoice?: {
+    id: string;
+    invoice_number: string;
+    status: string;
+    total_amount: string;
+    issue_date: Date;
+  } | null;
+  /** Rating for this lesson (if rated) */
+  rating?: {
+    id: string;
+    rating: number;
+    feedback: string | null;
+    created_at: Date;
+  } | null;
 }
 
 export interface StudentLessonsResult {
@@ -181,6 +195,15 @@ async function getStudentLessons(
           take: 1,
           orderBy: { created_at: "desc" },
         },
+        // Include rating for lesson cards display
+        lesson_rating: {
+          select: {
+            id: true,
+            rating: true,
+            feedback: true,
+            created_at: true,
+          },
+        },
       },
       orderBy: filters.status === "past" ? { start: "desc" } : { start: "asc" },
       skip,
@@ -231,6 +254,7 @@ async function getStudentLessons(
             requested_at: apt.cancellation_requests[0].created_at,
           }
         : null,
+      rating: apt.lesson_rating || null,
     };
   });
 
@@ -304,6 +328,56 @@ async function getStudentLessonById(
     return null;
   }
 
+  // Find invoice linked to this appointment via line items
+  const [invoiceLineItem, lessonRating] = await Promise.all([
+    client.invoice_line_items.findFirst({
+      where: {
+        appointment_id: lessonId,
+      },
+      include: {
+        TrainingInvoice: {
+          select: {
+            id: true,
+            invoice_number_formatted: true,
+            status: true,
+            total_amount: true,
+            issue_date: true,
+            deleted_at: true,
+          },
+        },
+      },
+      orderBy: {
+        created_at: "desc",
+      },
+    }),
+    // Find rating for this appointment
+    client.lessonRating.findUnique({
+      where: {
+        appointment_id: lessonId,
+      },
+      select: {
+        id: true,
+        rating: true,
+        feedback: true,
+        created_at: true,
+      },
+    }),
+  ]);
+
+  // Get the invoice if it exists and is not deleted/voided
+  const invoice =
+    invoiceLineItem?.TrainingInvoice &&
+    !invoiceLineItem.TrainingInvoice.deleted_at &&
+    invoiceLineItem.TrainingInvoice.status !== "VOID"
+      ? {
+          id: invoiceLineItem.TrainingInvoice.id,
+          invoice_number: invoiceLineItem.TrainingInvoice.invoice_number_formatted || "",
+          status: invoiceLineItem.TrainingInvoice.status,
+          total_amount: invoiceLineItem.TrainingInvoice.total_amount.toString(),
+          issue_date: invoiceLineItem.TrainingInvoice.issue_date,
+        }
+      : null;
+
   const isPast = new Date(appointment.end) < now;
   const hoursUntilStart = differenceInHours(new Date(appointment.start), now);
   const canCancelFree = !isPast && hoursUntilStart >= CANCELLATION_WINDOW_HOURS;
@@ -338,6 +412,8 @@ async function getStudentLessonById(
           requested_at: appointment.cancellation_requests[0].created_at,
         }
       : null,
+    invoice,
+    rating: lessonRating,
   };
 }
 

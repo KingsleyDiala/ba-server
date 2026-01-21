@@ -16,6 +16,7 @@ import {
 } from "../../payment-notification-helper.js";
 import { logger } from "@/utils/logger.js";
 import { getCompanySettings } from "./companySettings.js";
+import { syncStudentFinancials, syncBenefactorFinancials } from "./reconciliation/index.js";
 
 /**
  * Payment methods for cash/in-person payments
@@ -172,29 +173,20 @@ export async function recordCashPaymentService(
       },
     });
 
-    // Update balance
+    // Sync financials from first principles and get updated balance
     let newBalance: Decimal;
     if (data.student_id) {
-      const updatedStudent = await tx.student.update({
+      const financials = await syncStudentFinancials(data.student_id, tx);
+      newBalance = financials.balance;
+
+      // Update last transaction timestamp
+      await tx.student.update({
         where: { id: data.student_id },
-        data: {
-          balance: { increment: grossAmount },
-          total: { increment: grossAmount },
-          last_transaction_at: new Date(),
-        },
-        select: { balance: true },
+        data: { last_transaction_at: new Date() },
       });
-      newBalance = updatedStudent.balance;
     } else {
-      const updatedBenefactor = await tx.benefactor.update({
-        where: { id: data.benefactor_id },
-        data: {
-          balance: { increment: grossAmount },
-          total: { increment: grossAmount },
-        },
-        select: { balance: true },
-      });
-      newBalance = updatedBenefactor.balance;
+      const financials = await syncBenefactorFinancials(data.benefactor_id!, tx);
+      newBalance = financials.balance;
     }
 
     // Create audit log

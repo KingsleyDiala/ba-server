@@ -8,6 +8,7 @@ import {
   createTrainingDetailService,
 } from "@/services/db/fahrschule/trainingDetail.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { BadRequestError } from "@/middleware/appError.js";
 
 // @desc        Get training details
 // route        GET api/v1/training_details/id
@@ -73,7 +74,16 @@ const deleteTrainingDetailController: RequestHandler = asyncHandler(async (req, 
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
-    const idsArray: string[] = JSON.parse(req.body.ids);
+    let idsArray: string[];
+    try {
+      idsArray = JSON.parse(req.body.ids);
+    } catch {
+      throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+    }
+
+    if (!Array.isArray(idsArray)) {
+      throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+    }
 
     // Delete Record
     const deletedRecord = await deleteTrainingDetailsService(idsArray);

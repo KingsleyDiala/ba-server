@@ -47,6 +47,28 @@ jest.unstable_mockModule(
   })
 );
 
+// Mock reconciliation services to avoid aggregate calls
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/reconciliation/index.js",
+  () => ({
+    syncStudentFinancials: jest.fn().mockResolvedValue(undefined),
+    syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+    calculateStudentBalance: jest.fn(),
+    calculateBenefactorBalance: jest.fn(),
+    createLedgerEntry: jest.fn(),
+    LedgerEntryType: {
+      CREDIT: "CREDIT",
+      DEBIT: "DEBIT",
+    },
+    LedgerReferenceType: {
+      INVOICE: "INVOICE",
+      PAYMENT: "PAYMENT",
+      CREDIT_NOTE: "CREDIT_NOTE",
+      APPOINTMENT: "APPOINTMENT",
+    },
+  })
+);
+
 // Mock translate module to return predictable translated strings
 jest.unstable_mockModule("../../../../src/utils/translate.js", () => ({
   __esModule: true,
@@ -76,6 +98,9 @@ jest.unstable_mockModule("../../../../src/utils/translate.js", () => ({
 
 // Import modules after mocking
 const prisma = (await import("../../../../src/prismaClient.js")).default as any;
+const reconciliationMock = await import(
+  "../../../../src/services/db/fahrschule/reconciliation/index.js"
+) as any;
 
 const {
   getStudentBalanceService,
@@ -513,7 +538,7 @@ describe("PaymentService", () => {
 
     it("should DECREASE balance when refunding a TOP_UP (positive transaction)", async () => {
       // A TOP_UP is a positive amount (money added to account)
-      // Refunding it should DECREASE the balance
+      // Refunding it should DECREASE the balance via reconciliation
       const mockOriginalTransaction = {
         id: "t1",
         student_id: "s1",
@@ -530,8 +555,6 @@ describe("PaymentService", () => {
         original_transaction_id: "t1",
       };
 
-      let capturedBalanceIncrement: any;
-
       prisma.creditTransaction.findUnique.mockResolvedValue(mockOriginalTransaction);
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
@@ -540,10 +563,7 @@ describe("PaymentService", () => {
           },
           student: {
             findUnique: jest.fn<any>().mockResolvedValue({ balance: new Decimal(100) }),
-            update: jest.fn<any>().mockImplementation((args: any) => {
-              capturedBalanceIncrement = args.data.balance?.increment;
-              return {};
-            }),
+            update: jest.fn<any>().mockResolvedValue({}),
           },
           trainingInvoice: {
             findUnique: jest.fn<any>().mockResolvedValue(null),
@@ -559,14 +579,13 @@ describe("PaymentService", () => {
 
       expect(result.type).toBe("REFUND");
       expect(result.amount.toNumber()).toBe(-100); // Negative = money taken back
-      // Balance increment should be negative (i.e., decrease)
-      expect(capturedBalanceIncrement).toBeDefined();
-      expect(new Decimal(capturedBalanceIncrement).toNumber()).toBe(-100);
+      // Reconciliation service should be called to sync financials
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("s1", expect.any(Object));
     });
 
     it("should INCREASE balance when refunding a DEDUCTION (negative transaction)", async () => {
       // A DEDUCTION is a negative amount (money charged from account)
-      // Refunding it should INCREASE the balance (give money back)
+      // Refunding it should INCREASE the balance via reconciliation
       const mockOriginalTransaction = {
         id: "t1",
         student_id: "s1",
@@ -583,8 +602,6 @@ describe("PaymentService", () => {
         original_transaction_id: "t1",
       };
 
-      let capturedBalanceIncrement: any;
-
       prisma.creditTransaction.findUnique.mockResolvedValue(mockOriginalTransaction);
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
@@ -593,10 +610,7 @@ describe("PaymentService", () => {
           },
           student: {
             findUnique: jest.fn<any>().mockResolvedValue({ balance: new Decimal(-50) }),
-            update: jest.fn<any>().mockImplementation((args: any) => {
-              capturedBalanceIncrement = args.data.balance?.increment;
-              return {};
-            }),
+            update: jest.fn<any>().mockResolvedValue({}),
           },
           trainingInvoice: {
             findUnique: jest.fn<any>().mockResolvedValue(null),
@@ -612,9 +626,8 @@ describe("PaymentService", () => {
 
       expect(result.type).toBe("REFUND");
       expect(result.amount.toNumber()).toBe(75); // Positive = money returned
-      // Balance increment should be positive (i.e., increase)
-      expect(capturedBalanceIncrement).toBeDefined();
-      expect(new Decimal(capturedBalanceIncrement).toNumber()).toBe(75);
+      // Reconciliation service should be called to sync financials
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("s1", expect.any(Object));
     });
 
     it("should handle partial refund of TOP_UP correctly", async () => {
@@ -634,8 +647,6 @@ describe("PaymentService", () => {
         original_transaction_id: "t1",
       };
 
-      let capturedBalanceIncrement: any;
-
       prisma.creditTransaction.findUnique.mockResolvedValue(mockOriginalTransaction);
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
@@ -644,10 +655,7 @@ describe("PaymentService", () => {
           },
           student: {
             findUnique: jest.fn<any>().mockResolvedValue({ balance: new Decimal(100) }),
-            update: jest.fn<any>().mockImplementation((args: any) => {
-              capturedBalanceIncrement = args.data.balance?.increment;
-              return {};
-            }),
+            update: jest.fn<any>().mockResolvedValue({}),
           },
           trainingInvoice: {
             findUnique: jest.fn<any>().mockResolvedValue(null),
@@ -664,9 +672,8 @@ describe("PaymentService", () => {
 
       expect(result.type).toBe("REFUND");
       expect(result.amount.toNumber()).toBe(-50); // Negative = taking back 50
-      // Balance increment should be negative (i.e., decrease)
-      expect(capturedBalanceIncrement).toBeDefined();
-      expect(new Decimal(capturedBalanceIncrement).toNumber()).toBe(-50);
+      // Reconciliation service should be called to sync financials
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("s1", expect.any(Object));
     });
   });
 

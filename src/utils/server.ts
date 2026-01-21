@@ -65,6 +65,9 @@ import paymentCollectionRoutes from "@/routes/fahrschule/paymentCollectionRoutes
 import reconciliationRoutes from "@/routes/fahrschule/reconciliationRoutes.js";
 import contactRoutes from "@/routes/contact-routes.js";
 import costEstimateRoutes from "@/routes/cost-estimate-routes.js";
+import stripeRoutes from "@/routes/stripe-routes.js";
+import issueReportRoutes from "@/routes/issue-report-routes.js";
+import { handleWebhook } from "@/controllers/stripe-controller.js";
 
 export function createServer() {
   // Load environment variables - use .env.test for test environment
@@ -103,6 +106,10 @@ export function createServer() {
 
   app.use(cors(corsOptions));
 
+  // Stripe webhook route - must come BEFORE express.json() middleware
+  // Stripe requires raw body for signature verification
+  app.post("/api/v1/stripe/webhooks", express.raw({ type: "application/json" }), handleWebhook);
+
   // Middleware
   app.use(helmet());
   app.use(helmet.referrerPolicy({ policy: "strict-origin-when-cross-origin" }));
@@ -114,8 +121,8 @@ export function createServer() {
     })
   );
 
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json({ limit: "10mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
   app.use(cookieParser());
 
@@ -125,7 +132,7 @@ export function createServer() {
   app.use(globalLimiter);
 
   // Apply middleware
-  app.use(express.json());
+  app.use(express.json({ limit: "10mb" }));
   // ...other middleware
 
   // Authentication Routes (Account-based only) - Apply auth limiter for security
@@ -193,6 +200,11 @@ export function createServer() {
   app.use("/api/v1/fahrschule/reconciliation", customLimiter, reconciliationRoutes);
   app.use("/api/v1/fahrschule/cost-estimates", customLimiter, costEstimateRoutes);
   app.use("/api/v1/contacts", customLimiter, contactRoutes);
+  app.use("/api/v1/issue-reports", customLimiter, issueReportRoutes);
+
+  // Stripe Payment Integration Routes
+  // Note: The /api/v1/stripe/webhooks endpoint is handled separately above with raw body parsing
+  app.use("/api/v1/stripe", customLimiter, stripeRoutes);
 
   app.get("/", (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });

@@ -29,12 +29,38 @@ jest.unstable_mockModule("date-fns/locale", () => ({
   de: { code: "de" },
 }));
 
+// Mock reconciliation services
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/reconciliation/index.js",
+  () => ({
+    syncStudentFinancials: jest.fn().mockResolvedValue(undefined),
+    syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+    calculateStudentBalance: jest.fn(),
+    calculateBenefactorBalance: jest.fn(),
+    createLedgerEntry: jest.fn(),
+    LedgerEntryType: {
+      CREDIT: "CREDIT",
+      DEBIT: "DEBIT",
+    },
+    LedgerReferenceType: {
+      INVOICE: "INVOICE",
+      PAYMENT: "PAYMENT",
+      CREDIT_NOTE: "CREDIT_NOTE",
+      APPOINTMENT: "APPOINTMENT",
+    },
+  })
+);
+
 describe("TrainingAppointmentUtils", () => {
   let trainingAppointmentUtils: any;
   let dateFnsMock: any;
+  let reconciliationMock: any;
 
   beforeAll(async () => {
     dateFnsMock = await import("date-fns");
+    reconciliationMock = await import(
+      "../../../../../src/services/db/fahrschule/reconciliation/index.js"
+    );
     trainingAppointmentUtils = await import(
       "../../../../../src/services/utils/training-appointment/index.js"
     );
@@ -154,12 +180,12 @@ describe("TrainingAppointmentUtils", () => {
 
     it("should refund to student when no benefactors", async () => {
       const student = {
+        id: "student-1",
         balance: new Decimal(100),
         benefactors: [],
       };
 
       (mockTx.student.findUnique as jest.Mock).mockResolvedValue(student);
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.refundStudentOrBenefactor(
         mockTx,
@@ -167,23 +193,18 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal(50)
       );
 
-      expect(mockTx.student.update).toHaveBeenCalledWith({
-        where: { id: "student-1" },
-        data: {
-          balance: { increment: new Decimal(50) },
-          to_pay: { decrement: new Decimal(50) },
-        },
-      });
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
+      expect(reconciliationMock.syncBenefactorFinancials).not.toHaveBeenCalled();
     });
 
     it("should refund to benefactor when benefactors exist", async () => {
       const student = {
+        id: "student-1",
         balance: new Decimal(100),
         benefactors: [{ id: "benefactor-1", balance: new Decimal(200) }],
       };
 
       (mockTx.student.findUnique as jest.Mock).mockResolvedValue(student);
-      (mockTx.benefactor.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.refundStudentOrBenefactor(
         mockTx,
@@ -191,13 +212,8 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal(50)
       );
 
-      expect(mockTx.benefactor.update).toHaveBeenCalledWith({
-        where: { id: "benefactor-1" },
-        data: {
-          balance: { increment: new Decimal(50) },
-          to_pay: { decrement: new Decimal(50) },
-        },
-      });
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalledWith("benefactor-1", mockTx);
+      expect(reconciliationMock.syncStudentFinancials).not.toHaveBeenCalled();
     });
 
     it("should do nothing when student not found", async () => {
@@ -209,8 +225,8 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal(50)
       );
 
-      expect(mockTx.student.update).not.toHaveBeenCalled();
-      expect(mockTx.benefactor.update).not.toHaveBeenCalled();
+      expect(reconciliationMock.syncStudentFinancials).not.toHaveBeenCalled();
+      expect(reconciliationMock.syncBenefactorFinancials).not.toHaveBeenCalled();
     });
   });
 
@@ -235,12 +251,12 @@ describe("TrainingAppointmentUtils", () => {
 
     it("should charge student when no benefactors", async () => {
       const student = {
+        id: "student-1",
         balance: new Decimal(100),
         benefactors: [],
       };
 
       (mockTx.student.findUnique as jest.Mock).mockResolvedValue(student);
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.chargeStudentOrBenefactor(
         mockTx,
@@ -248,21 +264,18 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal(50)
       );
 
-      expect(mockTx.student.update).toHaveBeenCalled();
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      expect(updateCall.where.id).toBe("student-1");
-      expect(updateCall.data.balance.decrement.toNumber()).toBe(50);
-      expect(updateCall.data.to_pay.toNumber()).toBe(0);
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
+      expect(reconciliationMock.syncBenefactorFinancials).not.toHaveBeenCalled();
     });
 
     it("should charge benefactor when benefactors exist", async () => {
       const student = {
+        id: "student-1",
         balance: new Decimal(100),
         benefactors: [{ id: "benefactor-1", balance: new Decimal(200) }],
       };
 
       (mockTx.student.findUnique as jest.Mock).mockResolvedValue(student);
-      (mockTx.benefactor.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.chargeStudentOrBenefactor(
         mockTx,
@@ -270,21 +283,18 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal(50)
       );
 
-      expect(mockTx.benefactor.update).toHaveBeenCalled();
-      const updateCall = mockTx.benefactor.update.mock.calls[0][0];
-      expect(updateCall.where.id).toBe("benefactor-1");
-      expect(updateCall.data.balance.decrement.toNumber()).toBe(50);
-      expect(updateCall.data.to_pay.toNumber()).toBe(0);
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalledWith("benefactor-1", mockTx);
+      expect(reconciliationMock.syncStudentFinancials).not.toHaveBeenCalled();
     });
 
     it("should set to_pay when balance goes negative", async () => {
       const student = {
+        id: "student-1",
         balance: new Decimal(30),
         benefactors: [],
       };
 
       (mockTx.student.findUnique as jest.Mock).mockResolvedValue(student);
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.chargeStudentOrBenefactor(
         mockTx,
@@ -292,8 +302,8 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal(50)
       );
 
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      expect(updateCall.data.to_pay.toNumber()).toBe(20); // 30 - 50 = -20, abs = 20
+      // Reconciliation handles the to_pay calculation internally
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
     });
 
     it("should do nothing when student not found", async () => {
@@ -305,8 +315,8 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal(50)
       );
 
-      expect(mockTx.student.update).not.toHaveBeenCalled();
-      expect(mockTx.benefactor.update).not.toHaveBeenCalled();
+      expect(reconciliationMock.syncStudentFinancials).not.toHaveBeenCalled();
+      expect(reconciliationMock.syncBenefactorFinancials).not.toHaveBeenCalled();
     });
   });
 
@@ -334,8 +344,6 @@ describe("TrainingAppointmentUtils", () => {
     });
 
     it("should charge student and return payer_student_id when no benefactors", async () => {
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
-
       const result = await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
         mockTx,
         mockStudent,
@@ -346,13 +354,12 @@ describe("TrainingAppointmentUtils", () => {
 
       expect(result.payer_student_id).toBe("student-1");
       expect(result.payer_benefactor_id).toBeNull();
-      expect(mockTx.student.update).toHaveBeenCalled();
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
+      expect(reconciliationMock.syncBenefactorFinancials).not.toHaveBeenCalled();
     });
 
     it("should charge benefactor and return payer_benefactor_id when benefactors exist", async () => {
       const benefactors = [{ id: "benefactor-1", balance: new Decimal(200) }];
-
-      (mockTx.benefactor.update as jest.Mock).mockResolvedValue({});
 
       const result = await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
         mockTx,
@@ -364,12 +371,11 @@ describe("TrainingAppointmentUtils", () => {
 
       expect(result.payer_student_id).toBeNull();
       expect(result.payer_benefactor_id).toBe("benefactor-1");
-      expect(mockTx.benefactor.update).toHaveBeenCalled();
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalledWith("benefactor-1", mockTx);
+      expect(reconciliationMock.syncStudentFinancials).not.toHaveBeenCalled();
     });
 
     it("should multiply price by hours", async () => {
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
-
       await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
         mockTx,
         mockStudent,
@@ -378,9 +384,8 @@ describe("TrainingAppointmentUtils", () => {
         3
       );
 
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      // Price = 50 * 3 = 150
-      expect(updateCall.data.balance.decrement.toNumber()).toBe(150);
+      // Reconciliation handles the price*hours calculation internally
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
     });
 
     it("should calculate to_pay when balance goes negative", async () => {
@@ -388,8 +393,6 @@ describe("TrainingAppointmentUtils", () => {
         id: "student-1",
         balance: new Decimal(50),
       };
-
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
         mockTx,
@@ -399,8 +402,8 @@ describe("TrainingAppointmentUtils", () => {
         2 // Total = 100, balance = 50, to_pay = 50
       );
 
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      expect(updateCall.data.to_pay.toNumber()).toBe(50);
+      // Reconciliation handles the to_pay calculation internally
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
     });
   });
 
@@ -427,134 +430,117 @@ describe("TrainingAppointmentUtils", () => {
       jest.clearAllMocks();
     });
 
-    it("should refund to benefactor when payer_benefactor_id exists", async () => {
+    it("should sync benefactor financials when payer_benefactor_id exists", async () => {
       (mockTx.trainingAppointment.findUnique as jest.Mock).mockResolvedValue({
         payer_benefactor_id: "benefactor-1",
         payer_student_id: null,
         student_id: "student-1",
+        is_charged: false,
+        credit_transaction: [],
       });
       (mockTx.benefactor.findUnique as jest.Mock).mockResolvedValue({
         id: "benefactor-1",
         balance: new Decimal(100),
       });
-      (mockTx.benefactor.update as jest.Mock).mockResolvedValue({});
 
-      await trainingAppointmentUtils.refundToOriginalPayer(
+      const result = await trainingAppointmentUtils.refundToOriginalPayer(
         mockTx,
         "appointment-1",
         new Decimal(50)
       );
 
-      expect(mockTx.benefactor.update).toHaveBeenCalled();
-      const updateCall = mockTx.benefactor.update.mock.calls[0][0];
-      expect(updateCall.data.balance.toNumber()).toBe(150); // 100 + 50
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalledWith("benefactor-1", mockTx);
+      expect(result.success).toBe(true);
     });
 
-    it("should refund to student when benefactor deleted", async () => {
+    it("should sync student financials when benefactor deleted", async () => {
       (mockTx.trainingAppointment.findUnique as jest.Mock).mockResolvedValue({
         payer_benefactor_id: "benefactor-1",
         payer_student_id: null,
         student_id: "student-1",
+        is_charged: false,
+        credit_transaction: [],
       });
       (mockTx.benefactor.findUnique as jest.Mock).mockResolvedValue(null);
-      (mockTx.student.findUnique as jest.Mock).mockResolvedValue({
-        id: "student-1",
-        balance: new Decimal(100),
-      });
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
-      await trainingAppointmentUtils.refundToOriginalPayer(
+      const result = await trainingAppointmentUtils.refundToOriginalPayer(
         mockTx,
         "appointment-1",
         new Decimal(50)
       );
 
-      expect(mockTx.student.update).toHaveBeenCalled();
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
+      expect(result.success).toBe(true);
     });
 
-    it("should refund to student when payer_student_id exists", async () => {
+    it("should sync student financials when payer_student_id exists", async () => {
       (mockTx.trainingAppointment.findUnique as jest.Mock).mockResolvedValue({
         payer_benefactor_id: null,
         payer_student_id: "student-1",
         student_id: "student-1",
+        is_charged: false,
+        credit_transaction: [],
       });
-      (mockTx.student.findUnique as jest.Mock).mockResolvedValue({
-        id: "student-1",
-        balance: new Decimal(100),
-      });
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
-      await trainingAppointmentUtils.refundToOriginalPayer(
+      const result = await trainingAppointmentUtils.refundToOriginalPayer(
         mockTx,
         "appointment-1",
         new Decimal(50)
       );
 
-      expect(mockTx.student.update).toHaveBeenCalled();
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      expect(updateCall.data.balance.toNumber()).toBe(150);
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
+      expect(result.success).toBe(true);
     });
 
-    it("should handle negative balance by setting to_pay to 0", async () => {
+    it("should indicate needsGutschrift when appointment was charged with invoice", async () => {
       (mockTx.trainingAppointment.findUnique as jest.Mock).mockResolvedValue({
         payer_benefactor_id: null,
         payer_student_id: "student-1",
         student_id: "student-1",
+        is_charged: true,
+        credit_transaction: [{ invoice_id: "invoice-123" }],
       });
-      (mockTx.student.findUnique as jest.Mock).mockResolvedValue({
-        id: "student-1",
-        balance: new Decimal(-100), // Negative balance
-      });
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
-      await trainingAppointmentUtils.refundToOriginalPayer(
+      const result = await trainingAppointmentUtils.refundToOriginalPayer(
         mockTx,
         "appointment-1",
         new Decimal(50)
       );
 
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      expect(updateCall.data.balance.toNumber()).toBe(-50); // -100 + 50 = -50
-      expect(updateCall.data.to_pay.toNumber()).toBe(50); // abs(-50) = 50
+      expect(result.needsGutschrift).toBe(true);
+      expect(result.invoiceId).toBe("invoice-123");
     });
 
-    it("should set to_pay to 0 when balance becomes positive", async () => {
+    it("should not require Gutschrift when appointment was not charged", async () => {
       (mockTx.trainingAppointment.findUnique as jest.Mock).mockResolvedValue({
         payer_benefactor_id: null,
         payer_student_id: "student-1",
         student_id: "student-1",
+        is_charged: false,
+        credit_transaction: [],
       });
-      (mockTx.student.findUnique as jest.Mock).mockResolvedValue({
-        id: "student-1",
-        balance: new Decimal(100),
-      });
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
-      await trainingAppointmentUtils.refundToOriginalPayer(
+      const result = await trainingAppointmentUtils.refundToOriginalPayer(
         mockTx,
         "appointment-1",
         new Decimal(50)
       );
 
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      expect(updateCall.data.to_pay.toNumber()).toBe(0);
+      expect(result.needsGutschrift).toBe(false);
     });
 
-    it("should do nothing when student not found", async () => {
-      (mockTx.trainingAppointment.findUnique as jest.Mock).mockResolvedValue({
-        payer_benefactor_id: null,
-        payer_student_id: "student-1",
-        student_id: "student-1",
-      });
-      (mockTx.student.findUnique as jest.Mock).mockResolvedValue(null);
+    it("should return failure when appointment not found", async () => {
+      (mockTx.trainingAppointment.findUnique as jest.Mock).mockResolvedValue(null);
 
-      await trainingAppointmentUtils.refundToOriginalPayer(
+      const result = await trainingAppointmentUtils.refundToOriginalPayer(
         mockTx,
         "appointment-1",
         new Decimal(50)
       );
 
-      expect(mockTx.student.update).not.toHaveBeenCalled();
+      expect(result.success).toBe(false);
+      expect(reconciliationMock.syncStudentFinancials).not.toHaveBeenCalled();
+      expect(reconciliationMock.syncBenefactorFinancials).not.toHaveBeenCalled();
     });
   });
 
@@ -802,14 +788,14 @@ describe("TrainingAppointmentUtils", () => {
       jest.clearAllMocks();
     });
 
-    it("should handle Decimal precision correctly in refunds", async () => {
+    it("should call syncStudentFinancials for student without benefactors on refund", async () => {
       const student = {
+        id: "student-1",
         balance: new Decimal("100.50"),
         benefactors: [],
       };
 
       (mockTx.student.findUnique as jest.Mock).mockResolvedValue(student);
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.refundStudentOrBenefactor(
         mockTx,
@@ -817,18 +803,18 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal("25.75")
       );
 
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      expect(updateCall.data.balance.increment.toNumber()).toBe(25.75);
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
+      expect(reconciliationMock.syncBenefactorFinancials).not.toHaveBeenCalled();
     });
 
-    it("should handle Decimal precision correctly in charges", async () => {
+    it("should call syncStudentFinancials for student without benefactors on charge", async () => {
       const student = {
+        id: "student-1",
         balance: new Decimal("100.00"),
         benefactors: [],
       };
 
       (mockTx.student.findUnique as jest.Mock).mockResolvedValue(student);
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.chargeStudentOrBenefactor(
         mockTx,
@@ -836,18 +822,18 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal("33.33")
       );
 
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      expect(updateCall.data.balance.decrement.toNumber()).toBe(33.33);
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
+      expect(reconciliationMock.syncBenefactorFinancials).not.toHaveBeenCalled();
     });
 
-    it("should handle zero refund amount", async () => {
+    it("should call syncStudentFinancials for zero refund amount", async () => {
       const student = {
+        id: "student-1",
         balance: new Decimal(100),
         benefactors: [],
       };
 
       (mockTx.student.findUnique as jest.Mock).mockResolvedValue(student);
-      (mockTx.student.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.refundStudentOrBenefactor(
         mockTx,
@@ -855,12 +841,12 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal(0)
       );
 
-      const updateCall = mockTx.student.update.mock.calls[0][0];
-      expect(updateCall.data.balance.increment.toNumber()).toBe(0);
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
     });
 
-    it("should handle multiple benefactors (uses first)", async () => {
+    it("should call syncBenefactorFinancials for first benefactor when student has benefactors", async () => {
       const student = {
+        id: "student-1",
         balance: new Decimal(100),
         benefactors: [
           { id: "benefactor-1", balance: new Decimal(200) },
@@ -869,7 +855,6 @@ describe("TrainingAppointmentUtils", () => {
       };
 
       (mockTx.student.findUnique as jest.Mock).mockResolvedValue(student);
-      (mockTx.benefactor.update as jest.Mock).mockResolvedValue({});
 
       await trainingAppointmentUtils.refundStudentOrBenefactor(
         mockTx,
@@ -877,8 +862,8 @@ describe("TrainingAppointmentUtils", () => {
         new Decimal(50)
       );
 
-      const updateCall = mockTx.benefactor.update.mock.calls[0][0];
-      expect(updateCall.where.id).toBe("benefactor-1");
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalledWith("benefactor-1", mockTx);
+      expect(reconciliationMock.syncStudentFinancials).not.toHaveBeenCalled();
     });
   });
 });

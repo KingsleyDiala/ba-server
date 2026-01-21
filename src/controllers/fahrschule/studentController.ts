@@ -150,8 +150,18 @@ const updateStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 // @access      Public
 const deleteStudent: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const idsArray = JSON.parse(req.body.ids);
     const language = getLanguageFromReq(req);
+
+    let idsArray: string[];
+    try {
+      idsArray = JSON.parse(req.body.ids);
+    } catch {
+      throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+    }
+
+    if (!Array.isArray(idsArray)) {
+      throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+    }
 
     // Delete Record
     const deletedRecord = await deleteStudentsService(idsArray, language);

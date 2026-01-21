@@ -25,6 +25,8 @@ jest.unstable_mockModule(
   () => ({
     __esModule: true,
     createLedgerEntry: mockCreateLedgerEntry,
+    syncStudentFinancials: jest.fn(),
+    syncBenefactorFinancials: jest.fn(),
     LedgerEntryType,
     LedgerReferenceType,
   })

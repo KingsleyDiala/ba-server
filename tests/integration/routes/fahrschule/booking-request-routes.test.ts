@@ -133,10 +133,18 @@ const mockRequirePermissions = jest.fn(() => (req: any, res: any, next: any) => 
   next();
 });
 
+const mockRequireEntityFilterOrPermission = jest.fn(() => (req: any, res: any, next: any) => {
+  if (!shouldAllowPermissions) {
+    return res.status(403).json({ success: false, message: "Forbidden" });
+  }
+  next();
+});
+
 jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js", () => ({
   __esModule: true,
   authenticateAccount: mockAuthenticateAccount,
   requirePermissions: mockRequirePermissions,
+  requireEntityFilterOrPermission: mockRequireEntityFilterOrPermission,
 }));
 
 describe("Booking Request Routes Integration Tests", () => {

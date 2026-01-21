@@ -58,6 +58,7 @@ const mockAssignClasses = jest.fn((req: any, res: any) => res.json({ success: tr
 const mockRemoveClass = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockGetStudentClasses = jest.fn((req: any, res: any) => res.json({ success: true, data: [] }));
 const mockGetStudentInvoices = jest.fn((req: any, res: any) => res.json({ success: true, data: [] }));
+const mockGetStudentProgress = jest.fn((req: any, res: any) => res.json({ success: true, data: {} }));
 
 jest.unstable_mockModule("../../../../src/controllers/fahrschule/studentController.js", () => ({
   __esModule: true,
@@ -80,6 +81,7 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/studentControll
   removeClassFromStudentController: mockRemoveClass,
   getStudentClassesController: mockGetStudentClasses,
   getStudentInvoicesController: mockGetStudentInvoices,
+  getStudentProgressController: mockGetStudentProgress,
 }));
 
 // Mock validators
@@ -147,10 +149,20 @@ const mockAuthorizePermissions = jest.fn(
   }
 );
 
+const mockRequireEntityOwnerOrPermission = jest.fn(
+  () => (req: any, res: any, next: any) => {
+    if (!shouldAllowPermissions) {
+      return res.status(403).json({ success: false, message: "Forbidden" });
+    }
+    next();
+  }
+);
+
 jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js", () => ({
   __esModule: true,
   authenticateAccount: mockAuthenticateAccount,
   authorizeAccountPermissions: mockAuthorizePermissions,
+  requireEntityOwnerOrPermission: mockRequireEntityOwnerOrPermission,
 }));
 
 describe("Student Routes Integration Tests", () => {

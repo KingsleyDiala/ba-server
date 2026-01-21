@@ -20,6 +20,47 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/
   }),
 }));
 
+// Mock reconciliation index (for createLedgerEntry, syncStudentFinancials, etc.)
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/index.js", () => ({
+  createLedgerEntry: jest.fn().mockResolvedValue({ id: "ledger-entry-1" }),
+  syncStudentFinancials: jest.fn().mockResolvedValue(undefined),
+  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+  verifyBeforeTransaction: jest.fn().mockResolvedValue(undefined),
+  verifyInvoiceBeforePayment: jest.fn().mockResolvedValue(undefined),
+  LedgerEntryType: {
+    INVOICE_ISSUED: "INVOICE_ISSUED",
+    PAYMENT_RECEIVED: "PAYMENT_RECEIVED",
+    CREDIT_TOP_UP: "CREDIT_TOP_UP",
+    CREDIT_DEDUCTION: "CREDIT_DEDUCTION",
+    ADJUSTMENT_CREDIT: "ADJUSTMENT_CREDIT",
+    ADJUSTMENT_DEBIT: "ADJUSTMENT_DEBIT",
+    CREDIT_NOTE_APPLIED: "CREDIT_NOTE_APPLIED",
+  },
+  LedgerReferenceType: {
+    INVOICE: "INVOICE",
+    PAYMENT_RECORD: "PAYMENT_RECORD",
+    CREDIT_TRANSACTION: "CREDIT_TRANSACTION",
+  },
+}));
+
+// Mock reconciliation types
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/types.js", () => ({
+  LedgerEntryType: {
+    INVOICE_ISSUED: "INVOICE_ISSUED",
+    PAYMENT_RECEIVED: "PAYMENT_RECEIVED",
+    CREDIT_TOP_UP: "CREDIT_TOP_UP",
+    CREDIT_DEDUCTION: "CREDIT_DEDUCTION",
+    ADJUSTMENT_CREDIT: "ADJUSTMENT_CREDIT",
+    ADJUSTMENT_DEBIT: "ADJUSTMENT_DEBIT",
+    CREDIT_NOTE_APPLIED: "CREDIT_NOTE_APPLIED",
+  },
+  LedgerReferenceType: {
+    INVOICE: "INVOICE",
+    PAYMENT_RECORD: "PAYMENT_RECORD",
+    CREDIT_TRANSACTION: "CREDIT_TRANSACTION",
+  },
+}));
+
 // Mock prisma
 const mockPrisma = {
   student: {
@@ -108,6 +149,10 @@ const {
 } = await import(
   "../../../../src/services/db/fahrschule/paymentCollectionService.js"
 );
+
+const reconciliationMock = await import(
+  "../../../../src/services/db/fahrschule/reconciliation/index.js"
+) as any;
 
 describe("Payment Collection Service", () => {
   beforeEach(() => {
@@ -1957,9 +2002,11 @@ describe("Payment Collection Service", () => {
 
       await processPaymentCollection(input, "de");
 
-      // Verify that student balance was decremented (credit deduction)
-      expect(capturedStudentUpdate).toBeDefined();
-      expect(capturedStudentUpdate.data.balance.decrement).toBeDefined();
+      // Balance is now synced via reconciliation service instead of direct updates
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith(
+        "student1",
+        expect.anything()
+      );
     });
 
     it("should correctly increment balance when overpaying", async () => {
@@ -2091,9 +2138,11 @@ describe("Payment Collection Service", () => {
 
       await processPaymentCollection(input, "de");
 
-      // Verify that student balance was incremented (overpayment credit)
-      expect(capturedStudentUpdate).toBeDefined();
-      expect(capturedStudentUpdate.data.balance.increment).toBeDefined();
+      // Balance is now synced via reconciliation service instead of direct updates
+      expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith(
+        "student1",
+        expect.anything()
+      );
     });
   });
 });

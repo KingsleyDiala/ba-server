@@ -14,6 +14,96 @@ import { getGutschriftPDFService } from "./gutschriftService.js";
 import { buildOpeningHours } from "@/utils/opening-hours.js";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "@/config/env.js";
+import QRCode from "qrcode";
+
+/**
+ * Generate EPC QR Code data string for SEPA bank transfers
+ * Format: EPC QR Code Version 002 (European Payments Council)
+ *
+ * @param iban - IBAN of the beneficiary
+ * @param bic - BIC/SWIFT code (optional in SEPA)
+ * @param beneficiary - Name of the beneficiary (max 70 chars)
+ * @param amount - Amount in EUR
+ * @param reference - Payment reference (max 140 chars)
+ * @returns EPC QR code data string or null if invalid
+ */
+function generateEpcQrData(
+  iban: string,
+  bic: string,
+  beneficiary: string,
+  amount: number,
+  reference: string
+): string | null {
+  // Clean IBAN - remove spaces and convert to uppercase
+  const cleanIban = iban?.replace(/\s/g, "").toUpperCase() || "";
+
+  // Validate IBAN (basic check - starts with 2 letters + numbers)
+  if (!cleanIban || !/^[A-Z]{2}[0-9A-Z]+$/.test(cleanIban)) {
+    return null;
+  }
+
+  // Amount must be positive
+  const numericAmount = typeof amount === "number" ? amount : parseFloat(String(amount));
+  if (isNaN(numericAmount) || numericAmount <= 0) {
+    return null;
+  }
+
+  // EPC QR Code format (version 002)
+  const lines = [
+    "BCD", // Service Tag (fixed)
+    "002", // Version
+    "1", // Character set (1 = UTF-8)
+    "SCT", // Identification (SEPA Credit Transfer)
+    (bic || "").toUpperCase(), // BIC (optional in SEPA)
+    (beneficiary || "").substring(0, 70), // Beneficiary name (max 70 chars)
+    cleanIban, // IBAN
+    `EUR${numericAmount.toFixed(2)}`, // Amount in EUR format
+    "", // Purpose code (optional)
+    (reference || "").substring(0, 140), // Reference (max 140 chars)
+    "", // Display text (optional)
+  ];
+
+  return lines.join("\n");
+}
+
+/**
+ * Generate EPC QR Code as base64 PNG data URL
+ *
+ * @param iban - IBAN of the beneficiary
+ * @param bic - BIC/SWIFT code
+ * @param beneficiary - Name of the beneficiary
+ * @param amount - Amount in EUR
+ * @param reference - Payment reference (invoice number)
+ * @returns Base64 data URL of the QR code PNG, or null if generation fails
+ */
+async function generateEpcQrCodeDataUrl(
+  iban: string,
+  bic: string,
+  beneficiary: string,
+  amount: number,
+  reference: string
+): Promise<string | null> {
+  const qrData = generateEpcQrData(iban, bic, beneficiary, amount, reference);
+
+  if (!qrData) {
+    return null;
+  }
+
+  try {
+    // Generate QR code as base64 PNG data URL
+    // Size 200x200 for good quality when scaled down to 100x100 in PDF
+    const dataUrl = await QRCode.toDataURL(qrData, {
+      errorCorrectionLevel: "M",
+      type: "image/png",
+      width: 200,
+      margin: 1,
+    });
+    return dataUrl;
+  } catch (error) {
+    console.error("Error generating EPC QR code:", error);
+    return null;
+  }
+}
 
 // S3 client for fetching files directly
 const s3Client = new S3Client({
@@ -381,6 +471,22 @@ async function getInvoicePDFService(id: string) {
   // Fetch logo directly from S3 and convert to base64 for PDF embedding
   const logoResult = await fetchS3ImageAsBase64(companySettings.logo_file);
 
+  // Generate EPC QR code for bank transfer (only for unpaid, non-voided, non-draft invoices)
+  let qrCodeDataUrl: string | null = null;
+  const shouldShowQrCode =
+    !isPaid && !isVoid && !isDraft && balanceDue > 0 && companySettings.bank_iban;
+
+  if (shouldShowQrCode) {
+    qrCodeDataUrl = await generateEpcQrCodeDataUrl(
+      companySettings.bank_iban || "",
+      companySettings.bank_bic || "",
+      companySettings.bank_account_holder || companySettings.company_name || "",
+      balanceDue,
+      invoice.invoice_number_formatted ||
+        `${invoice.invoice_prefix}-${invoice.invoice_year}-${String(invoice.invoice_sequence || invoice.invoice_number).padStart(5, "0")}`
+    );
+  }
+
   // Build template data
   const templateData = {
     invoice: {
@@ -497,6 +603,8 @@ async function getInvoicePDFService(id: string) {
       generated_date: formatGermanDate(new Date()),
     },
     opening_hours: buildOpeningHours(companySettings),
+    // EPC QR code for bank transfer (only shown for unpaid invoices with amount due)
+    qr_code_data_url: qrCodeDataUrl,
   };
 
   // Load and compile template
@@ -681,6 +789,91 @@ async function regenerateAllInvoicePDFs(): Promise<{
 }
 
 /**
+ * Regenerate PDFs for all OPEN invoices (SENT, OVERDUE status)
+ * Used to update invoices with new features like QR codes
+ */
+async function regenerateOpenInvoicePDFs(): Promise<{
+  total: number;
+  success: number;
+  failed: number;
+  errors: Array<{ invoiceId: string; error: string }>;
+}> {
+  // Find all open invoices (SENT or OVERDUE, excluding RECEIPT and CREDIT_NOTE types)
+  const invoices = await prisma.trainingInvoice.findMany({
+    where: {
+      status: { in: [InvoiceStatus.SENT, InvoiceStatus.OVERDUE] },
+      invoice_type: {
+        notIn: [InvoiceType.RECEIPT, InvoiceType.CREDIT_NOTE],
+      },
+      deleted_at: null,
+    },
+    select: {
+      id: true,
+      invoice_number_formatted: true,
+      invoice_type: true,
+      status: true,
+    },
+  });
+
+  const results = {
+    total: invoices.length,
+    success: 0,
+    failed: 0,
+    errors: [] as Array<{ invoiceId: string; error: string }>,
+  };
+
+  console.log(`🔄 Starting regeneration of ${invoices.length} OPEN invoice PDFs...`);
+
+  for (const invoice of invoices) {
+    try {
+      console.log(
+        `  📄 Regenerating PDF for ${invoice.invoice_type} ${invoice.invoice_number_formatted} (${invoice.status})...`
+      );
+
+      // Generate new PDF
+      const pdfBuffer = await getInvoicePDFService(invoice.id);
+
+      // Upload to S3 and update invoice record
+      const { uploadFileService } = await import("./files-service.js");
+      const fileName = `Rechnung-${invoice.invoice_number_formatted}.pdf`;
+
+      const file = {
+        name: fileName,
+        data: pdfBuffer,
+        mimetype: "application/pdf",
+        size: pdfBuffer.length,
+      };
+
+      const { fileRecord } = await uploadFileService({
+        file,
+        bucket: env.AWS_S3_PRIVATE_BUCKET_NAME,
+      });
+
+      // Connect new file to invoice
+      await prisma.trainingInvoice.update({
+        where: { id: invoice.id },
+        data: { file: { connect: { id: fileRecord.id } } },
+      });
+
+      results.success++;
+      console.log(`  ✅ Success: ${invoice.invoice_number_formatted}`);
+    } catch (error) {
+      results.failed++;
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      results.errors.push({ invoiceId: invoice.id, error: errorMessage });
+      console.error(`  ❌ Failed: ${invoice.invoice_number_formatted} - ${errorMessage}`);
+    }
+  }
+
+  console.log(`\n📊 Open invoice regeneration complete:`);
+  console.log(`   Total: ${results.total}`);
+  console.log(`   Success: ${results.success}`);
+  console.log(`   Failed: ${results.failed}`);
+
+  return results;
+}
+
+/**
  * Get filter dependencies for the invoice page
  * Returns students and benefactors for filtering invoices
  */
@@ -741,5 +934,6 @@ export {
   checkInvoiceExist,
   validateInvoice,
   regenerateAllInvoicePDFs,
+  regenerateOpenInvoicePDFs,
   getInvoiceFilterDependencies,
 };

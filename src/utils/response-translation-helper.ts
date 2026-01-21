@@ -37,6 +37,28 @@ export interface ResponseTranslator {
 }
 
 // =============================================================================
+// Simple Translation Helpers Factory
+// =============================================================================
+
+/**
+ * Create simple translation helpers for a specific language
+ *
+ * Returns tError and tSuccess functions that translate keys directly.
+ * This is a simpler alternative to createResponseMessages for controllers
+ * that need to translate custom keys.
+ *
+ * @param language - Language code
+ * @returns Object with tError and tSuccess functions
+ */
+export function createTranslationHelpers(language: string = DEFAULT_LANGUAGE) {
+  return {
+    tSuccess: (key: string, options?: TranslationOptions) =>
+      translateSuccess(key, language, options),
+    tError: (key: string, options?: TranslationOptions) => translateError(key, language, options),
+  };
+}
+
+// =============================================================================
 // Response Translator Factory
 // =============================================================================
 
@@ -587,6 +609,15 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
         studentNotFound: () => tError("costEstimate.student_not_found"),
         pdfNotGenerated: () => tError("costEstimate.pdf_not_generated"),
         emailRequired: () => tError("costEstimate.email_required"),
+      },
+      stripe: {
+        concurrent_payment: () => tError("stripe.concurrent_payment"),
+        invoice_already_fully_paid: (options: { invoiceNumber: string }) =>
+          tError("stripe.invoice_already_fully_paid", options),
+        invoice_not_payable: (options: { invoiceNumber: string; status: string }) =>
+          tError("stripe.invoice_not_payable", options),
+        amount_mismatch: (options: { requestedAmount: string; actualBalance: string }) =>
+          tError("stripe.amount_mismatch", options),
       },
       /** Generic error translation for custom keys */
       general: (key: string, options?: TranslationOptions) => tError(key, options),

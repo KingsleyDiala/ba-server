@@ -23,7 +23,12 @@ import { sendPushNotification, notificationTemplates } from "../../push-notifica
 import { createRefundNotification, formatGermanAmount } from "../../payment-notification-helper.js";
 import { getCompanySettings } from "./companySettings.js";
 import { logger } from "@/utils/logger.js";
-import { createLedgerEntry, LedgerEntryType, LedgerReferenceType } from "./reconciliation/index.js";
+import {
+  createLedgerEntry,
+  LedgerEntryType,
+  LedgerReferenceType,
+  syncStudentFinancials,
+} from "./reconciliation/index.js";
 
 /**
  * Payment Service
@@ -189,19 +194,19 @@ async function createTopUpService(data: TopUpInput) {
       include: transactionInclude,
     });
 
-    // Update student balance
-    await tx.student.update({
-      where: { id: data.student_id },
-      data: {
-        balance: { increment: amount },
-        last_transaction_at: new Date(),
-      },
-    });
-
     // Auto-apply to oldest unpaid invoices (FIFO)
     if (data.auto_apply_to_invoices !== false) {
       await autoApplyTopUpToInvoices(tx, data.student_id, amount);
     }
+
+    // Sync student financials (balance, paid, to_pay) from first principles
+    await syncStudentFinancials(data.student_id, tx);
+
+    // Update last transaction timestamp
+    await tx.student.update({
+      where: { id: data.student_id },
+      data: { last_transaction_at: new Date() },
+    });
 
     return transaction;
   });
@@ -334,15 +339,6 @@ async function createDeductionService(data: DeductionInput) {
       include: transactionInclude,
     });
 
-    // Update student balance
-    await tx.student.update({
-      where: { id: data.student_id },
-      data: {
-        balance: { decrement: studentAmount },
-        last_transaction_at: new Date(),
-      },
-    });
-
     // Create benefactor transactions if applicable
     for (const coverage of benefactorCoverage) {
       await tx.creditTransaction.create({
@@ -357,6 +353,15 @@ async function createDeductionService(data: DeductionInput) {
         },
       });
     }
+
+    // Sync student financials (balance, paid, to_pay) from first principles
+    await syncStudentFinancials(data.student_id, tx);
+
+    // Update last transaction timestamp
+    await tx.student.update({
+      where: { id: data.student_id },
+      data: { last_transaction_at: new Date() },
+    });
 
     return transaction;
   });
@@ -429,33 +434,14 @@ async function createRefundService(data: RefundInput) {
       include: transactionInclude,
     });
 
-    // Update student balance and recalculate to_pay
+    // Sync student financials from first principles after refund
     if (originalTransaction.student_id) {
-      // Get current student balance to calculate new to_pay
-      const student = await tx.student.findUnique({
-        where: { id: originalTransaction.student_id },
-        select: { balance: true },
-      });
+      await syncStudentFinancials(originalTransaction.student_id, tx);
 
-      const currentBalance = student?.balance ?? new Decimal(0);
-      const newBalance = currentBalance.plus(balanceChange);
-      // to_pay = how much they still owe (when balance is negative)
-      const newToPay = newBalance.isNegative() ? newBalance.abs() : new Decimal(0);
-
-      // Calculate total change: when refunding, total paid should decrease
-      // For TOP_UP refund: money was returned, so total paid decreases
-      // For DEDUCTION refund: money was credited back to account (not returned to school)
-      // In both cases, the refund amount should be subtracted from total
-      const totalChange = refundAmount.negated(); // Always negative for refunds
-
+      // Update last transaction timestamp
       await tx.student.update({
         where: { id: originalTransaction.student_id },
-        data: {
-          balance: { increment: balanceChange }, // Use calculated balance change
-          total: { increment: totalChange }, // Decrease total paid by refund amount
-          to_pay: newToPay,
-          last_transaction_at: new Date(),
-        },
+        data: { last_transaction_at: new Date() },
       });
     }
 
@@ -815,14 +801,14 @@ async function recordInvoicePaymentService(data: InvoicePaymentInput) {
       },
     });
 
-    // Update student balance
+    // Sync student financials (balance, paid, to_pay) from first principles
     if (invoice.student_id) {
+      await syncStudentFinancials(invoice.student_id, tx);
+
+      // Update last transaction timestamp
       await tx.student.update({
         where: { id: invoice.student_id },
-        data: {
-          balance: { increment: paymentAmount },
-          last_transaction_at: new Date(),
-        },
+        data: { last_transaction_at: new Date() },
       });
     }
 
@@ -1074,7 +1060,7 @@ async function voidInvoiceService(
   }
 
   return await prisma.$transaction(async tx => {
-    // Reverse any invoice payments (adjust student balance)
+    // Reverse any invoice payments (create adjustment transaction)
     if (invoice.amount_paid && invoice.amount_paid.greaterThan(0)) {
       if (invoice.student_id) {
         // Create adjustment transaction to reverse payment
@@ -1086,14 +1072,6 @@ async function voidInvoiceService(
             amount: invoice.amount_paid, // Positive = adding back to balance
             description: `Stornierung von Rechnung ${invoice.invoice_number_formatted || invoice.invoice_number}`,
             date: new Date(),
-          },
-        });
-
-        // Increase student balance
-        await tx.student.update({
-          where: { id: invoice.student_id },
-          data: {
-            balance: { increment: invoice.amount_paid },
           },
         });
       }
@@ -1147,6 +1125,11 @@ async function voidInvoiceService(
         },
         tx
       );
+    }
+
+    // Sync student financials from first principles after voiding
+    if (invoice.student_id) {
+      await syncStudentFinancials(invoice.student_id, tx);
     }
 
     return voidedInvoice;
@@ -1270,15 +1253,8 @@ async function createCreditNoteService(
       },
     });
 
-    // Adjust student balance (credit notes add money back)
+    // Create credit transaction and sync student financials
     if (originalInvoice.student_id) {
-      await tx.student.update({
-        where: { id: originalInvoice.student_id },
-        data: {
-          balance: { increment: totalAmount.abs() }, // Increase balance
-        },
-      });
-
       // Create credit transaction
       await tx.creditTransaction.create({
         data: {
@@ -1305,6 +1281,9 @@ async function createCreditNoteService(
         },
         tx
       );
+
+      // Sync student financials (balance, paid, to_pay) from first principles
+      await syncStudentFinancials(originalInvoice.student_id, tx);
     }
 
     // Log audit

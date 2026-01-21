@@ -147,11 +147,17 @@ model Account {
   // Bulk Regeneration Jobs
   bulk_regeneration_jobs BulkRegenerationJob[]
 
+  // Stripe Payment Integration
+  stripe_refunds_initiated StripeRefund[] @relation("StripeRefundInitiator")
+
   // Account lockout fields for security
   failed_login_attempts Int       @default(0)
   lockout_until         DateTime? @db.Timestamp(6)
   last_failed_login_at  DateTime? @db.Timestamp(6)
   lockout_count         Int       @default(0)
+
+  // Issue Reporting
+  issue_reports IssueReport[]
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -350,9 +356,9 @@ model Student {
   test_center                String?                      @db.VarChar(50)
   title                      String?                      @db.VarChar(20)
   balance                    Decimal?                     @default(0.00) @db.Decimal(65, 2)
+  paid                       Decimal?                     @default(0.00) @db.Decimal(65, 2)
   country                    String?                      @db.VarChar(100)
   expiration_date            DateTime?                    @db.Timestamp(6)
-  total                      Decimal?                     @default(0.00) @db.Decimal(65, 2)
   branch_id                  String?
   registration_date          DateTime?                    @db.Timestamp(6)
   status                     StudentStatus                @default(ACTIVE)
@@ -399,6 +405,7 @@ model Student {
   financial_ledger           FinancialLedger[]            @relation("StudentFinancialLedger")
   cost_estimates             CostEstimate[]
   instructor_notes           InstructorStudentNote[]
+  stripe_customer            StripeCustomer?              @relation("StudentStripeCustomer")
 
   // Guardian information (required for minors)
   guardian_name         String? @db.VarChar(200)
@@ -613,6 +620,7 @@ model File {
   company_settings_favicons             CompanySettings[]             @relation("CompanySettingsFavicon")
   payment_receipts                      PaymentReceipt[]              @relation("PaymentReceiptPdf")
   cost_estimate_pdfs                    CostEstimate[]                @relation("CostEstimatePdf")
+  issue_report_screenshots              IssueReport[]                 @relation("IssueReportScreenshot")
 }
 
 model FeaturedImage {
@@ -940,7 +948,6 @@ model Benefactor {
   telephone_office           String?                      @db.VarChar(20)
   status                     String                       @default("Aktiv") @db.VarChar(20)
   paid                       Decimal?                     @default(0.00) @db.Decimal(65, 2)
-  total                      Decimal?                     @default(0.00) @db.Decimal(65, 2)
   updated_at                 DateTime?                    @updatedAt
   to_pay                     Decimal?                     @default(0.00) @db.Decimal(65, 2)
   company_registration       String?                      @db.VarChar(50)
@@ -959,6 +966,7 @@ model Benefactor {
   students                   Student[]                    @relation("BenefactorToStudent")
   payment_records            PaymentRecord[]              @relation("PaymentRecordBenefactor")
   financial_ledger           FinancialLedger[]            @relation("BenefactorFinancialLedger")
+  stripe_customer            StripeCustomer?              @relation("BenefactorStripeCustomer")
 }
 
 model TrainingInvoice {
@@ -1266,6 +1274,14 @@ model CompanySettings {
   // Cost Estimate Settings
   cost_estimate_retention_days Int @default(30) // Days before CUSTOM cost estimates are auto-deleted
 
+  // Stripe Payment Integration
+  stripe_enabled              Boolean @default(false) // Enable Stripe payments
+  stripe_test_mode            Boolean @default(true) // Use Stripe test mode (default true for safety)
+  stripe_publishable_key      String? @db.VarChar(200) // pk_test_xxx or pk_live_xxx (public, plain text)
+  stripe_secret_key           String? @db.VarChar(500) // sk_test_xxx or sk_live_xxx (encrypted with AES-256-GCM)
+  stripe_webhook_secret       String? @db.VarChar(500) // whsec_xxx (encrypted with AES-256-GCM)
+  stripe_terminal_location_id String? @db.VarChar(100) // tml_xxx - Terminal location for Tap to Pay
+
   // Relations
   cancellation_policy_tiers CancellationPolicyTier[]
 
@@ -1372,11 +1388,12 @@ model PaymentRecord {
   void_reason String?   @db.VarChar(500)
 
   // Relations
-  student     Student?            @relation("PaymentRecordStudent", fields: [student_id], references: [id], onDelete: SetNull)
-  benefactor  Benefactor?         @relation("PaymentRecordBenefactor", fields: [benefactor_id], references: [id], onDelete: SetNull)
-  recorded_by Account             @relation("PaymentRecordRecordedBy", fields: [recorded_by_id], references: [id])
-  allocations PaymentAllocation[]
-  receipt     PaymentReceipt?
+  student               Student?             @relation("PaymentRecordStudent", fields: [student_id], references: [id], onDelete: SetNull)
+  benefactor            Benefactor?          @relation("PaymentRecordBenefactor", fields: [benefactor_id], references: [id], onDelete: SetNull)
+  recorded_by           Account              @relation("PaymentRecordRecordedBy", fields: [recorded_by_id], references: [id])
+  allocations           PaymentAllocation[]
+  receipt               PaymentReceipt?
+  stripe_payment_intent StripePaymentIntent? @relation("PaymentRecordStripeIntent")
 
   @@unique([payment_prefix, payment_year, payment_sequence])
   @@index([student_id])
@@ -1425,6 +1442,201 @@ model PaymentReceipt {
 
   @@unique([receipt_prefix, receipt_year, receipt_sequence])
   @@map("payment_receipts")
+}
+
+// ============================================================
+// Stripe Payment Integration Models
+// ============================================================
+
+/// Links students or benefactors to Stripe Customer IDs
+model StripeCustomer {
+  id                        String  @id @default(uuid()) @db.VarChar(36)
+  stripe_customer_id        String  @unique @db.VarChar(50) // cus_xxx from Stripe
+  default_payment_method_id String? @db.VarChar(50) // pm_xxx - default card for payments
+
+  // Entity reference (exactly one must be set)
+  student_id    String? @unique @db.VarChar(10)
+  benefactor_id String? @unique @db.VarChar(50)
+
+  // Metadata
+  email String? @db.VarChar(255) // Email used in Stripe
+  name  String? @db.VarChar(200) // Name used in Stripe
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  student         Student?              @relation("StudentStripeCustomer", fields: [student_id], references: [id], onDelete: Cascade)
+  benefactor      Benefactor?           @relation("BenefactorStripeCustomer", fields: [benefactor_id], references: [id], onDelete: Cascade)
+  payment_methods StripePaymentMethod[] @relation("StripeCustomerPaymentMethods")
+  payment_intents StripePaymentIntent[] @relation("StripeCustomerPaymentIntents")
+
+  @@map("stripe_customers")
+}
+
+/// Tracks Stripe PaymentIntent lifecycle for all payment types
+model StripePaymentIntent {
+  id                        String  @id @default(uuid()) @db.VarChar(36)
+  stripe_payment_intent_id  String  @unique @db.VarChar(50) // pi_xxx from Stripe
+  stripe_customer_id        String? @db.VarChar(36) // Link to our StripeCustomer
+  stripe_payment_method_id  String? @db.VarChar(50) // pm_xxx used for this payment
+  stripe_client_secret      String? @db.VarChar(200) // For client-side confirmation (encrypted)
+  stripe_terminal_reader_id String? @db.VarChar(50) // Terminal reader ID for Tap to Pay
+
+  // Amount
+  amount          Decimal @db.Decimal(10, 2) // Amount in EUR
+  currency        String  @default("eur") @db.VarChar(3)
+  amount_received Decimal @default(0) @db.Decimal(10, 2) // Actual amount received (may differ)
+
+  // Status tracking
+  status       StripePaymentStatus @default(PENDING)
+  payment_type StripePaymentType // TAP_TO_PAY, ONLINE, etc.
+
+  // What this payment is for
+  appointment_id String? @db.VarChar(36) // If paying for a specific appointment
+  invoice_ids    Json? // Array of invoice IDs being paid
+
+  // Context
+  description String? @db.VarChar(500) // Description shown to customer
+  metadata    Json? // Additional Stripe metadata
+
+  // Link to our PaymentRecord when completed
+  payment_record_id String? @unique @db.VarChar(36)
+
+  // Fees
+  stripe_fee Decimal? @db.Decimal(10, 2) // Stripe processing fee
+  net_amount Decimal? @db.Decimal(10, 2) // Amount after fee
+
+  // Timestamps
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  updated_at   DateTime  @updatedAt @db.Timestamp(6)
+  succeeded_at DateTime? @db.Timestamp(6)
+  failed_at    DateTime? @db.Timestamp(6)
+  canceled_at  DateTime? @db.Timestamp(6)
+
+  // Error tracking
+  last_error_code    String? @db.VarChar(100)
+  last_error_message String? @db.VarChar(500)
+
+  // Relations
+  stripe_customer StripeCustomer? @relation("StripeCustomerPaymentIntents", fields: [stripe_customer_id], references: [id], onDelete: SetNull)
+  payment_record  PaymentRecord?  @relation("PaymentRecordStripeIntent", fields: [payment_record_id], references: [id])
+  refunds         StripeRefund[]  @relation("StripePaymentIntentRefunds")
+
+  @@index([stripe_customer_id])
+  @@index([status])
+  @@index([payment_type])
+  @@index([created_at])
+  @@index([appointment_id])
+  @@map("stripe_payment_intents")
+}
+
+/// Saved payment methods (cards) with customer consent
+model StripePaymentMethod {
+  id                       String @id @default(uuid()) @db.VarChar(36)
+  stripe_payment_method_id String @unique @db.VarChar(50) // pm_xxx from Stripe
+  stripe_customer_id       String @db.VarChar(36) // Link to our StripeCustomer
+
+  // Card details (safe to store - no sensitive data)
+  card_brand     String  @db.VarChar(20) // visa, mastercard, etc.
+  card_last4     String  @db.VarChar(4) // Last 4 digits
+  card_exp_month Int // 1-12
+  card_exp_year  Int // YYYY
+  card_funding   String? @db.VarChar(20) // credit, debit, prepaid
+
+  // Status
+  is_default Boolean @default(false) // Is this the default payment method
+  is_active  Boolean @default(true) // Card can be used (not expired/removed)
+
+  // Consent tracking (required for saving cards)
+  consent_given_at   DateTime @db.Timestamp(6) // When customer consented
+  consent_ip_address String?  @db.VarChar(45) // IP address at consent (IPv6 compatible)
+  consent_user_agent String?  @db.VarChar(500) // Browser/app user agent
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  removed_at DateTime? @db.Timestamp(6) // Soft delete when customer removes
+
+  // Relations
+  stripe_customer StripeCustomer @relation("StripeCustomerPaymentMethods", fields: [stripe_customer_id], references: [id], onDelete: Cascade)
+
+  @@index([stripe_customer_id])
+  @@index([is_active])
+  @@map("stripe_payment_methods")
+}
+
+/// Tracks refunds for Stripe payments
+model StripeRefund {
+  id                       String @id @default(uuid()) @db.VarChar(36)
+  stripe_refund_id         String @unique @db.VarChar(50) // re_xxx from Stripe
+  stripe_payment_intent_id String @db.VarChar(36) // Link to our StripePaymentIntent
+
+  // Amount
+  amount   Decimal @db.Decimal(10, 2) // Refund amount
+  currency String  @default("eur") @db.VarChar(3)
+
+  // Refund details
+  status      StripeRefundStatus      @default(PENDING)
+  refund_type StripeRefundType // FULL or PARTIAL
+  destination StripeRefundDestination // CARD or BALANCE
+
+  // Reason
+  reason      String? @db.VarChar(100) // Stripe reason code
+  reason_text String? @db.VarChar(500) // Custom reason text
+
+  // If destination is BALANCE, link to credit transaction
+  credit_transaction_id String? @db.VarChar(36)
+
+  // Timestamps
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  updated_at   DateTime  @updatedAt @db.Timestamp(6)
+  succeeded_at DateTime? @db.Timestamp(6)
+  failed_at    DateTime? @db.Timestamp(6)
+
+  // Who initiated
+  initiated_by_id String? @db.VarChar(36)
+
+  // Error tracking
+  last_error_code    String? @db.VarChar(100)
+  last_error_message String? @db.VarChar(500)
+
+  // Relations
+  stripe_payment_intent StripePaymentIntent @relation("StripePaymentIntentRefunds", fields: [stripe_payment_intent_id], references: [id])
+  initiated_by          Account?            @relation("StripeRefundInitiator", fields: [initiated_by_id], references: [id], onDelete: SetNull)
+
+  @@index([stripe_payment_intent_id])
+  @@index([status])
+  @@index([created_at])
+  @@map("stripe_refunds")
+}
+
+/// Webhook events for idempotent processing
+model StripeWebhookEvent {
+  id              String  @id @default(uuid()) @db.VarChar(36)
+  stripe_event_id String  @unique @db.VarChar(50) // evt_xxx from Stripe
+  event_type      String  @db.VarChar(100) // payment_intent.succeeded, etc.
+  api_version     String? @db.VarChar(20) // Stripe API version
+
+  // Processing status
+  processed    Boolean   @default(false)
+  processed_at DateTime? @db.Timestamp(6)
+  attempts     Int       @default(0)
+
+  // Payload (stored for debugging/replay)
+  payload Json // Full webhook payload
+
+  // Error tracking
+  last_error String? @db.VarChar(1000)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  @@index([event_type])
+  @@index([processed])
+  @@index([created_at])
+  @@map("stripe_webhook_events")
 }
 
 model Notification {
@@ -2519,6 +2731,49 @@ enum ReceiptType {
 }
 
 // ============================================================
+// Stripe Payment Integration Enums
+// ============================================================
+
+// Status of a Stripe PaymentIntent
+enum StripePaymentStatus {
+  PENDING // Created but not yet processed
+  PROCESSING // Payment is being processed
+  REQUIRES_ACTION // Needs customer action (3DS, etc.)
+  REQUIRES_CONFIRMATION // Needs server-side confirmation
+  SUCCEEDED // Payment successful
+  FAILED // Payment failed
+  CANCELED // Payment was canceled
+}
+
+// Type of Stripe payment collection
+enum StripePaymentType {
+  TAP_TO_PAY // NFC terminal payment (instructor device)
+  ONLINE // Online payment (mobile app/web)
+  PAY_NOW_LINK // Payment link in email
+  TERMINAL // Physical terminal in office
+}
+
+// Status of a Stripe refund
+enum StripeRefundStatus {
+  PENDING // Refund submitted to Stripe
+  SUCCEEDED // Refund completed
+  FAILED // Refund failed
+  CANCELED // Refund was canceled
+}
+
+// Type of refund (amount)
+enum StripeRefundType {
+  FULL // Full amount refunded
+  PARTIAL // Partial amount refunded
+}
+
+// Where refund funds go
+enum StripeRefundDestination {
+  CARD // Refund back to original card
+  BALANCE // Credit to student/benefactor balance
+}
+
+// ============================================================
 // Financial Reconciliation System Models
 // ============================================================
 
@@ -3017,4 +3272,34 @@ model InstructorStudentNote {
   @@index([student_id, created_at])
   @@index([instructor_id])
   @@map("instructor_student_notes")
+}
+
+// ============================================================
+// Issue Reporting System
+// ============================================================
+
+/// User-submitted issue reports for the mobile app (auto-synced to Jira)
+model IssueReport {
+  id                 String   @id @default(cuid())
+  title              String   @db.VarChar(200)
+  description        String   @db.Text
+  category           String   @db.VarChar(50)
+  priority           String   @db.VarChar(20)
+  screenshot_file_id String?
+  device_info        Json
+  user_context       Json
+  recent_logs        String[] @default([])
+  account_id         String
+  jira_ticket_key    String?  @db.VarChar(50)
+  jira_ticket_url    String?  @db.VarChar(500)
+  created_at         DateTime @default(now()) @db.Timestamp(6)
+  updated_at         DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  account    Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  screenshot File?   @relation("IssueReportScreenshot", fields: [screenshot_file_id], references: [id])
+
+  @@index([account_id, created_at])
+  @@index([jira_ticket_key])
+  @@map("issue_reports")
 }

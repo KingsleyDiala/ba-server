@@ -38,6 +38,12 @@ const envSchema = z.object({
   DEV_EMAIL_OVERRIDE: z.string().email().optional(),
   // Encryption salt for sensitive data (optional - has default)
   ENCRYPTION_SALT: z.string().optional(),
+  // Jira integration for issue reporting (optional - feature disabled if not configured)
+  // Use preprocess to convert empty strings to undefined for optional URL/email fields
+  JIRA_BASE_URL: z.preprocess(val => (val === "" ? undefined : val), z.string().url().optional()),
+  JIRA_EMAIL: z.preprocess(val => (val === "" ? undefined : val), z.string().email().optional()),
+  JIRA_API_TOKEN: z.preprocess(val => (val === "" ? undefined : val), z.string().optional()),
+  JIRA_PROJECT_KEY: z.string().default("BABM"),
 });
 
 // Parse environment variables with better error handling for tests

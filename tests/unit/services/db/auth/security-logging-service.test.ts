@@ -243,8 +243,9 @@ describe("Security Logging Service Tests", () => {
         }),
       });
 
-      // Should log success
-      expect(logger.info).toHaveBeenCalledWith("Login successful", expect.any(Object));
+      // For a known device and known location, no security alerts are sent,
+      // so logger.warn should NOT be called (no failed login)
+      expect(logger.warn).not.toHaveBeenCalled();
     });
 
     it("should log failed login with failure reason", async () => {

@@ -88,6 +88,27 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/
   }),
 }));
 
+// Mock reconciliation index (for syncStudentFinancials, syncBenefactorFinancials, etc.)
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/index.js", () => ({
+  createLedgerEntry: jest.fn().mockResolvedValue({ id: "ledger-entry-1" }),
+  syncStudentFinancials: jest.fn().mockResolvedValue(undefined),
+  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+  LedgerEntryType: {
+    INVOICE_ISSUED: "INVOICE_ISSUED",
+    PAYMENT_RECEIVED: "PAYMENT_RECEIVED",
+    CREDIT_TOP_UP: "CREDIT_TOP_UP",
+    CREDIT_DEDUCTION: "CREDIT_DEDUCTION",
+    ADJUSTMENT_CREDIT: "ADJUSTMENT_CREDIT",
+    ADJUSTMENT_DEBIT: "ADJUSTMENT_DEBIT",
+    CREDIT_NOTE_APPLIED: "CREDIT_NOTE_APPLIED",
+  },
+  LedgerReferenceType: {
+    INVOICE: "INVOICE",
+    PAYMENT_RECORD: "PAYMENT_RECORD",
+    CREDIT_TRANSACTION: "CREDIT_TRANSACTION",
+  },
+}));
+
 // Import modules after mocking
 const prisma = (await import("../../../../src/prismaClient.js")).default as any;
 const { sendInvoiceEmail } = (await import(

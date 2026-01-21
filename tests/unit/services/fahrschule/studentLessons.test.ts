@@ -20,6 +20,12 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     bookingRequest: {
       update: jest.fn(),
     },
+    invoice_line_items: {
+      findFirst: jest.fn(),
+    },
+    lessonRating: {
+      findUnique: jest.fn(),
+    },
   },
 }));
 
@@ -185,6 +191,8 @@ describe("StudentLessons Service", () => {
   describe("getStudentLessonById", () => {
     it("should return a single lesson by ID", async () => {
       prisma.trainingAppointment.findFirst.mockResolvedValue(mockAppointment);
+      prisma.invoice_line_items.findFirst.mockResolvedValue(null);
+      prisma.lessonRating.findUnique.mockResolvedValue(null);
 
       const result = await studentLessonsService.getStudentLessonById("appointment-1", "student-1");
 

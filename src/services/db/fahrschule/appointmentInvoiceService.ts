@@ -14,7 +14,7 @@ import { getInvoicePDFService } from "./invoiceService.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { NotFoundError } from "@/middleware/appError.js";
 import { createGutschriftForRefund, generateAndStoreGutschriftPDF } from "./gutschriftService.js";
-import { syncBenefactorFinancials } from "./reconciliation/index.js";
+import { syncBenefactorFinancials, syncStudentFinancials } from "./reconciliation/index.js";
 
 // German VAT rate
 const TAX_RATE = new Decimal(0.19);
@@ -988,19 +988,13 @@ export async function processAppointmentCancellationRefund(
           },
         });
 
-        // 2. Credit the payer's balance
+        // 2. Sync payer's financials from first principles
         if (benefactorId) {
-          await tx.benefactor.update({
-            where: { id: benefactorId },
-            data: { balance: { increment: amountPaid } },
-          });
-          console.log(`💰 Credited ${amountPaid} to benefactor ${benefactorId}`);
+          await syncBenefactorFinancials(benefactorId, tx);
+          console.log(`💰 Synced financials for benefactor ${benefactorId} after refund`);
         } else if (studentId) {
-          await tx.student.update({
-            where: { id: studentId },
-            data: { balance: { increment: amountPaid } },
-          });
-          console.log(`💰 Credited ${amountPaid} to student ${studentId}`);
+          await syncStudentFinancials(studentId, tx);
+          console.log(`💰 Synced financials for student ${studentId} after refund`);
         }
 
         // 3. Void the original invoice

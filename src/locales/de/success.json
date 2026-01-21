@@ -358,5 +358,11 @@
     "created": "Notiz erfolgreich erstellt",
     "updated": "Notiz erfolgreich aktualisiert",
     "deleted": "Notiz erfolgreich gelöscht"
+  },
+  "issueReport": {
+    "created": "Fehlermeldung erfolgreich übermittelt",
+    "createdWithJira": "Fehlermeldung erfolgreich übermittelt. Ticket: {{ticketKey}}",
+    "retrieved": "Fehlermeldung erfolgreich abgerufen",
+    "listRetrieved": "Fehlermeldungen erfolgreich abgerufen"
   }
 }

@@ -2,7 +2,7 @@
  * Benefactor Financials Service
  *
  * Provides functions to recalculate and sync benefactor financial fields
- * (balance, to_pay, paid, total) based on actual invoices and payments.
+ * (balance, to_pay, paid) based on actual invoices and payments.
  */
 
 import { Decimal } from "@prisma/client/runtime/library";
@@ -112,7 +112,6 @@ export async function syncBenefactorFinancials(
       balance: financials.balance,
       to_pay: financials.totalToPay,
       paid: financials.totalPaid,
-      total: financials.totalInvoiced,
     },
   });
 

@@ -729,9 +729,10 @@ describe("Student-Instructor Assignment Flow Integration Tests", () => {
       const result = await studentInstructorService.getAvailableStudentsForInstructor("instructor-1");
 
       expect(result.length).toBeGreaterThan(0);
-      // All returned students should have has_pending_request property
+      // All returned students should have has_own_pending_request and has_other_pending_request properties
       result.forEach((student: any) => {
-        expect(student).toHaveProperty("has_pending_request");
+        expect(student).toHaveProperty("has_own_pending_request");
+        expect(student).toHaveProperty("has_other_pending_request");
       });
     });
 
@@ -755,7 +756,7 @@ describe("Student-Instructor Assignment Flow Integration Tests", () => {
 
       const result = await studentInstructorService.getAvailableStudentsForInstructor("instructor-1");
 
-      expect(result[0].has_pending_request).toBe(true);
+      expect(result[0].has_other_pending_request).toBe(true);
       expect(result[0].pending_request_instructor).toBeDefined();
     });
 

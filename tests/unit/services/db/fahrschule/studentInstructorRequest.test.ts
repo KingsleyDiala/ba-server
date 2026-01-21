@@ -214,7 +214,8 @@ describe("StudentInstructorRequestService", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe("student-1");
-      expect(result[0].has_pending_request).toBe(false);
+      expect(result[0].has_own_pending_request).toBe(false);
+      expect(result[0].has_other_pending_request).toBe(false);
     });
 
     it("should throw error when instructor not found", async () => {
@@ -281,7 +282,7 @@ describe("StudentInstructorRequestService", () => {
         "instructor-1"
       );
 
-      expect(result[0].has_pending_request).toBe(true);
+      expect(result[0].has_other_pending_request).toBe(true);
       expect(result[0].pending_request_instructor).toEqual({
         id: "instructor-3",
         first_name: "Peter",
