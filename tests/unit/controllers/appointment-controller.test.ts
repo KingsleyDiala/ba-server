@@ -523,7 +523,8 @@ describe("Appointment Controller Tests", () => {
         "appointment-1",
         "instructor-1",
         "Great progress!",
-        "en"
+        "en",
+        undefined
       );
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
@@ -549,7 +550,8 @@ describe("Appointment Controller Tests", () => {
         "appointment-1",
         "instructor-1",
         undefined,
-        "en"
+        "en",
+        undefined
       );
     });
 

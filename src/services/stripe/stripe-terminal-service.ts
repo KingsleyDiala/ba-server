@@ -8,6 +8,7 @@ import type Stripe from "stripe";
 import prisma from "../../prismaClient.js";
 import { getStripeClient, validateStripeEnabled } from "./stripe-client.js";
 import { AppError } from "../../middleware/appError.js";
+import { logger } from "../../utils/logger.js";
 
 // ============================================================
 // Types
@@ -76,7 +77,7 @@ export async function createConnectionToken(locationId?: string): Promise<Connec
     };
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Failed to create connection token:", stripeError.message);
+    logger.error("Failed to create connection token:", new Error(stripeError.message));
     throw new AppError("Failed to initialize terminal connection", 500);
   }
 }
@@ -129,7 +130,7 @@ export async function createTerminalLocation(
     };
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Failed to create terminal location:", stripeError.message);
+    logger.error("Failed to create terminal location:", new Error(stripeError.message));
     throw new AppError("Failed to create terminal location", 500);
   }
 }
@@ -159,7 +160,7 @@ export async function listTerminalLocations(): Promise<TerminalLocation[]> {
     }));
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Failed to list terminal locations:", stripeError.message);
+    logger.error("Failed to list terminal locations:", new Error(stripeError.message));
     throw new AppError("Failed to list terminal locations", 500);
   }
 }
@@ -200,7 +201,7 @@ export async function getTerminalLocation(locationId: string): Promise<TerminalL
       throw error;
     }
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Failed to get terminal location:", stripeError.message);
+    logger.error("Failed to get terminal location:", new Error(stripeError.message));
     throw new AppError("Terminal location not found", 404);
   }
 }
@@ -233,7 +234,7 @@ export async function deleteTerminalLocation(locationId: string): Promise<void> 
     if (stripeError.code === "resource_missing") {
       return; // Already deleted
     }
-    console.error("Failed to delete terminal location:", stripeError.message);
+    logger.error("Failed to delete terminal location:", new Error(stripeError.message));
     throw new AppError("Failed to delete terminal location", 500);
   }
 }
@@ -262,7 +263,7 @@ export async function captureTerminalPayment(
     };
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Failed to capture terminal payment:", stripeError.message);
+    logger.error("Failed to capture terminal payment:", new Error(stripeError.message));
 
     if (stripeError.code === "payment_intent_unexpected_state") {
       throw new AppError("Payment has already been processed", 400);
@@ -290,7 +291,7 @@ export async function cancelTerminalPayment(paymentIntentId: string): Promise<vo
       return;
     }
 
-    console.error("Failed to cancel terminal payment:", stripeError.message);
+    logger.error("Failed to cancel terminal payment:", new Error(stripeError.message));
     throw new AppError("Failed to cancel payment", 500);
   }
 }

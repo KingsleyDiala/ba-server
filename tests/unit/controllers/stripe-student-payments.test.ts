@@ -31,6 +31,9 @@ jest.unstable_mockModule("../../../src/prismaClient.js", () => ({
       findFirst: jest.fn(),
       findUnique: mockFindUniquePaymentMethod,
     },
+    stripeSepaBankAccount: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     student: {
       findUnique: mockFindUniqueStudent,
     },
@@ -41,11 +44,39 @@ jest.unstable_mockModule("../../../src/prismaClient.js", () => ({
 
 // Mock Stripe services
 const mockCreatePaymentIntent = jest.fn();
+const mockGetStripeConfig = jest.fn().mockResolvedValue({
+  enabled: true,
+  testMode: true,
+  publishableKey: "pk_test_123",
+  terminalLocationId: null,
+  feeAbsorbedBy: "company",
+  applePayEnabled: true,
+  googlePayEnabled: true,
+  cardEnabled: true,
+  sepaEnabled: true,
+  klarnaEnabled: true,
+  paypalEnabled: true,
+});
 jest.unstable_mockModule("../../../src/services/stripe/index.js", () => ({
   __esModule: true,
-  getStripeConfig: jest.fn(),
+  getStripeConfig: mockGetStripeConfig,
   getPublishableKey: jest.fn(),
   clearStripeClientCache: jest.fn(),
+  validateStripeEnabled: jest.fn(),
+  isTestMode: jest.fn(),
+  STRIPE_FEE_RATES: {
+    card: { percentage: 1.5, fixed: 25 },
+    sepa: { percentage: 0, fixed: 35 },
+  },
+  calculateStripeFee: jest.fn((amount, method) => {
+    const rates = method === "sepa" ? { percentage: 0, fixed: 35 } : { percentage: 1.5, fixed: 25 };
+    return Math.round((amount * rates.percentage) / 100) + rates.fixed;
+  }),
+  calculatePaymentAmounts: jest.fn((amount, method, absorbedBy) => ({
+    invoiceAmount: amount,
+    fee: absorbedBy === "student" ? 25 : 0,
+    totalAmount: absorbedBy === "student" ? amount + 25 : amount,
+  })),
   getOrCreateCustomerForStudent: jest.fn(),
   getOrCreateCustomerForBenefactor: jest.fn(),
   getCustomerForStudent: jest.fn(),
@@ -53,22 +84,40 @@ jest.unstable_mockModule("../../../src/services/stripe/index.js", () => ({
   createTerminalPaymentIntent: jest.fn(),
   createSetupIntent: jest.fn(),
   syncSetupIntentPaymentMethod: jest.fn(),
+  createSepaSetupIntent: jest.fn(),
+  syncSepaSetupIntentPaymentMethod: jest.fn(),
+  createPaymentSheetParams: jest.fn(),
   getPaymentIntentById: jest.fn(),
+  getPaymentIntentByStripeId: jest.fn(),
   cancelPaymentIntent: jest.fn(),
+  updatePaymentIntentStatus: jest.fn(),
+  linkPaymentIntentToRecord: jest.fn(),
+  getPaymentIntentsForCustomer: jest.fn(),
+  getPaymentIntentsForStudent: jest.fn(),
   createConnectionToken: jest.fn(),
   createTerminalLocation: jest.fn(),
   listTerminalLocations: jest.fn(),
+  getTerminalLocation: jest.fn(),
+  deleteTerminalLocation: jest.fn(),
   getTerminalConfig: jest.fn(),
   captureTerminalPayment: jest.fn(),
   cancelTerminalPayment: jest.fn(),
   createRefund: jest.fn(),
   getRefundById: jest.fn(),
+  getRefundByStripeId: jest.fn(),
   getRefundsForPaymentIntent: jest.fn(),
   getRecentRefunds: jest.fn(),
+  syncRefundStatus: jest.fn(),
   createPayNowLink: jest.fn(),
+  createReusablePaymentLink: jest.fn(),
   getCheckoutSession: jest.fn(),
+  linkCheckoutToPaymentIntent: jest.fn(),
+  expireCheckoutSession: jest.fn(),
+  deactivatePaymentLink: jest.fn(),
   verifyWebhookSignature: jest.fn(),
   processWebhookEvent: jest.fn(),
+  getUnprocessedEvents: jest.fn(),
+  retryWebhookEvent: jest.fn(),
 }));
 
 // Mock translation helpers with full error message support
@@ -293,17 +342,20 @@ describe("Stripe Student Payment Endpoints", () => {
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
-        data: expect.arrayContaining([
-          expect.objectContaining({
-            id: "pm_1",
-            cardBrand: "visa",
-            cardLast4: "4242",
-          }),
-        ]),
+        data: {
+          cards: expect.arrayContaining([
+            expect.objectContaining({
+              id: "pm_1",
+              cardBrand: "visa",
+              cardLast4: "4242",
+            }),
+          ]),
+          sepaBankAccounts: expect.any(Array),
+        },
       });
     });
 
-    it("should return empty array when student has no Stripe customer", async () => {
+    it("should return empty arrays when student has no Stripe customer", async () => {
       mockFindFirstCustomer.mockResolvedValue(null);
       mockReq.params = { studentId: "student_123" };
 
@@ -311,7 +363,10 @@ describe("Stripe Student Payment Endpoints", () => {
 
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
-        data: [],
+        data: {
+          cards: [],
+          sepaBankAccounts: [],
+        },
       });
     });
 

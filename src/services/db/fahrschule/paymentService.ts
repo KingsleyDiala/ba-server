@@ -28,6 +28,7 @@ import {
   LedgerEntryType,
   LedgerReferenceType,
   syncStudentFinancials,
+  syncBenefactorFinancials,
 } from "./reconciliation/index.js";
 
 /**
@@ -301,6 +302,7 @@ type InvoicePaymentResult = {
 
 /**
  * Create a deduction (charge for service)
+ * Syncs financials for both the student and any benefactors covering the charge
  */
 async function createDeductionService(data: DeductionInput) {
   const student = await prisma.student.findUnique({ where: { id: data.student_id } });
@@ -326,7 +328,7 @@ async function createDeductionService(data: DeductionInput) {
   const studentAmount = amount.minus(totalBenefactorCoverage);
 
   const result = await prisma.$transaction(async tx => {
-    // Create main deduction transaction
+    // Create main deduction transaction for student portion
     const transaction = await tx.creditTransaction.create({
       data: {
         student: { connect: { id: data.student_id } },
@@ -357,11 +359,23 @@ async function createDeductionService(data: DeductionInput) {
     // Sync student financials (balance, paid, to_pay) from first principles
     await syncStudentFinancials(data.student_id, tx);
 
-    // Update last transaction timestamp
+    // Update last transaction timestamp for student
     await tx.student.update({
       where: { id: data.student_id },
       data: { last_transaction_at: new Date() },
     });
+
+    // Sync benefactor financials for each benefactor that covered part of the charge
+    const uniqueBenefactorIds = [...new Set(benefactorCoverage.map(c => c.benefactorId))];
+    for (const benefactorId of uniqueBenefactorIds) {
+      await syncBenefactorFinancials(benefactorId, tx);
+
+      // Update last transaction timestamp for benefactor
+      await tx.benefactor.update({
+        where: { id: benefactorId },
+        data: { last_transaction_at: new Date() },
+      });
+    }
 
     return transaction;
   });
@@ -748,15 +762,24 @@ async function createInvoiceService(
 
 /**
  * Record a payment against an invoice
+ * Handles both student invoices (student_id) and benefactor invoices (benefactor_id)
  */
 async function recordInvoicePaymentService(data: InvoicePaymentInput) {
   const invoice = await prisma.trainingInvoice.findUnique({
     where: { id: data.invoice_id },
-    include: { student: true },
+    include: { student: true, benefactor: true },
   });
 
   if (!invoice) {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Invoice"));
+  }
+
+  // Determine payer type: student or benefactor
+  const isStudentInvoice = !!invoice.student_id;
+  const isBenefactorInvoice = !!invoice.benefactor_id;
+
+  if (!isStudentInvoice && !isBenefactorInvoice) {
+    throw new BadRequestError("Invoice must have either a student or benefactor");
   }
 
   const paymentAmount = new Decimal(data.amount);
@@ -770,10 +793,11 @@ async function recordInvoicePaymentService(data: InvoicePaymentInput) {
   }
 
   const result = await prisma.$transaction(async tx => {
-    // Create payment transaction
+    // Create payment transaction - link to correct entity (student OR benefactor)
     const transaction = await tx.creditTransaction.create({
       data: {
-        student: invoice.student_id ? { connect: { id: invoice.student_id } } : undefined,
+        student: isStudentInvoice ? { connect: { id: invoice.student_id! } } : undefined,
+        benefactor: isBenefactorInvoice ? { connect: { id: invoice.benefactor_id! } } : undefined,
         invoice: { connect: { id: data.invoice_id } },
         type: "TOP_UP",
         amount: paymentAmount,
@@ -801,13 +825,21 @@ async function recordInvoicePaymentService(data: InvoicePaymentInput) {
       },
     });
 
-    // Sync student financials (balance, paid, to_pay) from first principles
-    if (invoice.student_id) {
-      await syncStudentFinancials(invoice.student_id, tx);
+    // Sync financials based on payer type
+    if (isStudentInvoice) {
+      await syncStudentFinancials(invoice.student_id!, tx);
 
-      // Update last transaction timestamp
+      // Update last transaction timestamp for student
       await tx.student.update({
-        where: { id: invoice.student_id },
+        where: { id: invoice.student_id! },
+        data: { last_transaction_at: new Date() },
+      });
+    } else if (isBenefactorInvoice) {
+      await syncBenefactorFinancials(invoice.benefactor_id!, tx);
+
+      // Update last transaction timestamp for benefactor
+      await tx.benefactor.update({
+        where: { id: invoice.benefactor_id! },
         data: { last_transaction_at: new Date() },
       });
     }
@@ -815,8 +847,8 @@ async function recordInvoicePaymentService(data: InvoicePaymentInput) {
     return transaction;
   });
 
-  // Clear booking restriction if applicable
-  if (invoice.student_id) {
+  // Clear booking restriction if applicable (only for student invoices)
+  if (isStudentInvoice && invoice.student_id) {
     await clearBookingRestrictionService(invoice.student_id);
   }
 

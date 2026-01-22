@@ -125,9 +125,15 @@ const HOURS_MILESTONES = [5, 10, 20, 30];
  * Determine skill status based on progress percentage
  */
 function getSkillStatus(progress: number): SkillStatus {
-  if (progress >= MASTERED_THRESHOLD) return "mastered";
-  if (progress >= IN_PROGRESS_THRESHOLD) return "in_progress";
-  if (progress > 0) return "needs_practice";
+  if (progress >= MASTERED_THRESHOLD) {
+    return "mastered";
+  }
+  if (progress >= IN_PROGRESS_THRESHOLD) {
+    return "in_progress";
+  }
+  if (progress > 0) {
+    return "needs_practice";
+  }
   return "not_started";
 }
 

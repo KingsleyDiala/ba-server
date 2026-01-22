@@ -8,6 +8,7 @@ import Stripe from "stripe";
 import prisma from "../../prismaClient.js";
 import { decrypt } from "../../utils/crypto-utils.js";
 import { AppError } from "../../middleware/appError.js";
+import { logger } from "../../utils/logger.js";
 
 // Stripe API version - use a specific version for stability
 const STRIPE_API_VERSION = "2025-12-15.clover" as const;
@@ -18,9 +19,79 @@ let stripeConfigCache: {
   enabled: boolean;
   testMode: boolean;
   publishableKey: string | null;
+  feeAbsorbedBy: "company" | "student";
+  // Payment method toggles
+  applePayEnabled: boolean;
+  googlePayEnabled: boolean;
+  cardEnabled: boolean;
+  sepaEnabled: boolean;
+  klarnaEnabled: boolean;
+  paypalEnabled: boolean;
 } | null = null;
 let lastConfigFetch = 0;
 const CONFIG_CACHE_TTL = 60000; // 1 minute cache
+
+/**
+ * Stripe fee structure for EU payments
+ * These are approximate rates - actual fees may vary slightly
+ */
+export const STRIPE_FEE_RATES = {
+  // Card payments (including Apple Pay, Google Pay): 1.5% + €0.25
+  card: { percentage: 1.5, fixed: 25 }, // fixed in cents
+  // SEPA Direct Debit: €0.35 flat
+  sepa: { percentage: 0, fixed: 35 }, // fixed in cents
+} as const;
+
+export type PaymentMethodType = "card" | "sepa";
+
+/**
+ * Calculate Stripe processing fee for a given amount and payment method
+ * @param amountInCents - The invoice amount in cents
+ * @param methodType - The payment method type ("card" or "sepa")
+ * @returns Fee amount in cents
+ */
+export function calculateStripeFee(
+  amountInCents: number,
+  methodType: PaymentMethodType = "card"
+): number {
+  const rates = STRIPE_FEE_RATES[methodType];
+  const percentageFee = Math.round((amountInCents * rates.percentage) / 100);
+  return percentageFee + rates.fixed;
+}
+
+/**
+ * Calculate total amount including fee when student absorbs
+ * @param invoiceAmountInCents - The original invoice amount in cents
+ * @param methodType - The payment method type
+ * @param feeAbsorbedBy - Who absorbs the fee
+ * @returns Object with breakdown: invoiceAmount, fee, totalAmount (all in cents)
+ */
+export function calculatePaymentAmounts(
+  invoiceAmountInCents: number,
+  methodType: PaymentMethodType = "card",
+  feeAbsorbedBy: "company" | "student" = "company"
+): {
+  invoiceAmount: number;
+  fee: number;
+  totalAmount: number;
+} {
+  if (feeAbsorbedBy === "company") {
+    // Company absorbs fees - student pays only invoice amount
+    return {
+      invoiceAmount: invoiceAmountInCents,
+      fee: 0,
+      totalAmount: invoiceAmountInCents,
+    };
+  }
+
+  // Student absorbs fees - calculate and add fee
+  const fee = calculateStripeFee(invoiceAmountInCents, methodType);
+  return {
+    invoiceAmount: invoiceAmountInCents,
+    fee,
+    totalAmount: invoiceAmountInCents + fee,
+  };
+}
 
 /**
  * Gets the Stripe configuration from CompanySettings
@@ -31,6 +102,14 @@ export async function getStripeConfig(): Promise<{
   testMode: boolean;
   publishableKey: string | null;
   terminalLocationId: string | null;
+  feeAbsorbedBy: "company" | "student";
+  // Payment method toggles
+  applePayEnabled: boolean;
+  googlePayEnabled: boolean;
+  cardEnabled: boolean;
+  sepaEnabled: boolean;
+  klarnaEnabled: boolean;
+  paypalEnabled: boolean;
 }> {
   const now = Date.now();
 
@@ -48,6 +127,14 @@ export async function getStripeConfig(): Promise<{
       stripe_test_mode: true,
       stripe_publishable_key: true,
       stripe_terminal_location_id: true,
+      stripe_fee_absorbed_by: true,
+      // Payment method toggles
+      stripe_apple_pay_enabled: true,
+      stripe_google_pay_enabled: true,
+      stripe_card_enabled: true,
+      stripe_sepa_enabled: true,
+      stripe_klarna_enabled: true,
+      stripe_paypal_enabled: true,
     },
   });
 
@@ -57,14 +144,31 @@ export async function getStripeConfig(): Promise<{
       testMode: true,
       publishableKey: null,
       terminalLocationId: null,
+      feeAbsorbedBy: "company",
+      applePayEnabled: true,
+      googlePayEnabled: true,
+      cardEnabled: true,
+      sepaEnabled: true,
+      klarnaEnabled: true,
+      paypalEnabled: true,
     };
   }
+
+  // Ensure feeAbsorbedBy is valid, default to "company"
+  const feeAbsorbedBy = settings.stripe_fee_absorbed_by === "student" ? "student" : "company";
 
   // Update cache
   stripeConfigCache = {
     enabled: settings.stripe_enabled,
     testMode: settings.stripe_test_mode,
     publishableKey: settings.stripe_publishable_key,
+    feeAbsorbedBy,
+    applePayEnabled: settings.stripe_apple_pay_enabled,
+    googlePayEnabled: settings.stripe_google_pay_enabled,
+    cardEnabled: settings.stripe_card_enabled,
+    sepaEnabled: settings.stripe_sepa_enabled,
+    klarnaEnabled: settings.stripe_klarna_enabled,
+    paypalEnabled: settings.stripe_paypal_enabled,
   };
   lastConfigFetch = now;
 
@@ -73,6 +177,13 @@ export async function getStripeConfig(): Promise<{
     testMode: settings.stripe_test_mode,
     publishableKey: settings.stripe_publishable_key,
     terminalLocationId: settings.stripe_terminal_location_id,
+    feeAbsorbedBy,
+    applePayEnabled: settings.stripe_apple_pay_enabled,
+    googlePayEnabled: settings.stripe_google_pay_enabled,
+    cardEnabled: settings.stripe_card_enabled,
+    sepaEnabled: settings.stripe_sepa_enabled,
+    klarnaEnabled: settings.stripe_klarna_enabled,
+    paypalEnabled: settings.stripe_paypal_enabled,
   };
 }
 
@@ -112,7 +223,7 @@ export async function getStripeClient(): Promise<Stripe> {
   try {
     secretKey = decrypt(settings.stripe_secret_key);
   } catch (error) {
-    console.error("Failed to decrypt Stripe secret key:", error);
+    logger.error("Failed to decrypt Stripe secret key:", error as Error);
     throw new AppError("Failed to decrypt Stripe configuration", 500);
   }
 
@@ -195,4 +306,7 @@ export default {
   clearStripeClientCache,
   validateStripeEnabled,
   isTestMode,
+  calculateStripeFee,
+  calculatePaymentAmounts,
+  STRIPE_FEE_RATES,
 };

@@ -27,6 +27,7 @@ export { creditNoteEmail, creditNoteEmailPlainText } from "./credit-note.js";
 export { invoiceVoidEmail, invoiceVoidEmailPlainText } from "./invoice-void.js";
 export { receiptEmail, receiptEmailPlainText } from "./receipt.js";
 export { gutschriftEmail, gutschriftEmailPlainText } from "./gutschrift.js";
+export { paymentFailedEmail, paymentFailedEmailPlainText } from "./payment-failed.js";
 
 // Template functions - Lessons
 export { lessonBookedEmail, lessonBookedEmailPlainText } from "./lesson-booked.js";
@@ -68,6 +69,7 @@ export type {
   InvoiceVoidEmailData,
   ReceiptEmailData,
   GutschriftEmailData,
+  PaymentFailedEmailData,
   // Lesson types
   LessonBookedEmailData,
   LessonReminderEmailData,

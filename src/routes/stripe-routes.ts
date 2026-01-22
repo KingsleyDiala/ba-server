@@ -21,6 +21,10 @@ import {
   // Setup Intents (Save Card)
   createSetupIntentEndpoint,
   syncSetupIntentEndpoint,
+  // SEPA Setup Intents (Save Bank Account)
+  createSepaSetupIntentEndpoint,
+  syncSepaSetupIntentEndpoint,
+  deleteSepaBankAccountEndpoint,
   // Terminal
   createTerminalConnectionToken,
   createTerminalPaymentIntentEndpoint,
@@ -39,6 +43,7 @@ import {
   // Student Payments
   getPayableInvoicesEndpoint,
   getStudentPaymentMethodsEndpoint,
+  createPaymentSheetEndpoint,
   payStudentInvoiceEndpoint,
   // Payment Methods
   deletePaymentMethodEndpoint,
@@ -47,6 +52,7 @@ import {
   handleWebhook,
 } from "../controllers/stripe-controller.js";
 import { authenticateAccount, requirePermissions } from "../middleware/account-auth-middleware.js";
+import { requireStripeEnabled } from "../middleware/stripe-middleware.js";
 import { PERMISSIONS } from "../constants/rbac.js";
 
 const router = express.Router();
@@ -66,23 +72,39 @@ router.post(
   saveConfig
 );
 
-// GET /api/stripe/publishable-key - Get publishable key for SDK (requires auth)
-router.get("/publishable-key", authenticateAccount, getPublishableKeyEndpoint);
+// GET /api/stripe/publishable-key - Get publishable key for SDK (requires auth + Stripe enabled)
+router.get(
+  "/publishable-key",
+  authenticateAccount,
+  requireStripeEnabled,
+  getPublishableKeyEndpoint
+);
 
 // ============================================================
 // Customer Routes
 // ============================================================
 
 // POST /api/stripe/customers/student/:studentId - Get or create customer for student
-router.post("/customers/student/:studentId", authenticateAccount, getOrCreateStudentCustomer);
+router.post(
+  "/customers/student/:studentId",
+  authenticateAccount,
+  requireStripeEnabled,
+  getOrCreateStudentCustomer
+);
 
 // GET /api/stripe/customers/student/:studentId - Get customer for student
-router.get("/customers/student/:studentId", authenticateAccount, getStudentCustomer);
+router.get(
+  "/customers/student/:studentId",
+  authenticateAccount,
+  requireStripeEnabled,
+  getStudentCustomer
+);
 
 // POST /api/stripe/customers/benefactor/:benefactorId - Get or create customer for benefactor
 router.post(
   "/customers/benefactor/:benefactorId",
   authenticateAccount,
+  requireStripeEnabled,
   getOrCreateBenefactorCustomer
 );
 
@@ -91,44 +113,108 @@ router.post(
 // ============================================================
 
 // POST /api/stripe/payment-intents - Create payment intent
-router.post("/payment-intents", authenticateAccount, createPaymentIntentEndpoint);
+router.post(
+  "/payment-intents",
+  authenticateAccount,
+  requireStripeEnabled,
+  createPaymentIntentEndpoint
+);
 
 // GET /api/stripe/payment-intents/:id - Get payment intent
-router.get("/payment-intents/:id", authenticateAccount, getPaymentIntent);
+router.get("/payment-intents/:id", authenticateAccount, requireStripeEnabled, getPaymentIntent);
 
 // POST /api/stripe/payment-intents/:id/cancel - Cancel payment intent
-router.post("/payment-intents/:id/cancel", authenticateAccount, cancelPaymentIntentEndpoint);
+router.post(
+  "/payment-intents/:id/cancel",
+  authenticateAccount,
+  requireStripeEnabled,
+  cancelPaymentIntentEndpoint
+);
 
 // GET /api/stripe/payment-intents/:id/refunds - Get refunds for payment intent
-router.get("/payment-intents/:id/refunds", authenticateAccount, getPaymentIntentRefunds);
+router.get(
+  "/payment-intents/:id/refunds",
+  authenticateAccount,
+  requireStripeEnabled,
+  getPaymentIntentRefunds
+);
 
 // ============================================================
 // Setup Intent Routes (Save Card)
 // ============================================================
 
 // POST /api/stripe/setup-intents - Create setup intent to save a card
-router.post("/setup-intents", authenticateAccount, createSetupIntentEndpoint);
+router.post("/setup-intents", authenticateAccount, requireStripeEnabled, createSetupIntentEndpoint);
 
 // POST /api/stripe/setup-intents/:setupIntentId/sync - Sync setup intent payment method to database
-router.post("/setup-intents/:setupIntentId/sync", authenticateAccount, syncSetupIntentEndpoint);
+router.post(
+  "/setup-intents/:setupIntentId/sync",
+  authenticateAccount,
+  requireStripeEnabled,
+  syncSetupIntentEndpoint
+);
+
+// ============================================================
+// SEPA Setup Intent Routes (Save Bank Account)
+// ============================================================
+
+// POST /api/stripe/sepa/setup-intents - Create SEPA setup intent to save a bank account
+router.post(
+  "/sepa/setup-intents",
+  authenticateAccount,
+  requireStripeEnabled,
+  createSepaSetupIntentEndpoint
+);
+
+// POST /api/stripe/sepa/setup-intents/:setupIntentId/sync - Sync SEPA setup intent payment method to database
+router.post(
+  "/sepa/setup-intents/:setupIntentId/sync",
+  authenticateAccount,
+  requireStripeEnabled,
+  syncSepaSetupIntentEndpoint
+);
+
+// DELETE /api/stripe/sepa/bank-accounts/:bankAccountId - Delete a saved SEPA bank account
+router.delete(
+  "/sepa/bank-accounts/:bankAccountId",
+  authenticateAccount,
+  requireStripeEnabled,
+  deleteSepaBankAccountEndpoint
+);
 
 // ============================================================
 // Terminal / Tap to Pay Routes
 // ============================================================
 
 // POST /api/stripe/terminal/connection-token - Get Terminal SDK connection token
-router.post("/terminal/connection-token", authenticateAccount, createTerminalConnectionToken);
+router.post(
+  "/terminal/connection-token",
+  authenticateAccount,
+  requireStripeEnabled,
+  createTerminalConnectionToken
+);
 
 // GET /api/stripe/terminal/config - Get Terminal configuration
-router.get("/terminal/config", authenticateAccount, getTerminalConfigEndpoint);
+router.get(
+  "/terminal/config",
+  authenticateAccount,
+  requireStripeEnabled,
+  getTerminalConfigEndpoint
+);
 
 // POST /api/stripe/terminal/payment-intents - Create Terminal payment intent
-router.post("/terminal/payment-intents", authenticateAccount, createTerminalPaymentIntentEndpoint);
+router.post(
+  "/terminal/payment-intents",
+  authenticateAccount,
+  requireStripeEnabled,
+  createTerminalPaymentIntentEndpoint
+);
 
 // POST /api/stripe/terminal/payment-intents/:id/capture - Capture Terminal payment
 router.post(
   "/terminal/payment-intents/:id/capture",
   authenticateAccount,
+  requireStripeEnabled,
   captureTerminalPaymentEndpoint
 );
 
@@ -136,6 +222,7 @@ router.post(
 router.post(
   "/terminal/payment-intents/:id/cancel",
   authenticateAccount,
+  requireStripeEnabled,
   cancelTerminalPaymentEndpoint
 );
 
@@ -143,12 +230,18 @@ router.post(
 router.post(
   "/terminal/locations",
   authenticateAccount,
+  requireStripeEnabled,
   requirePermissions(PERMISSIONS.MANAGE_COMPANY_SETTINGS),
   createTerminalLocationEndpoint
 );
 
 // GET /api/stripe/terminal/locations - List Terminal locations
-router.get("/terminal/locations", authenticateAccount, listTerminalLocationsEndpoint);
+router.get(
+  "/terminal/locations",
+  authenticateAccount,
+  requireStripeEnabled,
+  listTerminalLocationsEndpoint
+);
 
 // ============================================================
 // Refund Routes
@@ -158,6 +251,7 @@ router.get("/terminal/locations", authenticateAccount, listTerminalLocationsEndp
 router.post(
   "/refunds",
   authenticateAccount,
+  requireStripeEnabled,
   requirePermissions(PERMISSIONS.MANAGE_PAYMENTS),
   createRefundEndpoint
 );
@@ -166,22 +260,28 @@ router.post(
 router.get(
   "/refunds",
   authenticateAccount,
+  requireStripeEnabled,
   requirePermissions(PERMISSIONS.MANAGE_PAYMENTS),
   getRecentRefundsEndpoint
 );
 
 // GET /api/stripe/refunds/:id - Get refund by ID
-router.get("/refunds/:id", authenticateAccount, getRefund);
+router.get("/refunds/:id", authenticateAccount, requireStripeEnabled, getRefund);
 
 // ============================================================
 // Payment Link Routes
 // ============================================================
 
 // POST /api/stripe/pay-now-links - Create Pay Now link
-router.post("/pay-now-links", authenticateAccount, createPayNowLinkEndpoint);
+router.post("/pay-now-links", authenticateAccount, requireStripeEnabled, createPayNowLinkEndpoint);
 
 // GET /api/stripe/checkout-sessions/:sessionId - Get checkout session status
-router.get("/checkout-sessions/:sessionId", authenticateAccount, getCheckoutSessionEndpoint);
+router.get(
+  "/checkout-sessions/:sessionId",
+  authenticateAccount,
+  requireStripeEnabled,
+  getCheckoutSessionEndpoint
+);
 
 // ============================================================
 // Student Payment Routes
@@ -191,6 +291,7 @@ router.get("/checkout-sessions/:sessionId", authenticateAccount, getCheckoutSess
 router.get(
   "/students/:studentId/invoices/payable",
   authenticateAccount,
+  requireStripeEnabled,
   getPayableInvoicesEndpoint
 );
 
@@ -198,16 +299,31 @@ router.get(
 router.get(
   "/students/:studentId/payment-methods",
   authenticateAccount,
+  requireStripeEnabled,
   getStudentPaymentMethodsEndpoint
 );
 
+// POST /api/stripe/students/:studentId/payment-sheet - Create Payment Sheet params for mobile
+router.post(
+  "/students/:studentId/payment-sheet",
+  authenticateAccount,
+  requireStripeEnabled,
+  createPaymentSheetEndpoint
+);
+
 // POST /api/stripe/students/:studentId/pay-invoice - Pay invoices with saved card
-router.post("/students/:studentId/pay-invoice", authenticateAccount, payStudentInvoiceEndpoint);
+router.post(
+  "/students/:studentId/pay-invoice",
+  authenticateAccount,
+  requireStripeEnabled,
+  payStudentInvoiceEndpoint
+);
 
 // POST /api/stripe/students/:studentId/default-payment-method - Set default payment method
 router.post(
   "/students/:studentId/default-payment-method",
   authenticateAccount,
+  requireStripeEnabled,
   setDefaultPaymentMethodEndpoint
 );
 
@@ -219,6 +335,7 @@ router.post(
 router.delete(
   "/payment-methods/:paymentMethodId",
   authenticateAccount,
+  requireStripeEnabled,
   deletePaymentMethodEndpoint
 );
 

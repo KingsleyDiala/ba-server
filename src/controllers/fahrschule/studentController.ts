@@ -13,6 +13,7 @@ import {
 } from "@/services/db/fahrschule/students.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 import { createServiceMessages } from "@/utils/service-translation-helper.js";
+import { createTranslationHelpers } from "@/utils/translate.js";
 import { UploadedFile } from "express-fileupload";
 import { BadRequestError } from "@/middleware/appError.js";
 import prisma from "@/prismaClient.js";
@@ -1036,6 +1037,55 @@ const getStudentInvoicesController: RequestHandler = asyncHandler(async (req, re
   }
 });
 
+/**
+ * Get a specific invoice PDF for a student
+ * Allows students to download PDFs of their own invoices
+ */
+const getStudentInvoicePdfController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id: studentId, invoiceId } = req.params;
+    const language = getLanguageFromReq(req);
+    const { tError } = createTranslationHelpers(req);
+
+    // Validate student exists
+    await validateStudents(studentId, language);
+
+    // Verify the invoice belongs to this student
+    const invoice = await prisma.trainingInvoice.findFirst({
+      where: {
+        id: invoiceId,
+        student_id: studentId,
+        deleted_at: null,
+      },
+      select: { id: true },
+    });
+
+    if (!invoice) {
+      res.status(404).json({
+        success: false,
+        message: tError("invoice.notFound"),
+      });
+      return;
+    }
+
+    // Get the PDF using the existing service
+    const { getInvoicePDFService } = await import("@/services/db/fahrschule/invoiceService.js");
+    const pdfBuffer = await getInvoicePDFService(invoiceId);
+
+    // Set response headers for PDF
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": "attachment; filename=invoice.pdf",
+      "Content-Length": pdfBuffer.length.toString(),
+    });
+
+    // Send PDF buffer
+    res.send(pdfBuffer);
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   registerStudent,
   updateStudent,
@@ -1056,5 +1106,6 @@ export {
   removeClassFromStudentController,
   getStudentClassesController,
   getStudentInvoicesController,
+  getStudentInvoicePdfController,
   getStudentProgressController,
 };

@@ -19,6 +19,7 @@ import {
   removeClassFromStudentController,
   getStudentClassesController,
   getStudentInvoicesController,
+  getStudentInvoicePdfController,
   getStudentProgressController,
 } from "@/controllers/fahrschule/studentController.js";
 import {
@@ -235,6 +236,14 @@ studentRoutes.get(
   authenticateAccount,
   requireEntityOwnerOrPermission("id", "READ_INVOICES"),
   asRequestHandler(getStudentInvoicesController)
+);
+
+// Get a specific invoice PDF for a student - allow students to view their own invoice PDFs
+studentRoutes.get(
+  "/:id/invoices/:invoiceId/pdf",
+  authenticateAccount,
+  requireEntityOwnerOrPermission("id", "READ_INVOICES"),
+  asRequestHandler(getStudentInvoicePdfController)
 );
 
 // ============================================================================

@@ -18,6 +18,9 @@ import {
   createTerminalPaymentIntent,
   createSetupIntent,
   syncSetupIntentPaymentMethod,
+  createSepaSetupIntent,
+  syncSepaSetupIntentPaymentMethod,
+  createPaymentSheetParams,
   getPaymentIntentById,
   cancelPaymentIntent,
   createConnectionToken,
@@ -34,6 +37,8 @@ import {
   getCheckoutSession,
   verifyWebhookSignature,
   processWebhookEvent,
+  calculatePaymentAmounts,
+  STRIPE_FEE_RATES,
 } from "@/services/stripe/index.js";
 import { StripePaymentType, StripeRefundDestination } from "@prisma/client";
 import prisma from "@/prismaClient.js";
@@ -65,8 +70,18 @@ export const getConfig = expressAsyncHandler(async (_req: Request, res: Response
       testMode: config.testMode,
       publishableKey: config.publishableKey,
       terminalLocationId: config.terminalLocationId,
+      feeAbsorbedBy: config.feeAbsorbedBy,
+      // Fee rates for client-side calculation (only relevant when student absorbs fees)
+      feeRates: STRIPE_FEE_RATES,
       hasSecretKey: !!settings?.stripe_secret_key,
       hasWebhookSecret: !!settings?.stripe_webhook_secret,
+      // Payment method toggles
+      applePayEnabled: config.applePayEnabled,
+      googlePayEnabled: config.googlePayEnabled,
+      cardEnabled: config.cardEnabled,
+      sepaEnabled: config.sepaEnabled,
+      klarnaEnabled: config.klarnaEnabled,
+      paypalEnabled: config.paypalEnabled,
     },
   });
 });
@@ -79,7 +94,21 @@ export const saveConfig = expressAsyncHandler(async (req: Request, res: Response
   const language = getLanguageFromReq(req);
   const rm = createResponseMessages(language);
 
-  const { enabled, testMode, publishableKey, secretKey, webhookSecret } = req.body;
+  const {
+    enabled,
+    testMode,
+    publishableKey,
+    secretKey,
+    webhookSecret,
+    feeAbsorbedBy,
+    // Payment method toggles
+    applePayEnabled,
+    googlePayEnabled,
+    cardEnabled,
+    sepaEnabled,
+    klarnaEnabled,
+    paypalEnabled,
+  } = req.body;
 
   // Validate key formats if provided
   if (publishableKey) {
@@ -96,6 +125,11 @@ export const saveConfig = expressAsyncHandler(async (req: Request, res: Response
     }
   }
 
+  // Validate feeAbsorbedBy if provided
+  if (feeAbsorbedBy && !["company", "student"].includes(feeAbsorbedBy)) {
+    throw new BadRequestError("Fee absorbed by must be 'company' or 'student'");
+  }
+
   // Prepare update data
   const updateData: {
     stripe_enabled?: boolean;
@@ -103,6 +137,14 @@ export const saveConfig = expressAsyncHandler(async (req: Request, res: Response
     stripe_publishable_key?: string;
     stripe_secret_key?: string;
     stripe_webhook_secret?: string;
+    stripe_fee_absorbed_by?: string;
+    // Payment method toggles
+    stripe_apple_pay_enabled?: boolean;
+    stripe_google_pay_enabled?: boolean;
+    stripe_card_enabled?: boolean;
+    stripe_sepa_enabled?: boolean;
+    stripe_klarna_enabled?: boolean;
+    stripe_paypal_enabled?: boolean;
   } = {};
 
   if (typeof enabled === "boolean") {
@@ -119,6 +161,28 @@ export const saveConfig = expressAsyncHandler(async (req: Request, res: Response
   }
   if (webhookSecret) {
     updateData.stripe_webhook_secret = encrypt(webhookSecret);
+  }
+  if (feeAbsorbedBy) {
+    updateData.stripe_fee_absorbed_by = feeAbsorbedBy;
+  }
+  // Payment method toggles
+  if (typeof applePayEnabled === "boolean") {
+    updateData.stripe_apple_pay_enabled = applePayEnabled;
+  }
+  if (typeof googlePayEnabled === "boolean") {
+    updateData.stripe_google_pay_enabled = googlePayEnabled;
+  }
+  if (typeof cardEnabled === "boolean") {
+    updateData.stripe_card_enabled = cardEnabled;
+  }
+  if (typeof sepaEnabled === "boolean") {
+    updateData.stripe_sepa_enabled = sepaEnabled;
+  }
+  if (typeof klarnaEnabled === "boolean") {
+    updateData.stripe_klarna_enabled = klarnaEnabled;
+  }
+  if (typeof paypalEnabled === "boolean") {
+    updateData.stripe_paypal_enabled = paypalEnabled;
   }
 
   await prisma.companySettings.updateMany({
@@ -384,6 +448,91 @@ export const syncSetupIntentEndpoint = expressAsyncHandler(async (req: Request, 
     data: result,
   });
 });
+
+// ============================================================
+// SEPA Setup Intent Endpoints
+// ============================================================
+
+/**
+ * Create a SEPA setup intent for saving a bank account
+ * POST /api/stripe/sepa/setup-intents
+ */
+export const createSepaSetupIntentEndpoint = expressAsyncHandler(
+  async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const { studentId, accountHolderName, consent } = req.body;
+
+    if (!studentId) {
+      throw new BadRequestError("Student ID is required");
+    }
+
+    if (!accountHolderName || typeof accountHolderName !== "string" || !accountHolderName.trim()) {
+      throw new BadRequestError("Account holder name is required for SEPA");
+    }
+
+    if (!consent || typeof consent.given !== "boolean") {
+      throw new BadRequestError("Consent information is required");
+    }
+
+    if (!consent.given) {
+      throw new BadRequestError("Customer consent is required to save SEPA bank account");
+    }
+
+    // Get IP and User-Agent from request for consent tracking
+    const ipAddress = consent.ipAddress || req.ip || (req.headers["x-forwarded-for"] as string);
+    const userAgent = consent.userAgent || (req.headers["user-agent"] as string);
+
+    const result = await createSepaSetupIntent({
+      studentId,
+      accountHolderName: accountHolderName.trim(),
+      consent: {
+        given: consent.given,
+        ipAddress,
+        userAgent,
+      },
+    });
+
+    res.status(201).json({
+      success: true,
+      message: rm.general.operationCompleted(),
+      data: result,
+    });
+  }
+);
+
+/**
+ * Sync a SEPA setup intent's payment method to our database
+ * Call this after the client confirms the SetupIntent to ensure
+ * the bank account is saved without waiting for webhooks
+ * POST /api/stripe/sepa/setup-intents/:setupIntentId/sync
+ */
+export const syncSepaSetupIntentEndpoint = expressAsyncHandler(
+  async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const { setupIntentId } = req.params;
+    const { studentId } = req.body;
+
+    if (!setupIntentId) {
+      throw new BadRequestError("Setup Intent ID is required");
+    }
+
+    if (!studentId) {
+      throw new BadRequestError("Student ID is required");
+    }
+
+    const result = await syncSepaSetupIntentPaymentMethod(setupIntentId, studentId);
+
+    res.status(200).json({
+      success: true,
+      message: rm.general.operationCompleted(),
+      data: result,
+    });
+  }
+);
 
 // ============================================================
 // Terminal Endpoints
@@ -782,13 +931,16 @@ export const getStudentPaymentMethodsEndpoint = expressAsyncHandler(
     if (!customer) {
       res.status(200).json({
         success: true,
-        data: [],
+        data: {
+          cards: [],
+          sepaBankAccounts: [],
+        },
       });
       return;
     }
 
-    // Get saved payment methods
-    const paymentMethods = await prisma.stripePaymentMethod.findMany({
+    // Get saved card payment methods
+    const cardMethods = await prisma.stripePaymentMethod.findMany({
       where: {
         stripe_customer_id: customer.id,
         is_active: true,
@@ -807,9 +959,31 @@ export const getStudentPaymentMethodsEndpoint = expressAsyncHandler(
       orderBy: [{ is_default: "desc" }, { created_at: "desc" }],
     });
 
-    // Transform for mobile app
-    const transformedMethods = paymentMethods.map(pm => ({
+    // Get saved SEPA bank accounts
+    const sepaBankAccounts = await prisma.stripeSepaBankAccount.findMany({
+      where: {
+        stripe_customer_id: customer.id,
+        is_active: true,
+        removed_at: null,
+      },
+      select: {
+        id: true,
+        stripe_payment_method_id: true,
+        iban_last4: true,
+        bank_name: true,
+        country: true,
+        account_holder_name: true,
+        mandate_status: true,
+        is_default: true,
+        created_at: true,
+      },
+      orderBy: [{ is_default: "desc" }, { created_at: "desc" }],
+    });
+
+    // Transform cards for mobile app
+    const transformedCards = cardMethods.map(pm => ({
       id: pm.id,
+      type: "card" as const,
       stripePaymentMethodId: pm.stripe_payment_method_id,
       cardBrand: pm.card_brand,
       cardLast4: pm.card_last4,
@@ -819,9 +993,26 @@ export const getStudentPaymentMethodsEndpoint = expressAsyncHandler(
       createdAt: pm.created_at.toISOString(),
     }));
 
+    // Transform SEPA bank accounts for mobile app
+    const transformedSepaBankAccounts = sepaBankAccounts.map(ba => ({
+      id: ba.id,
+      type: "sepa_debit" as const,
+      stripePaymentMethodId: ba.stripe_payment_method_id,
+      ibanLast4: ba.iban_last4,
+      bankName: ba.bank_name,
+      country: ba.country,
+      accountHolderName: ba.account_holder_name,
+      mandateStatus: ba.mandate_status,
+      isDefault: ba.is_default,
+      createdAt: ba.created_at.toISOString(),
+    }));
+
     res.status(200).json({
       success: true,
-      data: transformedMethods,
+      data: {
+        cards: transformedCards,
+        sepaBankAccounts: transformedSepaBankAccounts,
+      },
     });
   }
 );
@@ -871,6 +1062,61 @@ export const deletePaymentMethodEndpoint = expressAsyncHandler(
       }
     } catch (error) {
       console.warn("Failed to detach payment method from Stripe:", error);
+      // Continue anyway - local deletion is what matters
+    }
+
+    res.status(200).json({
+      success: true,
+      message: rm.general.dataDeleted(),
+    });
+  }
+);
+
+/**
+ * Delete a saved SEPA bank account
+ * DELETE /api/stripe/sepa/bank-accounts/:bankAccountId
+ */
+export const deleteSepaBankAccountEndpoint = expressAsyncHandler(
+  async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const { bankAccountId } = req.params;
+
+    if (!bankAccountId) {
+      throw new BadRequestError("Bank account ID is required");
+    }
+
+    // Get bank account
+    const bankAccount = await prisma.stripeSepaBankAccount.findUnique({
+      where: { id: bankAccountId },
+      include: {
+        stripe_customer: true,
+      },
+    });
+
+    if (!bankAccount) {
+      throw new NotFoundError("SEPA bank account not found");
+    }
+
+    // Soft delete by marking as removed
+    await prisma.stripeSepaBankAccount.update({
+      where: { id: bankAccountId },
+      data: {
+        is_active: false,
+        removed_at: new Date(),
+      },
+    });
+
+    // Also detach from Stripe (fire and forget - don't fail if this fails)
+    try {
+      const { getStripeClient } = await import("@/services/stripe/stripe-client.js");
+      const stripe = await getStripeClient();
+      if (stripe) {
+        await stripe.paymentMethods.detach(bankAccount.stripe_payment_method_id);
+      }
+    } catch (error) {
+      console.warn("Failed to detach SEPA payment method from Stripe:", error);
       // Continue anyway - local deletion is what matters
     }
 
@@ -974,6 +1220,227 @@ export const setDefaultPaymentMethodEndpoint = expressAsyncHandler(
 );
 
 /**
+ * Create Payment Sheet params for mobile app
+ * Returns all data needed to initialize Stripe Payment Sheet
+ * which supports all enabled payment methods (cards, SEPA, Apple Pay, Google Pay, etc.)
+ * POST /api/stripe/students/:studentId/payment-sheet
+ *
+ * Fee absorption logic:
+ * - If feeAbsorbedBy === "student", the transaction fee is added to the invoice amount
+ * - If feeAbsorbedBy === "company" (default), student pays only the invoice amount
+ */
+export const createPaymentSheetEndpoint = expressAsyncHandler(
+  async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const { studentId } = req.params;
+    const { invoiceIds, amount, description, paymentMethodType = "card" } = req.body;
+
+    console.log(
+      `[Payment Sheet] Request for student ${studentId}, amount: ${amount}, invoiceIds:`,
+      invoiceIds
+    );
+
+    if (!studentId) {
+      throw new BadRequestError("Student ID is required");
+    }
+    if (!amount || amount <= 0) {
+      throw new BadRequestError("Amount must be positive");
+    }
+    if (amount < 0.5) {
+      throw new BadRequestError("Minimum payment amount is €0.50");
+    }
+
+    // Validate payment method type
+    // Klarna and PayPal use card-like fees (~1.4% + €0.25)
+    if (!["card", "sepa", "klarna", "paypal"].includes(paymentMethodType)) {
+      throw new BadRequestError(
+        "Payment method type must be 'card', 'sepa', 'klarna', or 'paypal'"
+      );
+    }
+
+    // For fee calculation, Klarna and PayPal use card fees
+    const feeMethodType = ["klarna", "paypal"].includes(paymentMethodType)
+      ? "card"
+      : paymentMethodType;
+
+    // Get fee absorption config
+    const config = await getStripeConfig();
+    const feeAbsorbedBy = config.feeAbsorbedBy;
+
+    // Payable invoice statuses
+    const PAYABLE_STATUSES = ["SENT", "OVERDUE", "PARTIALLY_PAID"] as const;
+
+    // If invoice IDs provided, validate them
+    if (invoiceIds && Array.isArray(invoiceIds) && invoiceIds.length > 0) {
+      // Use a transaction with row-level locking to prevent race conditions
+      const validation = await prisma.$transaction(
+        async tx => {
+          // Fetch invoices with FOR UPDATE lock
+          const invoices = await tx.$queryRaw<
+            Array<{
+              id: string;
+              invoice_number_formatted: string;
+              balance_due: string;
+              status: string;
+            }>
+          >`
+            SELECT id, invoice_number_formatted, balance_due, status
+            FROM "TrainingInvoice"
+            WHERE id = ANY(${invoiceIds})
+              AND student_id = ${studentId}
+              AND deleted_at IS NULL
+            FOR UPDATE NOWAIT
+          `.catch(error => {
+            if (error.message?.includes("could not obtain lock") || error.code === "55P03") {
+              throw new BadRequestError(rm.error.stripe.concurrent_payment());
+            }
+            throw error;
+          });
+
+          // Verify all requested invoices were found
+          if (invoices.length !== invoiceIds.length) {
+            const foundIds = invoices.map(inv => inv.id);
+            const missingIds = invoiceIds.filter((id: string) => !foundIds.includes(id));
+            throw new BadRequestError(`Invoice(s) not found: ${missingIds.join(", ")}`);
+          }
+
+          // Validate each invoice status
+          for (const invoice of invoices) {
+            if (invoice.status === "PAID") {
+              throw new BadRequestError(
+                rm.error.stripe.invoice_already_fully_paid({
+                  invoiceNumber: invoice.invoice_number_formatted,
+                })
+              );
+            }
+
+            if (!PAYABLE_STATUSES.includes(invoice.status as any)) {
+              throw new BadRequestError(
+                rm.error.stripe.invoice_not_payable({
+                  invoiceNumber: invoice.invoice_number_formatted,
+                  status: invoice.status,
+                })
+              );
+            }
+
+            const balanceDue = Number(invoice.balance_due || 0);
+            if (balanceDue <= 0) {
+              throw new BadRequestError(
+                rm.error.stripe.invoice_already_fully_paid({
+                  invoiceNumber: invoice.invoice_number_formatted,
+                })
+              );
+            }
+          }
+
+          // Calculate total balance (invoice amount in euros)
+          const totalBalance = invoices.reduce((sum, inv) => sum + Number(inv.balance_due || 0), 0);
+
+          // Validate amount matches the invoice balance
+          const tolerance = 0.01;
+          if (Math.abs(amount - totalBalance) > tolerance) {
+            throw new BadRequestError(
+              rm.error.stripe.amount_mismatch({
+                requestedAmount: amount.toFixed(2),
+                actualBalance: totalBalance.toFixed(2),
+              })
+            );
+          }
+
+          return { totalBalance, invoices };
+        },
+        {
+          isolationLevel: "Serializable",
+          timeout: 10000,
+        }
+      );
+
+      // Calculate payment amounts with fee if student absorbs
+      // Convert to cents for fee calculation
+      const invoiceAmountInCents = Math.round(validation.totalBalance * 100);
+      const paymentAmounts = calculatePaymentAmounts(
+        invoiceAmountInCents,
+        feeMethodType as "card" | "sepa",
+        feeAbsorbedBy
+      );
+
+      // Create Payment Sheet params with the total amount (including fee if applicable)
+      let result;
+      try {
+        result = await createPaymentSheetParams({
+          amount: paymentAmounts.totalAmount / 100, // Convert back to euros
+          studentId,
+          invoiceIds,
+          description:
+            description ||
+            `Payment for invoices: ${validation.invoices.map(i => i.invoice_number_formatted).join(", ")}`,
+          // Pass payment method type to skip setup_future_usage for PayPal/Klarna
+          paymentMethodType: paymentMethodType as "card" | "sepa" | "paypal" | "klarna",
+        });
+      } catch (error) {
+        console.error("[Payment Sheet] Failed to create params with invoices:", error);
+        throw error;
+      }
+
+      res.status(201).json({
+        success: true,
+        message: rm.general.operationCompleted(),
+        data: {
+          ...result,
+          // Include fee breakdown for transparency
+          feeBreakdown: {
+            invoiceAmount: paymentAmounts.invoiceAmount / 100, // In euros
+            fee: paymentAmounts.fee / 100, // In euros
+            totalAmount: paymentAmounts.totalAmount / 100, // In euros
+            feeAbsorbedBy,
+          },
+        },
+      });
+    } else {
+      // No invoice validation needed (e.g., adding balance, prepayment)
+      // Calculate payment amounts with fee if student absorbs
+      const amountInCents = Math.round(amount * 100);
+      const paymentAmounts = calculatePaymentAmounts(
+        amountInCents,
+        feeMethodType as "card" | "sepa",
+        feeAbsorbedBy
+      );
+
+      let result;
+      try {
+        result = await createPaymentSheetParams({
+          amount: paymentAmounts.totalAmount / 100, // Convert back to euros
+          studentId,
+          description: description || "BABM Driving School Payment",
+          // Pass payment method type to skip setup_future_usage for PayPal/Klarna
+          paymentMethodType: paymentMethodType as "card" | "sepa" | "paypal" | "klarna",
+        });
+      } catch (error) {
+        console.error("[Payment Sheet] Failed to create params without invoices:", error);
+        throw error;
+      }
+
+      res.status(201).json({
+        success: true,
+        message: rm.general.operationCompleted(),
+        data: {
+          ...result,
+          // Include fee breakdown for transparency
+          feeBreakdown: {
+            invoiceAmount: amountInCents / 100, // In euros
+            fee: paymentAmounts.fee / 100, // In euros
+            totalAmount: paymentAmounts.totalAmount / 100, // In euros
+            feeAbsorbedBy,
+          },
+        },
+      });
+    }
+  }
+);
+
+/**
  * Pay invoices with a saved payment method
  * POST /api/stripe/students/:studentId/pay-invoice
  *
@@ -982,6 +1449,10 @@ export const setDefaultPaymentMethodEndpoint = expressAsyncHandler(
  * - Balance validation (amount must match total balance_due to prevent stale data issues)
  * - Race condition protection with database transactions and row-level locking
  * - Already paid invoice detection
+ *
+ * Fee absorption logic:
+ * - If feeAbsorbedBy === "student", the transaction fee is added to the invoice amount
+ * - If feeAbsorbedBy === "company" (default), student pays only the invoice amount
  */
 export const payStudentInvoiceEndpoint = expressAsyncHandler(
   async (req: Request, res: Response) => {
@@ -989,7 +1460,7 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
     const rm = createResponseMessages(language);
 
     const { studentId } = req.params;
-    const { invoiceIds, paymentMethodId, amount } = req.body;
+    const { invoiceIds, paymentMethodId, amount, paymentMethodType = "card" } = req.body;
 
     if (!studentId) {
       throw new BadRequestError("Student ID is required");
@@ -1006,6 +1477,15 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
     if (amount < 0.5) {
       throw new BadRequestError("Minimum payment amount is €0.50");
     }
+
+    // Validate payment method type
+    if (!["card", "sepa"].includes(paymentMethodType)) {
+      throw new BadRequestError("Payment method type must be 'card' or 'sepa'");
+    }
+
+    // Get fee absorption config
+    const config = await getStripeConfig();
+    const feeAbsorbedBy = config.feeAbsorbedBy;
 
     // Payable invoice statuses
     const PAYABLE_STATUSES = ["SENT", "OVERDUE", "PARTIALLY_PAID"] as const;
@@ -1024,19 +1504,49 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
         }
 
         // Get payment method and verify it belongs to this student
-        const paymentMethod = await tx.stripePaymentMethod.findUnique({
-          where: { id: paymentMethodId },
-          include: {
-            stripe_customer: true,
-          },
-        });
+        // Handle both card payment methods and SEPA bank accounts
+        let stripePaymentMethodId: string;
 
-        if (!paymentMethod) {
-          throw new NotFoundError("Payment method not found");
-        }
+        if (paymentMethodType === "sepa") {
+          // Look up SEPA bank account
+          const sepaBankAccount = await tx.stripeSepaBankAccount.findUnique({
+            where: { id: paymentMethodId },
+            include: {
+              stripe_customer: true,
+            },
+          });
 
-        if (paymentMethod.stripe_customer?.student_id !== studentId) {
-          throw new BadRequestError("Payment method does not belong to this student");
+          if (!sepaBankAccount) {
+            throw new NotFoundError("SEPA bank account not found");
+          }
+
+          if (sepaBankAccount.stripe_customer?.student_id !== studentId) {
+            throw new BadRequestError("SEPA bank account does not belong to this student");
+          }
+
+          if (!sepaBankAccount.is_active || sepaBankAccount.removed_at) {
+            throw new BadRequestError("SEPA bank account is no longer active");
+          }
+
+          stripePaymentMethodId = sepaBankAccount.stripe_payment_method_id;
+        } else {
+          // Look up card payment method
+          const paymentMethod = await tx.stripePaymentMethod.findUnique({
+            where: { id: paymentMethodId },
+            include: {
+              stripe_customer: true,
+            },
+          });
+
+          if (!paymentMethod) {
+            throw new NotFoundError("Payment method not found");
+          }
+
+          if (paymentMethod.stripe_customer?.student_id !== studentId) {
+            throw new BadRequestError("Payment method does not belong to this student");
+          }
+
+          stripePaymentMethodId = paymentMethod.stripe_payment_method_id;
         }
 
         // Fetch invoices with FOR UPDATE lock to prevent concurrent modifications
@@ -1051,8 +1561,8 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
         >`
           SELECT id, invoice_number_formatted, balance_due, status
           FROM "TrainingInvoice"
-          WHERE id = ANY(${invoiceIds}::uuid[])
-            AND student_id = ${studentId}::uuid
+          WHERE id = ANY(${invoiceIds})
+            AND student_id = ${studentId}
             AND deleted_at IS NULL
           FOR UPDATE NOWAIT
         `.catch(error => {
@@ -1102,7 +1612,7 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
           }
         }
 
-        // Calculate total balance from fresh database data
+        // Calculate total balance from fresh database data (invoice amount in euros)
         const totalBalance = invoices.reduce((sum, inv) => sum + Number(inv.balance_due || 0), 0);
 
         // Strict balance validation: amount must match exactly (with small tolerance for floating point)
@@ -1117,13 +1627,22 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
           );
         }
 
+        // Calculate payment amounts with fee if student absorbs
+        const invoiceAmountInCents = Math.round(totalBalance * 100);
+        const paymentAmounts = calculatePaymentAmounts(
+          invoiceAmountInCents,
+          paymentMethodType as "card" | "sepa",
+          feeAbsorbedBy
+        );
+
         // All validations passed, create PaymentIntent with the saved payment method
+        // Use the total amount (with fee if applicable)
         const paymentResult = await createPaymentIntent({
-          amount: totalBalance, // Use calculated balance, not client amount
+          amount: paymentAmounts.totalAmount / 100, // Convert back to euros
           paymentType: StripePaymentType.ONLINE,
           studentId,
           invoiceIds,
-          paymentMethodId: paymentMethod.stripe_payment_method_id,
+          paymentMethodId: stripePaymentMethodId,
           description: `Payment for invoices: ${invoices.map(i => i.invoice_number_formatted).join(", ")}`,
           setupFutureUsage: false,
         });
@@ -1132,6 +1651,7 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
           paymentResult,
           totalBalance,
           invoices,
+          paymentAmounts,
         };
       },
       {
@@ -1152,6 +1672,13 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
         status: result.paymentResult.status,
         amount: result.paymentResult.amount,
         totalInvoiceBalance: result.totalBalance,
+        // Include fee breakdown for transparency
+        feeBreakdown: {
+          invoiceAmount: result.paymentAmounts.invoiceAmount / 100, // In euros
+          fee: result.paymentAmounts.fee / 100, // In euros
+          totalAmount: result.paymentAmounts.totalAmount / 100, // In euros
+          feeAbsorbedBy,
+        },
       },
     });
   }

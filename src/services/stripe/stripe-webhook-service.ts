@@ -6,7 +6,7 @@
 
 import type Stripe from "stripe";
 import { Decimal } from "@prisma/client/runtime/library";
-import { InvoiceStatus, PaymentRecordStatus, Prisma } from "@prisma/client";
+import { InvoiceStatus, PaymentRecordStatus, Prisma, ReceiptType } from "@prisma/client";
 import prisma from "../../prismaClient.js";
 import { getStripeClient } from "./stripe-client.js";
 import { updatePaymentIntentStatus } from "./stripe-payment-service.js";
@@ -20,6 +20,16 @@ import {
   LedgerEntryType,
   LedgerReferenceType,
 } from "../db/fahrschule/reconciliation/index.js";
+import { sendPushNotification } from "../push-notification-service.js";
+import {
+  sendReceiptEmailService,
+  sendPaymentFailedEmailService,
+} from "../db/fahrschule/studentEmailService.js";
+import { getPaymentReceiptPDFService } from "../db/fahrschule/paymentCollectionService.js";
+import { formatGermanNumber, formatGermanDate } from "../db/fahrschule/receiptService.js";
+import { getCompanySettings } from "../db/fahrschule/companySettings.js";
+import { clearBookingRestrictionService } from "../db/fahrschule/paymentReminderService.js";
+import i18next from "../../config/i18n.js";
 
 // ============================================================
 // Types
@@ -147,7 +157,7 @@ export async function processWebhookEvent(event: Stripe.Event): Promise<WebhookP
       },
     });
 
-    console.error(`Webhook processing error for ${eventType}:`, error);
+    logger.error(`Webhook processing error for ${eventType}:`, error as Error);
 
     return {
       processed: false,
@@ -275,8 +285,8 @@ async function handlePaymentIntentSucceeded(paymentIntent: Stripe.PaymentIntent)
   const invoiceIds = (stripePaymentIntentRecord.invoice_ids as string[] | null) ?? [];
   const paymentAmount = new Decimal(stripePaymentIntentRecord.amount);
 
-  // Process the payment within a transaction
-  await prisma.$transaction(
+  // Process the payment within a transaction and capture result
+  const paymentResult = await prisma.$transaction(
     async tx => {
       // Generate payment number
       const paymentNum = await generatePaymentNumber(tx);
@@ -343,6 +353,24 @@ async function handlePaymentIntentSucceeded(paymentIntent: Stripe.PaymentIntent)
         where: { id: stripePaymentIntentRecord.id },
         data: { payment_record_id: paymentRecord.id },
       });
+
+      // Generate receipt number and create PaymentReceipt
+      // This is required for PDF receipt generation
+      const receiptNum = await generateReceiptNumber(tx);
+      await tx.paymentReceipt.create({
+        data: {
+          receipt_number: receiptNum.formatted,
+          receipt_prefix: receiptNum.prefix,
+          receipt_year: receiptNum.year,
+          receipt_sequence: receiptNum.sequence,
+          payment_id: paymentRecord.id,
+          type: ReceiptType.QUITTUNG,
+        },
+      });
+
+      logger.info(
+        `Receipt ${receiptNum.formatted} created for payment ${paymentRecord.payment_number}`
+      );
 
       // Create payment allocations and update invoices
       let remainingFunds = paymentAmount;
@@ -454,9 +482,151 @@ async function handlePaymentIntentSucceeded(paymentIntent: Stripe.PaymentIntent)
           overpaymentCredited: overpaymentAmount.toString(),
         }
       );
+
+      // Return data needed for post-transaction notifications
+      return {
+        paymentRecordId: paymentRecord.id,
+        paymentNumber: paymentRecord.payment_number,
+      };
     },
     { maxWait: 15000, timeout: 30000 }
   );
+
+  // Clear booking restriction for students after successful payment
+  // This is important: when an overdue invoice is paid, the restriction should be lifted
+  if (payerType === "student") {
+    try {
+      const cleared = await clearBookingRestrictionService(payerId);
+      if (cleared) {
+        logger.info(`Booking restriction cleared for student ${payerId} after Stripe payment`);
+      }
+    } catch (error) {
+      // Log but don't fail - payment was successful, restriction clearing is secondary
+      logger.error("Failed to clear booking restriction after Stripe payment:", error as Error);
+    }
+  }
+
+  // Send notifications after transaction completes successfully
+  await sendPaymentSuccessNotifications({
+    paymentRecordId: paymentResult.paymentRecordId,
+    paymentNumber: paymentResult.paymentNumber,
+    payerType,
+    payerId,
+    stripeCustomer,
+    paymentAmount,
+    paymentType: stripePaymentIntentRecord.payment_type || "card",
+  });
+}
+
+/**
+ * Send email receipt for successful payment (no push notification on success)
+ */
+async function sendPaymentSuccessNotifications(params: {
+  paymentRecordId: string;
+  paymentNumber: string;
+  payerType: "student" | "benefactor";
+  payerId: string;
+  stripeCustomer: { student_id: string | null; benefactor_id: string | null };
+  paymentAmount: Decimal;
+  paymentType: string;
+}): Promise<void> {
+  const { paymentRecordId, paymentNumber, payerType, payerId, paymentAmount, paymentType } = params;
+
+  logger.info(`🔔 Starting payment success email notification for ${paymentNumber}`, {
+    paymentRecordId,
+    payerType,
+    payerId,
+    paymentType,
+    amount: paymentAmount.toString(),
+  });
+
+  try {
+    // Get payer details for email
+    let email: string | null = null;
+    let firstName = "";
+    let newBalance = new Decimal(0);
+
+    if (payerType === "student") {
+      const student = await prisma.student.findUnique({
+        where: { id: payerId },
+        select: { id: true, email: true, first_name: true, balance: true },
+      });
+      if (student) {
+        email = student.email;
+        firstName = student.first_name;
+        newBalance = new Decimal(student.balance ?? 0);
+      }
+    } else {
+      const benefactor = await prisma.benefactor.findUnique({
+        where: { id: payerId },
+        select: { email: true, name: true, balance: true },
+      });
+      if (benefactor) {
+        email = benefactor.email;
+        firstName = benefactor.name?.split(" ")[0] || "";
+        newBalance = new Decimal(benefactor.balance ?? 0);
+      }
+    }
+
+    // Get company settings for email
+    const companySettings = await getCompanySettings();
+    const branchName = companySettings.company_name || "Fahrschule";
+
+    // Map payment type to display label
+    const paymentMethodLabels: Record<string, string> = {
+      card: "Kreditkarte",
+      apple_pay: "Apple Pay",
+      google_pay: "Google Pay",
+      sepa: "SEPA-Lastschrift",
+      saved_card: "Gespeicherte Karte",
+      klarna: "Klarna",
+      paypal: "PayPal",
+    };
+    const paymentMethodLabel = paymentMethodLabels[paymentType] || paymentType;
+
+    // Send receipt email with PDF attachment
+    if (email) {
+      logger.info(`📧 Preparing receipt email for ${email}`, {
+        paymentNumber,
+        firstName,
+        amount: formatGermanNumber(paymentAmount.toNumber()),
+        paymentMethod: paymentMethodLabel,
+        newBalance: formatGermanNumber(newBalance.toNumber()),
+        branchName,
+      });
+
+      try {
+        logger.info(`📄 Generating PDF receipt for payment ${paymentRecordId}`);
+        const pdfBuffer = await getPaymentReceiptPDFService(paymentRecordId, "de");
+        logger.info(`📄 PDF receipt generated, size: ${pdfBuffer.length} bytes`);
+
+        await sendReceiptEmailService({
+          email,
+          firstName,
+          receiptNumber: paymentNumber,
+          amount: formatGermanNumber(paymentAmount.toNumber()),
+          paymentMethod: paymentMethodLabel,
+          paymentDate: formatGermanDate(new Date()),
+          newBalance: formatGermanNumber(newBalance.toNumber()),
+          branchName,
+          pdfBuffer,
+          language: "de",
+        });
+
+        logger.info(`📧 Receipt email sent successfully to ${email} for payment ${paymentNumber}`);
+      } catch (emailError) {
+        // Don't fail the webhook if email fails
+        logger.error("❌ Failed to send receipt email:", emailError as Error);
+      }
+    } else {
+      logger.warn(`⚠️ No email found for ${payerType} ${payerId}, skipping receipt email`);
+    }
+
+    // NOTE: No push notification on success - only send push on payment failure
+  } catch (error) {
+    // Log error but don't fail the webhook
+    logger.error("Failed to send payment success email:", error as Error);
+  }
 }
 
 /**
@@ -488,12 +658,157 @@ async function generatePaymentNumber(
   return { prefix, year, sequence, formatted };
 }
 
+/**
+ * Generate a unique receipt number
+ * Format: QU-2026-00001
+ */
+async function generateReceiptNumber(
+  tx: Prisma.TransactionClient
+): Promise<{ prefix: string; year: number; sequence: number; formatted: string }> {
+  const prefix = "QU";
+  const year = new Date().getFullYear();
+
+  const lastReceipt = await tx.paymentReceipt.findFirst({
+    where: {
+      receipt_prefix: prefix,
+      receipt_year: year,
+    },
+    orderBy: {
+      receipt_sequence: "desc",
+    },
+    select: {
+      receipt_sequence: true,
+    },
+  });
+
+  const sequence = (lastReceipt?.receipt_sequence ?? 0) + 1;
+  const formatted = `${prefix}-${year}-${sequence.toString().padStart(5, "0")}`;
+
+  return { prefix, year, sequence, formatted };
+}
+
 async function handlePaymentIntentFailed(paymentIntent: Stripe.PaymentIntent): Promise<void> {
   logger.warn(`PaymentIntent failed: ${paymentIntent.id}`, {
     errorCode: paymentIntent.last_payment_error?.code,
     errorMessage: paymentIntent.last_payment_error?.message,
   });
   await updatePaymentIntentStatus(paymentIntent.id, paymentIntent);
+
+  // Send email AND push notification to the user about the failed payment
+  try {
+    // Get the StripePaymentIntent record with customer info
+    const stripePaymentIntentRecord = await prisma.stripePaymentIntent.findUnique({
+      where: { stripe_payment_intent_id: paymentIntent.id },
+      include: {
+        stripe_customer: {
+          include: {
+            student: {
+              select: { id: true, first_name: true, email: true },
+            },
+            benefactor: {
+              select: { id: true, name: true, email: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!stripePaymentIntentRecord?.stripe_customer) {
+      logger.warn(`No customer found for failed payment ${paymentIntent.id}`);
+      return;
+    }
+
+    const customer = stripePaymentIntentRecord.stripe_customer;
+    const firstName =
+      customer.student?.first_name ?? customer.benefactor?.name?.split(" ")[0] ?? "";
+    const email = customer.student?.email ?? customer.benefactor?.email ?? null;
+
+    // Get error code and format amount
+    const errorCode = paymentIntent.last_payment_error?.code || "payment_failed";
+    const amount = formatGermanNumber(paymentIntent.amount / 100);
+
+    // Map payment type to display label
+    const paymentType = stripePaymentIntentRecord.payment_type || "card";
+    const paymentMethodLabels: Record<string, string> = {
+      card: "Kreditkarte",
+      apple_pay: "Apple Pay",
+      google_pay: "Google Pay",
+      sepa: "SEPA-Lastschrift",
+      saved_card: "Gespeicherte Karte",
+      klarna: "Klarna",
+      paypal: "PayPal",
+    };
+    const paymentMethodLabel = paymentMethodLabels[paymentType] || paymentType;
+
+    // Get company settings
+    const companySettings = await getCompanySettings();
+    const branchName = companySettings.company_name || "Fahrschule";
+
+    // Send email notification about the failed payment
+    if (email) {
+      try {
+        await sendPaymentFailedEmailService({
+          email,
+          firstName,
+          amount,
+          paymentMethod: paymentMethodLabel,
+          paymentDate: formatGermanDate(new Date()),
+          errorCode,
+          branchName,
+          language: "de",
+        });
+        logger.info(`📧 Payment failed email sent to ${email} for payment ${paymentIntent.id}`);
+      } catch (emailError) {
+        // Don't fail the webhook if email fails
+        logger.error("❌ Failed to send payment failed email:", emailError as Error);
+      }
+    } else {
+      logger.warn(`⚠️ No email found for customer, skipping payment failed email`);
+    }
+
+    // Look up Account by entity_type and entity_id for push notification
+    // Note: Only students have accounts (EntityType doesn't include BENEFACTOR)
+    let accountId: string | null = null;
+    if (customer.student) {
+      const account = await prisma.account.findFirst({
+        where: { entity_type: "STUDENT", entity_id: customer.student.id },
+        select: { id: true },
+      });
+      accountId = account?.id ?? null;
+    }
+
+    // Send push notification (only for students who have accounts)
+    if (accountId) {
+      try {
+        await sendPushNotification(accountId, {
+          title: i18next.t("success:notification.payment_failed_title", { lng: "de" }),
+          body: i18next.t("success:notification.payment_failed_message", {
+            lng: "de",
+            amount,
+            firstName,
+          }),
+          data: {
+            type: "payment_failed",
+            entityType: "StripePaymentIntent",
+            entityId: stripePaymentIntentRecord.id,
+            screen: "/(student)/payments",
+            errorCode,
+          },
+          sound: "default",
+          priority: "high",
+        });
+        logger.info(`📱 Push notification sent for failed payment ${paymentIntent.id}`, {
+          accountId,
+        });
+      } catch (pushError) {
+        // Don't fail the webhook if push notification fails
+        logger.error("Failed to send payment failure push notification:", pushError as Error);
+      }
+    }
+  } catch (error) {
+    // Don't fail the webhook if notification fails
+    logger.error("Failed to send payment failure notifications:", error as Error);
+  }
 }
 
 async function handlePaymentIntentCanceled(paymentIntent: Stripe.PaymentIntent): Promise<void> {

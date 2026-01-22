@@ -13,6 +13,7 @@ import {
   getOrCreateCustomerForBenefactor,
 } from "./stripe-customer-service.js";
 import { AppError } from "../../middleware/appError.js";
+import { logger } from "../../utils/logger.js";
 
 // ============================================================
 // Types
@@ -152,7 +153,7 @@ export async function createPayNowLink(input: CreatePayNowLinkInput): Promise<Pa
     };
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Failed to create pay now link:", stripeError.message);
+    logger.error("Failed to create pay now link:", new Error(stripeError.message));
     throw new AppError("Failed to create payment link", 500);
   }
 }
@@ -226,7 +227,7 @@ export async function createReusablePaymentLink(input: {
     };
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Failed to create reusable payment link:", stripeError.message);
+    logger.error("Failed to create reusable payment link:", new Error(stripeError.message));
     throw new AppError("Failed to create payment link", 500);
   }
 }
@@ -260,7 +261,7 @@ export async function getCheckoutSession(sessionId: string): Promise<{
     };
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Failed to get checkout session:", stripeError.message);
+    logger.error("Failed to get checkout session:", new Error(stripeError.message));
     throw new AppError("Checkout session not found", 404);
   }
 }
@@ -307,7 +308,7 @@ export async function expireCheckoutSession(sessionId: string): Promise<void> {
       stripeError.code !== "resource_missing" &&
       stripeError.code !== "checkout_session_invalid_state"
     ) {
-      console.error("Failed to expire checkout session:", stripeError.message);
+      logger.error("Failed to expire checkout session:", new Error(stripeError.message));
       throw new AppError("Failed to cancel payment link", 500);
     }
   }
@@ -325,7 +326,7 @@ export async function deactivatePaymentLink(linkId: string): Promise<void> {
     await stripe.paymentLinks.update(linkId, { active: false });
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Failed to deactivate payment link:", stripeError.message);
+    logger.error("Failed to deactivate payment link:", new Error(stripeError.message));
     throw new AppError("Failed to deactivate payment link", 500);
   }
 }

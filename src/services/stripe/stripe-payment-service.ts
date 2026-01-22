@@ -14,6 +14,7 @@ import {
 } from "./stripe-customer-service.js";
 import { AppError } from "../../middleware/appError.js";
 import { encrypt } from "../../utils/crypto-utils.js";
+import { logger } from "../../utils/logger.js";
 
 // ============================================================
 // Types
@@ -74,6 +75,42 @@ interface SetupIntentResult {
   id: string;
   clientSecret: string;
   customerId: string;
+}
+
+interface PaymentSheetParams {
+  /** PaymentIntent client secret */
+  paymentIntent: string;
+  /** Ephemeral key secret for the customer */
+  ephemeralKey: string;
+  /** Stripe customer ID */
+  customer: string;
+  /** Our internal PaymentIntent ID */
+  paymentIntentId: string;
+  /** Amount in EUR */
+  amount: number;
+}
+
+interface CreatePaymentSheetInput {
+  /** Amount in EUR (e.g., 100.50) */
+  amount: number;
+  /** Student ID (if student is paying) */
+  studentId?: string;
+  /** Benefactor ID (if benefactor is paying) */
+  benefactorId?: string;
+  /** Invoice IDs being paid (for tracking) */
+  invoiceIds?: string[];
+  /** Appointment ID (for context) */
+  appointmentId?: string;
+  /** Description shown to customer */
+  description?: string;
+  /** Additional metadata */
+  metadata?: Record<string, string>;
+  /**
+   * Payment method type hint - used to configure PaymentIntent appropriately
+   * For redirect-based methods like PayPal/Klarna, we skip setup_future_usage
+   * since they don't support saving for future use the same way cards do
+   */
+  paymentMethodType?: "card" | "sepa" | "paypal" | "klarna" | "apple_pay" | "google_pay";
 }
 
 // ============================================================
@@ -440,6 +477,375 @@ export async function syncSetupIntentPaymentMethod(
 }
 
 // ============================================================
+// SEPA SetupIntent Creation (for saving bank accounts)
+// ============================================================
+
+interface CreateSepaSetupIntentInput {
+  /** Student ID for the setup intent */
+  studentId: string;
+  /** Account holder name (required for SEPA mandate) */
+  accountHolderName: string;
+  /** Consent tracking */
+  consent: {
+    given: boolean;
+    ipAddress?: string;
+    userAgent?: string;
+  };
+}
+
+interface SepaSetupIntentResult {
+  id: string;
+  clientSecret: string;
+  customerId: string;
+}
+
+/**
+ * Creates a SetupIntent for saving a SEPA bank account
+ * The client will use the clientSecret to collect IBAN details
+ * Once confirmed, a webhook will notify us to save the PaymentMethod
+ */
+export async function createSepaSetupIntent(
+  input: CreateSepaSetupIntentInput
+): Promise<SepaSetupIntentResult> {
+  await validateStripeEnabled();
+
+  // Validate consent
+  if (!input.consent.given) {
+    throw new AppError("Customer consent is required to save SEPA bank account", 400);
+  }
+
+  if (!input.accountHolderName || input.accountHolderName.trim().length === 0) {
+    throw new AppError("Account holder name is required for SEPA", 400);
+  }
+
+  // Get or create Stripe customer for student
+  const customer = await getOrCreateCustomerForStudent(input.studentId);
+
+  const stripe = await getStripeClient();
+
+  // Create SetupIntent in Stripe for SEPA Direct Debit
+  // Note: mandate_data is NOT passed here - it will be created automatically
+  // when the client confirms the SetupIntent with the SEPA payment method
+  const setupIntent = await stripe.setupIntents.create({
+    customer: customer.stripe_customer_id,
+    payment_method_types: ["sepa_debit"],
+    usage: "off_session", // Allow charging this bank account later without customer present
+    metadata: {
+      student_id: input.studentId,
+      account_holder_name: input.accountHolderName,
+      consent_given: "true",
+      consent_ip_address: input.consent.ipAddress || "",
+      consent_user_agent: input.consent.userAgent || "",
+      source: "babm",
+      payment_method_type: "sepa_debit",
+    },
+  });
+
+  if (!setupIntent.client_secret) {
+    throw new AppError("Failed to create SEPA setup intent", 500);
+  }
+
+  return {
+    id: setupIntent.id,
+    clientSecret: setupIntent.client_secret,
+    customerId: customer.id,
+  };
+}
+
+/**
+ * Result of syncing a SEPA SetupIntent payment method
+ */
+interface SyncSepaSetupIntentResult {
+  success: boolean;
+  bankAccountId?: string;
+  ibanLast4?: string;
+  bankName?: string;
+  isNew: boolean;
+}
+
+/**
+ * Syncs a SEPA SetupIntent's payment method to our database
+ * Call this after the client confirms the SetupIntent to ensure
+ * the bank account is saved without waiting for webhooks
+ */
+export async function syncSepaSetupIntentPaymentMethod(
+  setupIntentId: string,
+  studentId: string
+): Promise<SyncSepaSetupIntentResult> {
+  await validateStripeEnabled();
+
+  const stripe = await getStripeClient();
+
+  // Retrieve the SetupIntent from Stripe
+  const setupIntent = await stripe.setupIntents.retrieve(setupIntentId, {
+    expand: ["payment_method", "latest_attempt"],
+  });
+
+  if (setupIntent.status !== "succeeded") {
+    throw new AppError(`SetupIntent not in succeeded state: ${setupIntent.status}`, 400);
+  }
+
+  const paymentMethodId = setupIntent.payment_method;
+  const customerId = setupIntent.customer;
+
+  if (!paymentMethodId) {
+    throw new AppError("SetupIntent has no payment method attached", 400);
+  }
+
+  // Handle both string and object formats
+  const paymentMethodIdStr =
+    typeof paymentMethodId === "string" ? paymentMethodId : paymentMethodId.id;
+
+  if (!customerId || typeof customerId !== "string") {
+    throw new AppError("SetupIntent has no customer attached", 400);
+  }
+
+  // Check if payment method already exists (idempotency)
+  const existingMethod = await prisma.stripeSepaBankAccount.findUnique({
+    where: { stripe_payment_method_id: paymentMethodIdStr },
+  });
+
+  if (existingMethod) {
+    return {
+      success: true,
+      bankAccountId: existingMethod.id,
+      ibanLast4: existingMethod.iban_last4,
+      bankName: existingMethod.bank_name || undefined,
+      isNew: false,
+    };
+  }
+
+  // Get our StripeCustomer record
+  const stripeCustomer = await prisma.stripeCustomer.findFirst({
+    where: { stripe_customer_id: customerId },
+  });
+
+  if (!stripeCustomer) {
+    throw new AppError(`StripeCustomer not found for ${customerId}`, 404);
+  }
+
+  // Verify the student matches
+  if (stripeCustomer.student_id !== studentId) {
+    throw new AppError("Student ID does not match the customer", 403);
+  }
+
+  // Fetch payment method details from Stripe
+  const paymentMethod =
+    typeof paymentMethodId === "object"
+      ? (paymentMethodId as Stripe.PaymentMethod)
+      : await stripe.paymentMethods.retrieve(paymentMethodIdStr);
+
+  if (!paymentMethod.sepa_debit) {
+    throw new AppError("Payment method is not a SEPA debit", 400);
+  }
+
+  // Check if this is the first SEPA bank account for this customer
+  const existingAccountsCount = await prisma.stripeSepaBankAccount.count({
+    where: {
+      stripe_customer_id: stripeCustomer.id,
+      is_active: true,
+      removed_at: null,
+    },
+  });
+
+  const isFirstAccount = existingAccountsCount === 0;
+
+  // Get consent and mandate info from SetupIntent metadata
+  const consentGiven = setupIntent.metadata?.consent_given === "true";
+  const consentIpAddress = setupIntent.metadata?.consent_ip_address || null;
+  const consentUserAgent = setupIntent.metadata?.consent_user_agent || null;
+  const accountHolderName =
+    setupIntent.metadata?.account_holder_name || paymentMethod.billing_details?.name || "Unknown";
+
+  // Get mandate details
+  const mandateReference = paymentMethod.sepa_debit.fingerprint || null;
+  const mandateStatus = "active"; // SEPA mandates are active once confirmed
+
+  // Save bank account to our database
+  const savedAccount = await prisma.stripeSepaBankAccount.create({
+    data: {
+      stripe_payment_method_id: paymentMethodIdStr,
+      stripe_customer_id: stripeCustomer.id,
+      iban_last4: paymentMethod.sepa_debit.last4 || "****",
+      bank_name: paymentMethod.sepa_debit.bank_code || null,
+      country: paymentMethod.sepa_debit.country || "DE",
+      account_holder_name: accountHolderName,
+      mandate_reference: mandateReference,
+      mandate_status: mandateStatus,
+      mandate_accepted: new Date(),
+      is_default: isFirstAccount,
+      is_active: true,
+      consent_given_at: consentGiven ? new Date() : new Date(),
+      consent_ip_address: consentIpAddress,
+      consent_user_agent: consentUserAgent,
+    },
+  });
+
+  return {
+    success: true,
+    bankAccountId: savedAccount.id,
+    ibanLast4: savedAccount.iban_last4,
+    bankName: savedAccount.bank_name || undefined,
+    isNew: true,
+  };
+}
+
+// ============================================================
+// Payment Sheet (for Mobile)
+// ============================================================
+
+/**
+ * Creates Payment Sheet params for mobile app
+ * Returns all required data to initialize Stripe Payment Sheet
+ * which supports all enabled payment methods (cards, SEPA, Apple Pay, Google Pay, etc.)
+ */
+export async function createPaymentSheetParams(
+  input: CreatePaymentSheetInput
+): Promise<PaymentSheetParams> {
+  await validateStripeEnabled();
+
+  // Validate amount
+  if (input.amount <= 0) {
+    throw new AppError("Payment amount must be positive", 400);
+  }
+
+  // Convert amount to cents (Stripe uses smallest currency unit)
+  const amountInCents = Math.round(input.amount * 100);
+
+  // Get or create Stripe customer
+  let stripeCustomerId: string;
+  let localCustomerId: string;
+
+  if (input.studentId) {
+    const customer = await getOrCreateCustomerForStudent(input.studentId);
+    stripeCustomerId = customer.stripe_customer_id;
+    localCustomerId = customer.id;
+  } else if (input.benefactorId) {
+    const customer = await getOrCreateCustomerForBenefactor(input.benefactorId);
+    stripeCustomerId = customer.stripe_customer_id;
+    localCustomerId = customer.id;
+  } else {
+    throw new AppError("Either studentId or benefactorId is required", 400);
+  }
+
+  const stripe = await getStripeClient();
+
+  // Create an ephemeral key for the customer
+  // This allows the Payment Sheet to access the customer's saved payment methods
+  // API version must be compatible with the mobile Stripe SDK (React Native v0.57.x)
+  let ephemeralKey: Stripe.EphemeralKey;
+  try {
+    ephemeralKey = await stripe.ephemeralKeys.create(
+      { customer: stripeCustomerId },
+      { apiVersion: "2024-06-20" }
+    );
+  } catch (error) {
+    logger.error("[Payment Sheet] Failed to create ephemeral key:", error as Error);
+    throw new AppError("Failed to create ephemeral key for payment sheet", 500);
+  }
+
+  // Validate ephemeral key has secret
+  if (!ephemeralKey.secret) {
+    logger.error(
+      "[Payment Sheet] Ephemeral key created but secret is missing",
+      new Error("secret missing")
+    );
+    throw new AppError("Failed to create ephemeral key - secret missing", 500);
+  }
+
+  // Create PaymentIntent with automatic payment methods enabled
+  // This enables all compatible payment methods (cards, SEPA, Sofort, etc.)
+  // that are configured in the Stripe Dashboard
+  let paymentIntent: Stripe.PaymentIntent;
+
+  // Redirect-based payment methods (PayPal, Klarna) don't support setup_future_usage
+  // without mandate_data. Only include it for card-based methods.
+  const redirectBasedMethods = ["paypal", "klarna"];
+  const skipSetupFutureUsage =
+    input.paymentMethodType && redirectBasedMethods.includes(input.paymentMethodType);
+
+  try {
+    const intentParams: Stripe.PaymentIntentCreateParams = {
+      amount: amountInCents,
+      currency: "eur",
+      customer: stripeCustomerId,
+      description: input.description || "BABM Driving School Payment",
+      automatic_payment_methods: {
+        enabled: true,
+        allow_redirects: "always", // Enable redirect-based payment methods (Sofort, Klarna, etc.)
+      },
+      metadata: {
+        payment_type: StripePaymentType.ONLINE,
+        student_id: input.studentId || "",
+        benefactor_id: input.benefactorId || "",
+        invoice_ids: input.invoiceIds?.join(",") || "",
+        appointment_id: input.appointmentId || "",
+        source: "babm_payment_sheet",
+        payment_method_type: input.paymentMethodType || "",
+        ...input.metadata,
+      },
+    };
+
+    // Only add setup_future_usage for card-based methods
+    // PayPal and Klarna require mandate_data which complicates the flow
+    if (!skipSetupFutureUsage) {
+      intentParams.setup_future_usage = "off_session";
+    }
+
+    paymentIntent = await stripe.paymentIntents.create(intentParams);
+  } catch (error) {
+    logger.error("[Payment Sheet] Failed to create payment intent:", error as Error);
+    throw new AppError("Failed to create payment intent for payment sheet", 500);
+  }
+
+  if (!paymentIntent.client_secret) {
+    logger.error(
+      "[Payment Sheet] PaymentIntent created but client_secret is missing",
+      new Error("client_secret missing")
+    );
+    throw new AppError("Failed to create payment intent - client secret missing", 500);
+  }
+
+  // Map Stripe status to our enum
+  const status = mapStripeStatus(paymentIntent.status);
+
+  // Encrypt client secret before storing
+  const encryptedSecret = encrypt(paymentIntent.client_secret);
+
+  // Save PaymentIntent to our database
+  const savedIntent = await prisma.stripePaymentIntent.create({
+    data: {
+      stripe_payment_intent_id: paymentIntent.id,
+      stripe_customer_id: localCustomerId,
+      stripe_client_secret: encryptedSecret,
+      amount: new Prisma.Decimal(input.amount),
+      currency: "eur",
+      status,
+      payment_type: StripePaymentType.ONLINE,
+      invoice_ids: input.invoiceIds || [],
+      appointment_id: input.appointmentId,
+      description: input.description,
+      metadata: {
+        ...input.metadata,
+        ephemeral_key_id: ephemeralKey.id,
+      },
+    },
+  });
+
+  logger.info(
+    `[Payment Sheet] Created successfully for customer ${stripeCustomerId}, amount: €${input.amount}`
+  );
+
+  return {
+    paymentIntent: paymentIntent.client_secret,
+    ephemeralKey: ephemeralKey.secret,
+    customer: stripeCustomerId,
+    paymentIntentId: savedIntent.id,
+    amount: input.amount,
+  };
+}
+
+// ============================================================
 // PaymentIntent Management
 // ============================================================
 
@@ -629,6 +1035,9 @@ export default {
   createPaymentIntent,
   createTerminalPaymentIntent,
   createSetupIntent,
+  createSepaSetupIntent,
+  syncSepaSetupIntentPaymentMethod,
+  createPaymentSheetParams,
   getPaymentIntentById,
   getPaymentIntentByStripeId,
   cancelPaymentIntent,

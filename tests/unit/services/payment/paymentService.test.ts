@@ -739,9 +739,11 @@ describe("PaymentService", () => {
         id: "inv1",
         invoice_number: 1001,
         student_id: "s1",
+        benefactor_id: null,
         amount_paid: new Decimal(0),
         balance_due: new Decimal(100),
         student: { id: "s1" },
+        benefactor: null,
       };
       const mockTransaction = {
         id: "t1",
@@ -781,8 +783,11 @@ describe("PaymentService", () => {
     it("should reject payment exceeding balance due", async () => {
       const mockInvoice = {
         id: "inv1",
+        student_id: "s1",
+        benefactor_id: null,
         balance_due: new Decimal(50),
         student: { id: "s1" },
+        benefactor: null,
       };
 
       prisma.trainingInvoice.findUnique.mockResolvedValue(mockInvoice);

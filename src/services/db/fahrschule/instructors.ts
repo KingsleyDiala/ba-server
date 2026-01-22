@@ -5,6 +5,7 @@ import {
   DrivingInstructor,
   Prisma,
   InstructorStatus,
+  StripePaymentStatus,
 } from "@prisma/client";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
@@ -873,7 +874,56 @@ async function getInstructorAppointmentsService(
     },
   });
 
-  return appointments?.training_appointments ?? [];
+  const appointmentList = appointments?.training_appointments ?? [];
+
+  // If no appointments, return early
+  if (appointmentList.length === 0) {
+    return [];
+  }
+
+  // Fetch payment intent details for paid appointments
+  const paidAppointmentIds = appointmentList.filter(a => a.is_paid).map(a => a.id);
+
+  if (paidAppointmentIds.length > 0) {
+    const paymentIntents = await prisma.stripePaymentIntent.findMany({
+      where: {
+        appointment_id: { in: paidAppointmentIds },
+        status: StripePaymentStatus.SUCCEEDED,
+      },
+      select: {
+        appointment_id: true,
+        payment_type: true,
+        stripe_payment_intent_id: true,
+        succeeded_at: true,
+        amount: true,
+      },
+    });
+
+    // Map payment intents by appointment ID
+    const paymentMap = new Map(paymentIntents.map(pi => [pi.appointment_id, pi]));
+
+    // Attach payment details to appointments
+    return appointmentList.map(appointment => {
+      const paymentIntent = paymentMap.get(appointment.id);
+      return {
+        ...appointment,
+        payment_details: paymentIntent
+          ? {
+              payment_type: paymentIntent.payment_type,
+              payment_intent_id: paymentIntent.stripe_payment_intent_id,
+              paid_at: paymentIntent.succeeded_at,
+              amount_paid: paymentIntent.amount,
+            }
+          : null,
+      };
+    });
+  }
+
+  // Return appointments with null payment_details for unpaid
+  return appointmentList.map(appointment => ({
+    ...appointment,
+    payment_details: null,
+  }));
 }
 
 // Validate Instructor

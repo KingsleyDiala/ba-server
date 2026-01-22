@@ -11,6 +11,9 @@ export {
   clearStripeClientCache,
   validateStripeEnabled,
   isTestMode,
+  STRIPE_FEE_RATES,
+  calculateStripeFee,
+  calculatePaymentAmounts,
 } from "./stripe-client.js";
 
 // Customer Management
@@ -33,6 +36,9 @@ export {
   createTerminalPaymentIntent,
   createSetupIntent,
   syncSetupIntentPaymentMethod,
+  createSepaSetupIntent,
+  syncSepaSetupIntentPaymentMethod,
+  createPaymentSheetParams,
   getPaymentIntentById,
   getPaymentIntentByStripeId,
   cancelPaymentIntent,

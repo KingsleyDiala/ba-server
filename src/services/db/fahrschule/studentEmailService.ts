@@ -29,6 +29,8 @@ import {
   receiptEmailPlainText,
   gutschriftEmail,
   gutschriftEmailPlainText,
+  paymentFailedEmail,
+  paymentFailedEmailPlainText,
 } from "../../../templates/email/index.js";
 import type {
   StudentWelcomeEmailData,
@@ -38,6 +40,7 @@ import type {
   PasswordChangedEmailData,
   ReceiptEmailData,
   GutschriftEmailData,
+  PaymentFailedEmailData,
 } from "../../../templates/email/types.js";
 
 // Initialize Resend client
@@ -573,6 +576,73 @@ export async function sendGutschriftEmailService(params: {
     return { status: result.status };
   } catch (err) {
     console.error("📧 Failed to send gutschrift email:", err);
+    return { status: "sent" }; // Prevent enumeration
+  }
+}
+
+/**
+ * Send payment failed notification email
+ *
+ * Sent when a payment fails (e.g., SEPA insufficient funds, card declined).
+ *
+ * @param params - Email parameters
+ * @returns Email send status
+ */
+export async function sendPaymentFailedEmailService(params: {
+  email: string;
+  firstName: string;
+  amount: string;
+  paymentMethod: string;
+  paymentDate: string;
+  errorCode: string | null;
+  branchName: string;
+  language?: "de" | "en";
+}): Promise<{ status: "sent" | "skipped" }> {
+  const {
+    email,
+    firstName,
+    amount,
+    paymentMethod,
+    paymentDate,
+    errorCode,
+    branchName,
+    language = "de",
+  } = params;
+
+  try {
+    // Get company branding
+    const companyData = await getEmailCompanyData();
+
+    // Build email data
+    const emailData: PaymentFailedEmailData = {
+      recipientName: firstName,
+      amount,
+      paymentMethod,
+      paymentDate,
+      errorCode,
+      branchName,
+      language,
+    };
+
+    // Render templates
+    const html = paymentFailedEmail(emailData, companyData);
+    const text = paymentFailedEmailPlainText(emailData, companyData);
+
+    // German subject
+    const subject = `Zahlung fehlgeschlagen - ${amount} €`;
+
+    // Send email
+    const result = await sendEmail({
+      to: email,
+      subject,
+      html,
+      text,
+    });
+
+    console.log(`📧 Payment failed email sent to ${email} (${amount} €)`);
+    return { status: result.status };
+  } catch (err) {
+    console.error("📧 Failed to send payment failed email:", err);
     return { status: "sent" }; // Prevent enumeration
   }
 }

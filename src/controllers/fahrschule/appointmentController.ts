@@ -158,6 +158,8 @@ const deleteAppointmentController: RequestHandler = asyncHandler(async (req, res
 // Extend the payload type to allow signatureId
 interface UpdateDriveAppointmentPayload extends Partial<IRegisterDriveAppointment> {
   signatureId?: string;
+  /** Stripe payment intent ID for Tap-to-Pay payment reconciliation */
+  payment_intent_id?: string;
 }
 
 // @desc        UPDATE test plan
@@ -245,29 +247,32 @@ const startLessonController: RequestHandler<{ id: string }> = asyncHandler(
  * @route   PATCH /api/v1/appointments/:id/complete
  * @access  Private (Instructor only)
  */
-const completeLessonController: RequestHandler<{ id: string }, {}, { notes?: string }> =
-  asyncHandler(async (req, res, next) => {
-    try {
-      const { id } = req.params;
-      const { notes } = req.body;
-      const language = getLanguageFromReq(req);
+const completeLessonController: RequestHandler<
+  { id: string },
+  {},
+  { notes?: string; payment_intent_id?: string }
+> = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { notes, payment_intent_id } = req.body;
+    const language = getLanguageFromReq(req);
 
-      // Get instructor ID from authenticated user
-      const instructorId = (req as any).instructor?.id;
-      if (!instructorId) {
-        res.status(403).json({ message: "Instructor access required" });
-        return;
-      }
-
-      const result = await completeLesson(id, instructorId, notes, language);
-      res.status(200).json({
-        message: result.message,
-        data: result.appointment,
-      });
-    } catch (error) {
-      next(error);
+    // Get instructor ID from authenticated user
+    const instructorId = (req as any).instructor?.id;
+    if (!instructorId) {
+      res.status(403).json({ message: "Instructor access required" });
+      return;
     }
-  });
+
+    const result = await completeLesson(id, instructorId, notes, language, payment_intent_id);
+    res.status(200).json({
+      message: result.message,
+      data: result.appointment,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 /**
  * @desc    Mark student as no-show

@@ -14,6 +14,7 @@ import {
 import prisma from "../../prismaClient.js";
 import { getStripeClient, validateStripeEnabled } from "./stripe-client.js";
 import { AppError } from "../../middleware/appError.js";
+import { logger } from "../../utils/logger.js";
 
 // ============================================================
 // Types
@@ -148,7 +149,7 @@ export async function createRefund(input: CreateRefundInput): Promise<RefundResu
     };
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    console.error("Stripe refund error:", stripeError.message);
+    logger.error("Stripe refund error:", new Error(stripeError.message));
 
     if (stripeError.code === "charge_already_refunded") {
       throw new AppError("This payment has already been refunded", 400);

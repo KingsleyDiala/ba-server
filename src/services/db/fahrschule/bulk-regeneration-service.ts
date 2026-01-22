@@ -299,8 +299,12 @@ export async function processBulkRegeneration(jobId: string, branchIds: string[]
 
     // Filter to matching students
     const matchingStudents = students.filter(student => {
-      if (student.documents.length > 0) return true;
-      if (job.include_unsigned) return true;
+      if (student.documents.length > 0) {
+        return true;
+      }
+      if (job.include_unsigned) {
+        return true;
+      }
       return false;
     });
 

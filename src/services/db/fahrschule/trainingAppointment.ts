@@ -6,6 +6,7 @@ import {
   PriceListItem,
   Prisma,
   Student,
+  StripePaymentStatus,
   TestPlanner,
   TrainingAppointment,
   TrainingAppointmentStatus,
@@ -843,11 +844,12 @@ async function updateDriveAppointment(
       vehicle_mileage?: string;
       instructor_notes?: string;
       cancellation_reason?: string; // Reason for cancellation
+      payment_intent_id?: string; // Stripe payment intent ID for Tap-to-Pay reconciliation
     }
   >,
   language: string = "en"
 ) {
-  const { product_id, signatureId, ...payload } = data;
+  const { product_id, signatureId, payment_intent_id, ...payload } = data;
   return await prisma.$transaction(
     async tx => {
       // Fetch the current appointment from DB
@@ -1295,6 +1297,41 @@ async function updateDriveAppointment(
             }
           }
         }
+
+        // --- Payment reconciliation: verify and link Stripe payment if provided ---
+        if (payment_intent_id) {
+          const stripePaymentIntent = await tx.stripePaymentIntent.findUnique({
+            where: { stripe_payment_intent_id: payment_intent_id },
+          });
+
+          if (stripePaymentIntent) {
+            // Verify payment succeeded
+            if (stripePaymentIntent.status === StripePaymentStatus.SUCCEEDED) {
+              // Link the payment intent to this appointment if not already linked
+              if (stripePaymentIntent.appointment_id !== id) {
+                await tx.stripePaymentIntent.update({
+                  where: { id: stripePaymentIntent.id },
+                  data: { appointment_id: id },
+                });
+                logger.info(`💳 Linked payment intent ${payment_intent_id} to appointment ${id}`);
+              }
+              // Mark appointment as paid
+              await tx.trainingAppointment.update({
+                where: { id },
+                data: { is_paid: true },
+              });
+              logger.info(
+                `✅ Appointment ${id} marked as paid via Tap-to-Pay (${payment_intent_id})`
+              );
+            } else {
+              logger.warn(
+                `⚠️ Payment intent ${payment_intent_id} has status ${stripePaymentIntent.status}, expected SUCCEEDED`
+              );
+            }
+          } else {
+            logger.warn(`⚠️ Payment intent ${payment_intent_id} not found in database`);
+          }
+        }
       }
 
       // --- Handle status change from COMPLETED to another status ---
@@ -1512,13 +1549,15 @@ async function startLesson(
  * - Validates appointment exists and belongs to instructor
  * - Validates status is IN_PROGRESS
  * - Validates within 15 minutes of end time
+ * - Reconciles with Stripe payment if payment_intent_id provided
  * - Updates status to COMPLETED
  */
 async function completeLesson(
   appointmentId: string,
   instructorId: string,
   notes?: string,
-  language: string = "de"
+  language: string = "de",
+  paymentIntentId?: string
 ): Promise<CompleteLessonResult> {
   const localizedSm = createServiceMessages(language);
 
@@ -1563,13 +1602,50 @@ async function completeLesson(
       );
     }
 
+    // Payment reconciliation: verify and link Stripe payment if provided
+    let paymentVerified = false;
+    if (paymentIntentId) {
+      const stripePaymentIntent = await tx.stripePaymentIntent.findUnique({
+        where: { stripe_payment_intent_id: paymentIntentId },
+      });
+
+      if (stripePaymentIntent) {
+        // Verify payment succeeded
+        if (stripePaymentIntent.status === StripePaymentStatus.SUCCEEDED) {
+          paymentVerified = true;
+
+          // Link the payment intent to this appointment if not already linked
+          if (stripePaymentIntent.appointment_id !== appointmentId) {
+            await tx.stripePaymentIntent.update({
+              where: { id: stripePaymentIntent.id },
+              data: { appointment_id: appointmentId },
+            });
+            logger.info(
+              `💳 Linked payment intent ${paymentIntentId} to appointment ${appointmentId}`
+            );
+          }
+        } else {
+          logger.warn(
+            `⚠️ Payment intent ${paymentIntentId} has status ${stripePaymentIntent.status}, expected SUCCEEDED`
+          );
+        }
+      } else {
+        logger.warn(`⚠️ Payment intent ${paymentIntentId} not found in database`);
+      }
+    }
+
     // Check if we need to charge on completion
     const billingTiming = await getBillingTiming(tx);
     const priceValue = appointment.price
       ? new Prisma.Decimal(appointment.price)
       : new Prisma.Decimal(0);
+
+    // Don't charge if payment was already collected via Tap-to-Pay
     const shouldChargeNow =
-      billingTiming === "ON_COMPLETION" && !appointment.is_charged && priceValue.greaterThan(0);
+      billingTiming === "ON_COMPLETION" &&
+      !appointment.is_charged &&
+      !paymentVerified &&
+      priceValue.greaterThan(0);
 
     // Calculate hours/units for charging if needed
     let chargeApplied = false;
@@ -1593,7 +1669,9 @@ async function completeLesson(
       chargeApplied = true;
     }
 
-    // Update appointment to COMPLETED (and mark as charged if we charged now)
+    // Update appointment to COMPLETED
+    // Mark as is_paid if payment was verified via Tap-to-Pay
+    // Mark as is_charged if we charged the balance now
     const updatedAppointment = await tx.trainingAppointment.update({
       where: { id: appointmentId },
       data: {
@@ -1601,9 +1679,16 @@ async function completeLesson(
         completed_at: now,
         ...(notes && { instructor_notes: notes }),
         ...(chargeApplied && { is_charged: true }),
+        ...(paymentVerified && { is_paid: true }),
       },
       include: trainingAppointmentInclude,
     });
+
+    if (paymentVerified) {
+      logger.info(
+        `✅ Appointment ${appointmentId} marked as paid via Tap-to-Pay (${paymentIntentId})`
+      );
+    }
 
     // Create SERVICE invoice for ON_COMPLETION billing
     // IMPORTANT: No try/catch - if invoice creation fails, the entire transaction

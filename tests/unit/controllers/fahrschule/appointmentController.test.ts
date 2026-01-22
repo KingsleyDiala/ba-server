@@ -703,7 +703,8 @@ describe("Appointment Controller", () => {
         "appointment-1",
         "instructor-1",
         "Good progress",
-        "en"
+        "en",
+        undefined
       );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
@@ -735,7 +736,8 @@ describe("Appointment Controller", () => {
         "appointment-1",
         "instructor-1",
         undefined,
-        "en"
+        "en",
+        undefined
       );
     });
 

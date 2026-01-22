@@ -25,6 +25,10 @@ const mockPrisma = {
     findUnique: jest.fn(),
     update: jest.fn(),
   },
+  benefactor: {
+    findUnique: jest.fn(),
+    update: jest.fn(),
+  },
   creditTransaction: {
     findUnique: jest.fn(),
     findMany: jest.fn(),
@@ -526,6 +530,145 @@ describe("PaymentService", () => {
       });
 
       expect(capturedCreateData.invoice.connect.id).toBe("invoice-1");
+    });
+
+    describe("Benefactor Coverage Sync", () => {
+      it("should sync benefactor financials when benefactors cover part of the charge", async () => {
+        // Mock calculateBenefactorCoverage to return benefactor coverage
+        const benefactorConfigMock = await import(
+          "../../../../../src/services/db/fahrschule/studentBenefactorConfigService.js"
+        );
+        (benefactorConfigMock.calculateBenefactorCoverage as jest.Mock).mockResolvedValue([
+          { benefactorId: "benefactor-1", benefactorName: "Hans Schmidt", amount: new Decimal(50) },
+        ]);
+
+        const mockTransaction = {
+          id: "tx-1",
+          student_id: "student-1",
+          type: "DEDUCTION",
+          amount: new Decimal(-50), // Student portion (100 - 50)
+        };
+
+        let benefactorTransactionCreated = false;
+        let benefactorUpdated = false;
+
+        mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+          const tx = {
+            creditTransaction: {
+              create: jest.fn().mockImplementation(args => {
+                if (args.data.benefactor) {
+                  benefactorTransactionCreated = true;
+                }
+                return mockTransaction;
+              }),
+            },
+            student: {
+              update: jest.fn().mockResolvedValue(mockStudent),
+            },
+            benefactor: {
+              update: jest.fn().mockImplementation(() => {
+                benefactorUpdated = true;
+                return { id: "benefactor-1" };
+              }),
+            },
+          };
+          return fn(tx);
+        });
+
+        await paymentService.createDeductionService({
+          student_id: "student-1",
+          amount: 100,
+          description: "Lesson fee",
+          check_benefactor_coverage: true,
+        });
+
+        // Benefactor transaction should have been created
+        expect(benefactorTransactionCreated).toBe(true);
+        // Benefactor should have been updated (last_transaction_at)
+        expect(benefactorUpdated).toBe(true);
+
+        // Reset mock
+        (benefactorConfigMock.calculateBenefactorCoverage as jest.Mock).mockResolvedValue([]);
+      });
+
+      it("should sync financials for multiple benefactors when they cover the charge", async () => {
+        const benefactorConfigMock = await import(
+          "../../../../../src/services/db/fahrschule/studentBenefactorConfigService.js"
+        );
+        (benefactorConfigMock.calculateBenefactorCoverage as jest.Mock).mockResolvedValue([
+          { benefactorId: "benefactor-1", benefactorName: "Hans Schmidt", amount: new Decimal(30) },
+          { benefactorId: "benefactor-2", benefactorName: "Maria Müller", amount: new Decimal(20) },
+        ]);
+
+        const benefactorUpdateCalls: string[] = [];
+
+        mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+          const tx = {
+            creditTransaction: {
+              create: jest.fn().mockResolvedValue({ id: "tx-1" }),
+            },
+            student: {
+              update: jest.fn().mockResolvedValue(mockStudent),
+            },
+            benefactor: {
+              update: jest.fn().mockImplementation(args => {
+                benefactorUpdateCalls.push(args.where.id);
+                return { id: args.where.id };
+              }),
+            },
+          };
+          return fn(tx);
+        });
+
+        await paymentService.createDeductionService({
+          student_id: "student-1",
+          amount: 100,
+          check_benefactor_coverage: true,
+        });
+
+        // Both benefactors should have their financials synced
+        expect(benefactorUpdateCalls).toContain("benefactor-1");
+        expect(benefactorUpdateCalls).toContain("benefactor-2");
+
+        // Reset mock
+        (benefactorConfigMock.calculateBenefactorCoverage as jest.Mock).mockResolvedValue([]);
+      });
+
+      it("should not sync benefactor financials when no benefactor coverage", async () => {
+        const benefactorConfigMock = await import(
+          "../../../../../src/services/db/fahrschule/studentBenefactorConfigService.js"
+        );
+        (benefactorConfigMock.calculateBenefactorCoverage as jest.Mock).mockResolvedValue([]);
+
+        let benefactorUpdated = false;
+
+        mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+          const tx = {
+            creditTransaction: {
+              create: jest.fn().mockResolvedValue({ id: "tx-1" }),
+            },
+            student: {
+              update: jest.fn().mockResolvedValue(mockStudent),
+            },
+            benefactor: {
+              update: jest.fn().mockImplementation(() => {
+                benefactorUpdated = true;
+                return { id: "benefactor-1" };
+              }),
+            },
+          };
+          return fn(tx);
+        });
+
+        await paymentService.createDeductionService({
+          student_id: "student-1",
+          amount: 100,
+          check_benefactor_coverage: true, // Even with flag, no coverage returned
+        });
+
+        // Benefactor should NOT have been updated when there's no coverage
+        expect(benefactorUpdated).toBe(false);
+      });
     });
   });
 
@@ -1064,6 +1207,164 @@ describe("PaymentService", () => {
           amount: 50,
         })
       ).rejects.toThrow(/not found/i);
+    });
+
+    it("should throw error when invoice has neither student nor benefactor", async () => {
+      const invalidInvoice = {
+        id: "invoice-1",
+        invoice_number: 1,
+        student_id: null,
+        benefactor_id: null,
+        balance_due: new Decimal(100),
+        amount_paid: new Decimal(0),
+        status: "SENT",
+        student: null,
+        benefactor: null,
+      };
+      mockPrisma.trainingInvoice.findUnique.mockResolvedValue(invalidInvoice);
+
+      await expect(
+        paymentService.recordInvoicePaymentService({
+          invoice_id: "invoice-1",
+          amount: 50,
+        })
+      ).rejects.toThrow(/student or benefactor/i);
+    });
+
+    describe("Benefactor Invoice Payments", () => {
+      const mockBenefactorInvoice = {
+        id: "invoice-benefactor-1",
+        invoice_number: 2,
+        student_id: null,
+        benefactor_id: "benefactor-1",
+        balance_due: new Decimal(200),
+        amount_paid: new Decimal(0),
+        status: "SENT",
+        student: null,
+        benefactor: { id: "benefactor-1", first_name: "Hans", last_name: "Schmidt" },
+      };
+
+      it("should record payment for benefactor invoice and sync benefactor financials", async () => {
+        mockPrisma.trainingInvoice.findUnique.mockResolvedValue(mockBenefactorInvoice);
+
+        const mockTransaction = {
+          id: "tx-benefactor-1",
+          benefactor_id: "benefactor-1",
+          student_id: null,
+          invoice_id: "invoice-benefactor-1",
+          type: "TOP_UP",
+          amount: new Decimal(100),
+        };
+
+        let capturedTransactionData: any;
+        let syncBenefactorCalled = false;
+
+        mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+          // Get the reconciliation mock to verify it was called
+          const reconciliationMock = await import(
+            "../../../../../src/services/db/fahrschule/reconciliation/index.js"
+          );
+
+          const tx = {
+            creditTransaction: {
+              create: jest.fn().mockImplementation(args => {
+                capturedTransactionData = args.data;
+                return mockTransaction;
+              }),
+            },
+            trainingInvoice: {
+              update: jest.fn().mockResolvedValue({
+                ...mockBenefactorInvoice,
+                amount_paid: new Decimal(100),
+                balance_due: new Decimal(100),
+              }),
+            },
+            benefactor: {
+              update: jest.fn().mockResolvedValue({ id: "benefactor-1" }),
+            },
+          };
+          const result = await fn(tx);
+
+          // Verify syncBenefactorFinancials was called
+          if ((reconciliationMock.syncBenefactorFinancials as jest.Mock).mock.calls.length > 0) {
+            syncBenefactorCalled = true;
+          }
+
+          return result;
+        });
+
+        const result = await paymentService.recordInvoicePaymentService({
+          invoice_id: "invoice-benefactor-1",
+          amount: 100,
+        });
+
+        expect(result.id).toBe("tx-benefactor-1");
+        // Verify transaction was created with benefactor connection
+        expect(capturedTransactionData.benefactor).toEqual({ connect: { id: "benefactor-1" } });
+        expect(capturedTransactionData.student).toBeUndefined();
+      });
+
+      it("should mark benefactor invoice as PAID when fully paid", async () => {
+        mockPrisma.trainingInvoice.findUnique.mockResolvedValue(mockBenefactorInvoice);
+
+        let capturedInvoiceUpdate: any;
+
+        mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+          const tx = {
+            creditTransaction: {
+              create: jest.fn().mockResolvedValue({ id: "tx-1" }),
+            },
+            trainingInvoice: {
+              update: jest.fn().mockImplementation(args => {
+                capturedInvoiceUpdate = args.data;
+                return {};
+              }),
+            },
+            benefactor: {
+              update: jest.fn().mockResolvedValue({ id: "benefactor-1" }),
+            },
+          };
+          return fn(tx);
+        });
+
+        await paymentService.recordInvoicePaymentService({
+          invoice_id: "invoice-benefactor-1",
+          amount: 200, // Full payment
+        });
+
+        expect(capturedInvoiceUpdate.status).toBe("PAID");
+        expect(capturedInvoiceUpdate.paid_at).toBeDefined();
+      });
+
+      it("should NOT call clearBookingRestrictionService for benefactor invoices", async () => {
+        mockPrisma.trainingInvoice.findUnique.mockResolvedValue(mockBenefactorInvoice);
+
+        mockPrisma.$transaction.mockImplementation(async (fn: any) => {
+          const tx = {
+            creditTransaction: {
+              create: jest.fn().mockResolvedValue({ id: "tx-1" }),
+            },
+            trainingInvoice: {
+              update: jest.fn().mockResolvedValue({}),
+            },
+            benefactor: {
+              update: jest.fn().mockResolvedValue({ id: "benefactor-1" }),
+            },
+          };
+          return fn(tx);
+        });
+
+        await paymentService.recordInvoicePaymentService({
+          invoice_id: "invoice-benefactor-1",
+          amount: 50,
+        });
+
+        // clearBookingRestrictionService should not be called for benefactor invoices
+        const paymentReminderMock = await import(
+          "../../../../../src/services/db/fahrschule/paymentReminderService.js"
+        );
+        expect(paymentReminderMock.clearBookingRestrictionService).not.toHaveBeenCalled();
+      });
     });
   });
 

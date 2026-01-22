@@ -293,6 +293,27 @@ export interface ReceiptEmailData {
 }
 
 /**
+ * Payment failed email data
+ * Sent when a payment fails (e.g., SEPA insufficient funds, card declined)
+ */
+export interface PaymentFailedEmailData {
+  /** Recipient's name */
+  recipientName: string;
+  /** Payment amount in euros (formatted, e.g., "150,00") */
+  amount: string;
+  /** Payment method (e.g., "SEPA-Lastschrift", "Kreditkarte") */
+  paymentMethod: string;
+  /** Attempt date (formatted, e.g., "09.01.2026") */
+  paymentDate: string;
+  /** Stripe error code (e.g., "insufficient_funds", "card_declined") */
+  errorCode: string | null;
+  /** Branch/company name */
+  branchName: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
  * Gutschrift (Credit Note / Refund) email data
  * Sent when a refund is processed and a credit note is generated
  */

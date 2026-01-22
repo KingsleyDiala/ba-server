@@ -1281,6 +1281,19 @@ model CompanySettings {
   stripe_secret_key           String? @db.VarChar(500) // sk_test_xxx or sk_live_xxx (encrypted with AES-256-GCM)
   stripe_webhook_secret       String? @db.VarChar(500) // whsec_xxx (encrypted with AES-256-GCM)
   stripe_terminal_location_id String? @db.VarChar(100) // tml_xxx - Terminal location for Tap to Pay
+  // Stripe Fee Absorption Configuration
+  // "company" = company absorbs fees, student pays invoice amount only
+  // "student" = student absorbs fees, pays invoice amount + Stripe processing fees
+  stripe_fee_absorbed_by      String? @default("company") @db.VarChar(20)
+
+  // Stripe Payment Methods Configuration (all enabled by default)
+  // Admin can disable specific payment methods
+  stripe_apple_pay_enabled  Boolean @default(true) // Apple Pay (~1.5% + €0.25)
+  stripe_google_pay_enabled Boolean @default(true) // Google Pay (~1.5% + €0.25)
+  stripe_card_enabled       Boolean @default(true) // Credit/Debit Cards (~1.5% + €0.25)
+  stripe_sepa_enabled       Boolean @default(true) // SEPA Direct Debit (~0.35% + €0.25, max €5)
+  stripe_klarna_enabled     Boolean @default(true) // Klarna Pay Now (instant bank transfer, ~1.4% + €0.25)
+  stripe_paypal_enabled     Boolean @default(true) // PayPal (~3.4% + €0.35 for EU)
 
   // Relations
   cancellation_policy_tiers CancellationPolicyTier[]
@@ -1466,10 +1479,11 @@ model StripeCustomer {
   updated_at DateTime @updatedAt @db.Timestamp(6)
 
   // Relations
-  student         Student?              @relation("StudentStripeCustomer", fields: [student_id], references: [id], onDelete: Cascade)
-  benefactor      Benefactor?           @relation("BenefactorStripeCustomer", fields: [benefactor_id], references: [id], onDelete: Cascade)
-  payment_methods StripePaymentMethod[] @relation("StripeCustomerPaymentMethods")
-  payment_intents StripePaymentIntent[] @relation("StripeCustomerPaymentIntents")
+  student            Student?               @relation("StudentStripeCustomer", fields: [student_id], references: [id], onDelete: Cascade)
+  benefactor         Benefactor?            @relation("BenefactorStripeCustomer", fields: [benefactor_id], references: [id], onDelete: Cascade)
+  payment_methods    StripePaymentMethod[]  @relation("StripeCustomerPaymentMethods")
+  sepa_bank_accounts StripeSepaBankAccount[] @relation("StripeCustomerSepaBankAccounts")
+  payment_intents    StripePaymentIntent[]  @relation("StripeCustomerPaymentIntents")
 
   @@map("stripe_customers")
 }
@@ -1564,6 +1578,46 @@ model StripePaymentMethod {
   @@index([stripe_customer_id])
   @@index([is_active])
   @@map("stripe_payment_methods")
+}
+
+/// Saved SEPA bank accounts with customer consent and mandate tracking
+model StripeSepaBankAccount {
+  id                       String @id @default(uuid()) @db.VarChar(36)
+  stripe_payment_method_id String @unique @db.VarChar(50) // pm_xxx from Stripe (SEPA payment method)
+  stripe_customer_id       String @db.VarChar(36) // Link to our StripeCustomer
+
+  // Bank account details (safe to store - only last 4 of IBAN)
+  iban_last4          String  @db.VarChar(4) // Last 4 digits of IBAN
+  bank_name           String? @db.VarChar(100) // Bank name (e.g., "Deutsche Bank")
+  country             String  @db.VarChar(2) // Country code (DE, AT, etc.)
+  account_holder_name String  @db.VarChar(200) // Account holder name
+
+  // SEPA mandate tracking (required for Direct Debit)
+  mandate_reference String?   @db.VarChar(100) // Stripe mandate reference
+  mandate_url       String?   @db.VarChar(500) // URL to view mandate
+  mandate_status    String?   @db.VarChar(20) // active, pending, inactive, etc.
+  mandate_accepted  DateTime? @db.Timestamp(6) // When mandate was accepted
+
+  // Status
+  is_default Boolean @default(false) // Is this the default SEPA method
+  is_active  Boolean @default(true) // Bank account can be used
+
+  // Consent tracking (required for SEPA Direct Debit)
+  consent_given_at   DateTime @db.Timestamp(6) // When customer consented
+  consent_ip_address String?  @db.VarChar(45) // IP address at consent
+  consent_user_agent String?  @db.VarChar(500) // Browser/app user agent
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  removed_at DateTime? @db.Timestamp(6) // Soft delete when customer removes
+
+  // Relations
+  stripe_customer StripeCustomer @relation("StripeCustomerSepaBankAccounts", fields: [stripe_customer_id], references: [id], onDelete: Cascade)
+
+  @@index([stripe_customer_id])
+  @@index([is_active])
+  @@map("stripe_sepa_bank_accounts")
 }
 
 /// Tracks refunds for Stripe payments
