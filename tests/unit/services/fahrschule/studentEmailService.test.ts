@@ -51,6 +51,8 @@ jest.unstable_mockModule("../../../../src/templates/email/index.js", () => ({
   receiptEmailPlainText: jest.fn().mockReturnValue("Receipt"),
   gutschriftEmail: jest.fn().mockReturnValue("<html>Gutschrift</html>"),
   gutschriftEmailPlainText: jest.fn().mockReturnValue("Gutschrift"),
+  paymentFailedEmail: jest.fn().mockReturnValue("<html>Payment Failed</html>"),
+  paymentFailedEmailPlainText: jest.fn().mockReturnValue("Payment Failed"),
 }));
 
 // Import after mocking

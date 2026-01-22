@@ -58,6 +58,10 @@ const mockAssignClasses = jest.fn((req: any, res: any) => res.json({ success: tr
 const mockRemoveClass = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockGetStudentClasses = jest.fn((req: any, res: any) => res.json({ success: true, data: [] }));
 const mockGetStudentInvoices = jest.fn((req: any, res: any) => res.json({ success: true, data: [] }));
+const mockGetStudentInvoicePdf = jest.fn((req: any, res: any) => {
+  res.set({ "Content-Type": "application/pdf" });
+  res.send(Buffer.from("mock pdf"));
+});
 const mockGetStudentProgress = jest.fn((req: any, res: any) => res.json({ success: true, data: {} }));
 
 jest.unstable_mockModule("../../../../src/controllers/fahrschule/studentController.js", () => ({
@@ -81,6 +85,7 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/studentControll
   removeClassFromStudentController: mockRemoveClass,
   getStudentClassesController: mockGetStudentClasses,
   getStudentInvoicesController: mockGetStudentInvoices,
+  getStudentInvoicePdfController: mockGetStudentInvoicePdf,
   getStudentProgressController: mockGetStudentProgress,
 }));
 

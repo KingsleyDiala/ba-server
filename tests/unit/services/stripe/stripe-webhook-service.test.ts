@@ -51,6 +51,10 @@ const mockPrisma = {
   paymentAllocation: {
     create: jest.fn(),
   },
+  paymentReceipt: {
+    create: jest.fn(),
+    findFirst: jest.fn(),
+  },
   student: {
     update: jest.fn(),
   },
@@ -105,6 +109,8 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/
   createLedgerEntry: jest.fn(),
   syncBenefactorFinancials: jest.fn(),
   syncStudentFinancials: jest.fn(),
+  verifyBeforeTransaction: jest.fn().mockResolvedValue({ valid: true, balance: { equals: () => true } }),
+  verifyInvoiceBeforePayment: jest.fn().mockResolvedValue({ valid: true }),
   LedgerEntryType: {
     PAYMENT_RECEIVED: "PAYMENT_RECEIVED",
     CREDIT_TOP_UP: "CREDIT_TOP_UP",
@@ -117,6 +123,50 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,
   default: mockPrisma,
+}));
+
+// Mock push notification service
+jest.unstable_mockModule("../../../../src/services/push-notification-service.js", () => ({
+  sendPushNotification: jest.fn().mockResolvedValue(undefined),
+}));
+
+// Mock student email service
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/studentEmailService.js", () => ({
+  sendReceiptEmailService: jest.fn().mockResolvedValue(undefined),
+  sendPaymentFailedEmailService: jest.fn().mockResolvedValue(undefined),
+}));
+
+// Mock payment collection service
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/paymentCollectionService.js", () => ({
+  getPaymentReceiptPDFService: jest.fn().mockResolvedValue(Buffer.from("mock pdf")),
+}));
+
+// Mock receipt service
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/receiptService.js", () => ({
+  formatGermanNumber: jest.fn((num: number) => num.toFixed(2)),
+  formatGermanDate: jest.fn((date: Date) => date.toISOString()),
+}));
+
+// Mock company settings
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/companySettings.js", () => ({
+  getCompanySettings: jest.fn().mockResolvedValue({
+    company_name: "Test Company",
+    company_email: "test@example.com",
+  }),
+}));
+
+// Mock payment reminder service
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/paymentReminderService.js", () => ({
+  clearBookingRestrictionService: jest.fn().mockResolvedValue(undefined),
+}));
+
+// Mock i18next
+jest.unstable_mockModule("../../../../src/config/i18n.js", () => ({
+  __esModule: true,
+  default: {
+    t: jest.fn((key: string) => key),
+    getFixedT: jest.fn(() => (key: string) => key),
+  },
 }));
 
 // Import after mocking
@@ -138,6 +188,7 @@ describe("StripeWebhookService", () => {
         trainingInvoice: { ...mockPrisma.trainingInvoice },
         paymentRecord: { ...mockPrisma.paymentRecord },
         paymentAllocation: { ...mockPrisma.paymentAllocation },
+        paymentReceipt: { ...mockPrisma.paymentReceipt },
         student: { ...mockPrisma.student },
         benefactor: { ...mockPrisma.benefactor },
         stripePaymentIntent: { ...mockPrisma.stripePaymentIntent },
