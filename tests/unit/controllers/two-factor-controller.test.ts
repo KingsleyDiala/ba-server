@@ -84,6 +84,8 @@ jest.unstable_mockModule("../../../src/services/db/auth/session-service.js", () 
   __esModule: true,
   completeLoginFlowService: jest.fn(),
   createAuditLogService: jest.fn(),
+  extractDeviceInfo: jest.fn().mockReturnValue({ browser: "Chrome", os: "macOS" }),
+  extractLocationInfo: jest.fn().mockReturnValue({ city: "Berlin", country: "Germany" }),
 }));
 
 // Mock token service
@@ -96,6 +98,14 @@ jest.unstable_mockModule("../../../src/services/db/auth/token-service.js", () =>
 jest.unstable_mockModule("../../../src/services/db/auth/security-logging-service.js", () => ({
   __esModule: true,
   logSecurityEvent: jest.fn().mockResolvedValue(undefined),
+  logTwoFactorVerified: jest.fn().mockResolvedValue(undefined),
+}));
+
+// Mock trusted-device-service
+jest.unstable_mockModule("../../../src/services/db/auth/trusted-device-service.js", () => ({
+  __esModule: true,
+  trustDeviceFromRequestService: jest.fn().mockResolvedValue({}),
+  revokeAllTrustedDevicesService: jest.fn().mockResolvedValue(0),
 }));
 
 // Mock account lockout service

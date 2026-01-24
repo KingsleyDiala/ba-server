@@ -19,6 +19,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       update: jest.fn(),
       updateMany: jest.fn(),
       deleteMany: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
     },
     session: {
       findFirst: jest.fn(),

@@ -80,6 +80,9 @@ jest.unstable_mockModule("../../../src/controllers/contact-controller.js", () =>
   createPredefinedTagsHandler: jest.fn((req: any, res: any) =>
     res.status(201).json({ success: true, data: [], controller: "createPredefinedTagsHandler" })
   ),
+  getContactCustomers: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: [], controller: "getContactCustomers" })
+  ),
 }));
 
 // Mock middleware - simplified to just pass through

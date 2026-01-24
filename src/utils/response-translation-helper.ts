@@ -131,6 +131,11 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       twoFactorEmailSent: () => tSuccess("auth.two_factor_email_sent"),
       twoFactorDisabled: () => tSuccess("auth.two_factor_disabled"),
       backupCodesRegenerated: () => tSuccess("auth.backup_codes_regenerated"),
+      // Trusted Devices
+      trustedDevicesRetrieved: () => tSuccess("auth.trusted_devices_retrieved"),
+      trustedDeviceRevoked: () => tSuccess("auth.trusted_device_revoked"),
+      allTrustedDevicesRevoked: () => tSuccess("auth.all_trusted_devices_revoked"),
+      trustedDeviceNotFound: () => tError("auth.trusted_device_not_found"),
       noPassword: () => tError("auth.no_password"),
     },
 

@@ -45,6 +45,16 @@ export { documentRejectedEmail, documentRejectedEmailPlainText } from "./documen
 // Template functions - Admin
 export { adminRatingDigestEmail, adminRatingDigestEmailPlainText } from "./admin-rating-digest.js";
 
+// Template functions - Standalone Invoicing
+export {
+  standaloneInvoiceEmail,
+  standaloneInvoiceEmailPlainText,
+  standalonePaymentReminderEmail,
+  standalonePaymentReminderEmailPlainText,
+  type StandaloneInvoiceEmailData,
+  type StandalonePaymentReminderEmailData,
+} from "./standalone/index.js";
+
 // Email service
 export { sendTwoFactorEmail, getEmailCompanyData } from "./email-service.js";
 

@@ -47,7 +47,8 @@
     "account_locked": "Your account is locked for {{minutes}} minutes. Please try again later.",
     "too_many_failed_attempts": "Too many failed login attempts. {{remaining}} attempt(s) remaining.",
     "rate_limited": "Too many login attempts. Please try again later.",
-    "login_from_new_device": "Login detected from a new device"
+    "login_from_new_device": "Login detected from a new device",
+    "trusted_device_not_found": "Trusted device not found or already revoked"
   },
   "security": {
     "new_device_login_title": "New Device Login",

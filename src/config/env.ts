@@ -29,8 +29,13 @@ const envSchema = z.object({
   AWS_REGION: z.string(),
   AWS_S3_BUCKET_NAME: z.string(),
   AWS_S3_PRIVATE_BUCKET_NAME: z.string(),
-  // JWT refresh token secret (optional - will derive from JWT_SECRET if not set)
+  // JWT refresh token secret
+  // SECURITY: REQUIRED in production - must be a separate secret from JWT_SECRET
+  // In development, will derive from JWT_SECRET if not set (with a warning)
   JWT_REFRESH_SECRET: z.string().optional(),
+  // Token race condition window in milliseconds (default: 30000 = 30 seconds)
+  // Used to handle concurrent token refresh requests
+  TOKEN_RACE_WINDOW_MS: z.string().optional(),
   // NextAuth secret (deprecated - kept optional for backward compatibility)
   NEXTAUTH_SECRET: z.string().optional(),
   ABSTRACT_API_KEY: z.string().optional(),

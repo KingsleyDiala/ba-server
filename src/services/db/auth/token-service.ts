@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import { v4 as uuidv4 } from "uuid";
 import { Request, Response } from "express";
 import prisma from "../../../prismaClient.js";
 import { env } from "../../../config/env.js";
@@ -22,6 +23,8 @@ interface AccessTokenPayload {
   email: string;
   session_id: string;
   type: "access";
+  /** Unique token identifier for token revocation */
+  jti: string;
   /** True if this is a partial token pending 2FA verification */
   two_factor_pending?: boolean;
   iat?: number;
@@ -33,6 +36,8 @@ interface RefreshTokenPayload {
   session_id: string;
   token_family: string; // To invalidate token families on security breach
   type: "refresh";
+  /** Unique token identifier for token revocation */
+  jti: string;
   iat?: number;
   exp?: number;
 }
@@ -60,11 +65,33 @@ const ACCESS_TOKEN_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes in milliseconds
 const REFRESH_TOKEN_EXPIRY_MS_WEB = 6 * 60 * 60 * 1000; // 6 hours in milliseconds
 const REFRESH_TOKEN_EXPIRY_MS_MOBILE = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
 
+// Race condition window for token refresh (configurable via environment)
+const RACE_CONDITION_WINDOW_MS = parseInt(process.env.TOKEN_RACE_WINDOW_MS || "30000", 10);
+
 // Generate JWT secret for refresh tokens
-// Uses environment variable if set, otherwise derives from JWT_SECRET using HMAC
-const REFRESH_TOKEN_SECRET =
-  env.JWT_REFRESH_SECRET ||
-  crypto.createHmac("sha256", env.JWT_SECRET).update("refresh_token_secret_v1").digest("hex");
+// SECURITY: In production, JWT_REFRESH_SECRET must be explicitly set
+// In development, derives from JWT_SECRET for convenience
+const REFRESH_TOKEN_SECRET = (() => {
+  if (env.JWT_REFRESH_SECRET) {
+    return env.JWT_REFRESH_SECRET;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SECURITY ERROR: JWT_REFRESH_SECRET must be explicitly set in production. " +
+        "Generate a secure random string (at least 32 characters) and set it as an environment variable."
+    );
+  }
+
+  // Development fallback - derive from JWT_SECRET
+  console.warn(
+    "⚠️  WARNING: JWT_REFRESH_SECRET not set. Using derived secret (acceptable for development only)."
+  );
+  return crypto
+    .createHmac("sha256", env.JWT_SECRET)
+    .update("refresh_token_secret_v1")
+    .digest("hex");
+})();
 
 /**
  * Generate a new token family ID for refresh token rotation
@@ -112,6 +139,10 @@ export async function generateTokenPair(
     ? REFRESH_TOKEN_EXPIRY_MS_MOBILE
     : REFRESH_TOKEN_EXPIRY_MS_WEB;
 
+  // Generate unique token IDs for revocation capability
+  const accessTokenJti = uuidv4();
+  const refreshTokenJti = uuidv4();
+
   // Access token payload
   const accessPayload: AccessTokenPayload = {
     account_id,
@@ -120,6 +151,7 @@ export async function generateTokenPair(
     email: account.email,
     session_id,
     type: "access",
+    jti: accessTokenJti,
   };
 
   // Refresh token payload
@@ -128,6 +160,7 @@ export async function generateTokenPair(
     session_id,
     token_family,
     type: "refresh",
+    jti: refreshTokenJti,
   };
 
   // Generate tokens
@@ -144,13 +177,14 @@ export async function generateTokenPair(
   const accessTokenExpiresAt = new Date(now.getTime() + ACCESS_TOKEN_EXPIRY_MS);
   const refreshTokenExpiresAt = new Date(now.getTime() + refreshTokenExpiryMs);
 
-  // Store refresh token in database
+  // Store refresh token in database with jti for revocation
   await prisma.refreshToken.create({
     data: {
       token: refreshToken,
       account_id,
       session_id,
       token_family,
+      jti: refreshTokenJti,
       expires_at: refreshTokenExpiresAt,
       is_revoked: false,
     },
@@ -266,7 +300,8 @@ export async function refreshTokens(
     });
 
     if (!refreshTokenRecord) {
-      // Check if this token was recently revoked (within last 30 seconds) - indicates race condition
+      // Check if this token was recently revoked - indicates race condition
+      // Window is configurable via TOKEN_RACE_WINDOW_MS env var (default 30 seconds)
       const recentlyRevokedToken = await prisma.refreshToken.findFirst({
         where: {
           token: refreshTokenString,
@@ -274,7 +309,7 @@ export async function refreshTokens(
           session_id: payload.session_id,
           token_family: payload.token_family,
           is_revoked: true,
-          updated_at: { gt: new Date(Date.now() - 30000) }, // Last 30 seconds
+          updated_at: { gt: new Date(Date.now() - RACE_CONDITION_WINDOW_MS) },
         },
       });
 
@@ -283,8 +318,19 @@ export async function refreshTokens(
         throw new UnauthorizedError("REFRESH_TOKEN_RACE_CONDITION");
       }
 
-      // If refresh token is not found and not recently revoked, it might be reused - revoke all tokens in family
+      // Check if this is a token family breach (token reuse attack)
+      // If there are still active tokens in the family but our token isn't found,
+      // it means someone is using a rotated-out token
+      const isBreach = await checkTokenFamilyBreach(payload.token_family);
+
+      // Revoke all tokens in family for security
       await revokeTokenFamily(payload.token_family);
+
+      if (isBreach) {
+        // Token family breach detected - possible session hijacking
+        throw new UnauthorizedError("TOKEN_FAMILY_BREACH");
+      }
+
       throw new UnauthorizedError(serviceMessages.auth.refreshTokenNotFound());
     }
 
@@ -334,6 +380,30 @@ export async function revokeTokenFamily(tokenFamily: string): Promise<void> {
     where: { token_family: tokenFamily },
     data: { is_revoked: true },
   });
+}
+
+/**
+ * Check if a token family has been breached
+ * A breach is detected when the token was revoked but there are still active tokens in the family,
+ * indicating the token was potentially stolen and used by an attacker
+ */
+export async function checkTokenFamilyBreach(
+  tokenFamily: string,
+  excludeToken?: string
+): Promise<boolean> {
+  // Count active (non-revoked, non-expired) tokens in the family
+  const activeTokenCount = await prisma.refreshToken.count({
+    where: {
+      token_family: tokenFamily,
+      is_revoked: false,
+      expires_at: { gt: new Date() },
+      ...(excludeToken ? { NOT: { token: excludeToken } } : {}),
+    },
+  });
+
+  // If there's more than one active token in the family, it's a potential breach
+  // (Only one token should be active at a time due to rotation)
+  return activeTokenCount > 1;
 }
 
 /**
@@ -535,6 +605,7 @@ export async function generatePartialToken(account_id: string): Promise<PartialT
     email: account.email,
     session_id: "pending_2fa", // Placeholder - real session created after 2FA
     type: "access",
+    jti: uuidv4(), // Unique token ID for this partial token
     two_factor_pending: true,
   };
 

@@ -13,6 +13,9 @@ import {
   verifyEmail,
   getActiveSessions,
   revokeSessionController,
+  getTrustedDevices,
+  revokeTrustedDevice,
+  revokeAllTrustedDevicesController,
   createAccountForEntity,
   getAccountByEntity,
   getAllAccounts,
@@ -110,6 +113,11 @@ router.post(
 router.post("/verify-email", authenticate, validateEmailUpdate, verifyEmail);
 router.get("/sessions", authenticate, getActiveSessions);
 router.delete("/sessions/:sessionId", authenticate, revokeSessionController);
+
+// Trusted device management
+router.get("/trusted-devices", authenticate, getTrustedDevices);
+router.delete("/trusted-devices/:deviceId", authenticate, revokeTrustedDevice);
+router.delete("/trusted-devices", authenticate, revokeAllTrustedDevicesController);
 
 // Push notification token management
 router.patch("/push-token", authenticate, pushTokenLimiter, validatePushToken, updatePushToken);

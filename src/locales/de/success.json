@@ -27,7 +27,10 @@
     "two_factor_verified": "Code erfolgreich verifiziert",
     "two_factor_email_sent": "Bestätigungscode wurde per E-Mail gesendet",
     "two_factor_disabled": "Zwei-Faktor-Authentifizierung erfolgreich deaktiviert",
-    "backup_codes_regenerated": "Backup-Codes erfolgreich neu generiert"
+    "backup_codes_regenerated": "Backup-Codes erfolgreich neu generiert",
+    "trusted_devices_retrieved": "Vertrauenswürdige Geräte erfolgreich abgerufen",
+    "trusted_device_revoked": "Vertrauenswürdiges Gerät erfolgreich widerrufen",
+    "all_trusted_devices_revoked": "Alle vertrauenswürdigen Geräte erfolgreich widerrufen"
   },
   "user": {
     "profile_updated": "Profil erfolgreich aktualisiert",

@@ -38,6 +38,7 @@
     "role_mismatch": "Sie haben die {{expected}}-Anmeldung ausgewählt, aber dieses Konto ist als {{actual}} registriert. Bitte gehen Sie zurück und wählen Sie den richtigen Kontotyp.",
     "session_not_found": "Sitzung nicht gefunden oder gehört nicht zu diesem Konto",
     "cannot_revoke_current_session": "Die aktuelle Sitzung kann nicht beendet werden. Bitte verwenden Sie stattdessen die Abmeldefunktion.",
+    "trusted_device_not_found": "Vertrauenswürdiges Gerät nicht gefunden oder bereits widerrufen",
     "no_password": "Für dieses Konto wurde kein Passwort eingerichtet",
     "account_already_exists": "Ein Konto mit dieser E-Mail-Adresse existiert bereits",
     "invalid_verification_token": "Ungültiger oder abgelaufener Bestätigungslink",

@@ -1,0 +1,697 @@
+import {
+  Prisma,
+  StandaloneInvoice,
+  StandaloneInvoiceStatus,
+  StandaloneInvoiceType,
+} from "@prisma/client";
+import prisma from "../../../prismaClient.js";
+import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { createServiceMessages, serviceMessages } from "@/utils/service-translation-helper.js";
+
+// ============================================================
+// Types
+// ============================================================
+
+export type CreateInvoiceLineItemInput = {
+  product_id?: string | null;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  tax_rate?: number;
+  discount_percent?: number;
+};
+
+export type CreateStandaloneInvoiceInput = {
+  business_id: string;
+  customer_id: string;
+  invoice_type?: StandaloneInvoiceType;
+  due_date?: Date | string;
+  notes?: string | null;
+  internal_notes?: string | null;
+  line_items: CreateInvoiceLineItemInput[];
+};
+
+export type UpdateStandaloneInvoiceInput = {
+  customer_id?: string;
+  due_date?: Date | string;
+  notes?: string | null;
+  internal_notes?: string | null;
+  line_items?: CreateInvoiceLineItemInput[];
+};
+
+export type InvoiceListParams = {
+  business_id: string;
+  search?: string;
+  status?: StandaloneInvoiceStatus;
+  customer_id?: string;
+  from_date?: Date | string;
+  to_date?: Date | string;
+  limit?: number;
+  offset?: number;
+};
+
+// ============================================================
+// Include Objects
+// ============================================================
+
+export const invoiceInclude: Prisma.StandaloneInvoiceInclude = {
+  customer: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      address: true,
+      city: true,
+      postcode: true,
+      country: true,
+      vat_number: true,
+    },
+  },
+  business: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      address: true,
+      city: true,
+      postcode: true,
+      country: true,
+      vat_number: true,
+      bank_name: true,
+      bank_iban: true,
+      bank_bic: true,
+    },
+  },
+  line_items: {
+    include: {
+      product: {
+        select: {
+          id: true,
+          name: true,
+          sku: true,
+        },
+      },
+    },
+    orderBy: { sort_order: "asc" },
+  },
+  file: true,
+};
+
+export const invoiceListInclude: Prisma.StandaloneInvoiceInclude = {
+  customer: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+    },
+  },
+};
+
+// ============================================================
+// Helper Functions
+// ============================================================
+
+/**
+ * Generate unique invoice number components
+ */
+async function generateInvoiceNumberComponents(
+  businessId: string,
+  prefix: string = "INV"
+): Promise<{
+  number: number;
+  prefix: string;
+  year: number;
+  sequence: number;
+  formatted: string;
+}> {
+  const year = new Date().getFullYear();
+
+  // Find the highest sequence for this business, prefix, and year
+  const lastInvoice = await prisma.standaloneInvoice.findFirst({
+    where: {
+      business_id: businessId,
+      invoice_prefix: prefix,
+      invoice_year: year,
+    },
+    orderBy: { invoice_sequence: "desc" },
+    select: { invoice_sequence: true, invoice_number: true },
+  });
+
+  const sequence = (lastInvoice?.invoice_sequence ?? 0) + 1;
+  const number = (lastInvoice?.invoice_number ?? 0) + 1;
+  const formatted = `${prefix}-${year}-${sequence.toString().padStart(5, "0")}`;
+
+  return { number, prefix, year, sequence, formatted };
+}
+
+/**
+ * Calculate line item totals
+ */
+function calculateLineItemTotals(item: CreateInvoiceLineItemInput) {
+  const baseAmount = item.quantity * item.unit_price;
+  const discountAmount = item.discount_percent ? baseAmount * (item.discount_percent / 100) : 0;
+  const lineTotal = baseAmount - discountAmount;
+  const taxRate = item.tax_rate ?? 0.19;
+  const lineTax = lineTotal * taxRate;
+
+  return {
+    line_total: lineTotal,
+    line_tax: lineTax,
+    discount_amount: discountAmount,
+  };
+}
+
+/**
+ * Calculate invoice totals from line items
+ */
+function calculateInvoiceTotals(lineItems: CreateInvoiceLineItemInput[]) {
+  let subtotal = 0;
+  let totalTax = 0;
+
+  for (const item of lineItems) {
+    const { line_total, line_tax } = calculateLineItemTotals(item);
+    subtotal += line_total;
+    totalTax += line_tax;
+  }
+
+  const totalAmount = subtotal + totalTax;
+
+  return {
+    subtotal,
+    tax_amount: totalTax,
+    total_amount: totalAmount,
+    balance_due: totalAmount,
+  };
+}
+
+// ============================================================
+// Service Functions
+// ============================================================
+
+/**
+ * Get all invoices for a business with optional filtering
+ */
+export async function getAllInvoicesService(
+  params: InvoiceListParams,
+  _language?: string
+): Promise<{ data: StandaloneInvoice[]; total: number }> {
+  const { business_id, search, status, customer_id, from_date, to_date, limit, offset } = params;
+
+  const where: Prisma.StandaloneInvoiceWhereInput = {
+    business_id,
+    deleted_at: null,
+  };
+
+  // Filter by status
+  if (status) {
+    where.status = status;
+  }
+
+  // Filter by customer
+  if (customer_id) {
+    where.customer_id = customer_id;
+  }
+
+  // Filter by date range
+  if (from_date || to_date) {
+    where.issue_date = {};
+    if (from_date) {
+      where.issue_date.gte = new Date(from_date);
+    }
+    if (to_date) {
+      where.issue_date.lte = new Date(to_date);
+    }
+  }
+
+  // Search by formatted invoice number or customer name
+  if (search && search.trim().length > 0) {
+    const searchTerm = search.trim();
+    where.OR = [
+      { invoice_number_formatted: { contains: searchTerm, mode: "insensitive" } },
+      { customer: { name: { contains: searchTerm, mode: "insensitive" } } },
+    ];
+  }
+
+  const [data, total] = await Promise.all([
+    prisma.standaloneInvoice.findMany({
+      where,
+      include: invoiceListInclude,
+      orderBy: { issue_date: "desc" },
+      ...(limit && { take: limit }),
+      ...(offset && { skip: offset }),
+    }),
+    prisma.standaloneInvoice.count({ where }),
+  ]);
+
+  return { data, total };
+}
+
+/**
+ * Get a single invoice by ID
+ */
+export async function getInvoiceService(
+  id: string,
+  business_id: string,
+  language?: string
+): Promise<StandaloneInvoice> {
+  const messages = language ? createServiceMessages(language) : serviceMessages;
+
+  if (!id) {
+    throw new BadRequestError(messages.validation.idRequired("invoice"));
+  }
+
+  const invoice = await prisma.standaloneInvoice.findFirst({
+    where: {
+      id,
+      business_id,
+      deleted_at: null,
+    },
+    include: invoiceInclude,
+  });
+
+  if (!invoice) {
+    throw new NotFoundError(messages.validation.recordNotFound("Invoice"));
+  }
+
+  return invoice;
+}
+
+/**
+ * Create a new invoice
+ */
+export async function createInvoiceService(
+  data: CreateStandaloneInvoiceInput,
+  language?: string
+): Promise<StandaloneInvoice> {
+  const messages = language ? createServiceMessages(language) : serviceMessages;
+
+  // Verify business exists
+  const business = await prisma.business.findFirst({
+    where: { id: data.business_id, deleted_at: null },
+    select: { id: true, invoice_prefix: true },
+  });
+
+  if (!business) {
+    throw new NotFoundError(messages.validation.recordNotFound("Business"));
+  }
+
+  // Verify customer exists
+  const customer = await prisma.customer.findFirst({
+    where: {
+      id: data.customer_id,
+      business_id: data.business_id,
+      deleted_at: null,
+    },
+  });
+
+  if (!customer) {
+    throw new NotFoundError(messages.validation.recordNotFound("Customer"));
+  }
+
+  // Validate line items
+  if (!data.line_items || data.line_items.length === 0) {
+    throw new BadRequestError("At least one line item is required");
+  }
+
+  // Generate invoice number components
+  const invoiceNum = await generateInvoiceNumberComponents(
+    data.business_id,
+    business.invoice_prefix || "INV"
+  );
+
+  // Calculate totals
+  const totals = calculateInvoiceTotals(data.line_items);
+
+  // Create invoice with line items in a transaction
+  const invoice = await prisma.$transaction(async tx => {
+    const newInvoice = await tx.standaloneInvoice.create({
+      data: {
+        business_id: data.business_id,
+        customer_id: data.customer_id,
+        invoice_number: invoiceNum.number,
+        invoice_prefix: invoiceNum.prefix,
+        invoice_year: invoiceNum.year,
+        invoice_sequence: invoiceNum.sequence,
+        invoice_number_formatted: invoiceNum.formatted,
+        invoice_type: data.invoice_type || "INVOICE",
+        issue_date: new Date(),
+        due_date: data.due_date
+          ? new Date(data.due_date)
+          : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+        notes: data.notes,
+        internal_notes: data.internal_notes,
+        subtotal: totals.subtotal,
+        tax_amount: totals.tax_amount,
+        total_amount: totals.total_amount,
+        balance_due: totals.balance_due,
+        status: "DRAFT",
+      },
+    });
+
+    // Create line items
+    for (let i = 0; i < data.line_items.length; i++) {
+      const item = data.line_items[i];
+      const itemTotals = calculateLineItemTotals(item);
+      await tx.standaloneInvoiceLineItem.create({
+        data: {
+          invoice_id: newInvoice.id,
+          product_id: item.product_id,
+          description: item.description,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          tax_rate: item.tax_rate ?? 0.19,
+          line_total: itemTotals.line_total,
+          line_tax: itemTotals.line_tax,
+          discount_percent: item.discount_percent,
+          discount_amount: itemTotals.discount_amount,
+          sort_order: i,
+        },
+      });
+    }
+
+    return newInvoice;
+  });
+
+  // Fetch complete invoice with relations
+  return getInvoiceService(invoice.id, data.business_id, language);
+}
+
+/**
+ * Update an invoice (only allowed for DRAFT status)
+ */
+export async function updateInvoiceService(
+  id: string,
+  business_id: string,
+  data: UpdateStandaloneInvoiceInput,
+  language?: string
+): Promise<StandaloneInvoice> {
+  const messages = language ? createServiceMessages(language) : serviceMessages;
+
+  // Check if invoice exists
+  const existingInvoice = await prisma.standaloneInvoice.findFirst({
+    where: { id, business_id, deleted_at: null },
+  });
+
+  if (!existingInvoice) {
+    throw new NotFoundError(messages.validation.recordNotFound("Invoice"));
+  }
+
+  // Only allow editing draft invoices
+  if (existingInvoice.status !== "DRAFT") {
+    throw new BadRequestError("Only draft invoices can be edited");
+  }
+
+  // Verify customer exists if being changed
+  if (data.customer_id && data.customer_id !== existingInvoice.customer_id) {
+    const customer = await prisma.customer.findFirst({
+      where: {
+        id: data.customer_id,
+        business_id,
+        deleted_at: null,
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundError(messages.validation.recordNotFound("Customer"));
+    }
+  }
+
+  // Calculate new totals if line items are being updated
+  let totals = null;
+  if (data.line_items) {
+    if (data.line_items.length === 0) {
+      throw new BadRequestError("At least one line item is required");
+    }
+    totals = calculateInvoiceTotals(data.line_items);
+  }
+
+  // Update invoice in a transaction
+  await prisma.$transaction(async tx => {
+    // Update invoice
+    await tx.standaloneInvoice.update({
+      where: { id },
+      data: {
+        ...(data.customer_id && { customer_id: data.customer_id }),
+        ...(data.due_date && { due_date: new Date(data.due_date) }),
+        ...(data.notes !== undefined && { notes: data.notes }),
+        ...(data.internal_notes !== undefined && { internal_notes: data.internal_notes }),
+        ...(totals && {
+          subtotal: totals.subtotal,
+          tax_amount: totals.tax_amount,
+          total_amount: totals.total_amount,
+          balance_due: totals.balance_due,
+        }),
+      },
+    });
+
+    // Update line items if provided
+    if (data.line_items) {
+      // Delete existing line items
+      await tx.standaloneInvoiceLineItem.deleteMany({
+        where: { invoice_id: id },
+      });
+
+      // Create new line items
+      for (let i = 0; i < data.line_items.length; i++) {
+        const item = data.line_items[i];
+        const itemTotals = calculateLineItemTotals(item);
+        await tx.standaloneInvoiceLineItem.create({
+          data: {
+            invoice_id: id,
+            product_id: item.product_id,
+            description: item.description,
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            tax_rate: item.tax_rate ?? 0.19,
+            line_total: itemTotals.line_total,
+            line_tax: itemTotals.line_tax,
+            discount_percent: item.discount_percent,
+            discount_amount: itemTotals.discount_amount,
+            sort_order: i,
+          },
+        });
+      }
+    }
+  });
+
+  // Fetch updated invoice
+  return getInvoiceService(id, business_id, language);
+}
+
+/**
+ * Send an invoice (change status from DRAFT to SENT)
+ */
+export async function sendInvoiceService(
+  id: string,
+  business_id: string,
+  language?: string
+): Promise<StandaloneInvoice> {
+  const messages = language ? createServiceMessages(language) : serviceMessages;
+
+  const invoice = await prisma.standaloneInvoice.findFirst({
+    where: { id, business_id, deleted_at: null },
+  });
+
+  if (!invoice) {
+    throw new NotFoundError(messages.validation.recordNotFound("Invoice"));
+  }
+
+  if (invoice.status !== "DRAFT") {
+    throw new BadRequestError("Only draft invoices can be sent");
+  }
+
+  await prisma.standaloneInvoice.update({
+    where: { id },
+    data: {
+      status: "SENT",
+      sent_at: new Date(),
+    },
+  });
+
+  return getInvoiceService(id, business_id, language);
+}
+
+/**
+ * Mark invoice as paid
+ */
+export async function markInvoicePaidService(
+  id: string,
+  business_id: string,
+  paymentData: {
+    payment_method?: string;
+    payment_reference?: string;
+    amount?: number;
+  },
+  language?: string
+): Promise<StandaloneInvoice> {
+  const messages = language ? createServiceMessages(language) : serviceMessages;
+
+  const invoice = await prisma.standaloneInvoice.findFirst({
+    where: { id, business_id, deleted_at: null },
+  });
+
+  if (!invoice) {
+    throw new NotFoundError(messages.validation.recordNotFound("Invoice"));
+  }
+
+  if (invoice.status === "PAID" || invoice.status === "VOID") {
+    throw new BadRequestError("Invoice cannot be marked as paid");
+  }
+
+  const paidAmount = paymentData.amount ?? Number(invoice.balance_due);
+  const newBalanceDue = Number(invoice.balance_due) - paidAmount;
+  const newAmountPaid = Number(invoice.amount_paid) + paidAmount;
+
+  await prisma.standaloneInvoice.update({
+    where: { id },
+    data: {
+      status: newBalanceDue <= 0 ? "PAID" : "PARTIAL",
+      paid_at: newBalanceDue <= 0 ? new Date() : null,
+      amount_paid: newAmountPaid,
+      balance_due: Math.max(0, newBalanceDue),
+    },
+  });
+
+  return getInvoiceService(id, business_id, language);
+}
+
+/**
+ * Void an invoice
+ */
+export async function voidInvoiceService(
+  id: string,
+  business_id: string,
+  reason?: string,
+  language?: string
+): Promise<StandaloneInvoice> {
+  const messages = language ? createServiceMessages(language) : serviceMessages;
+
+  const invoice = await prisma.standaloneInvoice.findFirst({
+    where: { id, business_id, deleted_at: null },
+  });
+
+  if (!invoice) {
+    throw new NotFoundError(messages.validation.recordNotFound("Invoice"));
+  }
+
+  if (invoice.status === "VOID") {
+    throw new BadRequestError("Invoice is already voided");
+  }
+
+  if (invoice.status === "PAID") {
+    throw new BadRequestError("Paid invoices cannot be voided");
+  }
+
+  await prisma.standaloneInvoice.update({
+    where: { id },
+    data: {
+      status: "VOID",
+      voided_at: new Date(),
+      void_reason: reason,
+    },
+  });
+
+  return getInvoiceService(id, business_id, language);
+}
+
+/**
+ * Soft delete invoices
+ */
+export async function deleteInvoicesService(
+  ids: string[],
+  business_id: string,
+  language?: string
+): Promise<Prisma.BatchPayload> {
+  const messages = language ? createServiceMessages(language) : serviceMessages;
+
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new BadRequestError(messages.validation.idsRequired("invoice"));
+  }
+
+  // Validate all IDs exist and are DRAFT or VOID
+  const existingInvoices = await prisma.standaloneInvoice.findMany({
+    where: {
+      id: { in: ids },
+      business_id,
+      deleted_at: null,
+    },
+    select: { id: true, status: true },
+  });
+
+  const existingIds = existingInvoices.map(i => i.id);
+  const invalidIds = ids.filter(id => !existingIds.includes(id));
+
+  if (invalidIds.length > 0) {
+    throw new NotFoundError(messages.validation.invalidIds("invoice", invalidIds.join(", ")));
+  }
+
+  // Check that all invoices can be deleted
+  const nonDeletable = existingInvoices.filter(i => i.status !== "DRAFT" && i.status !== "VOID");
+
+  if (nonDeletable.length > 0) {
+    throw new BadRequestError("Only draft or voided invoices can be deleted");
+  }
+
+  // Soft delete
+  const result = await prisma.standaloneInvoice.updateMany({
+    where: { id: { in: ids }, business_id },
+    data: { deleted_at: new Date() },
+  });
+
+  return result;
+}
+
+/**
+ * Get invoice statistics for a business
+ */
+export async function getInvoiceStatsService(
+  business_id: string,
+  _language?: string
+): Promise<{
+  totalInvoices: number;
+  draftCount: number;
+  sentCount: number;
+  paidCount: number;
+  overdueCount: number;
+  totalRevenue: number;
+  totalOutstanding: number;
+}> {
+  const now = new Date();
+
+  const [statusCounts, totals, overdueCount] = await Promise.all([
+    prisma.standaloneInvoice.groupBy({
+      by: ["status"],
+      where: { business_id, deleted_at: null },
+      _count: { id: true },
+    }),
+    prisma.standaloneInvoice.aggregate({
+      where: { business_id, deleted_at: null },
+      _sum: {
+        total_amount: true,
+        balance_due: true,
+      },
+      _count: { id: true },
+    }),
+    prisma.standaloneInvoice.count({
+      where: {
+        business_id,
+        deleted_at: null,
+        status: { in: ["SENT", "PARTIAL"] },
+        due_date: { lt: now },
+      },
+    }),
+  ]);
+
+  const getCount = (status: StandaloneInvoiceStatus) =>
+    statusCounts.find(s => s.status === status)?._count?.id || 0;
+
+  return {
+    totalInvoices: totals._count?.id || 0,
+    draftCount: getCount("DRAFT"),
+    sentCount: getCount("SENT"),
+    paidCount: getCount("PAID"),
+    overdueCount,
+    totalRevenue: Number(totals._sum?.total_amount || 0),
+    totalOutstanding: Number(totals._sum?.balance_due || 0),
+  };
+}

@@ -30,17 +30,25 @@ import {
   getLanguageFromReq,
 } from "../utils/response-translation-helper.js";
 import { logger } from "../utils/logger.js";
-import { logSecurityEvent } from "../services/db/auth/security-logging-service.js";
+import {
+  logSecurityEvent,
+  logTwoFactorVerified,
+} from "../services/db/auth/security-logging-service.js";
 import {
   recordFailedLoginAttempt,
   checkAccountLockout,
   clearFailedLoginAttempts,
   getRemainingLockoutMinutes,
 } from "../services/db/auth/account-lockout-service.js";
+import {
+  trustDeviceFromRequestService,
+  revokeAllTrustedDevicesService,
+} from "../services/db/auth/trusted-device-service.js";
 
 // Request body interfaces
 interface VerifyCodeBody {
   code: string;
+  trustDevice?: boolean;
 }
 
 interface DisableTwoFactorBody {
@@ -140,7 +148,7 @@ export const verifyCode = expressAsyncHandler(async (req: Request, res: Response
   const rm = createResponseMessages(language);
 
   const accountId = req.account!.id;
-  const { code } = req.body as VerifyCodeBody;
+  const { code, trustDevice } = req.body as VerifyCodeBody;
 
   // Check if account is locked before attempting verification
   const lockoutStatus = await checkAccountLockout(accountId);
@@ -238,6 +246,24 @@ export const verifyCode = expressAsyncHandler(async (req: Request, res: Response
     }).catch(() => {});
   });
 
+  // Log 2FA verification for audit trail
+  setImmediate(() => {
+    logTwoFactorVerified(req, accountId, "totp").catch(() => {});
+  });
+
+  // Handle trust device request
+  let trustedDeviceCreated = false;
+  if (trustDevice === true) {
+    try {
+      await trustDeviceFromRequestService(req, accountId);
+      trustedDeviceCreated = true;
+      logger.info("Device trusted after 2FA verification", { accountId });
+    } catch (error) {
+      logger.warn("Failed to trust device", { accountId, error });
+      // Don't fail the login if device trust fails
+    }
+  }
+
   // Set cookies for web clients
   if (!isMobile) {
     setTokenCookies(res, loginResult.tokens, loginResult.device_session.device_id);
@@ -259,6 +285,7 @@ export const verifyCode = expressAsyncHandler(async (req: Request, res: Response
         entity_type: account!.entity_type,
         entity_id: account!.entity_id,
       },
+      trusted_device_created: trustedDeviceCreated,
     },
   });
 });
@@ -273,7 +300,7 @@ export const verifyBackup = expressAsyncHandler(async (req: Request, res: Respon
   const rm = createResponseMessages(language);
 
   const accountId = req.account!.id;
-  const { code } = req.body as VerifyCodeBody;
+  const { code, trustDevice } = req.body as VerifyCodeBody;
 
   // Check if account is locked before attempting verification
   const lockoutStatus = await checkAccountLockout(accountId);
@@ -369,6 +396,23 @@ export const verifyBackup = expressAsyncHandler(async (req: Request, res: Respon
     }).catch(() => {});
   });
 
+  // Log backup code usage for audit trail
+  setImmediate(() => {
+    logTwoFactorVerified(req, accountId, "backup_code").catch(() => {});
+  });
+
+  // Handle trust device request
+  let trustedDeviceCreated = false;
+  if (trustDevice === true) {
+    try {
+      await trustDeviceFromRequestService(req, accountId);
+      trustedDeviceCreated = true;
+      logger.info("Device trusted after backup code verification", { accountId });
+    } catch (error) {
+      logger.warn("Failed to trust device", { accountId, error });
+    }
+  }
+
   if (!isMobile) {
     setTokenCookies(res, loginResult.tokens, loginResult.device_session.device_id);
   }
@@ -393,6 +437,7 @@ export const verifyBackup = expressAsyncHandler(async (req: Request, res: Respon
         entity_id: account!.entity_id,
       },
       backupCodesRemaining: status.backupCodesRemaining,
+      trusted_device_created: trustedDeviceCreated,
     },
   });
 });
@@ -442,7 +487,7 @@ export const verifyEmailCode = expressAsyncHandler(async (req: Request, res: Res
   const rm = createResponseMessages(language);
 
   const accountId = req.account!.id;
-  const { code } = req.body as VerifyCodeBody;
+  const { code, trustDevice } = req.body as VerifyCodeBody;
 
   // Check if account is locked before attempting verification
   const lockoutStatus = await checkAccountLockout(accountId);
@@ -538,6 +583,23 @@ export const verifyEmailCode = expressAsyncHandler(async (req: Request, res: Res
     }).catch(() => {});
   });
 
+  // Log email OTP verification for audit trail
+  setImmediate(() => {
+    logTwoFactorVerified(req, accountId, "email").catch(() => {});
+  });
+
+  // Handle trust device request
+  let trustedDeviceCreated = false;
+  if (trustDevice === true) {
+    try {
+      await trustDeviceFromRequestService(req, accountId);
+      trustedDeviceCreated = true;
+      logger.info("Device trusted after email OTP verification", { accountId });
+    } catch (error) {
+      logger.warn("Failed to trust device", { accountId, error });
+    }
+  }
+
   if (!isMobile) {
     setTokenCookies(res, loginResult.tokens, loginResult.device_session.device_id);
   }
@@ -556,6 +618,7 @@ export const verifyEmailCode = expressAsyncHandler(async (req: Request, res: Res
         entity_type: account!.entity_type,
         entity_id: account!.entity_id,
       },
+      trusted_device_created: trustedDeviceCreated,
     },
   });
 });
@@ -659,6 +722,9 @@ export const disable = expressAsyncHandler(async (req: Request, res: Response) =
   }
 
   await disableTwoFactor(accountId);
+
+  // Revoke all trusted devices (2FA disable invalidates device trust)
+  await revokeAllTrustedDevicesService(accountId, "2fa_disabled");
 
   // Audit log
   await createAuditLogService({

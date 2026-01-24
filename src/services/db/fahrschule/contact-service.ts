@@ -603,6 +603,11 @@ async function addEntityLink(contactId: string, link: EntityLinkInput): Promise<
         where: { id: link.entity_id, deleted_at: null },
       }));
       break;
+    case ContactEntityType.CUSTOMER:
+      entityExists = !!(await prisma.customer.findFirst({
+        where: { id: link.entity_id, deleted_at: null },
+      }));
+      break;
   }
 
   if (!entityExists) {

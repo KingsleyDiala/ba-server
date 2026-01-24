@@ -68,6 +68,7 @@ import costEstimateRoutes from "@/routes/cost-estimate-routes.js";
 import stripeRoutes from "@/routes/stripe-routes.js";
 import issueReportRoutes from "@/routes/issue-report-routes.js";
 import { handleWebhook } from "@/controllers/stripe-controller.js";
+import standaloneRoutes from "@/routes/standalone/index.js";
 
 export function createServer() {
   // Load environment variables - use .env.test for test environment
@@ -205,6 +206,9 @@ export function createServer() {
   // Stripe Payment Integration Routes
   // Note: The /api/v1/stripe/webhooks endpoint is handled separately above with raw body parsing
   app.use("/api/v1/stripe", customLimiter, stripeRoutes);
+
+  // Standalone Invoice System Routes
+  app.use("/api/v1/standalone", customLimiter, standaloneRoutes);
 
   app.get("/", (_, res) => {
     res.status(200).json({ message: "BA Business Manger API" });

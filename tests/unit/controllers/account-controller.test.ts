@@ -80,6 +80,8 @@ jest.unstable_mockModule("../../../src/services/db/fahrschule/studentEmailServic
 jest.unstable_mockModule("../../../src/services/db/auth/security-logging-service.js", () => ({
   __esModule: true,
   logSecurityEvent: jest.fn().mockResolvedValue(undefined),
+  logTokenRefreshSuccess: jest.fn().mockResolvedValue(undefined),
+  logTokenRefreshFailed: jest.fn().mockResolvedValue(undefined),
   LoginStatus: {},
 }));
 
@@ -120,6 +122,17 @@ jest.unstable_mockModule("../../../src/services/db/auth/two-factor-service.js", 
   generateBackupCodes: jest.fn(),
   sendEmailOtp: jest.fn(),
   verifyEmailOtp: jest.fn(),
+}));
+
+// Mock trusted-device-service
+jest.unstable_mockModule("../../../src/services/db/auth/trusted-device-service.js", () => ({
+  __esModule: true,
+  isDeviceTrustedFromRequestService: jest.fn().mockResolvedValue(false),
+  updateTrustedDeviceLastUsedService: jest.fn().mockResolvedValue(undefined),
+  revokeAllTrustedDevicesService: jest.fn().mockResolvedValue(0),
+  trustDeviceFromRequestService: jest.fn().mockResolvedValue({}),
+  getTrustedDevicesService: jest.fn().mockResolvedValue([]),
+  revokeTrustedDeviceService: jest.fn().mockResolvedValue(true),
 }));
 
 // Mock token service

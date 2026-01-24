@@ -27,7 +27,10 @@
     "two_factor_verified": "Code verified successfully",
     "two_factor_email_sent": "Verification code sent to your email",
     "two_factor_disabled": "Two-factor authentication disabled successfully",
-    "backup_codes_regenerated": "Backup codes regenerated successfully"
+    "backup_codes_regenerated": "Backup codes regenerated successfully",
+    "trusted_devices_retrieved": "Trusted devices retrieved successfully",
+    "trusted_device_revoked": "Trusted device revoked successfully",
+    "all_trusted_devices_revoked": "All trusted devices revoked successfully"
   },
   "user": {
     "profile_updated": "Profile updated successfully",

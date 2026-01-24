@@ -159,6 +159,9 @@ model Account {
   // Issue Reporting
   issue_reports IssueReport[]
 
+  // Trusted Devices (for 2FA bypass)
+  trusted_devices TrustedDevice[]
+
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
   @@map("accounts")
@@ -189,6 +192,7 @@ model RefreshToken {
   account_id   String
   session_id   String
   token_family String   @db.VarChar(100)
+  jti          String?  @db.VarChar(100) // Unique token identifier for individual revocation
   expires_at   DateTime @db.Timestamp(6)
   is_revoked   Boolean  @default(false)
   created_at   DateTime @default(now()) @db.Timestamp(6)
@@ -199,6 +203,7 @@ model RefreshToken {
   @@index([account_id, token_family])
   @@index([session_id, is_revoked])
   @@index([expires_at, is_revoked])
+  @@index([jti]) // Index for token revocation by jti
   @@map("refresh_tokens")
 }
 
@@ -217,6 +222,29 @@ model DeviceSession {
   @@unique([account_id, device_id])
   @@index([account_id, last_login_at])
   @@map("device_sessions")
+}
+
+model TrustedDevice {
+  id             String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id     String
+  device_id      String    @db.VarChar(255)
+  device_name    String?   @db.VarChar(100) // "Chrome on MacOS"
+  browser        String?   @db.VarChar(100)
+  os             String?   @db.VarChar(100)
+  city           String?   @db.VarChar(100)
+  country        String?   @db.VarChar(100)
+  trusted_at     DateTime  @default(now()) @db.Timestamp(6)
+  trusted_until  DateTime  @db.Timestamp(6)
+  last_used_at   DateTime? @db.Timestamp(6)
+  revoked_at     DateTime? @db.Timestamp(6)
+  revoked_reason String?   @db.VarChar(100) // "user_action", "password_change", "admin_action", "2fa_disabled"
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([account_id, device_id])
+  @@index([account_id, trusted_until])
+  @@index([device_id])
+  @@map("trusted_devices")
 }
 
 model LoginLog {
@@ -621,6 +649,8 @@ model File {
   payment_receipts                      PaymentReceipt[]              @relation("PaymentReceiptPdf")
   cost_estimate_pdfs                    CostEstimate[]                @relation("CostEstimatePdf")
   issue_report_screenshots              IssueReport[]                 @relation("IssueReportScreenshot")
+  standalone_invoice_pdfs               StandaloneInvoice[]           @relation("StandaloneInvoicePdf")
+  business_branding_logos               BusinessBranding[]            @relation("BusinessBrandingLogo")
 }
 
 model FeaturedImage {
@@ -1479,11 +1509,11 @@ model StripeCustomer {
   updated_at DateTime @updatedAt @db.Timestamp(6)
 
   // Relations
-  student            Student?               @relation("StudentStripeCustomer", fields: [student_id], references: [id], onDelete: Cascade)
-  benefactor         Benefactor?            @relation("BenefactorStripeCustomer", fields: [benefactor_id], references: [id], onDelete: Cascade)
-  payment_methods    StripePaymentMethod[]  @relation("StripeCustomerPaymentMethods")
+  student            Student?                @relation("StudentStripeCustomer", fields: [student_id], references: [id], onDelete: Cascade)
+  benefactor         Benefactor?             @relation("BenefactorStripeCustomer", fields: [benefactor_id], references: [id], onDelete: Cascade)
+  payment_methods    StripePaymentMethod[]   @relation("StripeCustomerPaymentMethods")
   sepa_bank_accounts StripeSepaBankAccount[] @relation("StripeCustomerSepaBankAccounts")
-  payment_intents    StripePaymentIntent[]  @relation("StripeCustomerPaymentIntents")
+  payment_intents    StripePaymentIntent[]   @relation("StripeCustomerPaymentIntents")
 
   @@map("stripe_customers")
 }
@@ -2401,6 +2431,7 @@ enum EntityType {
   USER
   STUDENT
   INSTRUCTOR
+  BUSINESS
 }
 
 enum DocumentTemplateStatus {
@@ -3038,6 +3069,7 @@ enum ContactEntityType {
   STUDENT
   INSTRUCTOR
   BENEFACTOR
+  CUSTOMER
 }
 
 enum GuardianRelationType {
@@ -3084,6 +3116,7 @@ model Contact {
   tags         ContactTagAssignment[]
   entity_links ContactEntityLink[]
   guardian_of  ContactGuardianLink[]
+  customers    Customer[]
 
   @@index([first_name, last_name])
   @@index([deleted_at])
@@ -3356,4 +3389,652 @@ model IssueReport {
   @@index([account_id, created_at])
   @@index([jira_ticket_key])
   @@map("issue_reports")
+}
+
+// ============================================================
+// STANDALONE INVOICE SYSTEM
+// ============================================================
+
+// ----------------------
+// Enums
+// ----------------------
+
+enum BusinessStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CustomerType {
+  INDIVIDUAL
+  COMPANY
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum CustomerImportSource {
+  FS_MANAGER_STUDENT
+  FS_MANAGER_BENEFACTOR
+  MANUAL
+}
+
+enum ProductType {
+  SERVICE
+  PRODUCT
+  PHYSICAL
+  DIGITAL
+  SUBSCRIPTION
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum StandaloneInvoiceType {
+  INVOICE
+  CREDIT_NOTE
+  QUOTE
+  RECEIPT
+}
+
+enum StandaloneInvoiceStatus {
+  DRAFT
+  SENT
+  VIEWED
+  PARTIAL
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum RecurrenceFrequency {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  QUARTERLY
+  SEMI_ANNUALLY
+  ANNUALLY
+  CUSTOM
+}
+
+enum RecurringScheduleStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  COMPLETED
+  EXPIRED
+}
+
+// ----------------------
+// Business Model
+// ----------------------
+
+/// Generic business entity for standalone invoicing
+model Business {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Basic Info
+  name       String  @db.VarChar(200)
+  legal_name String? @db.VarChar(200)
+  email      String  @unique @db.VarChar(100)
+  phone      String? @db.VarChar(30)
+  website    String? @db.VarChar(200)
+
+  // Address
+  address  String? @db.VarChar(200)
+  city     String? @db.VarChar(100)
+  postcode String? @db.VarChar(20)
+  country  String? @default("DE") @db.VarChar(3)
+
+  // Legal (German compliance)
+  tax_id              String? @db.VarChar(50)
+  vat_number          String? @db.VarChar(50)
+  registration_number String? @db.VarChar(100)
+  registration_court  String? @db.VarChar(200)
+  managing_directors  String? @db.VarChar(500)
+
+  // Banking
+  bank_name           String? @db.VarChar(100)
+  bank_iban           String? @db.VarChar(34)
+  bank_bic            String? @db.VarChar(11)
+  bank_account_holder String? @db.VarChar(100)
+
+  // Invoice Configuration
+  default_tax_rate           Decimal @default(0.19) @db.Decimal(5, 4)
+  invoice_payment_terms_days Int     @default(14)
+  invoice_prefix             String  @default("INV") @db.VarChar(10)
+  invoice_sequence           Int     @default(0)
+
+  // Status
+  status BusinessStatus @default(ACTIVE)
+
+  // Timestamps
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
+  archived_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  customers           Customer[]
+  products            Product[]
+  product_categories  ProductCategory[]
+  invoices            StandaloneInvoice[]
+  recurring_schedules RecurringInvoiceSchedule[]
+  branding            BusinessBranding?
+  payment_settings    BusinessPaymentSettings?
+  stripe_account      StripeBusinessAccount?
+
+  @@index([status])
+  @@index([created_at])
+  @@map("businesses")
+}
+
+// ----------------------
+// Customer Model
+// ----------------------
+
+/// Invoice recipients for non-driving-school businesses
+model Customer {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+
+  // Customer Type
+  customer_type CustomerType @default(INDIVIDUAL)
+
+  // Personal/Company Info
+  name  String  @db.VarChar(200)
+  email String  @db.VarChar(100)
+  phone String? @db.VarChar(30)
+
+  // Address
+  address  String? @db.VarChar(200)
+  city     String? @db.VarChar(100)
+  postcode String? @db.VarChar(20)
+  country  String? @default("DE") @db.VarChar(3)
+
+  // Company-specific (if COMPANY)
+  contact_person String? @db.VarChar(200)
+  vat_number     String? @db.VarChar(50)
+
+  // Import reference (for FS Manager import)
+  imported_from    CustomerImportSource?
+  source_entity_id String?               @db.VarChar(50)
+
+  // Balance tracking
+  balance      Decimal  @default(0.00) @db.Decimal(10, 2)
+  credit_limit Decimal? @db.Decimal(10, 2)
+
+  // Notes
+  notes String? @db.Text
+
+  // Status
+  status CustomerStatus @default(ACTIVE)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Contact Link (optional - for CRM integration)
+  contact_id String? @db.VarChar(36)
+
+  // Relations
+  business            Business                   @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  contact             Contact?                   @relation(fields: [contact_id], references: [id])
+  invoices            StandaloneInvoice[]
+  recurring_schedules RecurringInvoiceSchedule[]
+  stripe_customer     StripeCustomerStandalone?
+
+  @@unique([business_id, email])
+  @@index([business_id])
+  @@index([status])
+  @@index([contact_id])
+  @@map("customers")
+}
+
+// ----------------------
+// Product Catalog
+// ----------------------
+
+/// Product categories for organizing catalog
+model ProductCategory {
+  id          String  @id @default(uuid()) @db.VarChar(36)
+  business_id String  @db.VarChar(36)
+  name        String  @db.VarChar(100)
+  description String? @db.VarChar(500)
+  parent_id   String? @db.VarChar(36)
+  sort_order  Int     @default(0)
+
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business Business          @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  products Product[]
+  parent   ProductCategory?  @relation("CategoryHierarchy", fields: [parent_id], references: [id])
+  children ProductCategory[] @relation("CategoryHierarchy")
+
+  @@unique([business_id, name])
+  @@index([business_id])
+  @@map("product_categories")
+}
+
+/// Products/services for invoice line items
+model Product {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+
+  // Product Info
+  name        String  @db.VarChar(200)
+  description String? @db.Text
+  sku         String? @db.VarChar(50)
+  unit        String? @db.VarChar(50)
+
+  // Pricing
+  unit_price Decimal @db.Decimal(10, 2)
+  currency   String  @default("EUR") @db.VarChar(3)
+  tax_rate   Decimal @default(0.19) @db.Decimal(5, 4)
+
+  // Categorization
+  category_id String? @db.VarChar(36)
+
+  // Type
+  product_type ProductType @default(SERVICE)
+
+  // Recurring settings
+  is_recurring      Boolean              @default(false)
+  default_frequency RecurrenceFrequency?
+
+  // Status
+  status ProductStatus @default(ACTIVE)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business           Business                    @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  category           ProductCategory?            @relation(fields: [category_id], references: [id])
+  invoice_line_items StandaloneInvoiceLineItem[]
+  recurring_items    RecurringScheduleItem[]
+
+  @@unique([business_id, sku])
+  @@index([business_id, status])
+  @@map("products")
+}
+
+// ----------------------
+// Standalone Invoice
+// ----------------------
+
+/// Invoices for non-driving-school businesses
+model StandaloneInvoice {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+  customer_id String @db.VarChar(36)
+
+  // Invoice Number
+  invoice_number           Int
+  invoice_prefix           String @db.VarChar(10)
+  invoice_year             Int
+  invoice_sequence         Int
+  invoice_number_formatted String @db.VarChar(50)
+
+  // Type & Status
+  invoice_type StandaloneInvoiceType   @default(INVOICE)
+  status       StandaloneInvoiceStatus @default(DRAFT)
+
+  // Dates
+  issue_date    DateTime  @db.Timestamp(6)
+  due_date      DateTime  @db.Timestamp(6)
+  delivery_date DateTime? @db.Timestamp(6)
+
+  // Amounts
+  subtotal     Decimal @db.Decimal(10, 2)
+  tax_amount   Decimal @db.Decimal(10, 2)
+  total_amount Decimal @db.Decimal(10, 2)
+  amount_paid  Decimal @default(0) @db.Decimal(10, 2)
+  balance_due  Decimal @db.Decimal(10, 2)
+
+  // Currency
+  currency String @default("EUR") @db.VarChar(3)
+
+  // Notes
+  notes          String? @db.Text
+  internal_notes String? @db.Text
+
+  // PDF Storage
+  file_id String? @db.VarChar(36)
+
+  // Lifecycle timestamps
+  sent_at     DateTime? @db.Timestamp(6)
+  viewed_at   DateTime? @db.Timestamp(6)
+  paid_at     DateTime? @db.Timestamp(6)
+  voided_at   DateTime? @db.Timestamp(6)
+  void_reason String?   @db.VarChar(500)
+
+  // Recurring reference
+  recurring_schedule_id String? @db.VarChar(36)
+
+  // Original invoice (for credit notes)
+  original_invoice_id String? @db.VarChar(36)
+
+  // Payment link
+  payment_link_url        String?   @db.VarChar(500)
+  payment_link_expires_at DateTime? @db.Timestamp(6)
+
+  // Payment info (when paid)
+  payment_method    String? @db.VarChar(50)
+  payment_reference String? @db.VarChar(100)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business           Business                    @relation(fields: [business_id], references: [id])
+  customer           Customer                    @relation(fields: [customer_id], references: [id])
+  line_items         StandaloneInvoiceLineItem[]
+  payment_reminders  StandalonePaymentReminder[]
+  recurring_schedule RecurringInvoiceSchedule?   @relation(fields: [recurring_schedule_id], references: [id])
+  original_invoice   StandaloneInvoice?          @relation("CreditNoteRelation", fields: [original_invoice_id], references: [id])
+  credit_notes       StandaloneInvoice[]         @relation("CreditNoteRelation")
+  file               File?                       @relation("StandaloneInvoicePdf", fields: [file_id], references: [id])
+  audit_logs         StandaloneInvoiceAuditLog[]
+
+  @@unique([business_id, invoice_prefix, invoice_year, invoice_sequence])
+  @@index([business_id, status])
+  @@index([customer_id])
+  @@index([issue_date])
+  @@index([due_date])
+  @@map("standalone_invoices")
+}
+
+/// Line items for standalone invoices
+model StandaloneInvoiceLineItem {
+  id         String @id @default(uuid()) @db.VarChar(36)
+  invoice_id String @db.VarChar(36)
+
+  // Product reference (optional)
+  product_id String? @db.VarChar(36)
+
+  // Line item details
+  description String  @db.VarChar(500)
+  quantity    Decimal @default(1) @db.Decimal(10, 2)
+  unit_price  Decimal @db.Decimal(10, 2)
+  tax_rate    Decimal @default(0.19) @db.Decimal(5, 4)
+
+  // Calculated fields
+  line_total Decimal @db.Decimal(10, 2)
+  line_tax   Decimal @db.Decimal(10, 2)
+
+  // Discount (optional)
+  discount_percent Decimal? @db.Decimal(5, 2)
+  discount_amount  Decimal? @db.Decimal(10, 2)
+
+  // Order
+  sort_order Int @default(0)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  invoice StandaloneInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  product Product?          @relation(fields: [product_id], references: [id])
+
+  @@index([invoice_id])
+  @@map("standalone_invoice_line_items")
+}
+
+/// Payment reminders for standalone invoices
+model StandalonePaymentReminder {
+  id         String @id @default(uuid()) @db.VarChar(36)
+  invoice_id String @db.VarChar(36)
+
+  reminder_level Int      @default(1)
+  sent_at        DateTime @default(now()) @db.Timestamp(6)
+  sent_to_email  String   @db.VarChar(100)
+
+  email_sent  Boolean @default(false)
+  email_error String? @db.VarChar(500)
+
+  // Payment link included
+  payment_link_url String? @db.VarChar(500)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  // Relations
+  invoice StandaloneInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+
+  @@index([invoice_id, reminder_level])
+  @@map("standalone_payment_reminders")
+}
+
+/// Audit log for standalone invoices
+model StandaloneInvoiceAuditLog {
+  id         String @id @default(uuid()) @db.VarChar(36)
+  invoice_id String @db.VarChar(36)
+
+  action       String  @db.VarChar(50)
+  performed_by String? @db.VarChar(36)
+  ip_address   String? @db.VarChar(45)
+  user_agent   String? @db.VarChar(500)
+
+  old_values Json?
+  new_values Json?
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  // Relations
+  invoice StandaloneInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+
+  @@index([invoice_id, created_at])
+  @@map("standalone_invoice_audit_logs")
+}
+
+// ----------------------
+// Recurring Invoice Schedule
+// ----------------------
+
+/// Recurring invoice schedules
+model RecurringInvoiceSchedule {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+  customer_id String @db.VarChar(36)
+
+  // Schedule Name
+  name String @db.VarChar(200)
+
+  // Frequency
+  frequency RecurrenceFrequency
+  interval  Int                 @default(1)
+
+  // Schedule dates
+  anchor_date   DateTime  @db.Timestamp(6)
+  next_run_date DateTime  @db.Timestamp(6)
+  end_date      DateTime? @db.Timestamp(6)
+
+  // Limits
+  max_occurrences   Int?
+  occurrences_count Int  @default(0)
+
+  // Invoice Template
+  invoice_prefix     String  @db.VarChar(10)
+  payment_terms_days Int     @default(14)
+  notes              String? @db.Text
+
+  // Auto-send
+  auto_send Boolean @default(true)
+
+  // Status
+  status RecurringScheduleStatus @default(ACTIVE)
+
+  // Timestamps
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  updated_at   DateTime  @updatedAt @db.Timestamp(6)
+  paused_at    DateTime? @db.Timestamp(6)
+  cancelled_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business           Business                @relation(fields: [business_id], references: [id])
+  customer           Customer                @relation(fields: [customer_id], references: [id])
+  line_items         RecurringScheduleItem[]
+  generated_invoices StandaloneInvoice[]
+
+  @@index([business_id, status])
+  @@index([next_run_date])
+  @@map("recurring_invoice_schedules")
+}
+
+/// Line items for recurring invoice schedules
+model RecurringScheduleItem {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  schedule_id String @db.VarChar(36)
+
+  // Product reference (optional)
+  product_id String? @db.VarChar(36)
+
+  // Item details
+  description String  @db.VarChar(500)
+  quantity    Decimal @default(1) @db.Decimal(10, 2)
+  unit_price  Decimal @db.Decimal(10, 2)
+  tax_rate    Decimal @default(0.19) @db.Decimal(5, 4)
+
+  sort_order Int @default(0)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  schedule RecurringInvoiceSchedule @relation(fields: [schedule_id], references: [id], onDelete: Cascade)
+  product  Product?                 @relation(fields: [product_id], references: [id])
+
+  @@index([schedule_id])
+  @@map("recurring_schedule_items")
+}
+
+// ----------------------
+// Business Branding
+// ----------------------
+
+/// Branding settings for a business
+model BusinessBranding {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @unique @db.VarChar(36)
+
+  // Logo
+  logo_file_id String? @db.VarChar(36)
+
+  // Colors
+  primary_color   String? @db.VarChar(7)
+  secondary_color String? @db.VarChar(7)
+  accent_color    String? @db.VarChar(7)
+
+  // Invoice Customization
+  invoice_header_text          String? @db.Text
+  invoice_footer_text          String? @db.Text
+  invoice_terms_text           String? @db.Text
+  invoice_payment_instructions String? @db.Text
+
+  // Email Customization
+  email_signature String? @db.Text
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  business  Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  logo_file File?    @relation("BusinessBrandingLogo", fields: [logo_file_id], references: [id])
+
+  @@map("business_branding")
+}
+
+// ----------------------
+// Business Payment Settings
+// ----------------------
+
+/// Payment gateway settings for a business
+model BusinessPaymentSettings {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @unique @db.VarChar(36)
+
+  // Stripe
+  stripe_enabled              Boolean @default(false)
+  stripe_account_id           String? @db.VarChar(100)
+  stripe_publishable_key      String? @db.VarChar(200)
+  stripe_secret_key_encrypted String? @db.VarChar(500)
+
+  // PayPal
+  paypal_enabled          Boolean @default(false)
+  paypal_client_id        String? @db.VarChar(200)
+  paypal_secret_encrypted String? @db.VarChar(500)
+  paypal_mode             String? @default("sandbox") @db.VarChar(20)
+
+  // Bank Transfer
+  bank_transfer_enabled Boolean @default(true)
+
+  // Payment Link Settings
+  payment_link_expiry_hours Int @default(72)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  business Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
+
+  @@map("business_payment_settings")
+}
+
+// ----------------------
+// Stripe Integration for Standalone
+// ----------------------
+
+/// Stripe customer for standalone customers
+model StripeCustomerStandalone {
+  id                        String  @id @default(uuid()) @db.VarChar(36)
+  customer_id               String  @unique @db.VarChar(36)
+  stripe_customer_id        String  @unique @db.VarChar(50)
+  default_payment_method_id String? @db.VarChar(50)
+
+  email String? @db.VarChar(255)
+  name  String? @db.VarChar(200)
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  customer Customer @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+
+  @@map("stripe_customers_standalone")
+}
+
+/// Stripe Connect account for businesses
+model StripeBusinessAccount {
+  id                String @id @default(uuid()) @db.VarChar(36)
+  business_id       String @unique @db.VarChar(36)
+  stripe_account_id String @unique @db.VarChar(50)
+
+  charges_enabled     Boolean @default(false)
+  payouts_enabled     Boolean @default(false)
+  onboarding_complete Boolean @default(false)
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  business Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
+
+  @@map("stripe_business_accounts")
 }

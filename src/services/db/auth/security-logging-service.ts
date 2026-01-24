@@ -46,9 +46,14 @@ export const AUDIT_ACTIONS = {
   RATE_LIMIT_EXCEEDED: "RATE_LIMIT_EXCEEDED",
   NEW_DEVICE_LOGIN: "NEW_DEVICE_LOGIN",
   NEW_LOCATION_LOGIN: "NEW_LOCATION_LOGIN",
+  TOKEN_REFRESH_SUCCESS: "TOKEN_REFRESH_SUCCESS",
   TOKEN_REFRESH_FAILED: "TOKEN_REFRESH_FAILED",
   LOGOUT_SUCCESS: "LOGOUT_SUCCESS",
   LOGOUT_OTHER_DEVICES: "LOGOUT_OTHER_DEVICES",
+  // Two-Factor Authentication audit actions
+  TWO_FACTOR_VERIFIED: "TWO_FACTOR_VERIFIED",
+  TWO_FACTOR_BACKUP_CODE_USED: "TWO_FACTOR_BACKUP_CODE_USED",
+  TWO_FACTOR_EMAIL_VERIFIED: "TWO_FACTOR_EMAIL_VERIFIED",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -479,6 +484,42 @@ export async function logRateLimitExceeded(
 }
 
 /**
+ * Log successful token refresh
+ */
+export async function logTokenRefreshSuccess(
+  req: Request,
+  accountId: string,
+  tokenFamily: string,
+  sessionId: string
+): Promise<void> {
+  const ipAddress = extractIpAddress(req);
+  const userAgent = extractUserAgent(req);
+
+  try {
+    await createAuditLogService({
+      account_id: accountId,
+      action: AUDIT_ACTIONS.TOKEN_REFRESH_SUCCESS,
+      entity: "RefreshToken",
+      entity_id: sessionId,
+      ip_address: ipAddress,
+      user_agent: userAgent,
+      new_values: {
+        token_family: tokenFamily,
+        timestamp: new Date().toISOString(),
+      },
+    });
+
+    logger.debug("Token refreshed successfully", {
+      accountId,
+      sessionId,
+      tokenFamily,
+    });
+  } catch (err) {
+    logger.error("Failed to log token refresh success", { error: err, accountId });
+  }
+}
+
+/**
  * Log token refresh failure
  */
 export async function logTokenRefreshFailed(
@@ -509,6 +550,53 @@ export async function logTokenRefreshFailed(
     });
   } catch (err) {
     logger.error("Failed to log token refresh failure", { error: err, accountId });
+  }
+}
+
+/**
+ * Log successful 2FA verification
+ */
+export async function logTwoFactorVerified(
+  req: Request,
+  accountId: string,
+  method: "totp" | "backup_code" | "email"
+): Promise<void> {
+  const ipAddress = extractIpAddress(req);
+  const userAgent = extractUserAgent(req);
+
+  // Map method to specific audit action
+  let action: AuditAction;
+  switch (method) {
+    case "backup_code":
+      action = AUDIT_ACTIONS.TWO_FACTOR_BACKUP_CODE_USED;
+      break;
+    case "email":
+      action = AUDIT_ACTIONS.TWO_FACTOR_EMAIL_VERIFIED;
+      break;
+    default:
+      action = AUDIT_ACTIONS.TWO_FACTOR_VERIFIED;
+  }
+
+  try {
+    await createAuditLogService({
+      account_id: accountId,
+      action,
+      entity: "TwoFactorAuth",
+      entity_id: accountId,
+      ip_address: ipAddress,
+      user_agent: userAgent,
+      new_values: {
+        method,
+        timestamp: new Date().toISOString(),
+      },
+    });
+
+    logger.info("2FA verification successful", {
+      accountId,
+      method,
+    });
+  } catch (err) {
+    logger.error("Failed to log 2FA verification", { error: err, accountId, method });
   }
 }
 

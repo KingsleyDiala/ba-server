@@ -98,6 +98,16 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   resendVerificationEmail: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, message: "Verification email sent" })
   ),
+  // Trusted device functions
+  getTrustedDevices: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: [] })
+  ),
+  revokeTrustedDevice: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Trusted device revoked" })
+  ),
+  revokeAllTrustedDevicesController: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "All trusted devices revoked" })
+  ),
 }));
 
 // Mock middleware

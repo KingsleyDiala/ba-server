@@ -1,4 +1,5 @@
 import expressAsyncHandler from "express-async-handler";
+import jwt from "jsonwebtoken";
 import { EntityType } from "@prisma/client";
 import { generateDeviceIdFromRequest } from "../utils/device-id.js";
 import { logger } from "../utils/logger.js";
@@ -46,11 +47,21 @@ import {
 } from "../services/db/auth/token-service.js";
 import { hasTwoFactorEnabled } from "../services/db/auth/two-factor-service.js";
 import {
+  isDeviceTrustedFromRequestService,
+  updateTrustedDeviceLastUsedService,
+  revokeAllTrustedDevicesService,
+} from "../services/db/auth/trusted-device-service.js";
+import {
   createResponseMessages,
   getLanguageFromReq,
 } from "../utils/response-translation-helper.js";
 import { Request, Response } from "express";
-import { logSecurityEvent, LoginStatus } from "../services/db/auth/security-logging-service.js";
+import {
+  logSecurityEvent,
+  logTokenRefreshSuccess,
+  logTokenRefreshFailed,
+  LoginStatus,
+} from "../services/db/auth/security-logging-service.js";
 import {
   checkAccountLockout,
   recordFailedLoginAttempt,
@@ -290,37 +301,60 @@ const loginAccount = expressAsyncHandler(
       const has2FA = await hasTwoFactorEnabled(account.id);
 
       if (has2FA) {
-        // Issue partial token for 2FA verification
-        const partialTokenResult = await generatePartialToken(account.id);
+        // Check if device is trusted (can skip 2FA)
+        const isDeviceTrusted = await isDeviceTrustedFromRequestService(req, account.id);
 
-        // Log partial login (2FA pending) - don't count as full success yet
-        await createAuditLogService({
-          account_id: account.id,
-          action: "LOGIN_2FA_REQUIRED",
-          entity: "Account",
-          entity_id: account.id,
-          ip_address: req.ip,
-          user_agent: req.get("User-Agent"),
-        });
+        if (isDeviceTrusted) {
+          // Device is trusted - update last used timestamp and skip 2FA
+          const deviceId = generateDeviceIdFromRequest(req);
+          await updateTrustedDeviceLastUsedService(account.id, deviceId);
 
-        res.status(200).json({
-          success: true,
-          message: rm.auth.twoFactorRequired
-            ? rm.auth.twoFactorRequired()
-            : "Two-factor authentication required",
-          data: {
-            two_factor_required: true,
-            account: {
-              id: account.id,
-              email: account.email,
-              entity_type: account.entity_type,
-              entity_id: account.entity_id,
+          // Log trusted device login
+          await createAuditLogService({
+            account_id: account.id,
+            action: "LOGIN_TRUSTED_DEVICE",
+            entity: "Account",
+            entity_id: account.id,
+            ip_address: req.ip,
+            user_agent: req.get("User-Agent"),
+            new_values: { device_id: deviceId, two_factor_skipped: true },
+          });
+
+          // Continue to complete login flow (skip 2FA)
+        } else {
+          // Device not trusted - require 2FA
+          // Issue partial token for 2FA verification
+          const partialTokenResult = await generatePartialToken(account.id);
+
+          // Log partial login (2FA pending) - don't count as full success yet
+          await createAuditLogService({
+            account_id: account.id,
+            action: "LOGIN_2FA_REQUIRED",
+            entity: "Account",
+            entity_id: account.id,
+            ip_address: req.ip,
+            user_agent: req.get("User-Agent"),
+          });
+
+          res.status(200).json({
+            success: true,
+            message: rm.auth.twoFactorRequired
+              ? rm.auth.twoFactorRequired()
+              : "Two-factor authentication required",
+            data: {
+              two_factor_required: true,
+              account: {
+                id: account.id,
+                email: account.email,
+                entity_type: account.entity_type,
+                entity_id: account.entity_id,
+              },
+              partialToken: partialTokenResult.partialToken,
+              expiresAt: partialTokenResult.expiresAt.toISOString(),
             },
-            partialToken: partialTokenResult.partialToken,
-            expiresAt: partialTokenResult.expiresAt.toISOString(),
-          },
-        });
-        return;
+          });
+          return;
+        }
       }
 
       // Step 6: Complete login flow (create session, device session, login log, generate tokens)
@@ -562,6 +596,14 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
     throw new BadRequestError("Refresh token not provided");
   }
 
+  // Decode the refresh token to extract account info for audit logging
+  // (decode without verification - just for logging purposes)
+  const decodedRefreshToken = jwt.decode(refreshToken) as {
+    account_id?: string;
+    session_id?: string;
+    token_family?: string;
+  } | null;
+
   try {
     // Refresh the tokens (mobile clients get 30-day refresh tokens)
     const newTokens = await refreshTokensService(refreshToken, isMobile);
@@ -574,6 +616,17 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
 
     // Set new tokens and device ID as HTTP-only cookies
     setTokenCookies(res, newTokens, deviceId, { isMobile });
+
+    // Log successful token refresh for audit trail
+    if (decodedRefreshToken?.account_id) {
+      // Fire and forget - don't block response
+      logTokenRefreshSuccess(
+        req,
+        decodedRefreshToken.account_id,
+        decodedRefreshToken.token_family || "unknown",
+        decodedRefreshToken.session_id || "unknown"
+      ).catch(err => logger.error("Failed to log token refresh success", { err }));
+    }
 
     res.status(200).json({
       success: true,
@@ -607,6 +660,13 @@ const refreshTokens = expressAsyncHandler(async (req: Request, res: Response) =>
       });
       return;
     }
+
+    // Log failed token refresh for audit trail
+    logTokenRefreshFailed(
+      req,
+      error.message || "Unknown error",
+      decodedRefreshToken?.account_id
+    ).catch(err => logger.error("Failed to log token refresh failure", { err }));
 
     // Clear invalid cookies for other errors
     clearTokenCookies(res);
@@ -772,6 +832,9 @@ const changePassword = expressAsyncHandler(async (req: Request, res: Response) =
     // Revoke all sessions to force re-authentication with new password
     await revokeAllSessionsService(accountId);
 
+    // Revoke all trusted devices (password change invalidates device trust)
+    await revokeAllTrustedDevicesService(accountId, "password_change");
+
     // Create audit log for password change
     await createAuditLogService({
       account_id: accountId,
@@ -871,6 +934,108 @@ const revokeSessionController = expressAsyncHandler(
     res.status(200).json({
       success: true,
       message: rm.auth.sessionRevoked(),
+    });
+  }
+);
+
+// ============================================
+// Trusted Device Management
+// ============================================
+
+/**
+ * GET /accounts/trusted-devices
+ * Get all trusted devices for current account
+ */
+const getTrustedDevices = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+  const accountId = req.account.id;
+
+  const { getTrustedDevicesService } =
+    await import("../services/db/auth/trusted-device-service.js");
+
+  const devices = await getTrustedDevicesService(accountId);
+
+  res.status(200).json({
+    success: true,
+    message: rm.auth.trustedDevicesRetrieved
+      ? rm.auth.trustedDevicesRetrieved()
+      : "Trusted devices retrieved",
+    data: devices,
+  });
+});
+
+/**
+ * DELETE /accounts/trusted-devices/:deviceId
+ * Revoke a specific trusted device
+ */
+const revokeTrustedDevice = expressAsyncHandler(
+  async (req: Request<{ deviceId: string }>, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const accountId = req.account.id;
+    const { deviceId } = req.params;
+
+    const { revokeTrustedDeviceService } =
+      await import("../services/db/auth/trusted-device-service.js");
+
+    const revoked = await revokeTrustedDeviceService(accountId, deviceId, "user_action");
+
+    if (!revoked) {
+      throw new BadRequestError(
+        rm.auth.trustedDeviceNotFound
+          ? rm.auth.trustedDeviceNotFound()
+          : "Trusted device not found or already revoked"
+      );
+    }
+
+    // Log the device revocation
+    await createAuditLogService({
+      account_id: accountId,
+      action: "TRUSTED_DEVICE_REVOKED",
+      entity: "TrustedDevice",
+      entity_id: deviceId,
+      ip_address: req.ip,
+      user_agent: req.get("User-Agent"),
+    });
+
+    res.status(200).json({
+      success: true,
+      message: rm.auth.trustedDeviceRevoked
+        ? rm.auth.trustedDeviceRevoked()
+        : "Trusted device revoked",
+    });
+  }
+);
+
+/**
+ * DELETE /accounts/trusted-devices
+ * Revoke all trusted devices for current account
+ */
+const revokeAllTrustedDevicesController = expressAsyncHandler(
+  async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const accountId = req.account.id;
+
+    const count = await revokeAllTrustedDevicesService(accountId, "user_action");
+
+    // Log the bulk device revocation
+    await createAuditLogService({
+      account_id: accountId,
+      action: "ALL_TRUSTED_DEVICES_REVOKED",
+      entity: "TrustedDevice",
+      ip_address: req.ip,
+      user_agent: req.get("User-Agent"),
+      new_values: { devices_revoked: count },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: rm.auth.allTrustedDevicesRevoked
+        ? rm.auth.allTrustedDevicesRevoked()
+        : "All trusted devices revoked",
+      data: { devices_revoked: count },
     });
   }
 );
@@ -1457,6 +1622,9 @@ export {
   verifyEmail,
   getActiveSessions,
   revokeSessionController,
+  getTrustedDevices,
+  revokeTrustedDevice,
+  revokeAllTrustedDevicesController,
   createAccountForEntity,
   getAccountByEntity,
   getAllAccounts,

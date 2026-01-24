@@ -14,6 +14,7 @@ import {
   checkDuplicates,
   getContactStats,
 } from "../services/db/fahrschule/contact-service.js";
+import { getCustomersForContactService } from "../services/db/standalone/customerService.js";
 import {
   getAllTags,
   getTag,
@@ -448,3 +449,18 @@ export const createPredefinedTagsHandler = expressAsyncHandler(
     });
   }
 );
+
+/**
+ * Get customers linked to a contact (for standalone invoicing)
+ */
+export const getContactCustomers = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const { contactId } = req.params;
+
+  const customers = await getCustomersForContactService(contactId, language);
+
+  res.status(200).json({
+    success: true,
+    data: customers,
+  });
+});

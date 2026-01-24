@@ -21,6 +21,7 @@ import {
   deleteTagsBulk,
   setContactTagsHandler,
   createPredefinedTagsHandler,
+  getContactCustomers,
 } from "../controllers/contact-controller.js";
 import {
   authenticateAccount,
@@ -153,6 +154,15 @@ router.delete(
   authorizeAccountPermissions("UPDATE_CONTACTS"),
   validateLinkIdParam,
   removeContactEntityLink
+);
+
+// Get customers linked to this contact (standalone invoicing)
+router.get(
+  "/:contactId/customers",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_CONTACTS"),
+  validateContactIdParam,
+  getContactCustomers
 );
 
 // =============================================================================
