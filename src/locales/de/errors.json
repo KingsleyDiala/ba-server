@@ -430,7 +430,8 @@
     "cannot_create_credit_note_for_draft": "Gutschriften können nur für versendete oder bezahlte Rechnungen erstellt werden",
     "original_invoice_required": "Originalrechnung für Gutschrift erforderlich",
     "invalid_invoice_type": "Ungültiger Rechnungstyp",
-    "missing_required_fields": "Fehlende erforderliche Felder gemäß §14 UStG"
+    "missing_required_fields": "Fehlende erforderliche Felder gemäß §14 UStG",
+    "only_draft_or_void_deletable": "Nur Entwurfs- oder stornierte Rechnungen können gelöscht werden"
   },
   "studentRequest": {
     "not_found": "Fahrschüler-Anfrage nicht gefunden",
@@ -529,7 +530,7 @@
     "invalidCategory": "Ungültige Kategorie. Gültige Werte: BUG, FEATURE_REQUEST, UI_UX, PERFORMANCE",
     "invalidPriority": "Ungültige Priorität. Gültige Werte: LOW, MEDIUM, HIGH",
     "deviceInfoRequired": "Geräteinformationen sind erforderlich",
-    "notFound": "Meldung nicht gefunden"
+    "notFound": "Support-Ticket nicht gefunden"
   },
   "stripe": {
     "not_enabled": "Stripe-Zahlungen sind nicht aktiviert",

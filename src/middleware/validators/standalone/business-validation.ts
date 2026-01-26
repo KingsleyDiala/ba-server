@@ -31,6 +31,9 @@ function createBusinessValidationSchemas(language: string = "en") {
     default_tax_rate: z.number().min(0).max(1).optional(),
     invoice_payment_terms_days: z.number().int().min(1).max(365).optional(),
     invoice_prefix: z.string().max(10, vm.general.maxLength(10)).optional(),
+    // Invoice default notes (auto-populate in new invoices)
+    default_customer_notes: z.string().max(2000, vm.general.maxLength(2000)).optional().nullable(),
+    default_payment_terms: z.string().max(2000, vm.general.maxLength(2000)).optional().nullable(),
   });
 
   // Update schema - all fields optional

@@ -1,4 +1,5 @@
 import express from "express";
+import fileUpload from "express-fileupload";
 import {
   getBrandingController,
   updateBrandingController,
@@ -12,6 +13,9 @@ import validateExactFields from "@/middleware/validators/fahrschule/validateExac
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const brandingRoutes = express.Router();
+
+// Enable file upload middleware for this router
+brandingRoutes.use(fileUpload());
 
 // Fields allowed for branding update
 const brandingFields = [

@@ -8,6 +8,7 @@ import type { IssueReport, Prisma } from "@prisma/client";
 import {
   createJiraTicket,
   attachScreenshotToJiraTicket,
+  deleteJiraTicket,
   isJiraConfigured,
   type JiraIssuePayload,
   type DeviceInfo,
@@ -16,10 +17,44 @@ import {
   type IssuePriority,
 } from "../../jira/jira-service.js";
 import { logger } from "../../../utils/logger.js";
+import { uploadFileService, deleteFileService } from "./file-upload-service.js";
 
 // =============================================================================
 // Types
 // =============================================================================
+
+export type IssueReportStatus =
+  | "OPEN"
+  | "IN_PROGRESS"
+  | "WAITING_FOR_CUSTOMER"
+  | "RESOLVED"
+  | "CLOSED";
+
+export const ISSUE_REPORT_STATUSES: IssueReportStatus[] = [
+  "OPEN",
+  "IN_PROGRESS",
+  "WAITING_FOR_CUSTOMER",
+  "RESOLVED",
+  "CLOSED",
+];
+
+// Mapping from Jira status names to our internal statuses
+export const JIRA_STATUS_MAP: Record<string, IssueReportStatus> = {
+  // Common Jira status names (case-insensitive matching recommended)
+  "To Do": "OPEN",
+  Open: "OPEN",
+  Backlog: "OPEN",
+  "In Progress": "IN_PROGRESS",
+  "In Review": "IN_PROGRESS",
+  "Waiting for customer": "WAITING_FOR_CUSTOMER",
+  "Waiting for support": "WAITING_FOR_CUSTOMER",
+  Pending: "WAITING_FOR_CUSTOMER",
+  Done: "RESOLVED",
+  Resolved: "RESOLVED",
+  Closed: "CLOSED",
+  Cancelled: "CLOSED",
+  Rejected: "CLOSED",
+};
 
 export interface CreateIssueReportInput {
   title: string;
@@ -51,6 +86,35 @@ export interface CreateIssueReportResult {
 }
 
 // =============================================================================
+// Helper Functions
+// =============================================================================
+
+/**
+ * Convert base64 data URL to Buffer for S3 upload
+ * @param base64DataUrl - Data URL format: data:image/jpeg;base64,/9j/4AAQSkZJRg...
+ * @returns Object with buffer and mimetype
+ */
+function parseBase64DataUrl(base64DataUrl: string): {
+  buffer: Buffer;
+  mimetype: string;
+} {
+  // Handle data URL format: data:image/jpeg;base64,/9j/4AAQSkZJRg...
+  const matches = base64DataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (matches) {
+    return {
+      buffer: Buffer.from(matches[2], "base64"),
+      mimetype: matches[1],
+    };
+  }
+
+  // Fallback: assume it's raw base64 without data URL prefix
+  return {
+    buffer: Buffer.from(base64DataUrl, "base64"),
+    mimetype: "image/jpeg",
+  };
+}
+
+// =============================================================================
 // Service Functions
 // =============================================================================
 
@@ -78,7 +142,39 @@ export async function createIssueReportService(
     throw new Error("Account not found");
   }
 
-  // Create Jira ticket first (if configured)
+  // Upload the first screenshot to S3 (if provided)
+  let screenshotFileId: string | null = null;
+
+  if (data.screenshots && data.screenshots.length > 0) {
+    try {
+      const firstScreenshot = data.screenshots[0];
+      const { buffer, mimetype } = parseBase64DataUrl(firstScreenshot.base64);
+      const filename = firstScreenshot.filename || `screenshot_${Date.now()}.jpg`;
+
+      const { fileRecord } = await uploadFileService({
+        file: {
+          name: filename,
+          data: buffer,
+          mimetype,
+          size: buffer.length,
+        },
+      });
+
+      screenshotFileId = fileRecord.id;
+      logger.info("Screenshot uploaded to S3", {
+        fileId: fileRecord.id,
+        filename,
+        size: buffer.length,
+      });
+    } catch (error) {
+      // Log the error but continue - we still want to save the report
+      logger.warn("Failed to upload screenshot to S3", {
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }
+
+  // Create Jira ticket (if configured)
   let jiraTicketKey: string | null = null;
   let jiraTicketUrl: string | null = null;
 
@@ -99,7 +195,7 @@ export async function createIssueReportService(
       jiraTicketKey = jiraResult.ticketKey;
       jiraTicketUrl = jiraResult.ticketUrl || null;
 
-      // Attach screenshots if provided
+      // Attach screenshots to Jira if provided
       if (data.screenshots && data.screenshots.length > 0 && jiraTicketKey) {
         for (let i = 0; i < data.screenshots.length; i++) {
           const screenshot = data.screenshots[i];
@@ -129,7 +225,8 @@ export async function createIssueReportService(
       description: data.description.trim(),
       category: data.category,
       priority: data.priority,
-      screenshot_file_id: null, // Screenshot is attached directly to Jira
+      status: "OPEN",
+      screenshot_file_id: screenshotFileId,
       device_info: data.device_info as unknown as Prisma.InputJsonValue,
       user_context: data.user_context as unknown as Prisma.InputJsonValue,
       recent_logs: data.recent_logs || [],
@@ -152,8 +249,11 @@ export async function createIssueReportService(
 export async function getIssueReportByIdService(
   reportId: string
 ): Promise<IssueReportWithScreenshot | null> {
-  const report = await prisma.issueReport.findUnique({
-    where: { id: reportId },
+  const report = await prisma.issueReport.findFirst({
+    where: {
+      id: reportId,
+      deleted_at: null,
+    },
     include: {
       screenshot: {
         select: {
@@ -176,9 +276,14 @@ export async function getAccountIssueReportsService(
 ): Promise<{ reports: IssueReportWithScreenshot[]; total: number }> {
   const { limit = 20, offset = 0 } = options;
 
+  const whereClause = {
+    account_id: accountId,
+    deleted_at: null,
+  };
+
   const [reports, total] = await Promise.all([
     prisma.issueReport.findMany({
-      where: { account_id: accountId },
+      where: whereClause,
       include: {
         screenshot: {
           select: {
@@ -192,7 +297,7 @@ export async function getAccountIssueReportsService(
       skip: offset,
     }),
     prisma.issueReport.count({
-      where: { account_id: accountId },
+      where: whereClause,
     }),
   ]);
 
@@ -217,6 +322,173 @@ export async function getRecentReportCountService(
       },
     },
   });
+}
+
+/**
+ * Update issue report status by Jira ticket key
+ * Used by Jira webhook to sync status changes
+ */
+export async function updateIssueReportStatusByJiraKeyService(
+  jiraTicketKey: string,
+  jiraStatusName: string
+): Promise<IssueReport | null> {
+  // Find the matching internal status
+  const normalizedStatus = jiraStatusName.trim();
+  let internalStatus: IssueReportStatus = "OPEN";
+
+  // Try exact match first, then case-insensitive
+  if (JIRA_STATUS_MAP[normalizedStatus]) {
+    internalStatus = JIRA_STATUS_MAP[normalizedStatus];
+  } else {
+    // Case-insensitive search
+    const lowerStatus = normalizedStatus.toLowerCase();
+    for (const [jiraStatus, mappedStatus] of Object.entries(JIRA_STATUS_MAP)) {
+      if (jiraStatus.toLowerCase() === lowerStatus) {
+        internalStatus = mappedStatus;
+        break;
+      }
+    }
+  }
+
+  // Find and update the report
+  const report = await prisma.issueReport.findFirst({
+    where: { jira_ticket_key: jiraTicketKey },
+  });
+
+  if (!report) {
+    logger.warn(`Issue report not found for Jira ticket: ${jiraTicketKey}`);
+    return null;
+  }
+
+  const updatedReport = await prisma.issueReport.update({
+    where: { id: report.id },
+    data: { status: internalStatus },
+  });
+
+  logger.info(`Updated issue report status`, {
+    reportId: report.id,
+    jiraTicketKey,
+    oldStatus: report.status,
+    newStatus: internalStatus,
+    jiraStatusName,
+  });
+
+  return updatedReport;
+}
+
+/**
+ * Update issue report status by report ID
+ * Used for manual status updates
+ */
+export async function updateIssueReportStatusService(
+  reportId: string,
+  status: IssueReportStatus
+): Promise<IssueReport | null> {
+  if (!ISSUE_REPORT_STATUSES.includes(status)) {
+    throw new Error(`Invalid status: ${status}`);
+  }
+
+  const report = await prisma.issueReport.findUnique({
+    where: { id: reportId },
+  });
+
+  if (!report) {
+    return null;
+  }
+
+  const updatedReport = await prisma.issueReport.update({
+    where: { id: reportId },
+    data: { status },
+  });
+
+  logger.info(`Updated issue report status`, {
+    reportId,
+    oldStatus: report.status,
+    newStatus: status,
+  });
+
+  return updatedReport;
+}
+
+/**
+ * Delete an issue report by ID
+ * Only allows deletion if the report belongs to the specified account
+ * Also deletes the associated screenshot from S3 if it exists
+ */
+export async function deleteIssueReportService(
+  reportId: string,
+  accountId: string
+): Promise<IssueReport | null> {
+  // Find the report and verify ownership
+  const report = await prisma.issueReport.findFirst({
+    where: {
+      id: reportId,
+      account_id: accountId,
+      deleted_at: null,
+    },
+  });
+
+  if (!report) {
+    return null;
+  }
+
+  // Delete the screenshot from S3 if it exists
+  if (report.screenshot_file_id) {
+    try {
+      await deleteFileService(report.screenshot_file_id);
+      logger.info("Screenshot deleted from S3", {
+        fileId: report.screenshot_file_id,
+        reportId,
+      });
+    } catch (error) {
+      // Log the error but continue with report deletion
+      logger.warn("Failed to delete screenshot from S3", {
+        fileId: report.screenshot_file_id,
+        reportId,
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }
+
+  // Delete from Jira if the ticket exists
+  if (report.jira_ticket_key) {
+    try {
+      const jiraResult = await deleteJiraTicket(report.jira_ticket_key);
+      if (jiraResult.success) {
+        logger.info("Jira ticket deleted", {
+          jiraTicketKey: report.jira_ticket_key,
+          reportId,
+        });
+      } else {
+        logger.warn("Failed to delete Jira ticket", {
+          jiraTicketKey: report.jira_ticket_key,
+          reportId,
+          error: jiraResult.error,
+        });
+      }
+    } catch (error) {
+      // Log the error but continue with report deletion
+      logger.warn("Failed to delete Jira ticket", {
+        jiraTicketKey: report.jira_ticket_key,
+        reportId,
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }
+
+  // Delete the report (hard delete since we've cleaned up the file)
+  const deletedReport = await prisma.issueReport.delete({
+    where: { id: reportId },
+  });
+
+  logger.info("Deleted issue report", {
+    reportId,
+    accountId,
+    jiraTicketKey: report.jira_ticket_key,
+    hadScreenshot: !!report.screenshot_file_id,
+  });
+
+  return deletedReport;
 }
 
 export { type IssueCategory, type IssuePriority, type DeviceInfo, type UserContext };

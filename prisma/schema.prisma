@@ -3366,12 +3366,14 @@ model InstructorStudentNote {
 // ============================================================
 
 /// User-submitted issue reports for the mobile app (auto-synced to Jira)
+/// Status values: OPEN, IN_PROGRESS, WAITING_FOR_CUSTOMER, RESOLVED, CLOSED
 model IssueReport {
   id                 String   @id @default(cuid())
   title              String   @db.VarChar(200)
   description        String   @db.Text
   category           String   @db.VarChar(50)
   priority           String   @db.VarChar(20)
+  status             String   @default("OPEN") @db.VarChar(30)
   screenshot_file_id String?
   device_info        Json
   user_context       Json
@@ -3379,8 +3381,9 @@ model IssueReport {
   account_id         String
   jira_ticket_key    String?  @db.VarChar(50)
   jira_ticket_url    String?  @db.VarChar(500)
-  created_at         DateTime @default(now()) @db.Timestamp(6)
-  updated_at         DateTime @updatedAt @db.Timestamp(6)
+  created_at         DateTime  @default(now()) @db.Timestamp(6)
+  updated_at         DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at         DateTime? @db.Timestamp(6)
 
   // Relations
   account    Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
@@ -3388,6 +3391,8 @@ model IssueReport {
 
   @@index([account_id, created_at])
   @@index([jira_ticket_key])
+  @@index([status])
+  @@index([deleted_at])
   @@map("issue_reports")
 }
 
@@ -3511,6 +3516,10 @@ model Business {
   invoice_prefix             String  @default("INV") @db.VarChar(10)
   invoice_sequence           Int     @default(0)
 
+  // Invoice Default Notes (auto-populate in new invoices)
+  default_customer_notes String? @db.Text
+  default_payment_terms  String? @db.Text
+
   // Status
   status BusinessStatus @default(ACTIVE)
 
@@ -3521,18 +3530,87 @@ model Business {
   archived_at DateTime? @db.Timestamp(6)
 
   // Relations
-  customers           Customer[]
-  products            Product[]
-  product_categories  ProductCategory[]
-  invoices            StandaloneInvoice[]
-  recurring_schedules RecurringInvoiceSchedule[]
-  branding            BusinessBranding?
-  payment_settings    BusinessPaymentSettings?
-  stripe_account      StripeBusinessAccount?
+  customers            Customer[]
+  products             Product[]
+  product_categories   ProductCategory[]
+  invoices             StandaloneInvoice[]
+  recurring_schedules  RecurringInvoiceSchedule[]
+  branding             BusinessBranding?
+  payment_settings     BusinessPaymentSettings?
+  stripe_account       StripeBusinessAccount?
+  sender_presets       InvoiceSenderPreset[]
+  bank_account_presets BankAccountPreset[]
 
   @@index([status])
   @@index([created_at])
   @@map("businesses")
+}
+
+// ----------------------
+// Invoice Sender Preset Model
+// ----------------------
+
+/// Preconfigured sender profiles for invoices
+model InvoiceSenderPreset {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+
+  // Display name (e.g., "Hauptbüro", "Zweigstelle Nord")
+  name String @db.VarChar(100)
+
+  // Sender details
+  sender_name String  @db.VarChar(255)
+  phone       String? @db.VarChar(50)
+  address     String  @db.Text
+
+  // Default flag
+  is_default Boolean @default(false)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business Business            @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  invoices StandaloneInvoice[]
+
+  @@index([business_id, deleted_at])
+  @@map("invoice_sender_presets")
+}
+
+// ----------------------
+// Bank Account Preset Model
+// ----------------------
+
+/// Preconfigured bank account profiles for invoices
+model BankAccountPreset {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+
+  // Display name (e.g., "Hauptkonto", "Sparkonto")
+  name String @db.VarChar(100)
+
+  // Bank details
+  bank_name      String  @db.VarChar(100)
+  iban           String  @db.VarChar(34)
+  bic            String? @db.VarChar(11)
+  account_holder String  @db.VarChar(100)
+
+  // Default flag (favorite)
+  is_default Boolean @default(false)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business Business            @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  invoices StandaloneInvoice[]
+
+  @@index([business_id, deleted_at])
+  @@map("bank_account_presets")
 }
 
 // ----------------------
@@ -3740,10 +3818,21 @@ model StandaloneInvoice {
   updated_at DateTime  @updatedAt @db.Timestamp(6)
   deleted_at DateTime? @db.Timestamp(6)
 
+  // Sender information (captured at invoice creation)
+  sender_preset_id String? @db.VarChar(36)
+  sender_name      String? @db.VarChar(255)
+  sender_phone     String? @db.VarChar(50)
+  sender_address   String? @db.Text
+
+  // Bank account information (captured at invoice creation)
+  bank_account_preset_id String? @db.VarChar(36)
+
   // Relations
-  business           Business                    @relation(fields: [business_id], references: [id])
-  customer           Customer                    @relation(fields: [customer_id], references: [id])
-  line_items         StandaloneInvoiceLineItem[]
+  business              Business                    @relation(fields: [business_id], references: [id])
+  customer              Customer                    @relation(fields: [customer_id], references: [id])
+  sender_preset         InvoiceSenderPreset?        @relation(fields: [sender_preset_id], references: [id])
+  bank_account_preset   BankAccountPreset?          @relation(fields: [bank_account_preset_id], references: [id])
+  line_items            StandaloneInvoiceLineItem[]
   payment_reminders  StandalonePaymentReminder[]
   recurring_schedule RecurringInvoiceSchedule?   @relation(fields: [recurring_schedule_id], references: [id])
   original_invoice   StandaloneInvoice?          @relation("CreditNoteRelation", fields: [original_invoice_id], references: [id])

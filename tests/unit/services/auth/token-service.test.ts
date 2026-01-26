@@ -993,4 +993,188 @@ describe("generatePartialToken", () => {
 
     await expect(generatePartialToken("nonexistent")).rejects.toThrow();
   });
+
+  it("should include jti claim in partial token", async () => {
+    mockPrisma.account.findFirst.mockResolvedValue(mockAccount);
+
+    const result = await generatePartialToken("account-123");
+    const decoded = jwt.decode(result.partialToken) as any;
+
+    expect(decoded).toHaveProperty("jti");
+    expect(typeof decoded.jti).toBe("string");
+    expect(decoded.jti.length).toBeGreaterThan(0);
+  });
+
+  it("should include account details in partial token", async () => {
+    mockPrisma.account.findFirst.mockResolvedValue(mockAccount);
+
+    const result = await generatePartialToken("account-123");
+    const decoded = jwt.decode(result.partialToken) as any;
+
+    expect(decoded.account_id).toBe("account-123");
+    expect(decoded.entity_type).toBe("STUDENT");
+    expect(decoded.entity_id).toBe("student-456");
+    expect(decoded.email).toBe("test@example.com");
+  });
+});
+
+// Import generateDeviceId and checkTokenFamilyBreach for testing
+const { generateDeviceId, checkTokenFamilyBreach } = await import(
+  "../../../../src/services/db/auth/token-service.js"
+);
+
+describe("generateDeviceId", () => {
+  it("should generate consistent device ID from request", () => {
+    const mockReq = {
+      ip: "192.168.1.1",
+      connection: { remoteAddress: "192.168.1.1" },
+      get: jest.fn().mockReturnValue("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"),
+    } as any;
+
+    const deviceId1 = generateDeviceId(mockReq);
+    const deviceId2 = generateDeviceId(mockReq);
+
+    // Same request should generate same device ID
+    expect(deviceId1).toBe(deviceId2);
+    expect(typeof deviceId1).toBe("string");
+    expect(deviceId1.length).toBe(32); // MD5 hash length
+  });
+
+  it("should generate different device IDs for different IPs", () => {
+    const mockReq1 = {
+      ip: "192.168.1.1",
+      connection: { remoteAddress: "192.168.1.1" },
+      get: jest.fn().mockReturnValue("Mozilla/5.0"),
+    } as any;
+
+    const mockReq2 = {
+      ip: "192.168.1.2",
+      connection: { remoteAddress: "192.168.1.2" },
+      get: jest.fn().mockReturnValue("Mozilla/5.0"),
+    } as any;
+
+    const deviceId1 = generateDeviceId(mockReq1);
+    const deviceId2 = generateDeviceId(mockReq2);
+
+    expect(deviceId1).not.toBe(deviceId2);
+  });
+
+  it("should generate different device IDs for different user agents", () => {
+    const mockReq1 = {
+      ip: "192.168.1.1",
+      connection: { remoteAddress: "192.168.1.1" },
+      get: jest.fn().mockReturnValue("Mozilla/5.0 (Windows)"),
+    } as any;
+
+    const mockReq2 = {
+      ip: "192.168.1.1",
+      connection: { remoteAddress: "192.168.1.1" },
+      get: jest.fn().mockReturnValue("Mozilla/5.0 (Mac)"),
+    } as any;
+
+    const deviceId1 = generateDeviceId(mockReq1);
+    const deviceId2 = generateDeviceId(mockReq2);
+
+    expect(deviceId1).not.toBe(deviceId2);
+  });
+
+  it("should handle missing IP gracefully", () => {
+    const mockReq = {
+      ip: undefined,
+      connection: { remoteAddress: undefined },
+      get: jest.fn().mockReturnValue("Mozilla/5.0"),
+    } as any;
+
+    const deviceId = generateDeviceId(mockReq);
+
+    expect(typeof deviceId).toBe("string");
+    expect(deviceId.length).toBe(32);
+  });
+
+  it("should handle missing user agent gracefully", () => {
+    const mockReq = {
+      ip: "192.168.1.1",
+      connection: { remoteAddress: "192.168.1.1" },
+      get: jest.fn().mockReturnValue(undefined),
+    } as any;
+
+    const deviceId = generateDeviceId(mockReq);
+
+    expect(typeof deviceId).toBe("string");
+    expect(deviceId.length).toBe(32);
+  });
+
+  it("should fall back to connection.remoteAddress when ip is missing", () => {
+    const mockReq = {
+      ip: undefined,
+      connection: { remoteAddress: "192.168.1.1" },
+      get: jest.fn().mockReturnValue("Mozilla/5.0"),
+    } as any;
+
+    const deviceId = generateDeviceId(mockReq);
+
+    expect(typeof deviceId).toBe("string");
+    expect(deviceId.length).toBe(32);
+  });
+});
+
+describe("checkTokenFamilyBreach", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("should return false when no active tokens in family", async () => {
+    mockPrisma.refreshToken.count.mockResolvedValue(0);
+
+    const result = await checkTokenFamilyBreach("family-123");
+
+    expect(mockPrisma.refreshToken.count).toHaveBeenCalledWith({
+      where: {
+        token_family: "family-123",
+        is_revoked: false,
+        expires_at: { gt: expect.any(Date) },
+      },
+    });
+    expect(result).toBe(false);
+  });
+
+  it("should return false when only one active token in family", async () => {
+    mockPrisma.refreshToken.count.mockResolvedValue(1);
+
+    const result = await checkTokenFamilyBreach("family-123");
+
+    expect(result).toBe(false);
+  });
+
+  it("should return true when more than one active token in family (potential breach)", async () => {
+    mockPrisma.refreshToken.count.mockResolvedValue(2);
+
+    const result = await checkTokenFamilyBreach("family-123");
+
+    expect(result).toBe(true);
+  });
+
+  it("should exclude specific token when provided", async () => {
+    mockPrisma.refreshToken.count.mockResolvedValue(1);
+
+    const result = await checkTokenFamilyBreach("family-123", "token-to-exclude");
+
+    expect(mockPrisma.refreshToken.count).toHaveBeenCalledWith({
+      where: {
+        token_family: "family-123",
+        is_revoked: false,
+        expires_at: { gt: expect.any(Date) },
+        NOT: { token: "token-to-exclude" },
+      },
+    });
+    expect(result).toBe(false);
+  });
+
+  it("should detect breach when multiple active tokens exist excluding the given token", async () => {
+    mockPrisma.refreshToken.count.mockResolvedValue(3);
+
+    const result = await checkTokenFamilyBreach("family-123", "some-token");
+
+    expect(result).toBe(true);
+  });
 });

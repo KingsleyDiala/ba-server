@@ -362,9 +362,19 @@
     "deleted": "Note deleted successfully"
   },
   "issueReport": {
-    "created": "Issue report submitted successfully",
-    "createdWithJira": "Issue report submitted successfully. Ticket: {{ticketKey}}",
-    "retrieved": "Issue report retrieved successfully",
-    "listRetrieved": "Issue reports retrieved successfully"
+    "created": "Support ticket submitted successfully",
+    "createdWithJira": "Support ticket submitted successfully. Ticket: {{ticketKey}}",
+    "retrieved": "Support ticket retrieved successfully",
+    "listRetrieved": "Support tickets retrieved successfully",
+    "deleted": "Support ticket deleted successfully"
+  },
+  "senderPreset": {
+    "created": "Sender preset created successfully",
+    "updated": "Sender preset updated successfully",
+    "deleted": "Sender preset deleted successfully",
+    "retrieved": "Sender preset retrieved successfully",
+    "presets_retrieved": "Sender presets retrieved successfully",
+    "options_retrieved": "Sender options retrieved successfully",
+    "default_set": "Default sender preset updated successfully"
   }
 }

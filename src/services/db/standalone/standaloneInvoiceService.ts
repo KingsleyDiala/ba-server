@@ -28,6 +28,13 @@ export type CreateStandaloneInvoiceInput = {
   due_date?: Date | string;
   notes?: string | null;
   internal_notes?: string | null;
+  // Sender information
+  sender_preset_id?: string | null;
+  sender_name?: string | null;
+  sender_phone?: string | null;
+  sender_address?: string | null;
+  // Bank account information
+  bank_account_preset_id?: string | null;
   line_items: CreateInvoiceLineItemInput[];
 };
 
@@ -310,7 +317,7 @@ export async function createInvoiceService(
 
   // Validate line items
   if (!data.line_items || data.line_items.length === 0) {
-    throw new BadRequestError("At least one line item is required");
+    throw new BadRequestError(messages.custom("invoice.line_items_required"));
   }
 
   // Generate invoice number components
@@ -340,6 +347,13 @@ export async function createInvoiceService(
           : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
         notes: data.notes,
         internal_notes: data.internal_notes,
+        // Sender information
+        sender_preset_id: data.sender_preset_id,
+        sender_name: data.sender_name,
+        sender_phone: data.sender_phone,
+        sender_address: data.sender_address,
+        // Bank account information
+        bank_account_preset_id: data.bank_account_preset_id,
         subtotal: totals.subtotal,
         tax_amount: totals.tax_amount,
         total_amount: totals.total_amount,
@@ -398,7 +412,7 @@ export async function updateInvoiceService(
 
   // Only allow editing draft invoices
   if (existingInvoice.status !== "DRAFT") {
-    throw new BadRequestError("Only draft invoices can be edited");
+    throw new BadRequestError(messages.custom("invoice.only_draft_editable"));
   }
 
   // Verify customer exists if being changed
@@ -420,7 +434,7 @@ export async function updateInvoiceService(
   let totals = null;
   if (data.line_items) {
     if (data.line_items.length === 0) {
-      throw new BadRequestError("At least one line item is required");
+      throw new BadRequestError(messages.custom("invoice.line_items_required"));
     }
     totals = calculateInvoiceTotals(data.line_items);
   }
@@ -497,7 +511,7 @@ export async function sendInvoiceService(
   }
 
   if (invoice.status !== "DRAFT") {
-    throw new BadRequestError("Only draft invoices can be sent");
+    throw new BadRequestError(messages.custom("invoice.only_draft_editable"));
   }
 
   await prisma.standaloneInvoice.update({
@@ -534,8 +548,12 @@ export async function markInvoicePaidService(
     throw new NotFoundError(messages.validation.recordNotFound("Invoice"));
   }
 
-  if (invoice.status === "PAID" || invoice.status === "VOID") {
-    throw new BadRequestError("Invoice cannot be marked as paid");
+  if (invoice.status === "PAID") {
+    throw new BadRequestError(messages.custom("invoice.already_paid"));
+  }
+
+  if (invoice.status === "VOID") {
+    throw new BadRequestError(messages.custom("invoice.already_voided"));
   }
 
   const paidAmount = paymentData.amount ?? Number(invoice.balance_due);
@@ -575,11 +593,11 @@ export async function voidInvoiceService(
   }
 
   if (invoice.status === "VOID") {
-    throw new BadRequestError("Invoice is already voided");
+    throw new BadRequestError(messages.custom("invoice.already_voided"));
   }
 
   if (invoice.status === "PAID") {
-    throw new BadRequestError("Paid invoices cannot be voided");
+    throw new BadRequestError(messages.custom("invoice.already_paid"));
   }
 
   await prisma.standaloneInvoice.update({
@@ -629,7 +647,7 @@ export async function deleteInvoicesService(
   const nonDeletable = existingInvoices.filter(i => i.status !== "DRAFT" && i.status !== "VOID");
 
   if (nonDeletable.length > 0) {
-    throw new BadRequestError("Only draft or voided invoices can be deleted");
+    throw new BadRequestError(messages.custom("invoice.only_draft_or_void_deletable"));
   }
 
   // Soft delete

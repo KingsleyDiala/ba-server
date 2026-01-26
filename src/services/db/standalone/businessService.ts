@@ -29,6 +29,9 @@ export type CreateBusinessInput = {
   default_tax_rate?: number;
   invoice_payment_terms_days?: number;
   invoice_prefix?: string;
+  // Invoice default notes (auto-populate in new invoices)
+  default_customer_notes?: string | null;
+  default_payment_terms?: string | null;
 };
 
 export type UpdateBusinessInput = Partial<CreateBusinessInput> & {
@@ -295,6 +298,12 @@ export async function updateBusinessService(
       }),
       ...(data.invoice_prefix !== undefined && {
         invoice_prefix: data.invoice_prefix,
+      }),
+      ...(data.default_customer_notes !== undefined && {
+        default_customer_notes: data.default_customer_notes,
+      }),
+      ...(data.default_payment_terms !== undefined && {
+        default_payment_terms: data.default_payment_terms,
       }),
       ...(data.status !== undefined && { status: data.status }),
     },

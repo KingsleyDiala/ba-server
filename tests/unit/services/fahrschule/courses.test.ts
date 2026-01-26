@@ -1,5 +1,5 @@
-import { jest } from "@jest/globals";
-import { TrainingCourseStatus } from "@prisma/client";
+import { jest, describe, it, expect, beforeAll, beforeEach } from "@jest/globals";
+import { TrainingCourseStatus, AttendanceStatus } from "@prisma/client";
 
 // Mock Prisma client
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
@@ -35,6 +35,39 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   },
 }));
 
+// Mock error classes
+jest.unstable_mockModule("../../../../src/middleware/appError.js", () => ({
+  __esModule: true,
+  BadRequestError: class BadRequestError extends Error {
+    statusCode: number;
+    meta?: Record<string, unknown>;
+    constructor(message: string, statusCode = 400, meta?: Record<string, unknown>) {
+      super(message);
+      this.name = "BadRequestError";
+      this.statusCode = statusCode;
+      this.meta = meta;
+    }
+  },
+  NotFoundError: class NotFoundError extends Error {
+    statusCode: number;
+    constructor(message: string) {
+      super(message);
+      this.name = "NotFoundError";
+      this.statusCode = 404;
+    }
+  },
+  ConflictError: class ConflictError extends Error {
+    statusCode: number;
+    meta?: Record<string, unknown>;
+    constructor(message: string, meta?: Record<string, unknown>) {
+      super(message);
+      this.name = "ConflictError";
+      this.statusCode = 409;
+      this.meta = meta;
+    }
+  },
+}));
+
 // Mock getCurrentMaxParticipants utility
 jest.unstable_mockModule(
   "../../../../src/services/utils/course/get-course-max-participant.js",
@@ -49,6 +82,21 @@ jest.unstable_mockModule("../../../../src/services/utils/course/validate-lesson.
   __esModule: true,
   default: jest.fn(),
 }));
+
+// Mock checkCourseExist utility
+jest.unstable_mockModule("../../../../src/services/utils/course/check-course-exists.js", () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
+// Mock validateCourseDateNoOverlap utility
+jest.unstable_mockModule(
+  "../../../../src/services/utils/course/validate-course-date-no-overlap.js",
+  () => ({
+    __esModule: true,
+    validateCourseDateNoOverlap: jest.fn(),
+  })
+);
 
 // Mock course utility functions (single source of truth)
 jest.unstable_mockModule("../../../../src/utils/fahrschule/course.js", () => ({
@@ -67,6 +115,34 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/classes.js", ()
 
 jest.unstable_mockModule("../../../../src/services/db/fahrschule/students.js", () => ({
   validateStudents: jest.fn(),
+}));
+
+// Mock service translation helper
+jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
+  __esModule: true,
+  serviceMessages: {
+    validation: {
+      idRequired: (entity: string) => `ID is required to get ${entity}!`,
+      idsRequired: (entity: string) => `Invalid or missing ${entity} IDs.`,
+      fieldsRequired: (fields: string) => `${fields} are required!`,
+      recordNotFound: (entity: string) => `${entity} with ID not found.`,
+      cannotCompleteCourseWithPendingAttendances: (count: number) =>
+        `cannot_complete_course_with_pending_attendances: ${count} lessons`,
+      lessonsOutsideNewCourseDates: (count: number, start: string, end: string) =>
+        `lessons_outside_new_course_dates: ${count} lessons outside ${start} - ${end}`,
+      cannotRemoveClassWithLessonChapters: (className: string, count: number) =>
+        `cannot_remove_class_with_lesson_chapters: ${className} has ${count} lessons`,
+      cannotRemoveStudentWithSignatures: (name: string, count: number) =>
+        `cannot_remove_student_with_signatures: ${name} has ${count} signatures`,
+      cannotRemoveStudentWithProgress: (name: string, count: number) =>
+        `cannot_remove_student_with_progress: ${name} has ${count} completions`,
+      cannotDeleteCourseWithSignatures: (count: number) =>
+        `cannot_delete_course_with_signatures: ${count} lessons`,
+      cannotDeleteCompletedCourse: () => `cannot_delete_completed_course`,
+      cannotDeleteCourseWithProgress: (count: number) =>
+        `cannot_delete_course_with_progress: ${count} students`,
+    },
+  },
 }));
 
 describe("getAllCourses", () => {
@@ -96,19 +172,58 @@ describe("getAllCourses", () => {
     });
     expect(result).toBe(mockResult);
   });
+
+  it("should return an empty array when no courses exist", async () => {
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue([] as never);
+
+    const result = await getAllCourses();
+
+    expect(result).toEqual([]);
+  });
+
+  it("should include all required relations in the query", async () => {
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue([] as never);
+
+    await getAllCourses();
+
+    const callArg = (prisma.trainingCourse.findMany as jest.Mock).mock.calls[0][0];
+    expect(callArg.include).toHaveProperty("classes");
+    expect(callArg.include).toHaveProperty("lessons");
+    expect(callArg.include).toHaveProperty("branch");
+    expect(callArg.include).toHaveProperty("students");
+  });
+
+  it("should filter out soft-deleted records in includes", async () => {
+    (prisma.trainingCourse.findMany as jest.Mock).mockResolvedValue([] as never);
+
+    await getAllCourses();
+
+    const callArg = (prisma.trainingCourse.findMany as jest.Mock).mock.calls[0][0];
+    // Classes should filter deleted_at
+    expect(callArg.include.classes.where).toEqual({ deleted_at: null });
+    // Lessons should filter deleted_at
+    expect(callArg.include.lessons.where).toEqual({ deleted_at: null });
+    // Students should filter deleted_at
+    expect(callArg.include.students.where).toEqual({ deleted_at: null });
+  });
 });
 
 // ===================================    GET SINGLE COURSE TEST    ======================================
 describe("getCourse", () => {
   let getCourse: typeof import("../../../../src/services/db/fahrschule/courses.js").getCourse;
-  let validateTrainingCourse: jest.Mock;
+  let checkCourseExist: jest.Mock;
   let prisma: any;
+  let BadRequestError: any;
+  let NotFoundError: any;
 
   beforeAll(async () => {
     prisma = (await import("../../../../src/prismaClient.js")).default;
     getCourse = (await import("../../../../src/services/db/fahrschule/courses.js")).getCourse;
-    validateTrainingCourse = (await import("../../../../src/utils/fahrschule/course.js"))
-      .validateTrainingCourse as jest.Mock;
+    checkCourseExist = (await import("../../../../src/services/utils/course/check-course-exists.js"))
+      .default as jest.Mock;
+    const appError = await import("../../../../src/middleware/appError.js");
+    BadRequestError = appError.BadRequestError;
+    NotFoundError = appError.NotFoundError;
   });
 
   beforeEach(() => {
@@ -120,16 +235,14 @@ describe("getCourse", () => {
   });
 
   it("throws NotFoundError if course does not exist", async () => {
-    validateTrainingCourse.mockImplementation(async () => {
-      throw new (await import("../../../../src/middleware/appError")).NotFoundError(
-        "Invalid course id: fakeid."
-      );
+    checkCourseExist.mockImplementation(async () => {
+      throw new NotFoundError("Invalid course id: fakeid.");
     });
     await expect(getCourse("fakeid")).rejects.toThrow("Invalid course id: fakeid.");
   });
 
   it("returns the course if found", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    checkCourseExist.mockResolvedValue(true as never);
     const mockCourse = { id: "course1", name: "Test Course" };
     prisma.trainingCourse.findUnique.mockResolvedValue(mockCourse);
 
@@ -139,6 +252,31 @@ describe("getCourse", () => {
       include: expect.any(Object),
     });
     expect(result).toBe(mockCourse);
+  });
+
+  it("includes all required relations in the query", async () => {
+    checkCourseExist.mockResolvedValue(true as never);
+    prisma.trainingCourse.findUnique.mockResolvedValue({ id: "course1" });
+
+    await getCourse("course1");
+
+    const callArg = (prisma.trainingCourse.findUnique as jest.Mock).mock.calls[0][0];
+    expect(callArg.include).toHaveProperty("classes");
+    expect(callArg.include).toHaveProperty("lessons");
+    expect(callArg.include).toHaveProperty("branch");
+    expect(callArg.include).toHaveProperty("students");
+  });
+
+  it("filters out soft-deleted records in nested relations", async () => {
+    checkCourseExist.mockResolvedValue(true as never);
+    prisma.trainingCourse.findUnique.mockResolvedValue({ id: "course1" });
+
+    await getCourse("course1");
+
+    const callArg = (prisma.trainingCourse.findUnique as jest.Mock).mock.calls[0][0];
+    expect(callArg.include.classes.where).toEqual({ deleted_at: null });
+    expect(callArg.include.lessons.where).toEqual({ deleted_at: null });
+    expect(callArg.include.students.where).toEqual({ deleted_at: null });
   });
 });
 
@@ -151,12 +289,13 @@ describe("createCourse", () => {
   let validateCourseDates: jest.Mock;
   let validateClasses: jest.Mock;
   let validateStudents: jest.Mock;
+  let validateCourseDateNoOverlap: jest.Mock;
+  let ConflictError: any;
+  let NotFoundError: any;
 
   beforeAll(async () => {
     prisma = (await import("../../../../src/prismaClient.js")).default;
     createCourse = (await import("../../../../src/services/db/fahrschule/courses.js")).createCourse;
-    // Use absolute path alias with .js extension for ESM and Jest compatibility
-    // Use absolute path alias with .js extension for ESM and Jest compatibility
     const utils = await import("../../../../src/utils/fahrschule/course.js");
     generateUniqueCourseId = utils.generateUniqueCourseId as jest.Mock;
     prepareCourseCreateData = utils.prepareCourseCreateData as jest.Mock;
@@ -165,10 +304,21 @@ describe("createCourse", () => {
       .validateClasses as jest.Mock;
     validateStudents = (await import("../../../../src/services/db/fahrschule/students.js"))
       .validateStudents as jest.Mock;
+    validateCourseDateNoOverlap = (
+      await import("../../../../src/services/utils/course/validate-course-date-no-overlap.js")
+    ).validateCourseDateNoOverlap as jest.Mock;
+    const appError = await import("../../../../src/middleware/appError.js");
+    ConflictError = appError.ConflictError;
+    NotFoundError = appError.NotFoundError;
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default mocks for successful course creation
+    validateCourseDates.mockImplementation(() => {});
+    validateClasses.mockResolvedValue(undefined as never);
+    validateStudents.mockResolvedValue(undefined as never);
+    validateCourseDateNoOverlap.mockResolvedValue(undefined as never);
   });
 
   it("throws BadRequestError if required fields are missing", async () => {
@@ -280,7 +430,7 @@ describe("createCourse", () => {
     };
     prisma.student.findUnique.mockResolvedValue(null);
     await expect(createCourse({ payload } as any)).rejects.toThrow(
-      /Student with ID s1 not found\.?/i
+      /Student.*not found/i
     );
   });
 
@@ -385,20 +535,11 @@ describe("createCourse", () => {
   });
 
   it("throws an error if course dates overlap with another course at the same branch", async () => {
-    validateCourseDates.mockImplementation(() => {});
-    validateClasses.mockImplementation(() => {});
-    validateStudents.mockImplementation(() => {});
-
-    // Simulate an existing course at the branch with overlapping dates
-    prisma.trainingCourse.findMany.mockResolvedValue([
-      {
-        id: "existing-course",
-        start_date: "2024-01-05",
-        end_date: "2024-01-10",
-        branch_id: "b",
-        deleted_at: null,
-      },
-    ]);
+    validateCourseDateNoOverlap.mockImplementation(async () => {
+      throw new ConflictError(
+        "Die Kurstermine überschneiden sich mit einem anderen Kurs in dieser Filiale und Klasse."
+      );
+    });
 
     const payload = {
       name: "A",
@@ -406,11 +547,132 @@ describe("createCourse", () => {
       end_date: "2024-01-12",
       branch_id: "b",
       students: [],
-      classes: [],
+      classes: ["c1"],
     };
 
     await expect(createCourse({ payload } as any)).rejects.toThrow(
       /Kurstermine überschneiden sich mit einem anderen Kurs/i
+    );
+  });
+
+  it("validates course date overlap with correct parameters", async () => {
+    generateUniqueCourseId.mockResolvedValue("cid" as never);
+    prepareCourseCreateData.mockReturnValue({});
+    prisma.trainingCourse.create.mockResolvedValue({ id: "cid" });
+
+    const payload = {
+      name: "A",
+      start_date: "2024-01-01",
+      end_date: "2024-01-02",
+      branch_id: "b",
+      students: [],
+      classes: ["c1", "c2"],
+    };
+
+    await createCourse({ payload } as any);
+
+    expect(validateCourseDateNoOverlap).toHaveBeenCalledWith({
+      branch_id: "b",
+      class_ids: ["c1", "c2"],
+      end_date: "2024-01-02",
+      start_date: "2024-01-01",
+    });
+  });
+
+  it("handles the case when student is not found during validation", async () => {
+    const payload = {
+      name: "A",
+      start_date: "2024-01-01",
+      end_date: "2024-01-02",
+      branch_id: "b",
+      students: ["nonexistent-student"],
+      classes: ["c1"],
+    };
+
+    prisma.student.findUnique.mockResolvedValue(null);
+
+    await expect(createCourse({ payload } as any)).rejects.toThrow(/not found/i);
+  });
+
+  it("throws error when students exceed max_participants even if overbooking is undefined", async () => {
+    const payload = {
+      name: "A",
+      start_date: "2024-01-01",
+      end_date: "2024-01-02",
+      branch_id: "b",
+      students: ["s1", "s2", "s3"],
+      classes: ["c1"],
+      max_participants: 2,
+      // overbooking is undefined but check still applies
+    };
+
+    prisma.student.findUnique.mockResolvedValue({
+      classes: [{ id: "c1" }],
+      first_name: "Test",
+      last_name: "User",
+    });
+    generateUniqueCourseId.mockResolvedValue("cid" as never);
+    prepareCourseCreateData.mockReturnValue({});
+    prisma.trainingCourse.create.mockResolvedValue({ id: "cid" });
+
+    // Should throw because max_participants (2) is exceeded by students (3)
+    await expect(createCourse({ payload } as any)).rejects.toThrow(
+      /maximale Teilnehmerzahl/i
+    );
+  });
+
+  it("validates that student has at least one class in common with course classes", async () => {
+    const payload = {
+      name: "A",
+      start_date: "2024-01-01",
+      end_date: "2024-01-02",
+      branch_id: "b",
+      students: ["s1"],
+      classes: ["c1", "c2"],
+    };
+
+    // Student is only in class c3, which is not in the course
+    prisma.student.findUnique.mockResolvedValue({
+      id: "s1",
+      classes: [{ id: "c3" }],
+      first_name: "Max",
+      middle_name: null,
+      last_name: "Mustermann",
+    });
+
+    await expect(createCourse({ payload } as any)).rejects.toThrow(
+      /Max Mustermann.*keiner der Klassen/i
+    );
+  });
+
+  it("validates all students have valid class assignments", async () => {
+    const payload = {
+      name: "A",
+      start_date: "2024-01-01",
+      end_date: "2024-01-02",
+      branch_id: "b",
+      students: ["s1", "s2"],
+      classes: ["c1"],
+    };
+
+    // First student is valid
+    prisma.student.findUnique
+      .mockResolvedValueOnce({
+        id: "s1",
+        classes: [{ id: "c1" }],
+        first_name: "Valid",
+        last_name: "Student",
+      })
+      // Second student is not in the right class
+      .mockResolvedValueOnce({
+        id: "s2",
+        classes: [{ id: "c2" }],
+        first_name: "Invalid",
+        last_name: "Student",
+      });
+
+    await expect(createCourse({ payload } as any)).rejects.toThrow(
+      /Invalid Student.*keiner der Klassen/i
     );
   });
 });
@@ -419,7 +681,7 @@ describe("createCourse", () => {
 describe("updateCourse", () => {
   let updateCourse: typeof import("../../../../src/services/db/fahrschule/courses.js").updateCourse;
   let prisma: any;
-  let validateTrainingCourse: jest.Mock;
+  let checkCourseExist: jest.Mock;
   let validateClasses: jest.Mock;
   let validateStudents: jest.Mock;
   let validateLesson: jest.Mock;
@@ -427,12 +689,15 @@ describe("updateCourse", () => {
   let validateInstructorAvailability: jest.Mock;
   let validateStudentAvailability: jest.Mock;
   let getCurrentMaxParticipants: jest.Mock;
+  let validateCourseDateNoOverlap: jest.Mock;
+  let NotFoundError: any;
+  let BadRequestError: any;
 
   beforeAll(async () => {
     prisma = (await import("../../../../src/prismaClient.js")).default;
     updateCourse = (await import("../../../../src/services/db/fahrschule/courses.js")).updateCourse;
-    validateTrainingCourse = (await import("../../../../src/utils/fahrschule/course.js"))
-      .validateTrainingCourse as jest.Mock;
+    checkCourseExist = (await import("../../../../src/services/utils/course/check-course-exists.js"))
+      .default as jest.Mock;
     validateClasses = (await import("../../../../src/services/db/fahrschule/classes.js"))
       .validateClasses as jest.Mock;
     validateStudents = (await import("../../../../src/services/db/fahrschule/students.js"))
@@ -448,10 +713,21 @@ describe("updateCourse", () => {
     getCurrentMaxParticipants = (
       await import("../../../../src/services/utils/course/get-course-max-participant.js")
     ).default as jest.Mock;
+    validateCourseDateNoOverlap = (
+      await import("../../../../src/services/utils/course/validate-course-date-no-overlap.js")
+    ).validateCourseDateNoOverlap as jest.Mock;
+    const appError = await import("../../../../src/middleware/appError.js");
+    NotFoundError = appError.NotFoundError;
+    BadRequestError = appError.BadRequestError;
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default mocks
+    checkCourseExist.mockResolvedValue(true as never);
+    validateCourseDateNoOverlap.mockResolvedValue(undefined as never);
+    validateInstructorAvailability.mockResolvedValue(undefined as never);
+    validateStudentAvailability.mockResolvedValue(undefined as never);
     // Default mock for updateCourse's findUnique call
     (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
       id: "course1",
@@ -467,25 +743,38 @@ describe("updateCourse", () => {
     await expect(updateCourse({ id: "", data: {} })).rejects.toThrow(/id.*(is )?required/i);
   });
 
-  it("calls validateTrainingCourse with the id", async () => {
-    // Refactor: Only assert business logic, not internal mock calls
+  it("calls checkCourseExist with the id", async () => {
     prepareCourseUpdateData.mockResolvedValue({} as never);
     prisma.trainingCourse.update.mockResolvedValue({ id: "course1" });
     prisma.trainingCourse.findMany.mockResolvedValue([]);
+
+    await updateCourse({
+      id: "course1",
+      data: {
+        start_date: "2024-01-01",
+        end_date: "2024-01-02",
+        classes: ["c1"],
+      },
+    });
+
+    expect(checkCourseExist).toHaveBeenCalledWith("course1");
+  });
+
+  it("throws NotFoundError if course does not exist", async () => {
+    checkCourseExist.mockImplementation(async () => {
+      throw new NotFoundError("Invalid course id: nonexistent.");
+    });
+
     await expect(
       updateCourse({
-        id: "course1",
-        data: {
-          start_date: "2024-01-01",
-          end_date: "2024-01-02",
-          classes: ["c1"],
-        },
+        id: "nonexistent",
+        data: { name: "Updated" },
       })
-    ).resolves.toEqual({ id: "course1" });
+    ).rejects.toThrow("Invalid course id: nonexistent.");
   });
 
   it("calls validateClasses if classes are provided", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    // checkCourseExist is already mocked to return true in beforeEach
     prepareCourseUpdateData.mockResolvedValue({} as never);
     prisma.trainingCourse.update.mockResolvedValue({ id: "course1" });
     await updateCourse({
@@ -500,7 +789,7 @@ describe("updateCourse", () => {
   });
 
   it("calls validateStudents if students are provided", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    // checkCourseExist is already mocked to return true in beforeEach
     prepareCourseUpdateData.mockResolvedValue({} as never);
     prisma.trainingCourse.update.mockResolvedValue({ id: "course1" });
     await updateCourse({
@@ -515,7 +804,7 @@ describe("updateCourse", () => {
   });
 
   it("calls validateLesson if lesson.id is provided", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    // checkCourseExist is already mocked to return true in beforeEach
     prepareCourseUpdateData.mockResolvedValue({} as never);
     prisma.trainingCourse.update.mockResolvedValue({ id: "course1" });
     validateLesson.mockResolvedValue(true as never);
@@ -527,7 +816,7 @@ describe("updateCourse", () => {
   });
 
   it("throws BadRequestError if lesson is missing required fields", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    // checkCourseExist is already mocked to return true in beforeEach
     await expect(
       updateCourse({
         id: "course1",
@@ -539,7 +828,7 @@ describe("updateCourse", () => {
   });
 
   it("throws ConflictError if students exceed max participants and overbooking is false", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    // checkCourseExist is already mocked to return true in beforeEach
     getCurrentMaxParticipants.mockResolvedValue(2 as never);
     await expect(
       updateCourse({
@@ -554,7 +843,7 @@ describe("updateCourse", () => {
   });
 
   it("calls prepareCourseUpdateData and prisma.trainingCourse.update", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    // checkCourseExist is already mocked to return true in beforeEach
     prepareCourseUpdateData.mockResolvedValue({ foo: "bar" } as never);
     prisma.trainingCourse.update.mockResolvedValue({ id: "course1" });
     const result = await updateCourse({ id: "course1", data: {} });
@@ -569,7 +858,7 @@ describe("updateCourse", () => {
   });
 
   it("should archive all lessons when a course is archived", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    // checkCourseExist is already mocked to return true in beforeEach
     prepareCourseUpdateData.mockResolvedValue({ foo: "bar" } as never);
     (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
       id: "course1",
@@ -601,7 +890,7 @@ describe("updateCourse", () => {
   });
 
   it("should not archive lessons when course is not being archived", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    // checkCourseExist is already mocked to return true in beforeEach
     prepareCourseUpdateData.mockResolvedValue({ name: "Updated Course" } as never);
     (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
       id: "course1",
@@ -615,7 +904,7 @@ describe("updateCourse", () => {
   });
 
   it("should only archive non-deleted and non-archived lessons", async () => {
-    validateTrainingCourse.mockResolvedValue(true as never);
+    // checkCourseExist is already mocked to return true in beforeEach
     prepareCourseUpdateData.mockResolvedValue({ foo: "bar" } as never);
     (prisma.trainingCourse.findUnique as jest.Mock<any>).mockResolvedValue({
       id: "course1",
@@ -905,11 +1194,14 @@ describe("updateCourse", () => {
 describe("deleteCourses", () => {
   let deleteCourses: typeof import("../../../../src/services/db/fahrschule/courses.js").deleteCourses;
   let prisma: any;
-  let validateTrainingCourse: jest.Mock;
+  let checkCourseExist: jest.Mock;
 
   // Helper to set up all mocks for successful deletion (no protections triggered)
   const setupSuccessfulDeletionMocks = () => {
     // Mock course existence check
+    checkCourseExist.mockResolvedValue(true as never);
+
+    // Mock findMany to return courses with students/classes for protection checks
     jest.spyOn(prisma.trainingCourse, "findMany").mockResolvedValue([
       { id: "id1", status: TrainingCourseStatus.UPCOMING, students: [], classes: [] },
       { id: "id2", status: TrainingCourseStatus.UPCOMING, students: [], classes: [] },
@@ -934,8 +1226,8 @@ describe("deleteCourses", () => {
     prisma = (await import("../../../../src/prismaClient.js")).default;
     deleteCourses = (await import("../../../../src/services/db/fahrschule/courses.js"))
       .deleteCourses;
-    validateTrainingCourse = (await import("../../../../src/utils/fahrschule/course.js"))
-      .validateTrainingCourse as jest.Mock;
+    checkCourseExist = (await import("../../../../src/services/utils/course/check-course-exists.js"))
+      .default as jest.Mock;
   });
 
   beforeEach(() => {
@@ -971,6 +1263,7 @@ describe("deleteCourses", () => {
 
   // Protection Rule 1: Cannot delete course with signed attendances
   it("throws BadRequestError when course has lessons with signed attendances", async () => {
+    checkCourseExist.mockResolvedValue(true as never);
     jest
       .spyOn(prisma.trainingCourse, "findMany")
       .mockResolvedValue([{ id: "id1", status: TrainingCourseStatus.UPCOMING }] as any);
@@ -982,6 +1275,7 @@ describe("deleteCourses", () => {
 
   // Protection Rule 2: Cannot delete completed course
   it("throws BadRequestError when course is completed (COMPLETED)", async () => {
+    checkCourseExist.mockResolvedValue(true as never);
     jest
       .spyOn(prisma.trainingCourse, "findMany")
       .mockResolvedValue([{ id: "id1", status: TrainingCourseStatus.COMPLETED }] as any);
@@ -994,6 +1288,7 @@ describe("deleteCourses", () => {
 
   // Protection Rule 3: Cannot delete course with student progress
   it("throws BadRequestError when students have recorded progress", async () => {
+    checkCourseExist.mockResolvedValue(true as never);
     jest.spyOn(prisma.trainingCourse, "findMany").mockResolvedValue([
       {
         id: "id1",
@@ -1015,6 +1310,7 @@ describe("deleteCourses", () => {
   });
 
   it("allows deletion when course has students but no progress records", async () => {
+    checkCourseExist.mockResolvedValue(true as never);
     jest.spyOn(prisma.trainingCourse, "findMany").mockResolvedValue([
       {
         id: "id1",
@@ -1031,6 +1327,33 @@ describe("deleteCourses", () => {
     prisma.trainingCourse.updateMany.mockResolvedValue({ count: 1 });
 
     await expect(deleteCourses(["id1"])).resolves.toEqual({ count: 1 });
+  });
+
+  it("calls checkCourseExist with the array of ids", async () => {
+    setupSuccessfulDeletionMocks();
+    await deleteCourses(["id1", "id2"]);
+    expect(checkCourseExist).toHaveBeenCalledWith(["id1", "id2"]);
+  });
+
+  it("throws NotFoundError if any course id is invalid", async () => {
+    const NotFoundError = (await import("../../../../src/middleware/appError.js")).NotFoundError;
+    checkCourseExist.mockImplementation(async () => {
+      throw new NotFoundError("Invalid course ids: nonexistent.");
+    });
+
+    await expect(deleteCourses(["id1", "nonexistent"])).rejects.toThrow(
+      "Invalid course ids: nonexistent."
+    );
+  });
+
+  it("performs soft delete by setting deleted_at timestamp", async () => {
+    setupSuccessfulDeletionMocks();
+    await deleteCourses(["id1"]);
+
+    expect(prisma.trainingCourse.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["id1"] } },
+      data: { deleted_at: expect.any(Date) },
+    });
   });
 });
 
@@ -1157,5 +1480,157 @@ describe("getLessonChaptersService", () => {
     });
 
     expect(result).toEqual(mockChapters);
+  });
+
+  it("queries without class filter when class_id is empty", async () => {
+    prisma.chapter.findMany.mockResolvedValue([]);
+
+    await getLessonChaptersService({ class_id: [], duplicate: true });
+
+    const callArg = (prisma.chapter.findMany as jest.Mock).mock.calls[0][0];
+    expect(callArg.where).toEqual({ deleted_at: null });
+    expect(callArg.where.classes).toBeUndefined();
+  });
+
+  it("deduplicates chapters with same name and description when duplicate is false", async () => {
+    const olderDate = new Date("2024-01-01");
+    const newerDate = new Date("2024-06-01");
+
+    const mockChapters = [
+      {
+        id: "ch1-old",
+        name: "Same Chapter",
+        description: "Same Description",
+        updated_at: olderDate,
+        classes: [{ id: "c1", name: "Class A" }],
+        lessons: [],
+      },
+      {
+        id: "ch1-new",
+        name: "Same Chapter",
+        description: "Same Description",
+        updated_at: newerDate,
+        classes: [{ id: "c2", name: "Class B" }],
+        lessons: [],
+      },
+    ];
+    prisma.chapter.findMany.mockResolvedValue(mockChapters);
+
+    const result = await getLessonChaptersService({
+      class_id: [],
+      duplicate: false,
+    });
+
+    // Should return only one chapter (the most recently updated one)
+    expect(result).toHaveLength(1);
+    expect((result[0] as any).id).toBe("ch1-new");
+    // Should aggregate class names from both
+    expect((result[0] as any).classNames).toContain("Class A");
+    expect((result[0] as any).classNames).toContain("Class B");
+  });
+
+  it("keeps chapters with different names as separate entries when duplicate is false", async () => {
+    const mockChapters = [
+      {
+        id: "ch1",
+        name: "Chapter 1",
+        description: "Desc",
+        updated_at: new Date(),
+        classes: [{ id: "c1", name: "Class A" }],
+        lessons: [],
+      },
+      {
+        id: "ch2",
+        name: "Chapter 2",
+        description: "Desc",
+        updated_at: new Date(),
+        classes: [{ id: "c1", name: "Class A" }],
+        lessons: [],
+      },
+    ];
+    prisma.chapter.findMany.mockResolvedValue(mockChapters);
+
+    const result = await getLessonChaptersService({
+      class_id: [],
+      duplicate: false,
+    });
+
+    expect(result).toHaveLength(2);
+  });
+
+  it("handles chapters with null description when deduplicating", async () => {
+    const mockChapters = [
+      {
+        id: "ch1",
+        name: "Chapter",
+        description: null,
+        updated_at: new Date(),
+        classes: [{ id: "c1", name: "Class A" }],
+        lessons: [],
+      },
+      {
+        id: "ch2",
+        name: "Chapter",
+        description: null,
+        updated_at: new Date(),
+        classes: [{ id: "c2", name: "Class B" }],
+        lessons: [],
+      },
+    ];
+    prisma.chapter.findMany.mockResolvedValue(mockChapters);
+
+    const result = await getLessonChaptersService({
+      class_id: [],
+      duplicate: false,
+    });
+
+    // Both have same name and null description, so they should be merged
+    expect(result).toHaveLength(1);
+  });
+
+  it("returns empty array when no chapters exist", async () => {
+    prisma.chapter.findMany.mockResolvedValue([]);
+
+    const result = await getLessonChaptersService({
+      class_id: ["c1"],
+      duplicate: false,
+    });
+
+    expect(result).toEqual([]);
+  });
+
+  it("sorts class names alphabetically in aggregated classNames", async () => {
+    const mockChapters = [
+      {
+        id: "ch1",
+        name: "Chapter 1",
+        description: "Desc",
+        updated_at: new Date(),
+        classes: [
+          { id: "c3", name: "Zebra Class" },
+          { id: "c1", name: "Alpha Class" },
+          { id: "c2", name: "Beta Class" },
+        ],
+        lessons: [],
+      },
+    ];
+    prisma.chapter.findMany.mockResolvedValue(mockChapters);
+
+    const result = await getLessonChaptersService({
+      class_id: [],
+      duplicate: false,
+    });
+
+    // Class names should be sorted alphabetically
+    expect((result[0] as any).classNames).toBe("Alpha Class, Beta Class, Zebra Class");
+  });
+
+  it("filters chapters by multiple class IDs", async () => {
+    prisma.chapter.findMany.mockResolvedValue([]);
+
+    await getLessonChaptersService({ class_id: ["c1", "c2", "c3"], duplicate: true });
+
+    const callArg = (prisma.chapter.findMany as jest.Mock).mock.calls[0][0];
+    expect(callArg.where.classes.some.id.in).toEqual(["c1", "c2", "c3"]);
   });
 });

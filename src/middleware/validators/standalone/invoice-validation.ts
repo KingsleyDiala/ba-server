@@ -11,7 +11,7 @@ function createInvoiceValidationSchemas(language: string = "en") {
   // Line item schema
   const lineItemSchema = z.object({
     product_id: z.string().optional().nullable(),
-    description: z.string().min(1, vm.general.requiredField()).max(500, vm.general.maxLength(500)),
+    description: z.string().max(500, vm.general.maxLength(500)).optional().nullable(),
     quantity: z.number().min(0.01, vm.general.positiveNumber()),
     unit_price: z.number().min(0, vm.general.positiveNumber()),
     tax_rate: z.number().min(0).max(1).optional(),

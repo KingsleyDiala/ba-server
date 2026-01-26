@@ -24,6 +24,10 @@ jest.unstable_mockModule("../../../../src/services/db/standalone/standaloneInvoi
 jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js", () => ({
   __esModule: true,
   getLanguageFromReq: jest.fn(() => "en"),
+  createTranslationHelpers: jest.fn(() => ({
+    tSuccess: jest.fn((key: string) => `success.${key}`),
+    tError: jest.fn((key: string) => `error.${key}`),
+  })),
 }));
 
 // Import mocked services
@@ -121,7 +125,7 @@ describe("Standalone Invoice Controller Tests", () => {
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        message: "business_id is required",
+        message: "error.validation.field_required",
       });
     });
 
@@ -192,7 +196,7 @@ describe("Standalone Invoice Controller Tests", () => {
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        message: "business_id is required",
+        message: "error.validation.field_required",
       });
     });
 
@@ -282,7 +286,7 @@ describe("Standalone Invoice Controller Tests", () => {
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        message: "business_id is required",
+        message: "error.validation.field_required",
       });
     });
 
@@ -328,7 +332,7 @@ describe("Standalone Invoice Controller Tests", () => {
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        message: "business_id is required",
+        message: "error.validation.field_required",
       });
     });
 
@@ -403,7 +407,7 @@ describe("Standalone Invoice Controller Tests", () => {
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        message: "business_id is required",
+        message: "error.validation.field_required",
       });
     });
 
@@ -454,7 +458,7 @@ describe("Standalone Invoice Controller Tests", () => {
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        message: "business_id is required",
+        message: "error.validation.field_required",
       });
     });
 
@@ -501,7 +505,7 @@ describe("Standalone Invoice Controller Tests", () => {
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        message: "business_id is required",
+        message: "error.validation.field_required",
       });
     });
 
@@ -553,7 +557,7 @@ describe("Standalone Invoice Controller Tests", () => {
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        message: "business_id is required",
+        message: "error.validation.field_required",
       });
     });
 

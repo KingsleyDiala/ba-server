@@ -367,9 +367,19 @@
     "deleted": "Notiz erfolgreich gelöscht"
   },
   "issueReport": {
-    "created": "Fehlermeldung erfolgreich übermittelt",
-    "createdWithJira": "Fehlermeldung erfolgreich übermittelt. Ticket: {{ticketKey}}",
-    "retrieved": "Fehlermeldung erfolgreich abgerufen",
-    "listRetrieved": "Fehlermeldungen erfolgreich abgerufen"
+    "created": "Support-Ticket erfolgreich erstellt",
+    "createdWithJira": "Support-Ticket erfolgreich erstellt. Ticket: {{ticketKey}}",
+    "retrieved": "Support-Ticket erfolgreich abgerufen",
+    "listRetrieved": "Support-Tickets erfolgreich abgerufen",
+    "deleted": "Support-Ticket erfolgreich gelöscht"
+  },
+  "senderPreset": {
+    "created": "Absender-Vorlage erfolgreich erstellt",
+    "updated": "Absender-Vorlage erfolgreich aktualisiert",
+    "deleted": "Absender-Vorlage erfolgreich gelöscht",
+    "retrieved": "Absender-Vorlage erfolgreich abgerufen",
+    "presets_retrieved": "Absender-Vorlagen erfolgreich abgerufen",
+    "options_retrieved": "Absender-Optionen erfolgreich abgerufen",
+    "default_set": "Standard-Absender erfolgreich aktualisiert"
   }
 }

@@ -113,11 +113,15 @@ describe("Product Controller Tests", () => {
       );
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: true,
-        data: [mockProduct],
-        total: 1,
-      });
+      expect(mockRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: true,
+          data: expect.objectContaining({
+            products: [mockProduct],
+            total: 1,
+          }),
+        })
+      );
     });
 
     it("should return 400 if business_id is missing", async () => {

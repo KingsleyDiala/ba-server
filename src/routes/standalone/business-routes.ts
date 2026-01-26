@@ -42,6 +42,8 @@ const createFields = [
   "default_tax_rate",
   "invoice_payment_terms_days",
   "invoice_prefix",
+  "default_customer_notes",
+  "default_payment_terms",
 ];
 
 // Fields allowed for update

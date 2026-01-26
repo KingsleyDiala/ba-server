@@ -25,7 +25,7 @@ import { ProductStatus } from "@prisma/client";
 export const getProductsController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
-    const { business_id, search, status, category_id, limit, offset } = req.query;
+    const { business_id, search, status, category_id, limit, offset, page } = req.query;
 
     if (!business_id) {
       res.status(400).json({
@@ -35,22 +35,30 @@ export const getProductsController: RequestHandler = asyncHandler(async (req, re
       return;
     }
 
+    const parsedLimit = limit ? parseInt(limit as string, 10) : 50;
+    const parsedPage = page ? parseInt(page as string, 10) : 1;
+    const parsedOffset = offset ? parseInt(offset as string, 10) : (parsedPage - 1) * parsedLimit;
+
     const result = await getAllProductsService(
       {
         business_id: business_id as string,
         search: search as string | undefined,
         status: status as ProductStatus | undefined,
         category_id: category_id as string | undefined,
-        limit: limit ? parseInt(limit as string, 10) : undefined,
-        offset: offset ? parseInt(offset as string, 10) : undefined,
+        limit: parsedLimit,
+        offset: parsedOffset,
       },
       language
     );
 
     res.status(200).json({
       success: true,
-      data: result.data,
-      total: result.total,
+      data: {
+        products: result.data,
+        total: result.total,
+        page: parsedPage,
+        limit: parsedLimit,
+      },
     });
   } catch (error) {
     next(error);

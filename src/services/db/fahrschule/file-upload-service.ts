@@ -48,6 +48,7 @@ export async function uploadFileService({
     Key: fileName,
     Body: file.data,
     ContentType: file.mimetype,
+    ContentDisposition: "inline",
   };
   await s3Client.send(new PutObjectCommand(params));
 
@@ -101,6 +102,7 @@ export async function updateFileService({
     Key: fileName,
     Body: file.data,
     ContentType: file.mimetype,
+    ContentDisposition: "inline",
   };
   await s3Client.send(new PutObjectCommand(params));
 
@@ -149,6 +151,7 @@ export async function uploadMultipleFilesService({
       Key: fileName,
       Body: file.data,
       ContentType: file.mimetype,
+      ContentDisposition: "inline",
     };
     await s3Client.send(new PutObjectCommand(params));
     const fileRecord = await client.file.create({

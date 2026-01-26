@@ -505,4 +505,64 @@ export async function attachScreenshotToJiraTicket(
   }
 }
 
+/**
+ * Delete a Jira ticket by its key
+ * @param ticketKey - The Jira ticket key (e.g., "BABM-123")
+ */
+export async function deleteJiraTicket(
+  ticketKey: string
+): Promise<{ success: boolean; error?: string }> {
+  if (!isJiraConfigured()) {
+    return { success: false, error: "Jira not configured" };
+  }
+
+  try {
+    const auth = Buffer.from(`${env.JIRA_EMAIL}:${env.JIRA_API_TOKEN}`).toString("base64");
+    const apiUrl = `${env.JIRA_BASE_URL}/rest/api/3/issue/${ticketKey}`;
+
+    const response = await fetch(apiUrl, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        Accept: "application/json",
+      },
+    });
+
+    // 204 No Content means successful deletion
+    if (response.status === 204 || response.ok) {
+      logger.info("Jira ticket deleted successfully", { ticketKey });
+      return { success: true };
+    }
+
+    // 404 means ticket doesn't exist - treat as success (already deleted)
+    if (response.status === 404) {
+      logger.warn("Jira ticket not found, may have been already deleted", { ticketKey });
+      return { success: true };
+    }
+
+    const errorText = await response.text();
+    logger.error("Jira delete API error:", {
+      status: response.status,
+      statusText: response.statusText,
+      error: errorText,
+      ticketKey,
+    });
+
+    return {
+      success: false,
+      error: `Jira API error: ${response.status} ${response.statusText}`,
+    };
+  } catch (error: any) {
+    logger.error("Failed to delete Jira ticket:", {
+      ticketKey,
+      error: error.message,
+    });
+
+    return {
+      success: false,
+      error: error.message || "Failed to delete Jira ticket",
+    };
+  }
+}
+
 export { getCategoryLabel, getPriorityLabel };

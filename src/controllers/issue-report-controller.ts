@@ -10,10 +10,13 @@ import {
   getIssueReportByIdService,
   getAccountIssueReportsService,
   getRecentReportCountService,
+  updateIssueReportStatusByJiraKeyService,
+  deleteIssueReportService,
   type CreateIssueReportInput,
   type IssueCategory,
   type IssuePriority,
 } from "@/services/db/fahrschule/issueReportService.js";
+import { logger } from "@/utils/logger.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import {
   createTranslationHelpers,
@@ -192,6 +195,127 @@ export const getIssueReports = expressAsyncHandler(async (req: Request, res: Res
       page,
       limit,
       total_pages: Math.ceil(result.total / limit),
+    },
+  });
+});
+
+/**
+ * Delete an issue report
+ * DELETE /api/issue-reports/:id
+ */
+export const deleteIssueReport = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const { tError, tSuccess } = createTranslationHelpers(language);
+
+  const accountId = req.user?.id;
+  if (!accountId) {
+    throw new BadRequestError(tError("issueReport.accountRequired"));
+  }
+
+  const reportId = req.params.id;
+  const deletedReport = await deleteIssueReportService(reportId, accountId);
+
+  if (!deletedReport) {
+    throw new NotFoundError(tError("issueReport.notFound"));
+  }
+
+  res.status(200).json({
+    success: true,
+    message: tSuccess("issueReport.deleted"),
+  });
+});
+
+/**
+ * Jira Webhook Handler - Process status change events from Jira
+ * POST /api/webhooks/jira/issue-status
+ *
+ * This endpoint receives webhook events from Jira when issue statuses change.
+ * It updates the local issue report status to match Jira.
+ *
+ * Expected Jira webhook payload structure:
+ * {
+ *   "webhookEvent": "jira:issue_updated",
+ *   "issue": {
+ *     "key": "PROJECT-123",
+ *     "fields": {
+ *       "status": {
+ *         "name": "In Progress"
+ *       }
+ *     }
+ *   },
+ *   "changelog": {
+ *     "items": [
+ *       {
+ *         "field": "status",
+ *         "fromString": "Open",
+ *         "toString": "In Progress"
+ *       }
+ *     ]
+ *   }
+ * }
+ */
+export const handleJiraWebhook = expressAsyncHandler(async (req: Request, res: Response) => {
+  const webhookSecret = process.env.JIRA_WEBHOOK_SECRET;
+
+  // Validate webhook secret if configured
+  if (webhookSecret) {
+    const providedSecret = req.headers["x-jira-webhook-secret"] as string;
+    if (providedSecret !== webhookSecret) {
+      logger.warn("Jira webhook received with invalid secret");
+      res.status(401).json({ success: false, message: "Unauthorized" });
+      return;
+    }
+  }
+
+  const { webhookEvent, issue, changelog } = req.body;
+
+  // Only process issue_updated events
+  if (webhookEvent !== "jira:issue_updated") {
+    logger.debug(`Ignoring Jira webhook event: ${webhookEvent}`);
+    res.status(200).json({ success: true, message: "Event ignored" });
+    return;
+  }
+
+  // Check if this is a status change
+  const statusChange = changelog?.items?.find((item: { field: string }) => item.field === "status");
+
+  if (!statusChange) {
+    logger.debug("Jira webhook: No status change in event");
+    res.status(200).json({ success: true, message: "No status change" });
+    return;
+  }
+
+  const issueKey = issue?.key;
+  const newStatus = issue?.fields?.status?.name || statusChange?.toString;
+
+  if (!issueKey || !newStatus) {
+    logger.warn("Jira webhook: Missing issue key or status", { issueKey, newStatus });
+    res.status(400).json({ success: false, message: "Missing issue key or status" });
+    return;
+  }
+
+  logger.info(`Processing Jira status change`, {
+    issueKey,
+    fromStatus: statusChange?.fromString,
+    toStatus: newStatus,
+  });
+
+  // Update the local issue report
+  const updatedReport = await updateIssueReportStatusByJiraKeyService(issueKey, newStatus);
+
+  if (!updatedReport) {
+    // Issue not found locally - this is OK, might be a Jira issue not created through our system
+    logger.debug(`Jira webhook: No local issue found for key ${issueKey}`);
+    res.status(200).json({ success: true, message: "Issue not found locally" });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    message: "Status updated",
+    data: {
+      reportId: updatedReport.id,
+      newStatus: updatedReport.status,
     },
   });
 });

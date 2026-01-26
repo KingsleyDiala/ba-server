@@ -1153,4 +1153,733 @@ describe("Account Service Tests", () => {
       expect(result).toBe("new_verification_token");
     });
   });
+
+  // =============================================================
+  // CHANGE PASSWORD TESTS
+  // =============================================================
+
+  describe("changePasswordService", () => {
+    const mockAccount = {
+      id: "account-1",
+      email: "test@example.com",
+      password: "old_hashed_password",
+      is_active: true,
+      account_roles: [],
+      sessions: [],
+      device_sessions: [],
+      login_logs: [],
+      audit_logs: [],
+    };
+
+    beforeEach(() => {
+      prisma.account.findUnique.mockResolvedValue(mockAccount);
+      prisma.account.update.mockResolvedValue({
+        ...mockAccount,
+        password: "new_hashed_password",
+      });
+      bcrypt.compare.mockResolvedValue(true);
+      bcrypt.hash.mockResolvedValue("new_hashed_password");
+    });
+
+    it("should throw BadRequestError if accountId is missing", async () => {
+      const { changePasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        changePasswordService({
+          accountId: "",
+          currentPassword: "oldpassword",
+          newPassword: "newpassword",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw BadRequestError if currentPassword is missing", async () => {
+      const { changePasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        changePasswordService({
+          accountId: "account-1",
+          currentPassword: "",
+          newPassword: "newpassword",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw BadRequestError if newPassword is missing", async () => {
+      const { changePasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        changePasswordService({
+          accountId: "account-1",
+          currentPassword: "oldpassword",
+          newPassword: "",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw NotFoundError if account does not exist", async () => {
+      prisma.account.findUnique.mockResolvedValue(null);
+
+      const { changePasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        changePasswordService({
+          accountId: "nonexistent",
+          currentPassword: "oldpassword",
+          newPassword: "newpassword",
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it("should throw error if account is inactive", async () => {
+      prisma.account.findUnique.mockResolvedValue({
+        ...mockAccount,
+        is_active: false,
+      });
+
+      const { changePasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        changePasswordService({
+          accountId: "account-1",
+          currentPassword: "oldpassword",
+          newPassword: "newpassword",
+        })
+      ).rejects.toThrow();
+    });
+
+    it("should throw UnauthorizedError if account has no password set", async () => {
+      prisma.account.findUnique.mockResolvedValue({
+        ...mockAccount,
+        password: null,
+      });
+
+      const { changePasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        changePasswordService({
+          accountId: "account-1",
+          currentPassword: "oldpassword",
+          newPassword: "newpassword",
+        })
+      ).rejects.toThrow(UnauthorizedError);
+    });
+
+    it("should throw UnauthorizedError if current password is incorrect", async () => {
+      bcrypt.compare.mockResolvedValue(false);
+
+      const { changePasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        changePasswordService({
+          accountId: "account-1",
+          currentPassword: "wrongpassword",
+          newPassword: "newpassword",
+        })
+      ).rejects.toThrow(UnauthorizedError);
+    });
+
+    it("should throw BadRequestError if new password is same as current", async () => {
+      bcrypt.compare
+        .mockResolvedValueOnce(true) // currentPassword verification passes
+        .mockResolvedValueOnce(true); // newPassword is same as current
+
+      const { changePasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        changePasswordService({
+          accountId: "account-1",
+          currentPassword: "samepassword",
+          newPassword: "samepassword",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should change password successfully", async () => {
+      bcrypt.compare
+        .mockResolvedValueOnce(true) // currentPassword verification passes
+        .mockResolvedValueOnce(false); // newPassword is different
+
+      const { changePasswordService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await changePasswordService({
+        accountId: "account-1",
+        currentPassword: "oldpassword",
+        newPassword: "newpassword",
+      });
+
+      expect(bcrypt.hash).toHaveBeenCalledWith("newpassword", 12);
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: { password: "new_hashed_password" },
+        include: expect.any(Object),
+      });
+      expect(result).toBeDefined();
+    });
+  });
+
+  // =============================================================
+  // PUSH TOKEN MANAGEMENT TESTS
+  // =============================================================
+
+  describe("updatePushTokenService", () => {
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue({ id: "account-1" }); // Account exists
+      prisma.account.update.mockResolvedValue({
+        id: "account-1",
+        push_token: "expo-push-token-123",
+        push_token_platform: "ios",
+        push_token_updated_at: new Date(),
+      });
+    });
+
+    it("should throw BadRequestError if accountId is missing", async () => {
+      const { updatePushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        updatePushTokenService({
+          accountId: "",
+          pushToken: "token-123",
+          platform: "ios",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw NotFoundError if account does not exist", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      const { updatePushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        updatePushTokenService({
+          accountId: "nonexistent",
+          pushToken: "token-123",
+          platform: "ios",
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it("should update push token successfully", async () => {
+      const { updatePushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await updatePushTokenService({
+        accountId: "account-1",
+        pushToken: "expo-push-token-123",
+        platform: "ios",
+      });
+
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: {
+          push_token: "expo-push-token-123",
+          push_token_platform: "ios",
+          push_token_updated_at: expect.any(Date),
+        },
+        select: {
+          id: true,
+          push_token: true,
+          push_token_platform: true,
+          push_token_updated_at: true,
+        },
+      });
+      expect(result).toBeDefined();
+    });
+
+    it("should update push token to null (remove token)", async () => {
+      prisma.account.update.mockResolvedValue({
+        id: "account-1",
+        push_token: null,
+        push_token_platform: null,
+        push_token_updated_at: new Date(),
+      });
+
+      const { updatePushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await updatePushTokenService({
+        accountId: "account-1",
+        pushToken: null,
+        platform: undefined,
+      });
+
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: "account-1" },
+        data: {
+          push_token: null,
+          push_token_platform: null,
+          push_token_updated_at: expect.any(Date),
+        },
+        select: expect.any(Object),
+      });
+      expect(result).toBeDefined();
+    });
+  });
+
+  describe("getAccountsWithPushTokensService", () => {
+    beforeEach(() => {
+      // Mock pushToken table
+      (prisma as any).pushToken = {
+        findMany: jest.fn(),
+      };
+      prisma.account.findMany.mockResolvedValue([]);
+    });
+
+    it("should return empty array if no accountIds provided", async () => {
+      const { getAccountsWithPushTokensService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await getAccountsWithPushTokensService([]);
+      expect(result).toEqual([]);
+    });
+
+    it("should return accounts with push tokens from both new and legacy sources", async () => {
+      (prisma as any).pushToken.findMany.mockResolvedValue([
+        { account_id: "account-1", token: "token-1", platform: "ios" },
+        { account_id: "account-1", token: "token-2", platform: "android" },
+        { account_id: "account-2", token: "token-3", platform: "ios" },
+      ]);
+
+      prisma.account.findMany.mockResolvedValue([
+        {
+          id: "account-3",
+          push_token: "legacy-token",
+          push_token_platform: "web",
+        },
+      ]);
+
+      const { getAccountsWithPushTokensService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await getAccountsWithPushTokensService([
+        "account-1",
+        "account-2",
+        "account-3",
+      ]);
+
+      expect(result).toContainEqual({
+        id: "account-1",
+        tokens: [
+          { token: "token-1", platform: "ios" },
+          { token: "token-2", platform: "android" },
+        ],
+      });
+      expect(result).toContainEqual({
+        id: "account-2",
+        tokens: [{ token: "token-3", platform: "ios" }],
+      });
+      expect(result).toContainEqual({
+        id: "account-3",
+        tokens: [{ token: "legacy-token", platform: "web" }],
+      });
+    });
+  });
+
+  describe("registerPushTokenService", () => {
+    beforeEach(() => {
+      prisma.account.findFirst.mockResolvedValue({ id: "account-1" }); // Account exists
+      (prisma as any).pushToken = {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        upsert: jest.fn().mockResolvedValue({
+          id: "push-token-1",
+          account_id: "account-1",
+          token: "ExponentPushToken[abc123]",
+          platform: "ios",
+          device_id: "device-1",
+          is_active: true,
+        }),
+      };
+      prisma.account.update.mockResolvedValue({ id: "account-1" });
+    });
+
+    it("should throw BadRequestError if accountId is missing", async () => {
+      const { registerPushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        registerPushTokenService({
+          accountId: "",
+          token: "ExponentPushToken[abc123]",
+          platform: "ios",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw BadRequestError if token is missing", async () => {
+      const { registerPushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        registerPushTokenService({
+          accountId: "account-1",
+          token: "",
+          platform: "ios",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw BadRequestError for invalid token format", async () => {
+      const { registerPushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        registerPushTokenService({
+          accountId: "account-1",
+          token: "invalid-token-format",
+          platform: "ios",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw BadRequestError if token exceeds max length", async () => {
+      const longToken = "ExponentPushToken[" + "a".repeat(250) + "]";
+
+      const { registerPushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        registerPushTokenService({
+          accountId: "account-1",
+          token: longToken,
+          platform: "ios",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw NotFoundError if account does not exist", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      const { registerPushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        registerPushTokenService({
+          accountId: "nonexistent",
+          token: "ExponentPushToken[abc123]",
+          platform: "ios",
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it("should register push token successfully", async () => {
+      const { registerPushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await registerPushTokenService({
+        accountId: "account-1",
+        token: "ExponentPushToken[abc123]",
+        platform: "ios",
+        deviceId: "device-1",
+      });
+
+      expect((prisma as any).pushToken.upsert).toHaveBeenCalled();
+      expect(prisma.account.update).toHaveBeenCalled(); // Legacy field update
+      expect(result).toBeDefined();
+    });
+
+    it("should remove existing token for device when deviceId provided", async () => {
+      const { registerPushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await registerPushTokenService({
+        accountId: "account-1",
+        token: "ExponentPushToken[abc123]",
+        platform: "ios",
+        deviceId: "device-1",
+      });
+
+      expect((prisma as any).pushToken.deleteMany).toHaveBeenCalledWith({
+        where: {
+          account_id: "account-1",
+          device_id: "device-1",
+        },
+      });
+    });
+  });
+
+  describe("removePushTokenService", () => {
+    beforeEach(() => {
+      (prisma as any).pushToken = {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      };
+      prisma.account.findUnique.mockResolvedValue({
+        id: "account-1",
+        push_token: "token-to-remove",
+      });
+      prisma.account.update.mockResolvedValue({ id: "account-1" });
+    });
+
+    it("should throw BadRequestError if accountId is missing", async () => {
+      const { removePushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(
+        removePushTokenService({
+          accountId: "",
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should remove all push tokens for account when no token or deviceId specified", async () => {
+      const { removePushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await removePushTokenService({
+        accountId: "account-1",
+      });
+
+      expect((prisma as any).pushToken.deleteMany).toHaveBeenCalledWith({
+        where: { account_id: "account-1" },
+      });
+      expect(prisma.account.update).toHaveBeenCalled(); // Clear legacy field
+      expect(result).toBe(1);
+    });
+
+    it("should remove specific token when token specified", async () => {
+      const { removePushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await removePushTokenService({
+        accountId: "account-1",
+        token: "specific-token",
+      });
+
+      expect((prisma as any).pushToken.deleteMany).toHaveBeenCalledWith({
+        where: {
+          account_id: "account-1",
+          token: "specific-token",
+        },
+      });
+    });
+
+    it("should remove tokens for specific device when deviceId specified", async () => {
+      const { removePushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await removePushTokenService({
+        accountId: "account-1",
+        deviceId: "device-1",
+      });
+
+      expect((prisma as any).pushToken.deleteMany).toHaveBeenCalledWith({
+        where: {
+          account_id: "account-1",
+          device_id: "device-1",
+        },
+      });
+    });
+  });
+
+  describe("getAccountPushTokensService", () => {
+    beforeEach(() => {
+      (prisma as any).pushToken = {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: "token-1",
+            account_id: "account-1",
+            token: "ExponentPushToken[abc]",
+            platform: "ios",
+            is_active: true,
+            updated_at: new Date(),
+          },
+        ]),
+      };
+    });
+
+    it("should throw BadRequestError if accountId is missing", async () => {
+      const { getAccountPushTokensService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await expect(getAccountPushTokensService("")).rejects.toThrow(BadRequestError);
+    });
+
+    it("should return active push tokens for account", async () => {
+      const { getAccountPushTokensService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await getAccountPushTokensService("account-1");
+
+      expect((prisma as any).pushToken.findMany).toHaveBeenCalledWith({
+        where: {
+          account_id: "account-1",
+          is_active: true,
+        },
+        orderBy: {
+          updated_at: "desc",
+        },
+      });
+      expect(result).toBeDefined();
+      expect(result.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("deactivatePushTokenService", () => {
+    beforeEach(() => {
+      (prisma as any).pushToken = {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      };
+      prisma.account.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it("should deactivate token in both push_tokens table and legacy field", async () => {
+      const { deactivatePushTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      await deactivatePushTokenService("token-to-deactivate");
+
+      expect((prisma as any).pushToken.updateMany).toHaveBeenCalledWith({
+        where: { token: "token-to-deactivate" },
+        data: { is_active: false },
+      });
+      expect(prisma.account.updateMany).toHaveBeenCalledWith({
+        where: { push_token: "token-to-deactivate" },
+        data: {
+          push_token: null,
+          push_token_platform: null,
+        },
+      });
+    });
+  });
+
+  // =============================================================
+  // TOKEN LOOKUP TESTS
+  // =============================================================
+
+  describe("getAccountByVerificationTokenService", () => {
+    it("should return null if no token provided", async () => {
+      const { getAccountByVerificationTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await getAccountByVerificationTokenService("");
+      expect(result).toBeNull();
+    });
+
+    it("should return account if valid verification token exists", async () => {
+      const mockAccount = {
+        id: "account-1",
+        email: "test@example.com",
+        email_verification_token: "valid-token",
+        email_verification_expires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      };
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+
+      const { getAccountByVerificationTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await getAccountByVerificationTokenService("valid-token");
+
+      expect(prisma.account.findFirst).toHaveBeenCalledWith({
+        where: {
+          email_verification_token: "valid-token",
+          email_verification_expires: {
+            gt: expect.any(Date),
+          },
+          deleted_at: null,
+        },
+      });
+      expect(result).toEqual(mockAccount);
+    });
+
+    it("should return null if token is expired or not found", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      const { getAccountByVerificationTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await getAccountByVerificationTokenService("invalid-token");
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("getAccountBySetupTokenService", () => {
+    it("should return null if no token provided", async () => {
+      const { getAccountBySetupTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await getAccountBySetupTokenService("");
+      expect(result).toBeNull();
+    });
+
+    it("should return account if valid setup token exists", async () => {
+      const mockAccount = {
+        id: "account-1",
+        email: "test@example.com",
+        initial_setup_token: "valid-setup-token",
+        initial_setup_expires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      };
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+
+      const { getAccountBySetupTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await getAccountBySetupTokenService("valid-setup-token");
+
+      expect(prisma.account.findFirst).toHaveBeenCalledWith({
+        where: {
+          initial_setup_token: "valid-setup-token",
+          initial_setup_expires: {
+            gt: expect.any(Date),
+          },
+          deleted_at: null,
+        },
+      });
+      expect(result).toEqual(mockAccount);
+    });
+
+    it("should return null if setup token is expired or not found", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      const { getAccountBySetupTokenService } = await import(
+        "../../../../../src/services/db/auth/account-service.js"
+      );
+
+      const result = await getAccountBySetupTokenService("invalid-token");
+      expect(result).toBeNull();
+    });
+  });
 });

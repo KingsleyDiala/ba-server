@@ -289,6 +289,44 @@
         margin-top: 4px;
       }
 
+      /* Status Stamp (PAID/VOID) */
+      .status-stamp {
+        margin-left: 6px;
+        margin-top: 15px;
+        transform: rotate(-12deg);
+      }
+
+      .status-stamp-inner {
+        padding: 4px 10px;
+        border-radius: 4px;
+        background-color: transparent;
+      }
+
+      .status-stamp-inner.paid {
+        border: 2px solid #16a34a;
+      }
+
+      .status-stamp-inner.void {
+        border: 2px solid #dc2626;
+      }
+
+      .status-stamp-text {
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        font-family: monospace;
+        margin: 0;
+      }
+
+      .status-stamp-text.paid {
+        color: #16a34a;
+      }
+
+      .status-stamp-text.void {
+        color: #dc2626;
+      }
+
       /* Line Items Table */
       .line-items-section {
         margin-top: 20px;
@@ -674,10 +712,33 @@
             </div>
           </div>
 
+          {{!-- QR Code - only when not paid or void --}}
+          {{#unless invoice.is_paid}}
+          {{#unless invoice.is_void}}
           {{#if qr_code_data_url}}
           <div class="qr-code-section">
             <img src="{{qr_code_data_url}}" alt="EPC QR Code" />
             <p class="qr-code-label">QR-Code für Überweisung</p>
+          </div>
+          {{/if}}
+          {{/unless}}
+          {{/unless}}
+
+          {{!-- PAID stamp - shown instead of QR code when invoice is paid --}}
+          {{#if invoice.is_paid}}
+          <div class="status-stamp">
+            <div class="status-stamp-inner paid">
+              <p class="status-stamp-text paid">BEZAHLT</p>
+            </div>
+          </div>
+          {{/if}}
+
+          {{!-- VOID stamp - shown instead of QR code when invoice is void --}}
+          {{#if invoice.is_void}}
+          <div class="status-stamp">
+            <div class="status-stamp-inner void">
+              <p class="status-stamp-text void">STORNIERT</p>
+            </div>
           </div>
           {{/if}}
         </div>
@@ -781,7 +842,9 @@
         </div>
         {{/if}}
 
-        <!-- Bank Details -->
+        <!-- Bank Details - only if not paid or void -->
+        {{#unless invoice.is_paid}}
+        {{#unless invoice.is_void}}
         {{#if business.show_bank_details}}
         <div class="bank-details-section">
           <div class="bank-info-row">
@@ -809,6 +872,8 @@
           </div>
         </div>
         {{/if}}
+        {{/unless}}
+        {{/unless}}
       </div>
 
       <!-- Footer Section -->

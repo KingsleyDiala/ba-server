@@ -363,6 +363,24 @@
     "bulk_partial_success": "{{created}} blocks created, {{failed}} failed",
     "bulk_complete_failure": "All blocks failed to create"
   },
+  "invoice": {
+    "not_found": "Invoice not found",
+    "only_draft_editable": "Only draft invoices can be edited",
+    "already_finalized": "Invoice has already been finalized",
+    "already_voided": "Invoice has already been voided",
+    "already_paid": "Invoice has already been paid",
+    "missing_pdf": "Invoice PDF has not been generated",
+    "invalid_status_transition": "Invalid status transition from {{from}} to {{to}}",
+    "student_required": "Student is required",
+    "line_items_required": "At least one line item is required",
+    "void_reason_required": "Void reason is required",
+    "cannot_void_draft": "Draft invoices cannot be voided. Please delete them instead.",
+    "cannot_create_credit_note_for_draft": "Credit notes can only be created for sent or paid invoices",
+    "original_invoice_required": "Original invoice is required for credit note",
+    "invalid_invoice_type": "Invalid invoice type",
+    "missing_required_fields": "Missing required fields as per §14 UStG",
+    "only_draft_or_void_deletable": "Only draft or voided invoices can be deleted"
+  },
   "license": {
     "license_not_found": "License not found",
     "existing_license_not_found": "Existing license not found",
@@ -512,7 +530,7 @@
     "invalidCategory": "Invalid category. Valid values: BUG, FEATURE_REQUEST, UI_UX, PERFORMANCE",
     "invalidPriority": "Invalid priority. Valid values: LOW, MEDIUM, HIGH",
     "deviceInfoRequired": "Device information is required",
-    "notFound": "Issue report not found"
+    "notFound": "Support ticket not found"
   },
   "stripe": {
     "not_enabled": "Stripe payments are not enabled",

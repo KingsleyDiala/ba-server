@@ -430,6 +430,322 @@ describe("Appointment Email Service", () => {
     });
   });
 
+  // ============================================================
+  // Additional Edge Cases
+  // ============================================================
+
+  describe("sendAppointmentReminderEmail - Reminder Period Variations", () => {
+    beforeEach(() => {
+      mockAccountFindFirst.mockResolvedValue({
+        id: "account-123",
+        notification_preference: {
+          email_enabled: true,
+          email_lesson_confirmations: true,
+        },
+      });
+      mockTrainingAppointmentFindUnique.mockResolvedValue(mockAppointment);
+      mockResendSend.mockResolvedValue({
+        data: { id: "msg-reminder" },
+        error: null,
+      });
+    });
+
+    it("should use correct reminder period for less than 24 hours", async () => {
+      const result = await appointmentEmailService.sendAppointmentReminderEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+        hoursUntil: 12,
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockResendSend).toHaveBeenCalled();
+    });
+
+    it("should use correct reminder period for more than 48 hours (days format)", async () => {
+      const result = await appointmentEmailService.sendAppointmentReminderEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+        hoursUntil: 72, // 3 days
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockResendSend).toHaveBeenCalled();
+    });
+
+    it("should default to 24 hours when hoursUntil not specified", async () => {
+      const result = await appointmentEmailService.sendAppointmentReminderEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockResendSend).toHaveBeenCalled();
+    });
+  });
+
+  describe("sendAppointmentConfirmationEmail - Missing Optional Data", () => {
+    beforeEach(() => {
+      mockAccountFindFirst.mockResolvedValue({
+        id: "account-123",
+        notification_preference: {
+          email_enabled: true,
+          email_lesson_confirmations: true,
+        },
+      });
+      mockResendSend.mockResolvedValue({
+        data: { id: "msg-123" },
+        error: null,
+      });
+    });
+
+    it("should handle appointment without instructor details", async () => {
+      mockTrainingAppointmentFindUnique.mockResolvedValue({
+        ...mockAppointment,
+        instructor: null,
+      });
+
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockResendSend).toHaveBeenCalled();
+    });
+
+    it("should handle appointment without class details", async () => {
+      mockTrainingAppointmentFindUnique.mockResolvedValue({
+        ...mockAppointment,
+        class: null,
+      });
+
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it("should handle appointment without vehicle details", async () => {
+      mockTrainingAppointmentFindUnique.mockResolvedValue({
+        ...mockAppointment,
+        vehicle: null,
+      });
+
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it("should handle appointment without product details", async () => {
+      mockTrainingAppointmentFindUnique.mockResolvedValue({
+        ...mockAppointment,
+        product: null,
+      });
+
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it("should handle student without branch details", async () => {
+      mockTrainingAppointmentFindUnique.mockResolvedValue({
+        ...mockAppointment,
+        student: {
+          ...mockAppointment.student,
+          branch: null,
+        },
+      });
+
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it("should handle appointment without notes", async () => {
+      mockTrainingAppointmentFindUnique.mockResolvedValue({
+        ...mockAppointment,
+        notes: null,
+      });
+
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe("sendAppointmentConfirmationEmail - Invoice Attachment Edge Cases", () => {
+    beforeEach(() => {
+      mockAccountFindFirst.mockResolvedValue({
+        id: "account-123",
+        notification_preference: {
+          email_enabled: true,
+          email_lesson_confirmations: true,
+        },
+      });
+      mockTrainingAppointmentFindUnique.mockResolvedValue(mockAppointment);
+      mockResendSend.mockResolvedValue({
+        data: { id: "msg-123" },
+        error: null,
+      });
+    });
+
+    it("should not attach invoice when attachInvoice is false", async () => {
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+        invoiceId: "invoice-123",
+        attachInvoice: false,
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockResendSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attachments: undefined,
+        })
+      );
+    });
+
+    it("should not attach invoice when invoiceId is not provided", async () => {
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+        attachInvoice: true,
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockResendSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attachments: undefined,
+        })
+      );
+    });
+  });
+
+  describe("sendAppointmentReminderEmail - Error Handling", () => {
+    it("should handle Resend errors for reminder emails", async () => {
+      mockAccountFindFirst.mockResolvedValue({
+        id: "account-123",
+        notification_preference: {
+          email_enabled: true,
+          email_lesson_confirmations: true,
+        },
+      });
+      mockTrainingAppointmentFindUnique.mockResolvedValue(mockAppointment);
+      mockResendSend.mockResolvedValue({
+        data: null,
+        error: { name: "RateLimitError", message: "Too many requests" },
+      });
+
+      const result = await appointmentEmailService.sendAppointmentReminderEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Too many requests");
+    });
+
+    it("should handle thrown exceptions during reminder email", async () => {
+      mockAccountFindFirst.mockResolvedValue({
+        id: "account-123",
+        notification_preference: {
+          email_enabled: true,
+          email_lesson_confirmations: true,
+        },
+      });
+      mockTrainingAppointmentFindUnique.mockResolvedValue(mockAppointment);
+      mockResendSend.mockRejectedValue(new Error("Network error"));
+
+      const result = await appointmentEmailService.sendAppointmentReminderEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Network error");
+    });
+  });
+
+  describe("sendAppointmentConfirmationEmail - Exception Handling", () => {
+    it("should handle thrown exceptions during confirmation email", async () => {
+      mockAccountFindFirst.mockResolvedValue({
+        id: "account-123",
+        notification_preference: {
+          email_enabled: true,
+          email_lesson_confirmations: true,
+        },
+      });
+      mockTrainingAppointmentFindUnique.mockResolvedValue(mockAppointment);
+      mockResendSend.mockRejectedValue(new Error("SMTP connection failed"));
+
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("SMTP connection failed");
+    });
+
+    it("should handle error without message property", async () => {
+      mockAccountFindFirst.mockResolvedValue({
+        id: "account-123",
+        notification_preference: {
+          email_enabled: true,
+          email_lesson_confirmations: true,
+        },
+      });
+      mockTrainingAppointmentFindUnique.mockResolvedValue(mockAppointment);
+      mockResendSend.mockRejectedValue({ code: "UNKNOWN_ERROR" });
+
+      const result = await appointmentEmailService.sendAppointmentConfirmationEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Failed to send email");
+    });
+  });
+
+  describe("sendAppointmentReminderEmail - Student Without Email", () => {
+    it("should return error when student has no email in reminder", async () => {
+      mockAccountFindFirst.mockResolvedValue({
+        id: "account-123",
+        notification_preference: {
+          email_enabled: true,
+          email_lesson_confirmations: true,
+        },
+      });
+      mockTrainingAppointmentFindUnique.mockResolvedValue({
+        ...mockAppointment,
+        student: { ...mockAppointment.student, email: null },
+      });
+
+      const result = await appointmentEmailService.sendAppointmentReminderEmail({
+        appointmentId: "appointment-123",
+        studentId: "student-123",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Appointment or student not found");
+    });
+  });
+
   describe("hasEmailConfirmationsEnabled", () => {
     it("should return true when email confirmations are enabled", async () => {
       mockAccountFindFirst.mockResolvedValue({

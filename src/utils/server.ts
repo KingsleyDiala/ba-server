@@ -67,6 +67,7 @@ import contactRoutes from "@/routes/contact-routes.js";
 import costEstimateRoutes from "@/routes/cost-estimate-routes.js";
 import stripeRoutes from "@/routes/stripe-routes.js";
 import issueReportRoutes from "@/routes/issue-report-routes.js";
+import webhookRoutes from "@/routes/webhook-routes.js";
 import { handleWebhook } from "@/controllers/stripe-controller.js";
 import standaloneRoutes from "@/routes/standalone/index.js";
 
@@ -202,6 +203,10 @@ export function createServer() {
   app.use("/api/v1/fahrschule/cost-estimates", customLimiter, costEstimateRoutes);
   app.use("/api/v1/contacts", customLimiter, contactRoutes);
   app.use("/api/v1/issue-reports", customLimiter, issueReportRoutes);
+
+  // Webhook Routes (external services like Jira)
+  // Note: Webhooks use their own authentication (secrets) instead of user auth
+  app.use("/api/v1/webhooks", webhookRoutes);
 
   // Stripe Payment Integration Routes
   // Note: The /api/v1/stripe/webhooks endpoint is handled separately above with raw body parsing

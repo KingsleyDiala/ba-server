@@ -2,6 +2,7 @@ import express from "express";
 import {
   getInvoicesController,
   getInvoiceController,
+  getInvoicePdfController,
   createInvoiceController,
   updateInvoiceController,
   sendInvoiceController,
@@ -38,9 +39,20 @@ const createInvoiceFields = [
   "business_id",
   "customer_id",
   "invoice_type",
+  "issue_date",
   "due_date",
+  "delivery_date",
   "notes",
   "internal_notes",
+  "payment_terms",
+  "footer_text",
+  // Sender information
+  "sender_preset_id",
+  "sender_name",
+  "sender_phone",
+  "sender_address",
+  // Bank account information
+  "bank_account_preset_id",
   "line_items",
 ];
 
@@ -75,6 +87,9 @@ invoiceRoutes.get("/stats", authenticateAccount, getInvoiceStatsController);
 
 // GET /invoices - List all invoices for a business
 invoiceRoutes.get("/", authenticateAccount, getInvoicesController);
+
+// GET /invoices/:id/pdf - Download invoice as PDF
+invoiceRoutes.get("/:id/pdf", authenticateAccount, getInvoicePdfController);
 
 // POST /invoices - Create a new invoice
 invoiceRoutes.post(

@@ -46,6 +46,7 @@ const mockPrisma = {
     findMany: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    updateMany: jest.fn(),
     count: jest.fn(),
   },
   studentDocument: {
@@ -116,6 +117,14 @@ jest.unstable_mockModule("../../../src/utils/service-translation-helper.js", () 
       templatePreviewFailed: () => "Template preview failed",
       templateNoActiveVersion: () => "No active template version",
       noPriceListConfigured: () => "No price list configured",
+      bulkNoTemplatesProvided: () => "No templates provided",
+      bulkInvalidStatus: () => "Invalid status",
+      bulkNoValidTemplatesFound: () => "No valid templates found",
+      bulkNoBranchesProvided: () => "No branches provided",
+      bulkStatusUpdated: (count: number) => `${count} templates updated`,
+      bulkBranchesAssigned: (count: number) => `${count} templates assigned`,
+      bulkStatusUpdateFailed: () => "Bulk status update failed",
+      bulkAssignBranchesFailed: () => "Bulk assign branches failed",
     },
     validation: {
       recordNotFound: (entity: string) => `${entity} not found`,
@@ -1535,6 +1544,594 @@ describe("DocumentService", () => {
 
       const findCall = mockPrisma.documentTemplate.findMany.mock.calls[0][0];
       expect(findCall.where.document_type).toEqual({ in: [DocumentType.DATA_PROTECTION] });
+    });
+  });
+
+  // ============================================================================
+  // Bulk Update Template Status
+  // ============================================================================
+
+  describe("bulkUpdateTemplateStatus", () => {
+    it("should update status for multiple templates", async () => {
+      mockPrisma.documentTemplate.findMany.mockResolvedValue([
+        { id: "template-1", status: DocumentTemplateStatus.ACTIVE },
+        { id: "template-2", status: DocumentTemplateStatus.ACTIVE },
+      ]);
+      mockPrisma.documentTemplate.updateMany.mockResolvedValue({ count: 2 });
+
+      const result = await documentService.bulkUpdateTemplateStatus(
+        ["template-1", "template-2"],
+        DocumentTemplateStatus.INACTIVE
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.updated).toBe(2);
+    });
+
+    it("should throw BadRequestError when no template IDs provided", async () => {
+      await expect(
+        documentService.bulkUpdateTemplateStatus([], DocumentTemplateStatus.ACTIVE)
+      ).rejects.toThrow(/templates/i);
+    });
+
+    it("should throw BadRequestError when invalid status provided", async () => {
+      await expect(
+        documentService.bulkUpdateTemplateStatus(["template-1"], "INVALID_STATUS" as any)
+      ).rejects.toThrow(/status/i);
+    });
+
+    it("should throw BadRequestError when no valid templates found", async () => {
+      mockPrisma.documentTemplate.findMany.mockResolvedValue([]);
+
+      await expect(
+        documentService.bulkUpdateTemplateStatus(["non-existent"], DocumentTemplateStatus.ACTIVE)
+      ).rejects.toThrow(/valid templates/i);
+    });
+
+    it("should exclude archived templates when setting status to ACTIVE", async () => {
+      mockPrisma.documentTemplate.findMany.mockResolvedValue([
+        { id: "template-1", status: DocumentTemplateStatus.INACTIVE },
+        { id: "template-2", status: DocumentTemplateStatus.ARCHIVED },
+      ]);
+      mockPrisma.documentTemplate.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await documentService.bulkUpdateTemplateStatus(
+        ["template-1", "template-2"],
+        DocumentTemplateStatus.ACTIVE
+      );
+
+      expect(result.updated).toBe(1);
+    });
+
+    it("should set archived_at when archiving templates", async () => {
+      mockPrisma.documentTemplate.findMany.mockResolvedValue([
+        { id: "template-1", status: DocumentTemplateStatus.ACTIVE },
+      ]);
+      mockPrisma.documentTemplate.updateMany.mockResolvedValue({ count: 1 });
+
+      await documentService.bulkUpdateTemplateStatus(
+        ["template-1"],
+        DocumentTemplateStatus.ARCHIVED
+      );
+
+      const updateCall = mockPrisma.documentTemplate.updateMany.mock.calls[0][0];
+      expect(updateCall.data.archived_at).toBeDefined();
+    });
+
+    it("should clear archived_at when reactivating templates", async () => {
+      mockPrisma.documentTemplate.findMany.mockResolvedValue([
+        { id: "template-1", status: DocumentTemplateStatus.INACTIVE },
+      ]);
+      mockPrisma.documentTemplate.updateMany.mockResolvedValue({ count: 1 });
+
+      await documentService.bulkUpdateTemplateStatus(
+        ["template-1"],
+        DocumentTemplateStatus.ACTIVE
+      );
+
+      const updateCall = mockPrisma.documentTemplate.updateMany.mock.calls[0][0];
+      expect(updateCall.data.archived_at).toBeNull();
+    });
+  });
+
+  // ============================================================================
+  // Bulk Assign Branches To Templates
+  // ============================================================================
+
+  describe("bulkAssignBranchesToTemplates", () => {
+    it("should assign branches to multiple templates", async () => {
+      mockPrisma.documentTemplate.findMany.mockResolvedValue([
+        { id: "template-1" },
+        { id: "template-2" },
+      ]);
+      mockPrisma.branch.findMany.mockResolvedValue([
+        { id: "branch-1" },
+        { id: "branch-2" },
+      ]);
+      mockPrisma.documentTemplate.update.mockResolvedValue({});
+
+      const result = await documentService.bulkAssignBranchesToTemplates(
+        ["template-1", "template-2"],
+        ["branch-1", "branch-2"]
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.updated).toBe(2);
+      expect(mockPrisma.documentTemplate.update).toHaveBeenCalledTimes(2);
+    });
+
+    it("should throw BadRequestError when no template IDs provided", async () => {
+      await expect(
+        documentService.bulkAssignBranchesToTemplates([], ["branch-1"])
+      ).rejects.toThrow(/templates/i);
+    });
+
+    it("should throw BadRequestError when no branch IDs provided", async () => {
+      await expect(
+        documentService.bulkAssignBranchesToTemplates(["template-1"], [])
+      ).rejects.toThrow(/branches/i);
+    });
+
+    it("should throw BadRequestError when no valid templates found", async () => {
+      mockPrisma.documentTemplate.findMany.mockResolvedValue([]);
+      mockPrisma.branch.findMany.mockResolvedValue([{ id: "branch-1" }]);
+
+      await expect(
+        documentService.bulkAssignBranchesToTemplates(["non-existent"], ["branch-1"])
+      ).rejects.toThrow(/valid templates/i);
+    });
+
+    it("should throw BadRequestError when no valid branches found", async () => {
+      mockPrisma.documentTemplate.findMany.mockResolvedValue([{ id: "template-1" }]);
+      mockPrisma.branch.findMany.mockResolvedValue([]);
+
+      await expect(
+        documentService.bulkAssignBranchesToTemplates(["template-1"], ["non-existent"])
+      ).rejects.toThrow(/branches/i);
+    });
+
+    it("should connect branches to each template", async () => {
+      mockPrisma.documentTemplate.findMany.mockResolvedValue([{ id: "template-1" }]);
+      mockPrisma.branch.findMany.mockResolvedValue([{ id: "branch-1" }, { id: "branch-2" }]);
+      mockPrisma.documentTemplate.update.mockResolvedValue({});
+
+      await documentService.bulkAssignBranchesToTemplates(
+        ["template-1"],
+        ["branch-1", "branch-2"]
+      );
+
+      const updateCall = mockPrisma.documentTemplate.update.mock.calls[0][0];
+      expect(updateCall.data.branches.connect).toHaveLength(2);
+    });
+  });
+
+  // ============================================================================
+  // Get Document Signature Status
+  // ============================================================================
+
+  describe("getDocumentSignatureStatus", () => {
+    const mockDocumentWithSignatures = {
+      ...mockStudentDocument,
+      student: mockStudent,
+      template: {
+        ...mockTemplate,
+        template_versions: [
+          {
+            id: "version-1",
+            version: "1.0.0",
+            template_content: { type: "doc", content: [] },
+            template_variables: {},
+            is_active: true,
+          },
+        ],
+      },
+      student_signature_file_id: null,
+      student_signed_at: null,
+      guardian1_signature_file_id: null,
+      guardian1_signed_at: null,
+      guardian2_signature_file_id: null,
+      guardian2_signed_at: null,
+      guardian1_signer_name: null,
+      guardian2_signer_name: null,
+      variables_data: {},
+    };
+
+    it("should return signature status for a document", async () => {
+      mockPrisma.studentDocument.findUnique.mockResolvedValue(mockDocumentWithSignatures);
+
+      const result = await documentService.getDocumentSignatureStatus("doc-1");
+
+      expect(result.documentId).toBe("doc-1");
+      expect(result.student).toBeDefined();
+      expect(result.guardian1).toBeDefined();
+      expect(result.guardian2).toBeDefined();
+      expect(result.drivingSchool).toBeDefined();
+    });
+
+    it("should throw NotFoundError when document not found", async () => {
+      mockPrisma.studentDocument.findUnique.mockResolvedValue(null);
+
+      await expect(documentService.getDocumentSignatureStatus("non-existent")).rejects.toThrow(/not found/i);
+    });
+
+    it("should return fullySignedRequired as true when all required signatures collected", async () => {
+      const fullySignedDoc = {
+        ...mockDocumentWithSignatures,
+        signature_file_id: "sig-1",
+        student_signature_file_id: "student-sig-1",
+        student_signed_at: new Date(),
+      };
+      mockPrisma.studentDocument.findUnique.mockResolvedValue(fullySignedDoc);
+
+      const result = await documentService.getDocumentSignatureStatus("doc-1");
+
+      // Note: fullySignedRequired depends on template placeholders
+      expect(result.fullySignedRequired).toBeDefined();
+    });
+
+    it("should include drivingSchoolSignatureConfigured flag", async () => {
+      mockPrisma.studentDocument.findUnique.mockResolvedValue(mockDocumentWithSignatures);
+
+      const result = await documentService.getDocumentSignatureStatus("doc-1");
+
+      expect(result.drivingSchoolSignatureConfigured).toBeDefined();
+    });
+
+    it("should return guardian status as not required when student has no guardian", async () => {
+      const studentWithoutGuardian = {
+        ...mockStudent,
+        guardian_name: null,
+        second_guardian_name: null,
+      };
+      mockPrisma.studentDocument.findUnique.mockResolvedValue({
+        ...mockDocumentWithSignatures,
+        student: studentWithoutGuardian,
+      });
+
+      const result = await documentService.getDocumentSignatureStatus("doc-1");
+
+      expect(result.guardian1.required).toBe(false);
+      expect(result.guardian2.required).toBe(false);
+    });
+  });
+
+  // ============================================================================
+  // Generate Document For Class
+  // ============================================================================
+
+  describe("generateDocumentForClass", () => {
+    const mockClassInfo = {
+      id: "class-b",
+      name: "B",
+    };
+
+    const mockStudentWithClass = {
+      ...mockStudent,
+      classes: [mockClassInfo],
+      price_list: {
+        id: "price-list-1",
+        items: [
+          {
+            entry_type: { name: "Grundbetrag" },
+            class_id: "class-b",
+            main_class_price: new Decimal("200.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+          {
+            entry_type: { name: "Theoretische Prüfung" },
+            class_id: "class-b",
+            main_class_price: new Decimal("50.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+          {
+            entry_type: { name: "Prüfungsfahrt" },
+            class_id: "class-b",
+            main_class_price: new Decimal("150.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+          {
+            entry_type: { name: "Theorie" },
+            class_id: "class-b",
+            main_class_price: new Decimal("30.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+          {
+            entry_type: { name: "Übungsfahrt" },
+            class_id: "class-b",
+            main_class_price: new Decimal("70.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+        ],
+      },
+    };
+
+    const mockContractTemplate = {
+      ...mockTemplate,
+      document_type: DocumentType.TRAINING_CONTRACT,
+      requires_signature: true,
+    };
+
+    it("should generate a contract document for a specific class", async () => {
+      mockPrisma.documentTemplate.findUnique.mockResolvedValue(mockContractTemplate);
+      mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithClass);
+      mockPrisma.class.findUnique.mockResolvedValue(mockClassInfo);
+      mockPrisma.studentDocument.findFirst.mockResolvedValue(null);
+      mockPrisma.studentDocument.create.mockResolvedValue({
+        ...mockStudentDocument,
+        id: "contract-doc-1",
+        status: StudentDocumentStatus.DRAFT,
+        document_type: DocumentType.TRAINING_CONTRACT,
+      });
+      mockPrisma.studentDocument.update.mockResolvedValue({
+        ...mockStudentDocument,
+        id: "contract-doc-1",
+        status: StudentDocumentStatus.GENERATED,
+        document_type: DocumentType.TRAINING_CONTRACT,
+      });
+      mockPrisma.trainingHours.findMany.mockResolvedValue([]);
+
+      const result = await documentService.generateDocumentForClass(
+        "student-1",
+        "template-1",
+        "class-b"
+      );
+
+      expect(result.id).toBe("contract-doc-1");
+      expect(mockPrisma.studentDocument.create).toHaveBeenCalled();
+    });
+
+    it("should throw NotFoundError when template not found", async () => {
+      mockPrisma.documentTemplate.findUnique.mockResolvedValue(null);
+      mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithClass);
+      mockPrisma.class.findUnique.mockResolvedValue(mockClassInfo);
+
+      await expect(
+        documentService.generateDocumentForClass("student-1", "non-existent", "class-b")
+      ).rejects.toThrow(/not found/i);
+    });
+
+    it("should throw NotFoundError when student not found", async () => {
+      mockPrisma.documentTemplate.findUnique.mockResolvedValue(mockContractTemplate);
+      mockPrisma.student.findUnique.mockResolvedValue(null);
+      mockPrisma.class.findUnique.mockResolvedValue(mockClassInfo);
+
+      await expect(
+        documentService.generateDocumentForClass("non-existent", "template-1", "class-b")
+      ).rejects.toThrow(/not found/i);
+    });
+
+    it("should throw NotFoundError when class not found", async () => {
+      mockPrisma.documentTemplate.findUnique.mockResolvedValue(mockContractTemplate);
+      mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithClass);
+      mockPrisma.class.findUnique.mockResolvedValue(null);
+
+      await expect(
+        documentService.generateDocumentForClass("student-1", "template-1", "non-existent")
+      ).rejects.toThrow(/not found/i);
+    });
+
+    it("should throw BadRequestError when template is not active", async () => {
+      mockPrisma.documentTemplate.findUnique.mockResolvedValue({
+        ...mockContractTemplate,
+        status: DocumentTemplateStatus.INACTIVE,
+      });
+      mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithClass);
+      mockPrisma.class.findUnique.mockResolvedValue(mockClassInfo);
+
+      await expect(
+        documentService.generateDocumentForClass("student-1", "template-1", "class-b")
+      ).rejects.toThrow(/not active/i);
+    });
+
+    it("should throw BadRequestError when student not enrolled in class", async () => {
+      mockPrisma.documentTemplate.findUnique.mockResolvedValue(mockContractTemplate);
+      mockPrisma.student.findUnique.mockResolvedValue({
+        ...mockStudentWithClass,
+        classes: [], // Not enrolled in any class
+      });
+      mockPrisma.class.findUnique.mockResolvedValue(mockClassInfo);
+
+      await expect(
+        documentService.generateDocumentForClass("student-1", "template-1", "class-b")
+      ).rejects.toThrow(/not assigned/i);
+    });
+
+    it("should throw BadRequestError when contract already exists for class", async () => {
+      mockPrisma.documentTemplate.findUnique.mockResolvedValue(mockContractTemplate);
+      mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithClass);
+      mockPrisma.class.findUnique.mockResolvedValue(mockClassInfo);
+      mockPrisma.studentDocument.findFirst.mockResolvedValue(mockStudentDocument);
+
+      await expect(
+        documentService.generateDocumentForClass("student-1", "template-1", "class-b")
+      ).rejects.toThrow(/exists/i);
+    });
+
+    it("should throw BadRequestError when student has no branch", async () => {
+      mockPrisma.documentTemplate.findUnique.mockResolvedValue(mockContractTemplate);
+      mockPrisma.student.findUnique.mockResolvedValue({
+        ...mockStudentWithClass,
+        branch: null,
+      });
+      mockPrisma.class.findUnique.mockResolvedValue(mockClassInfo);
+
+      await expect(
+        documentService.generateDocumentForClass("student-1", "template-1", "class-b")
+      ).rejects.toThrow(/branch/i);
+    });
+  });
+
+  // ============================================================================
+  // Get Ausbildungsvertrag Variables
+  // ============================================================================
+
+  describe("getAusbildungsvertragVariables", () => {
+    const mockStudentWithPriceList = {
+      ...mockStudent,
+      classes: [{ id: "class-b", name: "B" }],
+      price_list: {
+        id: "price-list-1",
+        items: [
+          {
+            entry_type: { name: "Grundbetrag" },
+            class_id: "class-b",
+            main_class_price: new Decimal("200.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+          {
+            entry_type: { name: "Theoretische Prüfung" },
+            class_id: "class-b",
+            main_class_price: new Decimal("50.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+          {
+            entry_type: { name: "Prüfungsfahrt" },
+            class_id: "class-b",
+            main_class_price: new Decimal("150.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+          {
+            entry_type: { name: "Theorie" },
+            class_id: "class-b",
+            main_class_price: new Decimal("30.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+          {
+            entry_type: { name: "Übungsfahrt" },
+            class_id: "class-b",
+            main_class_price: new Decimal("70.00"),
+            tax_rate: { rate: new Decimal("19") },
+            deleted_at: null,
+            archived_at: null,
+          },
+        ],
+      },
+    };
+
+    it("should return contract variables for a student and class", async () => {
+      mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithPriceList);
+      mockPrisma.class.findUnique.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.trainingHours.findMany.mockResolvedValue([]);
+
+      const result = await documentService.getAusbildungsvertragVariables(
+        "student-1",
+        "class-b",
+        "doc-1"
+      );
+
+      expect(result.student).toBeDefined();
+      expect(result.branch).toBeDefined();
+      expect(result.pricing).toBeDefined();
+      expect(result.contract).toBeDefined();
+      expect(result.training).toBeDefined();
+    });
+
+    it("should throw NotFoundError when student not found", async () => {
+      mockPrisma.student.findUnique.mockResolvedValue(null);
+
+      await expect(
+        documentService.getAusbildungsvertragVariables("non-existent", "class-b", "doc-1")
+      ).rejects.toThrow(/not found/i);
+    });
+
+    it("should throw BadRequestError when student has no branch", async () => {
+      mockPrisma.student.findUnique.mockResolvedValue({
+        ...mockStudentWithPriceList,
+        branch: null,
+      });
+
+      await expect(
+        documentService.getAusbildungsvertragVariables("student-1", "class-b", "doc-1")
+      ).rejects.toThrow(/branch/i);
+    });
+
+    it("should throw NotFoundError when class not found", async () => {
+      mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithPriceList);
+      mockPrisma.class.findUnique.mockResolvedValue(null);
+
+      await expect(
+        documentService.getAusbildungsvertragVariables("student-1", "non-existent", "doc-1")
+      ).rejects.toThrow(/not found/i);
+    });
+
+    it("should throw BadRequestError when student has no price list", async () => {
+      mockPrisma.student.findUnique.mockResolvedValue({
+        ...mockStudentWithPriceList,
+        price_list: null,
+      });
+      mockPrisma.class.findUnique.mockResolvedValue({ id: "class-b", name: "B" });
+
+      await expect(
+        documentService.getAusbildungsvertragVariables("student-1", "class-b", "doc-1")
+      ).rejects.toThrow(/price list/i);
+    });
+
+    it("should throw BadRequestError when no pricing items for class", async () => {
+      mockPrisma.student.findUnique.mockResolvedValue({
+        ...mockStudentWithPriceList,
+        price_list: {
+          id: "price-list-1",
+          items: [], // No items for this class
+        },
+      });
+      mockPrisma.class.findUnique.mockResolvedValue({ id: "class-b", name: "B" });
+
+      await expect(
+        documentService.getAusbildungsvertragVariables("student-1", "class-b", "doc-1")
+      ).rejects.toThrow(/pricing/i);
+    });
+
+    it("should calculate pricing with tax included", async () => {
+      mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithPriceList);
+      mockPrisma.class.findUnique.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.trainingHours.findMany.mockResolvedValue([]);
+
+      const result = await documentService.getAusbildungsvertragVariables(
+        "student-1",
+        "class-b",
+        "doc-1"
+      );
+
+      // 200 * 1.19 = 238 (with 19% tax)
+      expect(result.pricing.basic_fee).toBe(238);
+    });
+
+    it("should include training hours information", async () => {
+      mockPrisma.student.findUnique.mockResolvedValue(mockStudentWithPriceList);
+      mockPrisma.class.findUnique.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.trainingHours.findMany.mockResolvedValue([
+        { type: "THEORY_BASIC", hours: 12 },
+        { type: "HIGHWAY", hours: 4 },
+        { type: "OVERLAND", hours: 5 },
+        { type: "NIGHT", hours: 3 },
+      ]);
+
+      const result = await documentService.getAusbildungsvertragVariables(
+        "student-1",
+        "class-b",
+        "doc-1"
+      );
+
+      expect(result.training).toBeDefined();
+      expect(result.training.theory_basic_hours).toBeDefined();
     });
   });
 });

@@ -8,6 +8,7 @@ import {
   createIssueReport,
   getIssueReport,
   getIssueReports,
+  deleteIssueReport,
 } from "@/controllers/issue-report-controller.js";
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 
@@ -38,5 +39,12 @@ router.get("/", getIssueReports);
  * @access  Private
  */
 router.get("/:id", getIssueReport);
+
+/**
+ * @route   DELETE /api/issue-reports/:id
+ * @desc    Delete an issue report
+ * @access  Private
+ */
+router.delete("/:id", deleteIssueReport);
 
 export default router;
