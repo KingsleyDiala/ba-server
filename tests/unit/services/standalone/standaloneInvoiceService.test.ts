@@ -299,7 +299,7 @@ describe("Standalone Invoice Service Tests", () => {
           customer_id: "cust-1",
           line_items: [],
         })
-      ).rejects.toThrow(/line item/i);
+      ).rejects.toThrow(/line_items_required/i);
     });
   });
 
@@ -381,7 +381,7 @@ describe("Standalone Invoice Service Tests", () => {
 
       await expect(
         updateInvoiceService("inv-1", "biz-1", { line_items: [] })
-      ).rejects.toThrow(/line item/i);
+      ).rejects.toThrow(/line_items_required/i);
     });
   });
 
@@ -517,7 +517,7 @@ describe("Standalone Invoice Service Tests", () => {
 
       mockPrismaStandaloneInvoice.findFirst.mockResolvedValueOnce({ id: "inv-1", status: "PAID" });
 
-      await expect(markInvoicePaidService("inv-1", "biz-1", {})).rejects.toThrow(/cannot be marked/i);
+      await expect(markInvoicePaidService("inv-1", "biz-1", {})).rejects.toThrow(/already_paid/i);
     });
 
     it("should throw BadRequestError if invoice is VOID", async () => {
@@ -527,7 +527,7 @@ describe("Standalone Invoice Service Tests", () => {
 
       mockPrismaStandaloneInvoice.findFirst.mockResolvedValueOnce({ id: "inv-1", status: "VOID" });
 
-      await expect(markInvoicePaidService("inv-1", "biz-1", {})).rejects.toThrow(/cannot be marked/i);
+      await expect(markInvoicePaidService("inv-1", "biz-1", {})).rejects.toThrow(/already_voided/i);
     });
   });
 
@@ -578,7 +578,7 @@ describe("Standalone Invoice Service Tests", () => {
 
       mockPrismaStandaloneInvoice.findFirst.mockResolvedValueOnce({ id: "inv-1", status: "VOID" });
 
-      await expect(voidInvoiceService("inv-1", "biz-1")).rejects.toThrow(/already voided/i);
+      await expect(voidInvoiceService("inv-1", "biz-1")).rejects.toThrow(/already_voided/i);
     });
 
     it("should throw BadRequestError if invoice is PAID", async () => {
@@ -588,7 +588,7 @@ describe("Standalone Invoice Service Tests", () => {
 
       mockPrismaStandaloneInvoice.findFirst.mockResolvedValueOnce({ id: "inv-1", status: "PAID" });
 
-      await expect(voidInvoiceService("inv-1", "biz-1")).rejects.toThrow(/cannot be voided/i);
+      await expect(voidInvoiceService("inv-1", "biz-1")).rejects.toThrow(/already_paid/i);
     });
   });
 
@@ -650,7 +650,7 @@ describe("Standalone Invoice Service Tests", () => {
 
       await expect(
         deleteInvoicesService(["inv-1"], "biz-1")
-      ).rejects.toThrow(/draft or voided/i);
+      ).rejects.toThrow(/only_draft_or_void_deletable/i);
     });
   });
 
