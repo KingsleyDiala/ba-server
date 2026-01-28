@@ -219,3 +219,28 @@ export const twoFactorEmailLimiter = isDev
         return `2fa_email_${req.ip}`;
       },
     });
+
+// Rate limiter for recurring invoice operations: 100 requests per 15 minutes per business
+export const recurringInvoiceLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: 100, // Limit each business to 100 recurring invoice requests per window
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
+          "Too many recurring invoice requests, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+      // Use business_id from query or body for rate limiting
+      keyGenerator: req => {
+        const businessId = req.query.business_id || req.body?.business_id;
+        return businessId ? `recurring_${businessId}` : `recurring_${req.ip}`;
+      },
+    });

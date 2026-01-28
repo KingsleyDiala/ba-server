@@ -12,6 +12,7 @@ import {
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import { recurringInvoiceLimiter } from "@/middleware/rateLimiterMiddlware.js";
 
 const recurringRoutes = express.Router();
 
@@ -54,24 +55,36 @@ const actionFields = ["business_id"];
 // ============================================================
 
 // GET /recurring - List all recurring schedules for a business
-recurringRoutes.get("/", authenticateAccount, getRecurringSchedulesController);
+recurringRoutes.get(
+  "/",
+  authenticateAccount,
+  recurringInvoiceLimiter,
+  getRecurringSchedulesController
+);
 
 // POST /recurring - Create a new recurring schedule
 recurringRoutes.post(
   "/",
   authenticateAccount,
+  recurringInvoiceLimiter,
   validateExactFields(createScheduleFields),
   auditLogMiddleware("RecurringInvoiceSchedule"),
   createRecurringScheduleController
 );
 
 // GET /recurring/:id - Get a single recurring schedule
-recurringRoutes.get("/:id", authenticateAccount, getRecurringScheduleController);
+recurringRoutes.get(
+  "/:id",
+  authenticateAccount,
+  recurringInvoiceLimiter,
+  getRecurringScheduleController
+);
 
 // PATCH /recurring/:id - Update a recurring schedule
 recurringRoutes.patch(
   "/:id",
   authenticateAccount,
+  recurringInvoiceLimiter,
   validateExactFields(updateScheduleFields),
   auditLogMiddleware("RecurringInvoiceSchedule"),
   updateRecurringScheduleController
@@ -81,6 +94,7 @@ recurringRoutes.patch(
 recurringRoutes.post(
   "/:id/pause",
   authenticateAccount,
+  recurringInvoiceLimiter,
   validateExactFields(actionFields),
   auditLogMiddleware("RecurringInvoiceSchedule"),
   pauseRecurringScheduleController
@@ -90,6 +104,7 @@ recurringRoutes.post(
 recurringRoutes.post(
   "/:id/resume",
   authenticateAccount,
+  recurringInvoiceLimiter,
   validateExactFields(actionFields),
   auditLogMiddleware("RecurringInvoiceSchedule"),
   resumeRecurringScheduleController
@@ -99,6 +114,7 @@ recurringRoutes.post(
 recurringRoutes.post(
   "/:id/cancel",
   authenticateAccount,
+  recurringInvoiceLimiter,
   validateExactFields(actionFields),
   auditLogMiddleware("RecurringInvoiceSchedule"),
   cancelRecurringScheduleController
@@ -108,6 +124,7 @@ recurringRoutes.post(
 recurringRoutes.post(
   "/:id/generate",
   authenticateAccount,
+  recurringInvoiceLimiter,
   validateExactFields(actionFields),
   auditLogMiddleware("RecurringInvoiceSchedule"),
   generateInvoiceController
