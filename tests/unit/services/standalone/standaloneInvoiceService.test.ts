@@ -40,6 +40,12 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   },
 }));
 
+// Mock email service
+const mockSendStandaloneInvoiceEmail = jest.fn();
+jest.unstable_mockModule("../../../../src/services/email/standaloneInvoiceEmailService.js", () => ({
+  sendStandaloneInvoiceEmail: mockSendStandaloneInvoiceEmail,
+}));
+
 describe("Standalone Invoice Service Tests", () => {
   beforeEach(() => {
     jest.resetAllMocks();
@@ -343,16 +349,16 @@ describe("Standalone Invoice Service Tests", () => {
       ).rejects.toThrow(/not found/i);
     });
 
-    it("should throw BadRequestError if invoice is not DRAFT", async () => {
+    it("should throw BadRequestError if invoice is PAID or VOID", async () => {
       const { updateInvoiceService } = await import(
         "../../../../src/services/db/standalone/standaloneInvoiceService.js"
       );
 
-      mockPrismaStandaloneInvoice.findFirst.mockResolvedValueOnce({ id: "inv-1", status: "SENT" });
+      mockPrismaStandaloneInvoice.findFirst.mockResolvedValueOnce({ id: "inv-1", status: "PAID" });
 
       await expect(
         updateInvoiceService("inv-1", "biz-1", { notes: "Test" })
-      ).rejects.toThrow(/draft/i);
+      ).rejects.toThrow();
     });
 
     it("should throw NotFoundError if new customer does not exist", async () => {
@@ -395,14 +401,25 @@ describe("Standalone Invoice Service Tests", () => {
       );
 
       mockPrismaStandaloneInvoice.findFirst
-        .mockResolvedValueOnce({ id: "inv-1", status: "DRAFT" }) // exists check
+        .mockResolvedValueOnce({
+          id: "inv-1",
+          status: "DRAFT",
+          customer: { email: "customer@example.com" }
+        }) // exists check
         .mockResolvedValueOnce({ id: "inv-1", status: "SENT", sent_at: new Date() }); // getInvoiceService
 
       mockPrismaStandaloneInvoice.update.mockResolvedValueOnce({});
+      mockSendStandaloneInvoiceEmail.mockResolvedValueOnce({ success: true, messageId: "test-message-id" });
 
       const result = await sendInvoiceService("inv-1", "biz-1");
 
       expect(result.status).toBe("SENT");
+      expect(mockSendStandaloneInvoiceEmail).toHaveBeenCalledWith({
+        invoiceId: "inv-1",
+        recipientEmail: "customer@example.com",
+        businessId: "biz-1",
+        language: undefined,
+      });
       expect(mockPrismaStandaloneInvoice.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "inv-1" },
@@ -424,14 +441,59 @@ describe("Standalone Invoice Service Tests", () => {
       await expect(sendInvoiceService("non-existent", "biz-1")).rejects.toThrow(/not found/i);
     });
 
-    it("should throw BadRequestError if invoice is not DRAFT", async () => {
+    it("should throw BadRequestError if invoice is not DRAFT, SENT, or OVERDUE", async () => {
       const { sendInvoiceService } = await import(
         "../../../../src/services/db/standalone/standaloneInvoiceService.js"
       );
 
-      mockPrismaStandaloneInvoice.findFirst.mockResolvedValueOnce({ id: "inv-1", status: "PAID" });
+      mockPrismaStandaloneInvoice.findFirst.mockResolvedValueOnce({
+        id: "inv-1",
+        status: "PAID",
+        customer: { email: "customer@example.com" }
+      });
 
-      await expect(sendInvoiceService("inv-1", "biz-1")).rejects.toThrow(/draft/i);
+      await expect(sendInvoiceService("inv-1", "biz-1")).rejects.toThrow();
+    });
+
+    it("should send invoice to custom email when provided", async () => {
+      const { sendInvoiceService } = await import(
+        "../../../../src/services/db/standalone/standaloneInvoiceService.js"
+      );
+
+      mockPrismaStandaloneInvoice.findFirst
+        .mockResolvedValueOnce({
+          id: "inv-1",
+          status: "SENT",
+          customer: { email: "customer@example.com" }
+        })
+        .mockResolvedValueOnce({ id: "inv-1", status: "SENT", sent_at: new Date() });
+
+      mockSendStandaloneInvoiceEmail.mockResolvedValueOnce({ success: true, messageId: "test-message-id" });
+
+      const result = await sendInvoiceService("inv-1", "biz-1", undefined, "custom@example.com");
+
+      expect(mockSendStandaloneInvoiceEmail).toHaveBeenCalledWith({
+        invoiceId: "inv-1",
+        recipientEmail: "custom@example.com",
+        businessId: "biz-1",
+        language: undefined,
+      });
+    });
+
+    it("should throw error if email sending fails", async () => {
+      const { sendInvoiceService } = await import(
+        "../../../../src/services/db/standalone/standaloneInvoiceService.js"
+      );
+
+      mockPrismaStandaloneInvoice.findFirst.mockResolvedValueOnce({
+        id: "inv-1",
+        status: "DRAFT",
+        customer: { email: "customer@example.com" }
+      });
+
+      mockSendStandaloneInvoiceEmail.mockResolvedValueOnce({ success: false, error: "Email service error" });
+
+      await expect(sendInvoiceService("inv-1", "biz-1")).rejects.toThrow(/Email service error/);
     });
   });
 

@@ -166,22 +166,26 @@ export const updateInvoiceController: RequestHandler = asyncHandler(async (req, 
 
 /**
  * Send an invoice
+ * Supports optional custom email address
  */
 export const sendInvoiceController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
+    const { tSuccess } = createTranslationHelpers(language);
     const { id } = req.params;
+    const { email } = req.body;
 
     const business_id = validateBusinessIdFromBody(req, res, language);
     if (!business_id) {
       return;
     }
 
-    const invoice = await sendInvoiceService(id, business_id, language);
+    const invoice = await sendInvoiceService(id, business_id, language, email);
 
     res.status(200).json({
       success: true,
       data: invoice,
+      message: tSuccess("invoice.sent"),
     });
   } catch (error) {
     next(error);

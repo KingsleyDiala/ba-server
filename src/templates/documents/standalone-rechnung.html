@@ -641,12 +641,12 @@
         <!-- Header -->
         <div class="header">
           <div class="logo-container">
-            {{#if business.logo_is_svg}}
-            {{{business.logo_svg_content}}}
-            {{else if business.logo_url}}
-            <img src="{{business.logo_url}}" alt="{{business.name}}" />
+            {{#if sender.logo_is_svg}}
+            {{{sender.logo_svg_content}}}
+            {{else if sender.logo_url}}
+            <img src="{{sender.logo_url}}" alt="{{sender.name}}" />
             {{else}}
-            <div style="font-size: 24px; font-weight: bold; color: #111827;">{{business.name}}</div>
+            <div style="font-size: 24px; font-weight: bold; color: #111827;">{{sender.name}}</div>
             {{/if}}
           </div>
           <div class="header-right">
@@ -659,14 +659,11 @@
 
         <!-- Meta Section -->
         <div class="meta-section">
-          <!-- Company Address -->
+          <!-- Sender Address -->
           <div class="company-info">
-            <p class="company-name">{{business.name}}</p>
-            {{#if business.address}}<p>{{business.address}}</p>{{/if}}
-            {{#if business.postcode}}<p>{{business.postcode}} {{business.city}}</p>{{/if}}
-            {{#if business.country}}<p>{{business.country}}</p>{{/if}}
-            {{#if business.phone}}<p>Tel: {{business.phone}}</p>{{/if}}
-            {{#if business.email}}<p>{{business.email}}</p>{{/if}}
+            <p class="company-name">{{sender.name}}</p>
+            {{#if sender.address}}<p style="white-space: pre-line;">{{sender.address}}</p>{{/if}}
+            {{#if sender.phone}}<p>Tel: {{sender.phone}}</p>{{/if}}
             <div class="tax-info">
               {{#if business.vat_number}}<p>USt-IdNr.: {{business.vat_number}}</p>{{/if}}
               {{#if business.tax_number}}<p>Steuernummer: {{business.tax_number}}</p>{{/if}}
@@ -706,10 +703,6 @@
             {{#if customer.address}}<p class="customer-address">{{customer.address}}</p>{{/if}}
             {{#if customer.postcode}}<p class="customer-address">{{customer.postcode}} {{customer.city}}</p>{{/if}}
             {{#if customer.country}}<p class="customer-address">{{customer.country}}</p>{{/if}}
-            <div class="customer-meta">
-              {{#if customer.vat_number}}<p>USt-IdNr.: {{customer.vat_number}}</p>{{/if}}
-              {{#if customer.email}}<p>E-Mail: {{customer.email}}</p>{{/if}}
-            </div>
           </div>
 
           {{!-- QR Code - only when not paid or void --}}
@@ -845,24 +838,24 @@
         <!-- Bank Details - only if not paid or void -->
         {{#unless invoice.is_paid}}
         {{#unless invoice.is_void}}
-        {{#if business.show_bank_details}}
+        {{#if bank.show_details}}
         <div class="bank-details-section">
           <div class="bank-info-row">
             <div class="bank-info-item">
               <span class="bank-info-title">Bankverbindung:</span>
-              {{#if business.bank_account_holder}}<span class="bank-info-value">{{business.bank_account_holder}}</span>{{/if}}
-              {{#if business.bank_name}}<span class="bank-info-subtitle">({{business.bank_name}})</span>{{/if}}
+              {{#if bank.account_holder}}<span class="bank-info-value">{{bank.account_holder}}</span>{{/if}}
+              {{#if bank.name}}<span class="bank-info-subtitle">({{bank.name}})</span>{{/if}}
             </div>
-            {{#if business.bank_iban}}
+            {{#if bank.iban}}
             <div class="bank-info-item">
               <span class="bank-info-label">IBAN:</span>
-              <span class="bank-info-value">{{business.bank_iban}}</span>
+              <span class="bank-info-value">{{bank.iban}}</span>
             </div>
             {{/if}}
-            {{#if business.bank_bic}}
+            {{#if bank.bic}}
             <div class="bank-info-item">
               <span class="bank-info-label">BIC:</span>
-              <span class="bank-info-value">{{business.bank_bic}}</span>
+              <span class="bank-info-value">{{bank.bic}}</span>
             </div>
             {{/if}}
             <div class="bank-info-item">

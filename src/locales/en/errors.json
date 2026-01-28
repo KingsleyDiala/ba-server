@@ -366,6 +366,9 @@
   "invoice": {
     "not_found": "Invoice not found",
     "only_draft_editable": "Only draft invoices can be edited",
+    "not_editable": "This invoice can no longer be edited. Paid and voided invoices are read-only.",
+    "line_items_locked": "Line items cannot be changed after sending. Please void the invoice and create a new one.",
+    "customer_locked": "The customer cannot be changed after the invoice has been sent.",
     "already_finalized": "Invoice has already been finalized",
     "already_voided": "Invoice has already been voided",
     "already_paid": "Invoice has already been paid",
@@ -379,7 +382,9 @@
     "original_invoice_required": "Original invoice is required for credit note",
     "invalid_invoice_type": "Invalid invoice type",
     "missing_required_fields": "Missing required fields as per §14 UStG",
-    "only_draft_or_void_deletable": "Only draft or voided invoices can be deleted"
+    "only_draft_or_void_deletable": "Only draft or voided invoices can be deleted",
+    "cannot_send_status": "This invoice cannot be sent. Only draft, sent, or overdue invoices can be sent.",
+    "no_recipient_email": "No recipient email address. Please provide an email or add one to the customer."
   },
   "license": {
     "license_not_found": "License not found",

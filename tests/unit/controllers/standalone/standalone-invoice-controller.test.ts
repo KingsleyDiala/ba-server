@@ -315,11 +315,30 @@ describe("Standalone Invoice Controller Tests", () => {
 
       await sendInvoiceController(mockReq, mockRes, mockNext);
 
-      expect(invoiceService.sendInvoiceService).toHaveBeenCalledWith("inv-1", "biz-1", "en");
+      expect(invoiceService.sendInvoiceService).toHaveBeenCalledWith("inv-1", "biz-1", "en", undefined);
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         data: sentInvoice,
+        message: "success.invoice.sent",
+      });
+    });
+
+    it("should send an invoice to custom email successfully", async () => {
+      mockReq.params = { id: "inv-1" };
+      mockReq.body = { business_id: "biz-1", email: "custom@example.com" };
+
+      const sentInvoice = { ...mockInvoice, status: "SENT", sent_at: new Date() };
+      invoiceService.sendInvoiceService.mockResolvedValue(sentInvoice);
+
+      await sendInvoiceController(mockReq, mockRes, mockNext);
+
+      expect(invoiceService.sendInvoiceService).toHaveBeenCalledWith("inv-1", "biz-1", "en", "custom@example.com");
+      expect(mockRes.status).toHaveBeenCalledWith(200);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        success: true,
+        data: sentInvoice,
+        message: "success.invoice.sent",
       });
     });
 

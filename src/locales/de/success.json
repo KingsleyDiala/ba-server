@@ -255,6 +255,7 @@
     "retrieved": "Rechnung erfolgreich abgerufen",
     "invoices_retrieved": "Rechnungen erfolgreich abgerufen",
     "deleted": "Rechnung erfolgreich gelöscht",
+    "sent": "Rechnung erfolgreich versendet",
     "finalized": "Rechnung erfolgreich finalisiert und versendet",
     "voided": "Rechnung erfolgreich storniert",
     "credit_note_created": "Gutschrift erfolgreich erstellt",

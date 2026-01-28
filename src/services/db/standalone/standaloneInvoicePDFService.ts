@@ -187,7 +187,7 @@ async function generateEpcQrCodeDataUrl(
 export async function getStandaloneInvoicePDFService(invoiceId: string): Promise<Buffer> {
   // Fetch invoice with all relations
   const invoice = await prisma.standaloneInvoice.findUnique({
-    where: { id: invoiceId, deleted_at: null },
+    where: { id: invoiceId },
     include: {
       business: {
         include: {
@@ -199,6 +199,8 @@ export async function getStandaloneInvoicePDFService(invoiceId: string): Promise
         },
       },
       customer: true,
+      sender_preset: true,
+      bank_account_preset: true,
       line_items: {
         include: {
           product: true,
@@ -208,12 +210,14 @@ export async function getStandaloneInvoicePDFService(invoiceId: string): Promise
     },
   });
 
-  if (!invoice) {
+  if (!invoice || invoice.deleted_at) {
     throw new NotFoundError("Invoice not found");
   }
 
   const business = invoice.business;
   const customer = invoice.customer;
+  const senderPreset = invoice.sender_preset;
+  const bankAccountPreset = invoice.bank_account_preset;
 
   // Calculate status flags
   const isPaid = invoice.status === StandaloneInvoiceStatus.PAID;
@@ -222,13 +226,31 @@ export async function getStandaloneInvoicePDFService(invoiceId: string): Promise
   const isQuote = invoice.invoice_type === StandaloneInvoiceType.QUOTE;
   const isCreditNote = invoice.invoice_type === StandaloneInvoiceType.CREDIT_NOTE;
 
-  // Fetch logo from S3 (through branding relation)
-  const logoResult = await fetchS3ImageAsBase64(business.branding?.logo_file);
+  // Get sender info from sender_preset or invoice captured fields
+  const senderName = invoice.sender_name || senderPreset?.sender_name || business.name;
+  const senderPhone = invoice.sender_phone || senderPreset?.phone || business.phone;
+  const senderAddress =
+    invoice.sender_address ||
+    senderPreset?.address ||
+    [business.address, [business.postcode, business.city].filter(Boolean).join(" ")]
+      .filter(Boolean)
+      .join(", ");
+
+  // Fetch logo from S3 - use business branding logo
+  const logoFile = business.branding?.logo_file;
+  const logoResult = await fetchS3ImageAsBase64(logoFile);
 
   // Calculate balance due
   const totalAmount = Number(invoice.total_amount || 0);
   const amountPaid = Number(invoice.amount_paid || 0);
   const balanceDue = Number(invoice.balance_due || totalAmount - amountPaid);
+
+  // Get bank account info from preset or fall back to business
+  const bankIban = bankAccountPreset?.iban || business.bank_iban;
+  const bankBic = bankAccountPreset?.bic || business.bank_bic;
+  const bankAccountHolder =
+    bankAccountPreset?.account_holder || business.bank_account_holder || business.name;
+  const bankName = bankAccountPreset?.bank_name || business.bank_name;
 
   // Generate QR code for unpaid invoices
   let qrCodeDataUrl: string | null = null;
@@ -236,14 +258,14 @@ export async function getStandaloneInvoicePDFService(invoiceId: string): Promise
     !isPaid &&
     !isVoid &&
     balanceDue > 0 &&
-    business.bank_iban &&
+    bankIban &&
     invoice.status !== StandaloneInvoiceStatus.DRAFT;
 
   if (shouldShowQr) {
     qrCodeDataUrl = await generateEpcQrCodeDataUrl(
-      business.bank_iban || "",
-      business.bank_bic || "",
-      business.bank_account_holder || business.name,
+      bankIban || "",
+      bankBic || "",
+      bankAccountHolder,
       balanceDue,
       invoice.invoice_number_formatted || `INV-${invoice.invoice_number}`
     );
@@ -298,26 +320,22 @@ export async function getStandaloneInvoicePDFService(invoiceId: string): Promise
       voided_at: invoice.voided_at ? formatGermanDate(invoice.voided_at) : null,
       void_reason: invoice.void_reason || null,
     },
-    business: {
-      name: business.name,
+    // Sender info (from preset or invoice captured fields)
+    sender: {
+      name: senderName,
+      phone: senderPhone,
+      address: senderAddress,
       logo_url: logoResult.dataUri,
       logo_is_svg: logoResult.isSvg,
       logo_svg_content: logoResult.svgContent,
-      address: business.address || "",
-      postcode: business.postcode || "",
-      city: business.city || "",
-      country: business.country || "",
-      phone: business.phone || "",
-      email: business.email || "",
-      website: business.website || "",
-      vat_number: business.vat_number || "",
-      tax_number: business.tax_id || "",
-      registration_number: business.registration_number || "",
-      bank_name: business.bank_name || "",
-      bank_iban: business.bank_iban || "",
-      bank_bic: business.bank_bic || "",
-      bank_account_holder: business.bank_account_holder || business.name,
-      show_bank_details: !isVoid && !isPaid && business.bank_iban,
+    },
+    // Bank account info (from preset or business)
+    bank: {
+      name: bankName || "",
+      iban: bankIban || "",
+      bic: bankBic || "",
+      account_holder: bankAccountHolder,
+      show_details: !isVoid && !isPaid && !!bankIban,
     },
     customer: {
       name: customer.name,
@@ -325,8 +343,11 @@ export async function getStandaloneInvoicePDFService(invoiceId: string): Promise
       postcode: customer.postcode || "",
       city: customer.city || "",
       country: customer.country || "",
-      email: customer.email || "",
-      vat_number: customer.vat_number || "",
+    },
+    // Business tax info (always from business, for legal compliance)
+    business: {
+      vat_number: business.vat_number || "",
+      registration_number: business.registration_number || "",
     },
     qr_code_data_url: qrCodeDataUrl,
   };

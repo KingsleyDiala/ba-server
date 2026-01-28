@@ -66,8 +66,8 @@ const updateInvoiceFields = [
   "line_items",
 ];
 
-// Fields for send/void
-const actionFields = ["business_id"];
+// Fields for send (with optional custom email)
+const sendInvoiceFields = ["business_id", "email"];
 
 // Fields for void with reason
 const voidFields = ["business_id", "reason"];
@@ -128,7 +128,7 @@ invoiceRoutes.patch(
 invoiceRoutes.post(
   "/:id/send",
   authenticateAccount,
-  validateExactFields(actionFields),
+  validateExactFields(sendInvoiceFields),
   sendInvoiceValidatorMiddleware,
   auditLogMiddleware("StandaloneInvoice"),
   sendInvoiceController

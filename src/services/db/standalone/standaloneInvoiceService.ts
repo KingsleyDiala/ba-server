@@ -7,6 +7,7 @@ import {
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { createServiceMessages, serviceMessages } from "@/utils/service-translation-helper.js";
+import { generateAndUploadStandaloneInvoicePDF } from "./standaloneInvoicePDFService.js";
 
 // ============================================================
 // Types
@@ -410,13 +411,29 @@ export async function updateInvoiceService(
     throw new NotFoundError(messages.validation.recordNotFound("Invoice"));
   }
 
-  // Only allow editing draft invoices
-  if (existingInvoice.status !== "DRAFT") {
-    throw new BadRequestError(messages.custom("invoice.only_draft_editable"));
+  const status = existingInvoice.status;
+
+  // PAID and VOID invoices cannot be edited at all
+  if (status === "PAID" || status === "VOID") {
+    throw new BadRequestError(messages.custom("invoice.not_editable"));
   }
 
-  // Verify customer exists if being changed
-  if (data.customer_id && data.customer_id !== existingInvoice.customer_id) {
+  // SENT and OVERDUE invoices have limited editing
+  const isLimitedEdit = status === "SENT" || status === "OVERDUE";
+
+  if (isLimitedEdit) {
+    // For SENT/OVERDUE: reject changes to line_items and customer_id
+    if (data.line_items !== undefined) {
+      throw new BadRequestError(messages.custom("invoice.line_items_locked"));
+    }
+    if (data.customer_id !== undefined && data.customer_id !== existingInvoice.customer_id) {
+      throw new BadRequestError(messages.custom("invoice.customer_locked"));
+    }
+  }
+
+  // DRAFT invoices: full editing allowed
+  // Verify customer exists if being changed (only for DRAFT)
+  if (!isLimitedEdit && data.customer_id && data.customer_id !== existingInvoice.customer_id) {
     const customer = await prisma.customer.findFirst({
       where: {
         id: data.customer_id,
@@ -430,9 +447,9 @@ export async function updateInvoiceService(
     }
   }
 
-  // Calculate new totals if line items are being updated
+  // Calculate new totals if line items are being updated (only for DRAFT)
   let totals = null;
-  if (data.line_items) {
+  if (!isLimitedEdit && data.line_items) {
     if (data.line_items.length === 0) {
       throw new BadRequestError(messages.custom("invoice.line_items_required"));
     }
@@ -441,25 +458,41 @@ export async function updateInvoiceService(
 
   // Update invoice in a transaction
   await prisma.$transaction(async tx => {
+    // Build update data based on status
+    const updateData: Prisma.StandaloneInvoiceUpdateInput = {};
+
+    // Fields editable for all editable statuses (DRAFT, SENT, OVERDUE)
+    if (data.due_date !== undefined) {
+      updateData.due_date = new Date(data.due_date);
+    }
+    if (data.notes !== undefined) {
+      updateData.notes = data.notes;
+    }
+    if (data.internal_notes !== undefined) {
+      updateData.internal_notes = data.internal_notes;
+    }
+
+    // Fields only editable for DRAFT invoices
+    if (!isLimitedEdit) {
+      if (data.customer_id) {
+        updateData.customer = { connect: { id: data.customer_id } };
+      }
+      if (totals) {
+        updateData.subtotal = totals.subtotal;
+        updateData.tax_amount = totals.tax_amount;
+        updateData.total_amount = totals.total_amount;
+        updateData.balance_due = totals.balance_due;
+      }
+    }
+
     // Update invoice
     await tx.standaloneInvoice.update({
       where: { id },
-      data: {
-        ...(data.customer_id && { customer_id: data.customer_id }),
-        ...(data.due_date && { due_date: new Date(data.due_date) }),
-        ...(data.notes !== undefined && { notes: data.notes }),
-        ...(data.internal_notes !== undefined && { internal_notes: data.internal_notes }),
-        ...(totals && {
-          subtotal: totals.subtotal,
-          tax_amount: totals.tax_amount,
-          total_amount: totals.total_amount,
-          balance_due: totals.balance_due,
-        }),
-      },
+      data: updateData,
     });
 
-    // Update line items if provided
-    if (data.line_items) {
+    // Update line items if provided (only for DRAFT)
+    if (!isLimitedEdit && data.line_items) {
       // Delete existing line items
       await tx.standaloneInvoiceLineItem.deleteMany({
         where: { invoice_id: id },
@@ -488,39 +521,87 @@ export async function updateInvoiceService(
     }
   });
 
+  // Regenerate PDF for SENT/OVERDUE invoices to keep it in sync with updated data
+  // (dates, notes, payment terms may have changed)
+  if (isLimitedEdit) {
+    try {
+      await generateAndUploadStandaloneInvoicePDF(id);
+    } catch (error) {
+      // Log error but don't fail the update - PDF can be regenerated later
+      console.error(`Failed to regenerate PDF for invoice ${id}:`, error);
+    }
+  }
+
   // Fetch updated invoice
   return getInvoiceService(id, business_id, language);
 }
 
 /**
- * Send an invoice (change status from DRAFT to SENT)
+ * Send an invoice by email
+ * - For DRAFT invoices: changes status to SENT and sends email
+ * - For SENT/OVERDUE invoices: resends the email without changing status
+ * @param email - Optional custom email address (if not provided, sends to customer's email)
  */
 export async function sendInvoiceService(
   id: string,
   business_id: string,
-  language?: string
+  language?: string,
+  email?: string
 ): Promise<StandaloneInvoice> {
   const messages = language ? createServiceMessages(language) : serviceMessages;
 
   const invoice = await prisma.standaloneInvoice.findFirst({
     where: { id, business_id, deleted_at: null },
+    include: {
+      customer: true,
+    },
   });
 
   if (!invoice) {
     throw new NotFoundError(messages.validation.recordNotFound("Invoice"));
   }
 
-  if (invoice.status !== "DRAFT") {
-    throw new BadRequestError(messages.custom("invoice.only_draft_editable"));
+  // Only allow sending for DRAFT, SENT, and OVERDUE invoices
+  const allowedStatuses = ["DRAFT", "SENT", "OVERDUE"];
+  if (!allowedStatuses.includes(invoice.status)) {
+    throw new BadRequestError(messages.custom("invoice.cannot_send_status"));
   }
 
-  await prisma.standaloneInvoice.update({
-    where: { id },
-    data: {
-      status: "SENT",
-      sent_at: new Date(),
-    },
+  // Determine recipient email
+  const recipientEmail = email || invoice.customer?.email;
+  if (!recipientEmail) {
+    throw new BadRequestError(messages.custom("invoice.no_recipient_email"));
+  }
+
+  // Send the email
+  const { sendStandaloneInvoiceEmail } =
+    await import("../../email/standaloneInvoiceEmailService.js");
+  const emailResult = await sendStandaloneInvoiceEmail({
+    invoiceId: id,
+    recipientEmail,
+    businessId: business_id,
+    language: language as "de" | "en" | undefined,
   });
+
+  if (!emailResult.success) {
+    console.error(`Failed to send invoice email: ${emailResult.error}`);
+    throw new Error(`Failed to send invoice email: ${emailResult.error}`);
+  }
+
+  // Update status to SENT if it's a DRAFT
+  if (invoice.status === "DRAFT") {
+    await prisma.standaloneInvoice.update({
+      where: { id },
+      data: {
+        status: "SENT",
+        sent_at: new Date(),
+      },
+    });
+  }
+
+  console.log(
+    `✅ Invoice ${invoice.invoice_number_formatted} sent successfully to: ${recipientEmail}`
+  );
 
   return getInvoiceService(id, business_id, language);
 }

@@ -44,6 +44,7 @@ function createInvoiceValidationSchemas(language: string = "en") {
   // Send invoice schema
   const sendInvoiceSchema = z.object({
     business_id: z.string().min(1, vm.id.required()),
+    email: z.string().email("Invalid email address").optional(),
   });
 
   // Mark paid schema

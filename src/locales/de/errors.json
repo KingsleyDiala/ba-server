@@ -418,6 +418,9 @@
   "invoice": {
     "not_found": "Rechnung nicht gefunden",
     "only_draft_editable": "Nur Entwurfsrechnungen können bearbeitet werden",
+    "not_editable": "Diese Rechnung kann nicht mehr bearbeitet werden. Bezahlte und stornierte Rechnungen sind schreibgeschützt.",
+    "line_items_locked": "Rechnungspositionen können nach Versand nicht mehr geändert werden. Bitte stornieren Sie die Rechnung und erstellen Sie eine neue.",
+    "customer_locked": "Der Kunde kann nach Versand der Rechnung nicht mehr geändert werden.",
     "already_finalized": "Rechnung wurde bereits abgeschlossen",
     "already_voided": "Rechnung wurde bereits storniert",
     "already_paid": "Rechnung wurde bereits bezahlt",
@@ -431,7 +434,9 @@
     "original_invoice_required": "Originalrechnung für Gutschrift erforderlich",
     "invalid_invoice_type": "Ungültiger Rechnungstyp",
     "missing_required_fields": "Fehlende erforderliche Felder gemäß §14 UStG",
-    "only_draft_or_void_deletable": "Nur Entwurfs- oder stornierte Rechnungen können gelöscht werden"
+    "only_draft_or_void_deletable": "Nur Entwurfs- oder stornierte Rechnungen können gelöscht werden",
+    "cannot_send_status": "Diese Rechnung kann nicht versendet werden. Nur Entwurfs-, versendete oder überfällige Rechnungen können versendet werden.",
+    "no_recipient_email": "Keine Empfänger-E-Mail-Adresse. Bitte geben Sie eine E-Mail an oder fügen Sie eine beim Kunden hinzu."
   },
   "studentRequest": {
     "not_found": "Fahrschüler-Anfrage nicht gefunden",
