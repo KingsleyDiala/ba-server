@@ -85,8 +85,9 @@ export async function sendStandaloneInvoiceEmail(
       return { success: false, error: "Invoice not found" };
     }
 
-    // Get business name
-    const businessName = invoice.business?.name || "Firma";
+    // CRITICAL: Use the sender name from the invoice, NOT the business table
+    // The invoice stores the actual sender information at time of creation
+    const businessName = invoice.sender_name || invoice.business?.name || "Firma";
     const invoiceNumber =
       invoice.invoice_number_formatted ||
       `${invoice.invoice_prefix}-${invoice.invoice_year}-${String(invoice.invoice_sequence).padStart(5, "0")}`;
@@ -112,7 +113,15 @@ export async function sendStandaloneInvoiceEmail(
     };
 
     // Get full company data for email footer (includes social media, app links, etc.)
-    const company = await getEmailCompanyData();
+    const companyData = await getEmailCompanyData();
+
+    // CRITICAL: Override company name with the business name from the invoice
+    // The invoice's business is what the user selected when creating the invoice
+    // This must always be used in the email, not the global company settings
+    const company = {
+      ...companyData,
+      companyName: businessName,
+    };
 
     // Build email subject
     const subject = `${invoiceTypeLabel} ${invoiceNumber} - ${businessName}`;

@@ -89,8 +89,36 @@ const getEmailStyles = (): string => `
     .column, .column-top { float: left !important; width: 100% !important; display: block !important; }
     .m-hide { display: none !important; width: 0 !important; height: 0 !important; }
     .mw-100p { width: 100% !important; }
-    /* 30% icon reduction on mobile (100px -> 70px) */
-    .m-icon-reduce img { height: 70px !important; }
+    /* 15% icon reduction on mobile (100px -> 85px) with proper aspect ratio */
+    .m-icon-reduce img {
+      height: 85px !important;
+      max-width: 85px !important;
+      width: auto !important;
+    }
+    /* Social media icons - reduce slightly to 30px on mobile */
+    .m-social-icon img {
+      width: 30px !important;
+      height: 30px !important;
+    }
+    /* App store badges - reduce to 140px width on mobile */
+    .m-app-badge img {
+      width: 140px !important;
+      height: auto !important;
+    }
+    /* Remove negative margin on app badges for mobile to prevent overlap */
+    .m-app-badge {
+      margin-left: 0 !important;
+    }
+    .m-app-badge a {
+      margin-left: 0 !important;
+    }
+    /* Reduce vertical spacing around app badges and footer on mobile */
+    .pb-10 {
+      padding-bottom: 2px !important;
+    }
+    .pb-20 {
+      padding-bottom: 10px !important;
+    }
   }
 `;
 
@@ -145,7 +173,7 @@ const renderSocialIcons = (company: EmailCompanyData): string => {
     .filter(s => s.url)
     .map(
       s => `
-      <td class="img" width="34" style="font-size: 0pt; line-height: 0pt; text-align: left;">
+      <td class="img m-social-icon" width="34" style="font-size: 0pt; line-height: 0pt; text-align: left;">
         <a href="${s.url}" target="_blank">
           <img src="${s.icon}" width="34" height="34" border="0" alt="${s.alt}" style="filter: brightness(0) invert(1);" />
         </a>
@@ -180,7 +208,7 @@ const renderAppDownloadButtons = (company: EmailCompanyData): string => {
           <tr>
             ${
               appStoreBadge
-                ? `<td>
+                ? `<td class="m-app-badge">
                 <a href="${appStoreUrl}" target="_blank" style="display: inline-block;">
                   <img src="${appStoreBadge}" width="160" height="48" border="0" alt="Download on the App Store" style="display: block;" />
                 </a>
@@ -189,7 +217,7 @@ const renderAppDownloadButtons = (company: EmailCompanyData): string => {
             }
             ${
               googlePlayBadge
-                ? `<td style="margin-left: -40px;">
+                ? `<td class="m-app-badge" style="margin-left: -40px;">
                 <a href="${googlePlayUrl}" target="_blank" style="display: inline-block; margin-left: -40px;">
                   <img src="${googlePlayBadge}" width="160" height="48" border="0" alt="Get it on Google Play" style="display: block;" />
                 </a>
