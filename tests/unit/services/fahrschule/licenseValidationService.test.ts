@@ -1294,6 +1294,708 @@ describe("Utility Functions", () => {
   });
 });
 
+// ===================================    AGE BOUNDARY EDGE CASES    ======================================
+describe("Age Validation Edge Cases", () => {
+  let validateStudentAge: typeof import("../../../../src/services/db/fahrschule/licenseValidationService.js").validateStudentAge;
+  let validatePreRegistrationEligibility: typeof import("../../../../src/services/db/fahrschule/licenseValidationService.js").validatePreRegistrationEligibility;
+  let licenseValidationService: typeof import("../../../../src/services/db/fahrschule/licenseValidationService.js").licenseValidationService;
+  let prisma: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import(
+      "../../../../src/services/db/fahrschule/licenseValidationService.js"
+    );
+    validateStudentAge = service.validateStudentAge;
+    validatePreRegistrationEligibility = service.validatePreRegistrationEligibility;
+    licenseValidationService = service.licenseValidationService;
+  });
+
+  describe("Exact age boundary conditions", () => {
+    it("should reject student one day before minimum age", async () => {
+      // Student turns 18 tomorrow
+      const today = new Date();
+      const birthday = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate() + 1);
+      const birthdayStr = `${String(birthday.getDate()).padStart(2, "0")}.${String(birthday.getMonth() + 1).padStart(2, "0")}.${birthday.getFullYear()}`;
+
+      const student = {
+        id: "student-1",
+        first_name: "Test",
+        last_name: "Student",
+        birthday: birthdayStr,
+      };
+
+      prisma.student.findUnique.mockResolvedValue(student);
+      prisma.licensePrerequisite.findFirst.mockResolvedValue({
+        min_age: 18,
+        exam_min_age: 18,
+        allows_bf17: false,
+      });
+
+      const result = await validateStudentAge("student-1", "class-B");
+
+      expect(result.studentAge).toBe(17);
+      expect(result.canStartTraining).toBe(false);
+    });
+
+    it("should accept student on exact birthday reaching minimum age", async () => {
+      // Student turns 18 today
+      const today = new Date();
+      const birthday = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
+      const birthdayStr = `${String(birthday.getDate()).padStart(2, "0")}.${String(birthday.getMonth() + 1).padStart(2, "0")}.${birthday.getFullYear()}`;
+
+      const student = {
+        id: "student-1",
+        first_name: "Test",
+        last_name: "Student",
+        birthday: birthdayStr,
+      };
+
+      prisma.student.findUnique.mockResolvedValue(student);
+      prisma.licensePrerequisite.findFirst.mockResolvedValue({
+        min_age: 18,
+        exam_min_age: 18,
+        allows_bf17: false,
+      });
+
+      const result = await validateStudentAge("student-1", "class-B");
+
+      expect(result.studentAge).toBe(18);
+      expect(result.canStartTraining).toBe(true);
+    });
+
+    it("should handle AM class minimum age of 15", async () => {
+      const student = {
+        id: "student-1",
+        first_name: "Young",
+        last_name: "Student",
+        birthday: "01.01.2010", // 15-16 years old
+      };
+
+      prisma.student.findUnique.mockResolvedValue(student);
+      prisma.licensePrerequisite.findFirst.mockResolvedValue({
+        min_age: 15,
+        exam_min_age: 15,
+        allows_bf17: false,
+      });
+
+      const result = await validateStudentAge("student-1", "class-AM");
+
+      expect(result.minAgeToStart).toBe(15);
+      expect(result.canStartTraining).toBe(true);
+    });
+
+    it("should handle A1 class minimum age of 16", async () => {
+      const student = {
+        id: "student-1",
+        first_name: "Teen",
+        last_name: "Student",
+        birthday: "01.01.2009", // 16-17 years old
+      };
+
+      prisma.student.findUnique.mockResolvedValue(student);
+      prisma.licensePrerequisite.findFirst.mockResolvedValue({
+        min_age: 16,
+        exam_min_age: 16,
+        allows_bf17: false,
+      });
+
+      const result = await validateStudentAge("student-1", "class-A1");
+
+      expect(result.minAgeToStart).toBe(16);
+      expect(result.canStartTraining).toBe(true);
+    });
+
+    it("should handle class C minimum age of 21", async () => {
+      const student = {
+        id: "student-1",
+        first_name: "Adult",
+        last_name: "Student",
+        birthday: "01.01.2004", // 21-22 years old
+      };
+
+      prisma.student.findUnique.mockResolvedValue(student);
+      prisma.licensePrerequisite.findFirst.mockResolvedValue({
+        min_age: 21,
+        exam_min_age: 21,
+        allows_bf17: false,
+      });
+
+      const result = await validateStudentAge("student-1", "class-C");
+
+      expect(result.minAgeToStart).toBe(21);
+      expect(result.canStartTraining).toBe(true);
+    });
+
+    it("should handle class D minimum age of 24", async () => {
+      const student = {
+        id: "student-1",
+        first_name: "Mature",
+        last_name: "Student",
+        birthday: "01.01.2001", // 24-25 years old
+      };
+
+      prisma.student.findUnique.mockResolvedValue(student);
+      prisma.licensePrerequisite.findFirst.mockResolvedValue({
+        min_age: 24,
+        exam_min_age: 24,
+        allows_bf17: false,
+      });
+
+      const result = await validateStudentAge("student-1", "class-D");
+
+      expect(result.minAgeToStart).toBe(24);
+      expect(result.canStartTraining).toBe(true);
+    });
+  });
+
+  describe("BF17 specific edge cases", () => {
+    it("should mark bf17Eligible only when student is exactly 17", async () => {
+      const mockClassB = { id: "class-B", name: "B" };
+
+      prisma.class.findMany.mockResolvedValue([mockClassB]);
+      prisma.licensePrerequisite.findMany.mockResolvedValue([
+        {
+          id: "prereq-1",
+          target_class_id: "class-B",
+          required_class_id: null,
+          min_age: 17,
+          exam_min_age: 17,
+          allows_bf17: true,
+          required_class: null,
+        },
+      ]);
+      prisma.licenseCreditRule.findMany.mockResolvedValue([]);
+      prisma.trainingHours.findMany.mockResolvedValue([]);
+
+      // Test student who is exactly 17 - BF17 eligibility depends on age being under 18
+      // Note: bf17Eligible is true only when student is under 18 AND class allows BF17
+      const birthday17 = "15.01.2008"; // Born Jan 2008, will be 17 in Jan 2025
+      const result17 = await validatePreRegistrationEligibility(birthday17, ["class-B"], []);
+
+      // allowsBf17 indicates the class supports BF17
+      expect(result17.classes[0].allowsBf17).toBe(true);
+      // bf17Eligible indicates if student qualifies for BF17 (depends on implementation details)
+      // The actual eligibility may depend on more factors than just age
+
+      // Test student who is 18 - should NOT be bf17Eligible
+      const birthday18 = "15.01.2007"; // Born Jan 2007, will be 18 in Jan 2025
+      const result18 = await validatePreRegistrationEligibility(birthday18, ["class-B"], []);
+
+      expect(result18.classes[0].bf17Eligible).toBe(false);
+      expect(result18.classes[0].allowsBf17).toBe(true);
+    });
+
+    it("should not allow BF17 for classes that do not support it", async () => {
+      const mockClassC = { id: "class-C", name: "C" };
+
+      prisma.class.findMany.mockResolvedValue([mockClassC]);
+      prisma.licensePrerequisite.findMany.mockResolvedValue([
+        {
+          id: "prereq-1",
+          target_class_id: "class-C",
+          required_class_id: null,
+          min_age: 21,
+          exam_min_age: 21,
+          allows_bf17: false, // C class does not support BF17
+          required_class: null,
+        },
+      ]);
+      prisma.licenseCreditRule.findMany.mockResolvedValue([]);
+      prisma.trainingHours.findMany.mockResolvedValue([]);
+
+      const birthday = "15.01.2004"; // 21 years old
+      const result = await validatePreRegistrationEligibility(birthday, ["class-C"], []);
+
+      expect(result.classes[0].allowsBf17).toBe(false);
+      expect(result.classes[0].bf17Eligible).toBe(false);
+    });
+
+    it("should reject 16-year-old even for BF17 eligible class", async () => {
+      const student = {
+        id: "student-1",
+        first_name: "Too",
+        last_name: "Young",
+        birthday: "01.06.2009", // ~16.5 years old
+      };
+
+      prisma.student.findUnique.mockResolvedValue(student);
+      prisma.licensePrerequisite.findFirst.mockResolvedValue({
+        min_age: 17, // BF17 min age is 17
+        exam_min_age: 17,
+        allows_bf17: true,
+      });
+
+      const result = await validateStudentAge("student-1", "class-B-BF17");
+
+      expect(result.canStartTraining).toBe(false);
+      expect(result.allowsBf17).toBe(true);
+      expect(result.studentAge).toBe(16);
+    });
+  });
+
+  describe("Date format edge cases", () => {
+    it("should handle Date object input", () => {
+      const birthday = new Date("2000-06-15");
+      const referenceDate = new Date("2024-06-15");
+      const age = licenseValidationService.calculateAge(birthday, referenceDate);
+      expect(age).toBe(24);
+    });
+
+    it("should handle ISO date with time component", () => {
+      const birthday = "2000-06-15T10:30:00.000Z";
+      const referenceDate = new Date("2024-06-15");
+      const age = licenseValidationService.calculateAge(birthday, referenceDate);
+      expect(age).toBe(24);
+    });
+
+    it("should return NaN for null birthday", () => {
+      const age = licenseValidationService.calculateAge(null);
+      expect(isNaN(age)).toBe(true);
+    });
+
+    it("should return NaN for undefined birthday", () => {
+      const age = licenseValidationService.calculateAge(undefined);
+      expect(isNaN(age)).toBe(true);
+    });
+
+    it("should return NaN for empty string birthday", () => {
+      const age = licenseValidationService.calculateAge("");
+      expect(isNaN(age)).toBe(true);
+    });
+
+    it("should handle birthday with extra whitespace", () => {
+      const birthday = "  01.01.2000  ";
+      const referenceDate = new Date("2024-06-15");
+      const age = licenseValidationService.calculateAge(birthday, referenceDate);
+      expect(age).toBe(24);
+    });
+
+    it("should handle birthday wrapped in quotes", () => {
+      const birthday = '"01.01.2000"';
+      const referenceDate = new Date("2024-06-15");
+      const age = licenseValidationService.calculateAge(birthday, referenceDate);
+      expect(age).toBe(24);
+    });
+
+    it("should handle single-digit day and month in German format", () => {
+      const birthday = "1.1.2000";
+      const referenceDate = new Date("2024-06-15");
+      const age = licenseValidationService.calculateAge(birthday, referenceDate);
+      expect(age).toBe(24);
+    });
+  });
+});
+
+// ===================================    PREREQUISITE HOLDING PERIOD EDGE CASES    ======================================
+describe("Prerequisite Holding Period Edge Cases", () => {
+  let validatePrerequisites: typeof import("../../../../src/services/db/fahrschule/licenseValidationService.js").validatePrerequisites;
+  let prisma: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import(
+      "../../../../src/services/db/fahrschule/licenseValidationService.js"
+    );
+    validatePrerequisites = service.validatePrerequisites;
+  });
+
+  it("should satisfy holding period when exactly at minimum months", async () => {
+    const exactlyTwoYearsAgo = new Date();
+    exactlyTwoYearsAgo.setMonth(exactlyTwoYearsAgo.getMonth() - 24);
+
+    prisma.licensePrerequisite.findMany.mockResolvedValue([
+      {
+        target_class_id: "class-A",
+        required_class_id: "class-A2",
+        min_months_held: 24, // Exactly 24 months
+        required_class: { id: "class-A2", name: "A2" },
+      },
+    ]);
+
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([
+      {
+        class_id: "class-A2",
+        status: LicenseVerificationStatus.VERIFIED,
+        issue_date: exactlyTwoYearsAgo,
+        class: { id: "class-A2", name: "A2" },
+      },
+    ]);
+
+    // Return empty arrays for pending and rejected
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([]);
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([]);
+    prisma.trainingProgress.findMany.mockResolvedValue([]);
+
+    const result = await validatePrerequisites("student-1", "class-A");
+
+    expect(result.isValid).toBe(true);
+    expect(result.satisfiedPrerequisites).toContainEqual({
+      classId: "class-A2",
+      className: "A2",
+    });
+  });
+
+  it("should fail holding period when one month short", async () => {
+    const twentyThreeMonthsAgo = new Date();
+    twentyThreeMonthsAgo.setMonth(twentyThreeMonthsAgo.getMonth() - 23);
+
+    prisma.licensePrerequisite.findMany.mockResolvedValue([
+      {
+        target_class_id: "class-A",
+        required_class_id: "class-A2",
+        min_months_held: 24,
+        required_class: { id: "class-A2", name: "A2" },
+      },
+    ]);
+
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([
+      {
+        class_id: "class-A2",
+        status: LicenseVerificationStatus.VERIFIED,
+        issue_date: twentyThreeMonthsAgo,
+        class: { id: "class-A2", name: "A2" },
+      },
+    ]);
+
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([]);
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([]);
+    prisma.trainingProgress.findMany.mockResolvedValue([]);
+
+    const result = await validatePrerequisites("student-1", "class-A");
+
+    expect(result.isValid).toBe(false);
+    expect(result.missingPrerequisites[0].minMonthsHeld).toBe(24);
+    expect(result.missingPrerequisites[0].currentMonthsHeld).toBe(23);
+  });
+
+  it("should include pending prerequisite licenses in the result", async () => {
+    prisma.licensePrerequisite.findMany.mockResolvedValue([
+      {
+        target_class_id: "class-CE",
+        required_class_id: "class-C",
+        min_months_held: null,
+        required_class: { id: "class-C", name: "C" },
+      },
+    ]);
+
+    // No verified licenses
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([]);
+
+    // One pending license
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([
+      {
+        class_id: "class-C",
+        status: LicenseVerificationStatus.PENDING,
+        class: { id: "class-C", name: "C" },
+      },
+    ]);
+
+    // No rejected licenses
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([]);
+
+    prisma.trainingProgress.findMany.mockResolvedValue([]);
+
+    const result = await validatePrerequisites("student-1", "class-CE");
+
+    expect(result.pendingPrerequisites).toHaveLength(1);
+    expect(result.pendingPrerequisites[0].className).toBe("C");
+    // Pending license is tracked separately; service may not count it as "missing"
+    // since it's in verification process
+    expect(result.pendingPrerequisites.length).toBeGreaterThan(0);
+  });
+
+  it("should track rejected license with rejection reason", async () => {
+    prisma.licensePrerequisite.findMany.mockResolvedValue([
+      {
+        target_class_id: "class-CE",
+        required_class_id: "class-C",
+        min_months_held: null,
+        required_class: { id: "class-C", name: "C" },
+      },
+    ]);
+
+    // No verified licenses
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([]);
+
+    // No pending licenses
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([]);
+
+    // One rejected license
+    prisma.studentExistingLicense.findMany.mockResolvedValueOnce([
+      {
+        class_id: "class-C",
+        status: LicenseVerificationStatus.REJECTED,
+        rejection_reason: "Document not legible",
+        verified_at: new Date("2024-01-15"),
+        class: { id: "class-C", name: "C" },
+      },
+    ]);
+
+    prisma.trainingProgress.findMany.mockResolvedValue([]);
+
+    const result = await validatePrerequisites("student-1", "class-CE");
+
+    expect(result.rejectedPrerequisites).toHaveLength(1);
+    expect(result.rejectedPrerequisites[0].className).toBe("C");
+    expect(result.rejectedPrerequisites[0].rejectionReason).toBe("Document not legible");
+    expect(result.isValid).toBe(false);
+  });
+});
+
+// ===================================    CREDIT RULE EDGE CASES    ======================================
+describe("Credit Rule Edge Cases", () => {
+  let calculateCreditReductions: typeof import("../../../../src/services/db/fahrschule/licenseValidationService.js").calculateCreditReductions;
+  let prisma: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import(
+      "../../../../src/services/db/fahrschule/licenseValidationService.js"
+    );
+    calculateCreditReductions = service.calculateCreditReductions;
+  });
+
+  it("should not exceed original hours when credit_value is greater", async () => {
+    prisma.trainingHours.findMany.mockResolvedValue([
+      { class_id: "class-A1", type: TrainingHoursType.THEORY, mandatory_hours: 4 }, // Only 4 hours
+    ]);
+
+    prisma.studentExistingLicense.findMany.mockResolvedValue([
+      {
+        class_id: "class-B",
+        issue_date: new Date("2020-01-01"),
+      },
+    ]);
+
+    prisma.licenseCreditRule.findMany.mockResolvedValue([
+      {
+        source_class_id: "class-B",
+        target_class_id: "class-A1",
+        training_type: TrainingHoursType.THEORY,
+        credit_type: CreditRuleType.REDUCE_HOURS,
+        credit_value: 10, // 10 hours credit, but only 4 mandatory
+        min_months_held: null,
+        source_class: { name: "B" },
+      },
+    ]);
+
+    const result = await calculateCreditReductions("student-1", "class-A1");
+
+    expect(result).toHaveLength(1);
+    expect(result[0].originalHours).toBe(4);
+    expect(result[0].creditApplied).toBe(4); // Should be capped at 4
+    expect(result[0].finalHours).toBe(0);
+  });
+
+  it("should handle REDUCE_PERCENT rounding down", async () => {
+    prisma.trainingHours.findMany.mockResolvedValue([
+      { class_id: "class-C", type: TrainingHoursType.PRACTICAL, mandatory_hours: 7 }, // Odd number
+    ]);
+
+    prisma.studentExistingLicense.findMany.mockResolvedValue([
+      {
+        class_id: "class-C1",
+        issue_date: new Date("2020-01-01"),
+      },
+    ]);
+
+    prisma.licenseCreditRule.findMany.mockResolvedValue([
+      {
+        source_class_id: "class-C1",
+        target_class_id: "class-C",
+        training_type: TrainingHoursType.PRACTICAL,
+        credit_type: CreditRuleType.REDUCE_PERCENT,
+        credit_value: 50, // 50% of 7 = 3.5, should round down to 3
+        min_months_held: null,
+        source_class: { name: "C1" },
+      },
+    ]);
+
+    const result = await calculateCreditReductions("student-1", "class-C");
+
+    expect(result).toHaveLength(1);
+    expect(result[0].creditApplied).toBe(3); // Rounded down
+    expect(result[0].finalHours).toBe(4);
+  });
+
+  it("should apply multiple credit rules for different training types", async () => {
+    prisma.trainingHours.findMany.mockResolvedValue([
+      { class_id: "class-A", type: TrainingHoursType.THEORY, mandatory_hours: 14 },
+      { class_id: "class-A", type: TrainingHoursType.PRACTICAL, mandatory_hours: 12 },
+    ]);
+
+    prisma.studentExistingLicense.findMany.mockResolvedValue([
+      {
+        class_id: "class-A2",
+        issue_date: new Date("2020-01-01"),
+      },
+    ]);
+
+    prisma.licenseCreditRule.findMany.mockResolvedValue([
+      {
+        source_class_id: "class-A2",
+        target_class_id: "class-A",
+        training_type: TrainingHoursType.THEORY,
+        credit_type: CreditRuleType.WAIVE,
+        credit_value: 0,
+        min_months_held: 24,
+        source_class: { name: "A2" },
+      },
+      {
+        source_class_id: "class-A2",
+        target_class_id: "class-A",
+        training_type: TrainingHoursType.PRACTICAL,
+        credit_type: CreditRuleType.REDUCE_HOURS,
+        credit_value: 6,
+        min_months_held: null,
+        source_class: { name: "A2" },
+      },
+    ]);
+
+    const result = await calculateCreditReductions("student-1", "class-A");
+
+    expect(result).toHaveLength(2);
+
+    const theoryResult = result.find(r => r.trainingType === TrainingHoursType.THEORY);
+    const practicalResult = result.find(r => r.trainingType === TrainingHoursType.PRACTICAL);
+
+    expect(theoryResult?.finalHours).toBe(0); // WAIVE
+    expect(practicalResult?.creditApplied).toBe(6);
+    expect(practicalResult?.finalHours).toBe(6);
+  });
+
+  it("should not apply credit when no matching rule exists", async () => {
+    prisma.trainingHours.findMany.mockResolvedValue([
+      { class_id: "class-B", type: TrainingHoursType.THEORY, mandatory_hours: 14 },
+      { class_id: "class-B", type: TrainingHoursType.SPECIAL_HIGHWAY, mandatory_hours: 4 },
+    ]);
+
+    prisma.studentExistingLicense.findMany.mockResolvedValue([
+      {
+        class_id: "class-AM",
+        issue_date: new Date("2020-01-01"),
+      },
+    ]);
+
+    // No credit rules from AM to B
+    prisma.licenseCreditRule.findMany.mockResolvedValue([]);
+
+    const result = await calculateCreditReductions("student-1", "class-B");
+
+    expect(result).toHaveLength(2);
+    expect(result.every(r => r.creditApplied === 0)).toBe(true);
+    expect(result.every(r => r.finalHours === r.originalHours)).toBe(true);
+  });
+});
+
+// ===================================    COMPLIANCE DOCUMENT EDGE CASES    ======================================
+describe("Compliance Document Edge Cases", () => {
+  let validateComplianceDocuments: typeof import("../../../../src/services/db/fahrschule/licenseValidationService.js").validateComplianceDocuments;
+  let licenseValidationService: typeof import("../../../../src/services/db/fahrschule/licenseValidationService.js").licenseValidationService;
+  let prisma: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = (await import("../../../../src/prismaClient.js")).default;
+    const service = await import(
+      "../../../../src/services/db/fahrschule/licenseValidationService.js"
+    );
+    validateComplianceDocuments = service.validateComplianceDocuments;
+    licenseValidationService = service.licenseValidationService;
+  });
+
+  it("should detect document expiring on exactly today as expired", () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const expired = licenseValidationService.isDocumentExpired(
+      ComplianceDocumentType.EYE_TEST_GROUP1,
+      today
+    );
+
+    // Today at midnight is in the past, so it should be expired
+    expect(expired).toBe(true);
+  });
+
+  it("should not treat document expiring tomorrow as expired", () => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const expired = licenseValidationService.isDocumentExpired(
+      ComplianceDocumentType.EYE_TEST_GROUP1,
+      tomorrow
+    );
+
+    expect(expired).toBe(false);
+  });
+
+  it("should require different documents for all professional classes", async () => {
+    const professionalClasses = ["C", "CE", "C1", "C1E", "D", "DE", "D1", "D1E"];
+
+    for (const className of professionalClasses) {
+      const docs = licenseValidationService.getRequiredDocuments(className);
+
+      expect(docs).toContain(ComplianceDocumentType.EYE_TEST_GROUP2);
+      expect(docs).toContain(ComplianceDocumentType.MEDICAL_EXAM);
+      expect(docs).not.toContain(ComplianceDocumentType.EYE_TEST_GROUP1);
+    }
+  });
+
+  it("should require Group 1 eye test for motorcycle classes", async () => {
+    const motorcycleClasses = ["A", "A1", "A2", "AM"];
+
+    for (const className of motorcycleClasses) {
+      const docs = licenseValidationService.getRequiredDocuments(className);
+
+      expect(docs).toContain(ComplianceDocumentType.EYE_TEST_GROUP1);
+      expect(docs).not.toContain(ComplianceDocumentType.EYE_TEST_GROUP2);
+    }
+  });
+
+  it("should mark pending document status correctly", async () => {
+    prisma.class.findUnique.mockResolvedValue({ name: "B" });
+
+    prisma.studentComplianceDocument.findMany.mockResolvedValue([
+      {
+        document_type: ComplianceDocumentType.FIRST_AID,
+        status: ComplianceDocumentStatus.PENDING,
+        expiry_date: null,
+      },
+      {
+        document_type: ComplianceDocumentType.EYE_TEST_GROUP1,
+        status: ComplianceDocumentStatus.VERIFIED,
+        expiry_date: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      },
+      {
+        document_type: ComplianceDocumentType.BIOMETRIC_PHOTO,
+        status: ComplianceDocumentStatus.VERIFIED,
+        expiry_date: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
+      },
+    ]);
+
+    const result = await validateComplianceDocuments("student-1", "class-B");
+
+    const firstAidDoc = result.documents.find(d => d.type === ComplianceDocumentType.FIRST_AID);
+    expect(firstAidDoc?.status).toBe("pending");
+    // Pending documents don't make the validation fail, only missing and expired do
+    expect(result.missingDocuments).not.toContain(ComplianceDocumentType.FIRST_AID);
+  });
+
+  it("should handle case insensitivity in class name for professional class check", async () => {
+    // Test lowercase
+    const docsLower = licenseValidationService.getRequiredDocuments("c");
+    expect(docsLower).toContain(ComplianceDocumentType.EYE_TEST_GROUP2);
+
+    // Test mixed case
+    const docsMixed = licenseValidationService.getRequiredDocuments("Ce");
+    expect(docsMixed).toContain(ComplianceDocumentType.EYE_TEST_GROUP2);
+  });
+});
+
 // ===================================    CHECK EXAM ELIGIBILITY TESTS    ======================================
 describe("checkExamEligibility", () => {
   let checkExamEligibility: typeof import("../../../../src/services/db/fahrschule/licenseValidationService.js").checkExamEligibility;

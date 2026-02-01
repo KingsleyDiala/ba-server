@@ -1705,4 +1705,438 @@ describe("CostEstimateService", () => {
       expect(Number.isFinite(createCall.data.total_amount)).toBe(true);
     });
   });
+
+  // =============================================================================
+  // Additional Edge Cases for Discounts and Pricing
+  // =============================================================================
+  describe("Advanced Discount Edge Cases", () => {
+    it("should handle 0% discount correctly", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockImplementation(async (args: any) => ({
+        ...mockCostEstimate,
+        discount_type: args.data.discount_type,
+        discount_value: args.data.discount_value,
+        discount_amount: args.data.discount_amount,
+        subtotal: args.data.subtotal,
+        total_amount: args.data.total_amount,
+      }));
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: [{ description: "Item", quantity: 1, unit_price: 100, total: 100 }],
+        discount_type: "PERCENTAGE",
+        discount_value: 0, // 0% discount
+      });
+
+      const createCall = mockPrisma.costEstimate.create.mock.calls[0][0];
+      expect(createCall.data.discount_amount).toBe(0);
+      expect(createCall.data.total_amount).toBe(100); // No change
+    });
+
+    it("should handle 100% discount correctly", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockImplementation(async (args: any) => ({
+        ...mockCostEstimate,
+        discount_amount: args.data.discount_amount,
+        total_amount: args.data.total_amount,
+      }));
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: [{ description: "Item", quantity: 1, unit_price: 100, total: 100 }],
+        discount_type: "PERCENTAGE",
+        discount_value: 100, // 100% discount
+      });
+
+      const createCall = mockPrisma.costEstimate.create.mock.calls[0][0];
+      expect(createCall.data.discount_amount).toBe(100);
+      expect(createCall.data.total_amount).toBe(0);
+    });
+
+    it("should handle discount exceeding 100%", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockImplementation(async (args: any) => ({
+        ...mockCostEstimate,
+        discount_amount: args.data.discount_amount,
+        total_amount: args.data.total_amount,
+      }));
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: [{ description: "Item", quantity: 1, unit_price: 100, total: 100 }],
+        discount_type: "PERCENTAGE",
+        discount_value: 150, // Over 100%
+      });
+
+      const createCall = mockPrisma.costEstimate.create.mock.calls[0][0];
+      // Should apply the full discount even if it exceeds 100%
+      expect(createCall.data.discount_amount).toBe(150);
+    });
+
+    it("should handle very small discount values", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockImplementation(async (args: any) => ({
+        ...mockCostEstimate,
+        discount_amount: args.data.discount_amount,
+      }));
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: [{ description: "Item", quantity: 1, unit_price: 1000, total: 1000 }],
+        discount_type: "PERCENTAGE",
+        discount_value: 0.01, // 0.01% discount
+      });
+
+      const createCall = mockPrisma.costEstimate.create.mock.calls[0][0];
+      // 0.01% of 1000 = 0.1
+      expect(createCall.data.discount_amount).toBeCloseTo(0.1, 2);
+    });
+  });
+
+  // =============================================================================
+  // Training Hour Credit Reduction Tests
+  // =============================================================================
+  describe("Credit Hour Reduction Scenarios", () => {
+    it("should calculate reduced theory hours correctly", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockResolvedValue(mockCostEstimate);
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      // Simulate reduced theory hours from existing license credit
+      const reducedTheoryLineItems = [
+        {
+          description: "Grundgebühr",
+          quantity: 1,
+          unit_price: 350,
+          total: 350,
+          category: "FEE",
+          tax_rate: 19,
+        },
+        {
+          description: "Theoriestunden (reduziert durch vorhandene Klasse A1)",
+          quantity: 8, // Reduced from 14
+          unit_price: 30,
+          total: 240,
+          category: "THEORY",
+          tax_rate: 0,
+        },
+      ];
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: reducedTheoryLineItems,
+      });
+
+      expect(mockPrisma.costEstimate.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            line_items: reducedTheoryLineItems,
+          }),
+        })
+      );
+    });
+
+    it("should calculate reduced practical hours correctly", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-a", name: "A" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockImplementation(async (args: any) => ({
+        ...mockCostEstimate,
+        subtotal: args.data.subtotal,
+      }));
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      // A2 -> A upgrade with 50% reduced practical hours
+      const reducedPracticalItems = [
+        {
+          description: "Übungsfahrten (Aufstieg A2 -> A)",
+          quantity: 6, // Reduced from 12
+          unit_price: 60,
+          total: 360,
+          category: "PRACTICE",
+        },
+      ];
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-a",
+        price_list_id: "price-list-1",
+        line_items: reducedPracticalItems,
+      });
+
+      const createCall = mockPrisma.costEstimate.create.mock.calls[0][0];
+      expect(createCall.data.subtotal).toBe(360);
+    });
+
+    it("should handle waived hours (zero quantity)", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockImplementation(async (args: any) => ({
+        ...mockCostEstimate,
+        subtotal: args.data.subtotal,
+      }));
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      // Theory fully waived due to existing license
+      const waivedTheoryItems = [
+        {
+          description: "Theoriestunden (befreit)",
+          quantity: 0,
+          unit_price: 30,
+          total: 0,
+          category: "THEORY",
+        },
+        {
+          description: "Übungsfahrten",
+          quantity: 12,
+          unit_price: 55,
+          total: 660,
+          category: "PRACTICE",
+        },
+      ];
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: waivedTheoryItems,
+      });
+
+      const createCall = mockPrisma.costEstimate.create.mock.calls[0][0];
+      expect(createCall.data.subtotal).toBe(660);
+    });
+  });
+
+  // =============================================================================
+  // Validity Period Edge Cases
+  // =============================================================================
+  describe("Validity Period Edge Cases", () => {
+    it("should handle valid_days of 0", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockImplementation(async (args: any) => ({
+        ...mockCostEstimate,
+        valid_until: args.data.valid_until,
+      }));
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: [],
+        valid_days: 0,
+      });
+
+      // Should still set valid_until to today
+      expect(mockPrisma.costEstimate.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            valid_until: expect.any(Date),
+          }),
+        })
+      );
+    });
+
+    it("should handle very long validity periods", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockResolvedValue(mockCostEstimate);
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: [],
+        valid_days: 365, // 1 year validity
+      });
+
+      expect(mockPrisma.costEstimate.create).toHaveBeenCalled();
+    });
+  });
+
+  // =============================================================================
+  // Multiple Class License Combination Tests
+  // =============================================================================
+  describe("Multi-Class License Combinations", () => {
+    it("should calculate combined BE license estimate", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-be", name: "BE" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockResolvedValue(mockCostEstimate);
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      const beLineItems = [
+        { description: "Grundgebühr Klasse BE", quantity: 1, unit_price: 200, total: 200, category: "FEE" },
+        { description: "Übungsfahrten Anhänger", quantity: 5, unit_price: 70, total: 350, category: "PRACTICE" },
+        { description: "Sonderfahrt Autobahn", quantity: 3, unit_price: 80, total: 240, category: "SPECIAL_TRIP" },
+        { description: "Praktische Prüfung BE", quantity: 1, unit_price: 200, total: 200, category: "EXAM" },
+      ];
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-be",
+        price_list_id: "price-list-1",
+        line_items: beLineItems,
+      });
+
+      expect(mockPrisma.costEstimate.create).toHaveBeenCalled();
+    });
+
+    it("should calculate professional license C estimate", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-c", name: "C" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockResolvedValue(mockCostEstimate);
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      const cLineItems = [
+        { description: "Grundgebühr Klasse C", quantity: 1, unit_price: 500, total: 500, category: "FEE" },
+        { description: "Theorieunterricht Klasse C", quantity: 6, unit_price: 40, total: 240, category: "THEORY" },
+        { description: "Praktische Fahrstunden C", quantity: 14, unit_price: 90, total: 1260, category: "PRACTICE" },
+        { description: "Theorieprüfung C", quantity: 1, unit_price: 50, total: 50, category: "EXAM" },
+        { description: "Praktische Prüfung C", quantity: 1, unit_price: 250, total: 250, category: "EXAM" },
+        { description: "Ärztliche Untersuchung (extern)", quantity: 1, unit_price: 100, total: 100, category: "OTHER" },
+        { description: "Sehtest Gruppe 2 (extern)", quantity: 1, unit_price: 30, total: 30, category: "OTHER" },
+      ];
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-c",
+        price_list_id: "price-list-1",
+        line_items: cLineItems,
+      });
+
+      expect(mockPrisma.costEstimate.create).toHaveBeenCalled();
+    });
+  });
+
+  // =============================================================================
+  // Sorting Edge Cases
+  // =============================================================================
+  describe("Sorting Edge Cases", () => {
+    it("should handle sorting by subtotal field", async () => {
+      mockPrisma.costEstimate.findMany.mockResolvedValue([]);
+      mockPrisma.costEstimate.count.mockResolvedValue(0);
+
+      await listCostEstimates({ sortBy: "subtotal", sortOrder: "desc" });
+
+      expect(mockPrisma.costEstimate.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { subtotal: "desc" },
+        })
+      );
+    });
+
+    it("should handle sorting by discount_amount field", async () => {
+      mockPrisma.costEstimate.findMany.mockResolvedValue([]);
+      mockPrisma.costEstimate.count.mockResolvedValue(0);
+
+      await listCostEstimates({ sortBy: "discount_amount", sortOrder: "desc" });
+
+      expect(mockPrisma.costEstimate.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { discount_amount: "desc" },
+        })
+      );
+    });
+
+    it("should handle sorting by valid_until date", async () => {
+      mockPrisma.costEstimate.findMany.mockResolvedValue([]);
+      mockPrisma.costEstimate.count.mockResolvedValue(0);
+
+      await listCostEstimates({ sortBy: "valid_until", sortOrder: "asc" });
+
+      expect(mockPrisma.costEstimate.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { valid_until: "asc" },
+        })
+      );
+    });
+  });
+
+  // =============================================================================
+  // Tax Rate Edge Cases
+  // =============================================================================
+  describe("Tax Rate Edge Cases", () => {
+    it("should handle 7% reduced tax rate", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockImplementation(async (args: any) => ({
+        ...mockCostEstimate,
+        tax_amount: args.data.tax_amount,
+      }));
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: [
+          { description: "Item", quantity: 1, unit_price: 100, total: 100, tax_rate: 7 },
+        ],
+      });
+
+      const createCall = mockPrisma.costEstimate.create.mock.calls[0][0];
+      expect(createCall.data.tax_amount).toBe(7);
+    });
+
+    it("should handle multiple different tax rates in same estimate", async () => {
+      mockPrisma.class.findFirst.mockResolvedValue({ id: "class-b", name: "B" });
+      mockPrisma.priceList.findFirst.mockResolvedValue({ id: "price-list-1" });
+      mockPrisma.costEstimate.create.mockImplementation(async (args: any) => ({
+        ...mockCostEstimate,
+        tax_amount: args.data.tax_amount,
+        total_amount: args.data.total_amount,
+      }));
+      mockPrisma.costEstimate.update.mockResolvedValue(mockCostEstimate);
+
+      await createCostEstimate({
+        type: "CUSTOM",
+        recipient_name: "Test",
+        class_id: "class-b",
+        price_list_id: "price-list-1",
+        line_items: [
+          { description: "Item 19%", quantity: 1, unit_price: 100, total: 100, tax_rate: 19 },
+          { description: "Item 7%", quantity: 1, unit_price: 100, total: 100, tax_rate: 7 },
+          { description: "Item 0%", quantity: 1, unit_price: 100, total: 100, tax_rate: 0 },
+        ],
+      });
+
+      const createCall = mockPrisma.costEstimate.create.mock.calls[0][0];
+      // 19 + 7 + 0 = 26
+      expect(createCall.data.tax_amount).toBe(26);
+      // 300 subtotal + 26 tax = 326
+      expect(createCall.data.total_amount).toBe(326);
+    });
+  });
 });

@@ -454,5 +454,258 @@ describe("PDF Signature Service", () => {
 
       expect(result).toBe(inputBuffer);
     });
+
+    it("should handle JPEG school signatures", async () => {
+      const jpegSignatureFile = {
+        id: "school-sig-jpg",
+        bucket: "mock-bucket",
+        file_name: "school-signature.jpg",
+        type: "image/jpeg",
+      };
+      mockFileFindUnique.mockResolvedValue(jpegSignatureFile);
+      mockPDFDocument.embedJpg.mockClear();
+      const inputBuffer = createMockPDFBuffer();
+
+      await pdfSignatureService.embedSchoolSignatureInPreview(
+        inputBuffer,
+        "school-sig-jpg"
+      );
+
+      expect(mockPDFDocument.embedJpg).toHaveBeenCalled();
+    });
+
+    it("should use default dimensions when HTML has no width/height", async () => {
+      mockFileFindUnique.mockResolvedValue(mockSignatureFile);
+      const inputBuffer = createMockPDFBuffer();
+      const htmlContent = '<div data-type="drivingSchool"></div>';
+
+      await pdfSignatureService.embedSchoolSignatureInPreview(
+        inputBuffer,
+        "school-sig-123",
+        htmlContent
+      );
+
+      // Should still draw image with default dimensions
+      expect(mockPDFPage.drawImage).toHaveBeenCalled();
+    });
+
+    it("should handle S3 fetch errors gracefully", async () => {
+      mockFileFindUnique.mockResolvedValue(mockSignatureFile);
+      mockS3Send.mockRejectedValue(new Error("S3 connection timeout"));
+      const inputBuffer = createMockPDFBuffer();
+
+      const result = await pdfSignatureService.embedSchoolSignatureInPreview(
+        inputBuffer,
+        "school-sig-123"
+      );
+
+      // Should return original buffer on error
+      expect(result).toBe(inputBuffer);
+    });
+  });
+
+  // ===========================================================================
+  // Signature Image Format Tests
+  // ===========================================================================
+  describe("Signature Image Format Handling", () => {
+    const mockDocument = {
+      id: "doc-123",
+      template: {
+        id: "template-123",
+        template_content: {
+          type: "doc",
+          content: [
+            {
+              type: "signaturePlaceholder",
+              attrs: { type: "student", width: 150, height: 75 },
+            },
+          ],
+        },
+      },
+    };
+
+    const mockPDFFile = {
+      id: "pdf-123",
+      bucket: "mock-bucket",
+      file_name: "document.pdf",
+      size: 1024,
+    };
+
+    it("should handle image/jpg MIME type", async () => {
+      const jpgSignatureFile = {
+        id: "sig-jpg",
+        bucket: "mock-bucket",
+        file_name: "signature.jpg",
+        type: "image/jpg",
+      };
+      mockStudentDocumentFindUnique.mockResolvedValue(mockDocument);
+      mockFileFindUnique
+        .mockResolvedValueOnce(mockPDFFile)
+        .mockResolvedValueOnce(jpgSignatureFile);
+      mockFileUpdate.mockResolvedValue({ ...mockPDFFile, size: 2048 });
+      mockPDFDocument.embedJpg.mockClear();
+
+      await pdfSignatureService.embedSignatureInPDF(
+        "pdf-123",
+        "sig-jpg",
+        "doc-123",
+        "student"
+      );
+
+      expect(mockPDFDocument.embedJpg).toHaveBeenCalled();
+    });
+
+    it("should throw error for unsupported image formats", async () => {
+      const gifSignatureFile = {
+        id: "sig-gif",
+        bucket: "mock-bucket",
+        file_name: "signature.gif",
+        type: "image/gif",
+      };
+      mockStudentDocumentFindUnique.mockResolvedValue(mockDocument);
+      mockFileFindUnique
+        .mockResolvedValueOnce(mockPDFFile)
+        .mockResolvedValueOnce(gifSignatureFile);
+
+      await expect(
+        pdfSignatureService.embedSignatureInPDF("pdf-123", "sig-gif", "doc-123", "student")
+      ).rejects.toThrow("Signature must be PNG or JPEG format");
+    });
+  });
+
+  // ===========================================================================
+  // Multiple Signature Placeholders Tests
+  // ===========================================================================
+  describe("Multiple Signature Handling", () => {
+    it("should find all signature placeholders in deeply nested content", () => {
+      const templateContent = {
+        type: "doc",
+        content: [
+          {
+            type: "table",
+            content: [
+              {
+                type: "tableRow",
+                content: [
+                  {
+                    type: "tableCell",
+                    content: [
+                      {
+                        type: "signaturePlaceholder",
+                        attrs: { type: "student", label: "Student Signature" },
+                      },
+                    ],
+                  },
+                  {
+                    type: "tableCell",
+                    content: [
+                      {
+                        type: "signaturePlaceholder",
+                        attrs: { type: "instructor", label: "Instructor Signature" },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+
+      const result = pdfSignatureService.getAllSignaturePlaceholders(templateContent as any);
+
+      expect(result).toHaveLength(2);
+      expect(result.map((p) => p.type)).toEqual(["student", "instructor"]);
+    });
+
+    it("should handle template with no content array", () => {
+      const templateContent = {
+        type: "doc",
+        // No content array
+      };
+
+      const result = pdfSignatureService.getAllSignaturePlaceholders(templateContent as any);
+
+      expect(result).toHaveLength(0);
+    });
+
+    it("should handle empty content array", () => {
+      const templateContent = {
+        type: "doc",
+        content: [],
+      };
+
+      const result = pdfSignatureService.getAllSignaturePlaceholders(templateContent as any);
+
+      expect(result).toHaveLength(0);
+    });
+
+    it("should handle signature placeholder without attrs", () => {
+      const templateContent = {
+        type: "doc",
+        content: [
+          {
+            type: "signaturePlaceholder",
+            // No attrs
+          },
+        ],
+      };
+
+      const result = pdfSignatureService.getAllSignaturePlaceholders(templateContent as any);
+
+      expect(result).toHaveLength(1);
+      expect(result[0].type).toBe("student"); // Default type
+      expect(result[0].width).toBe(150); // Default width
+      expect(result[0].height).toBe(75); // Default height
+    });
+  });
+
+  // ===========================================================================
+  // Signature Positioning Tests
+  // ===========================================================================
+  describe("Signature Positioning", () => {
+    const mockDocument = {
+      id: "doc-123",
+      template: {
+        id: "template-123",
+        template_content: {
+          type: "doc",
+          content: [], // No signature placeholder - will use default position
+        },
+      },
+    };
+
+    const mockPDFFile = {
+      id: "pdf-123",
+      bucket: "mock-bucket",
+      file_name: "document.pdf",
+      size: 1024,
+    };
+
+    const mockSignatureFile = {
+      id: "sig-123",
+      bucket: "mock-bucket",
+      file_name: "signature.png",
+      type: "image/png",
+    };
+
+    it("should use default position when no placeholder found in template", async () => {
+      mockStudentDocumentFindUnique.mockResolvedValue(mockDocument);
+      mockFileFindUnique
+        .mockResolvedValueOnce(mockPDFFile)
+        .mockResolvedValueOnce(mockSignatureFile);
+      mockFileUpdate.mockResolvedValue({ ...mockPDFFile, size: 2048 });
+      mockPDFPage.drawImage.mockClear();
+
+      await pdfSignatureService.embedSignatureInPDF(
+        "pdf-123",
+        "sig-123",
+        "doc-123",
+        "student"
+      );
+
+      // Should still draw the image using default position
+      expect(mockPDFPage.drawImage).toHaveBeenCalled();
+    });
   });
 });

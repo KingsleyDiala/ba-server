@@ -480,4 +480,267 @@ describe("Token Race Conditions", () => {
       expect(prisma.refreshToken.updateMany).toHaveBeenCalled();
     });
   });
+
+  // ===========================================================================
+  // Token Type Validation Tests
+  // ===========================================================================
+  describe("Token type validation", () => {
+    it("should reject access token used as refresh token", async () => {
+      // Create an access token (wrong type)
+      const accessToken = jwt.sign(
+        {
+          account_id: "account-123",
+          entity_type: "STUDENT",
+          entity_id: "student-456",
+          email: "test@example.com",
+          session_id: "session-789",
+          type: "access", // Wrong type
+          jti: "unique-jti",
+        },
+        TEST_JWT_SECRET,
+        { expiresIn: "15m" }
+      );
+
+      await expect(refreshTokens(accessToken, false)).rejects.toThrow(UnauthorizedError);
+    });
+
+    it("should reject token with missing type field", async () => {
+      const tokenWithoutType = jwt.sign(
+        {
+          account_id: "account-123",
+          session_id: "session-789",
+          token_family: "family-123",
+          // Missing type field
+        },
+        TEST_REFRESH_SECRET,
+        { expiresIn: "6h" }
+      );
+
+      await expect(refreshTokens(tokenWithoutType, false)).rejects.toThrow(UnauthorizedError);
+    });
+  });
+
+  // ===========================================================================
+  // Token Family Breach Detection Tests
+  // ===========================================================================
+  describe("Token family breach detection", () => {
+    const createValidRefreshToken = () => {
+      return jwt.sign(
+        {
+          account_id: "account-123",
+          session_id: "session-789",
+          token_family: "family-123",
+          type: "refresh",
+          jti: "unique-jti",
+        },
+        TEST_REFRESH_SECRET,
+        { expiresIn: "6h" }
+      );
+    };
+
+    it("should detect breach when multiple active tokens exist in family", async () => {
+      const mockRefreshToken = createValidRefreshToken();
+
+      // Token not found as active or recently revoked
+      prisma.refreshToken.findFirst
+        .mockResolvedValueOnce(null) // Token not found (active)
+        .mockResolvedValueOnce(null); // Token not found (recently revoked)
+
+      // Multiple active tokens found in family (indicates breach)
+      prisma.refreshToken.count.mockResolvedValue(2);
+
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 2 });
+
+      await expect(refreshTokens(mockRefreshToken, false)).rejects.toThrow("TOKEN_FAMILY_BREACH");
+    });
+
+    it("should revoke all family tokens on breach detection", async () => {
+      const mockRefreshToken = createValidRefreshToken();
+
+      prisma.refreshToken.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null);
+
+      prisma.refreshToken.count.mockResolvedValue(3); // Multiple active tokens
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 3 });
+
+      try {
+        await refreshTokens(mockRefreshToken, false);
+      } catch {
+        // Expected to throw
+      }
+
+      // Should revoke entire token family
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { token_family: "family-123" },
+        data: { is_revoked: true },
+      });
+    });
+  });
+
+  // ===========================================================================
+  // JTI (JWT ID) Uniqueness Tests
+  // ===========================================================================
+  describe("JTI uniqueness and revocation", () => {
+    it("should generate unique JTI for each token pair", async () => {
+      const jtis: string[] = [];
+
+      prisma.refreshToken.create.mockImplementation((args: any) => {
+        jtis.push(args.data.jti);
+        return Promise.resolve({ id: `token-${jtis.length}` });
+      });
+
+      // Generate multiple token pairs
+      await generateTokenPair("account-123", "session-1", { isMobile: false });
+      await generateTokenPair("account-123", "session-2", { isMobile: false });
+      await generateTokenPair("account-123", "session-3", { isMobile: true });
+
+      // All JTIs should be unique
+      const uniqueJtis = new Set(jtis);
+      expect(uniqueJtis.size).toBe(3);
+    });
+  });
+
+  // ===========================================================================
+  // Sliding Window Session Extension Tests
+  // ===========================================================================
+  describe("Sliding window session extension", () => {
+    it("should extend session expiry on successful token refresh", async () => {
+      const mockRefreshToken = jwt.sign(
+        {
+          account_id: "account-123",
+          session_id: "session-789",
+          token_family: "family-123",
+          type: "refresh",
+        },
+        TEST_REFRESH_SECRET,
+        { expiresIn: "6h" }
+      );
+
+      prisma.refreshToken.findFirst.mockResolvedValue({
+        id: "refresh-token-id",
+        token: mockRefreshToken,
+        account_id: "account-123",
+        session_id: "session-789",
+        token_family: "family-123",
+        is_revoked: false,
+        expires_at: new Date(Date.now() + 6 * 60 * 60 * 1000),
+      });
+      prisma.refreshToken.update.mockResolvedValue({ id: "refresh-token-id" });
+      prisma.session.update.mockResolvedValue({ id: "session-789" });
+
+      await refreshTokens(mockRefreshToken, false);
+
+      // Session should be updated with extended expiry
+      expect(prisma.session.update).toHaveBeenCalledWith({
+        where: { id: "session-789" },
+        data: expect.objectContaining({
+          expires_at: expect.any(Date),
+        }),
+      });
+    });
+
+    it("should use longer expiry for mobile sessions", async () => {
+      const mockRefreshToken = jwt.sign(
+        {
+          account_id: "account-123",
+          session_id: "session-789",
+          token_family: "family-123",
+          type: "refresh",
+        },
+        TEST_REFRESH_SECRET,
+        { expiresIn: "30d" }
+      );
+
+      prisma.refreshToken.findFirst.mockResolvedValue({
+        id: "refresh-token-id",
+        token: mockRefreshToken,
+        account_id: "account-123",
+        session_id: "session-789",
+        token_family: "family-123",
+        is_revoked: false,
+        expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      });
+      prisma.refreshToken.update.mockResolvedValue({ id: "refresh-token-id" });
+      prisma.session.update.mockResolvedValue({ id: "session-789" });
+
+      await refreshTokens(mockRefreshToken, true); // isMobile = true
+
+      // Session should be updated
+      expect(prisma.session.update).toHaveBeenCalled();
+      const updateCall = prisma.session.update.mock.calls[0][0];
+      const expiresAt = updateCall.data.expires_at;
+
+      // Mobile session expiry should be approximately 30 days
+      const daysUntilExpiry = (expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+      expect(daysUntilExpiry).toBeGreaterThan(29);
+      expect(daysUntilExpiry).toBeLessThan(31);
+    });
+  });
+
+  // ===========================================================================
+  // Invalid Token Signature Tests
+  // ===========================================================================
+  describe("Invalid token signature handling", () => {
+    it("should reject token signed with wrong secret", async () => {
+      const wrongSecretToken = jwt.sign(
+        {
+          account_id: "account-123",
+          session_id: "session-789",
+          token_family: "family-123",
+          type: "refresh",
+        },
+        "wrong-secret-key",
+        { expiresIn: "6h" }
+      );
+
+      await expect(refreshTokens(wrongSecretToken, false)).rejects.toThrow(UnauthorizedError);
+    });
+
+    it("should reject malformed token", async () => {
+      const malformedToken = "not.a.valid.jwt.token";
+
+      await expect(refreshTokens(malformedToken, false)).rejects.toThrow(UnauthorizedError);
+    });
+
+    it("should reject empty token string", async () => {
+      await expect(refreshTokens("", false)).rejects.toThrow();
+    });
+  });
+
+  // ===========================================================================
+  // Account State Validation Tests
+  // ===========================================================================
+  describe("Account state validation during token generation", () => {
+    it("should fail token generation when account query returns null (inactive/deleted/not found)", async () => {
+      // The findFirst query in token service filters by:
+      // - is_active: true
+      // - deleted_at: null
+      // So when an account is inactive or deleted, the query returns null
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(
+        generateTokenPair("account-123", "session-789", { isMobile: false })
+      ).rejects.toThrow();
+    });
+
+    it("should fail token generation for non-existent account", async () => {
+      prisma.account.findFirst.mockResolvedValue(null);
+
+      await expect(
+        generateTokenPair("non-existent-account", "session-789", { isMobile: false })
+      ).rejects.toThrow();
+    });
+
+    it("should generate tokens when account is active and not deleted", async () => {
+      prisma.account.findFirst.mockResolvedValue(mockAccount);
+
+      const result = await generateTokenPair("account-123", "session-789", {
+        isMobile: false,
+      });
+
+      expect(result).toHaveProperty("accessToken");
+      expect(result).toHaveProperty("refreshToken");
+    });
+  });
 });
