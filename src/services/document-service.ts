@@ -67,29 +67,39 @@ const sm = createServiceMessages("en"); // Services use default English, middlew
 
 /**
  * Calculate if a student is a minor based on their birthday
- * @param birthday - Birthday string in format "DD.MM.YYYY"
+ * @param birthday - Birthday as Date object or string in format "DD.MM.YYYY"
  * @returns true if student is under 18
  */
-function calculateIsMinorFromBirthday(birthday: string | null | undefined): boolean {
+function calculateIsMinorFromBirthday(birthday: Date | string | null | undefined): boolean {
   if (!birthday) {
     return false;
   }
 
-  // Parse German date format "DD.MM.YYYY"
-  const parts = birthday.split(".");
-  if (parts.length !== 3) {
+  let birthDate: Date;
+
+  // Handle Date object (from Prisma)
+  if (birthday instanceof Date) {
+    birthDate = birthday;
+  } else if (typeof birthday === "string") {
+    // Parse German date format "DD.MM.YYYY"
+    const parts = birthday.split(".");
+    if (parts.length !== 3) {
+      return false;
+    }
+
+    const day = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1; // JS months are 0-indexed
+    const year = parseInt(parts[2], 10);
+
+    if (isNaN(day) || isNaN(month) || isNaN(year)) {
+      return false;
+    }
+
+    birthDate = new Date(year, month, day);
+  } else {
     return false;
   }
 
-  const day = parseInt(parts[0], 10);
-  const month = parseInt(parts[1], 10) - 1; // JS months are 0-indexed
-  const year = parseInt(parts[2], 10);
-
-  if (isNaN(day) || isNaN(month) || isNaN(year)) {
-    return false;
-  }
-
-  const birthDate = new Date(year, month, day);
   const today = new Date();
 
   let age = today.getFullYear() - birthDate.getFullYear();
