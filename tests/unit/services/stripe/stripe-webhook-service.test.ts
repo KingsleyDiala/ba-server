@@ -12,7 +12,12 @@
 
 import { jest, describe, it, expect, beforeEach, beforeAll } from "@jest/globals";
 import { Decimal } from "@prisma/client/runtime/library";
-import { InvoiceStatus, PaymentRecordStatus, StripePaymentStatus, StripePaymentType } from "@prisma/client";
+import {
+  InvoiceStatus,
+  PaymentRecordStatus,
+  StripePaymentStatus,
+  StripePaymentType,
+} from "@prisma/client";
 
 // Mock prisma
 const mockPrisma = {
@@ -50,6 +55,7 @@ const mockPrisma = {
   },
   paymentAllocation: {
     create: jest.fn(),
+    createMany: jest.fn(),
   },
   paymentReceipt: {
     create: jest.fn(),
@@ -109,7 +115,9 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/
   createLedgerEntry: jest.fn(),
   syncBenefactorFinancials: jest.fn(),
   syncStudentFinancials: jest.fn(),
-  verifyBeforeTransaction: jest.fn().mockResolvedValue({ valid: true, balance: { equals: () => true } }),
+  verifyBeforeTransaction: jest
+    .fn()
+    .mockResolvedValue({ valid: true, balance: { equals: () => true } }),
   verifyInvoiceBeforePayment: jest.fn().mockResolvedValue({ valid: true }),
   LedgerEntryType: {
     PAYMENT_RECEIVED: "PAYMENT_RECEIVED",
@@ -137,9 +145,12 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/studentEmailSer
 }));
 
 // Mock payment collection service
-jest.unstable_mockModule("../../../../src/services/db/fahrschule/paymentCollectionService.js", () => ({
-  getPaymentReceiptPDFService: jest.fn().mockResolvedValue(Buffer.from("mock pdf")),
-}));
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/paymentCollectionService.js",
+  () => ({
+    getPaymentReceiptPDFService: jest.fn().mockResolvedValue(Buffer.from("mock pdf")),
+  })
+);
 
 // Mock receipt service
 jest.unstable_mockModule("../../../../src/services/db/fahrschule/receiptService.js", () => ({
@@ -156,9 +167,12 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/companySettings
 }));
 
 // Mock payment reminder service
-jest.unstable_mockModule("../../../../src/services/db/fahrschule/paymentReminderService.js", () => ({
-  clearBookingRestrictionService: jest.fn().mockResolvedValue(undefined),
-}));
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/paymentReminderService.js",
+  () => ({
+    clearBookingRestrictionService: jest.fn().mockResolvedValue(undefined),
+  })
+);
 
 // Mock i18next
 jest.unstable_mockModule("../../../../src/config/i18n.js", () => ({
@@ -182,19 +196,10 @@ describe("StripeWebhookService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     // Reset transaction mock to execute the callback
+    // IMPORTANT: Pass the actual mockPrisma object, not copies, so assertions work
     mockPrisma.$transaction.mockImplementation(async (callback: any) => {
-      const txMock = {
-        ...mockPrisma,
-        trainingInvoice: { ...mockPrisma.trainingInvoice },
-        paymentRecord: { ...mockPrisma.paymentRecord },
-        paymentAllocation: { ...mockPrisma.paymentAllocation },
-        paymentReceipt: { ...mockPrisma.paymentReceipt },
-        student: { ...mockPrisma.student },
-        benefactor: { ...mockPrisma.benefactor },
-        stripePaymentIntent: { ...mockPrisma.stripePaymentIntent },
-        financialLedgerEntry: { ...mockPrisma.financialLedgerEntry },
-      };
-      return callback(txMock);
+      // Pass the actual mockPrisma so that method calls are tracked
+      return callback(mockPrisma);
     });
   });
 
@@ -438,8 +443,8 @@ describe("StripeWebhookService", () => {
         })
       );
 
-      // Verify PaymentAllocation created
-      expect(mockPrisma.paymentAllocation.create).toHaveBeenCalled();
+      // Verify PaymentAllocation created (uses createMany for batch efficiency)
+      expect(mockPrisma.paymentAllocation.createMany).toHaveBeenCalled();
 
       // Verify ledger entry created
       expect(createLedgerEntry).toHaveBeenCalledWith(
@@ -463,7 +468,10 @@ describe("StripeWebhookService", () => {
           benefactor_id: "benefactor_123",
         },
       });
-      const invoice = mockInvoice("inv_2", 100, { benefactor_id: "benefactor_123", student_id: null });
+      const invoice = mockInvoice("inv_2", 100, {
+        benefactor_id: "benefactor_123",
+        student_id: null,
+      });
 
       mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
       mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_2" });
@@ -546,8 +554,8 @@ describe("StripeWebhookService", () => {
 
       await processWebhookEvent(event as any);
 
-      // Verify two allocations created
-      expect(mockPrisma.paymentAllocation.create).toHaveBeenCalledTimes(2);
+      // Verify allocations created (createMany is called once with both allocations)
+      expect(mockPrisma.paymentAllocation.createMany).toHaveBeenCalledTimes(1);
 
       // First invoice (older) should be fully paid
       expect(mockPrisma.trainingInvoice.update).toHaveBeenCalledWith(
@@ -698,9 +706,7 @@ describe("StripeWebhookService", () => {
       await processWebhookEvent(event as any);
 
       // Should log warning but not throw
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining("No StripeCustomer linked")
-      );
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("No StripeCustomer linked"));
       expect(mockPrisma.paymentRecord.create).not.toHaveBeenCalled();
     });
 
@@ -968,8 +974,20 @@ describe("StripeWebhookService", () => {
   describe("getUnprocessedEvents", () => {
     it("should return unprocessed events with less than 5 attempts", async () => {
       const unprocessedEvents = [
-        { id: "wh_1", stripe_event_id: "evt_1", event_type: "payment_intent.succeeded", attempts: 2, last_error: "timeout" },
-        { id: "wh_2", stripe_event_id: "evt_2", event_type: "refund.updated", attempts: 1, last_error: null },
+        {
+          id: "wh_1",
+          stripe_event_id: "evt_1",
+          event_type: "payment_intent.succeeded",
+          attempts: 2,
+          last_error: "timeout",
+        },
+        {
+          id: "wh_2",
+          stripe_event_id: "evt_2",
+          event_type: "refund.updated",
+          attempts: 1,
+          last_error: null,
+        },
       ];
 
       mockPrisma.stripeWebhookEvent.findMany.mockResolvedValue(unprocessedEvents);
