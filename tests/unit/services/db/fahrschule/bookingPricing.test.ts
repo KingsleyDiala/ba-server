@@ -36,6 +36,18 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       if (key === "appointment.student_documents_must_be_signed") {
         return `Documents must be signed: ${params?.documentTypes || ""}`;
       }
+      if (key === "student.no_license_class_assigned") {
+        return lang === "de" ? "Keine Führerscheinklasse zugewiesen" : "No license class assigned";
+      }
+      if (key === "booking.student_no_price_list") {
+        return lang === "de" ? "Keine Preisliste zugewiesen" : "No price list assigned";
+      }
+      if (key === "booking.student_no_classes") {
+        return lang === "de" ? "Keine Klassen zugewiesen" : "No classes assigned";
+      }
+      if (key === "booking.class_not_assigned_to_student") {
+        return lang === "de" ? "Klasse ist nicht zugeordnet" : "Class is not assigned to student";
+      }
       return key;
     },
   }),

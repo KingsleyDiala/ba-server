@@ -117,19 +117,14 @@ describe("Security Logging Enhancements", () => {
       );
     });
 
-    it("should log debug message on success", async () => {
+    it("should not log debug message (disabled to reduce console noise)", async () => {
       const req = createMockRequest();
 
       await logTokenRefreshSuccess(req, "account-123", "family-456", "session-789");
 
-      expect(logger.debug).toHaveBeenCalledWith(
-        "Token refreshed successfully",
-        expect.objectContaining({
-          accountId: "account-123",
-          sessionId: "session-789",
-          tokenFamily: "family-456",
-        })
-      );
+      // Debug logging was intentionally disabled to reduce console noise
+      // Audit log still captures this event via createAuditLogService
+      expect(logger.debug).not.toHaveBeenCalled();
     });
 
     it("should handle errors gracefully", async () => {

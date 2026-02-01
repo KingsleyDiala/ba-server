@@ -438,6 +438,9 @@ describe("Appointment Action Functions", () => {
             findUnique: jest.fn().mockResolvedValue(appointment),
             update: jest.fn().mockResolvedValue(updatedAppointment),
           },
+          trainingHours: {
+            findFirst: jest.fn().mockResolvedValue({ mins_per_hour: 45 }),
+          },
         };
         return callback(tx);
       });
@@ -468,6 +471,9 @@ describe("Appointment Action Functions", () => {
           trainingAppointment: {
             findUnique: jest.fn().mockResolvedValue(appointment),
             update: jest.fn().mockResolvedValue(updatedAppointment),
+          },
+          trainingHours: {
+            findFirst: jest.fn().mockResolvedValue({ mins_per_hour: 45 }),
           },
         };
         return callback(tx);
@@ -504,6 +510,9 @@ describe("Appointment Action Functions", () => {
               capturedUpdateData = args.data;
               return updatedAppointment;
             }),
+          },
+          trainingHours: {
+            findFirst: jest.fn().mockResolvedValue({ mins_per_hour: 45 }),
           },
         };
         return callback(tx);
