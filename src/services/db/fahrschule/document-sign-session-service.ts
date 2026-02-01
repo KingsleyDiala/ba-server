@@ -184,7 +184,7 @@ export async function validateAndConsumeToken(token: string) {
   let payload: DocumentSignSessionTokenPayload;
   try {
     payload = jwt.verify(token, env.JWT_SECRET) as DocumentSignSessionTokenPayload;
-  } catch (error) {
+  } catch (_error) {
     throw new UnauthorizedError(serviceMessages.auth.invalidToken());
   }
 

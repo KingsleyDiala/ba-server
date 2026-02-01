@@ -165,6 +165,11 @@ model Account {
   // Document Sign Sessions
   document_sign_sessions_issued DocumentSignSession[] @relation("DocumentSignSessionIssuedBy")
 
+  // Email Client relations
+  email_account_access     EmailAccountAccess[]
+  email_drafts             EmailDraft[]
+  scheduled_emails         ScheduledEmail[]
+
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
   @@map("accounts")
@@ -4171,4 +4176,290 @@ model StripeBusinessAccount {
   business Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
 
   @@map("stripe_business_accounts")
+}
+
+// ============================================
+// EMAIL CLIENT MODELS
+// ============================================
+
+/// Shared email account configuration (admin-managed)
+model EmailAccount {
+  id                      String    @id @default(uuid()) @db.VarChar(36)
+  name                    String    @db.VarChar(100)
+  email_address           String    @unique @db.VarChar(255)
+
+  // IMAP Configuration
+  imap_host               String    @db.VarChar(255)
+  imap_port               Int       @default(993)
+  imap_secure             Boolean   @default(true)
+  imap_username           String    @db.VarChar(255)
+  imap_password_encrypted String    @db.VarChar(500)
+
+  // SMTP Configuration
+  smtp_host               String    @db.VarChar(255)
+  smtp_port               Int       @default(587)
+  smtp_secure             Boolean   @default(true)
+  smtp_username           String    @db.VarChar(255)
+  smtp_password_encrypted String    @db.VarChar(500)
+
+  // Sync settings
+  sync_frequency_minutes  Int       @default(5)
+  last_sync_at            DateTime? @db.Timestamp(6)
+  is_active               Boolean   @default(true)
+
+  created_at              DateTime  @default(now()) @db.Timestamp(6)
+  updated_at              DateTime? @updatedAt
+  deleted_at              DateTime? @db.Timestamp(6)
+
+  // Relations
+  emails                  Email[]
+  drafts                  EmailDraft[]
+  scheduled_emails        ScheduledEmail[]
+  labels                  EmailLabel[]
+  templates               EmailTemplate[]
+  account_access          EmailAccountAccess[]
+
+  @@index([email_address])
+  @@index([is_active])
+  @@map("email_accounts")
+}
+
+/// Access control: which accounts can access which email accounts
+model EmailAccountAccess {
+  id               String       @id @default(uuid()) @db.VarChar(36)
+  email_account_id String       @db.VarChar(36)
+  account_id       String
+
+  created_at       DateTime     @default(now()) @db.Timestamp(6)
+
+  email_account    EmailAccount @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  account          Account      @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@unique([email_account_id, account_id])
+  @@map("email_account_access")
+}
+
+/// Stored email messages (synced from IMAP)
+model Email {
+  id               String      @id @default(uuid()) @db.VarChar(36)
+  email_account_id String      @db.VarChar(36)
+  message_id       String      @db.VarChar(500)
+
+  from_address     String      @db.VarChar(255)
+  from_name        String?     @db.VarChar(255)
+  to_addresses     String[]
+  cc_addresses     String[]
+  bcc_addresses    String[]
+  reply_to         String?     @db.VarChar(255)
+
+  subject          String      @db.VarChar(500)
+  body_text        String?     @db.Text
+  body_html        String?     @db.Text
+
+  folder           EmailFolder @default(INBOX)
+  is_read          Boolean     @default(false)
+  is_starred       Boolean     @default(false)
+  is_flagged       Boolean     @default(false)
+
+  thread_id        String?     @db.VarChar(500)
+  in_reply_to      String?     @db.VarChar(500)
+
+  sent_at          DateTime    @db.Timestamp(6)
+  received_at      DateTime    @db.Timestamp(6)
+  created_at       DateTime    @default(now()) @db.Timestamp(6)
+  deleted_at       DateTime?   @db.Timestamp(6)
+
+  imap_uid         Int?
+
+  email_account    EmailAccount          @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  attachments      EmailAttachment[]
+  labels           EmailLabelAssignment[]
+
+  @@unique([email_account_id, message_id])
+  @@index([email_account_id, folder])
+  @@index([email_account_id, is_read])
+  @@index([sent_at])
+  @@map("emails")
+}
+
+enum EmailFolder {
+  INBOX
+  SENT
+  DRAFTS
+  TRASH
+  SPAM
+  ARCHIVE
+}
+
+/// Email attachments
+model EmailAttachment {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  email_id     String   @db.VarChar(36)
+
+  filename     String   @db.VarChar(255)
+  content_type String   @db.VarChar(100)
+  size         Int
+  storage_key  String   @db.VarChar(500)
+
+  created_at   DateTime @default(now()) @db.Timestamp(6)
+
+  email        Email    @relation(fields: [email_id], references: [id], onDelete: Cascade)
+
+  @@index([email_id])
+  @@map("email_attachments")
+}
+
+/// Custom labels/tags for email organization
+model EmailLabel {
+  id               String    @id @default(uuid()) @db.VarChar(36)
+  email_account_id String    @db.VarChar(36)
+
+  name             String    @db.VarChar(50)
+  color            String    @db.VarChar(20)
+
+  created_at       DateTime  @default(now()) @db.Timestamp(6)
+  updated_at       DateTime? @updatedAt
+  deleted_at       DateTime? @db.Timestamp(6)
+
+  email_account    EmailAccount           @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  assignments      EmailLabelAssignment[]
+
+  @@unique([email_account_id, name])
+  @@map("email_labels")
+}
+
+/// Many-to-many: emails to labels
+model EmailLabelAssignment {
+  id         String     @id @default(uuid()) @db.VarChar(36)
+  email_id   String     @db.VarChar(36)
+  label_id   String     @db.VarChar(36)
+
+  created_at DateTime   @default(now()) @db.Timestamp(6)
+
+  email      Email      @relation(fields: [email_id], references: [id], onDelete: Cascade)
+  label      EmailLabel @relation(fields: [label_id], references: [id], onDelete: Cascade)
+
+  @@unique([email_id, label_id])
+  @@map("email_label_assignments")
+}
+
+/// Email drafts
+model EmailDraft {
+  id                    String   @id @default(uuid()) @db.VarChar(36)
+  email_account_id      String   @db.VarChar(36)
+  created_by_account_id String
+
+  to_addresses          String[]
+  cc_addresses          String[]
+  bcc_addresses         String[]
+
+  subject               String?  @db.VarChar(500)
+  body_html             String?  @db.Text
+
+  reply_to_email_id     String?  @db.VarChar(36)
+
+  created_at            DateTime @default(now()) @db.Timestamp(6)
+  updated_at            DateTime? @updatedAt
+
+  email_account         EmailAccount           @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  created_by            Account                @relation(fields: [created_by_account_id], references: [id])
+  attachments           EmailDraftAttachment[]
+
+  @@index([email_account_id])
+  @@index([created_by_account_id])
+  @@map("email_drafts")
+}
+
+/// Email draft attachments
+model EmailDraftAttachment {
+  id           String     @id @default(uuid()) @db.VarChar(36)
+  draft_id     String     @db.VarChar(36)
+
+  filename     String     @db.VarChar(255)
+  content_type String     @db.VarChar(100)
+  size         Int
+  storage_key  String     @db.VarChar(500)
+
+  created_at   DateTime   @default(now()) @db.Timestamp(6)
+
+  draft        EmailDraft @relation(fields: [draft_id], references: [id], onDelete: Cascade)
+
+  @@map("email_draft_attachments")
+}
+
+/// Scheduled emails
+model ScheduledEmail {
+  id                    String               @id @default(uuid()) @db.VarChar(36)
+  email_account_id      String               @db.VarChar(36)
+  created_by_account_id String
+
+  to_addresses          String[]
+  cc_addresses          String[]
+  bcc_addresses         String[]
+
+  subject               String               @db.VarChar(500)
+  body_html             String               @db.Text
+
+  scheduled_for         DateTime             @db.Timestamp(6)
+  status                ScheduledEmailStatus @default(PENDING)
+
+  sent_at               DateTime?            @db.Timestamp(6)
+  error_message         String?              @db.VarChar(1000)
+  retry_count           Int                  @default(0)
+
+  created_at            DateTime             @default(now()) @db.Timestamp(6)
+  updated_at            DateTime?            @updatedAt
+
+  email_account         EmailAccount                @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  created_by            Account                     @relation(fields: [created_by_account_id], references: [id])
+  attachments           ScheduledEmailAttachment[]
+
+  @@index([scheduled_for, status])
+  @@index([email_account_id])
+  @@map("scheduled_emails")
+}
+
+enum ScheduledEmailStatus {
+  PENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+/// Scheduled email attachments
+model ScheduledEmailAttachment {
+  id                 String         @id @default(uuid()) @db.VarChar(36)
+  scheduled_email_id String         @db.VarChar(36)
+
+  filename           String         @db.VarChar(255)
+  content_type       String         @db.VarChar(100)
+  size               Int
+  storage_key        String         @db.VarChar(500)
+
+  scheduled_email    ScheduledEmail @relation(fields: [scheduled_email_id], references: [id], onDelete: Cascade)
+
+  @@map("scheduled_email_attachments")
+}
+
+/// Email templates
+model EmailTemplate {
+  id               String        @id @default(uuid()) @db.VarChar(36)
+  email_account_id String?       @db.VarChar(36)
+
+  name             String        @db.VarChar(100)
+  category         String        @db.VarChar(50)
+  subject          String?       @db.VarChar(500)
+  body_html        String        @db.Text
+
+  is_active        Boolean       @default(true)
+
+  created_at       DateTime      @default(now()) @db.Timestamp(6)
+  updated_at       DateTime?     @updatedAt
+  deleted_at       DateTime?     @db.Timestamp(6)
+
+  email_account    EmailAccount? @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+
+  @@index([category])
+  @@index([is_active])
+  @@map("email_templates")
 }

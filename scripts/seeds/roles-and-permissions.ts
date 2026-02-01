@@ -221,6 +221,14 @@ async function seedPermissions() {
     { name: "UPDATE_CONTACTS", description: "Kontakte bearbeiten", category: "contacts" },
     { name: "DELETE_CONTACTS", description: "Kontakte löschen", category: "contacts" },
     { name: "MANAGE_CONTACTS", description: "Kontakteinstellungen verwalten", category: "contacts" },
+
+    // ============================================
+    // EMAIL CLIENT
+    // ============================================
+    { name: "ACCESS_EMAIL", description: "Zugriff auf E-Mail-Client", category: "email" },
+    { name: "SEND_EMAIL", description: "E-Mails senden", category: "email" },
+    { name: "MANAGE_EMAIL_ACCOUNTS", description: "E-Mail-Konten verwalten", category: "email_admin" },
+    { name: "MANAGE_EMAIL_TEMPLATES", description: "E-Mail-Vorlagen verwalten", category: "email_templates" },
   ];
 
   for (const permData of permissions) {
@@ -304,6 +312,8 @@ async function seedRolePermissions() {
         "READ_RETENTION_CONFIGS", "UPDATE_RETENTION_CONFIGS", "READ_RETENTION_LOGS", "RUN_CLEANUP",
         // Analytics
         "READ_ANALYTICS", "READ_FINANCIAL_ANALYTICS",
+        // Email Client
+        "ACCESS_EMAIL", "SEND_EMAIL", "MANAGE_EMAIL_ACCOUNTS", "MANAGE_EMAIL_TEMPLATES",
       ],
     },
     {
@@ -385,6 +395,8 @@ async function seedRolePermissions() {
         "READ_RETENTION_CONFIGS", "READ_RETENTION_LOGS",
         // Analytics
         "READ_ANALYTICS", "READ_FINANCIAL_ANALYTICS",
+        // Email Client
+        "ACCESS_EMAIL", "SEND_EMAIL", "MANAGE_EMAIL_ACCOUNTS", "MANAGE_EMAIL_TEMPLATES",
       ],
     },
     {
@@ -419,6 +431,8 @@ async function seedRolePermissions() {
         "READ_FAHRSCHULE", "READ_BRANCHES",
         // Analytics
         "READ_ANALYTICS",
+        // Email Client
+        "ACCESS_EMAIL", "SEND_EMAIL",
       ],
     },
   ];

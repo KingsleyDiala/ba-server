@@ -324,8 +324,8 @@ export async function getKostenvoranschlagVariables(
 
   // Build sections
   let positionCounter = 1;
-  let runningSubtotalNet = 0;
-  let runningVatAmount = 0;
+  let _runningSubtotalNet = 0;
+  let _runningVatAmount = 0;
 
   // 1. FEES (Grundgebühren)
   const fees: CostEstimateItem[] = [];
@@ -346,8 +346,8 @@ export async function getKostenvoranschlagVariables(
       raw_total: total,
     });
 
-    runningSubtotalNet += netAmount;
-    runningVatAmount += vatAmount;
+    _runningSubtotalNet += netAmount;
+    _runningVatAmount += vatAmount;
   });
   const feesSubtotal = fees.reduce((sum, f) => sum + f.raw_total, 0);
   if (fees.length > 0) {
@@ -377,8 +377,8 @@ export async function getKostenvoranschlagVariables(
       raw_total: total,
     });
 
-    runningSubtotalNet += netAmount;
-    runningVatAmount += vatAmount;
+    _runningSubtotalNet += netAmount;
+    _runningVatAmount += vatAmount;
   });
   const theorySubtotal = theory.reduce((sum, t) => sum + t.raw_total, 0);
   if (theory.length > 0) {
@@ -408,8 +408,8 @@ export async function getKostenvoranschlagVariables(
       raw_total: total,
     });
 
-    runningSubtotalNet += netAmount;
-    runningVatAmount += vatAmount;
+    _runningSubtotalNet += netAmount;
+    _runningVatAmount += vatAmount;
   });
   const practiceSubtotal = practice.reduce((sum, p) => sum + p.raw_total, 0);
   if (practice.length > 0) {
@@ -454,8 +454,8 @@ export async function getKostenvoranschlagVariables(
       raw_total: total,
     });
 
-    runningSubtotalNet += netAmount;
-    runningVatAmount += vatAmount;
+    _runningSubtotalNet += netAmount;
+    _runningVatAmount += vatAmount;
   });
   const specialTripsSubtotal = specialTrips.reduce((sum, s) => sum + s.raw_total, 0);
   if (specialTrips.length > 0) {
@@ -482,8 +482,8 @@ export async function getKostenvoranschlagVariables(
       raw_total: total,
     });
 
-    runningSubtotalNet += netAmount;
-    runningVatAmount += vatAmount;
+    _runningSubtotalNet += netAmount;
+    _runningVatAmount += vatAmount;
   });
   const examsSubtotal = exams.reduce((sum, e) => sum + e.raw_total, 0);
 
@@ -507,8 +507,8 @@ export async function getKostenvoranschlagVariables(
       raw_total: total,
     });
 
-    runningSubtotalNet += netAmount;
-    runningVatAmount += vatAmount;
+    _runningSubtotalNet += netAmount;
+    _runningVatAmount += vatAmount;
   });
   const materialsSubtotal = materials.reduce((sum, m) => sum + m.raw_total, 0);
 

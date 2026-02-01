@@ -49,6 +49,8 @@ const envSchema = z.object({
   JIRA_EMAIL: z.preprocess(val => (val === "" ? undefined : val), z.string().email().optional()),
   JIRA_API_TOKEN: z.preprocess(val => (val === "" ? undefined : val), z.string().optional()),
   JIRA_PROJECT_KEY: z.string().default("BABM"),
+  // Email encryption key for IMAP/SMTP passwords (optional - has development fallback)
+  EMAIL_ENCRYPTION_KEY: z.string().optional(),
 });
 
 // Parse environment variables with better error handling for tests

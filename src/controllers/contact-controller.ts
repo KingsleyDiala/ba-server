@@ -13,6 +13,8 @@ import {
   removeGuardianLink,
   checkDuplicates,
   getContactStats,
+  ContactFilters,
+  ContactListOptions,
 } from "../services/db/fahrschule/contact-service.js";
 import { getCustomersForContactService } from "../services/db/standalone/customerService.js";
 import {
@@ -29,7 +31,6 @@ import {
   getLanguageFromReq,
   createResponseMessages,
 } from "../utils/response-translation-helper.js";
-import { ContactFilters, ContactListOptions } from "../services/db/fahrschule/contact-service.js";
 
 // =============================================================================
 // Contact Controllers

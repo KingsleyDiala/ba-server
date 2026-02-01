@@ -71,6 +71,7 @@ import issueReportRoutes from "@/routes/issue-report-routes.js";
 import webhookRoutes from "@/routes/webhook-routes.js";
 import { handleWebhook } from "@/controllers/stripe-controller.js";
 import standaloneRoutes from "@/routes/standalone/index.js";
+import emailRoutes from "@/routes/email-routes.js";
 
 export function createServer() {
   // Load environment variables - use .env.test for test environment
@@ -205,6 +206,7 @@ export function createServer() {
   app.use("/api/v1/fahrschule/cost-estimates", customLimiter, costEstimateRoutes);
   app.use("/api/v1/contacts", customLimiter, contactRoutes);
   app.use("/api/v1/issue-reports", customLimiter, issueReportRoutes);
+  app.use("/api/v1/email", customLimiter, emailRoutes);
 
   // Webhook Routes (external services like Jira)
   // Note: Webhooks use their own authentication (secrets) instead of user auth
