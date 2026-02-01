@@ -100,6 +100,9 @@ export const customerListInclude: Prisma.CustomerInclude = {
 // Service Functions
 // ============================================================
 
+/** Maximum limit for list queries to prevent excessive data retrieval */
+const MAX_LIST_LIMIT = 100;
+
 /**
  * Get all customers for a business with optional filtering
  */
@@ -108,6 +111,9 @@ export async function getAllCustomersService(
   _language?: string
 ): Promise<{ data: Customer[]; total: number }> {
   const { business_id, search, status, customer_type, limit, offset } = params;
+
+  // Apply maximum limit to prevent excessive data retrieval
+  const effectiveLimit = limit ? Math.min(limit, MAX_LIST_LIMIT) : MAX_LIST_LIMIT;
 
   const where: Prisma.CustomerWhereInput = {
     business_id,
@@ -147,7 +153,7 @@ export async function getAllCustomersService(
       where,
       include: customerListInclude,
       orderBy: { name: "asc" },
-      ...(limit && { take: limit }),
+      take: effectiveLimit,
       ...(offset && { skip: offset }),
     }),
     prisma.customer.count({ where }),

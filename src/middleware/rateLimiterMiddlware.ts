@@ -244,3 +244,28 @@ export const recurringInvoiceLimiter = isDev
         return businessId ? `recurring_${businessId}` : `recurring_${req.ip}`;
       },
     });
+
+// Rate limiter for document sign session generation: 10 requests per 5 minutes per account
+export const generateSignSessionRateLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 5 * 60 * 1000, // 5 minutes
+      max: 10, // Limit each account to 10 sign session generations per window
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(5 * 60));
+        return createErrorResponse(
+          "Too many document sign session requests, please try again after 5 minutes.",
+          "RATE_LIMITED",
+          5 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+      // Use account ID from authenticated user for rate limiting
+      keyGenerator: req => {
+        const accountId = (req as any).account?.id || req.ip;
+        return `sign_session_${accountId}`;
+      },
+    });

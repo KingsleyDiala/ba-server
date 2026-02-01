@@ -39,6 +39,10 @@ const updateFields = [
   "registration_number",
   "registration_court",
   "managing_directors",
+  // Legal Document URLs (for App Store/Google Play compliance)
+  "privacy_policy_url",
+  "terms_of_service_url",
+  "imprint_url",
   // Social Media
   "facebook_url",
   "instagram_url",

@@ -46,6 +46,16 @@ jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", ()
       deleted: () => "Appointment deleted successfully",
       deletedMultiple: () => "Appointments deleted successfully",
     },
+    error: {
+      auth: {
+        authenticationRequired: () => "Authentication required",
+        accessDenied: () => "Instructor access required",
+      },
+    },
+  })),
+  createTranslationHelpers: jest.fn(() => ({
+    tSuccess: (key: string) => `Success: ${key}`,
+    tError: (key: string) => `Error: ${key}`,
   })),
 }));
 

@@ -196,6 +196,9 @@ function calculateInvoiceTotals(lineItems: CreateInvoiceLineItemInput[]) {
 // Service Functions
 // ============================================================
 
+/** Maximum limit for list queries to prevent excessive data retrieval */
+const MAX_LIST_LIMIT = 100;
+
 /**
  * Get all invoices for a business with optional filtering
  */
@@ -204,6 +207,9 @@ export async function getAllInvoicesService(
   _language?: string
 ): Promise<{ data: StandaloneInvoice[]; total: number }> {
   const { business_id, search, status, customer_id, from_date, to_date, limit, offset } = params;
+
+  // Apply maximum limit to prevent excessive data retrieval
+  const effectiveLimit = limit ? Math.min(limit, MAX_LIST_LIMIT) : MAX_LIST_LIMIT;
 
   const where: Prisma.StandaloneInvoiceWhereInput = {
     business_id,
@@ -245,7 +251,7 @@ export async function getAllInvoicesService(
       where,
       include: invoiceListInclude,
       orderBy: { issue_date: "desc" },
-      ...(limit && { take: limit }),
+      take: effectiveLimit,
       ...(offset && { skip: offset }),
     }),
     prisma.standaloneInvoice.count({ where }),

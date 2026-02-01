@@ -44,6 +44,10 @@ export { documentRejectedEmail, documentRejectedEmailPlainText } from "./documen
 
 // Template functions - Admin
 export { adminRatingDigestEmail, adminRatingDigestEmailPlainText } from "./admin-rating-digest.js";
+export {
+  accountDeletionRequestEmail,
+  accountDeletionRequestEmailPlainText,
+} from "./account-deletion-request.js";
 
 // Template functions - Standalone Invoicing
 export {
@@ -96,4 +100,6 @@ export type {
   LowRatingEntry,
   // Cost Estimate types
   CostEstimateEmailData,
+  // Account Deletion types
+  AccountDeletionRequestEmailData,
 } from "./types.js";

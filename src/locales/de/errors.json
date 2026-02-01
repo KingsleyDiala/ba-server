@@ -34,6 +34,7 @@
     "jwt_secret_not_set": "JWT-Secret-Umgebungsvariable ist nicht gesetzt",
     "invalid_token": "Ungültiger oder abgelaufener Token",
     "authentication_required": "Benutzerauthentifizierung erforderlich",
+    "instructor_access_required": "Fahrlehrer-Zugriff erforderlich",
     "access_denied": "Zugriff verweigert",
     "role_mismatch": "Sie haben die {{expected}}-Anmeldung ausgewählt, aber dieses Konto ist als {{actual}} registriert. Bitte gehen Sie zurück und wählen Sie den richtigen Kontotyp.",
     "session_not_found": "Sitzung nicht gefunden oder gehört nicht zu diesem Konto",
@@ -102,8 +103,11 @@
     "user_no_email": "Benutzer hat keine E-Mail-Adresse. Eine E-Mail ist erforderlich, um ein Konto zu erstellen.",
     "account_belongs_to_another_user": "Das Konto mit dieser E-Mail-Adresse gehört bereits einem anderen Benutzer",
     "system_role_protected": "Systemrollen können nicht bearbeitet werden",
+    "only_super_admin_can_edit_system_roles": "Nur Super-Administratoren können Systemrollen bearbeiten",
     "name_exists": "Eine Rolle mit diesem Namen existiert bereits",
-    "has_users": "Rolle kann nicht gelöscht werden, da sie Benutzern zugewiesen ist"
+    "has_users": "Rolle kann nicht gelöscht werden, da sie Benutzern zugewiesen ist",
+    "system_roles_cannot_be_deleted": "Systemrollen können nicht gelöscht werden",
+    "some_permissions_not_found": "Einige Berechtigungen wurden nicht gefunden"
   },
   "validation": {
     "id_required": "{{entity}}-ID ist erforderlich",
@@ -186,8 +190,18 @@
     "student_branch_not_found": "Schüler ist keiner Filiale zugeordnet. Bitte ordnen Sie den Schüler einer Filiale zu, bevor Sie Dokumente generieren.",
     "student_branch_deleted": "Die zugeordnete Filiale des Schülers wurde gelöscht. Bitte ordnen Sie den Schüler einer aktiven Filiale zu.",
     "active_document_exists": "Aktives Dokument existiert bereits für diesen Schüler und diese Vorlage",
-    "must_be_generated_to_sign": "Dokument muss sich im Status GENERATED befinden, um signiert zu werden",
+    "must_be_generated_to_sign": "Das Dokument muss zuerst generiert werden, bevor es unterschrieben werden kann. Bitte generieren Sie das Dokument zuerst.",
     "no_pdf_file": "Keine PDF-Datei mit dem Dokument verknüpft",
+    "no_pdf_to_sign": "Dieses Dokument hat keine PDF-Datei zum Unterschreiben. Bitte generieren Sie das Dokument zuerst.",
+    "instructor_signature_not_supported": "Fahrlehrer-Unterschriften werden für Schülerdokumente nicht unterstützt.",
+    "driving_school_signature_auto_embedded": "Die Fahrschul-Unterschrift kann nicht manuell hinzugefügt werden. Sie wird automatisch eingebettet, wenn ein Schüler oder Erziehungsberechtigter das Dokument unterschreibt.",
+    "invalid_signature_type": "Ungültiger Unterschriftstyp. Muss student, guardian1 oder guardian2 sein.",
+    "driving_school_signature_not_configured": "Die Fahrschul-Unterschrift ist nicht konfiguriert. Bitte konfigurieren Sie die Schulunterschrift in den Dokumentlayout-Einstellungen, bevor Sie Dokumente unterschreiben.",
+    "identity_confirmation_required": "Die Identitätsbestätigung ist erforderlich, um dieses Dokument zu unterschreiben.",
+    "signer_name_required": "Der Name des Unterzeichners ist für Erziehungsberechtigten-Unterschriften erforderlich.",
+    "already_signed_with_type": "Dieses Dokument wurde bereits mit diesem Unterschriftstyp unterschrieben.",
+    "no_active_template_version": "Keine aktive Vorlagenversion für dieses Dokument gefunden.",
+    "no_signature_placeholder": "Dieses Dokument hat keinen {{signatureType}}-Unterschriftsplatzhalter. Bitte verwenden Sie den richtigen Unterschriftstyp.",
     "download_url_failed": "Download-URL konnte nicht abgerufen werden",
     "auto_generation_failed": "Automatische Dokumentgenerierung fehlgeschlagen",
     "auto_generation_failed_during_student_creation": "Automatische Generierung erforderlicher Dokumente während der Schülerregistrierung fehlgeschlagen: {{error}}. Die Schülererstellung wurde rückgängig gemacht.",
@@ -217,7 +231,13 @@
     "bulk_no_valid_templates_found": "Keine gültigen Vorlagen für die angegebenen IDs gefunden",
     "bulk_no_branches_provided": "Keine Filialen-IDs für Massenzuweisung angegeben",
     "bulk_invalid_status": "Ungültiger Status für Massenaktualisierung angegeben",
-    "price_list_required": "Für den Kostenvoranschlag ist die Auswahl einer Preisliste erforderlich"
+    "price_list_required": "Für den Kostenvoranschlag ist die Auswahl einer Preisliste erforderlich",
+    "sessionNotFound": "Signatursitzung nicht gefunden",
+    "sessionAlreadyUsed": "Diese Signatursitzung wurde bereits verwendet",
+    "sessionInvalidated": "Diese Signatursitzung wurde ungültig gemacht",
+    "sessionNotStarted": "Signatursitzung nicht gestartet. Bitte scannen Sie den QR-Code erneut",
+    "studentMismatch": "Schüler-ID stimmt nicht mit der Signatursitzung überein",
+    "documentNotInSession": "Dokument ist nicht Teil dieser Signatursitzung"
   },
   "booking": {
     "restricted": "Die Buchung ist für diesen Fahrschüler gesperrt.",
@@ -287,7 +307,13 @@
     "cannot_cancel_status": "Termine mit Status '{{status}}' können nicht storniert werden",
     "cannot_cancel_past": "Vergangene Termine können nicht storniert werden",
     "late_cancellation_warning": "Achtung: Diese Stornierung erfolgt innerhalb des Stornierungsfensters. Es wird eine Gebühr von {{feePercent}}% berechnet.",
-    "documents_not_signed": "Die folgenden Dokumente müssen vor dem Start unterschrieben werden: {{documents}}"
+    "documents_not_signed": "Die folgenden Dokumente müssen vor dem Start unterschrieben werden: {{documents}}",
+    "product_id_or_lesson_type_required": "Entweder product_id oder lesson_type muss angegeben werden",
+    "student_no_price_list": "Diesem Schüler ist keine Preisliste zugeordnet",
+    "student_no_classes": "Diesem Schüler sind keine Klassen zugeordnet",
+    "class_not_assigned_to_student": "Die angegebene Klasse ist diesem Schüler nicht zugeordnet",
+    "product_price_not_found": "Kein Preis für Produkt-ID \"{{productId}}\" in der Preisliste für Klasse {{className}} gefunden",
+    "lesson_type_price_not_found": "Kein Preis für \"{{lessonType}}\" in der Preisliste für Klasse {{className}} gefunden. Bitte überprüfen Sie, ob ein Eintrag für diese Fahrstundenart in der Preisliste vorhanden ist."
   },
   "notification": {
     "document_generation_failed_title": "Dokumentengenerierung fehlgeschlagen",
@@ -327,6 +353,8 @@
   "student": {
     "not_found": "Fahrschüler nicht gefunden",
     "has_booking_restriction": "Fahrschüler hat eine Buchungssperre",
+    "booking_restricted": "Dieser Fahrschüler hat eine Buchungssperre",
+    "no_license_class_assigned": "Keine Führerscheinklasse zugewiesen",
     "email_exists_in_account": "Ein Konto mit dieser E-Mail-Adresse existiert bereits",
     "email_exists_in_instructor": "Diese E-Mail-Adresse wird bereits von einem Fahrlehrer verwendet",
     "class_not_assigned": "Klasse '{{classId}}' ist diesem Fahrschüler nicht zugewiesen",
@@ -574,6 +602,21 @@
     "invoice_already_fully_paid": "Rechnung {{invoiceNumber}} ist bereits vollständig bezahlt",
     "amount_mismatch": "Der Zahlungsbetrag (€{{requestedAmount}}) stimmt nicht mit dem ausstehenden Betrag (€{{actualBalance}}) überein. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
     "balance_changed": "Der Rechnungssaldo hat sich geändert. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-    "concurrent_payment": "Eine andere Zahlung wird gerade für diese Rechnung(en) verarbeitet. Bitte warten Sie einen Moment und versuchen Sie es erneut."
+    "concurrent_payment": "Eine andere Zahlung wird gerade für diese Rechnung(en) verarbeitet. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
+    "amount_must_be_positive": "Der Betrag muss positiv sein",
+    "invalid_payment_type": "Ungültiger Zahlungstyp",
+    "consent_info_required": "Zustimmungsinformationen sind erforderlich",
+    "minimum_amount": "Der Mindestzahlungsbetrag beträgt {{amount}}",
+    "invalid_refund_destination": "Ungültiges Erstattungsziel (muss CARD oder BALANCE sein)",
+    "missing_signature": "Stripe-Signatur fehlt",
+    "invalid_webhook_body": "Webhook erfordert Raw-Body",
+    "payment_method_not_owned": "Die Zahlungsmethode gehört nicht zu diesem Schüler",
+    "payment_method_inactive": "Die Zahlungsmethode ist nicht mehr aktiv",
+    "fee_absorbed_invalid": "Gebührenübernahme muss 'company' oder 'student' sein",
+    "address_required": "Vollständige Adresse ist erforderlich",
+    "display_name_required": "Anzeigename ist erforderlich",
+    "success_cancel_urls_required": "Erfolgs- und Abbruch-URLs sind erforderlich",
+    "payment_method_type_invalid": "Ungültiger Zahlungsmethodentyp",
+    "account_holder_required": "Kontoinhaber-Name ist für SEPA erforderlich"
   }
 }

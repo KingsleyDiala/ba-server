@@ -51,6 +51,7 @@ import {
   getConsentDeclarationVariables,
   getKostenvoranschlagVariables,
 } from "../utils/document-variables.js";
+import { getAllSignaturePlaceholders } from "./pdf-signature-service.js";
 
 // S3 client (reusing existing configuration pattern)
 const s3Client = new S3Client({
@@ -63,6 +64,43 @@ const s3Client = new S3Client({
 
 // Translation helper for service errors
 const sm = createServiceMessages("en"); // Services use default English, middleware handles user language
+
+/**
+ * Calculate if a student is a minor based on their birthday
+ * @param birthday - Birthday string in format "DD.MM.YYYY"
+ * @returns true if student is under 18
+ */
+function calculateIsMinorFromBirthday(birthday: string | null | undefined): boolean {
+  if (!birthday) {
+    return false;
+  }
+
+  // Parse German date format "DD.MM.YYYY"
+  const parts = birthday.split(".");
+  if (parts.length !== 3) {
+    return false;
+  }
+
+  const day = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10) - 1; // JS months are 0-indexed
+  const year = parseInt(parts[2], 10);
+
+  if (isNaN(day) || isNaN(month) || isNaN(year)) {
+    return false;
+  }
+
+  const birthDate = new Date(year, month, day);
+  const today = new Date();
+
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+    age--;
+  }
+
+  return age < 18;
+}
 
 /**
  * Extracts S3 key from a URL (presigned URL or regular S3 URL)
@@ -1858,8 +1896,10 @@ export async function getDocumentSignatureStatus(
   }
 
   // Determine if guardians are required based on student record
-  const hasGuardian1 = Boolean(student.guardian_name);
-  const hasGuardian2 = Boolean(student.second_guardian_name);
+  // Guardian signatures only required if student is a minor AND has guardian info
+  const isMinor = calculateIsMinorFromBirthday(student.birthday);
+  const hasGuardian1 = isMinor && Boolean(student.guardian_name);
+  const hasGuardian2 = isMinor && Boolean(student.second_guardian_name);
 
   // Get student's full name for display
   const studentFullName = `${student.first_name} ${student.last_name}`.trim();
@@ -1925,9 +1965,10 @@ export async function signStudentDocument(
   options?: {
     signerName?: string;
     confirmedIdentity?: boolean;
+    language?: string; // Language for error messages
   }
 ) {
-  const language = "de"; // Default to German for service messages
+  const language = options?.language || "en"; // Default to English for service messages
   const sm = createServiceMessages(language);
 
   try {
@@ -1937,35 +1978,29 @@ export async function signStudentDocument(
       mappedSignatureType = "guardian1"; // Map legacy 'guardian' to 'guardian1'
     }
     if (signatureType === "instructor") {
-      throw new BadRequestError("Instructor signature type is not supported for student documents");
+      throw new BadRequestError(sm.document.instructorSignatureNotSupported());
     }
 
     // Driving school signature is NOT user-signable - it's auto-embedded when student/guardian signs
     if (mappedSignatureType === "drivingSchool") {
-      throw new BadRequestError(
-        "Driving school signature cannot be added manually. It is automatically embedded when a student or guardian signs the document."
-      );
+      throw new BadRequestError(sm.document.drivingSchoolSignatureAutoEmbedded());
     }
 
     // Validate signature type (only student and guardian signatures are user-signable)
     const VALID_USER_SIGNATURE_TYPES: SignatureType[] = ["student", "guardian1", "guardian2"];
     if (!VALID_USER_SIGNATURE_TYPES.includes(mappedSignatureType)) {
-      throw new BadRequestError(
-        `Invalid signature type: ${signatureType}. Must be one of: ${VALID_USER_SIGNATURE_TYPES.join(", ")}`
-      );
+      throw new BadRequestError(sm.document.invalidSignatureType());
     }
 
     // Check if driving school signature is configured - required before any document can be signed
     const layoutConfig = await getDocumentLayoutConfigService();
     if (!layoutConfig?.signature_file_id) {
-      throw new BadRequestError(
-        "Driving school signature is not configured. Please configure the school signature in document layout settings before signing documents."
-      );
+      throw new BadRequestError(sm.document.drivingSchoolSignatureNotConfigured());
     }
 
     // Validate identity confirmation
     if (options?.confirmedIdentity !== true) {
-      throw new BadRequestError("Identity confirmation is required to sign this document");
+      throw new BadRequestError(sm.document.identityConfirmationRequired());
     }
 
     // Validate signer name for guardian signatures
@@ -1973,7 +2008,7 @@ export async function signStudentDocument(
       (mappedSignatureType === "guardian1" || mappedSignatureType === "guardian2") &&
       !options?.signerName
     ) {
-      throw new BadRequestError("Signer name is required for guardian signatures");
+      throw new BadRequestError(sm.document.signerNameRequired());
     }
 
     const document = await prisma.studentDocument.findUnique({
@@ -2006,20 +2041,21 @@ export async function signStudentDocument(
     }
 
     if (!document.pdf_file_id) {
-      throw new BadRequestError("Document has no PDF file to sign");
+      throw new BadRequestError(sm.document.noPdfToSign());
     }
 
     // Check if this signature type has already been signed
     const alreadySigned = checkSignatureAlreadySigned(document, mappedSignatureType);
     if (alreadySigned) {
-      throw new BadRequestError(
-        `This document has already been signed with a ${mappedSignatureType} signature`
-      );
+      // Instead of throwing an error, sync the document status and return current state
+      // This handles the case where the signature exists but clients don't see it as signed
+      const syncedDocument = await syncDocumentSignatureStatus(documentId, document);
+      return syncedDocument;
     }
 
     const activeVersion = document.template.template_versions[0];
     if (!activeVersion) {
-      throw new BadRequestError("No active template version found");
+      throw new BadRequestError(sm.document.noActiveTemplateVersion());
     }
 
     // Regenerate HTML to check for signature placeholder
@@ -2038,9 +2074,7 @@ export async function signStudentDocument(
       (mappedSignatureType === "guardian1" && renderedContent.includes('data-type="guardian"'));
 
     if (!hasPlaceholder) {
-      throw new BadRequestError(
-        `Document does not have a ${mappedSignatureType} signature placeholder. Cannot sign with this signature type.`
-      );
+      throw new BadRequestError(sm.document.noSignaturePlaceholder(mappedSignatureType));
     }
 
     // STEP 1: Upload signature image to S3 (for audit trail)
@@ -2167,8 +2201,10 @@ export async function signStudentDocument(
       const hasDrivingSchoolPlaceholder = renderedContent.includes('data-type="drivingSchool"');
 
       // Check if guardians are required based on student record
-      const hasGuardian1 = Boolean(document.student.guardian_name);
-      const hasGuardian2 = Boolean(document.student.second_guardian_name);
+      // Guardian signatures only required if student is a minor AND has guardian info
+      const isMinor = calculateIsMinorFromBirthday(document.student.birthday);
+      const hasGuardian1 = isMinor && Boolean(document.student.guardian_name);
+      const hasGuardian2 = isMinor && Boolean(document.student.second_guardian_name);
 
       // Determine what signatures will be present AFTER this update
       const willHaveDrivingSchool =
@@ -2253,6 +2289,140 @@ function checkSignatureAlreadySigned(
     default:
       return false;
   }
+}
+
+/**
+ * Sync document signature status when a signature already exists
+ * This handles the case where a signature was collected but the document
+ * status wasn't properly updated, causing clients to show it as unsigned.
+ *
+ * Instead of throwing an error, this function:
+ * 1. Checks if all required signatures are collected
+ * 2. If so, updates the document status to SIGNED
+ * 3. Returns the document with correct status for client sync
+ */
+async function syncDocumentSignatureStatus(documentId: string, document: any) {
+  // Get the active template version content
+  const activeVersion = document.template?.template_versions?.[0];
+  const templateContent = activeVersion?.template_content || document.template?.template_content;
+
+  // Convert template content to check placeholders
+  let renderedContent = "";
+  let templateProcessingFailed = false;
+
+  if (templateContent) {
+    try {
+      const tipTapDoc = jsonToTipTapDocument(templateContent);
+      renderedContent = processTipTapTemplate(
+        tipTapDoc,
+        document.variables_data as Record<string, any>
+      );
+    } catch (error) {
+      console.warn(`Failed to process template for signature sync: ${error}`);
+      templateProcessingFailed = true;
+    }
+  } else {
+    templateProcessingFailed = true;
+  }
+
+  // Check if guardians are required based on student record
+  // Guardian signatures only required if student is a minor AND has guardian info
+  const isMinor = calculateIsMinorFromBirthday(document.student?.birthday);
+  const hasGuardian1 = isMinor && Boolean(document.student?.guardian_name);
+  const hasGuardian2 = isMinor && Boolean(document.student?.second_guardian_name);
+
+  // Check what signatures exist in the document
+  const hasDrivingSchool = Boolean(document.signature_file_id);
+  const hasStudent = Boolean(document.student_signature_file_id);
+  const hasGuardian1Sig = Boolean(document.guardian1_signature_file_id);
+  const hasGuardian2Sig = Boolean(document.guardian2_signature_file_id);
+
+  let allSignaturesCollected = false;
+
+  if (!templateProcessingFailed && renderedContent) {
+    // Check which signature placeholders exist in template
+    const hasStudentPlaceholder = renderedContent.includes('data-type="student"');
+    const hasGuardian1Placeholder =
+      renderedContent.includes('data-type="guardian1"') ||
+      renderedContent.includes('data-type="guardian"');
+    const hasGuardian2Placeholder = renderedContent.includes('data-type="guardian2"');
+    const hasDrivingSchoolPlaceholder = renderedContent.includes('data-type="drivingSchool"');
+
+    // Check if all required signatures are collected
+    allSignaturesCollected =
+      (!hasDrivingSchoolPlaceholder || hasDrivingSchool) &&
+      (!hasStudentPlaceholder || hasStudent) &&
+      (!(hasGuardian1Placeholder && hasGuardian1) || hasGuardian1Sig) &&
+      (!(hasGuardian2Placeholder && hasGuardian2) || hasGuardian2Sig);
+  } else {
+    // Fallback: If template processing failed, use simpler logic
+    // Consider all signatures collected if:
+    // - Student signature exists (always required if signature_required is true)
+    // - Guardian signatures exist if student has guardians
+    if (document.signature_required) {
+      const studentSignatureOk = hasStudent;
+      const guardian1Ok = !hasGuardian1 || hasGuardian1Sig;
+      const guardian2Ok = !hasGuardian2 || hasGuardian2Sig;
+      allSignaturesCollected = studentSignatureOk && guardian1Ok && guardian2Ok;
+    } else {
+      // If signature not required, consider it complete
+      allSignaturesCollected = true;
+    }
+  }
+
+  // If all signatures are collected but status isn't SIGNED, update it
+  const needsStatusUpdate =
+    allSignaturesCollected && document.status !== StudentDocumentStatus.SIGNED;
+
+  console.log(
+    `[syncDocumentSignatureStatus] Document ${documentId}: allSignaturesCollected=${allSignaturesCollected}, currentStatus=${document.status}, needsStatusUpdate=${needsStatusUpdate}`
+  );
+
+  if (needsStatusUpdate) {
+    console.log(`[syncDocumentSignatureStatus] Updating document ${documentId} status to SIGNED`);
+    const updatedDocument = await prisma.studentDocument.update({
+      where: { id: documentId },
+      data: {
+        status: StudentDocumentStatus.SIGNED,
+        // Also set signed_at if not already set
+        ...(document.signed_at ? {} : { signed_at: new Date() }),
+      },
+      include: {
+        student: {
+          include: {
+            branch: true,
+          },
+        },
+        template: true,
+        pdf_file: true,
+      },
+    });
+    return updatedDocument;
+  }
+
+  // Return the current document without changes
+  // Re-fetch to ensure we have all includes
+  console.log(
+    `[syncDocumentSignatureStatus] Returning current document ${documentId} (no status update needed)`
+  );
+  const currentDocument = await prisma.studentDocument.findUnique({
+    where: { id: documentId },
+    include: {
+      student: {
+        include: {
+          branch: true,
+        },
+      },
+      template: true,
+      pdf_file: true,
+    },
+  });
+
+  if (!currentDocument) {
+    throw new NotFoundError(`Document ${documentId} not found during sync`);
+  }
+
+  return currentDocument;
 }
 
 /**
@@ -2407,7 +2577,14 @@ export async function getStudentDocuments(
             branch: true,
           },
         },
-        template: true,
+        template: {
+          include: {
+            template_versions: {
+              where: { is_active: true },
+              take: 1,
+            },
+          },
+        },
       },
     }),
     // Get all document types with their descriptions (excluding OTHER as it's a catch-all)
@@ -2422,11 +2599,95 @@ export async function getStudentDocuments(
     ),
   ]);
 
-  // Add translated document_type to each document
-  const documentsWithTranslation = documents.map(doc => ({
-    ...doc,
-    document_type_translated: getDocumentTypeLabel(doc.document_type, language),
-  }));
+  // Add translated document_type and signature counts to each document
+  const documentsWithTranslation = documents.map(doc => {
+    // Calculate signature counts based on template placeholders
+    // This matches the logic in getDocumentsForSignSession for consistency
+    let requiredSignaturesCount = 0;
+    let completedSignaturesCount = 0;
+
+    // Archived documents should NEVER need signatures - skip calculation entirely
+    if (doc.archived_at) {
+      // Archived documents have 0 required signatures
+      requiredSignaturesCount = 0;
+      completedSignaturesCount = 0;
+    } else if (doc.signature_required) {
+      // Get active template version content
+      const activeVersion = doc.template?.template_versions?.[0];
+      const templateContent = activeVersion?.template_content || doc.template?.template_content;
+
+      // Check if student is a minor - guardian signatures only required for minors
+      const isMinor = calculateIsMinorFromBirthday(doc.student?.birthday);
+
+      // Check if student has guardians (only relevant if student is a minor)
+      const hasGuardian1 = isMinor && Boolean(doc.student?.guardian_name);
+      const hasGuardian2 = isMinor && Boolean(doc.student?.second_guardian_name);
+
+      if (templateContent) {
+        try {
+          // Get all signature placeholders from the template
+          const placeholders = getAllSignaturePlaceholders(templateContent as any);
+
+          // Count required signatures based on UNIQUE placeholder types
+          // Templates may have multiple placeholders of the same type, but we only track
+          // one signature per type (student, guardian1, guardian2)
+          // drivingSchool is auto-embedded, not user-signable
+          // Guardian signatures only required if student is a minor AND has a guardian
+          const countedTypes = new Set<string>();
+          for (const placeholder of placeholders) {
+            if (placeholder.type === "student" && !countedTypes.has("student")) {
+              countedTypes.add("student");
+              requiredSignaturesCount++;
+            } else if (
+              (placeholder.type === "guardian1" || placeholder.type === "guardian") &&
+              hasGuardian1 &&
+              !countedTypes.has("guardian1")
+            ) {
+              countedTypes.add("guardian1");
+              requiredSignaturesCount++;
+            } else if (
+              placeholder.type === "guardian2" &&
+              hasGuardian2 &&
+              !countedTypes.has("guardian2")
+            ) {
+              countedTypes.add("guardian2");
+              requiredSignaturesCount++;
+            }
+            // drivingSchool placeholders are NOT counted - they're auto-embedded
+          }
+        } catch (error) {
+          // Fallback: if signature is required but can't parse template, assume 1
+          console.warn(`Failed to parse template placeholders for document ${doc.id}:`, error);
+          requiredSignaturesCount = 1;
+        }
+      } else {
+        // No template content, but signature is required - assume at least 1
+        requiredSignaturesCount = 1;
+      }
+
+      // Count completed signatures based on signature file IDs
+      if (doc.student_signature_file_id) {
+        completedSignaturesCount++;
+      }
+      if (doc.guardian1_signature_file_id) {
+        completedSignaturesCount++;
+      }
+      if (doc.guardian2_signature_file_id) {
+        completedSignaturesCount++;
+      }
+      // Also check legacy signature_file_id if student_signature_file_id is not set
+      if (!doc.student_signature_file_id && doc.signature_file_id) {
+        completedSignaturesCount++;
+      }
+    }
+
+    return {
+      ...doc,
+      document_type_translated: getDocumentTypeLabel(doc.document_type, language),
+      required_signatures_count: requiredSignaturesCount,
+      completed_signatures_count: completedSignaturesCount,
+    };
+  });
 
   return {
     documents: documentsWithTranslation,

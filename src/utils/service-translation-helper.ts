@@ -236,6 +236,9 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
       systemRoleProtected: () => tError("role.system_role_protected"),
       nameExists: () => tError("role.name_exists"),
       hasUsers: () => tError("role.has_users"),
+      somePermissionsNotFound: () => tError("role.some_permissions_not_found"),
+      onlySuperAdminCanEditSystemRoles: () => tError("role.only_super_admin_can_edit_system_roles"),
+      systemRolesCannotBeDeleted: () => tError("role.system_roles_cannot_be_deleted"),
     },
 
     // =========================================================================
@@ -286,6 +289,18 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
       activeDocumentExists: () => tError("document.active_document_exists"),
       mustBeGeneratedToSign: () => tError("document.must_be_generated_to_sign"),
       noPdfFile: () => tError("document.no_pdf_file"),
+      noPdfToSign: () => tError("document.no_pdf_to_sign"),
+      instructorSignatureNotSupported: () => tError("document.instructor_signature_not_supported"),
+      drivingSchoolSignatureAutoEmbedded: () =>
+        tError("document.driving_school_signature_auto_embedded"),
+      invalidSignatureType: () => tError("document.invalid_signature_type"),
+      drivingSchoolSignatureNotConfigured: () =>
+        tError("document.driving_school_signature_not_configured"),
+      identityConfirmationRequired: () => tError("document.identity_confirmation_required"),
+      signerNameRequired: () => tError("document.signer_name_required"),
+      alreadySignedWithType: () => tError("document.already_signed_with_type"),
+      noSignaturePlaceholder: (signatureType: string) =>
+        tError("document.no_signature_placeholder", { signatureType }),
       downloadUrlFailed: () => tError("document.download_url_failed"),
       autoGenerationFailed: () => tError("document.auto_generation_failed"),
       signatureFileRequired: () => tError("document.signature_file_required"),

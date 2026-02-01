@@ -624,3 +624,28 @@ export interface CostEstimateEmailData {
   /** Language for localized content */
   language?: "de" | "en";
 }
+
+// ==========================================
+// ACCOUNT DELETION REQUEST EMAIL TYPES
+// ==========================================
+
+/**
+ * Account deletion request email data
+ * Sent to admins when a user requests account deletion
+ */
+export interface AccountDeletionRequestEmailData {
+  /** User's full name */
+  userName: string;
+  /** User's email address */
+  userEmail: string;
+  /** User type (student/instructor) */
+  userType: "student" | "instructor";
+  /** Request timestamp (formatted) */
+  requestDate: string;
+  /** Optional reason provided by user */
+  reason?: string;
+  /** Admin panel URL to manage the account */
+  adminPanelUrl?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}

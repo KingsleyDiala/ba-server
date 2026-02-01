@@ -505,17 +505,15 @@ export async function createRoleWithPermissions(
   data: CreateRoleData,
   language: string = "de"
 ): Promise<RoleWithPermissions> {
+  const sm = createServiceMessages(language);
+
   // Check if role name already exists
   const existingRole = await prisma.role.findFirst({
     where: { name: data.name, deleted_at: null },
   });
 
   if (existingRole) {
-    throw new BadRequestError(
-      language === "de"
-        ? "Eine Rolle mit diesem Namen existiert bereits"
-        : "A role with this name already exists"
-    );
+    throw new BadRequestError(sm.role.nameExists());
   }
 
   // Verify all permission IDs exist
@@ -524,11 +522,7 @@ export async function createRoleWithPermissions(
   });
 
   if (permissions.length !== data.permission_ids.length) {
-    throw new BadRequestError(
-      language === "de"
-        ? "Einige Berechtigungen wurden nicht gefunden"
-        : "Some permissions not found"
-    );
+    throw new BadRequestError(sm.role.somePermissionsNotFound());
   }
 
   // Create the role (custom roles have is_system = false by default)
@@ -570,13 +564,15 @@ export async function updateRoleService(
   accountId: string,
   language: string = "de"
 ): Promise<RoleWithPermissions> {
+  const sm = createServiceMessages(language);
+
   // Get the role
   const role = await prisma.role.findFirst({
     where: { id: roleId, deleted_at: null },
   });
 
   if (!role) {
-    throw new NotFoundError(language === "de" ? "Rolle nicht gefunden" : "Role not found");
+    throw new NotFoundError(sm.role.notFound());
   }
 
   // Check if it's a system role - only SUPER_ADMIN can edit
@@ -585,11 +581,7 @@ export async function updateRoleService(
     const isSuperAdmin = accountRoles.roles.some(r => r.name === ROLES.SUPER_ADMIN);
 
     if (!isSuperAdmin) {
-      throw new BadRequestError(
-        language === "de"
-          ? "Nur Super-Administratoren können Systemrollen bearbeiten"
-          : "Only super administrators can edit system roles"
-      );
+      throw new BadRequestError(sm.role.onlySuperAdminCanEditSystemRoles());
     }
   }
 
@@ -600,11 +592,7 @@ export async function updateRoleService(
     });
 
     if (existingRole) {
-      throw new BadRequestError(
-        language === "de"
-          ? "Eine Rolle mit diesem Namen existiert bereits"
-          : "A role with this name already exists"
-      );
+      throw new BadRequestError(sm.role.nameExists());
     }
   }
 
@@ -625,11 +613,7 @@ export async function updateRoleService(
     });
 
     if (permissions.length !== data.permission_ids.length) {
-      throw new BadRequestError(
-        language === "de"
-          ? "Einige Berechtigungen wurden nicht gefunden"
-          : "Some permissions not found"
-      );
+      throw new BadRequestError(sm.role.somePermissionsNotFound());
     }
 
     // Use transaction to ensure atomicity of permission updates
@@ -665,6 +649,8 @@ export async function updateRoleService(
  * Delete a role (only custom roles can be deleted)
  */
 export async function deleteRoleService(roleId: string, language: string = "de"): Promise<void> {
+  const sm = createServiceMessages(language);
+
   // Get the role
   const role = await prisma.role.findFirst({
     where: { id: roleId, deleted_at: null },
@@ -676,25 +662,17 @@ export async function deleteRoleService(roleId: string, language: string = "de")
   });
 
   if (!role) {
-    throw new NotFoundError(language === "de" ? "Rolle nicht gefunden" : "Role not found");
+    throw new NotFoundError(sm.role.notFound());
   }
 
   // Check if it's a system role
   if (role.is_system) {
-    throw new BadRequestError(
-      language === "de"
-        ? "Systemrollen können nicht gelöscht werden"
-        : "System roles cannot be deleted"
-    );
+    throw new BadRequestError(sm.role.systemRolesCannotBeDeleted());
   }
 
   // Check if role has assigned users
   if (role.accounts.length > 0) {
-    throw new BadRequestError(
-      language === "de"
-        ? "Rolle kann nicht gelöscht werden, da sie Benutzern zugewiesen ist"
-        : "Role cannot be deleted because it is assigned to users"
-    );
+    throw new BadRequestError(sm.role.hasUsers());
   }
 
   // Soft delete the role

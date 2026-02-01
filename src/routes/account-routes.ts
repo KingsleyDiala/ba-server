@@ -24,6 +24,7 @@ import {
   verifyStudentEmail,
   setInitialPassword,
   resendVerificationEmail,
+  requestAccountDeletion,
 } from "../controllers/account-controller.js";
 import {
   getNotificationPreferences,
@@ -125,6 +126,9 @@ router.patch("/push-token", authenticate, pushTokenLimiter, validatePushToken, u
 // Notification preferences
 router.get("/notification-preferences", authenticate, getNotificationPreferences);
 router.put("/notification-preferences", authenticate, updateNotificationPreferences);
+
+// Account deletion request (user-initiated)
+router.post("/request-deletion", authenticate, requestAccountDeletion);
 
 // Entity-related routes
 router.post("/entity", authenticate, validateRoleAssignment, createAccountForEntity);

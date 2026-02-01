@@ -92,7 +92,6 @@ async function sendEmail(options: {
       return { status: "sent" };
     }
 
-    console.log(`📧 Email sent to ${recipientEmail} (${subject})`);
     return { status: "sent", messageId: data?.id };
   } catch (err) {
     console.error("📧 Email send exception:", err);
@@ -494,7 +493,6 @@ export async function sendReceiptEmailService(params: {
       ],
     });
 
-    console.log(`📧 Receipt email sent to ${email} (${receiptNumber})`);
     return { status: result.status };
   } catch (err) {
     console.error("📧 Failed to send receipt email:", err);

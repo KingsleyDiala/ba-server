@@ -208,6 +208,10 @@ jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", ()
       },
     },
   })),
+  createTranslationHelpers: jest.fn(() => ({
+    tSuccess: (key: string) => `Success: ${key}`,
+    tError: (key: string) => `Error: ${key}`,
+  })),
 }));
 
 // Mock app error

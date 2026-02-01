@@ -116,6 +116,9 @@
     "confirmed": "Termin erfolgreich bestätigt",
     "deleted": "Termin erfolgreich gelöscht",
     "deleted_multiple": "Termine erfolgreich gelöscht",
+    "lesson_offer_declined": "Fahrstundenangebot wurde abgelehnt",
+    "reschedule_approved": "Verschiebung wurde bestätigt",
+    "reschedule_rejected": "Verschiebung wurde abgelehnt",
     "lesson_started": "Fahrstunde erfolgreich gestartet",
     "lesson_completed": "Fahrstunde erfolgreich abgeschlossen",
     "student_marked_no_show": "Schüler als nicht erschienen markiert",
@@ -133,7 +136,10 @@
     "signed": "Dokument erfolgreich signiert",
     "auto_generated": "Dokumente erfolgreich automatisch generiert",
     "bulk_status_updated": "Status von {{count}} Vorlage(n) erfolgreich aktualisiert",
-    "bulk_branches_assigned": "Filialen erfolgreich zu {{count}} Vorlage(n) hinzugefügt"
+    "bulk_branches_assigned": "Filialen erfolgreich zu {{count}} Vorlage(n) hinzugefügt",
+    "signSessionCreated": "Signatursitzung erfolgreich erstellt",
+    "signSessionInvalidated": "Signatursitzung erfolgreich ungültig gemacht",
+    "documentSigned": "Dokument erfolgreich signiert"
   },
   "notification": {
     "documents_generated_title": "Dokumente erstellt",
@@ -382,5 +388,16 @@
     "presets_retrieved": "Absender-Vorlagen erfolgreich abgerufen",
     "options_retrieved": "Absender-Optionen erfolgreich abgerufen",
     "default_set": "Standard-Absender erfolgreich aktualisiert"
+  },
+  "booking": {
+    "lesson_offer_created": "Fahrstundenangebot wurde erstellt und an den Fahrschüler gesendet",
+    "lesson_offer_accepted": "Fahrstundenangebot wurde angenommen",
+    "reschedule_request_created": "Verschiebungsanfrage wurde erstellt und an den Fahrschüler gesendet",
+    "reschedule_request_withdrawn": "Verschiebungsanfrage wurde zurückgezogen",
+    "appointment_request_created": "Terminanfrage erstellt. Wartet auf Genehmigung.",
+    "appointment_approved_and_created": "Termin wurde genehmigt und erstellt.",
+    "instructor_approval_granted": "Genehmigung erteilt. Wartet noch auf Fahrschüler-Genehmigung.",
+    "student_approval_granted": "Genehmigung erteilt. Wartet noch auf Fahrlehrer-Genehmigung.",
+    "appointment_request_rejected": "Terminanfrage abgelehnt."
   }
 }

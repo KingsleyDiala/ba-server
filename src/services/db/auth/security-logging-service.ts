@@ -508,12 +508,7 @@ export async function logTokenRefreshSuccess(
         timestamp: new Date().toISOString(),
       },
     });
-
-    logger.debug("Token refreshed successfully", {
-      accountId,
-      sessionId,
-      tokenFamily,
-    });
+    // Note: Audit log captures this event - debug log disabled to reduce console noise
   } catch (err) {
     logger.error("Failed to log token refresh success", { error: err, accountId });
   }

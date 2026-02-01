@@ -52,6 +52,7 @@ import fileUploadRouter from "@/routes/fahrschule/files-routes.js";
 import featuredImageRouter from "@/routes/fahrschule/featured-image-routes.js";
 import { env } from "@/config/env.js";
 import documentRoutes from "@/routes/document-routes.js";
+import documentSignSessionRoutes from "@/routes/document-sign-session-routes.js";
 import auditRoutes from "@/routes/audit-routes.js";
 import notificationRoutes from "@/routes/notification-routes.js";
 import bookingRequestRoutes from "@/routes/fahrschule/bookingRequestRoutes.js";
@@ -158,6 +159,7 @@ export function createServer() {
 
   app.use("/api/v1/fahrschule/files", customLimiter, fileUploadRouter);
   app.use("/api/v1/documents", customLimiter, documentRoutes);
+  app.use("/api/v1/document-sign-sessions", customLimiter, documentSignSessionRoutes);
   app.use("/api/v1/audit", customLimiter, auditRoutes);
   app.use("/api/v1/notifications", customLimiter, notificationRoutes);
 

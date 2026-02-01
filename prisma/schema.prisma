@@ -162,6 +162,9 @@ model Account {
   // Trusted Devices (for 2FA bypass)
   trusted_devices TrustedDevice[]
 
+  // Document Sign Sessions
+  document_sign_sessions_issued DocumentSignSession[] @relation("DocumentSignSessionIssuedBy")
+
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
   @@map("accounts")
@@ -434,6 +437,7 @@ model Student {
   cost_estimates             CostEstimate[]
   instructor_notes           InstructorStudentNote[]
   stripe_customer            StripeCustomer?              @relation("StudentStripeCustomer")
+  document_sign_sessions     DocumentSignSession[]
 
   // Guardian information (required for minors)
   guardian_name         String? @db.VarChar(200)
@@ -616,6 +620,7 @@ model Branch {
   document_templates            DocumentTemplate[]  @relation("BranchToDocumentTemplate")
   contacts                      Contact[]
   contact_tags                  ContactTag[]
+  document_sign_sessions        DocumentSignSession[] @relation("DocumentSignSessionBranch")
 }
 
 model File {
@@ -1181,6 +1186,30 @@ model DocumentAuditLog {
   @@index([action, created_at])
 }
 
+model DocumentSignSession {
+  id            String                      @id @default(uuid())
+  student_id    String
+  document_ids  String[] // Array of document IDs to be signed
+  issued_by     String // Account ID of the user who created this session
+  branch_id     String
+  jti           String                      @unique @db.VarChar(100) // JWT ID for token validation
+  status        DocumentSignSessionStatus   @default(ACTIVE)
+  expires_at    DateTime                    @db.Timestamp(6)
+  accessed_at   DateTime?                   @db.Timestamp(6) // When the token was first accessed
+  used_at       DateTime?                   @db.Timestamp(6) // When signing was completed
+  invalidated_at DateTime?                  @db.Timestamp(6) // If manually invalidated
+  created_at    DateTime                    @default(now()) @db.Timestamp(6)
+  updated_at    DateTime                    @updatedAt @db.Timestamp(6)
+
+  student       Student                     @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  issued_by_account Account                 @relation("DocumentSignSessionIssuedBy", fields: [issued_by], references: [id])
+  branch        Branch                      @relation("DocumentSignSessionBranch", fields: [branch_id], references: [id])
+
+  @@index([student_id])
+  @@index([issued_by])
+  @@index([expires_at])
+}
+
 model DocumentCategory {
   id          String    @id @default(uuid())
   name        String    @unique @db.VarChar(100)
@@ -1235,6 +1264,11 @@ model CompanySettings {
   registration_number String? @db.VarChar(100) // Handelsregisternummer
   registration_court  String? @db.VarChar(200) // Registergericht
   managing_directors  String? @db.VarChar(500) // Geschaeftsfuehrer (comma-separated)
+
+  // Legal Document URLs (for mobile app compliance)
+  privacy_policy_url    String? @db.VarChar(500) // Datenschutzerklärung URL
+  terms_of_service_url  String? @db.VarChar(500) // AGB URL
+  imprint_url           String? @db.VarChar(500) // Impressum URL
 
   // Social Media
   facebook_url  String? @db.VarChar(300)
@@ -2458,6 +2492,14 @@ enum BulkRegenerationStatus {
   CANCELLED
 }
 
+enum DocumentSignSessionStatus {
+  ACTIVE
+  IN_USE
+  USED
+  INVALIDATED
+  EXPIRED
+}
+
 enum DocumentType {
   TRAINING_CONTRACT
   TERMS_AND_CONDITIONS
@@ -3673,6 +3715,8 @@ model Customer {
   @@index([business_id])
   @@index([status])
   @@index([contact_id])
+  @@index([email])
+  @@index([name])
   @@map("customers")
 }
 
@@ -3845,6 +3889,7 @@ model StandaloneInvoice {
   @@index([customer_id])
   @@index([issue_date])
   @@index([due_date])
+  @@index([status, due_date])
   @@map("standalone_invoices")
 }
 

@@ -676,6 +676,10 @@ function extractLocationInfo(ip: string): {
   }
 }
 
+// Session expiry constants
+const SESSION_EXPIRY_WEB = 24 * 60 * 60 * 1000; // 24 hours for web
+const SESSION_EXPIRY_MOBILE = 30 * 24 * 60 * 60 * 1000; // 30 days for mobile (matches refresh token)
+
 // Complete login flow - creates session, device session, and login log
 async function completeLoginFlowService(
   req: Request,
@@ -697,12 +701,17 @@ async function completeLoginFlowService(
   const deviceInfo = extractDeviceInfo(user_agent);
   const locationInfo = extractLocationInfo(ip_address);
 
+  // Session expiry should match refresh token expiry for consistent behavior
+  // Mobile: 30 days, Web: 24 hours
+  const sessionExpiry = isMobile ? SESSION_EXPIRY_MOBILE : SESSION_EXPIRY_WEB;
+
   // Create session
   const session = await createSessionService({
     account_id,
     device_id,
     ip_address,
     user_agent,
+    expires_in: sessionExpiry,
   });
 
   // Generate token pair (access + refresh tokens)

@@ -3,6 +3,7 @@
  * Handles HTTP requests for issue reporting
  */
 
+import crypto from "crypto";
 import { Request, Response } from "express";
 import expressAsyncHandler from "express-async-handler";
 import {
@@ -257,10 +258,19 @@ export const deleteIssueReport = expressAsyncHandler(async (req: Request, res: R
 export const handleJiraWebhook = expressAsyncHandler(async (req: Request, res: Response) => {
   const webhookSecret = process.env.JIRA_WEBHOOK_SECRET;
 
-  // Validate webhook secret if configured
+  // Validate webhook secret if configured using timing-safe comparison
   if (webhookSecret) {
-    const providedSecret = req.headers["x-jira-webhook-secret"] as string;
-    if (providedSecret !== webhookSecret) {
+    const providedSecret = (req.headers["x-jira-webhook-secret"] as string) || "";
+    const secretBuffer = Buffer.from(webhookSecret);
+    const providedBuffer = Buffer.from(providedSecret);
+
+    // Check length first, then use timing-safe comparison
+    // If lengths differ, we still need to do a comparison to maintain constant time
+    const isValid =
+      secretBuffer.length === providedBuffer.length &&
+      crypto.timingSafeEqual(secretBuffer, providedBuffer);
+
+    if (!isValid) {
       logger.warn("Jira webhook received with invalid secret");
       res.status(401).json({ success: false, message: "Unauthorized" });
       return;

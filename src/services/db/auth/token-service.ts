@@ -350,11 +350,25 @@ export async function refreshTokens(
       throw new UnauthorizedError(serviceMessages.auth.sessionNotFound());
     }
 
-    // Revoke current refresh token (rotation)
-    await prisma.refreshToken.update({
-      where: { id: refreshTokenRecord.id },
-      data: { is_revoked: true },
-    });
+    // Calculate new session expiry (sliding window)
+    // Session should last as long as refresh token from this point
+    const refreshTokenExpiryMs = isMobile
+      ? REFRESH_TOKEN_EXPIRY_MS_MOBILE
+      : REFRESH_TOKEN_EXPIRY_MS_WEB;
+    const newSessionExpiry = new Date(Date.now() + refreshTokenExpiryMs);
+
+    // Revoke current refresh token (rotation) and extend session expiry
+    await Promise.all([
+      prisma.refreshToken.update({
+        where: { id: refreshTokenRecord.id },
+        data: { is_revoked: true },
+      }),
+      // Extend session expiry on each refresh (sliding window)
+      prisma.session.update({
+        where: { id: session.id },
+        data: { expires_at: newSessionExpiry },
+      }),
+    ]);
 
     // Generate new token pair with same token family
     return await generateTokenPair(payload.account_id, payload.session_id, {

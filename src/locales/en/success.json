@@ -116,6 +116,9 @@
     "confirmed": "Appointment confirmed successfully",
     "deleted": "Appointment deleted successfully",
     "deleted_multiple": "Appointments deleted successfully",
+    "lesson_offer_declined": "Lesson offer has been declined",
+    "reschedule_approved": "Reschedule has been approved",
+    "reschedule_rejected": "Reschedule has been rejected",
     "lesson_started": "Driving lesson started successfully",
     "lesson_completed": "Driving lesson completed successfully",
     "student_marked_no_show": "Student marked as no-show",
@@ -133,7 +136,10 @@
     "signed": "Document signed successfully",
     "auto_generated": "Documents auto-generated successfully",
     "bulk_status_updated": "Successfully updated status of {{count}} template(s)",
-    "bulk_branches_assigned": "Successfully assigned branches to {{count}} template(s)"
+    "bulk_branches_assigned": "Successfully assigned branches to {{count}} template(s)",
+    "signSessionCreated": "Sign session successfully created",
+    "signSessionInvalidated": "Sign session successfully invalidated",
+    "documentSigned": "Document signed successfully"
   },
   "notification": {
     "documents_generated_title": "Documents Generated",
@@ -377,5 +383,16 @@
     "presets_retrieved": "Sender presets retrieved successfully",
     "options_retrieved": "Sender options retrieved successfully",
     "default_set": "Default sender preset updated successfully"
+  },
+  "booking": {
+    "lesson_offer_created": "Lesson offer has been created and sent to the student",
+    "lesson_offer_accepted": "Lesson offer has been accepted",
+    "reschedule_request_created": "Reschedule request has been created and sent to the student",
+    "reschedule_request_withdrawn": "Reschedule request has been withdrawn",
+    "appointment_request_created": "Appointment request created. Awaiting approval.",
+    "appointment_approved_and_created": "Appointment has been approved and created.",
+    "instructor_approval_granted": "Approval granted. Still waiting for student approval.",
+    "student_approval_granted": "Approval granted. Still waiting for instructor approval.",
+    "appointment_request_rejected": "Appointment request rejected."
   }
 }

@@ -7,6 +7,8 @@
 import type Stripe from "stripe";
 import prisma from "../../prismaClient.js";
 import { getStripeClient, validateStripeEnabled } from "./stripe-client.js";
+import { updatePaymentIntentStatus } from "./stripe-payment-service.js";
+import { processTerminalPaymentCapture } from "./stripe-webhook-service.js";
 import { AppError } from "../../middleware/appError.js";
 import { logger } from "../../utils/logger.js";
 
@@ -246,6 +248,10 @@ export async function deleteTerminalLocation(locationId: string): Promise<void> 
 /**
  * Captures a Terminal payment after successful tap
  * Called after the mobile SDK has collected the payment method
+ *
+ * This endpoint is idempotent - if the payment is already captured,
+ * it returns success with the captured amount instead of an error.
+ * This prevents issues with retries and network failures.
  */
 export async function captureTerminalPayment(
   paymentIntentId: string
@@ -257,18 +263,122 @@ export async function captureTerminalPayment(
   try {
     const paymentIntent = await stripe.paymentIntents.capture(paymentIntentId);
 
+    // Update database status to SUCCEEDED
+    try {
+      await updatePaymentIntentStatus(paymentIntentId, paymentIntent);
+      logger.info("Payment intent status updated in database", {
+        paymentIntentId,
+        status: paymentIntent.status,
+      });
+    } catch (dbError) {
+      // Log but don't fail - the capture succeeded on Stripe
+      logger.warn("Failed to update payment intent status in database", {
+        paymentIntentId,
+        error: dbError instanceof Error ? dbError.message : String(dbError),
+      });
+    }
+
+    // Process payment record creation and send receipt email
+    // This ensures PaymentRecords exist and receipts are sent without relying on webhooks
+    try {
+      const processResult = await processTerminalPaymentCapture(paymentIntentId);
+      if (processResult.success) {
+        logger.info("Terminal payment processed successfully", {
+          paymentIntentId,
+          paymentRecordId: processResult.paymentRecordId,
+        });
+      } else {
+        logger.warn("Terminal payment processing returned non-success", {
+          paymentIntentId,
+          error: processResult.error,
+        });
+      }
+    } catch (processError) {
+      // Log but don't fail - the capture succeeded on Stripe
+      logger.warn("Failed to process terminal payment (PaymentRecord/email)", {
+        paymentIntentId,
+        error: processError instanceof Error ? processError.message : String(processError),
+      });
+    }
+
     return {
       status: paymentIntent.status,
       amountCaptured: paymentIntent.amount_received / 100, // Convert from cents
     };
   } catch (error) {
     const stripeError = error as Stripe.errors.StripeError;
-    logger.error("Failed to capture terminal payment:", new Error(stripeError.message));
 
+    // Handle idempotent capture - if already captured, return success
+    // This prevents errors when retries occur after successful capture
     if (stripeError.code === "payment_intent_unexpected_state") {
-      throw new AppError("Payment has already been processed", 400);
+      try {
+        // Retrieve the payment intent to check its actual state
+        const existingPI = await stripe.paymentIntents.retrieve(paymentIntentId);
+
+        if (existingPI.status === "succeeded") {
+          logger.info("Payment already captured, returning success (idempotent)", {
+            paymentIntentId,
+            status: existingPI.status,
+          });
+
+          // Also update database status in case it was missed
+          try {
+            await updatePaymentIntentStatus(paymentIntentId, existingPI);
+            logger.info("Payment intent status synced in database (idempotent)", {
+              paymentIntentId,
+              status: existingPI.status,
+            });
+          } catch (dbError) {
+            // Log but don't fail - we're just syncing
+            logger.warn("Failed to sync payment intent status in database", {
+              paymentIntentId,
+              error: dbError instanceof Error ? dbError.message : String(dbError),
+            });
+          }
+
+          // Process payment record creation and send receipt email (idempotent)
+          // This ensures PaymentRecords and receipts are created even on retry
+          try {
+            const processResult = await processTerminalPaymentCapture(paymentIntentId);
+            if (processResult.success) {
+              logger.info("Terminal payment processed successfully (idempotent)", {
+                paymentIntentId,
+                paymentRecordId: processResult.paymentRecordId,
+              });
+            } else {
+              logger.warn("Terminal payment processing returned non-success (idempotent)", {
+                paymentIntentId,
+                error: processResult.error,
+              });
+            }
+          } catch (processError) {
+            // Log but don't fail - the capture succeeded on Stripe
+            logger.warn("Failed to process terminal payment (idempotent)", {
+              paymentIntentId,
+              error: processError instanceof Error ? processError.message : String(processError),
+            });
+          }
+
+          return {
+            status: existingPI.status,
+            amountCaptured: existingPI.amount_received / 100,
+          };
+        }
+
+        // If not succeeded, it's in an unexpected state (canceled, etc.)
+        logger.error("Payment in unexpected state:", new Error(`Status: ${existingPI.status}`));
+        throw new AppError(`Payment is in unexpected state: ${existingPI.status}`, 400);
+      } catch (retrieveError) {
+        // If we can't retrieve, throw the original error
+        if (retrieveError instanceof AppError) {
+          throw retrieveError;
+        }
+        logger.error("Failed to retrieve payment intent:", new Error(stripeError.message));
+        throw new AppError("Payment has already been processed", 400);
+      }
     }
 
+    logger.error("Failed to capture terminal payment:", new Error(stripeError.message));
     throw new AppError("Failed to capture payment", 500);
   }
 }

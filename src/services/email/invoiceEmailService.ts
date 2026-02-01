@@ -157,8 +157,6 @@ async function sendInvoiceEmail(options: InvoiceEmailOptions): Promise<EmailResu
       };
     }
 
-    console.log(`✅ Email sent successfully. Message ID: ${data?.id}`);
-
     // Update invoice sent_at timestamp if this is the first send
     if (templateType === "invoice" && !invoice.sent_at) {
       await prisma.trainingInvoice.update({

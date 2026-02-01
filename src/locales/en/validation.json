@@ -48,6 +48,8 @@
     "required": "ID is required",
     "invalid_format": "Invalid ID format",
     "uuid_required": "ID must be a valid UUID",
+    "student_id_required": "student_id is required",
+    "duration_minutes_required": "duration_minutes is required",
     "entity_id_required": "Entity ID is required",
     "student_id_required": "Student ID is required",
     "resource_id_required": "Resource ID is required",
@@ -132,10 +134,37 @@
   },
   "token": {
     "reset_token_required": "Reset token is required",
-    "verification_token_required": "Verification token is required"
+    "verification_token_required": "Verification token is required",
+    "setup_token_required": "Setup token is required"
   },
   "attendance": {
     "status_invalid": "Status must be one of: {{statuses}}",
     "at_least_one_update_required": "At least one update is required"
+  },
+  "invoice": {
+    "student_id_required": "student_id is required",
+    "student_id_must_be_uuid": "student_id must be a valid UUID",
+    "invoice_type_required": "Invoice type is required",
+    "invoice_type_invalid": "Invoice type must be one of: {{types}}",
+    "status_invalid": "Status must be one of: {{statuses}}",
+    "line_items_required": "At least one line item is required",
+    "line_items_must_be_array": "Line items must be an array",
+    "line_item_description_required": "Line item description is required",
+    "line_item_quantity_required": "Line item quantity is required",
+    "line_item_quantity_must_be_positive": "Line item quantity must be positive",
+    "line_item_unit_price_required": "Unit price is required",
+    "line_item_unit_price_must_be_positive": "Unit price must be positive",
+    "void_reason_required": "Void reason is required",
+    "void_reason_min_length": "Void reason must be at least {{min}} characters long",
+    "original_invoice_id_required": "Original invoice ID is required for credit notes",
+    "notes_max_length": "Notes cannot exceed {{max}} characters",
+    "payment_method_invalid": "Payment method must be one of: {{methods}}",
+    "service_period_required": "Service period is required",
+    "date_must_be_iso": "Date must be in ISO format"
+  },
+  "booking": {
+    "product_id_or_lesson_type_required": "product_id or lesson_type is required",
+    "reschedule_fields": "appointment_id, proposed_start and proposed_end are required",
+    "at_least_one_approver_required": "At least one approver must be selected (instructor or student)"
   }
 }

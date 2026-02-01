@@ -35,7 +35,11 @@ import {
   getStudentBookingInfo,
   getAvailableLessonTypes,
 } from "@/services/db/fahrschule/bookingPricing.js";
-import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import {
+  getLanguageFromReq,
+  createResponseMessages,
+  createTranslationHelpers,
+} from "@/utils/response-translation-helper.js";
 import { logger } from "@/utils/logger.js";
 import { BookingRequestStatus } from "@prisma/client";
 
@@ -388,6 +392,7 @@ const calculatePriceHandler: RequestHandler = asyncHandler(async (req, res, next
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tError } = createTranslationHelpers(language);
 
     // Get student ID from authenticated account
     const studentId = (req as any).account?.entity_id;
@@ -405,10 +410,7 @@ const calculatePriceHandler: RequestHandler = asyncHandler(async (req, res, next
     if (!product_id && !lesson_type) {
       res.status(400).json({
         success: false,
-        message:
-          language === "de"
-            ? "product_id oder lesson_type muss angegeben werden"
-            : "product_id or lesson_type is required",
+        message: tError("validation.booking.product_id_or_lesson_type_required"),
       });
       return;
     }
@@ -416,8 +418,7 @@ const calculatePriceHandler: RequestHandler = asyncHandler(async (req, res, next
     if (!duration_minutes) {
       res.status(400).json({
         success: false,
-        message:
-          language === "de" ? "duration_minutes ist erforderlich" : "duration_minutes is required",
+        message: tError("validation.id.duration_minutes_required"),
       });
       return;
     }
@@ -450,6 +451,7 @@ const calculatePriceForStudentHandler: RequestHandler = asyncHandler(async (req,
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tError } = createTranslationHelpers(language);
 
     // Verify instructor is authenticated
     const instructorId = (req as any).account?.entity_id;
@@ -467,7 +469,7 @@ const calculatePriceForStudentHandler: RequestHandler = asyncHandler(async (req,
     if (!student_id) {
       res.status(400).json({
         success: false,
-        message: language === "de" ? "student_id ist erforderlich" : "student_id is required",
+        message: tError("validation.id.student_id_required"),
       });
       return;
     }
@@ -476,10 +478,7 @@ const calculatePriceForStudentHandler: RequestHandler = asyncHandler(async (req,
     if (!product_id && !lesson_type) {
       res.status(400).json({
         success: false,
-        message:
-          language === "de"
-            ? "product_id oder lesson_type muss angegeben werden"
-            : "product_id or lesson_type is required",
+        message: tError("validation.booking.product_id_or_lesson_type_required"),
       });
       return;
     }
@@ -487,8 +486,7 @@ const calculatePriceForStudentHandler: RequestHandler = asyncHandler(async (req,
     if (!duration_minutes) {
       res.status(400).json({
         success: false,
-        message:
-          language === "de" ? "duration_minutes ist erforderlich" : "duration_minutes is required",
+        message: tError("validation.id.duration_minutes_required"),
       });
       return;
     }
@@ -552,6 +550,7 @@ const getStudentEligibilityForInstructorHandler: RequestHandler = asyncHandler(
     try {
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);
+      const { tError } = createTranslationHelpers(language);
 
       // Verify instructor is authenticated
       const instructorId = (req as any).account?.entity_id;
@@ -568,7 +567,7 @@ const getStudentEligibilityForInstructorHandler: RequestHandler = asyncHandler(
       if (!studentId) {
         res.status(400).json({
           success: false,
-          message: language === "de" ? "studentId ist erforderlich" : "studentId is required",
+          message: tError("validation.id.student_id_required"),
         });
         return;
       }
@@ -646,9 +645,10 @@ const getAvailableLessonTypesForStudentHandler: RequestHandler = asyncHandler(
       const { student_id, class_id } = req.query;
 
       if (!student_id) {
+        const { tError } = createTranslationHelpers(language);
         res.status(400).json({
           success: false,
-          message: language === "de" ? "student_id ist erforderlich" : "student_id is required",
+          message: tError("validation.id.student_id_required"),
         });
         return;
       }
@@ -678,6 +678,7 @@ const createLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, n
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tSuccess } = createTranslationHelpers(language);
 
     // Get instructor ID from authenticated account
     const instructorId = (req as any).account?.entity_id;
@@ -733,10 +734,7 @@ const createLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, n
 
     res.status(201).json({
       success: true,
-      message:
-        language === "de"
-          ? "Fahrstundenangebot wurde erstellt und an den Fahrschüler gesendet"
-          : "Lesson offer has been created and sent to the student",
+      message: tSuccess("booking.lesson_offer_created"),
       data: lessonOffer,
     });
   } catch (error: any) {
@@ -846,6 +844,7 @@ const acceptLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, n
     const { id } = req.params;
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tSuccess } = createTranslationHelpers(language);
 
     // Get student ID from authenticated account
     const studentId = (req as any).account?.entity_id;
@@ -861,10 +860,7 @@ const acceptLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, n
 
     res.status(200).json({
       success: true,
-      message:
-        language === "de"
-          ? "Fahrstundenangebot wurde angenommen"
-          : "Lesson offer has been accepted",
+      message: tSuccess("booking.lesson_offer_accepted"),
       data: accepted,
     });
   } catch (error: any) {
@@ -904,6 +900,7 @@ const declineLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, 
     const { id } = req.params;
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tSuccess } = createTranslationHelpers(language);
 
     // Get student ID from authenticated account
     const studentId = (req as any).account?.entity_id;
@@ -921,8 +918,7 @@ const declineLessonOfferHandler: RequestHandler = asyncHandler(async (req, res, 
 
     res.status(200).json({
       success: true,
-      message:
-        language === "de" ? "Fahrstundenangebot wurde abgelehnt" : "Lesson offer has been declined",
+      message: tSuccess("appointment.lesson_offer_declined"),
       data: declined,
     });
   } catch (error: any) {
@@ -955,6 +951,7 @@ const createRescheduleRequestHandler: RequestHandler = asyncHandler(async (req, 
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tError, tSuccess } = createTranslationHelpers(language);
 
     // Get instructor ID from authenticated account
     const instructorId = (req as any).account?.entity_id;
@@ -971,10 +968,7 @@ const createRescheduleRequestHandler: RequestHandler = asyncHandler(async (req, 
     if (!appointment_id || !proposed_start || !proposed_end) {
       res.status(400).json({
         success: false,
-        message:
-          language === "de"
-            ? "appointment_id, proposed_start und proposed_end sind erforderlich"
-            : "appointment_id, proposed_start and proposed_end are required",
+        message: tError("validation.booking.reschedule_fields"),
       });
       return;
     }
@@ -989,10 +983,7 @@ const createRescheduleRequestHandler: RequestHandler = asyncHandler(async (req, 
 
     res.status(201).json({
       success: true,
-      message:
-        language === "de"
-          ? "Verschiebungsanfrage wurde erstellt und an den Fahrschüler gesendet"
-          : "Reschedule request has been created and sent to the student",
+      message: tSuccess("booking.reschedule_request_created"),
       data: rescheduleRequest,
     });
   } catch (error: any) {
@@ -1034,6 +1025,7 @@ const approveRescheduleRequestHandler: RequestHandler = asyncHandler(async (req,
     const { id } = req.params;
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tSuccess } = createTranslationHelpers(language);
 
     // Get student ID from authenticated account
     const studentId = (req as any).account?.entity_id;
@@ -1049,7 +1041,7 @@ const approveRescheduleRequestHandler: RequestHandler = asyncHandler(async (req,
 
     res.status(200).json({
       success: true,
-      message: language === "de" ? "Verschiebung wurde bestätigt" : "Reschedule has been approved",
+      message: tSuccess("appointment.reschedule_approved"),
       data: result,
     });
   } catch (error: any) {
@@ -1090,6 +1082,7 @@ const rejectRescheduleRequestHandler: RequestHandler = asyncHandler(async (req, 
     const { id } = req.params;
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tSuccess } = createTranslationHelpers(language);
 
     // Get student ID from authenticated account
     const studentId = (req as any).account?.entity_id;
@@ -1107,7 +1100,7 @@ const rejectRescheduleRequestHandler: RequestHandler = asyncHandler(async (req, 
 
     res.status(200).json({
       success: true,
-      message: language === "de" ? "Verschiebung wurde abgelehnt" : "Reschedule has been rejected",
+      message: tSuccess("appointment.reschedule_rejected"),
       data: rejected,
     });
   } catch (error: any) {
@@ -1137,6 +1130,7 @@ const withdrawRescheduleRequestHandler: RequestHandler = asyncHandler(async (req
     const { id } = req.params;
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tSuccess } = createTranslationHelpers(language);
 
     // Get instructor ID from authenticated account
     const instructorId = (req as any).account?.entity_id;
@@ -1152,10 +1146,7 @@ const withdrawRescheduleRequestHandler: RequestHandler = asyncHandler(async (req
 
     res.status(200).json({
       success: true,
-      message:
-        language === "de"
-          ? "Verschiebungsanfrage wurde zurückgezogen"
-          : "Reschedule request has been withdrawn",
+      message: tSuccess("booking.reschedule_request_withdrawn"),
       data: withdrawn,
     });
   } catch (error: any) {
@@ -1324,6 +1315,7 @@ const createAdminAppointmentRequestHandler: RequestHandler = asyncHandler(
     try {
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);
+      const { tError, tSuccess } = createTranslationHelpers(language);
 
       // Get admin account ID
       const adminAccountId = (req as any).account?.id;
@@ -1355,7 +1347,7 @@ const createAdminAppointmentRequestHandler: RequestHandler = asyncHandler(
       if (!requires_instructor_approval && !requires_student_approval) {
         res.status(400).json({
           success: false,
-          message: "Mindestens ein Genehmiger muss ausgewählt werden (Fahrlehrer oder Fahrschüler)",
+          message: tError("validation.booking.at_least_one_approver_required"),
         });
         return;
       }
@@ -1380,7 +1372,7 @@ const createAdminAppointmentRequestHandler: RequestHandler = asyncHandler(
 
       res.status(201).json({
         success: true,
-        message: "Terminanfrage erstellt. Wartet auf Genehmigung.",
+        message: tSuccess("booking.appointment_request_created"),
         data: bookingRequest,
       });
     } catch (error: any) {
@@ -1410,6 +1402,7 @@ const approveAdminRequestAsInstructorHandler: RequestHandler = asyncHandler(
     try {
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);
+      const { tSuccess } = createTranslationHelpers(language);
 
       const instructorId = (req as any).account?.entity_id;
       if (!instructorId) {
@@ -1432,8 +1425,8 @@ const approveAdminRequestAsInstructorHandler: RequestHandler = asyncHandler(
         success: true,
         message:
           result.status === "APPROVED"
-            ? "Termin wurde genehmigt und erstellt."
-            : "Genehmigung erteilt. Wartet noch auf Fahrschüler-Genehmigung.",
+            ? tSuccess("booking.appointment_approved_and_created")
+            : tSuccess("booking.instructor_approval_granted"),
         data: result,
       });
     } catch (error: any) {
@@ -1468,6 +1461,7 @@ const approveAdminRequestAsStudentHandler: RequestHandler = asyncHandler(async (
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tSuccess } = createTranslationHelpers(language);
 
     const studentId = (req as any).account?.entity_id;
     if (!studentId) {
@@ -1490,8 +1484,8 @@ const approveAdminRequestAsStudentHandler: RequestHandler = asyncHandler(async (
       success: true,
       message:
         result.status === "APPROVED"
-          ? "Termin wurde genehmigt und erstellt."
-          : "Genehmigung erteilt. Wartet noch auf Fahrlehrer-Genehmigung.",
+          ? tSuccess("booking.appointment_approved_and_created")
+          : tSuccess("booking.student_approval_granted"),
       data: result,
     });
   } catch (error: any) {
@@ -1523,6 +1517,7 @@ const rejectAdminRequestAsInstructorHandler: RequestHandler = asyncHandler(
     try {
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);
+      const { tSuccess } = createTranslationHelpers(language);
 
       const instructorId = (req as any).account?.entity_id;
       if (!instructorId) {
@@ -1543,7 +1538,7 @@ const rejectAdminRequestAsInstructorHandler: RequestHandler = asyncHandler(
 
       res.status(200).json({
         success: true,
-        message: "Terminanfrage abgelehnt.",
+        message: tSuccess("booking.appointment_request_rejected"),
         data: result,
       });
     } catch (error: any) {
@@ -1578,6 +1573,7 @@ const rejectAdminRequestAsStudentHandler: RequestHandler = asyncHandler(async (r
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tSuccess } = createTranslationHelpers(language);
 
     const studentId = (req as any).account?.entity_id;
     if (!studentId) {
@@ -1598,7 +1594,7 @@ const rejectAdminRequestAsStudentHandler: RequestHandler = asyncHandler(async (r
 
     res.status(200).json({
       success: true,
-      message: "Terminanfrage abgelehnt.",
+      message: tSuccess("booking.appointment_request_rejected"),
       data: result,
     });
   } catch (error: any) {

@@ -34,6 +34,7 @@
     "jwt_secret_not_set": "JWT_SECRET environment variable is not set.",
     "invalid_token": "Not authorized. Invalid Access Token.",
     "authentication_required": "Not authorized. No Access Token.",
+    "instructor_access_required": "Instructor access required",
     "access_denied": "Access denied",
     "role_mismatch": "You selected {{expected}} login, but this account is registered as {{actual}}. Please go back and select the correct account type.",
     "session_not_found": "Session not found or does not belong to this account",
@@ -102,8 +103,11 @@
     "user_no_email": "User has no email address. An email is required to create an account.",
     "account_belongs_to_another_user": "The account with this email address already belongs to another user",
     "system_role_protected": "System roles cannot be modified",
+    "only_super_admin_can_edit_system_roles": "Only super administrators can edit system roles",
     "name_exists": "A role with this name already exists",
-    "has_users": "Role cannot be deleted because it is assigned to users"
+    "has_users": "Role cannot be deleted because it is assigned to users",
+    "system_roles_cannot_be_deleted": "System roles cannot be deleted",
+    "some_permissions_not_found": "Some permissions not found"
   },
   "validation": {
     "id_required": "{{entity}} ID is required",
@@ -186,8 +190,18 @@
     "student_branch_not_found": "Student is not assigned to any branch. Please assign the student to a branch before generating documents.",
     "student_branch_deleted": "Student's assigned branch has been deleted. Please assign the student to an active branch.",
     "active_document_exists": "Active document already exists for this student and template",
-    "must_be_generated_to_sign": "Document must be in GENERATED status to be signed",
+    "must_be_generated_to_sign": "The document must be generated before it can be signed. Please generate the document first.",
     "no_pdf_file": "No PDF file associated with document",
+    "no_pdf_to_sign": "This document has no PDF file to sign. Please generate the document first.",
+    "instructor_signature_not_supported": "Instructor signature type is not supported for student documents.",
+    "driving_school_signature_auto_embedded": "Driving school signature cannot be added manually. It is automatically embedded when a student or guardian signs the document.",
+    "invalid_signature_type": "Invalid signature type. Must be student, guardian1, or guardian2.",
+    "driving_school_signature_not_configured": "Driving school signature is not configured. Please configure the school signature in document layout settings before signing documents.",
+    "identity_confirmation_required": "Identity confirmation is required to sign this document.",
+    "signer_name_required": "Signer name is required for guardian signatures.",
+    "already_signed_with_type": "This document has already been signed with this signature type.",
+    "no_active_template_version": "No active template version found for this document.",
+    "no_signature_placeholder": "This document does not have a {{signatureType}} signature placeholder. Please use the correct signature type.",
     "download_url_failed": "Failed to get download URL",
     "auto_generation_failed": "Failed to auto-generate documents",
     "auto_generation_failed_during_student_creation": "Failed to auto-generate required documents during student registration: {{error}}. Student creation has been rolled back.",
@@ -217,7 +231,13 @@
     "bulk_no_valid_templates_found": "No valid templates found for the provided IDs",
     "bulk_no_branches_provided": "No branch IDs provided for bulk assignment",
     "bulk_invalid_status": "Invalid status provided for bulk update",
-    "price_list_required": "Price list selection is required for cost estimate"
+    "price_list_required": "Price list selection is required for cost estimate",
+    "sessionNotFound": "Document signing session not found",
+    "sessionAlreadyUsed": "This signing session has already been used",
+    "sessionInvalidated": "This signing session has been invalidated",
+    "sessionNotStarted": "Signing session not started. Please scan the QR code again",
+    "studentMismatch": "Student ID does not match the signing session",
+    "documentNotInSession": "Document is not part of this signing session"
   },
   "booking": {
     "restricted": "Booking is restricted for this student.",
@@ -287,7 +307,13 @@
     "cannot_cancel_status": "Cannot cancel appointment - current status is {{status}}",
     "cannot_cancel_past": "Cannot cancel an appointment that has already passed",
     "late_cancellation_warning": "This is a late cancellation. A {{feePercent}}% fee will be charged.",
-    "documents_not_signed": "The following documents must be signed before proceeding: {{documents}}"
+    "documents_not_signed": "The following documents must be signed before proceeding: {{documents}}",
+    "product_id_or_lesson_type_required": "Either product_id or lesson_type must be provided",
+    "student_no_price_list": "No price list assigned to this student",
+    "student_no_classes": "No classes assigned to this student",
+    "class_not_assigned_to_student": "The specified class is not assigned to this student",
+    "product_price_not_found": "No price found for product ID \"{{productId}}\" in price list for class {{className}}",
+    "lesson_type_price_not_found": "No price found for \"{{lessonType}}\" in price list for class {{className}}. Please ensure an entry for this lesson type exists in the price list."
   },
   "notification": {
     "document_generation_failed_title": "Document Generation Failed",
@@ -327,6 +353,8 @@
   "student": {
     "not_found": "Student not found",
     "has_booking_restriction": "Student has a booking restriction",
+    "booking_restricted": "This student has a booking restriction",
+    "no_license_class_assigned": "No license class assigned",
     "email_exists_in_account": "An account with this email address already exists",
     "email_exists_in_instructor": "This email address is already used by an instructor",
     "class_not_assigned": "Class '{{classId}}' is not assigned to this student",
@@ -574,6 +602,21 @@
     "invoice_already_fully_paid": "Invoice {{invoiceNumber}} is already fully paid",
     "amount_mismatch": "Payment amount (€{{requestedAmount}}) does not match the outstanding balance (€{{actualBalance}}). Please refresh and try again.",
     "balance_changed": "Invoice balance has changed. Please refresh and try again.",
-    "concurrent_payment": "Another payment is currently being processed for this invoice(s). Please wait a moment and try again."
+    "concurrent_payment": "Another payment is currently being processed for this invoice(s). Please wait a moment and try again.",
+    "amount_must_be_positive": "Amount must be positive",
+    "invalid_payment_type": "Invalid payment type",
+    "consent_info_required": "Consent information is required",
+    "minimum_amount": "Minimum payment amount is {{amount}}",
+    "invalid_refund_destination": "Invalid refund destination (must be CARD or BALANCE)",
+    "missing_signature": "Missing Stripe signature",
+    "invalid_webhook_body": "Webhook requires raw body",
+    "payment_method_not_owned": "Payment method does not belong to this student",
+    "payment_method_inactive": "Payment method is no longer active",
+    "fee_absorbed_invalid": "Fee absorbed by must be 'company' or 'student'",
+    "address_required": "Complete address is required",
+    "display_name_required": "Display name is required",
+    "success_cancel_urls_required": "Success and cancel URLs are required",
+    "payment_method_type_invalid": "Invalid payment method type",
+    "account_holder_required": "Account holder name is required for SEPA"
   }
 }

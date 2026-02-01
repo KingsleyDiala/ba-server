@@ -53,6 +53,7 @@ import {
 } from "../services/db/auth/trusted-device-service.js";
 import {
   createResponseMessages,
+  createTranslationHelpers,
   getLanguageFromReq,
 } from "../utils/response-translation-helper.js";
 import { Request, Response } from "express";
@@ -1457,20 +1458,15 @@ const setInitialPassword = expressAsyncHandler(
   async (req: Request<{}, {}, SetInitialPasswordBody>, res: Response) => {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tError } = createTranslationHelpers(language);
     const { token, password } = req.body;
 
     if (!token) {
-      throw new BadRequestError(
-        language === "de" ? "Setup-Token ist erforderlich" : "Setup token is required"
-      );
+      throw new BadRequestError(tError("validation.token.setup_token_required"));
     }
 
     if (!password || password.length < 8) {
-      throw new BadRequestError(
-        language === "de"
-          ? "Passwort muss mindestens 8 Zeichen lang sein"
-          : "Password must be at least 8 characters"
-      );
+      throw new BadRequestError(tError("validation.password.min_length", { min: 8 }));
     }
 
     try {
@@ -1548,17 +1544,58 @@ const setInitialPassword = expressAsyncHandler(
   }
 );
 
+// Request account deletion
+// Authenticated users can request their account to be deleted
+// This sends notifications to admins who can then process the request
+const requestAccountDeletion = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const account = req.account;
+
+  const { reason } = req.body as { reason?: string };
+
+  // Import service dynamically to avoid circular dependency
+  const { requestAccountDeletion: requestDeletionService } =
+    await import("../services/db/auth/account-deletion-request-service.js");
+
+  const result = await requestDeletionService({
+    accountId: account.id,
+    reason,
+  });
+
+  // Log the deletion request
+  await createAuditLogService({
+    account_id: account.id,
+    action: "ACCOUNT_DELETION_REQUESTED",
+    entity: "Account",
+    entity_id: account.id,
+    new_values: { reason: reason || null },
+    ip_address: req.ip,
+    user_agent: req.get("User-Agent"),
+  });
+
+  res.status(200).json({
+    success: true,
+    message:
+      language === "de"
+        ? "Ihre Löschungsanfrage wurde erfolgreich übermittelt. Das Team wird sich in Kürze bei Ihnen melden."
+        : "Your deletion request has been submitted successfully. The team will contact you shortly.",
+    data: {
+      emailsSent: result.emailsSent,
+      notificationsCreated: result.notificationsCreated,
+    },
+  });
+});
+
 // Resend verification email
 // This is a PUBLIC endpoint - no authentication required
 const resendVerificationEmail = expressAsyncHandler(
   async (req: Request<{}, {}, ResendVerificationBody>, res: Response) => {
     const language = getLanguageFromReq(req);
+    const { tError } = createTranslationHelpers(language);
     const { email } = req.body;
 
     if (!email) {
-      throw new BadRequestError(
-        language === "de" ? "E-Mail ist erforderlich" : "Email is required"
-      );
+      throw new BadRequestError(tError("validation.email.required"));
     }
 
     try {
@@ -1634,4 +1671,5 @@ export {
   verifyStudentEmail,
   setInitialPassword,
   resendVerificationEmail,
+  requestAccountDeletion,
 };

@@ -1300,13 +1300,53 @@ async function updateDriveAppointment(
 
         // --- Payment reconciliation: verify and link Stripe payment if provided ---
         if (payment_intent_id) {
+          logger.info(`🔍 Looking up payment intent: ${payment_intent_id}`);
+
           const stripePaymentIntent = await tx.stripePaymentIntent.findUnique({
             where: { stripe_payment_intent_id: payment_intent_id },
           });
 
           if (stripePaymentIntent) {
+            logger.info(
+              `📋 Found payment intent in database: status=${stripePaymentIntent.status}, id=${stripePaymentIntent.id}`
+            );
+
             // Verify payment succeeded
-            if (stripePaymentIntent.status === StripePaymentStatus.SUCCEEDED) {
+            let paymentSucceeded = stripePaymentIntent.status === StripePaymentStatus.SUCCEEDED;
+
+            // If status is not SUCCEEDED in our database, double-check with Stripe
+            // This handles race conditions where capture succeeds but DB update is delayed
+            if (!paymentSucceeded && stripePaymentIntent.status === StripePaymentStatus.PENDING) {
+              logger.info(`🔄 Payment status is PENDING, verifying with Stripe...`);
+              try {
+                // Import stripe client dynamically to avoid circular deps
+                const { getStripeClient } = await import("@/services/stripe/stripe-client.js");
+                const stripe = await getStripeClient();
+                const stripePI = await stripe.paymentIntents.retrieve(payment_intent_id);
+
+                logger.info(`📡 Stripe reports status: ${stripePI.status}`);
+
+                if (stripePI.status === "succeeded") {
+                  // Update our database to match Stripe
+                  await tx.stripePaymentIntent.update({
+                    where: { id: stripePaymentIntent.id },
+                    data: {
+                      status: StripePaymentStatus.SUCCEEDED,
+                      succeeded_at: new Date(),
+                      amount_received: stripePI.amount_received
+                        ? new Prisma.Decimal(stripePI.amount_received / 100)
+                        : undefined,
+                    },
+                  });
+                  logger.info(`✅ Synced payment intent status to SUCCEEDED in database`);
+                  paymentSucceeded = true;
+                }
+              } catch (stripeErr) {
+                logger.error(`❌ Failed to verify payment with Stripe:`, stripeErr);
+              }
+            }
+
+            if (paymentSucceeded) {
               // Link the payment intent to this appointment if not already linked
               if (stripePaymentIntent.appointment_id !== id) {
                 await tx.stripePaymentIntent.update({
@@ -1690,6 +1730,60 @@ async function completeLesson(
       );
     }
 
+    // --- Update student's training progress ---
+    // Only update progress if it hasn't been counted yet (prevents double-counting)
+    if (!appointment.progress_counted) {
+      const studentId = appointment.student_id;
+      const classId = appointment.class_id;
+
+      // Find the relevant training hour configuration for this appointment
+      const trainingHour = await tx.trainingHours.findFirst({
+        where: { class_id: classId, product_id: appointment.product_id },
+      });
+
+      if (studentId && classId && trainingHour) {
+        // Find the student's training progress record
+        const trainingProgress = await tx.trainingProgress.findFirst({
+          where: {
+            student_id: studentId,
+            class_id: classId,
+            training_hour_id: trainingHour.id,
+          },
+        });
+
+        // Calculate units based on appointment duration
+        let units = appointment.units;
+        if (!units && appointment.start && appointment.end && trainingHour.mins_per_hour) {
+          const start =
+            typeof appointment.start === "string" ? parseISO(appointment.start) : appointment.start;
+          const end =
+            typeof appointment.end === "string" ? parseISO(appointment.end) : appointment.end;
+          const diffMin = differenceInMinutes(end, start);
+          units = diffMin / trainingHour.mins_per_hour;
+        }
+
+        if (trainingProgress && units) {
+          // Increment the student's completed hours
+          await tx.trainingProgress.update({
+            where: { id: trainingProgress.id },
+            data: {
+              completed_hours: { increment: units },
+            },
+          });
+
+          // Mark this appointment as progress counted to prevent double updates
+          await tx.trainingAppointment.update({
+            where: { id: appointmentId },
+            data: { progress_counted: true },
+          });
+
+          logger.info(
+            `📊 Training progress updated for student ${studentId}: +${units} hours (appointment ${appointmentId})`
+          );
+        }
+      }
+    }
+
     // Create SERVICE invoice for ON_COMPLETION billing
     // IMPORTANT: No try/catch - if invoice creation fails, the entire transaction
     // (including the charge and status update) will be rolled back. This ensures data integrity.
@@ -1709,7 +1803,7 @@ async function completeLesson(
         completed_date: now,
       });
       invoiceId = invoiceResult.invoice_id;
-      console.log(
+      logger.info(
         `📄 Invoice ${invoiceResult.invoice_number} created for completed lesson ${appointmentId}`
       );
     }
@@ -1730,10 +1824,10 @@ async function completeLesson(
         invoiceId: result.invoiceId,
         templateType: "invoice",
       });
-      console.log(`📧 Invoice email sent for invoice ${result.invoiceId}`);
+      logger.info(`📧 Invoice email sent for invoice ${result.invoiceId}`);
     } catch (emailError) {
       // Log but don't fail - the lesson completion succeeded
-      console.error("Failed to send invoice email after lesson completion:", emailError);
+      logger.error("Failed to send invoice email after lesson completion:", emailError);
     }
   }
 

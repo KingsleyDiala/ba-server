@@ -372,8 +372,17 @@ async function handlePaymentIntentSucceeded(paymentIntent: Stripe.PaymentIntent)
         `Receipt ${receiptNum.formatted} created for payment ${paymentRecord.payment_number}`
       );
 
-      // Create payment allocations and update invoices
+      // Create payment allocations and update invoices - optimized to reduce N+1 queries
       let remainingFunds = paymentAmount;
+
+      // First, calculate all allocations without database operations
+      const allocationData: Array<{
+        invoiceId: string;
+        amount: Decimal;
+        newBalanceDue: Decimal;
+        newStatus: InvoiceStatus;
+        invoiceNumber: string;
+      }> = [];
 
       for (const invoice of invoices) {
         if (remainingFunds.lessThanOrEqualTo(0)) {
@@ -382,37 +391,54 @@ async function handlePaymentIntentSucceeded(paymentIntent: Stripe.PaymentIntent)
 
         const balanceDue = new Decimal(invoice.balance_due ?? 0);
         const amountToAllocate = Decimal.min(remainingFunds, balanceDue);
-
-        // Create allocation
-        await tx.paymentAllocation.create({
-          data: {
-            payment_id: paymentRecord.id,
-            invoice_id: invoice.id,
-            amount: amountToAllocate,
-          },
-        });
-
-        // Update invoice
         const newBalanceDue = balanceDue.minus(amountToAllocate);
         const newStatus = newBalanceDue.lessThanOrEqualTo(0)
           ? InvoiceStatus.PAID
-          : InvoiceStatus.SENT; // Keep as SENT if partially paid
+          : InvoiceStatus.SENT;
 
-        await tx.trainingInvoice.update({
-          where: { id: invoice.id },
-          data: {
-            amount_paid: { increment: amountToAllocate.toNumber() },
-            balance_due: newBalanceDue,
-            status: newStatus,
-            paid_at: newStatus === InvoiceStatus.PAID ? new Date() : undefined,
-          },
+        allocationData.push({
+          invoiceId: invoice.id,
+          amount: amountToAllocate,
+          newBalanceDue,
+          newStatus,
+          invoiceNumber: invoice.invoice_number_formatted,
         });
 
-        logger.info(
-          `Allocated ${amountToAllocate} to invoice ${invoice.invoice_number_formatted}, new balance: ${newBalanceDue}`
+        remainingFunds = remainingFunds.minus(amountToAllocate);
+      }
+
+      // Batch create all payment allocations using createMany
+      if (allocationData.length > 0) {
+        await tx.paymentAllocation.createMany({
+          data: allocationData.map(alloc => ({
+            payment_id: paymentRecord.id,
+            invoice_id: alloc.invoiceId,
+            amount: alloc.amount,
+          })),
+        });
+
+        // Update invoices in parallel (still individual updates since they have different data)
+        // This is more efficient than sequential awaits
+        await Promise.all(
+          allocationData.map(alloc =>
+            tx.trainingInvoice.update({
+              where: { id: alloc.invoiceId },
+              data: {
+                amount_paid: { increment: alloc.amount.toNumber() },
+                balance_due: alloc.newBalanceDue,
+                status: alloc.newStatus,
+                paid_at: alloc.newStatus === InvoiceStatus.PAID ? new Date() : undefined,
+              },
+            })
+          )
         );
 
-        remainingFunds = remainingFunds.minus(amountToAllocate);
+        // Log all allocations
+        for (const alloc of allocationData) {
+          logger.info(
+            `Allocated ${alloc.amount} to invoice ${alloc.invoiceNumber}, new balance: ${alloc.newBalanceDue}`
+          );
+        }
       }
 
       // Handle overpayment - credit to balance
@@ -1066,9 +1092,440 @@ export async function retryWebhookEvent(eventId: string): Promise<boolean> {
   return result.processed;
 }
 
+/**
+ * Process a Terminal payment after successful capture
+ * This is called directly from the Terminal capture endpoint to ensure
+ * PaymentRecords are created and receipt emails are sent without relying on webhooks.
+ *
+ * This reuses the same logic as handlePaymentIntentSucceeded but can be called
+ * synchronously after terminal capture instead of waiting for webhooks.
+ */
+export async function processTerminalPaymentCapture(
+  stripePaymentIntentId: string
+): Promise<{ success: boolean; paymentRecordId?: string; error?: string }> {
+  logger.info(`📱 Processing Terminal payment capture: ${stripePaymentIntentId}`);
+
+  try {
+    // Get Stripe client and retrieve the payment intent
+    const stripe = await getStripeClient();
+    const paymentIntent = await stripe.paymentIntents.retrieve(stripePaymentIntentId);
+
+    if (paymentIntent.status !== "succeeded") {
+      logger.warn(`Terminal payment not in succeeded state: ${paymentIntent.status}`, {
+        paymentIntentId: stripePaymentIntentId,
+      });
+      return { success: false, error: `Payment not succeeded: ${paymentIntent.status}` };
+    }
+
+    // Get our StripePaymentIntent record
+    const stripePaymentIntentRecord = await prisma.stripePaymentIntent.findUnique({
+      where: { stripe_payment_intent_id: stripePaymentIntentId },
+      include: {
+        stripe_customer: true,
+        payment_record: true,
+      },
+    });
+
+    if (!stripePaymentIntentRecord) {
+      logger.warn(`StripePaymentIntent not found for Terminal payment ${stripePaymentIntentId}`);
+      return { success: false, error: "Payment intent not found in database" };
+    }
+
+    // Check if payment record already exists (idempotency)
+    if (stripePaymentIntentRecord.payment_record_id) {
+      logger.info(`PaymentRecord already exists for Terminal payment ${stripePaymentIntentId}`, {
+        paymentRecordId: stripePaymentIntentRecord.payment_record_id,
+      });
+
+      // Still send email notification in case it wasn't sent before
+      const existingPaymentRecord = await prisma.paymentRecord.findUnique({
+        where: { id: stripePaymentIntentRecord.payment_record_id },
+      });
+
+      if (existingPaymentRecord) {
+        // Try to send receipt email if not already sent
+        await sendTerminalPaymentReceiptEmail(
+          stripePaymentIntentRecord.payment_record_id,
+          existingPaymentRecord.payment_number,
+          stripePaymentIntentRecord
+        );
+      }
+
+      return { success: true, paymentRecordId: stripePaymentIntentRecord.payment_record_id };
+    }
+
+    // Determine payer type and ID from StripeCustomer
+    const stripeCustomer = stripePaymentIntentRecord.stripe_customer;
+    if (!stripeCustomer) {
+      logger.warn(`No StripeCustomer linked to Terminal payment ${stripePaymentIntentId}`);
+      return { success: false, error: "No customer linked to payment" };
+    }
+
+    const payerType: "student" | "benefactor" = stripeCustomer.student_id
+      ? "student"
+      : "benefactor";
+    const payerId = stripeCustomer.student_id ?? stripeCustomer.benefactor_id;
+
+    if (!payerId) {
+      logger.error(`StripeCustomer ${stripeCustomer.id} has no student_id or benefactor_id`);
+      return { success: false, error: "Customer has no linked student or benefactor" };
+    }
+
+    // Get invoice IDs from the payment intent record
+    const invoiceIds = (stripePaymentIntentRecord.invoice_ids as string[] | null) ?? [];
+    const paymentAmount = new Decimal(stripePaymentIntentRecord.amount);
+
+    // Process the payment within a transaction
+    const paymentResult = await prisma.$transaction(
+      async tx => {
+        // Generate payment number
+        const paymentNum = await generatePaymentNumber(tx);
+
+        // Get invoices to process
+        const invoices =
+          invoiceIds.length > 0
+            ? await tx.trainingInvoice.findMany({
+                where: { id: { in: invoiceIds } },
+                select: {
+                  id: true,
+                  balance_due: true,
+                  status: true,
+                  invoice_number_formatted: true,
+                  due_date: true,
+                  student_id: true,
+                  benefactor_id: true,
+                },
+                orderBy: [{ due_date: "asc" }, { issue_date: "asc" }],
+              })
+            : [];
+
+        // Calculate how much goes to invoices vs overpayment
+        const totalInvoiceDue = invoices.reduce(
+          (sum, inv) => sum.plus(new Decimal(inv.balance_due ?? 0)),
+          new Decimal(0)
+        );
+
+        const overpaymentAmount = paymentAmount.greaterThan(totalInvoiceDue)
+          ? paymentAmount.minus(totalInvoiceDue)
+          : new Decimal(0);
+
+        // Create PaymentRecord
+        const paymentRecord = await tx.paymentRecord.create({
+          data: {
+            payment_number: paymentNum.formatted,
+            payment_prefix: paymentNum.prefix,
+            payment_year: paymentNum.year,
+            payment_sequence: paymentNum.sequence,
+            student_id: payerType === "student" ? payerId : null,
+            benefactor_id: payerType === "benefactor" ? payerId : null,
+            total_amount: paymentAmount,
+            credit_applied: new Decimal(0),
+            overpayment_credited: overpaymentAmount,
+            payment_methods: [
+              {
+                method: "STRIPE",
+                amount: paymentAmount.toNumber(),
+                stripe_payment_intent_id: stripePaymentIntentId,
+              },
+            ] as unknown as Prisma.InputJsonValue,
+            calculation_data: Prisma.JsonNull,
+            recorded_by_id: "system",
+            notes: `Tap to Pay Zahlung`,
+            status: PaymentRecordStatus.COMPLETED,
+          },
+        });
+
+        // Link PaymentRecord to StripePaymentIntent
+        await tx.stripePaymentIntent.update({
+          where: { id: stripePaymentIntentRecord.id },
+          data: { payment_record_id: paymentRecord.id },
+        });
+
+        // Generate receipt number and create PaymentReceipt
+        const receiptNum = await generateReceiptNumber(tx);
+        await tx.paymentReceipt.create({
+          data: {
+            receipt_number: receiptNum.formatted,
+            receipt_prefix: receiptNum.prefix,
+            receipt_year: receiptNum.year,
+            receipt_sequence: receiptNum.sequence,
+            payment_id: paymentRecord.id,
+            type: ReceiptType.QUITTUNG,
+          },
+        });
+
+        logger.info(
+          `📄 Receipt ${receiptNum.formatted} created for Terminal payment ${paymentRecord.payment_number}`
+        );
+
+        // Create payment allocations and update invoices - optimized to reduce N+1 queries
+        let remainingFunds = paymentAmount;
+
+        // First, calculate all allocations without database operations
+        const allocationData: Array<{
+          invoiceId: string;
+          amount: Decimal;
+          newBalanceDue: Decimal;
+          newStatus: InvoiceStatus;
+          invoiceNumber: string;
+        }> = [];
+
+        for (const invoice of invoices) {
+          if (remainingFunds.lessThanOrEqualTo(0)) {
+            break;
+          }
+
+          const balanceDue = new Decimal(invoice.balance_due ?? 0);
+          const amountToAllocate = Decimal.min(remainingFunds, balanceDue);
+          const newBalanceDue = balanceDue.minus(amountToAllocate);
+          const newStatus = newBalanceDue.lessThanOrEqualTo(0)
+            ? InvoiceStatus.PAID
+            : InvoiceStatus.SENT;
+
+          allocationData.push({
+            invoiceId: invoice.id,
+            amount: amountToAllocate,
+            newBalanceDue,
+            newStatus,
+            invoiceNumber: invoice.invoice_number_formatted,
+          });
+
+          remainingFunds = remainingFunds.minus(amountToAllocate);
+        }
+
+        // Batch create all payment allocations using createMany
+        if (allocationData.length > 0) {
+          await tx.paymentAllocation.createMany({
+            data: allocationData.map(alloc => ({
+              payment_id: paymentRecord.id,
+              invoice_id: alloc.invoiceId,
+              amount: alloc.amount,
+            })),
+          });
+
+          // Update invoices in parallel
+          await Promise.all(
+            allocationData.map(alloc =>
+              tx.trainingInvoice.update({
+                where: { id: alloc.invoiceId },
+                data: {
+                  amount_paid: { increment: alloc.amount.toNumber() },
+                  balance_due: alloc.newBalanceDue,
+                  status: alloc.newStatus,
+                  paid_at: alloc.newStatus === InvoiceStatus.PAID ? new Date() : undefined,
+                },
+              })
+            )
+          );
+
+          // Log all allocations
+          for (const alloc of allocationData) {
+            logger.info(
+              `💳 Allocated ${alloc.amount} to invoice ${alloc.invoiceNumber}, new balance: ${alloc.newBalanceDue}`
+            );
+          }
+        }
+
+        // Handle overpayment - credit to balance
+        if (overpaymentAmount.greaterThan(0)) {
+          if (payerType === "student") {
+            await tx.student.update({
+              where: { id: payerId },
+              data: { balance: { increment: overpaymentAmount.toNumber() } },
+            });
+          } else {
+            await tx.benefactor.update({
+              where: { id: payerId },
+              data: { balance: { increment: overpaymentAmount.toNumber() } },
+            });
+          }
+          logger.info(`💰 Credited ${overpaymentAmount} overpayment to ${payerType} ${payerId}`);
+        }
+
+        // Create ledger entry for payment received
+        await createLedgerEntry(
+          {
+            entityType: payerType,
+            entityId: payerId,
+            entryType: LedgerEntryType.PAYMENT_RECEIVED,
+            amount: paymentAmount,
+            referenceType: LedgerReferenceType.PAYMENT_RECORD,
+            referenceId: paymentRecord.id,
+            description: `Tap to Pay Zahlung: ${paymentRecord.payment_number}`,
+            recordedById: "system",
+          },
+          tx
+        );
+
+        // Create ledger entry for overpayment credit if applicable
+        if (overpaymentAmount.greaterThan(0)) {
+          await createLedgerEntry(
+            {
+              entityType: payerType,
+              entityId: payerId,
+              entryType: LedgerEntryType.CREDIT_TOP_UP,
+              amount: overpaymentAmount,
+              referenceType: LedgerReferenceType.PAYMENT_RECORD,
+              referenceId: paymentRecord.id,
+              description: `Überzahlung gutgeschrieben: ${paymentRecord.payment_number}`,
+              recordedById: "system",
+            },
+            tx
+          );
+        }
+
+        // Sync financials
+        if (payerType === "benefactor") {
+          await syncBenefactorFinancials(payerId, tx);
+        } else {
+          await syncStudentFinancials(payerId, tx);
+        }
+
+        logger.info(
+          `✅ PaymentRecord ${paymentRecord.payment_number} created for Terminal payment ${stripePaymentIntentId}`,
+          {
+            paymentRecordId: paymentRecord.id,
+            payerType,
+            payerId,
+            totalAmount: paymentAmount.toString(),
+            invoicesCount: invoices.length,
+          }
+        );
+
+        return {
+          paymentRecordId: paymentRecord.id,
+          paymentNumber: paymentRecord.payment_number,
+        };
+      },
+      { maxWait: 15000, timeout: 30000 }
+    );
+
+    // Clear booking restriction for students after successful payment
+    if (payerType === "student") {
+      try {
+        const cleared = await clearBookingRestrictionService(payerId);
+        if (cleared) {
+          logger.info(
+            `🔓 Booking restriction cleared for student ${payerId} after Terminal payment`
+          );
+        }
+      } catch (error) {
+        logger.error("Failed to clear booking restriction after Terminal payment:", error as Error);
+      }
+    }
+
+    // Send receipt email
+    await sendTerminalPaymentReceiptEmail(
+      paymentResult.paymentRecordId,
+      paymentResult.paymentNumber,
+      stripePaymentIntentRecord
+    );
+
+    return { success: true, paymentRecordId: paymentResult.paymentRecordId };
+  } catch (error) {
+    logger.error("Failed to process Terminal payment capture:", error as Error);
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+
+/**
+ * Send receipt email for a Terminal (Tap to Pay) payment
+ */
+async function sendTerminalPaymentReceiptEmail(
+  paymentRecordId: string,
+  paymentNumber: string,
+  stripePaymentIntentRecord: {
+    stripe_customer_id: string | null;
+    amount: Decimal | { toNumber: () => number };
+  }
+): Promise<void> {
+  try {
+    // Get customer details
+    const stripeCustomer = stripePaymentIntentRecord.stripe_customer_id
+      ? await prisma.stripeCustomer.findUnique({
+          where: { id: stripePaymentIntentRecord.stripe_customer_id },
+          include: {
+            student: { select: { id: true, first_name: true, email: true, balance: true } },
+            benefactor: { select: { id: true, name: true, email: true, balance: true } },
+          },
+        })
+      : null;
+
+    if (!stripeCustomer) {
+      logger.warn(`No customer found for Terminal payment receipt email`);
+      return;
+    }
+
+    const payerType = stripeCustomer.student_id ? "student" : "benefactor";
+    let email: string | null = null;
+    let firstName = "";
+    let newBalance = new Decimal(0);
+
+    if (payerType === "student" && stripeCustomer.student) {
+      email = stripeCustomer.student.email;
+      firstName = stripeCustomer.student.first_name;
+      newBalance = new Decimal(stripeCustomer.student.balance ?? 0);
+    } else if (stripeCustomer.benefactor) {
+      email = stripeCustomer.benefactor.email;
+      firstName = stripeCustomer.benefactor.name?.split(" ")[0] || "";
+      newBalance = new Decimal(stripeCustomer.benefactor.balance ?? 0);
+    }
+
+    if (!email) {
+      logger.warn(`No email found for Terminal payment receipt`);
+      return;
+    }
+
+    // Get company settings
+    const companySettings = await getCompanySettings();
+    const branchName = companySettings.company_name || "Fahrschule";
+
+    // Get amount
+    const paymentAmount =
+      typeof stripePaymentIntentRecord.amount === "object" &&
+      "toNumber" in stripePaymentIntentRecord.amount
+        ? stripePaymentIntentRecord.amount.toNumber()
+        : Number(stripePaymentIntentRecord.amount);
+
+    logger.info(`📧 Preparing Terminal payment receipt email for ${email}`, {
+      paymentNumber,
+      firstName,
+      amount: formatGermanNumber(paymentAmount),
+      newBalance: formatGermanNumber(newBalance.toNumber()),
+      branchName,
+    });
+
+    // Generate PDF receipt
+    const pdfBuffer = await getPaymentReceiptPDFService(paymentRecordId, "de");
+    logger.info(`📄 PDF receipt generated, size: ${pdfBuffer.length} bytes`);
+
+    // Send email
+    await sendReceiptEmailService({
+      email,
+      firstName,
+      receiptNumber: paymentNumber,
+      amount: formatGermanNumber(paymentAmount),
+      paymentMethod: "Tap to Pay",
+      paymentDate: formatGermanDate(new Date()),
+      newBalance: formatGermanNumber(newBalance.toNumber()),
+      branchName,
+      pdfBuffer,
+      language: "de",
+    });
+
+    logger.info(
+      `📧 Terminal payment receipt email sent successfully to ${email} for ${paymentNumber}`
+    );
+  } catch (error) {
+    logger.error("❌ Failed to send Terminal payment receipt email:", error as Error);
+    // Don't throw - email failure shouldn't fail the payment
+  }
+}
+
 export default {
   verifyWebhookSignature,
   processWebhookEvent,
   getUnprocessedEvents,
   retryWebhookEvent,
+  processTerminalPaymentCapture,
 };

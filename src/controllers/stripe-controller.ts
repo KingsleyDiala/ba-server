@@ -5,7 +5,7 @@
 
 import { Request, Response } from "express";
 import expressAsyncHandler from "express-async-handler";
-import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { BadRequestError, ForbiddenError, NotFoundError } from "@/middleware/appError.js";
 import { createResponseMessages, getLanguageFromReq } from "@/utils/response-translation-helper.js";
 import {
   getStripeConfig,
@@ -127,7 +127,7 @@ export const saveConfig = expressAsyncHandler(async (req: Request, res: Response
 
   // Validate feeAbsorbedBy if provided
   if (feeAbsorbedBy && !["company", "student"].includes(feeAbsorbedBy)) {
-    throw new BadRequestError("Fee absorbed by must be 'company' or 'student'");
+    throw new BadRequestError(rm.error.stripe.fee_absorbed_invalid());
   }
 
   // Prepare update data
@@ -223,10 +223,53 @@ export const getPublishableKeyEndpoint = expressAsyncHandler(
  */
 export const getOrCreateStudentCustomer = expressAsyncHandler(
   async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { studentId } = req.params;
+    const accountId = req.user?.id;
+    const entityType = (req.user as { entity_type?: string } | undefined)?.entity_type;
+    const entityId = (req.user as { entity_id?: string } | undefined)?.entity_id;
 
     if (!studentId) {
-      throw new BadRequestError("Student ID is required");
+      throw new BadRequestError(rm.error.validation.idsRequired());
+    }
+
+    // Authorization check: User must be the student themselves or have admin access
+    const isOwnStudent = entityType === "STUDENT" && entityId === studentId;
+    const isAdmin = entityType === "ADMIN" || entityType === "INSTRUCTOR";
+
+    if (!isOwnStudent && !isAdmin) {
+      // Check if user has explicit permission via roles
+      const account = await prisma.account.findUnique({
+        where: { id: accountId },
+        include: {
+          account_roles: {
+            include: {
+              role: {
+                include: {
+                  permissions: {
+                    include: { permission: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const hasPaymentPermission = account?.account_roles.some(ar =>
+        ar.role.permissions.some(
+          rp =>
+            rp.permission.name === "manage_payments" ||
+            rp.permission.name === "manage_students" ||
+            rp.permission.name === "admin"
+        )
+      );
+
+      if (!hasPaymentPermission) {
+        throw new ForbiddenError(rm.error.auth.accessDenied());
+      }
     }
 
     const customer = await getOrCreateCustomerForStudent(studentId);
@@ -244,10 +287,51 @@ export const getOrCreateStudentCustomer = expressAsyncHandler(
  */
 export const getOrCreateBenefactorCustomer = expressAsyncHandler(
   async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { benefactorId } = req.params;
+    const accountId = req.user?.id;
+    const entityType = (req.user as { entity_type?: string } | undefined)?.entity_type;
 
     if (!benefactorId) {
-      throw new BadRequestError("Benefactor ID is required");
+      throw new BadRequestError(rm.error.validation.idsRequired());
+    }
+
+    // Authorization check: Only admin/instructor can access benefactor data
+    const isAdmin = entityType === "ADMIN" || entityType === "INSTRUCTOR";
+
+    if (!isAdmin) {
+      // Check if user has explicit permission via roles
+      const account = await prisma.account.findUnique({
+        where: { id: accountId },
+        include: {
+          account_roles: {
+            include: {
+              role: {
+                include: {
+                  permissions: {
+                    include: { permission: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const hasPaymentPermission = account?.account_roles.some(ar =>
+        ar.role.permissions.some(
+          rp =>
+            rp.permission.name === "manage_payments" ||
+            rp.permission.name === "manage_benefactors" ||
+            rp.permission.name === "admin"
+        )
+      );
+
+      if (!hasPaymentPermission) {
+        throw new ForbiddenError(rm.error.auth.accessDenied());
+      }
     }
 
     const customer = await getOrCreateCustomerForBenefactor(benefactorId);
@@ -264,10 +348,53 @@ export const getOrCreateBenefactorCustomer = expressAsyncHandler(
  * GET /api/stripe/customers/student/:studentId
  */
 export const getStudentCustomer = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
   const { studentId } = req.params;
+  const accountId = req.user?.id;
+  const entityType = (req.user as { entity_type?: string } | undefined)?.entity_type;
+  const entityId = (req.user as { entity_id?: string } | undefined)?.entity_id;
 
   if (!studentId) {
-    throw new BadRequestError("Student ID is required");
+    throw new BadRequestError(rm.error.validation.idsRequired());
+  }
+
+  // Authorization check: User must be the student themselves or have admin access
+  const isOwnStudent = entityType === "STUDENT" && entityId === studentId;
+  const isAdmin = entityType === "ADMIN" || entityType === "INSTRUCTOR";
+
+  if (!isOwnStudent && !isAdmin) {
+    // Check if user has explicit permission via roles
+    const account = await prisma.account.findUnique({
+      where: { id: accountId },
+      include: {
+        account_roles: {
+          include: {
+            role: {
+              include: {
+                permissions: {
+                  include: { permission: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const hasPaymentPermission = account?.account_roles.some(ar =>
+      ar.role.permissions.some(
+        rp =>
+          rp.permission.name === "manage_payments" ||
+          rp.permission.name === "manage_students" ||
+          rp.permission.name === "admin"
+      )
+    );
+
+    if (!hasPaymentPermission) {
+      throw new ForbiddenError(rm.error.auth.accessDenied());
+    }
   }
 
   const customer = await getCustomerForStudent(studentId);
@@ -1695,16 +1822,19 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
  * NOTE: This endpoint must use raw body parsing, not JSON
  */
 export const handleWebhook = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
   const signature = req.headers["stripe-signature"] as string;
 
   if (!signature) {
-    throw new BadRequestError("Missing Stripe signature");
+    throw new BadRequestError(rm.error.stripe.missing_signature());
   }
 
   // Get raw body - must be configured in Express
   const rawBody = req.body;
   if (typeof rawBody !== "string" && !Buffer.isBuffer(rawBody)) {
-    throw new BadRequestError("Webhook requires raw body");
+    throw new BadRequestError(rm.error.stripe.invalid_webhook_body());
   }
 
   // Verify and parse the event

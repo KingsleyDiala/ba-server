@@ -81,6 +81,29 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
     registration_court: optionalString(200),
     managing_directors: optionalString(500),
 
+    // Legal Document URLs (for App Store/Google Play compliance)
+    privacy_policy_url: z
+      .string()
+      .max(500, vm.general.maxLength(500))
+      .refine(isValidUrl, { message: vm.url.invalid() })
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    terms_of_service_url: z
+      .string()
+      .max(500, vm.general.maxLength(500))
+      .refine(isValidUrl, { message: vm.url.invalid() })
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    imprint_url: z
+      .string()
+      .max(500, vm.general.maxLength(500))
+      .refine(isValidUrl, { message: vm.url.invalid() })
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+
     // Social Media
     facebook_url: optionalUrl,
     instagram_url: optionalUrl,

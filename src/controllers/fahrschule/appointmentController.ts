@@ -223,11 +223,12 @@ const startLessonController: RequestHandler<{ id: string }> = asyncHandler(
     try {
       const { id } = req.params;
       const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
 
       // Get instructor ID from authenticated user
       const instructorId = (req as any).instructor?.id;
       if (!instructorId) {
-        res.status(403).json({ message: "Instructor access required" });
+        res.status(403).json({ message: rm.error.auth.accessDenied() });
         return;
       }
 
@@ -256,11 +257,12 @@ const completeLessonController: RequestHandler<
     const { id } = req.params;
     const { notes, payment_intent_id } = req.body;
     const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
 
     // Get instructor ID from authenticated user
     const instructorId = (req as any).instructor?.id;
     if (!instructorId) {
-      res.status(403).json({ message: "Instructor access required" });
+      res.status(403).json({ message: rm.error.auth.accessDenied() });
       return;
     }
 
@@ -285,11 +287,12 @@ const markNoShowController: RequestHandler<{ id: string }, {}, { notes?: string 
       const { id } = req.params;
       const { notes } = req.body;
       const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
 
       // Get instructor ID from authenticated user
       const instructorId = (req as any).instructor?.id;
       if (!instructorId) {
-        res.status(403).json({ message: "Instructor access required" });
+        res.status(403).json({ message: rm.error.auth.accessDenied() });
         return;
       }
 
@@ -320,11 +323,12 @@ const cancelAppointmentByInstructorController: RequestHandler<
     const { id } = req.params;
     const { reason } = req.body;
     const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
 
     // Get user ID from authenticated user
     const userId = (req as any).account?.id;
     if (!userId) {
-      res.status(403).json({ message: "Authentication required" });
+      res.status(403).json({ message: rm.error.auth.authenticationRequired() });
       return;
     }
 
@@ -354,11 +358,12 @@ const cancelAppointmentByStudentController: RequestHandler<
     const { id } = req.params;
     const { reason } = req.body;
     const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
 
     // Get user ID from authenticated user
     const userId = (req as any).account?.id;
     if (!userId) {
-      res.status(403).json({ message: "Authentication required" });
+      res.status(403).json({ message: rm.error.auth.authenticationRequired() });
       return;
     }
 

@@ -74,7 +74,9 @@ const s3Client = new S3Client({
  * Format a number as German currency (e.g., 1.234,56)
  */
 function formatGermanNumber(value: number | Decimal | null | undefined): string {
-  if (value === null || value === undefined) return "0,00";
+  if (value === null || value === undefined) {
+    return "0,00";
+  }
   const num = typeof value === "number" ? value : Number(value);
   return num.toLocaleString("de-DE", {
     minimumFractionDigits: 2,
@@ -86,7 +88,9 @@ function formatGermanNumber(value: number | Decimal | null | undefined): string 
  * Format a date as German date (e.g., 15.02.2026)
  */
 function formatGermanDate(date: Date | string | null | undefined): string {
-  if (!date) return "";
+  if (!date) {
+    return "";
+  }
   const d = typeof date === "string" ? new Date(date) : date;
   return d.toLocaleDateString("de-DE", {
     day: "2-digit",
@@ -103,7 +107,9 @@ async function fetchS3ImageAsBase64(
 ): Promise<{ dataUri: string; isSvg: boolean; svgContent: string }> {
   const emptyResult = { dataUri: "", isSvg: false, svgContent: "" };
 
-  if (!fileRecord) return emptyResult;
+  if (!fileRecord) {
+    return emptyResult;
+  }
 
   try {
     const command = new GetObjectCommand({
@@ -114,7 +120,9 @@ async function fetchS3ImageAsBase64(
     const response = await s3Client.send(command);
     const bodyContents = await response.Body?.transformToByteArray();
 
-    if (!bodyContents) return emptyResult;
+    if (!bodyContents) {
+      return emptyResult;
+    }
 
     const base64 = Buffer.from(bodyContents).toString("base64");
     const contentType = response.ContentType || "image/png";

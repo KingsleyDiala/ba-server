@@ -48,6 +48,8 @@
     "required": "ID ist erforderlich",
     "invalid_format": "Ungültiges ID-Format",
     "uuid_required": "ID muss eine gültige UUID sein",
+    "student_id_required": "Schüler-ID ist erforderlich",
+    "duration_minutes_required": "duration_minutes ist erforderlich",
     "entity_id_required": "Entitäts-ID ist erforderlich",
     "student_id_required": "Schüler-ID ist erforderlich",
     "resource_id_required": "Ressourcen-ID ist erforderlich",
@@ -134,7 +136,8 @@
   },
   "token": {
     "reset_token_required": "Reset-Token ist erforderlich",
-    "verification_token_required": "Verifizierungs-Token ist erforderlich"
+    "verification_token_required": "Verifizierungs-Token ist erforderlich",
+    "setup_token_required": "Setup-Token ist erforderlich"
   },
   "attendance": {
     "status_invalid": "Status muss einer der folgenden sein: {{statuses}}",
@@ -160,5 +163,10 @@
     "payment_method_invalid": "Zahlungsmethode muss einer der folgenden sein: {{methods}}",
     "service_period_required": "Leistungszeitraum ist erforderlich",
     "date_must_be_iso": "Datum muss im ISO-Format sein"
+  },
+  "booking": {
+    "product_id_or_lesson_type_required": "product_id oder lesson_type muss angegeben werden",
+    "reschedule_fields": "appointment_id, proposed_start und proposed_end sind erforderlich",
+    "at_least_one_approver_required": "Mindestens ein Genehmiger muss ausgewählt werden (Fahrlehrer oder Fahrschüler)"
   }
 }

@@ -138,8 +138,7 @@ export async function getStudentBookingInfo(
     });
   } else if (student.classes.length === 0) {
     canBook = false;
-    cannotBookReason =
-      language === "de" ? "Keine Führerscheinklasse zugewiesen" : "No license class assigned";
+    cannotBookReason = messages.custom("student.no_license_class_assigned");
   }
 
   return {
@@ -172,11 +171,7 @@ export async function calculateBookingPrice(params: CalculatePriceParams): Promi
 
   // Validate that at least one lookup method is provided
   if (!product_id && !lesson_type) {
-    throw new BadRequestError(
-      language === "de"
-        ? "Entweder product_id oder lesson_type muss angegeben werden"
-        : "Either product_id or lesson_type must be provided"
-    );
+    throw new BadRequestError(messages.custom("booking.product_id_or_lesson_type_required"));
   }
 
   // Get student with price list and classes
@@ -206,19 +201,11 @@ export async function calculateBookingPrice(params: CalculatePriceParams): Promi
   }
 
   if (!student.price_list) {
-    throw new BadRequestError(
-      language === "de"
-        ? "Diesem Schüler ist keine Preisliste zugeordnet"
-        : "No price list assigned to this student"
-    );
+    throw new BadRequestError(messages.custom("booking.student_no_price_list"));
   }
 
   if (student.classes.length === 0) {
-    throw new BadRequestError(
-      language === "de"
-        ? "Diesem Schüler sind keine Klassen zugeordnet"
-        : "No classes assigned to this student"
-    );
+    throw new BadRequestError(messages.custom("booking.student_no_classes"));
   }
 
   // Determine which class to use
@@ -226,11 +213,7 @@ export async function calculateBookingPrice(params: CalculatePriceParams): Promi
   const selectedClass = student.classes.find(c => c.id === classId);
 
   if (!selectedClass) {
-    throw new BadRequestError(
-      language === "de"
-        ? "Die angegebene Klasse ist diesem Schüler nicht zugeordnet"
-        : "The specified class is not assigned to this student"
-    );
+    throw new BadRequestError(messages.custom("booking.class_not_assigned_to_student"));
   }
 
   // Filter items for this class
