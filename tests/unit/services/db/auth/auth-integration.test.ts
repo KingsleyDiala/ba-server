@@ -88,6 +88,7 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
       create: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn(),
+      update: jest.fn(),
       updateMany: jest.fn(),
     },
     refreshToken: {

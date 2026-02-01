@@ -38,19 +38,9 @@ jest.unstable_mockModule("../../../../src/utils/logger.js", () => ({
   },
 }));
 
-// Mock AppError
-jest.unstable_mockModule("../../../../src/middleware/appError.js", () => ({
-  __esModule: true,
-  AppError: class AppError extends Error {
-    constructor(
-      message: string,
-      public statusCode: number
-    ) {
-      super(message);
-      this.name = "AppError";
-    }
-  },
-}));
+// Mock AppError - using shared mock helper
+import { appErrorMock } from "../../../helpers/app-error.mock.js";
+jest.unstable_mockModule("../../../../src/middleware/appError.js", () => appErrorMock);
 
 describe("Stripe Terminal Service", () => {
   let terminalService: typeof import("../../../../src/services/stripe/stripe-terminal-service.js");

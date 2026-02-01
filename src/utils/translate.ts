@@ -170,7 +170,10 @@ const FALLBACK_MESSAGES: Record<string, FallbackMessage> = {
     "The account with this email address already belongs to another user",
   "role.system_role_protected": "System roles cannot be edited or deleted",
   "role.name_exists": "A role with this name already exists",
-  "role.has_users": "Role cannot be deleted because it has assigned users",
+  "role.has_users": "Role cannot be deleted because it is assigned to users",
+  "role.some_permissions_not_found": "Some permissions not found",
+  "role.only_super_admin_can_edit_system_roles": "Only super administrators can edit system roles",
+  "role.system_roles_cannot_be_deleted": "System roles cannot be deleted",
 };
 
 // =============================================================================

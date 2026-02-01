@@ -108,6 +108,10 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   revokeAllTrustedDevicesController: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, message: "All trusted devices revoked" })
   ),
+  // Account deletion
+  requestAccountDeletion: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Account deletion requested" })
+  ),
 }));
 
 // Mock middleware

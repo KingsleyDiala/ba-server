@@ -39,6 +39,7 @@ const mockPrisma = {
   },
   session: {
     findFirst: jest.fn(),
+    update: jest.fn(),
   },
   refreshToken: {
     findFirst: jest.fn(),
