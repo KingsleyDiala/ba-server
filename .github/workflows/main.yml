@@ -50,6 +50,8 @@ jobs:
       PNPM_CONFIG_PROGRESS: false
       PNPM_CONFIG_AUDIT: false
       PNPM_CONFIG_FUND: false
+      # Increase Node.js heap size for large test suites
+      NODE_OPTIONS: --max-old-space-size=4096
 
     steps:
       - uses: actions/checkout@v4
@@ -84,5 +86,5 @@ jobs:
           REMOTE_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
       - name: Run jest tests
-        run: pnpm test
-        timeout-minutes: 10
+        run: pnpm test -- --maxWorkers=2
+        timeout-minutes: 15
