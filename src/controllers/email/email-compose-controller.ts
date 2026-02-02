@@ -1,6 +1,5 @@
 import expressAsyncHandler from "express-async-handler";
 import { Request, Response } from "express";
-import { v4 as uuidv4 } from "uuid";
 import prisma from "../../prismaClient.js";
 import { sendEmail as sendEmailViaSMTP } from "../../services/email/smtp-service.js";
 import { getEmail } from "../../services/db/email/email-service.js";
@@ -11,6 +10,7 @@ import {
   getLanguageFromReq,
   createTranslationHelpers,
 } from "../../utils/response-translation-helper.js";
+import { generateMessageId, extractDomain } from "../../utils/email-helpers.js";
 import { BadRequestError, ForbiddenError } from "../../middleware/appError.js";
 
 // =============================================================================
@@ -81,26 +81,6 @@ async function validateEmailAccountAccess(
   if (!accountHasAccess) {
     throw new ForbiddenError(tError("email.access_denied"));
   }
-}
-
-/**
- * Generate a unique message ID for sent emails
- */
-function generateMessageId(domain: string): string {
-  const uniqueId = uuidv4();
-  const timestamp = Date.now();
-  return `<${uniqueId}.${timestamp}@${domain}>`;
-}
-
-/**
- * Extract domain from email address
- */
-function extractDomain(email: string): string {
-  const atIndex = email.indexOf("@");
-  if (atIndex === -1) {
-    return "localhost";
-  }
-  return email.substring(atIndex + 1);
 }
 
 /**

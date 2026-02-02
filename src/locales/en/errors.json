@@ -565,6 +565,28 @@
     "deviceInfoRequired": "Device information is required",
     "notFound": "Support ticket not found"
   },
+  "email": {
+    "email_account_required": "Email account is required",
+    "recipients_required": "At least one recipient is required",
+    "subject_required": "Subject is required",
+    "body_required": "Email body is required",
+    "email_id_required": "Email ID is required",
+    "access_denied": "Access denied to this email account",
+    "email_not_found": "Email not found",
+    "send_failed": "Failed to send email: {{error}}",
+    "draft_not_found": "Draft not found",
+    "draft_no_recipients": "Draft has no recipients. Please add at least one recipient before sending.",
+    "scheduled_not_found": "Scheduled email not found",
+    "scheduled_already_sent": "Scheduled email has already been sent",
+    "scheduled_already_cancelled": "Scheduled email has already been cancelled",
+    "scheduled_not_pending": "Only pending scheduled emails can be updated",
+    "scheduled_time_past": "Scheduled time must be in the future",
+    "attachment_not_found": "Attachment not found",
+    "attachment_no_file": "No file provided for upload",
+    "attachment_too_large": "Attachment size exceeds the maximum allowed limit (25 MB)",
+    "attachment_upload_failed": "Failed to upload attachment",
+    "attachment_delete_failed": "Failed to delete attachment"
+  },
   "stripe": {
     "not_enabled": "Stripe payments are not enabled",
     "not_configured": "Stripe is not fully configured",
@@ -618,5 +640,12 @@
     "success_cancel_urls_required": "Success and cancel URLs are required",
     "payment_method_type_invalid": "Invalid payment method type",
     "account_holder_required": "Account holder name is required for SEPA"
+  },
+  "emailAccount": {
+    "connection_test_failed": "Connection test failed",
+    "imap_connection_failed": "IMAP connection failed: {{error}}",
+    "smtp_connection_failed": "SMTP connection failed: {{error}}",
+    "invalid_credentials": "Invalid email credentials",
+    "account_not_found": "Email account not found"
   }
 }

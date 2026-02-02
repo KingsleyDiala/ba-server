@@ -400,7 +400,24 @@
     "stats_retrieved": "E-Mail-Statistiken erfolgreich abgerufen",
     "email_sent": "E-Mail erfolgreich gesendet",
     "reply_sent": "Antwort erfolgreich gesendet",
-    "forward_sent": "E-Mail erfolgreich weitergeleitet"
+    "forward_sent": "E-Mail erfolgreich weitergeleitet",
+    "draft_created": "Entwurf erfolgreich erstellt",
+    "draft_updated": "Entwurf erfolgreich aktualisiert",
+    "draft_deleted": "Entwurf erfolgreich gelöscht",
+    "draft_retrieved": "Entwurf erfolgreich abgerufen",
+    "drafts_retrieved": "Entwürfe erfolgreich abgerufen",
+    "draft_sent": "Entwurf erfolgreich gesendet",
+    "scheduled_created": "Geplante E-Mail erfolgreich erstellt",
+    "scheduled_retrieved": "Geplante E-Mail(s) erfolgreich abgerufen",
+    "scheduled_updated": "Geplante E-Mail erfolgreich aktualisiert",
+    "scheduled_cancelled": "Geplante E-Mail erfolgreich storniert",
+    "scheduled_sent": "Geplante E-Mail erfolgreich gesendet",
+    "attachment_uploaded": "Anhang erfolgreich hochgeladen",
+    "attachments_retrieved": "Anhänge erfolgreich abgerufen",
+    "attachment_retrieved": "Anhang erfolgreich abgerufen",
+    "attachment_download_ready": "Download-URL erfolgreich generiert",
+    "attachment_deleted": "Anhang erfolgreich gelöscht",
+    "attachments_deleted": "{{count}} Anhang/Anhänge erfolgreich gelöscht"
   },
   "booking": {
     "lesson_offer_created": "Fahrstundenangebot wurde erstellt und an den Fahrschüler gesendet",
@@ -412,5 +429,21 @@
     "instructor_approval_granted": "Genehmigung erteilt. Wartet noch auf Fahrschüler-Genehmigung.",
     "student_approval_granted": "Genehmigung erteilt. Wartet noch auf Fahrlehrer-Genehmigung.",
     "appointment_request_rejected": "Terminanfrage abgelehnt."
+  },
+  "emailAccount": {
+    "accounts_retrieved": "E-Mail-Konten erfolgreich abgerufen",
+    "account_retrieved": "E-Mail-Konto erfolgreich abgerufen",
+    "account_created": "E-Mail-Konto erfolgreich erstellt",
+    "account_updated": "E-Mail-Konto erfolgreich aktualisiert",
+    "account_deleted": "E-Mail-Konto erfolgreich gelöscht",
+    "connection_test_success": "Verbindungstest erfolgreich",
+    "connection_test_failed": "Verbindungstest fehlgeschlagen",
+    "access_granted": "Zugriff erfolgreich gewährt",
+    "access_revoked": "Zugriff erfolgreich widerrufen",
+    "access_list_retrieved": "Zugriffsliste erfolgreich abgerufen",
+    "sync_completed": "E-Mail-Synchronisierung abgeschlossen",
+    "sync_completed_with_errors": "E-Mail-Synchronisierung mit Fehlern abgeschlossen",
+    "imap_connection_test_success": "IMAP-Verbindungstest erfolgreich",
+    "imap_connection_test_failed": "IMAP-Verbindungstest fehlgeschlagen"
   }
 }

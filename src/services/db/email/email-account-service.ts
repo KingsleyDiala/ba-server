@@ -70,7 +70,6 @@ const emailAccountInclude = {
         select: {
           id: true,
           email: true,
-          name: true,
           is_active: true,
         },
       },

@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import { env } from "../../config/env.js";
 import prisma from "../../prismaClient.js";
 import { getRecipientEmail } from "../../utils/email-utils.js";
+import { logger } from "../../utils/logger.js";
 import {
   standaloneInvoiceEmail,
   standaloneInvoiceEmailPlainText,
@@ -48,9 +49,9 @@ export async function sendStandaloneInvoiceEmail(
 
   // Check configuration
   if (!isConfigured()) {
-    console.warn("Resend not configured. Invoice email not sent.");
+    logger.warn("Resend not configured. Invoice email not sent.");
     if (process.env.NODE_ENV === "development") {
-      console.log("📧 Development Mode - Invoice email would be sent for:", invoiceId);
+      logger.debug("Development Mode - Invoice email would be sent", { invoiceId });
     }
     return { success: false, error: "Resend not configured" };
   }
@@ -136,7 +137,7 @@ export async function sendStandaloneInvoiceEmail(
     // Apply development email override if configured
     const finalRecipient = getRecipientEmail(recipientEmail);
 
-    console.log(`📧 Sending standalone invoice email to: ${finalRecipient}`);
+    logger.info("Sending standalone invoice email", { recipient: finalRecipient });
 
     // Send email via Resend
     const { data, error } = await resend.emails.send({
@@ -154,7 +155,7 @@ export async function sendStandaloneInvoiceEmail(
     });
 
     if (error) {
-      console.error("❌ Resend error:", {
+      logger.error("Resend error", {
         name: error.name,
         message: error.message,
       });
@@ -164,11 +165,11 @@ export async function sendStandaloneInvoiceEmail(
       };
     }
 
-    console.log(`✅ Standalone invoice email sent successfully. Message ID: ${data?.id}`);
+    logger.info("Standalone invoice email sent successfully", { messageId: data?.id });
 
     return { success: true, messageId: data?.id };
   } catch (error: any) {
-    console.error("❌ Failed to send standalone invoice email:", error.message);
+    logger.error("Failed to send standalone invoice email", { error: error.message });
 
     return {
       success: false,

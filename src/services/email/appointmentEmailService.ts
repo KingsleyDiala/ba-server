@@ -9,6 +9,7 @@ import { de } from "date-fns/locale";
 import { env } from "../../config/env.js";
 import prisma from "../../prismaClient.js";
 import { getRecipientEmail } from "../../utils/email-utils.js";
+import { logger } from "../../utils/logger.js";
 import { getEmailCompanyData } from "../../templates/email/index.js";
 import { getInvoicePDFService } from "../db/fahrschule/invoiceService.js";
 import {
@@ -79,7 +80,7 @@ async function hasEmailConfirmationsEnabled(studentId: string): Promise<boolean>
     // Check if email is enabled globally AND lesson confirmations specifically
     return prefs.email_enabled && prefs.email_lesson_confirmations;
   } catch (error) {
-    console.error("Error checking email preferences:", error);
+    logger.error("Error checking email preferences", error as Error);
     // Default to true on error to not miss important emails
     return true;
   }
@@ -253,9 +254,9 @@ async function sendAppointmentConfirmationEmail(
 
   // Check configuration
   if (!isConfigured()) {
-    console.warn("Resend not configured. Appointment confirmation email not sent.");
+    logger.warn("Resend not configured. Appointment confirmation email not sent.");
     if (process.env.NODE_ENV === "development") {
-      console.log("Development Mode - Appointment email would be sent for:", appointmentId);
+      logger.debug("Development Mode - Appointment email would be sent", { appointmentId });
     }
     return { success: false, error: "Resend not configured" };
   }
@@ -304,7 +305,7 @@ async function sendAppointmentConfirmationEmail(
           });
         }
       } catch (error) {
-        console.error("Failed to attach invoice PDF:", error);
+        logger.error("Failed to attach invoice PDF", error as Error);
         // Continue sending email without attachment
       }
     }
@@ -320,7 +321,7 @@ async function sendAppointmentConfirmationEmail(
     });
 
     if (error) {
-      console.error("Resend error:", {
+      logger.error("Resend error", {
         name: error.name,
         message: error.message,
       });
@@ -332,7 +333,7 @@ async function sendAppointmentConfirmationEmail(
 
     return { success: true, messageId: data?.id };
   } catch (error: any) {
-    console.error("Failed to send appointment confirmation email:", error.message);
+    logger.error("Failed to send appointment confirmation email", { error: error.message });
 
     return {
       success: false,
@@ -351,7 +352,7 @@ async function sendAppointmentReminderEmail(
 
   // Check configuration
   if (!isConfigured()) {
-    console.warn("Resend not configured. Appointment reminder email not sent.");
+    logger.warn("Resend not configured. Appointment reminder email not sent.");
     return { success: false, error: "Resend not configured" };
   }
 
@@ -402,7 +403,7 @@ async function sendAppointmentReminderEmail(
     });
 
     if (error) {
-      console.error("Resend error:", {
+      logger.error("Resend error", {
         name: error.name,
         message: error.message,
       });
@@ -414,7 +415,7 @@ async function sendAppointmentReminderEmail(
 
     return { success: true, messageId: data?.id };
   } catch (error: any) {
-    console.error("Failed to send appointment reminder email:", error.message);
+    logger.error("Failed to send appointment reminder email", { error: error.message });
 
     return {
       success: false,

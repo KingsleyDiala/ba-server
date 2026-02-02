@@ -30,6 +30,13 @@ jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js",
   })),
 }));
 
+// Mock email encryption service
+jest.unstable_mockModule("../../../../src/services/email/email-encryption-service.js", () => ({
+  __esModule: true,
+  encryptPassword: jest.fn((password: string) => `encrypted_${password}`),
+  decryptPassword: jest.fn((encrypted: string) => `decrypted_${encrypted}`),
+}));
+
 // Import mocked services
 const emailAccountService = (await import(
   "../../../../src/services/db/email/email-account-service.js"
@@ -241,7 +248,10 @@ describe("Email Account Controller Tests", () => {
 
     const createData = {
       name: "New Account",
+      email: "new@example.com",
       email_address: "new@example.com",
+      username: "user@example.com",
+      password: "password123",
       imap_host: "imap.example.com",
       imap_port: 993,
       imap_secure: true,
@@ -263,7 +273,22 @@ describe("Email Account Controller Tests", () => {
 
       await createNewEmailAccount(mockReq, mockRes, mockNext);
 
-      expect(emailAccountService.createEmailAccount).toHaveBeenCalledWith(createData);
+      // Controller transforms frontend data to service format
+      expect(emailAccountService.createEmailAccount).toHaveBeenCalledWith({
+        email_address: createData.email,
+        name: createData.name,
+        imap_host: createData.imap_host,
+        imap_port: createData.imap_port,
+        imap_secure: true, // Default value
+        imap_username: createData.username,
+        imap_password_encrypted: `encrypted_${createData.password}`,
+        smtp_host: createData.smtp_host,
+        smtp_port: createData.smtp_port,
+        smtp_secure: false, // Default value
+        smtp_username: createData.username,
+        smtp_password_encrypted: `encrypted_${createData.password}`,
+        is_active: true,
+      });
       expect(mockRes.status).toHaveBeenCalledWith(201);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,

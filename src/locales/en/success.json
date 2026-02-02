@@ -395,7 +395,24 @@
     "stats_retrieved": "Email statistics retrieved successfully",
     "email_sent": "Email sent successfully",
     "reply_sent": "Reply sent successfully",
-    "forward_sent": "Email forwarded successfully"
+    "forward_sent": "Email forwarded successfully",
+    "draft_created": "Draft created successfully",
+    "draft_updated": "Draft updated successfully",
+    "draft_deleted": "Draft deleted successfully",
+    "draft_retrieved": "Draft retrieved successfully",
+    "drafts_retrieved": "Drafts retrieved successfully",
+    "draft_sent": "Draft sent successfully",
+    "scheduled_created": "Scheduled email created successfully",
+    "scheduled_retrieved": "Scheduled email(s) retrieved successfully",
+    "scheduled_updated": "Scheduled email updated successfully",
+    "scheduled_cancelled": "Scheduled email cancelled successfully",
+    "scheduled_sent": "Scheduled email sent successfully",
+    "attachment_uploaded": "Attachment uploaded successfully",
+    "attachments_retrieved": "Attachments retrieved successfully",
+    "attachment_retrieved": "Attachment retrieved successfully",
+    "attachment_download_ready": "Download URL generated successfully",
+    "attachment_deleted": "Attachment deleted successfully",
+    "attachments_deleted": "{{count}} attachment(s) deleted successfully"
   },
   "booking": {
     "lesson_offer_created": "Lesson offer has been created and sent to the student",
@@ -407,5 +424,21 @@
     "instructor_approval_granted": "Approval granted. Still waiting for student approval.",
     "student_approval_granted": "Approval granted. Still waiting for instructor approval.",
     "appointment_request_rejected": "Appointment request rejected."
+  },
+  "emailAccount": {
+    "accounts_retrieved": "Email accounts retrieved successfully",
+    "account_retrieved": "Email account retrieved successfully",
+    "account_created": "Email account created successfully",
+    "account_updated": "Email account updated successfully",
+    "account_deleted": "Email account deleted successfully",
+    "connection_test_success": "Connection test successful",
+    "connection_test_failed": "Connection test failed",
+    "access_granted": "Access granted successfully",
+    "access_revoked": "Access revoked successfully",
+    "access_list_retrieved": "Access list retrieved successfully",
+    "sync_completed": "Email sync completed",
+    "sync_completed_with_errors": "Email sync completed with errors",
+    "imap_connection_test_success": "IMAP connection test successful",
+    "imap_connection_test_failed": "IMAP connection test failed"
   }
 }

@@ -6,9 +6,12 @@ import {
   updateExistingEmailAccount,
   deleteExistingEmailAccount,
   testEmailAccountConnection,
+  testConnectionWithCredentials,
   grantEmailAccountAccess,
   revokeEmailAccountAccess,
   getEmailAccountAccessList,
+  syncEmailAccount,
+  testImapConnection,
 } from "../controllers/email/email-account-controller.js";
 import {
   getEmails,
@@ -44,6 +47,35 @@ import {
   duplicateExistingTemplate,
 } from "../controllers/email/email-template-controller.js";
 import {
+  sendEmail,
+  replyToEmail,
+  forwardEmail,
+} from "../controllers/email/email-compose-controller.js";
+import {
+  getDrafts,
+  getDraftById,
+  createNewDraft,
+  updateExistingDraft,
+  deleteExistingDraft,
+  sendDraft,
+} from "../controllers/email/email-draft-controller.js";
+import {
+  scheduleEmail,
+  getScheduledEmails,
+  getScheduledEmailById,
+  updateScheduledEmailById,
+  cancelScheduledEmailById,
+} from "../controllers/email/email-scheduled-controller.js";
+import {
+  uploadAttachmentHandler,
+  getAttachmentsHandler,
+  getAttachmentByIdHandler,
+  downloadAttachmentHandler,
+  deleteAttachmentHandler,
+  getEmailAttachmentsHandler,
+  getDraftAttachmentsHandler,
+} from "../controllers/email/email-attachment-controller.js";
+import {
   authenticateAccount,
   authorizeAccountPermissions,
 } from "../middleware/account-auth-middleware.js";
@@ -75,6 +107,19 @@ router.post(
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
   createNewEmailAccount
+);
+
+/**
+ * POST /api/v1/email/accounts/test-connection
+ * Test IMAP/SMTP connection with provided credentials (before saving)
+ * Used to validate email server settings during account creation
+ * Body: { email, username, password, imap_host, imap_port, smtp_host, smtp_port, use_ssl }
+ */
+router.post(
+  "/accounts/test-connection",
+  authenticateAccount,
+  authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
+  testConnectionWithCredentials
 );
 
 /**
@@ -161,6 +206,35 @@ router.delete(
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
   revokeEmailAccountAccess
+);
+
+// =============================================================================
+// Email Sync Routes
+// =============================================================================
+
+/**
+ * POST /api/v1/email/accounts/:id/sync
+ * Manually trigger email sync for an account
+ * Query params:
+ *   - folder (optional) - Sync specific folder, defaults to INBOX
+ *   - full (optional) - If "true", sync all folders
+ */
+router.post(
+  "/accounts/:id/sync",
+  authenticateAccount,
+  authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
+  syncEmailAccount
+);
+
+/**
+ * POST /api/v1/email/accounts/:id/test-imap
+ * Test IMAP connection for an email account
+ */
+router.post(
+  "/accounts/:id/test-imap",
+  authenticateAccount,
+  authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
+  testImapConnection
 );
 
 // =============================================================================
@@ -266,6 +340,109 @@ router.delete(
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAILS"),
   removeLabels
+);
+
+/**
+ * POST /api/v1/email/messages/:id/reply
+ * Reply to an email
+ * Body: { body_html: string, body_text?: string, cc?: string[], bcc?: string[], reply_all?: boolean, attachments?: File[] }
+ */
+router.post(
+  "/messages/:id/reply",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  replyToEmail
+);
+
+/**
+ * POST /api/v1/email/messages/:id/forward
+ * Forward an email
+ * Body: { to: string[], cc?: string[], bcc?: string[], body_html?: string, include_attachments?: boolean, attachments?: File[] }
+ */
+router.post(
+  "/messages/:id/forward",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  forwardEmail
+);
+
+// =============================================================================
+// Email Compose Routes
+// =============================================================================
+
+/**
+ * POST /api/v1/email/send
+ * Send a new email
+ * Body: { email_account_id: string, to: string[], cc?: string[], bcc?: string[], subject: string, body_html: string, body_text?: string, use_template?: boolean, attachments?: File[] }
+ */
+router.post("/send", authenticateAccount, authorizeAccountPermissions("SEND_EMAILS"), sendEmail);
+
+// =============================================================================
+// Email Draft Routes
+// =============================================================================
+
+/**
+ * GET /api/v1/email/drafts
+ * Get all drafts with pagination and filtering
+ * Query params: email_account_id, page, limit, sortBy, sortOrder
+ */
+router.get("/drafts", authenticateAccount, authorizeAccountPermissions("READ_EMAILS"), getDrafts);
+
+/**
+ * POST /api/v1/email/drafts
+ * Create a new draft
+ * Body: { email_account_id: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, body_html?: string, reply_to_email_id?: string }
+ */
+router.post(
+  "/drafts",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  createNewDraft
+);
+
+/**
+ * GET /api/v1/email/drafts/:id
+ * Get a single draft by ID
+ */
+router.get(
+  "/drafts/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_EMAILS"),
+  getDraftById
+);
+
+/**
+ * PATCH /api/v1/email/drafts/:id
+ * Update an existing draft
+ * Body: { to?: string[], cc?: string[], bcc?: string[], subject?: string, body_html?: string }
+ */
+router.patch(
+  "/drafts/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  updateExistingDraft
+);
+
+/**
+ * DELETE /api/v1/email/drafts/:id
+ * Delete a draft
+ */
+router.delete(
+  "/drafts/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  deleteExistingDraft
+);
+
+/**
+ * POST /api/v1/email/drafts/:id/send
+ * Send a draft
+ */
+router.post(
+  "/drafts/:id/send",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  sendDraft
 );
 
 // =============================================================================
@@ -485,6 +662,157 @@ router.post(
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_TEMPLATES"),
   bulkDeleteTemplates
+);
+
+// =============================================================================
+// Scheduled Email Routes
+// =============================================================================
+
+/**
+ * POST /api/v1/email/schedule
+ * Schedule a new email to be sent at a specific time
+ * Body: { email_account_id: string, to: string[], cc?: string[], bcc?: string[], subject: string, body_html: string, scheduled_for: string }
+ */
+router.post(
+  "/schedule",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  scheduleEmail
+);
+
+/**
+ * GET /api/v1/email/scheduled
+ * Get all scheduled emails with pagination and filtering
+ * Query params: email_account_id, status, page, limit, sortBy, sortOrder
+ */
+router.get(
+  "/scheduled",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_EMAILS"),
+  getScheduledEmails
+);
+
+/**
+ * GET /api/v1/email/scheduled/:id
+ * Get a single scheduled email by ID
+ */
+router.get(
+  "/scheduled/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_EMAILS"),
+  getScheduledEmailById
+);
+
+/**
+ * PATCH /api/v1/email/scheduled/:id
+ * Update a scheduled email (only PENDING emails can be updated)
+ * Body: { to?: string[], cc?: string[], bcc?: string[], subject?: string, body_html?: string, scheduled_for?: string }
+ */
+router.patch(
+  "/scheduled/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  updateScheduledEmailById
+);
+
+/**
+ * DELETE /api/v1/email/scheduled/:id
+ * Cancel a scheduled email (only PENDING emails can be cancelled)
+ */
+router.delete(
+  "/scheduled/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  cancelScheduledEmailById
+);
+
+// =============================================================================
+// Email Attachment Routes
+// =============================================================================
+
+/**
+ * POST /api/v1/email/attachments/upload
+ * Upload a new attachment (multipart/form-data)
+ * Body:
+ *   - file: File to upload (required)
+ *   - email_account_id: string (required)
+ *   - email_id?: string (for email attachments)
+ *   - draft_id?: string (for draft attachments)
+ *   - scheduled_email_id?: string (for scheduled email attachments)
+ */
+router.post(
+  "/attachments/upload",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  uploadAttachmentHandler
+);
+
+/**
+ * GET /api/v1/email/attachments
+ * Get all attachments with pagination and filtering
+ * Query params: email_account_id, email_id, draft_id, page, limit, sortBy, sortOrder
+ */
+router.get(
+  "/attachments",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_EMAILS"),
+  getAttachmentsHandler
+);
+
+/**
+ * GET /api/v1/email/attachments/:id
+ * Get a single attachment by ID
+ */
+router.get(
+  "/attachments/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_EMAILS"),
+  getAttachmentByIdHandler
+);
+
+/**
+ * GET /api/v1/email/attachments/:id/download
+ * Get a download URL for an attachment
+ * Query params: expires (URL expiration in seconds, default 3600)
+ */
+router.get(
+  "/attachments/:id/download",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_EMAILS"),
+  downloadAttachmentHandler
+);
+
+/**
+ * DELETE /api/v1/email/attachments/:id
+ * Delete an attachment
+ */
+router.delete(
+  "/attachments/:id",
+  authenticateAccount,
+  authorizeAccountPermissions("MANAGE_EMAILS"),
+  deleteAttachmentHandler
+);
+
+/**
+ * GET /api/v1/email/messages/:emailId/attachments
+ * Get all attachments for a specific email
+ */
+router.get(
+  "/messages/:emailId/attachments",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_EMAILS"),
+  getEmailAttachmentsHandler
+);
+
+/**
+ * GET /api/v1/email/drafts/:draftId/attachments
+ * Get all attachments for a specific draft
+ */
+router.get(
+  "/drafts/:draftId/attachments",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_EMAILS"),
+  getDraftAttachmentsHandler
 );
 
 export default router;

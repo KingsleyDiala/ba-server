@@ -1,19 +1,22 @@
 /**
  * IMAP Sync Service
  * Handles connecting to email servers and syncing emails via IMAP protocol
- *
- * NOTE: This service requires the 'imapflow' package to be installed:
- * pnpm add imapflow
- * pnpm add -D @types/imapflow
+ * Uses the imapflow library for IMAP operations
  */
 
+import { ImapFlow, FetchMessageObject, MailboxObject } from "imapflow";
+import { simpleParser, ParsedMail, AddressObject } from "mailparser";
 import { logger } from "@/utils/logger.js";
 import { decryptPassword } from "./email-encryption-service.js";
 import prisma from "../../prismaClient.js";
 import { NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { EmailFolder, Prisma } from "@prisma/client";
 
-// Types for IMAP configuration
+// =============================================================================
+// Types
+// =============================================================================
+
 export interface ImapConnectionConfig {
   host: string;
   port: number;
@@ -68,8 +71,81 @@ export interface EmailMessage {
   };
 }
 
-// Standard IMAP folder names
+// IMAP folder to EmailFolder enum mapping
+const FOLDER_MAPPING: Record<string, EmailFolder> = {
+  INBOX: "INBOX",
+  Sent: "SENT",
+  "Sent Items": "SENT",
+  "Sent Mail": "SENT",
+  Drafts: "DRAFTS",
+  Draft: "DRAFTS",
+  Trash: "TRASH",
+  Deleted: "TRASH",
+  "Deleted Items": "TRASH",
+  Spam: "SPAM",
+  Junk: "SPAM",
+  "Junk E-mail": "SPAM",
+  Archive: "ARCHIVE",
+  Archives: "ARCHIVE",
+  "All Mail": "ARCHIVE",
+};
+
+// Standard folders to sync
 const STANDARD_FOLDERS = ["INBOX", "Sent", "Drafts", "Trash", "Spam", "Archive"];
+
+// =============================================================================
+// Connection Management
+// =============================================================================
+
+/**
+ * Create an ImapFlow client with the given configuration
+ */
+function createImapClient(config: ImapConnectionConfig): ImapFlow {
+  return new ImapFlow({
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    auth: {
+      user: config.username,
+      pass: config.password,
+    },
+    logger: false, // Disable verbose logging
+    emitLogs: false,
+  });
+}
+
+/**
+ * Get IMAP configuration from an email account ID
+ */
+async function getImapConfigFromAccountId(emailAccountId: string): Promise<{
+  config: ImapConnectionConfig;
+  account: Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>;
+}> {
+  const emailAccount = await prisma.emailAccount.findUnique({
+    where: { id: emailAccountId },
+  });
+
+  if (!emailAccount) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("EmailAccount"));
+  }
+
+  // Decrypt the IMAP password
+  const decryptedPassword = decryptPassword(emailAccount.imap_password_encrypted);
+
+  const config: ImapConnectionConfig = {
+    host: emailAccount.imap_host,
+    port: emailAccount.imap_port,
+    secure: emailAccount.imap_secure,
+    username: emailAccount.imap_username,
+    password: decryptedPassword,
+  };
+
+  return { config, account: emailAccount };
+}
+
+// =============================================================================
+// Connection Testing
+// =============================================================================
 
 /**
  * Test IMAP connection with provided credentials
@@ -89,38 +165,6 @@ export async function testImapConnection(
     // Password intentionally not logged for security
   });
 
-  // TODO: Implement actual IMAP connection test using imapflow
-  // Example implementation when imapflow is installed:
-  //
-  // const client = new ImapFlow({
-  //   host: config.host,
-  //   port: config.port,
-  //   secure: config.secure,
-  //   auth: {
-  //     user: config.username,
-  //     pass: config.password,
-  //   },
-  //   logger: false,
-  // });
-  //
-  // try {
-  //   await client.connect();
-  //   const serverInfo = {
-  //     name: client.serverInfo?.name,
-  //     capabilities: Array.from(client.capabilities || []),
-  //   };
-  //   await client.logout();
-  //   return { success: true, serverInfo };
-  // } catch (error) {
-  //   return {
-  //     success: false,
-  //     error: error instanceof Error ? error.message : "Unknown connection error",
-  //   };
-  // }
-
-  // Placeholder implementation - simulate connection test
-  logger.debug("IMAP connection test - placeholder implementation");
-
   // Validate required fields
   if (!config.host || !config.username || !config.password) {
     return {
@@ -137,256 +181,392 @@ export async function testImapConnection(
     };
   }
 
-  // Return mock success
+  const client = createImapClient(config);
+
+  try {
+    await client.connect();
+
+    // Extract capability names (Map keys are the capability names)
+    const capabilityNames: string[] = [];
+    if (client.capabilities) {
+      for (const key of client.capabilities.keys()) {
+        capabilityNames.push(key);
+      }
+    }
+
+    const serverInfo = {
+      name: client.serverInfo?.name,
+      capabilities: capabilityNames,
+    };
+
+    await client.logout();
+
+    logger.info("IMAP connection test successful", {
+      host: config.host,
+      serverName: serverInfo.name,
+    });
+
+    return { success: true, serverInfo };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown connection error";
+    logger.error("IMAP connection test failed", { host: config.host, error: errorMessage });
+
+    return {
+      success: false,
+      error: errorMessage,
+    };
+  }
+}
+
+/**
+ * Test connection using an existing EmailAccount ID
+ * Useful for verifying stored credentials still work
+ *
+ * @param emailAccountId - The ID of the EmailAccount
+ * @returns Connection test result
+ */
+export async function testImapConnectionByAccountId(
+  emailAccountId: string
+): Promise<TestConnectionResult> {
+  logger.info("Testing email account IMAP connection", { emailAccountId });
+
+  try {
+    const { config } = await getImapConfigFromAccountId(emailAccountId);
+    return testImapConnection(config);
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      return { success: false, error: error.message };
+    }
+    const errorMessage =
+      error instanceof Error ? error.message : "Failed to get account configuration";
+    return { success: false, error: errorMessage };
+  }
+}
+
+// =============================================================================
+// Email Syncing
+// =============================================================================
+
+/**
+ * Parse email addresses from AddressObject
+ */
+function parseAddresses(addressObj: AddressObject | AddressObject[] | undefined): string[] {
+  if (!addressObj) return [];
+
+  const addresses = Array.isArray(addressObj) ? addressObj : [addressObj];
+  return addresses
+    .flatMap(obj => (obj.value || []).map(addr => addr.address || ""))
+    .filter(Boolean);
+}
+
+/**
+ * Get the first email address from AddressObject
+ */
+function getFirstAddress(addressObj: AddressObject | AddressObject[] | undefined): {
+  address: string;
+  name?: string;
+} | null {
+  if (!addressObj) return null;
+
+  const addresses = Array.isArray(addressObj) ? addressObj : [addressObj];
+  const firstValue = addresses[0]?.value?.[0];
+
+  if (!firstValue?.address) return null;
+
   return {
-    success: true,
-    serverInfo: {
-      name: `${config.host} (mock)`,
-      capabilities: ["IMAP4rev1", "IDLE", "UIDPLUS"],
-    },
+    address: firstValue.address,
+    name: firstValue.name || undefined,
   };
 }
 
 /**
- * Sync emails from an email account
- * Fetches new emails from the IMAP server and stores them in the database
+ * Map IMAP folder path to EmailFolder enum
+ */
+function mapFolderToEnum(folderPath: string): EmailFolder {
+  // Check exact match first
+  if (FOLDER_MAPPING[folderPath]) {
+    return FOLDER_MAPPING[folderPath];
+  }
+
+  // Check case-insensitive match
+  const folderLower = folderPath.toLowerCase();
+  for (const [key, value] of Object.entries(FOLDER_MAPPING)) {
+    if (key.toLowerCase() === folderLower) {
+      return value;
+    }
+  }
+
+  // Check if folder path contains common keywords
+  if (folderLower.includes("sent")) return "SENT";
+  if (folderLower.includes("draft")) return "DRAFTS";
+  if (folderLower.includes("trash") || folderLower.includes("deleted")) return "TRASH";
+  if (folderLower.includes("spam") || folderLower.includes("junk")) return "SPAM";
+  if (folderLower.includes("archive")) return "ARCHIVE";
+
+  // Default to INBOX for unknown folders
+  return "INBOX";
+}
+
+/**
+ * Sync emails from a specific folder
  *
- * @param emailAccountId - The ID of the EmailAccount to sync
- * @param options - Sync options (folder, since date, limit)
+ * @param emailAccountId - The ID of the EmailAccount
+ * @param options - Sync options
  * @returns Sync result with count of synced emails and any errors
  */
-export async function syncEmails(
+export async function syncMailbox(
   emailAccountId: string,
   options: SyncEmailsOptions = {}
 ): Promise<SyncEmailsResult> {
   const { folder = "INBOX", since, limit = 100 } = options;
 
-  logger.info("Starting email sync", {
+  logger.info("Starting mailbox sync", {
     emailAccountId,
     folder,
     since: since?.toISOString(),
     limit,
   });
 
-  // Fetch the email account with encrypted credentials
-  const emailAccount = await prisma.emailAccount.findUnique({
-    where: { id: emailAccountId },
-  });
+  const { config, account } = await getImapConfigFromAccountId(emailAccountId);
 
-  if (!emailAccount) {
-    throw new NotFoundError(serviceMessages.validation.recordNotFound("EmailAccount"));
-  }
-
-  if (!emailAccount.is_active) {
+  if (!account || !account.is_active) {
     logger.warn("Email account is not active, skipping sync", { emailAccountId });
     return { synced: 0, errors: ["Email account is not active"] };
   }
 
-  // Decrypt the IMAP password
-  let decryptedPassword: string;
+  const client = createImapClient(config);
+  const errors: string[] = [];
+  let syncedCount = 0;
+  let lastUid: number | undefined;
+
   try {
-    decryptedPassword = decryptPassword(emailAccount.imap_password_encrypted);
+    await client.connect();
+
+    // Get mailbox lock
+    let mailbox: MailboxObject;
+    try {
+      mailbox = await client.mailboxOpen(folder);
+    } catch (openError) {
+      // Folder might not exist, try with common alternatives
+      const alternatives = getAlternativeFolderNames(folder);
+      let opened = false;
+
+      for (const alt of alternatives) {
+        try {
+          mailbox = await client.mailboxOpen(alt);
+          opened = true;
+          logger.info(`Opened alternative folder: ${alt} instead of ${folder}`);
+          break;
+        } catch {
+          // Try next alternative
+        }
+      }
+
+      if (!opened) {
+        throw openError;
+      }
+    }
+
+    // Build search criteria
+    const searchCriteria: { since?: Date; uid?: string } = {};
+    if (since) {
+      searchCriteria.since = since;
+    }
+
+    // Get the last synced UID for this account/folder to optimize sync
+    const lastSyncedEmail = await prisma.email.findFirst({
+      where: {
+        email_account_id: emailAccountId,
+        folder: mapFolderToEnum(folder),
+        imap_uid: { not: null },
+      },
+      orderBy: { imap_uid: "desc" },
+      select: { imap_uid: true },
+    });
+
+    // If we have a last UID, only fetch newer messages
+    let uidRange = "1:*";
+    if (lastSyncedEmail?.imap_uid) {
+      uidRange = `${lastSyncedEmail.imap_uid + 1}:*`;
+    }
+
+    // Fetch messages
+    const messageCount = mailbox!.exists || 0;
+    if (messageCount === 0) {
+      logger.info("Mailbox is empty", { folder });
+      await client.logout();
+      return { synced: 0, errors: [] };
+    }
+
+    // Fetch message list
+    const messages: FetchMessageObject[] = [];
+    for await (const message of client.fetch(uidRange, {
+      envelope: true,
+      flags: true,
+      uid: true,
+      bodyStructure: true,
+      source: true,
+    })) {
+      messages.push(message);
+      if (messages.length >= limit) break;
+    }
+
+    // Process each message
+    for (const message of messages) {
+      try {
+        await processAndSaveEmail(emailAccountId, message, folder);
+        syncedCount++;
+        lastUid = message.uid;
+      } catch (error) {
+        const errorMsg = `Failed to save message UID ${message.uid}: ${error instanceof Error ? error.message : "Unknown error"}`;
+        errors.push(errorMsg);
+        logger.error(errorMsg);
+      }
+    }
+
+    await client.logout();
+
+    // Update last sync timestamp
+    await prisma.emailAccount.update({
+      where: { id: emailAccountId },
+      data: { last_sync_at: new Date() },
+    });
+
+    logger.info("Mailbox sync completed", {
+      emailAccountId,
+      folder,
+      synced: syncedCount,
+      errors: errors.length,
+    });
+
+    return { synced: syncedCount, errors, lastUid };
   } catch (error) {
-    logger.error("Failed to decrypt IMAP password", error instanceof Error ? error : { error });
-    return { synced: 0, errors: ["Failed to decrypt credentials"] };
+    const errorMessage = error instanceof Error ? error.message : "Unknown sync error";
+    logger.error("Mailbox sync failed", { emailAccountId, folder, error: errorMessage });
+    errors.push(errorMessage);
+
+    try {
+      await client.logout();
+    } catch {
+      // Ignore logout errors
+    }
+
+    return { synced: syncedCount, errors, lastUid };
   }
-
-  // Build connection config
-  const config: ImapConnectionConfig = {
-    host: emailAccount.imap_host,
-    port: emailAccount.imap_port,
-    secure: emailAccount.imap_secure,
-    username: emailAccount.imap_username,
-    password: decryptedPassword,
-  };
-
-  // TODO: Implement actual email sync using imapflow
-  // Example implementation when imapflow is installed:
-  //
-  // const client = new ImapFlow({
-  //   host: config.host,
-  //   port: config.port,
-  //   secure: config.secure,
-  //   auth: {
-  //     user: config.username,
-  //     pass: config.password,
-  //   },
-  // });
-  //
-  // try {
-  //   await client.connect();
-  //   const lock = await client.getMailboxLock(folder);
-  //
-  //   try {
-  //     // Build search criteria
-  //     const searchCriteria: any = {};
-  //     if (since) {
-  //       searchCriteria.since = since;
-  //     }
-  //
-  //     // Fetch messages
-  //     let syncedCount = 0;
-  //     const errors: string[] = [];
-  //
-  //     for await (const message of client.fetch(searchCriteria, {
-  //       envelope: true,
-  //       bodyStructure: true,
-  //       source: true,
-  //       flags: true,
-  //       uid: true,
-  //     })) {
-  //       try {
-  //         await saveEmailToDatabase(emailAccountId, message, folder);
-  //         syncedCount++;
-  //         if (syncedCount >= limit) break;
-  //       } catch (err) {
-  //         errors.push(`Failed to save message ${message.uid}: ${err.message}`);
-  //       }
-  //     }
-  //
-  //     return { synced: syncedCount, errors };
-  //   } finally {
-  //     lock.release();
-  //     await client.logout();
-  //   }
-  // } catch (error) {
-  //   return { synced: 0, errors: [error.message] };
-  // }
-
-  // Placeholder implementation - return mock data
-  logger.debug("Email sync - placeholder implementation", {
-    emailAccountId,
-    folder,
-    host: config.host,
-  });
-
-  // Update last sync timestamp
-  await prisma.emailAccount.update({
-    where: { id: emailAccountId },
-    data: { last_sync_at: new Date() },
-  });
-
-  // Return mock result
-  return {
-    synced: 0,
-    errors: [],
-    lastUid: undefined,
-  };
 }
 
 /**
- * Get list of mailbox folders for an email account
- *
- * @param emailAccountId - The ID of the EmailAccount
- * @returns Array of folder names
+ * Get alternative folder names for common folders
  */
-export async function getMailboxFolders(emailAccountId: string): Promise<string[]> {
-  logger.info("Fetching mailbox folders", { emailAccountId });
-
-  // Fetch the email account with encrypted credentials
-  const emailAccount = await prisma.emailAccount.findUnique({
-    where: { id: emailAccountId },
-  });
-
-  if (!emailAccount) {
-    throw new NotFoundError(serviceMessages.validation.recordNotFound("EmailAccount"));
-  }
-
-  if (!emailAccount.is_active) {
-    logger.warn("Email account is not active", { emailAccountId });
-    return STANDARD_FOLDERS;
-  }
-
-  // Decrypt the IMAP password
-  let decryptedPassword: string;
-  try {
-    decryptedPassword = decryptPassword(emailAccount.imap_password_encrypted);
-  } catch (error) {
-    logger.error("Failed to decrypt IMAP password", error instanceof Error ? error : { error });
-    return STANDARD_FOLDERS;
-  }
-
-  // Build connection config
-  const config: ImapConnectionConfig = {
-    host: emailAccount.imap_host,
-    port: emailAccount.imap_port,
-    secure: emailAccount.imap_secure,
-    username: emailAccount.imap_username,
-    password: decryptedPassword,
+function getAlternativeFolderNames(folder: string): string[] {
+  const alternatives: Record<string, string[]> = {
+    INBOX: ["Inbox", "inbox"],
+    Sent: ["Sent Items", "Sent Mail", "SENT", "[Gmail]/Sent Mail"],
+    Drafts: ["Draft", "DRAFTS", "[Gmail]/Drafts"],
+    Trash: ["Deleted Items", "Deleted", "TRASH", "[Gmail]/Trash", "[Gmail]/Bin"],
+    Spam: ["Junk", "Junk E-mail", "SPAM", "[Gmail]/Spam"],
+    Archive: ["Archives", "All Mail", "[Gmail]/All Mail"],
   };
 
-  // TODO: Implement actual folder listing using imapflow
-  // Example implementation when imapflow is installed:
-  //
-  // const client = new ImapFlow({
-  //   host: config.host,
-  //   port: config.port,
-  //   secure: config.secure,
-  //   auth: {
-  //     user: config.username,
-  //     pass: config.password,
-  //   },
-  // });
-  //
-  // try {
-  //   await client.connect();
-  //   const folders: string[] = [];
-  //
-  //   for await (const folder of client.list()) {
-  //     folders.push(folder.path);
-  //   }
-  //
-  //   await client.logout();
-  //   return folders.sort();
-  // } catch (error) {
-  //   logger.error("Failed to list mailbox folders", error);
-  //   return STANDARD_FOLDERS;
-  // }
-
-  // Placeholder implementation - return standard folders
-  logger.debug("Mailbox folders - placeholder implementation", { config: { host: config.host } });
-  return STANDARD_FOLDERS;
+  return alternatives[folder] || [];
 }
 
 /**
- * Sync a specific folder for an email account
- *
- * @param emailAccountId - The ID of the EmailAccount
- * @param folderName - Name of the folder to sync
- * @param options - Sync options
- * @returns Sync result
+ * Process a fetched message and save it to the database
  */
-export async function syncFolder(
+async function processAndSaveEmail(
   emailAccountId: string,
-  folderName: string,
-  options: Omit<SyncEmailsOptions, "folder"> = {}
-): Promise<SyncEmailsResult> {
-  return syncEmails(emailAccountId, { ...options, folder: folderName });
+  message: FetchMessageObject,
+  folder: string
+): Promise<void> {
+  // Parse the email source
+  const parsed: ParsedMail = await simpleParser(message.source);
+
+  // Extract envelope data
+  const envelope = message.envelope;
+  if (!envelope) {
+    throw new Error("Message has no envelope");
+  }
+
+  const messageId = parsed.messageId || envelope.messageId || `${message.uid}@local`;
+  const fromAddr = getFirstAddress(parsed.from);
+
+  if (!fromAddr) {
+    throw new Error("Message has no from address");
+  }
+
+  // Check if email already exists
+  const existing = await prisma.email.findFirst({
+    where: {
+      email_account_id: emailAccountId,
+      message_id: messageId,
+    },
+  });
+
+  if (existing) {
+    // Update flags if changed
+    const flags = message.flags || new Set();
+    await prisma.email.update({
+      where: { id: existing.id },
+      data: {
+        is_read: flags.has("\\Seen"),
+        is_starred: flags.has("\\Flagged"),
+        is_flagged: flags.has("\\Flagged"),
+      },
+    });
+    return;
+  }
+
+  // Prepare email data
+  const flags = message.flags || new Set();
+  const emailData: Prisma.EmailCreateInput = {
+    email_account: { connect: { id: emailAccountId } },
+    message_id: messageId,
+    from_address: fromAddr.address,
+    from_name: fromAddr.name,
+    to_addresses: parseAddresses(parsed.to),
+    cc_addresses: parseAddresses(parsed.cc),
+    bcc_addresses: parseAddresses(parsed.bcc),
+    reply_to: getFirstAddress(parsed.replyTo)?.address,
+    subject: parsed.subject || "(No Subject)",
+    body_text: parsed.text || undefined,
+    body_html: parsed.html || undefined,
+    folder: mapFolderToEnum(folder),
+    is_read: flags.has("\\Seen"),
+    is_starred: flags.has("\\Flagged"),
+    is_flagged: flags.has("\\Flagged"),
+    thread_id: parsed.references?.[0] || undefined,
+    in_reply_to: parsed.inReplyTo || undefined,
+    sent_at: parsed.date || new Date(),
+    received_at: new Date(),
+    imap_uid: message.uid,
+  };
+
+  // Create the email record
+  await prisma.email.create({ data: emailData });
 }
 
 /**
- * Full sync of all standard folders for an email account
+ * Sync all standard folders for an email account
  *
  * @param emailAccountId - The ID of the EmailAccount
- * @param options - Sync options (applied to each folder)
- * @returns Combined sync results
+ * @returns Combined sync results for all folders
  */
-export async function fullSync(
-  emailAccountId: string,
-  options: Omit<SyncEmailsOptions, "folder"> = {}
-): Promise<{
+export async function syncAllFolders(emailAccountId: string): Promise<{
   totalSynced: number;
   folderResults: Record<string, SyncEmailsResult>;
 }> {
   logger.info("Starting full email sync", { emailAccountId });
 
-  const folders = await getMailboxFolders(emailAccountId);
   const folderResults: Record<string, SyncEmailsResult> = {};
   let totalSynced = 0;
 
+  // Get available folders from the server
+  const folders = await getMailboxFolders(emailAccountId);
+
   for (const folder of folders) {
     try {
-      const result = await syncEmails(emailAccountId, { ...options, folder });
+      const result = await syncMailbox(emailAccountId, { folder });
       folderResults[folder] = result;
       totalSynced += result.synced;
     } catch (error) {
@@ -403,46 +583,82 @@ export async function fullSync(
 }
 
 /**
- * Test connection using an existing EmailAccount ID
- * Useful for verifying stored credentials still work
+ * Get emails received since a specific date
  *
  * @param emailAccountId - The ID of the EmailAccount
- * @returns Connection test result
+ * @param since - Date to fetch emails from
+ * @returns Sync result
  */
-export async function testEmailAccountConnection(
-  emailAccountId: string
-): Promise<TestConnectionResult> {
-  logger.info("Testing email account connection", { emailAccountId });
+export async function getNewEmails(emailAccountId: string, since: Date): Promise<SyncEmailsResult> {
+  logger.info("Fetching new emails", { emailAccountId, since: since.toISOString() });
 
-  // Fetch the email account with encrypted credentials
-  const emailAccount = await prisma.emailAccount.findUnique({
-    where: { id: emailAccountId },
-  });
-
-  if (!emailAccount) {
-    throw new NotFoundError(serviceMessages.validation.recordNotFound("EmailAccount"));
-  }
-
-  // Decrypt the IMAP password
-  let decryptedPassword: string;
-  try {
-    decryptedPassword = decryptPassword(emailAccount.imap_password_encrypted);
-  } catch (_error) {
-    return {
-      success: false,
-      error: "Failed to decrypt credentials",
-    };
-  }
-
-  // Test the connection
-  return testImapConnection({
-    host: emailAccount.imap_host,
-    port: emailAccount.imap_port,
-    secure: emailAccount.imap_secure,
-    username: emailAccount.imap_username,
-    password: decryptedPassword,
-  });
+  return syncMailbox(emailAccountId, { folder: "INBOX", since });
 }
+
+// =============================================================================
+// Folder Operations
+// =============================================================================
+
+/**
+ * Get list of mailbox folders for an email account
+ *
+ * @param emailAccountId - The ID of the EmailAccount
+ * @returns Array of folder names
+ */
+export async function getMailboxFolders(emailAccountId: string): Promise<string[]> {
+  logger.info("Fetching mailbox folders", { emailAccountId });
+
+  try {
+    const { config, account } = await getImapConfigFromAccountId(emailAccountId);
+
+    if (!account || !account.is_active) {
+      logger.warn("Email account is not active", { emailAccountId });
+      return STANDARD_FOLDERS;
+    }
+
+    const client = createImapClient(config);
+
+    try {
+      await client.connect();
+
+      const folders: string[] = [];
+
+      // client.list() returns a promise that resolves to an array
+      const folderList = await client.list();
+
+      // Filter to only include relevant folders
+      for (const folder of folderList) {
+        // Skip folders that can't be selected
+        if (folder.flags?.has("\\Noselect")) continue;
+
+        folders.push(folder.path);
+      }
+
+      await client.logout();
+
+      // If we found folders, return them; otherwise return standard folders
+      return folders.length > 0 ? folders : STANDARD_FOLDERS;
+    } catch (error) {
+      logger.error("Failed to list mailbox folders", error instanceof Error ? error : { error });
+      try {
+        await client.logout();
+      } catch {
+        // Ignore
+      }
+      return STANDARD_FOLDERS;
+    }
+  } catch (error) {
+    logger.error(
+      "Failed to get IMAP config for folder listing",
+      error instanceof Error ? error : { error }
+    );
+    return STANDARD_FOLDERS;
+  }
+}
+
+// =============================================================================
+// Email Flag Operations
+// =============================================================================
 
 /**
  * Mark an email as read/unread on the IMAP server
@@ -458,31 +674,70 @@ export async function markEmailRead(
 ): Promise<{ success: boolean; error?: string }> {
   logger.info("Marking email read status", { emailAccountId, uid, isRead });
 
-  // TODO: Implement actual flag update using imapflow
-  // Example implementation:
-  //
-  // const client = await getImapClient(emailAccountId);
-  // await client.messageFlagsAdd(uid, ['\\Seen']);
-  // or
-  // await client.messageFlagsRemove(uid, ['\\Seen']);
-
-  // Placeholder - just update the database
   try {
+    const { config } = await getImapConfigFromAccountId(emailAccountId);
+    const client = createImapClient(config);
+
+    try {
+      await client.connect();
+
+      // Get the email to find its folder
+      const email = await prisma.email.findFirst({
+        where: {
+          email_account_id: emailAccountId,
+          imap_uid: uid,
+        },
+        select: { folder: true },
+      });
+
+      if (!email) {
+        return { success: false, error: "Email not found in database" };
+      }
+
+      // Map EmailFolder enum back to IMAP folder name
+      const imapFolder = email.folder === "INBOX" ? "INBOX" : email.folder;
+      await client.mailboxOpen(imapFolder);
+
+      if (isRead) {
+        await client.messageFlagsAdd({ uid }, ["\\Seen"]);
+      } else {
+        await client.messageFlagsRemove({ uid }, ["\\Seen"]);
+      }
+
+      await client.logout();
+
+      // Update database
+      await prisma.email.updateMany({
+        where: {
+          email_account_id: emailAccountId,
+          imap_uid: uid,
+        },
+        data: { is_read: isRead },
+      });
+
+      return { success: true };
+    } catch (error) {
+      try {
+        await client.logout();
+      } catch {
+        // Ignore
+      }
+      throw error;
+    }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    logger.error("Failed to mark email read status", { emailAccountId, uid, error: errorMessage });
+
+    // Still update the database even if IMAP fails
     await prisma.email.updateMany({
       where: {
         email_account_id: emailAccountId,
         imap_uid: uid,
       },
-      data: {
-        is_read: isRead,
-      },
+      data: { is_read: isRead },
     });
-    return { success: true };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to update email",
-    };
+
+    return { success: false, error: errorMessage };
   }
 }
 
@@ -500,15 +755,71 @@ export async function moveEmail(
 ): Promise<{ success: boolean; newUid?: number; error?: string }> {
   logger.info("Moving email to folder", { emailAccountId, uid, targetFolder });
 
-  // TODO: Implement actual move using imapflow
-  // Example implementation:
-  //
-  // const client = await getImapClient(emailAccountId);
-  // const result = await client.messageMove(uid, targetFolder);
-  // return { success: true, newUid: result.uidMap?.get(uid) };
+  try {
+    const { config } = await getImapConfigFromAccountId(emailAccountId);
+    const client = createImapClient(config);
 
-  // Placeholder
-  return { success: true };
+    try {
+      await client.connect();
+
+      // Get the email to find its current folder
+      const email = await prisma.email.findFirst({
+        where: {
+          email_account_id: emailAccountId,
+          imap_uid: uid,
+        },
+        select: { id: true, folder: true },
+      });
+
+      if (!email) {
+        return { success: false, error: "Email not found in database" };
+      }
+
+      // Open the source folder
+      const sourceFolder = email.folder === "INBOX" ? "INBOX" : email.folder;
+      await client.mailboxOpen(sourceFolder);
+
+      // Move the message
+      const result = await client.messageMove({ uid }, targetFolder);
+
+      await client.logout();
+
+      // Update database with new folder
+      const newFolder = mapFolderToEnum(targetFolder);
+
+      // Handle result type - can be false or CopyResponseObject
+      let newUid: number | undefined;
+      if (result && typeof result !== "boolean" && result.uidMap) {
+        newUid = result.uidMap.get(uid);
+      }
+
+      await prisma.email.update({
+        where: { id: email.id },
+        data: {
+          folder: newFolder,
+          imap_uid: newUid,
+        },
+      });
+
+      return { success: true, newUid };
+    } catch (error) {
+      try {
+        await client.logout();
+      } catch {
+        // Ignore
+      }
+      throw error;
+    }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    logger.error("Failed to move email", {
+      emailAccountId,
+      uid,
+      targetFolder,
+      error: errorMessage,
+    });
+    return { success: false, error: errorMessage };
+  }
 }
 
 /**
@@ -525,17 +836,132 @@ export async function deleteEmail(
 ): Promise<{ success: boolean; error?: string }> {
   logger.info("Deleting email", { emailAccountId, uid, permanent });
 
-  // TODO: Implement actual delete using imapflow
-  // Example implementation:
-  //
-  // const client = await getImapClient(emailAccountId);
-  // if (permanent) {
-  //   await client.messageFlagsAdd(uid, ['\\Deleted']);
-  //   await client.messageDelete(uid);
-  // } else {
-  //   await moveEmail(emailAccountId, uid, 'Trash');
-  // }
+  try {
+    const { config } = await getImapConfigFromAccountId(emailAccountId);
+    const client = createImapClient(config);
 
-  // Placeholder
-  return { success: true };
+    try {
+      await client.connect();
+
+      // Get the email to find its folder
+      const email = await prisma.email.findFirst({
+        where: {
+          email_account_id: emailAccountId,
+          imap_uid: uid,
+        },
+        select: { id: true, folder: true },
+      });
+
+      if (!email) {
+        return { success: false, error: "Email not found in database" };
+      }
+
+      const sourceFolder = email.folder === "INBOX" ? "INBOX" : email.folder;
+      await client.mailboxOpen(sourceFolder);
+
+      if (permanent) {
+        // Mark as deleted and expunge
+        await client.messageFlagsAdd({ uid }, ["\\Deleted"]);
+        await client.messageDelete({ uid });
+      } else {
+        // Move to Trash
+        await client.messageMove({ uid }, "Trash");
+      }
+
+      await client.logout();
+
+      // Update database
+      if (permanent) {
+        await prisma.email.update({
+          where: { id: email.id },
+          data: { deleted_at: new Date() },
+        });
+      } else {
+        await prisma.email.update({
+          where: { id: email.id },
+          data: { folder: "TRASH" },
+        });
+      }
+
+      return { success: true };
+    } catch (error) {
+      try {
+        await client.logout();
+      } catch {
+        // Ignore
+      }
+      throw error;
+    }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    logger.error("Failed to delete email", { emailAccountId, uid, permanent, error: errorMessage });
+    return { success: false, error: errorMessage };
+  }
+}
+
+// =============================================================================
+// Legacy Exports (for backward compatibility)
+// =============================================================================
+
+/**
+ * Sync emails from an email account (legacy function name)
+ */
+export async function syncEmails(
+  emailAccountId: string,
+  options: SyncEmailsOptions = {}
+): Promise<SyncEmailsResult> {
+  return syncMailbox(emailAccountId, options);
+}
+
+/**
+ * Full sync of all standard folders (legacy function name)
+ */
+export async function fullSync(
+  emailAccountId: string,
+  options: Omit<SyncEmailsOptions, "folder"> = {}
+): Promise<{
+  totalSynced: number;
+  folderResults: Record<string, SyncEmailsResult>;
+}> {
+  // Apply options to each folder sync
+  const folderResults: Record<string, SyncEmailsResult> = {};
+  let totalSynced = 0;
+
+  const folders = await getMailboxFolders(emailAccountId);
+
+  for (const folder of folders) {
+    try {
+      const result = await syncMailbox(emailAccountId, { ...options, folder });
+      folderResults[folder] = result;
+      totalSynced += result.synced;
+    } catch (error) {
+      logger.error(`Failed to sync folder: ${folder}`, error instanceof Error ? error : { error });
+      folderResults[folder] = {
+        synced: 0,
+        errors: [error instanceof Error ? error.message : "Unknown error"],
+      };
+    }
+  }
+
+  return { totalSynced, folderResults };
+}
+
+/**
+ * Test email account connection (legacy function name)
+ */
+export async function testEmailAccountConnection(
+  emailAccountId: string
+): Promise<TestConnectionResult> {
+  return testImapConnectionByAccountId(emailAccountId);
+}
+
+/**
+ * Sync a specific folder (legacy function name)
+ */
+export async function syncFolder(
+  emailAccountId: string,
+  folderName: string,
+  options: Omit<SyncEmailsOptions, "folder"> = {}
+): Promise<SyncEmailsResult> {
+  return syncMailbox(emailAccountId, { ...options, folder: folderName });
 }

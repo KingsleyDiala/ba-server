@@ -14,9 +14,58 @@ import {
   EmailAccountListOptions,
 } from "../../services/db/email/email-account-service.js";
 import {
+  syncMailbox,
+  syncAllFolders,
+  testImapConnectionByAccountId,
+  testImapConnection as testImapConnectionWithConfig,
+  ImapConnectionConfig,
+} from "../../services/email/imap-service.js";
+import {
+  testSmtpConnection as testSmtpConnectionWithConfig,
+  SmtpConfig,
+} from "../../services/email/smtp-service.js";
+import {
   getLanguageFromReq,
   createTranslationHelpers,
 } from "../../utils/response-translation-helper.js";
+import { encryptPassword } from "../../services/email/email-encryption-service.js";
+import { BadRequestError } from "../../middleware/appError.js";
+
+/**
+ * Frontend sends: email, username, password, imap_ssl, smtp_ssl
+ * Backend expects: email_address, imap_username, smtp_username, imap_password_encrypted, smtp_password_encrypted, imap_secure, smtp_secure
+ */
+interface FrontendCreateEmailAccountData {
+  email: string;
+  name?: string;
+  provider?: string;
+  imap_host: string;
+  imap_port: number;
+  smtp_host: string;
+  smtp_port: number;
+  username: string;
+  password: string;
+  // Separate SSL settings for IMAP and SMTP
+  imap_ssl?: boolean;
+  smtp_ssl?: boolean;
+  /** @deprecated Use imap_ssl and smtp_ssl instead */
+  use_ssl?: boolean;
+}
+
+interface FrontendUpdateEmailAccountData {
+  name?: string;
+  imap_host?: string;
+  imap_port?: number;
+  smtp_host?: string;
+  smtp_port?: number;
+  username?: string;
+  password?: string;
+  // Separate SSL settings for IMAP and SMTP
+  imap_ssl?: boolean;
+  smtp_ssl?: boolean;
+  /** @deprecated Use imap_ssl and smtp_ssl instead */
+  use_ssl?: boolean;
+}
 
 // =============================================================================
 // Email Account CRUD Controllers
@@ -73,12 +122,54 @@ export const getEmailAccountById = expressAsyncHandler(async (req: Request, res:
 
 /**
  * Create a new email account
+ * Transforms frontend data format to backend service format
  */
 export const createNewEmailAccount = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
-  const { tSuccess } = createTranslationHelpers(language);
+  const { tSuccess, tError } = createTranslationHelpers(language);
 
-  const account = await createEmailAccount(req.body);
+  const frontendData = req.body as FrontendCreateEmailAccountData;
+
+  // Validate required fields
+  if (!frontendData.email) {
+    throw new BadRequestError(tError("email.email_account_required"));
+  }
+  if (!frontendData.username) {
+    throw new BadRequestError(tError("validation.field_required", { field: "username" }));
+  }
+  if (!frontendData.password) {
+    throw new BadRequestError(tError("validation.field_required", { field: "password" }));
+  }
+
+  // Encrypt the password
+  const encryptedPassword = encryptPassword(frontendData.password);
+
+  // Support both new separate SSL fields and legacy use_ssl field
+  // Priority: imap_ssl/smtp_ssl > use_ssl > defaults
+  const imapSecure = frontendData.imap_ssl ?? frontendData.use_ssl ?? true;
+  const smtpSecure = frontendData.smtp_ssl ?? frontendData.use_ssl ?? false;
+
+  // Transform frontend data to backend service format
+  const serviceData = {
+    email_address: frontendData.email,
+    name: frontendData.name,
+    // IMAP Configuration
+    imap_host: frontendData.imap_host,
+    imap_port: frontendData.imap_port,
+    imap_secure: imapSecure,
+    imap_username: frontendData.username,
+    imap_password_encrypted: encryptedPassword,
+    // SMTP Configuration
+    smtp_host: frontendData.smtp_host,
+    smtp_port: frontendData.smtp_port,
+    smtp_secure: smtpSecure,
+    smtp_username: frontendData.username,
+    smtp_password_encrypted: encryptedPassword,
+    // Settings
+    is_active: true,
+  };
+
+  const account = await createEmailAccount(serviceData);
 
   res.status(201).json({
     success: true,
@@ -89,6 +180,7 @@ export const createNewEmailAccount = expressAsyncHandler(async (req: Request, re
 
 /**
  * Update an existing email account
+ * Transforms frontend data format to backend service format
  */
 export const updateExistingEmailAccount = expressAsyncHandler(
   async (req: Request, res: Response) => {
@@ -96,7 +188,49 @@ export const updateExistingEmailAccount = expressAsyncHandler(
     const { tSuccess } = createTranslationHelpers(language);
 
     const { id } = req.params;
-    const account = await updateEmailAccount(id, req.body);
+    const frontendData = req.body as FrontendUpdateEmailAccountData;
+
+    // Build update data, only including fields that are provided
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const serviceData: Record<string, any> = {};
+
+    if (frontendData.name !== undefined) {
+      serviceData.name = frontendData.name;
+    }
+    if (frontendData.imap_host !== undefined) {
+      serviceData.imap_host = frontendData.imap_host;
+    }
+    if (frontendData.imap_port !== undefined) {
+      serviceData.imap_port = frontendData.imap_port;
+    }
+    if (frontendData.smtp_host !== undefined) {
+      serviceData.smtp_host = frontendData.smtp_host;
+    }
+    if (frontendData.smtp_port !== undefined) {
+      serviceData.smtp_port = frontendData.smtp_port;
+    }
+    // Handle separate SSL settings (with legacy fallback)
+    if (frontendData.imap_ssl !== undefined) {
+      serviceData.imap_secure = frontendData.imap_ssl;
+    } else if (frontendData.use_ssl !== undefined) {
+      serviceData.imap_secure = frontendData.use_ssl;
+    }
+    if (frontendData.smtp_ssl !== undefined) {
+      serviceData.smtp_secure = frontendData.smtp_ssl;
+    } else if (frontendData.use_ssl !== undefined) {
+      serviceData.smtp_secure = frontendData.use_ssl;
+    }
+    if (frontendData.username !== undefined) {
+      serviceData.imap_username = frontendData.username;
+      serviceData.smtp_username = frontendData.username;
+    }
+    if (frontendData.password !== undefined && frontendData.password !== "") {
+      const encryptedPassword = encryptPassword(frontendData.password);
+      serviceData.imap_password_encrypted = encryptedPassword;
+      serviceData.smtp_password_encrypted = encryptedPassword;
+    }
+
+    const account = await updateEmailAccount(id, serviceData);
 
     res.status(200).json({
       success: true,
@@ -147,6 +281,85 @@ export const testEmailAccountConnection = expressAsyncHandler(
         ? tSuccess("emailAccount.connection_test_success")
         : tSuccess("emailAccount.connection_test_failed"),
       data: result,
+    });
+  }
+);
+
+/**
+ * Test IMAP/SMTP connection with provided credentials (before saving account)
+ * Used by the frontend to validate credentials during account creation
+ */
+export const testConnectionWithCredentials = expressAsyncHandler(
+  async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const { tSuccess, tError } = createTranslationHelpers(language);
+
+    const frontendData = req.body as FrontendCreateEmailAccountData;
+
+    // Validate required fields
+    if (!frontendData.username) {
+      throw new BadRequestError(tError("validation.field_required", { field: "username" }));
+    }
+    if (!frontendData.password) {
+      throw new BadRequestError(tError("validation.field_required", { field: "password" }));
+    }
+    if (!frontendData.imap_host) {
+      throw new BadRequestError(tError("validation.field_required", { field: "imap_host" }));
+    }
+    if (!frontendData.smtp_host) {
+      throw new BadRequestError(tError("validation.field_required", { field: "smtp_host" }));
+    }
+
+    // Support both new separate SSL fields and legacy use_ssl field
+    const imapSecure = frontendData.imap_ssl ?? frontendData.use_ssl ?? true;
+    const smtpSecure = frontendData.smtp_ssl ?? frontendData.use_ssl ?? false;
+
+    // Build IMAP config (use raw password - not encrypted for testing)
+    const imapConfig: ImapConnectionConfig = {
+      host: frontendData.imap_host,
+      port: frontendData.imap_port || 993,
+      secure: imapSecure,
+      username: frontendData.username,
+      password: frontendData.password, // Raw password for testing
+    };
+
+    // Build SMTP config
+    const smtpConfig: SmtpConfig = {
+      host: frontendData.smtp_host,
+      port: frontendData.smtp_port || 587,
+      secure: smtpSecure,
+      username: frontendData.username,
+      password: frontendData.password, // Raw password for testing
+    };
+
+    // Test both IMAP and SMTP connections in parallel
+    const [imapResult, smtpResult] = await Promise.all([
+      testImapConnectionWithConfig(imapConfig),
+      testSmtpConnectionWithConfig(smtpConfig),
+    ]);
+
+    const overallSuccess = imapResult.success && smtpResult.success;
+
+    res.status(200).json({
+      success: overallSuccess,
+      message: overallSuccess
+        ? tSuccess("emailAccount.connection_test_success")
+        : tError("emailAccount.connection_test_failed"),
+      data: {
+        imap: {
+          success: imapResult.success,
+          message: imapResult.success
+            ? `IMAP connection successful to ${imapConfig.host}:${imapConfig.port}`
+            : imapResult.error || "IMAP connection failed",
+          serverInfo: imapResult.serverInfo,
+        },
+        smtp: {
+          success: smtpResult.success,
+          message: smtpResult.success
+            ? `SMTP connection successful to ${smtpConfig.host}:${smtpConfig.port}`
+            : smtpResult.error || "SMTP connection failed",
+        },
+      },
     });
   }
 );
@@ -208,3 +421,80 @@ export const getEmailAccountAccessList = expressAsyncHandler(
     });
   }
 );
+
+// =============================================================================
+// Email Sync Controllers
+// =============================================================================
+
+/**
+ * Manually trigger email sync for an account
+ * POST /api/v1/email/accounts/:id/sync
+ * Query params: folder (optional) - Sync specific folder, defaults to INBOX
+ *               full (optional) - If true, sync all folders
+ */
+export const syncEmailAccount = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const { tSuccess, tError } = createTranslationHelpers(language);
+
+  const { id } = req.params;
+  const { folder, full } = req.query;
+
+  let result;
+
+  if (full === "true") {
+    // Full sync of all folders
+    result = await syncAllFolders(id);
+    res.status(200).json({
+      success: true,
+      message: tSuccess("emailAccount.sync_completed"),
+      data: {
+        totalSynced: result.totalSynced,
+        folderResults: result.folderResults,
+      },
+    });
+  } else {
+    // Sync specific folder or INBOX
+    const targetFolder = (folder as string) || "INBOX";
+    result = await syncMailbox(id, { folder: targetFolder });
+
+    const hasErrors = result.errors.length > 0;
+
+    res.status(200).json({
+      success: !hasErrors,
+      message: hasErrors
+        ? tError("emailAccount.sync_completed_with_errors")
+        : tSuccess("emailAccount.sync_completed"),
+      data: {
+        folder: targetFolder,
+        synced: result.synced,
+        errors: result.errors,
+        lastUid: result.lastUid,
+      },
+    });
+  }
+});
+
+/**
+ * Test IMAP connection for an email account
+ * POST /api/v1/email/accounts/:id/test-imap
+ */
+export const testImapConnection = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const { tSuccess, tError } = createTranslationHelpers(language);
+
+  const { id } = req.params;
+
+  const result = await testImapConnectionByAccountId(id);
+
+  res.status(200).json({
+    success: result.success,
+    message: result.success
+      ? tSuccess("emailAccount.imap_connection_test_success")
+      : tError("emailAccount.imap_connection_test_failed"),
+    data: {
+      success: result.success,
+      error: result.error,
+      serverInfo: result.serverInfo,
+    },
+  });
+});

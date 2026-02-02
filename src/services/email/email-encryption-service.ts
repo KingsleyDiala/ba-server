@@ -5,6 +5,7 @@
 
 import crypto from "crypto";
 import { env } from "../../config/env.js";
+import { logger } from "../../utils/logger.js";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 16;
@@ -18,7 +19,7 @@ const getEncryptionKey = (): Buffer => {
   const key = env.EMAIL_ENCRYPTION_KEY || process.env.EMAIL_ENCRYPTION_KEY;
   if (!key) {
     // For development only - in production, this should be set
-    console.warn("EMAIL_ENCRYPTION_KEY not set, using default key (NOT SECURE FOR PRODUCTION)");
+    logger.warn("EMAIL_ENCRYPTION_KEY not set, using default key (NOT SECURE FOR PRODUCTION)");
     return crypto.scryptSync("default-dev-key", "salt", 32);
   }
   // If key is provided, derive a 32-byte key using scrypt

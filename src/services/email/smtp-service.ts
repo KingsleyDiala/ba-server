@@ -8,6 +8,7 @@ import prisma from "../../prismaClient.js";
 import { decryptPassword } from "./email-encryption-service.js";
 import { NotFoundError } from "../../middleware/appError.js";
 import { serviceMessages } from "../../utils/service-translation-helper.js";
+import { logger } from "../../utils/logger.js";
 
 // =============================================================================
 // Types
@@ -129,17 +130,16 @@ export async function testSmtpConnection(config: SmtpConfig): Promise<TestSmtpCo
     // Verify connection configuration
     await transporter.verify();
 
-    console.log(
-      `✅ SMTP connection test successful for ${config.host}:${config.port} (user: ${config.username})`
-    );
+    logger.info(`SMTP connection test successful for ${config.host}:${config.port}`, {
+      user: config.username,
+    });
 
     return { success: true };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    console.error(
-      `❌ SMTP connection test failed for ${config.host}:${config.port}:`,
-      errorMessage
-    );
+    logger.error(`SMTP connection test failed for ${config.host}:${config.port}`, {
+      error: errorMessage,
+    });
 
     return {
       success: false,
@@ -188,10 +188,9 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
     } catch (decryptError) {
       const errorMessage =
         decryptError instanceof Error ? decryptError.message : "Password decryption failed";
-      console.error(
-        `❌ Failed to decrypt SMTP password for account ${emailAccountId}:`,
-        errorMessage
-      );
+      logger.error(`Failed to decrypt SMTP password for account ${emailAccountId}`, {
+        error: errorMessage,
+      });
       return {
         success: false,
         error: `Failed to decrypt SMTP credentials: ${errorMessage}`,
@@ -234,9 +233,9 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
       attachments: nodemailerAttachments,
     });
 
-    console.log(
-      `✅ Email sent successfully via ${emailAccount.smtp_host}. Message ID: ${info.messageId}`
-    );
+    logger.info(`Email sent successfully via ${emailAccount.smtp_host}`, {
+      messageId: info.messageId,
+    });
 
     return {
       success: true,
@@ -256,7 +255,9 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
       clearTransporterCache(emailAccountId);
     }
 
-    console.error(`❌ Failed to send email via account ${emailAccountId}:`, errorMessage);
+    logger.error(`Failed to send email via account ${emailAccountId}`, {
+      error: errorMessage,
+    });
 
     return {
       success: false,
@@ -321,7 +322,9 @@ export async function testSmtpConnectionByAccountId(
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    console.error(`❌ Failed to test SMTP connection for account ${emailAccountId}:`, errorMessage);
+    logger.error(`Failed to test SMTP connection for account ${emailAccountId}`, {
+      error: errorMessage,
+    });
 
     return {
       success: false,

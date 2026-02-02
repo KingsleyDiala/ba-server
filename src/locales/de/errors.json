@@ -573,7 +573,19 @@
     "email_id_required": "E-Mail-ID ist erforderlich",
     "access_denied": "Kein Zugriff auf dieses E-Mail-Konto",
     "email_not_found": "E-Mail nicht gefunden",
-    "send_failed": "E-Mail konnte nicht gesendet werden"
+    "send_failed": "E-Mail konnte nicht gesendet werden: {{error}}",
+    "draft_not_found": "Entwurf nicht gefunden",
+    "draft_no_recipients": "Der Entwurf hat keine Empfänger. Bitte fügen Sie mindestens einen Empfänger hinzu, bevor Sie senden.",
+    "scheduled_not_found": "Geplante E-Mail nicht gefunden",
+    "scheduled_already_sent": "Geplante E-Mail wurde bereits gesendet",
+    "scheduled_already_cancelled": "Geplante E-Mail wurde bereits storniert",
+    "scheduled_not_pending": "Nur ausstehende E-Mails können aktualisiert werden",
+    "scheduled_time_past": "Geplante Zeit muss in der Zukunft liegen",
+    "attachment_not_found": "Anhang nicht gefunden",
+    "attachment_no_file": "Keine Datei zum Hochladen bereitgestellt",
+    "attachment_too_large": "Anhang überschreitet die maximale Größe (25 MB)",
+    "attachment_upload_failed": "Anhang konnte nicht hochgeladen werden",
+    "attachment_delete_failed": "Anhang konnte nicht gelöscht werden"
   },
   "stripe": {
     "not_enabled": "Stripe-Zahlungen sind nicht aktiviert",
@@ -628,5 +640,12 @@
     "success_cancel_urls_required": "Erfolgs- und Abbruch-URLs sind erforderlich",
     "payment_method_type_invalid": "Ungültiger Zahlungsmethodentyp",
     "account_holder_required": "Kontoinhaber-Name ist für SEPA erforderlich"
+  },
+  "emailAccount": {
+    "connection_test_failed": "Verbindungstest fehlgeschlagen",
+    "imap_connection_failed": "IMAP-Verbindung fehlgeschlagen: {{error}}",
+    "smtp_connection_failed": "SMTP-Verbindung fehlgeschlagen: {{error}}",
+    "invalid_credentials": "Ungültige E-Mail-Anmeldedaten",
+    "account_not_found": "E-Mail-Konto nicht gefunden"
   }
 }

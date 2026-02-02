@@ -22,6 +22,8 @@ import {
   startCostEstimateCleanupJob,
   stopCostEstimateCleanupJob,
 } from "./cost-estimate-cleanup.js";
+import { startEmailSyncJob, stopEmailSyncJob } from "./email-sync-job.js";
+import { startScheduledEmailJob, stopScheduledEmailJob } from "./scheduled-email-job.js";
 import { logger } from "../utils/logger.js";
 
 /**
@@ -103,6 +105,12 @@ export function startAllJobs(): void {
 
     // Start cost estimate cleanup job (daily at 2 AM)
     startCostEstimateCleanupJob();
+
+    // Start email sync job (every 5 minutes)
+    startEmailSyncJob();
+
+    // Start scheduled email job (every minute)
+    startScheduledEmailJob();
   } catch (error) {
     logger.error("Failed to start cron jobs", error as Error);
     throw error;
@@ -155,6 +163,12 @@ export function stopAllJobs(): void {
 
     // Stop cost estimate cleanup job
     stopCostEstimateCleanupJob();
+
+    // Stop email sync job
+    stopEmailSyncJob();
+
+    // Stop scheduled email job
+    stopScheduledEmailJob();
   } catch (error) {
     logger.error("Failed to stop cron jobs", error as Error);
     throw error;
@@ -173,3 +187,5 @@ export * from "./payment-reminder.js";
 export * from "./invoice-status.js";
 export * from "./reconciliation-job.js";
 export * from "./cost-estimate-cleanup.js";
+export * from "./email-sync-job.js";
+export * from "./scheduled-email-job.js";

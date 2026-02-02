@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import { env } from "../../config/env.js";
 import prisma from "../../prismaClient.js";
 import { getRecipientEmail } from "../../utils/email-utils.js";
+import { logger } from "../../utils/logger.js";
 import {
   invoiceEmail,
   invoiceEmailPlainText,
@@ -63,9 +64,9 @@ async function sendInvoiceEmail(options: InvoiceEmailOptions): Promise<EmailResu
 
   // Check configuration
   if (!isConfigured()) {
-    console.warn("Resend not configured. Invoice email not sent.");
+    logger.warn("Resend not configured. Invoice email not sent.");
     if (process.env.NODE_ENV === "development") {
-      console.log("📧 Development Mode - Invoice email would be sent for:", invoiceId);
+      logger.debug("Development Mode - Invoice email would be sent", { invoiceId });
     }
     return { success: false, error: "Resend not configured" };
   }
@@ -123,7 +124,7 @@ async function sendInvoiceEmail(options: InvoiceEmailOptions): Promise<EmailResu
     // Apply development email override if configured
     const finalRecipient = getRecipientEmail(toEmail);
 
-    console.log(`📧 Sending ${templateType} email to: ${finalRecipient}`);
+    logger.info(`Sending ${templateType} email`, { recipient: finalRecipient });
 
     // Prepare attachments if PDF provided
     const attachments =
@@ -147,7 +148,7 @@ async function sendInvoiceEmail(options: InvoiceEmailOptions): Promise<EmailResu
     });
 
     if (error) {
-      console.error("❌ Resend error:", {
+      logger.error("Resend error", {
         name: error.name,
         message: error.message,
       });
@@ -167,7 +168,7 @@ async function sendInvoiceEmail(options: InvoiceEmailOptions): Promise<EmailResu
 
     return { success: true, messageId: data?.id };
   } catch (error: any) {
-    console.error("❌ Failed to send invoice email:", error.message);
+    logger.error("Failed to send invoice email", { error: error.message });
 
     return {
       success: false,
@@ -216,9 +217,9 @@ async function sendConsolidatedReminderEmail(
 ): Promise<EmailResult> {
   // Check configuration
   if (!isConfigured()) {
-    console.warn("Resend not configured. Consolidated reminder email not sent.");
+    logger.warn("Resend not configured. Consolidated reminder email not sent.");
     if (process.env.NODE_ENV === "development") {
-      console.log("📧 Development Mode - Consolidated reminder would be sent to:", recipientEmail);
+      logger.debug("Development Mode - Consolidated reminder would be sent", { recipientEmail });
     }
     return { success: false, error: "Resend not configured" };
   }
@@ -244,9 +245,11 @@ async function sendConsolidatedReminderEmail(
     // Apply development email override if configured
     const finalRecipient = getRecipientEmail(recipientEmail);
 
-    console.log(
-      `📧 Sending consolidated reminder email (level ${data.reminderLevel}, ${data.invoiceCount} invoices) to: ${finalRecipient}`
-    );
+    logger.info("Sending consolidated reminder email", {
+      reminderLevel: data.reminderLevel,
+      invoiceCount: data.invoiceCount,
+      recipient: finalRecipient,
+    });
 
     // Send email via Resend
     const { data: responseData, error } = await resend.emails.send({
@@ -258,7 +261,7 @@ async function sendConsolidatedReminderEmail(
     });
 
     if (error) {
-      console.error("❌ Resend error:", {
+      logger.error("Resend error", {
         name: error.name,
         message: error.message,
       });
@@ -268,13 +271,13 @@ async function sendConsolidatedReminderEmail(
       };
     }
 
-    console.log(
-      `✅ Consolidated reminder email sent successfully. Message ID: ${responseData?.id}`
-    );
+    logger.info("Consolidated reminder email sent successfully", {
+      messageId: responseData?.id,
+    });
 
     return { success: true, messageId: responseData?.id };
   } catch (error: any) {
-    console.error("❌ Failed to send consolidated reminder email:", error.message);
+    logger.error("Failed to send consolidated reminder email", { error: error.message });
 
     return {
       success: false,
