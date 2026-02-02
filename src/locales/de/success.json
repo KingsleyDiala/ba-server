@@ -389,6 +389,19 @@
     "options_retrieved": "Absender-Optionen erfolgreich abgerufen",
     "default_set": "Standard-Absender erfolgreich aktualisiert"
   },
+  "email": {
+    "emails_retrieved": "E-Mails erfolgreich abgerufen",
+    "email_retrieved": "E-Mail erfolgreich abgerufen",
+    "email_updated": "E-Mail erfolgreich aktualisiert",
+    "email_deleted": "E-Mail erfolgreich gelöscht",
+    "emails_updated": "{{count}} E-Mail(s) erfolgreich aktualisiert",
+    "emails_deleted": "{{count}} E-Mail(s) erfolgreich gelöscht",
+    "search_completed": "E-Mail-Suche abgeschlossen",
+    "stats_retrieved": "E-Mail-Statistiken erfolgreich abgerufen",
+    "email_sent": "E-Mail erfolgreich gesendet",
+    "reply_sent": "Antwort erfolgreich gesendet",
+    "forward_sent": "E-Mail erfolgreich weitergeleitet"
+  },
   "booking": {
     "lesson_offer_created": "Fahrstundenangebot wurde erstellt und an den Fahrschüler gesendet",
     "lesson_offer_accepted": "Fahrstundenangebot wurde angenommen",

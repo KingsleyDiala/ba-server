@@ -384,6 +384,19 @@
     "options_retrieved": "Sender options retrieved successfully",
     "default_set": "Default sender preset updated successfully"
   },
+  "email": {
+    "emails_retrieved": "Emails retrieved successfully",
+    "email_retrieved": "Email retrieved successfully",
+    "email_updated": "Email updated successfully",
+    "email_deleted": "Email deleted successfully",
+    "emails_updated": "{{count}} email(s) updated successfully",
+    "emails_deleted": "{{count}} email(s) deleted successfully",
+    "search_completed": "Email search completed",
+    "stats_retrieved": "Email statistics retrieved successfully",
+    "email_sent": "Email sent successfully",
+    "reply_sent": "Reply sent successfully",
+    "forward_sent": "Email forwarded successfully"
+  },
   "booking": {
     "lesson_offer_created": "Lesson offer has been created and sent to the student",
     "lesson_offer_accepted": "Lesson offer has been accepted",

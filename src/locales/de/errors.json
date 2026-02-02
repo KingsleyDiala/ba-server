@@ -565,6 +565,16 @@
     "deviceInfoRequired": "Geräteinformationen sind erforderlich",
     "notFound": "Support-Ticket nicht gefunden"
   },
+  "email": {
+    "email_account_required": "E-Mail-Konto ist erforderlich",
+    "recipients_required": "Mindestens ein Empfänger ist erforderlich",
+    "subject_required": "Betreff ist erforderlich",
+    "body_required": "E-Mail-Inhalt ist erforderlich",
+    "email_id_required": "E-Mail-ID ist erforderlich",
+    "access_denied": "Kein Zugriff auf dieses E-Mail-Konto",
+    "email_not_found": "E-Mail nicht gefunden",
+    "send_failed": "E-Mail konnte nicht gesendet werden"
+  },
   "stripe": {
     "not_enabled": "Stripe-Zahlungen sind nicht aktiviert",
     "not_configured": "Stripe ist nicht vollständig konfiguriert",

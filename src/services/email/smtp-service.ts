@@ -34,6 +34,9 @@ export interface SendEmailOptions {
   subject: string;
   html: string;
   text?: string;
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string;
   attachments?: Array<{
     filename: string;
     content: Buffer | string;
