@@ -86,5 +86,7 @@ jobs:
           REMOTE_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
       - name: Run jest tests
-        run: pnpm test -- --maxWorkers=2
+        run: pnpm exec jest --detectOpenHandles --maxWorkers=2
         timeout-minutes: 15
+        env:
+          NODE_OPTIONS: --experimental-vm-modules --max-old-space-size=4096
