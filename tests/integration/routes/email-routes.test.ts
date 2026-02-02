@@ -35,6 +35,9 @@ jest.unstable_mockModule("../../../src/controllers/email/email-account-controlle
   testEmailAccountConnection: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, controller: "testEmailAccountConnection" })
   ),
+  testConnectionWithCredentials: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, controller: "testConnectionWithCredentials" })
+  ),
   grantEmailAccountAccess: jest.fn((req: any, res: any) =>
     res.status(201).json({ success: true, controller: "grantEmailAccountAccess" })
   ),
@@ -43,6 +46,12 @@ jest.unstable_mockModule("../../../src/controllers/email/email-account-controlle
   ),
   getEmailAccountAccessList: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, data: [], controller: "getEmailAccountAccessList" })
+  ),
+  syncEmailAccount: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: { synced: 0 }, controller: "syncEmailAccount" })
+  ),
+  testImapConnection: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, controller: "testImapConnection" })
   ),
 }));
 
