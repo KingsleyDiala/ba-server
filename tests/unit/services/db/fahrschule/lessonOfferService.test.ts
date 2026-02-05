@@ -27,6 +27,8 @@ const mockDrivingInstructor = {
 const mockBookingRequest = {
   findFirst: jest.fn(),
   findFirstOrThrow: jest.fn(),
+  findUnique: jest.fn(),
+  findUniqueOrThrow: jest.fn(),
   findMany: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
@@ -615,7 +617,8 @@ describe("Lesson Offer Service", () => {
           id: "appt-1",
           status: "PLANNED",
         });
-        mockPrisma.bookingRequest.update.mockResolvedValue({
+        mockPrisma.bookingRequest.updateMany.mockResolvedValue({ count: 1 });
+        mockPrisma.bookingRequest.findUniqueOrThrow.mockResolvedValue({
           ...mockLessonOffer,
           status: "APPROVED",
           appointment_id: "appt-1",
@@ -635,7 +638,8 @@ describe("Lesson Offer Service", () => {
           capturedAppointmentData = args.data;
           return { id: "appt-1", status: "PLANNED" };
         });
-        mockPrisma.bookingRequest.update.mockResolvedValue({
+        mockPrisma.bookingRequest.updateMany.mockResolvedValue({ count: 1 });
+        mockPrisma.bookingRequest.findUniqueOrThrow.mockResolvedValue({
           ...mockLessonOffer,
           status: "APPROVED",
         });
@@ -658,7 +662,8 @@ describe("Lesson Offer Service", () => {
           capturedAppointmentData = args.data;
           return { id: "appt-1", status: "PLANNED" };
         });
-        mockPrisma.bookingRequest.update.mockResolvedValue({
+        mockPrisma.bookingRequest.updateMany.mockResolvedValue({ count: 1 });
+        mockPrisma.bookingRequest.findUniqueOrThrow.mockResolvedValue({
           ...offerWithPickup,
           status: "APPROVED",
         });
@@ -672,7 +677,8 @@ describe("Lesson Offer Service", () => {
       it("should send notification to instructor on acceptance", async () => {
         mockPrisma.bookingRequest.findFirst.mockResolvedValue(mockLessonOffer);
         mockPrisma.trainingAppointment.create.mockResolvedValue({ id: "appt-1" });
-        mockPrisma.bookingRequest.update.mockResolvedValue({
+        mockPrisma.bookingRequest.updateMany.mockResolvedValue({ count: 1 });
+        mockPrisma.bookingRequest.findUniqueOrThrow.mockResolvedValue({
           ...mockLessonOffer,
           status: "APPROVED",
         });

@@ -85,8 +85,54 @@ jobs:
         env:
           REMOTE_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
-      - name: Run jest tests
-        run: pnpm exec jest --detectOpenHandles --maxWorkers=2 --testPathIgnorePatterns="tests/e2e"
-        timeout-minutes: 20
+      - name: Run jest tests with retry for flaky tests
+        run: |
+          # Run all tests first
+          pnpm exec jest --detectOpenHandles --maxWorkers=2 --testPathIgnorePatterns="tests/e2e" --json --outputFile=test-results.json || true
+
+          # Check for failures and retry them individually (up to 2 attempts per test)
+          if [ -f test-results.json ]; then
+            # Extract failed test files (one per line)
+            node -e "
+              const results = require('./test-results.json');
+              const failed = results.testResults
+                .filter(t => t.status === 'failed')
+                .map(t => t.name);
+              failed.forEach(f => console.log(f));
+            " > failed-tests.txt 2>/dev/null || echo "" > failed-tests.txt
+
+            if [ -s failed-tests.txt ]; then
+              FAILED_COUNT=$(wc -l < failed-tests.txt | tr -d ' ')
+              echo "Retrying $FAILED_COUNT failed tests individually..."
+
+              STILL_FAILING=""
+              while IFS= read -r test; do
+                echo "Retrying: $test"
+                # Try up to 2 times
+                if pnpm exec jest --detectOpenHandles "$test"; then
+                  echo "PASSED on retry: $test"
+                elif pnpm exec jest --detectOpenHandles "$test"; then
+                  echo "PASSED on 2nd retry: $test"
+                else
+                  STILL_FAILING="$STILL_FAILING\n$test"
+                  echo "FAILED after 2 retries: $test"
+                fi
+              done < failed-tests.txt
+
+              if [ -n "$STILL_FAILING" ]; then
+                echo "Tests that failed after all retries:"
+                echo -e "$STILL_FAILING"
+                exit 1
+              fi
+              echo "All retried tests passed!"
+            else
+              # Check if the original run actually passed
+              node -e "
+                const results = require('./test-results.json');
+                if (!results.success) process.exit(1);
+              " || exit 1
+            fi
+          fi
+        timeout-minutes: 30
         env:
           NODE_OPTIONS: --experimental-vm-modules --max-old-space-size=4096

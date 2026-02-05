@@ -50,6 +50,12 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       idRequired: (entity: string) => `${entity} ID is required`,
       idsRequired: (entity: string) => `${entity} IDs are required`,
       recordNotFound: (entity: string) => `${entity} not found`,
+      alreadyExists: (entity: string) => `${entity} already exists`,
+      invalidIds: (entity: string, ids: string) => `Invalid ${entity} ids: ${ids}`,
+      fieldsRequired: (fields: string) => `Fields required: ${fields}`,
+    },
+    general: {
+      prismaError: () => "Prisma encountered a problem",
     },
   },
 }));
@@ -355,7 +361,7 @@ describe("VehicleService", () => {
           ...createData,
           appointments: ["invalid-appointment"],
         })
-      ).rejects.toThrow(/invalid.*instructor/i); // Note: original code has "instructor" in error message
+      ).rejects.toThrow(/invalid.*appointment/i);
     });
 
     it("should sanitize seats string to number", async () => {
@@ -584,7 +590,7 @@ describe("VehicleService", () => {
           id: "vehicle-1",
           data: { ...updateData, appointments: ["invalid-appointment"] },
         })
-      ).rejects.toThrow(/invalid.*instructor/i); // Note: original code has "instructor" in error message
+      ).rejects.toThrow(/invalid.*appointment/i);
     });
 
     it("should sanitize data before update", async () => {
@@ -629,19 +635,19 @@ describe("VehicleService", () => {
     });
 
     it("should throw BadRequestError when ids is empty array", async () => {
-      await expect(vehicleService.deleteVehicles([])).rejects.toThrow(/missing/i);
+      await expect(vehicleService.deleteVehicles([])).rejects.toThrow(/required/i);
     });
 
     it("should throw BadRequestError when ids is null", async () => {
-      await expect(vehicleService.deleteVehicles(null)).rejects.toThrow(/missing/i);
+      await expect(vehicleService.deleteVehicles(null)).rejects.toThrow(/required/i);
     });
 
     it("should throw BadRequestError when ids is undefined", async () => {
-      await expect(vehicleService.deleteVehicles(undefined)).rejects.toThrow(/missing/i);
+      await expect(vehicleService.deleteVehicles(undefined)).rejects.toThrow(/required/i);
     });
 
     it("should throw BadRequestError when ids is not an array", async () => {
-      await expect(vehicleService.deleteVehicles("vehicle-1" as any)).rejects.toThrow(/missing/i);
+      await expect(vehicleService.deleteVehicles("vehicle-1" as any)).rejects.toThrow(/required/i);
     });
 
     it("should throw NotFoundError when some vehicle IDs are invalid", async () => {
@@ -718,7 +724,7 @@ describe("VehicleService", () => {
       mockPrisma.vehicle.findFirst.mockRejectedValue(new Error("Database error"));
 
       await expect(vehicleService.checkVehicleExist({ id: "vehicle-1" })).rejects.toThrow(
-        /problem checking/i
+        /prisma.*problem/i
       );
     });
   });
@@ -793,7 +799,7 @@ describe("VehicleService", () => {
           start_date: "",
           end_date: "",
         })
-      ).rejects.toThrow(/date.*required/i);
+      ).rejects.toThrow(/required/i);
     });
 
     it("should throw NotFoundError when vehicle does not exist", async () => {

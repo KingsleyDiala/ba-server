@@ -29,6 +29,7 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
   serviceMessages: {
     student: {
       notFound: () => "Student not found",
+      noBranchAssigned: () => "Student has no branch assigned",
     },
     branch: {
       notFound: () => "Branch not found",
@@ -38,6 +39,10 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       invalidTokenType: () => "Invalid token type",
       sessionNotFound: () => "Session not found",
       sessionExpired: () => "Session has expired",
+    },
+    document: {
+      sessionAlreadyUsed: () => "This signing session has already been completed",
+      sessionInvalidated: () => "This signing session has been cancelled",
     },
   },
 }));

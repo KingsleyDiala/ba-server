@@ -1,4 +1,4 @@
-import { jest, describe, it, expect, beforeEach } from "@jest/globals";
+import { jest, describe, it, expect, beforeEach, afterEach } from "@jest/globals";
 
 // Mock the Expo SDK
 const mockSendPushNotificationsAsync = jest.fn();
@@ -40,10 +40,20 @@ jest.unstable_mockModule("../../../src/services/notification-preference-service.
 }));
 
 describe("Push Notification Service", () => {
+  // Save original NODE_ENV
+  const originalNodeEnv = process.env.NODE_ENV;
+
   beforeEach(() => {
     jest.clearAllMocks();
     // Default: notifications are enabled
     mockIsNotificationEnabled.mockResolvedValue(true);
+    // Set NODE_ENV to development to allow push notifications to execute
+    process.env.NODE_ENV = "development";
+  });
+
+  afterEach(() => {
+    // Restore original NODE_ENV
+    process.env.NODE_ENV = originalNodeEnv;
   });
 
   describe("isValidExpoPushToken", () => {

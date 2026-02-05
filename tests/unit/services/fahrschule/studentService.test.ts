@@ -359,6 +359,7 @@ describe("getStudentService", () => {
 
   it("should throw NotFoundError when student does not exist", async () => {
     prisma.student.findMany.mockResolvedValue([]); // No student found
+    prisma.student.findFirst.mockResolvedValue(null);
 
     await expect(getStudentService({ id: "non-existent" })).rejects.toThrow("Student not found");
   });

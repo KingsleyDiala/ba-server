@@ -531,6 +531,7 @@ describe("StudentsService", () => {
 
     it("should throw NotFoundError when student does not exist by ID", async () => {
       mockPrisma.student.findMany.mockResolvedValue([]); // checkStudentExist returns false
+      mockPrisma.student.findFirst.mockResolvedValue(null);
 
       await expect(studentsService.getStudentService({ id: "non-existent" })).rejects.toThrow(
         "Student not found"
@@ -539,6 +540,7 @@ describe("StudentsService", () => {
 
     it("should throw NotFoundError when student does not exist by email", async () => {
       mockPrisma.student.findMany.mockResolvedValue([]);
+      mockPrisma.student.findFirst.mockResolvedValue(null);
 
       await expect(
         studentsService.getStudentService({ email: "notfound@example.com" })
@@ -548,7 +550,6 @@ describe("StudentsService", () => {
     it("should use transaction client when provided", async () => {
       const mockTx = {
         student: {
-          findMany: jest.fn().mockResolvedValue([mockStudent]),
           findFirst: jest.fn().mockResolvedValue(mockStudent),
         },
       };
@@ -556,12 +557,12 @@ describe("StudentsService", () => {
       const result = await studentsService.getStudentService({ id: "student-1" }, mockTx as any);
 
       expect(result).toEqual(mockStudent);
-      expect(mockTx.student.findMany).toHaveBeenCalled();
       expect(mockTx.student.findFirst).toHaveBeenCalled();
     });
 
     it("should support localized error messages", async () => {
       mockPrisma.student.findMany.mockResolvedValue([]);
+      mockPrisma.student.findFirst.mockResolvedValue(null);
 
       await expect(
         studentsService.getStudentService({ id: "non-existent", language: "de" })
@@ -1900,14 +1901,12 @@ describe("StudentsService", () => {
       it("should use provided transaction client in getStudentService", async () => {
         const mockTx = {
           student: {
-            findMany: jest.fn().mockResolvedValue([mockStudent]),
             findFirst: jest.fn().mockResolvedValue(mockStudent),
           },
         };
 
         await studentsService.getStudentService({ id: "student-1" }, mockTx as any);
 
-        expect(mockTx.student.findMany).toHaveBeenCalled();
         expect(mockTx.student.findFirst).toHaveBeenCalled();
       });
     });

@@ -24,6 +24,18 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   },
 }));
 
+// Mock imap-service
+jest.unstable_mockModule("../../../../../src/services/email/imap-service.js", () => ({
+  __esModule: true,
+  testImapConnectionByAccountId: jest.fn().mockResolvedValue({ success: true }),
+}));
+
+// Mock smtp-service
+jest.unstable_mockModule("../../../../../src/services/email/smtp-service.js", () => ({
+  __esModule: true,
+  testSmtpConnectionByAccountId: jest.fn().mockResolvedValue({ success: true }),
+}));
+
 // Import modules after mocking
 const prisma = (await import("../../../../../src/prismaClient.js")).default as any;
 
@@ -518,11 +530,11 @@ describe("Email Account Service Tests", () => {
       expect(result).toEqual({
         imap: {
           success: true,
-          message: expect.stringContaining("imap.example.com"),
+          message: "IMAP connection successful",
         },
         smtp: {
           success: true,
-          message: expect.stringContaining("smtp.example.com"),
+          message: "SMTP connection successful",
         },
       });
     });

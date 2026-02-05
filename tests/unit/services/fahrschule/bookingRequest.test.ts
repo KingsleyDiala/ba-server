@@ -31,6 +31,7 @@ const mockBookingRequest = {
   update: jest.fn(),
   updateMany: jest.fn(),
   count: jest.fn(),
+  findUniqueOrThrow: jest.fn(),
 };
 const mockTrainingAppointment = {
   create: jest.fn(),
@@ -52,6 +53,8 @@ const mockInvoiceLineItems = { create: jest.fn(), findMany: jest.fn() };
 const mockInvoiceAuditLog = { create: jest.fn() };
 const mockCreditTransaction = { create: jest.fn() };
 const mockNotification = { create: jest.fn() };
+const mockAccount = { findFirst: jest.fn(), findUnique: jest.fn() };
+const mockClass = { findFirst: jest.fn() };
 
 // Mock Prisma client with $transaction support
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
@@ -70,6 +73,8 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     invoiceAuditLog: mockInvoiceAuditLog,
     creditTransaction: mockCreditTransaction,
     notification: mockNotification,
+    account: mockAccount,
+    class: mockClass,
     $transaction: jest.fn(async (callbackOrPromises: any) => {
       if (typeof callbackOrPromises === "function") {
         // Transaction with callback - create a mock tx client
@@ -87,6 +92,8 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
           invoiceAuditLog: mockInvoiceAuditLog,
           creditTransaction: mockCreditTransaction,
           notification: mockNotification,
+          account: mockAccount,
+          class: mockClass,
         };
         return callbackOrPromises(txClient);
       }
@@ -196,6 +203,59 @@ jest.unstable_mockModule(
     }),
   })
 );
+
+// Mock push notification service
+jest.unstable_mockModule("../../../../src/services/push-notification-service.js", () => ({
+  __esModule: true,
+  sendPushNotification: jest.fn().mockResolvedValue(undefined),
+  notificationTemplates: {
+    newBookingRequest: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    bookingApproved: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    bookingRejected: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    bookingCancelledByStudent: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    newLessonOffer: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    lessonOfferAccepted: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    lessonOfferDeclined: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    lessonOfferWithdrawn: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    rescheduleRequest: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    rescheduleApproved: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    rescheduleRejected: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    rescheduleWithdrawn: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    studentRescheduleRequest: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    studentRescheduleApproved: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    studentRescheduleRejected: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+    studentRescheduleWithdrawn: jest.fn().mockReturnValue({ title: "Test", body: "Test", data: {} }),
+  },
+}));
+
+// Mock booking notification helper
+jest.unstable_mockModule("../../../../src/services/booking-notification-helper.js", () => ({
+  __esModule: true,
+  createNewBookingRequestNotification: jest.fn().mockResolvedValue(undefined),
+  createBookingApprovedNotification: jest.fn().mockResolvedValue(undefined),
+  createBookingRejectedNotification: jest.fn().mockResolvedValue(undefined),
+  createBookingCancelledNotification: jest.fn().mockResolvedValue(undefined),
+  createNewLessonOfferNotification: jest.fn().mockResolvedValue(undefined),
+  createLessonOfferAcceptedNotification: jest.fn().mockResolvedValue(undefined),
+  createLessonOfferDeclinedNotification: jest.fn().mockResolvedValue(undefined),
+  createLessonOfferWithdrawnNotification: jest.fn().mockResolvedValue(undefined),
+  createRescheduleRequestNotification: jest.fn().mockResolvedValue(undefined),
+  createRescheduleApprovedNotification: jest.fn().mockResolvedValue(undefined),
+  createRescheduleRejectedNotification: jest.fn().mockResolvedValue(undefined),
+  createRescheduleWithdrawnNotification: jest.fn().mockResolvedValue(undefined),
+  createStudentRescheduleRequestNotification: jest.fn().mockResolvedValue(undefined),
+  createStudentRescheduleApprovedNotification: jest.fn().mockResolvedValue(undefined),
+  createStudentRescheduleRejectedNotification: jest.fn().mockResolvedValue(undefined),
+  createStudentRescheduleWithdrawnNotification: jest.fn().mockResolvedValue(undefined),
+}));
+
+// Mock appointmentEmailService to prevent email sending
+jest.unstable_mockModule("../../../../src/services/email/appointmentEmailService.js", () => ({
+  __esModule: true,
+  sendAppointmentConfirmationEmail: jest.fn().mockResolvedValue(undefined),
+  sendAppointmentCancellationEmail: jest.fn().mockResolvedValue(undefined),
+  sendAppointmentRescheduleEmail: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe("BookingRequest Service", () => {
   let bookingRequestService: typeof import("../../../../src/services/db/fahrschule/bookingRequest.js");

@@ -61,8 +61,18 @@ const createMockRequest = (): Request => ({
 } as unknown as Request);
 
 describe("Security Logging Enhancements", () => {
+  // Save original NODE_ENV
+  const originalNodeEnv = process.env.NODE_ENV;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    // Set NODE_ENV to development to allow security logging to execute
+    process.env.NODE_ENV = "development";
+  });
+
+  afterEach(() => {
+    // Restore original NODE_ENV
+    process.env.NODE_ENV = originalNodeEnv;
   });
 
   describe("AUDIT_ACTIONS", () => {

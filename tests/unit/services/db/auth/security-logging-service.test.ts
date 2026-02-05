@@ -80,8 +80,13 @@ describe("Security Logging Service Tests", () => {
     method: "POST",
   } as any;
 
+  // Save original NODE_ENV
+  const originalNodeEnv = process.env.NODE_ENV;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    // Set NODE_ENV to development to allow security logging to execute
+    process.env.NODE_ENV = "development";
 
     // Default mock implementations
     extractIpAddress.mockReturnValue("192.168.1.100");
@@ -102,6 +107,11 @@ describe("Security Logging Service Tests", () => {
     prisma.loginLog.create.mockResolvedValue({});
     prisma.notification.create.mockResolvedValue({});
     sendNewDeviceLoginEmail.mockResolvedValue({ status: "sent" });
+  });
+
+  afterEach(() => {
+    // Restore original NODE_ENV
+    process.env.NODE_ENV = originalNodeEnv;
   });
 
   describe("AUDIT_ACTIONS", () => {
