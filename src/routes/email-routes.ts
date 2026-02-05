@@ -74,13 +74,21 @@ import {
   deleteAttachmentHandler,
   getEmailAttachmentsHandler,
   getDraftAttachmentsHandler,
+  streamAttachmentHandler,
 } from "../controllers/email/email-attachment-controller.js";
 import {
   authenticateAccount,
   authorizeAccountPermissions,
 } from "../middleware/account-auth-middleware.js";
+import fileUpload from "express-fileupload";
 
 const router = express.Router();
+
+// File upload middleware for compose routes (send, reply, forward)
+const emailFileUpload = fileUpload({
+  limits: { fileSize: 25 * 1024 * 1024 }, // 25MB per file
+  abortOnLimit: true,
+});
 
 // =============================================================================
 // Email Account CRUD Routes (Admin Only)
@@ -351,6 +359,7 @@ router.post(
   "/messages/:id/reply",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  emailFileUpload,
   replyToEmail
 );
 
@@ -363,6 +372,7 @@ router.post(
   "/messages/:id/forward",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  emailFileUpload,
   forwardEmail
 );
 
@@ -375,7 +385,13 @@ router.post(
  * Send a new email
  * Body: { email_account_id: string, to: string[], cc?: string[], bcc?: string[], subject: string, body_html: string, body_text?: string, use_template?: boolean, attachments?: File[] }
  */
-router.post("/send", authenticateAccount, authorizeAccountPermissions("SEND_EMAILS"), sendEmail);
+router.post(
+  "/send",
+  authenticateAccount,
+  authorizeAccountPermissions("SEND_EMAILS"),
+  emailFileUpload,
+  sendEmail
+);
 
 // =============================================================================
 // Email Draft Routes
@@ -671,12 +687,13 @@ router.post(
 /**
  * POST /api/v1/email/schedule
  * Schedule a new email to be sent at a specific time
- * Body: { email_account_id: string, to: string[], cc?: string[], bcc?: string[], subject: string, body_html: string, scheduled_for: string }
+ * Body: { email_account_id: string, to: string[], cc?: string[], bcc?: string[], subject: string, body_html: string, scheduled_for: string, attachments?: File[] }
  */
 router.post(
   "/schedule",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  emailFileUpload,
   scheduleEmail
 );
 
@@ -780,6 +797,18 @@ router.get(
   authenticateAccount,
   authorizeAccountPermissions("READ_EMAILS"),
   downloadAttachmentHandler
+);
+
+/**
+ * GET /api/v1/email/attachments/:id/stream
+ * Stream attachment content directly from IMAP server
+ * Used for IMAP-sourced attachments that aren't stored in S3
+ */
+router.get(
+  "/attachments/:id/stream",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_EMAILS"),
+  streamAttachmentHandler
 );
 
 /**

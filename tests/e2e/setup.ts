@@ -1,18 +1,253 @@
 /**
  * E2E Test Setup and Utilities
- * Provides database setup, authentication helpers, and test data management
+ * Provides database setup with per-suite schema isolation for parallel test execution
  */
 
 import { PrismaClient } from "@prisma/client";
 import request from "supertest";
 import type { Express } from "express";
+import { flushPendingAuditWrites } from "@/middleware/auditLogMiddleware.js";
+import path from "path";
 
-// Test database connection string
+/** Delay after TRUNCATE to allow database to settle and prevent race conditions */
+const POST_TRUNCATE_SETTLE_MS = 10;
+
+/** Base delay for exponential backoff on retry (multiplied by attempt number) */
+const RETRY_BASE_DELAY_MS = 50;
+
+// Test database connection string (base URL without schema)
 const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
-  "postgresql://test_user:test_password@localhost:5432/test_db";
+  "postgresql://test_user:test_password@localhost:5433/babm_test";
 
-// Prisma client for direct database access in tests
+// Track active schemas for cleanup
+const activeSchemas = new Set<string>();
+
+// Schema name validation pattern: must start with "test_" followed by 1-50 alphanumeric/underscore chars
+const VALID_SCHEMA_PATTERN = /^test_[a-z0-9_]{1,50}$/;
+
+/**
+ * Validate schema name to prevent SQL injection
+ * Schema names must match pattern: test_[a-z0-9_]{1,50}
+ */
+function validateSchemaName(schemaName: string): void {
+  if (!VALID_SCHEMA_PATTERN.test(schemaName)) {
+    throw new Error(
+      `Invalid schema name: "${schemaName}". Schema names must match pattern: ^test_[a-z0-9_]{1,50}$`
+    );
+  }
+}
+
+// Global Prisma client for schema management (uses public schema)
+let managementPrisma: PrismaClient | null = null;
+
+/**
+ * Get or create the management Prisma client
+ */
+function getManagementPrisma(): PrismaClient {
+  if (!managementPrisma) {
+    managementPrisma = new PrismaClient({
+      datasources: {
+        db: {
+          url: TEST_DATABASE_URL,
+        },
+      },
+    });
+  }
+  return managementPrisma;
+}
+
+/**
+ * Generate a unique schema name for a test suite
+ * Uses the test file name to create a deterministic, unique schema
+ */
+export function generateSchemaName(testFilePath: string): string {
+  const fileName = path.basename(testFilePath, ".e2e.test.ts");
+  // Sanitize to valid PostgreSQL identifier (lowercase, underscores, max 63 chars)
+  const sanitized = fileName.toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 50);
+  return `test_${sanitized}`;
+}
+
+/**
+ * Create a Prisma client connected to a specific schema
+ */
+export function createSchemaClient(schemaName: string): PrismaClient {
+  const urlWithSchema = `${TEST_DATABASE_URL}?schema=${schemaName}`;
+  return new PrismaClient({
+    datasources: {
+      db: {
+        url: urlWithSchema,
+      },
+    },
+  });
+}
+
+/**
+ * Create an isolated schema for a test suite and copy the table structure
+ */
+export async function createIsolatedSchema(schemaName: string): Promise<PrismaClient> {
+  // Validate schema name to prevent SQL injection
+  validateSchemaName(schemaName);
+
+  const mgmt = getManagementPrisma();
+
+  try {
+    // Drop schema if it exists (clean slate)
+    await mgmt.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+
+    // Create new schema
+    await mgmt.$executeRawUnsafe(`CREATE SCHEMA "${schemaName}"`);
+
+    // Copy all tables from public schema to the new schema
+    // This copies structure only, not data
+    const tables = await mgmt.$queryRaw<{ tablename: string }[]>`
+      SELECT tablename FROM pg_tables
+      WHERE schemaname = 'public'
+      AND tablename NOT LIKE '_prisma%'
+    `;
+
+    for (const { tablename } of tables) {
+      await mgmt.$executeRawUnsafe(
+        `CREATE TABLE "${schemaName}"."${tablename}" (LIKE public."${tablename}" INCLUDING ALL)`
+      );
+    }
+
+    // Copy sequences
+    const sequences = await mgmt.$queryRaw<{ relname: string }[]>`
+      SELECT c.relname FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind = 'S' AND n.nspname = 'public'
+    `;
+
+    for (const { relname } of sequences) {
+      try {
+        await mgmt.$executeRawUnsafe(
+          `CREATE SEQUENCE IF NOT EXISTS "${schemaName}"."${relname}"`
+        );
+      } catch {
+        // Sequence may already exist, ignore
+      }
+    }
+
+    // Copy enum types
+    const enums = await mgmt.$queryRaw<{ typname: string; enumlabel: string }[]>`
+      SELECT t.typname, e.enumlabel
+      FROM pg_type t
+      JOIN pg_enum e ON t.oid = e.enumtypid
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE n.nspname = 'public'
+      ORDER BY t.typname, e.enumsortorder
+    `;
+
+    // Group enum values by type
+    const enumTypes = new Map<string, string[]>();
+    for (const { typname, enumlabel } of enums) {
+      if (!enumTypes.has(typname)) {
+        enumTypes.set(typname, []);
+      }
+      enumTypes.get(typname)!.push(enumlabel);
+    }
+
+    // Create enums in the new schema
+    for (const [typname, labels] of enumTypes) {
+      try {
+        const labelsSql = labels.map(l => `'${l}'`).join(", ");
+        await mgmt.$executeRawUnsafe(
+          `CREATE TYPE "${schemaName}"."${typname}" AS ENUM (${labelsSql})`
+        );
+      } catch {
+        // Type may already exist, ignore
+      }
+    }
+
+    activeSchemas.add(schemaName);
+
+    // Create and return a Prisma client for this schema
+    const client = createSchemaClient(schemaName);
+    await client.$connect();
+
+    return client;
+  } catch (error) {
+    console.error(`Failed to create isolated schema ${schemaName}:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Drop an isolated schema and all its data
+ */
+export async function dropIsolatedSchema(schemaName: string): Promise<void> {
+  // Validate schema name to prevent SQL injection
+  validateSchemaName(schemaName);
+
+  const mgmt = getManagementPrisma();
+
+  try {
+    await mgmt.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+    activeSchemas.delete(schemaName);
+  } catch (error) {
+    console.error(`Failed to drop schema ${schemaName}:`, error);
+  }
+}
+
+/**
+ * Clean all data in a schema without dropping it
+ */
+export async function cleanSchema(client: PrismaClient, schemaName: string): Promise<void> {
+  // Validate schema name to prevent SQL injection
+  validateSchemaName(schemaName);
+
+  await flushPendingAuditWrites();
+
+  const TRUNCATE_SCHEMA_SQL = `
+    DO $$
+    DECLARE
+      table_list TEXT;
+    BEGIN
+      SELECT string_agg('"${schemaName}"."' || tablename || '"', ', ')
+      INTO table_list
+      FROM pg_tables
+      WHERE schemaname = '${schemaName}'
+        AND tablename NOT LIKE '_prisma%';
+
+      IF table_list IS NOT NULL THEN
+        EXECUTE 'TRUNCATE TABLE ' || table_list || ' CASCADE';
+      END IF;
+    END $$;
+  `;
+
+  await client.$executeRawUnsafe(TRUNCATE_SCHEMA_SQL);
+}
+
+/**
+ * Cleanup all test schemas (call at end of test run)
+ */
+export async function cleanupAllSchemas(): Promise<void> {
+  const mgmt = getManagementPrisma();
+
+  for (const schemaName of activeSchemas) {
+    try {
+      // Validate schema name to prevent SQL injection
+      validateSchemaName(schemaName);
+      await mgmt.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+    } catch (error) {
+      console.error(`Failed to drop schema ${schemaName}:`, error);
+    }
+  }
+
+  activeSchemas.clear();
+
+  if (managementPrisma) {
+    await managementPrisma.$disconnect();
+    managementPrisma = null;
+  }
+}
+
+// ============================================================================
+// LEGACY SUPPORT - For tests that haven't been migrated yet
+// ============================================================================
+
+// Prisma client for direct database access in tests (uses public schema)
 export const testPrisma = new PrismaClient({
   datasources: {
     db: {
@@ -26,7 +261,6 @@ let databaseAvailable: boolean | null = null;
 
 /**
  * Check if the test database is available
- * Returns true if connection succeeds and we can run queries, false otherwise
  */
 export async function isDatabaseAvailable(): Promise<boolean> {
   if (databaseAvailable !== null) {
@@ -34,8 +268,6 @@ export async function isDatabaseAvailable(): Promise<boolean> {
   }
 
   try {
-    // Actually run a query to verify database is accessible
-    // $connect() is lazy and doesn't guarantee the database exists
     await testPrisma.$queryRaw`SELECT 1`;
     databaseAvailable = true;
     return true;
@@ -49,7 +281,6 @@ export async function isDatabaseAvailable(): Promise<boolean> {
 
 /**
  * Skip test if database is not available
- * Use in beforeAll: await skipIfNoDatabaseConnection();
  */
 export async function skipIfNoDatabaseConnection(): Promise<void> {
   const available = await isDatabaseAvailable();
@@ -59,22 +290,17 @@ export async function skipIfNoDatabaseConnection(): Promise<void> {
 }
 
 /**
- * Setup test database - run migrations and seed initial data
+ * Setup test database (legacy - uses public schema)
  */
 export async function setupTestDatabase(): Promise<void> {
-  // Check if database is available first
   const available = await isDatabaseAvailable();
   if (!available) {
     throw new Error("SKIP_TEST: Database not available at " + TEST_DATABASE_URL);
   }
 
   try {
-    // Connect to database
     await testPrisma.$connect();
-
-    // Clean existing data (in reverse order of dependencies)
     await cleanDatabase();
-
     console.log("Test database setup complete");
   } catch (error) {
     console.error("Failed to setup test database:", error);
@@ -83,62 +309,76 @@ export async function setupTestDatabase(): Promise<void> {
 }
 
 /**
- * Clean database - remove all test data
+ * SQL to truncate ALL public tables
  */
-export async function cleanDatabase(): Promise<void> {
-  // Delete in order of dependencies (children first)
-  const tablesToClean = [
-    "CreditTransaction",
-    "Payment",
-    "TrainingInvoiceLine",
-    "TrainingInvoice",
-    "BookingRequest",
-    "LessonOffer",
-    "TrainingAppointment",
-    "Lesson",
-    "StudentClass",
-    "DrivingInstructorVehicle",
-    "DrivingInstructorStudent",
-    "InstructorAvailabilityOverride",
-    "InstructorAvailabilityTime",
-    "InstructorAvailabilityDay",
-    "InstructorBookingSettings",
-    "Student",
-    "DrivingInstructor",
-    "Vehicle",
-    "AccountRole",
-    "Session",
-    "LoginLog",
-    "AuditLog",
-    "Notification",
-    "Account",
-    "User",
-    "LessonTemplate",
-    "Class",
-    "Branch",
-    "Role",
-    "Permission",
-  ];
+const TRUNCATE_ALL_SQL = `
+  DO $$
+  DECLARE
+    table_list TEXT;
+  BEGIN
+    SELECT string_agg('"' || tablename || '"', ', ')
+    INTO table_list
+    FROM pg_tables
+    WHERE schemaname = 'public'
+      AND tablename NOT LIKE '_prisma%';
 
-  for (const table of tablesToClean) {
+    IF table_list IS NOT NULL THEN
+      EXECUTE 'TRUNCATE TABLE ' || table_list || ' CASCADE';
+    END IF;
+  END $$;
+`;
+
+/**
+ * Clean database with retry logic for handling transient lock/connection issues
+ */
+export async function cleanDatabase(maxRetries = 3): Promise<void> {
+  // Wait for any pending async operations to complete
+  await flushPendingAuditWrites();
+
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      await (testPrisma as any)[table.charAt(0).toLowerCase() + table.slice(1)].deleteMany({});
-    } catch (error) {
-      // Table might not exist or be empty
+      await testPrisma.$executeRawUnsafe(TRUNCATE_ALL_SQL);
+      // Small delay after truncate to let the database fully settle
+      // This helps prevent "table does not exist" errors from concurrent operations
+      await new Promise(resolve => setTimeout(resolve, POST_TRUNCATE_SETTLE_MS));
+      return; // Success
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      const isRetryable =
+        errorMessage.includes("deadlock") ||
+        errorMessage.includes("lock") ||
+        errorMessage.includes("connection") ||
+        errorMessage.includes("timeout") ||
+        errorMessage.includes("does not exist");
+
+      if (isRetryable && attempt < maxRetries) {
+        // Wait with exponential backoff before retrying
+        await new Promise(resolve => setTimeout(resolve, RETRY_BASE_DELAY_MS * attempt));
+        // Reconnect the client
+        try {
+          await testPrisma.$disconnect();
+          await testPrisma.$connect();
+        } catch {
+          // Ignore reconnection errors, will retry anyway
+        }
+        continue;
+      }
+      throw error;
     }
   }
 }
 
 /**
- * Teardown test database - disconnect
+ * Teardown test database
  */
 export async function teardownTestDatabase(): Promise<void> {
-  await testPrisma.$disconnect();
+  // No-op for legacy support
 }
 
-/**
- * Test user credentials and tokens
- */
+// ============================================================================
+// TEST HELPERS
+// ============================================================================
+
 export interface TestUser {
   id: string;
   email: string;
@@ -149,9 +389,6 @@ export interface TestUser {
   entityType?: "STUDENT" | "INSTRUCTOR" | "USER";
 }
 
-/**
- * Create a test user and get authentication tokens
- */
 export async function createTestUser(
   app: Express,
   userData: {
@@ -163,7 +400,6 @@ export async function createTestUser(
     roles?: string[];
   }
 ): Promise<TestUser> {
-  // Create account
   const registerResponse = await request(app)
     .post("/api/v1/accounts/register")
     .send({
@@ -178,7 +414,6 @@ export async function createTestUser(
     throw new Error(`Failed to create test user: ${JSON.stringify(registerResponse.body)}`);
   }
 
-  // Login to get tokens
   const loginResponse = await request(app)
     .post("/api/v1/accounts/login")
     .send({
@@ -201,9 +436,6 @@ export async function createTestUser(
   };
 }
 
-/**
- * Create test student with full setup
- */
 export async function createTestStudent(
   app: Express,
   accessToken: string,
@@ -242,9 +474,6 @@ export async function createTestStudent(
   };
 }
 
-/**
- * Create test instructor with full setup
- */
 export async function createTestInstructor(
   app: Express,
   accessToken: string,
@@ -277,9 +506,6 @@ export async function createTestInstructor(
   };
 }
 
-/**
- * Create test invoice
- */
 export async function createTestInvoice(
   app: Express,
   accessToken: string,
@@ -304,9 +530,6 @@ export async function createTestInvoice(
   };
 }
 
-/**
- * Helper to make authenticated requests
- */
 export function authenticatedRequest(app: Express, accessToken: string) {
   return {
     get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${accessToken}`),
@@ -318,9 +541,6 @@ export function authenticatedRequest(app: Express, accessToken: string) {
   };
 }
 
-/**
- * Wait for a condition to be true
- */
 export async function waitFor(
   condition: () => Promise<boolean>,
   timeout = 5000,
@@ -338,9 +558,6 @@ export async function waitFor(
   throw new Error("Timeout waiting for condition");
 }
 
-/**
- * Generate random test data
- */
 export const testDataGenerators = {
   email: () => `test-${Date.now()}-${Math.random().toString(36).slice(2)}@test.com`,
   phone: () => `+49${Math.floor(Math.random() * 9000000000) + 1000000000}`,

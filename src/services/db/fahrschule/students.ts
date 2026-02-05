@@ -4,6 +4,7 @@ import {
   serviceMessages,
   createServiceMessages,
 } from "../../../utils/service-translation-helper.js";
+import { logger } from "@/utils/logger.js";
 import { Prisma, Student, LicenseVerificationStatus, StudentStatus } from "@prisma/client";
 import { validateClasses, getAllClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
@@ -217,14 +218,18 @@ async function getStudentService(
 ) {
   const messages = getMessages(language);
   const client = tx || prisma;
-  const user = await checkStudentExist({ email: email, id: id }, client);
-  if (!user) {
-    throw new NotFoundError(messages.validation.recordNotFound("Student"));
-  }
+
+  // Query student with soft-delete filter
   const record = await client.student.findFirst({
     where: { OR: [{ id: id }, { email: email }], deleted_at: null },
     include: studentInclude,
   });
+
+  // Return 404 if student not found or soft-deleted
+  if (!record) {
+    throw new NotFoundError(messages.validation.recordNotFound("Student"));
+  }
+
   return record;
 }
 
@@ -442,10 +447,9 @@ async function createStudentService({
       });
     } catch (licenseError) {
       // Log error but don't fail student creation
-      console.error(
-        `Failed to create existing licenses for student ${record.id}:`,
-        licenseError instanceof Error ? licenseError.message : licenseError
-      );
+      logger.error(`Failed to create existing licenses for student ${record.id}`, {
+        error: licenseError instanceof Error ? licenseError.message : String(licenseError),
+      });
     }
   }
 
@@ -458,17 +462,15 @@ async function createStudentService({
       const appResult = await autoCreateLicenseApplicationsForClasses(record.id, data.classes);
 
       if (appResult.errors.length > 0) {
-        console.warn(
-          `⚠️  Some license applications failed to create for student ${record.id}:`,
-          appResult.errors
-        );
+        logger.warn(`Some license applications failed to create for student ${record.id}`, {
+          errors: appResult.errors,
+        });
       }
     } catch (appError) {
       // Log error but don't fail student creation
-      console.error(
-        `Failed to auto-create license applications for student ${record.id}:`,
-        appError instanceof Error ? appError.message : appError
-      );
+      logger.error(`Failed to auto-create license applications for student ${record.id}`, {
+        error: appError instanceof Error ? appError.message : String(appError),
+      });
     }
   }
 
@@ -489,13 +491,12 @@ async function createStudentService({
       entityId: record.id,
     });
     verificationToken = accountResult.verificationToken;
-    console.log(`✅ Created account for student ${record.id} (verification token generated)`);
+    logger.info(`Created account for student ${record.id} (verification token generated)`);
   } catch (accountError) {
     // Log error but don't fail student creation - account can be created later
-    console.error(
-      `⚠️  Failed to create account for student ${record.id}:`,
-      accountError instanceof Error ? accountError.message : accountError
-    );
+    logger.error(`Failed to create account for student ${record.id}`, {
+      error: accountError instanceof Error ? accountError.message : String(accountError),
+    });
   }
 
   // 2. Auto-book registration fees (only if price_list_id is provided)
@@ -505,17 +506,16 @@ async function createStudentService({
       feeResult = await autoBookRegistrationFeesService(record.id, data.classes, price_list_id);
 
       if (feeResult.transactions.length > 0) {
-        console.log(
-          `✅ Auto-booked ${feeResult.transactions.length} registration fee(s) for student ${record.id}, ` +
-            `total: ${feeResult.totalAmount.toString()}`
+        logger.info(
+          `Auto-booked ${feeResult.transactions.length} registration fee(s) for student ${record.id}`,
+          { total: feeResult.totalAmount.toString() }
         );
       }
     } catch (feeError) {
       // Log error but don't fail student creation
-      console.error(
-        `⚠️  Failed to auto-book registration fees for student ${record.id}:`,
-        feeError instanceof Error ? feeError.message : feeError
-      );
+      logger.error(`Failed to auto-book registration fees for student ${record.id}`, {
+        error: feeError instanceof Error ? feeError.message : String(feeError),
+      });
     }
   }
 
@@ -529,16 +529,14 @@ async function createStudentService({
         feeResult.transactions,
         feeResult.totalAmount
       );
-      console.log(
-        `✅ Created registration invoice ${registrationInvoice.invoice.invoice_number_formatted} ` +
-          `for student ${record.id}`
+      logger.info(
+        `Created registration invoice ${registrationInvoice.invoice.invoice_number_formatted} for student ${record.id}`
       );
     } catch (invoiceError) {
       // Log error but don't fail student creation
-      console.error(
-        `⚠️  Failed to create registration invoice for student ${record.id}:`,
-        invoiceError instanceof Error ? invoiceError.message : invoiceError
-      );
+      logger.error(`Failed to create registration invoice for student ${record.id}`, {
+        error: invoiceError instanceof Error ? invoiceError.message : String(invoiceError),
+      });
     }
   }
 
@@ -552,10 +550,9 @@ async function createStudentService({
       verificationToken,
       language: language as "de" | "en",
     }).catch(emailError => {
-      console.error(
-        `⚠️  Failed to send onboarding emails for student ${record.id}:`,
-        emailError instanceof Error ? emailError.message : emailError
-      );
+      logger.error(`Failed to send onboarding emails for student ${record.id}`, {
+        error: emailError instanceof Error ? emailError.message : String(emailError),
+      });
     });
   }
 
@@ -583,10 +580,9 @@ async function createStudentService({
       });
     })
     .catch(contactError => {
-      console.error(
-        `⚠️  Failed to auto-create contact for student ${record.id}:`,
-        contactError instanceof Error ? contactError.message : contactError
-      );
+      logger.error(`Failed to auto-create contact for student ${record.id}`, {
+        error: contactError instanceof Error ? contactError.message : String(contactError),
+      });
     });
 
   // Auto-generate required documents for the student AFTER student is created
@@ -615,7 +611,9 @@ async function createStudentService({
           });
           await createNotification(notificationData);
         } catch (notifError) {
-          console.error("Failed to send document generation success notification:", notifError);
+          logger.error("Failed to send document generation success notification", {
+            error: notifError instanceof Error ? notifError.message : String(notifError),
+          });
         }
       }
 
@@ -640,15 +638,17 @@ async function createStudentService({
             await createNotification(notificationData);
           }
         } catch (notifError) {
-          console.error("Failed to send document generation failure notification:", notifError);
+          logger.error("Failed to send document generation failure notification", {
+            error: notifError instanceof Error ? notifError.message : String(notifError),
+          });
         }
       }
     })
     .catch(error => {
       // Log the error for monitoring/debugging
-      console.error(
-        `⚠️  Failed to auto-generate documents for student ${record.id} (${record.first_name} ${record.last_name}):`,
-        error instanceof Error ? error.message : error
+      logger.error(
+        `Failed to auto-generate documents for student ${record.id} (${record.first_name} ${record.last_name})`,
+        { error: error instanceof Error ? error.message : String(error) }
       );
     });
 
@@ -847,7 +847,7 @@ async function checkStudentExist(
     },
   });
 
-  return record.length > 0 ? true : false;
+  return record.length > 0;
 }
 async function validateStudents(ids: string | string[], language?: string): Promise<void> {
   const messages = getMessages(language);

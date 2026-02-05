@@ -324,23 +324,23 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for missing students array", async () => {
+    it("should call next() when students array is missing (students is optional)", async () => {
       const { students, ...payloadWithoutStudents } = validPayload;
       mockReq.body = payloadWithoutStudents;
 
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockNext).not.toHaveBeenCalled();
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockRes.status).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for empty students array", async () => {
+    it("should call next() for empty students array (students is optional)", async () => {
       mockReq.body = { ...validPayload, students: [] };
 
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockNext).not.toHaveBeenCalled();
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockRes.status).not.toHaveBeenCalled();
     });
 
     it("should return 400 for students array with empty string", async () => {

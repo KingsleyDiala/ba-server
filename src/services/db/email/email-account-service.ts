@@ -1,6 +1,8 @@
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { testImapConnectionByAccountId } from "@/services/email/imap-service.js";
+import { testSmtpConnectionByAccountId } from "@/services/email/smtp-service.js";
 
 // =============================================================================
 // Types
@@ -220,10 +222,50 @@ async function getEmailAccount(id: string) {
  * Create a new email account
  */
 async function createEmailAccount(data: CreateEmailAccountInput) {
-  // Check if email address is already in use
+  // Check if email address is already in use (active accounts)
   const emailInUse = await checkEmailAddressInUse(data.email_address);
   if (emailInUse) {
     throw new ConflictError(serviceMessages.validation.alreadyExists("Email address"));
+  }
+
+  // Check if a soft-deleted account exists with this email — reactivate it
+  const softDeleted = await prisma.emailAccount.findFirst({
+    where: {
+      email_address: data.email_address,
+      deleted_at: { not: null },
+    },
+    select: { id: true },
+  });
+
+  if (softDeleted) {
+    // Reactivate the soft-deleted account with the new data
+    const account = await prisma.emailAccount.update({
+      where: { id: softDeleted.id },
+      data: {
+        name: data.name,
+        // IMAP Configuration
+        imap_host: data.imap_host,
+        imap_port: data.imap_port,
+        imap_secure: data.imap_secure ?? true,
+        imap_username: data.imap_username,
+        imap_password_encrypted: data.imap_password_encrypted,
+        // SMTP Configuration
+        smtp_host: data.smtp_host,
+        smtp_port: data.smtp_port,
+        smtp_secure: data.smtp_secure ?? true,
+        smtp_username: data.smtp_username,
+        smtp_password_encrypted: data.smtp_password_encrypted,
+        // Settings
+        is_active: data.is_active ?? true,
+        sync_frequency_minutes: data.sync_frequency_minutes ?? 5,
+        // Reactivate
+        deleted_at: null,
+        last_sync_at: null,
+      },
+      include: emailAccountInclude,
+    });
+
+    return account;
   }
 
   const account = await prisma.emailAccount.create({
@@ -459,30 +501,37 @@ async function hasAccess(emailAccountId: string, accountId: string): Promise<boo
 }
 
 // =============================================================================
-// Connection Test (Placeholder)
+// Connection Test
 // =============================================================================
 
 /**
- * Test IMAP/SMTP connection for an email account
- * This is a placeholder - actual implementation will be done separately
+ * Test IMAP/SMTP connection for an existing email account
  */
 async function testConnection(id: string): Promise<{
   imap: { success: boolean; message: string };
   smtp: { success: boolean; message: string };
 }> {
   // Verify email account exists
-  const account = await getEmailAccount(id);
+  await getEmailAccount(id);
 
-  // Placeholder: Return success for now
-  // Actual IMAP/SMTP testing will be implemented separately
+  // Test both connections in parallel
+  const [imapResult, smtpResult] = await Promise.all([
+    testImapConnectionByAccountId(id),
+    testSmtpConnectionByAccountId(id),
+  ]);
+
   return {
     imap: {
-      success: true,
-      message: `IMAP connection test placeholder for ${account.imap_host}:${account.imap_port}`,
+      success: imapResult.success,
+      message: imapResult.success
+        ? "IMAP connection successful"
+        : imapResult.error || "IMAP connection failed",
     },
     smtp: {
-      success: true,
-      message: `SMTP connection test placeholder for ${account.smtp_host}:${account.smtp_port}`,
+      success: smtpResult.success,
+      message: smtpResult.success
+        ? "SMTP connection successful"
+        : smtpResult.error || "SMTP connection failed",
     },
   };
 }

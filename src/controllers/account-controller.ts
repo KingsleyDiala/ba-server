@@ -208,6 +208,10 @@ const loginAccount = expressAsyncHandler(
 
     // Helper function to log security events asynchronously
     const logEvent = (status: LoginStatus, accountId?: string, failureReason?: string) => {
+      // Skip in test mode to avoid async operations interfering with test cleanup
+      if (process.env.NODE_ENV === "test") {
+        return;
+      }
       // Non-blocking security event logging
       setImmediate(() => {
         logSecurityEvent({
@@ -819,6 +823,8 @@ const resetPassword = expressAsyncHandler(
 
 // Change password (for authenticated users)
 const changePassword = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
   const { current_password, new_password } = req.body as ChangePasswordBody;
   const accountId = req.account.id;
 
@@ -851,8 +857,7 @@ const changePassword = expressAsyncHandler(async (req: Request, res: Response) =
 
     res.status(200).json({
       success: true,
-      message:
-        "Das Passwort wurde erfolgreich geändert. Bitte meld dich erneut mit deinem neuen Passwort an.",
+      message: rm.auth.passwordChangeSuccess(),
     });
   } catch (error) {
     // Create audit log for failed password change attempt

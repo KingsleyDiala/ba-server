@@ -10,6 +10,7 @@
     "verification_email_resent": "Verification email has been resent",
     "password_reset_sent": "If an account with this email exists, a password reset link has been sent",
     "password_reset_success": "Password reset successfully",
+    "password_change_success": "Password changed successfully. Please sign in again with your new password.",
     "tokens_refreshed": "Tokens refreshed successfully",
     "profile_retrieved": "Account profile retrieved successfully",
     "profile_updated": "Account profile updated successfully",

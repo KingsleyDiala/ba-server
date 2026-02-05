@@ -29,6 +29,7 @@ const createFields = [
   "info",
   "branch_id",
   "payment_method_id",
+  "students",
 ];
 
 const updateFields = [

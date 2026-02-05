@@ -153,7 +153,7 @@ describe("Payment Method Controller", () => {
   describe("getPaymentMethod", () => {
     it("should return single payment method with 200 status", async () => {
       const { req, res, next } = createMockReqRes({
-        query: { id: "pm-1" },
+        params: { id: "pm-1" },
       });
 
       (paymentMethodService.getPaymentMethod as jest.Mock).mockResolvedValue(mockPaymentMethod);
@@ -167,7 +167,7 @@ describe("Payment Method Controller", () => {
 
     it("should call next with error when payment method not found", async () => {
       const { req, res, next } = createMockReqRes({
-        query: { id: "non-existent" },
+        params: { id: "non-existent" },
       });
       const error = new Error("Payment method not found");
 
@@ -180,7 +180,7 @@ describe("Payment Method Controller", () => {
 
     it("should call service with undefined when id not provided", async () => {
       const { req, res, next } = createMockReqRes({
-        query: {},
+        params: {},
       });
 
       (paymentMethodService.getPaymentMethod as jest.Mock).mockResolvedValue(null);

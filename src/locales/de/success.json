@@ -10,6 +10,7 @@
     "verification_email_resent": "Bestätigungs-E-Mail wurde erneut gesendet",
     "password_reset_sent": "Falls ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen des Passworts gesendet",
     "password_reset_success": "Passwort erfolgreich zurückgesetzt",
+    "password_change_success": "Das Passwort wurde erfolgreich geändert. Bitte melde dich erneut mit deinem neuen Passwort an.",
     "tokens_refreshed": "Tokens erfolgreich aktualisiert",
     "profile_retrieved": "Kontoprofil erfolgreich abgerufen",
     "profile_updated": "Kontoprofil erfolgreich aktualisiert",

@@ -12,6 +12,7 @@ import {
   AttachmentListOptions,
   MAX_ATTACHMENT_SIZE_BYTES,
 } from "../../services/db/email/email-attachment-service.js";
+import { fetchAttachmentFromImap } from "../../services/email/imap-service.js";
 import { hasAccess as hasEmailAccountAccess } from "../../services/db/email/email-account-service.js";
 import {
   getLanguageFromReq,
@@ -462,3 +463,52 @@ export const getDraftAttachmentsHandler = expressAsyncHandler(
     });
   }
 );
+
+// =============================================================================
+// Stream IMAP Attachment
+// =============================================================================
+
+/**
+ * Stream an attachment directly from the IMAP server
+ *
+ * GET /api/v1/email/attachments/:id/stream
+ *
+ * This endpoint fetches the attachment content from the mail server on-demand
+ * (Apple Mail approach - attachments stay on server until needed)
+ */
+export const streamAttachmentHandler = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const { tError } = createTranslationHelpers(language);
+  const account = (req as any).account;
+
+  if (!account?.id) {
+    throw new BadRequestError(tError("auth.authentication_required"));
+  }
+
+  const { id } = req.params;
+
+  if (!id) {
+    throw new BadRequestError(tError("validation.field_required", { field: "attachment ID" }));
+  }
+
+  // Verify access
+  await verifyAttachmentAccess(id, account.id, tError);
+
+  // Fetch from IMAP
+  const result = await fetchAttachmentFromImap(id);
+
+  if (!result.success || !result.content) {
+    throw new NotFoundError(result.error || tError("email.attachment_fetch_failed"));
+  }
+
+  // Set headers for file download
+  res.setHeader("Content-Type", result.contentType || "application/octet-stream");
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="${encodeURIComponent(result.filename || "attachment")}"`
+  );
+  res.setHeader("Content-Length", result.content.length);
+
+  // Stream the content
+  res.send(result.content);
+});

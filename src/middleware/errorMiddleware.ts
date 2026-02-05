@@ -72,8 +72,10 @@ const errorHandler = async (err: AppError, req: Request, res: Response, _: NextF
   const statusCode = err.statusCode || 500;
   const language = getLanguageFromRequest(req);
 
-  // Notify admins of critical errors (non-blocking)
-  notifyAdminsOfCriticalError(err, req).catch(e => logger.error("Admin notification failed", e));
+  // Notify admins of critical errors (non-blocking, skip in test environment)
+  if (process.env.NODE_ENV !== "test") {
+    notifyAdminsOfCriticalError(err, req).catch(e => logger.error("Admin notification failed", e));
+  }
 
   // Use translated message if available, otherwise use original message
   let message = err.message || translateError("server.internal_error", language);

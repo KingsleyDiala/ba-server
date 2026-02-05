@@ -1,9 +1,11 @@
 import expressAsyncHandler from "express-async-handler";
 import { Request, Response } from "express";
+import { UploadedFile } from "express-fileupload";
 import prisma from "../../prismaClient.js";
 import { sendEmail as sendEmailViaSMTP } from "../../services/email/smtp-service.js";
 import { getEmail } from "../../services/db/email/email-service.js";
 import { getEmailAccount, hasAccess } from "../../services/db/email/email-account-service.js";
+import { uploadAttachment } from "../../services/db/email/email-attachment-service.js";
 import { buildEmailTemplate } from "../../templates/email/base-template.js";
 import { getEmailCompanyData } from "../../templates/email/email-service.js";
 import {
@@ -141,6 +143,36 @@ function buildReplyContent(
 }
 
 /**
+ * SMTP attachment format
+ */
+interface SmtpAttachment {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+}
+
+/**
+ * Extract uploaded files from express-fileupload and convert to SMTP attachment format
+ * Handles both single file and array of files
+ */
+function extractUploadedAttachments(
+  files: Record<string, UploadedFile | UploadedFile[]> | undefined
+): SmtpAttachment[] {
+  if (!files || !files.attachments) {
+    return [];
+  }
+
+  const attachmentFiles = files.attachments;
+  const fileArray = Array.isArray(attachmentFiles) ? attachmentFiles : [attachmentFiles];
+
+  return fileArray.map(file => ({
+    filename: file.name,
+    content: file.data,
+    contentType: file.mimetype,
+  }));
+}
+
+/**
  * Build forwarded email content with original email
  */
 function buildForwardContent(
@@ -253,6 +285,11 @@ export const sendEmail = expressAsyncHandler(async (req: Request, res: Response)
   const messageId = generateMessageId(domain);
   const now = new Date();
 
+  // Extract uploaded attachments if present (from express-fileupload)
+  const uploadedAttachments = extractUploadedAttachments(
+    req.files as Record<string, UploadedFile | UploadedFile[]> | undefined
+  );
+
   // Send via SMTP
   await sendEmailViaSMTP({
     emailAccountId: body.email_account_id,
@@ -263,6 +300,7 @@ export const sendEmail = expressAsyncHandler(async (req: Request, res: Response)
     html: finalHtml,
     text: body.body_text,
     messageId,
+    attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
   });
 
   // Save a copy to SENT folder
@@ -282,20 +320,31 @@ export const sendEmail = expressAsyncHandler(async (req: Request, res: Response)
       is_read: true,
       sent_at: now,
       received_at: now,
-      // Create attachments if provided
-      ...(body.attachments && body.attachments.length > 0
-        ? {
-            attachments: {
-              create: body.attachments.map(att => ({
-                filename: att.filename,
-                content_type: att.content_type,
-                size: att.size,
-                storage_key: att.storage_key,
-              })),
-            },
-          }
-        : {}),
     },
+  });
+
+  // Upload and save attachments to S3 and database
+  if (uploadedAttachments.length > 0) {
+    const files = req.files?.attachments;
+    const fileArray = Array.isArray(files) ? files : files ? [files] : [];
+
+    for (const file of fileArray as UploadedFile[]) {
+      await uploadAttachment({
+        file: {
+          name: file.name,
+          data: file.data,
+          mimetype: file.mimetype,
+          size: file.size,
+        },
+        email_account_id: body.email_account_id,
+        email_id: sentEmail.id,
+      });
+    }
+  }
+
+  // Fetch the email with attachments included
+  const emailWithAttachments = await (prisma as any).email.findUnique({
+    where: { id: sentEmail.id },
     include: {
       attachments: true,
       email_account: {
@@ -311,7 +360,7 @@ export const sendEmail = expressAsyncHandler(async (req: Request, res: Response)
   res.status(201).json({
     success: true,
     message: tSuccess("email.email_sent"),
-    data: sentEmail,
+    data: emailWithAttachments,
   });
 });
 
@@ -389,6 +438,11 @@ export const replyToEmail = expressAsyncHandler(async (req: Request, res: Respon
   // Determine thread ID (use original's thread_id or message_id)
   const threadId = originalEmail.thread_id || originalEmail.message_id;
 
+  // Extract uploaded attachments if present (from express-fileupload)
+  const uploadedAttachments = extractUploadedAttachments(
+    req.files as Record<string, UploadedFile | UploadedFile[]> | undefined
+  );
+
   // Send via SMTP
   await sendEmailViaSMTP({
     emailAccountId: originalEmail.email_account_id,
@@ -401,6 +455,7 @@ export const replyToEmail = expressAsyncHandler(async (req: Request, res: Respon
     messageId,
     inReplyTo: originalEmail.message_id,
     references: threadId,
+    attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
   });
 
   // Save a copy to SENT folder
@@ -423,20 +478,31 @@ export const replyToEmail = expressAsyncHandler(async (req: Request, res: Respon
       in_reply_to: originalEmail.message_id,
       sent_at: now,
       received_at: now,
-      // Create attachments if provided
-      ...(body.attachments && body.attachments.length > 0
-        ? {
-            attachments: {
-              create: body.attachments.map(att => ({
-                filename: att.filename,
-                content_type: att.content_type,
-                size: att.size,
-                storage_key: att.storage_key,
-              })),
-            },
-          }
-        : {}),
     },
+  });
+
+  // Upload and save attachments to S3 and database
+  if (uploadedAttachments.length > 0) {
+    const files = req.files?.attachments;
+    const fileArray = Array.isArray(files) ? files : files ? [files] : [];
+
+    for (const file of fileArray as UploadedFile[]) {
+      await uploadAttachment({
+        file: {
+          name: file.name,
+          data: file.data,
+          mimetype: file.mimetype,
+          size: file.size,
+        },
+        email_account_id: originalEmail.email_account_id,
+        email_id: sentEmail.id,
+      });
+    }
+  }
+
+  // Fetch the email with attachments included
+  const emailWithAttachments = await (prisma as any).email.findUnique({
+    where: { id: sentEmail.id },
     include: {
       attachments: true,
       email_account: {
@@ -452,7 +518,7 @@ export const replyToEmail = expressAsyncHandler(async (req: Request, res: Respon
   res.status(201).json({
     success: true,
     message: tSuccess("email.reply_sent"),
-    data: sentEmail,
+    data: emailWithAttachments,
   });
 });
 
@@ -523,6 +589,11 @@ export const forwardEmail = expressAsyncHandler(async (req: Request, res: Respon
     allAttachments = [...allAttachments, ...originalAttachments];
   }
 
+  // Extract uploaded attachments if present (from express-fileupload)
+  const uploadedAttachments = extractUploadedAttachments(
+    req.files as Record<string, UploadedFile | UploadedFile[]> | undefined
+  );
+
   // Send via SMTP
   await sendEmailViaSMTP({
     emailAccountId: originalEmail.email_account_id,
@@ -533,6 +604,7 @@ export const forwardEmail = expressAsyncHandler(async (req: Request, res: Respon
     html: forwardHtml,
     text: body.body_text,
     messageId,
+    attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
   });
 
   // Save a copy to SENT folder
@@ -552,7 +624,7 @@ export const forwardEmail = expressAsyncHandler(async (req: Request, res: Respon
       is_read: true,
       sent_at: now,
       received_at: now,
-      // Create attachments if any
+      // Create attachments for forwarded original attachments (already in S3)
       ...(allAttachments.length > 0
         ? {
             attachments: {
@@ -566,6 +638,30 @@ export const forwardEmail = expressAsyncHandler(async (req: Request, res: Respon
           }
         : {}),
     },
+  });
+
+  // Upload and save newly uploaded attachments to S3 and database
+  if (uploadedAttachments.length > 0) {
+    const files = req.files?.attachments;
+    const fileArray = Array.isArray(files) ? files : files ? [files] : [];
+
+    for (const file of fileArray as UploadedFile[]) {
+      await uploadAttachment({
+        file: {
+          name: file.name,
+          data: file.data,
+          mimetype: file.mimetype,
+          size: file.size,
+        },
+        email_account_id: originalEmail.email_account_id,
+        email_id: sentEmail.id,
+      });
+    }
+  }
+
+  // Fetch the email with attachments included
+  const emailWithAttachments = await (prisma as any).email.findUnique({
+    where: { id: sentEmail.id },
     include: {
       attachments: true,
       email_account: {
@@ -581,6 +677,6 @@ export const forwardEmail = expressAsyncHandler(async (req: Request, res: Respon
   res.status(201).json({
     success: true,
     message: tSuccess("email.forward_sent"),
-    data: sentEmail,
+    data: emailWithAttachments,
   });
 });

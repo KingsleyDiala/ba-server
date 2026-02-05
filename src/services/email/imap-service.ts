@@ -251,7 +251,9 @@ export async function testImapConnectionByAccountId(
  * Parse email addresses from AddressObject
  */
 function parseAddresses(addressObj: AddressObject | AddressObject[] | undefined): string[] {
-  if (!addressObj) return [];
+  if (!addressObj) {
+    return [];
+  }
 
   const addresses = Array.isArray(addressObj) ? addressObj : [addressObj];
   return addresses
@@ -266,12 +268,16 @@ function getFirstAddress(addressObj: AddressObject | AddressObject[] | undefined
   address: string;
   name?: string;
 } | null {
-  if (!addressObj) return null;
+  if (!addressObj) {
+    return null;
+  }
 
   const addresses = Array.isArray(addressObj) ? addressObj : [addressObj];
   const firstValue = addresses[0]?.value?.[0];
 
-  if (!firstValue?.address) return null;
+  if (!firstValue?.address) {
+    return null;
+  }
 
   return {
     address: firstValue.address,
@@ -297,11 +303,21 @@ function mapFolderToEnum(folderPath: string): EmailFolder {
   }
 
   // Check if folder path contains common keywords
-  if (folderLower.includes("sent")) return "SENT";
-  if (folderLower.includes("draft")) return "DRAFTS";
-  if (folderLower.includes("trash") || folderLower.includes("deleted")) return "TRASH";
-  if (folderLower.includes("spam") || folderLower.includes("junk")) return "SPAM";
-  if (folderLower.includes("archive")) return "ARCHIVE";
+  if (folderLower.includes("sent")) {
+    return "SENT";
+  }
+  if (folderLower.includes("draft")) {
+    return "DRAFTS";
+  }
+  if (folderLower.includes("trash") || folderLower.includes("deleted")) {
+    return "TRASH";
+  }
+  if (folderLower.includes("spam") || folderLower.includes("junk")) {
+    return "SPAM";
+  }
+  if (folderLower.includes("archive")) {
+    return "ARCHIVE";
+  }
 
   // Default to INBOX for unknown folders
   return "INBOX";
@@ -373,22 +389,18 @@ export async function syncMailbox(
       searchCriteria.since = since;
     }
 
-    // Get the last synced UID for this account/folder to optimize sync
-    const lastSyncedEmail = await prisma.email.findFirst({
+    // Get existing message IDs for this account/folder to skip already-synced emails
+    // We always fetch from UID 1:* to catch any gaps from previous partial syncs
+    const existingEmails = await prisma.email.findMany({
       where: {
         email_account_id: emailAccountId,
         folder: mapFolderToEnum(folder),
-        imap_uid: { not: null },
       },
-      orderBy: { imap_uid: "desc" },
-      select: { imap_uid: true },
+      select: { message_id: true },
     });
+    const existingMessageIds = new Set(existingEmails.map(e => e.message_id));
 
-    // If we have a last UID, only fetch newer messages
-    let uidRange = "1:*";
-    if (lastSyncedEmail?.imap_uid) {
-      uidRange = `${lastSyncedEmail.imap_uid + 1}:*`;
-    }
+    const uidRange = "1:*";
 
     // Fetch messages
     const messageCount = mailbox!.exists || 0;
@@ -400,20 +412,41 @@ export async function syncMailbox(
 
     // Fetch message list
     const messages: FetchMessageObject[] = [];
-    for await (const message of client.fetch(uidRange, {
-      envelope: true,
-      flags: true,
-      uid: true,
-      bodyStructure: true,
-      source: true,
-    })) {
-      messages.push(message);
-      if (messages.length >= limit) break;
+    try {
+      for await (const message of client.fetch(uidRange, {
+        envelope: true,
+        flags: true,
+        uid: true,
+        bodyStructure: true,
+        source: true,
+      })) {
+        messages.push(message);
+        if (messages.length >= limit) {
+          break;
+        }
+      }
+    } catch (fetchError) {
+      // Some IMAP servers throw "Command failed" when the UID range has no results
+      // This is not a real error — it just means there are no new messages to sync
+      const fetchMsg = fetchError instanceof Error ? fetchError.message : String(fetchError);
+      if (fetchMsg.includes("Command failed") || fetchMsg.includes("NONEXISTENT")) {
+        logger.info("No new messages found in UID range", { folder, uidRange });
+      } else {
+        // Re-throw unexpected fetch errors
+        throw fetchError;
+      }
     }
 
-    // Process each message
+    // Process each message, skipping already-synced ones
     for (const message of messages) {
       try {
+        // Skip messages we already have (check envelope messageId for fast dedup)
+        const envelopeMessageId = message.envelope?.messageId;
+        if (envelopeMessageId && existingMessageIds.has(envelopeMessageId)) {
+          lastUid = message.uid;
+          continue;
+        }
+
         await processAndSaveEmail(emailAccountId, message, folder);
         syncedCount++;
         lastUid = message.uid;
@@ -442,8 +475,18 @@ export async function syncMailbox(
     return { synced: syncedCount, errors, lastUid };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown sync error";
-    logger.error("Mailbox sync failed", { emailAccountId, folder, error: errorMessage });
-    errors.push(errorMessage);
+
+    // "Command failed" from IMAP typically means an empty UID range — not a real error
+    if (errorMessage.includes("Command failed") || errorMessage.includes("NONEXISTENT")) {
+      logger.info("No new messages found during sync (caught at top level)", {
+        emailAccountId,
+        folder,
+        error: errorMessage,
+      });
+    } else {
+      logger.error("Mailbox sync failed", { emailAccountId, folder, error: errorMessage });
+      errors.push(errorMessage);
+    }
 
     try {
       await client.logout();
@@ -543,7 +586,28 @@ async function processAndSaveEmail(
   };
 
   // Create the email record
-  await prisma.email.create({ data: emailData });
+  const email = await prisma.email.create({ data: emailData });
+
+  // Process attachments - store metadata only (content fetched on-demand)
+  if (parsed.attachments && parsed.attachments.length > 0) {
+    const attachmentData = parsed.attachments.map((att, index) => ({
+      email_id: email.id,
+      filename: att.filename || `attachment_${index}`,
+      content_type: att.contentType || "application/octet-stream",
+      size: att.size || 0,
+      // Use part ID if available, otherwise use index-based identifier
+      imap_part_id: String(index + 1),
+      content_id: att.cid || null,
+      is_inline: att.contentDisposition === "inline",
+    }));
+
+    await prisma.emailAttachment.createMany({ data: attachmentData });
+
+    logger.debug("Saved attachment metadata", {
+      emailId: email.id,
+      count: attachmentData.length,
+    });
+  }
 }
 
 /**
@@ -629,7 +693,9 @@ export async function getMailboxFolders(emailAccountId: string): Promise<string[
       // Filter to only include relevant folders
       for (const folder of folderList) {
         // Skip folders that can't be selected
-        if (folder.flags?.has("\\Noselect")) continue;
+        if (folder.flags?.has("\\Noselect")) {
+          continue;
+        }
 
         folders.push(folder.path);
       }
@@ -897,6 +963,328 @@ export async function deleteEmail(
     logger.error("Failed to delete email", { emailAccountId, uid, permanent, error: errorMessage });
     return { success: false, error: errorMessage };
   }
+}
+
+// =============================================================================
+// Attachment Fetching (On-Demand from IMAP)
+// =============================================================================
+
+export interface FetchAttachmentResult {
+  success: boolean;
+  content?: Buffer;
+  contentType?: string;
+  filename?: string;
+  error?: string;
+}
+
+/**
+ * Fetch attachment content from IMAP server on-demand
+ * This implements the "Apple Mail" approach where attachments stay on the server
+ * and are fetched only when needed
+ *
+ * @param attachmentId - The ID of the EmailAttachment record
+ * @returns Attachment content and metadata
+ */
+export async function fetchAttachmentFromImap(
+  attachmentId: string
+): Promise<FetchAttachmentResult> {
+  logger.info("Fetching attachment from IMAP", { attachmentId });
+
+  // Get attachment with its parent email
+  const attachment = await prisma.emailAttachment.findUnique({
+    where: { id: attachmentId },
+    include: {
+      email: {
+        include: {
+          email_account: true,
+        },
+      },
+    },
+  });
+
+  if (!attachment) {
+    logger.warn("Attachment not found in database", { attachmentId });
+    return { success: false, error: "Attachment not found" };
+  }
+
+  if (!attachment.email.imap_uid) {
+    logger.warn("Email has no IMAP UID", {
+      attachmentId,
+      emailId: attachment.email.id,
+    });
+    return { success: false, error: "Email has no IMAP UID - cannot fetch from server" };
+  }
+
+  const emailAccount = attachment.email.email_account;
+  if (!emailAccount || !emailAccount.is_active) {
+    logger.warn("Email account is not active", {
+      attachmentId,
+      emailAccountId: emailAccount?.id,
+      isActive: emailAccount?.is_active,
+    });
+    return { success: false, error: "Email account is not active" };
+  }
+
+  // Log attachment and email details for debugging
+  logger.debug("Fetching attachment details", {
+    attachmentId,
+    filename: attachment.filename,
+    imapPartId: attachment.imap_part_id,
+    emailId: attachment.email.id,
+    imapUid: attachment.email.imap_uid,
+    folder: attachment.email.folder,
+    emailAccountId: emailAccount.id,
+    imapHost: emailAccount.imap_host,
+  });
+
+  try {
+    // Get IMAP config
+    const decryptedPassword = decryptPassword(emailAccount.imap_password_encrypted);
+    const config: ImapConnectionConfig = {
+      host: emailAccount.imap_host,
+      port: emailAccount.imap_port,
+      secure: emailAccount.imap_secure,
+      username: emailAccount.imap_username,
+      password: decryptedPassword,
+    };
+
+    const client = createImapClient(config);
+
+    try {
+      // Step 1: Connect to IMAP server
+      logger.debug("Connecting to IMAP server", {
+        host: config.host,
+        port: config.port,
+        secure: config.secure,
+        username: config.username,
+      });
+
+      await client.connect();
+      logger.debug("IMAP connection established successfully");
+
+      // Step 2: Open mailbox folder (try primary name, then alternatives)
+      const imapFolder = mapEnumToFolder(attachment.email.folder);
+      logger.debug("Opening mailbox folder", { folder: imapFolder });
+
+      let openedFolder = imapFolder;
+      try {
+        await client.mailboxOpen(imapFolder);
+      } catch (folderError) {
+        // Try alternative folder names
+        const alternatives = getAlternativeFolderNames(imapFolder);
+        let opened = false;
+
+        for (const alt of alternatives) {
+          try {
+            await client.mailboxOpen(alt);
+            openedFolder = alt;
+            opened = true;
+            logger.debug("Opened alternative folder", { original: imapFolder, alternative: alt });
+            break;
+          } catch {
+            // Try next alternative
+          }
+        }
+
+        if (!opened) {
+          throw folderError;
+        }
+      }
+      logger.debug("Mailbox opened successfully", { folder: openedFolder });
+
+      // Step 3: Fetch the email source by UID
+      const uid = attachment.email.imap_uid;
+      logger.debug("Fetching email by UID", { uid, folder: openedFolder });
+
+      // ImapFlow fetchOne expects a number when using uid: true option
+      let fetchResult;
+      try {
+        fetchResult = await client.fetchOne(uid, { source: true, uid: true });
+      } catch (fetchError) {
+        const fetchMsg = fetchError instanceof Error ? fetchError.message : String(fetchError);
+        // "Command failed" typically means the UID doesn't exist
+        if (fetchMsg.includes("Command failed") || fetchMsg.includes("NONEXISTENT")) {
+          logger.warn("Email UID not found on IMAP server (may have been deleted)", {
+            uid,
+            folder: openedFolder,
+            error: fetchMsg,
+          });
+          await client.logout();
+          return {
+            success: false,
+            error: "Email not found on server - it may have been deleted",
+          };
+        }
+        throw fetchError;
+      }
+
+      if (!fetchResult) {
+        logger.warn("Email not found on IMAP server", { uid, folder: openedFolder });
+        await client.logout();
+        return { success: false, error: "Could not fetch email from server" };
+      }
+
+      if (!fetchResult.source) {
+        logger.warn("Email source is empty", { uid, folder: openedFolder });
+        await client.logout();
+        return { success: false, error: "Could not fetch email source from server" };
+      }
+
+      logger.debug("Email fetched successfully, parsing attachments", {
+        uid,
+        sourceSize: fetchResult.source.length,
+      });
+
+      // Step 4: Parse the email to extract attachments
+      const parsed = await simpleParser(fetchResult.source);
+
+      if (!parsed.attachments || parsed.attachments.length === 0) {
+        logger.warn("Email has no attachments after parsing", {
+          uid,
+          folder: openedFolder,
+          hasText: !!parsed.text,
+          hasHtml: !!parsed.html,
+        });
+        await client.logout();
+        return { success: false, error: "Email has no attachments on server" };
+      }
+
+      logger.debug("Email parsed, searching for attachment", {
+        totalAttachments: parsed.attachments.length,
+        targetPartId: attachment.imap_part_id,
+        targetFilename: attachment.filename,
+      });
+
+      // Step 5: Find the matching attachment by index (imap_part_id stores the 1-based index)
+      const partIndex = parseInt(attachment.imap_part_id || "1", 10) - 1;
+      const matchedAttachment = parsed.attachments[partIndex];
+
+      if (!matchedAttachment) {
+        // Fallback: try to match by filename and size
+        logger.debug("Primary match failed, trying fallback matching", {
+          partIndex,
+          availableAttachments: parsed.attachments.map(a => ({
+            filename: a.filename,
+            size: a.size,
+            contentType: a.contentType,
+          })),
+        });
+
+        const fallbackMatch = parsed.attachments.find(
+          att => att.filename === attachment.filename && att.size === attachment.size
+        );
+
+        if (fallbackMatch) {
+          logger.debug("Fallback match found", { filename: fallbackMatch.filename });
+          await client.logout();
+          return {
+            success: true,
+            content: fallbackMatch.content,
+            contentType: fallbackMatch.contentType || attachment.content_type,
+            filename: fallbackMatch.filename || attachment.filename,
+          };
+        }
+
+        logger.warn("Attachment not found in parsed email", {
+          targetFilename: attachment.filename,
+          targetSize: attachment.size,
+          partIndex,
+        });
+        await client.logout();
+        return { success: false, error: "Attachment not found in email" };
+      }
+
+      logger.debug("Attachment matched successfully", {
+        filename: matchedAttachment.filename,
+        size: matchedAttachment.size,
+        contentType: matchedAttachment.contentType,
+      });
+
+      await client.logout();
+
+      return {
+        success: true,
+        content: matchedAttachment.content,
+        contentType: matchedAttachment.contentType || attachment.content_type,
+        filename: matchedAttachment.filename || attachment.filename,
+      };
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      const errorStack = error instanceof Error ? error.stack : undefined;
+
+      // Provide detailed error context based on error type
+      logger.error("IMAP operation failed during attachment fetch", {
+        attachmentId,
+        emailId: attachment.email.id,
+        imapUid: attachment.email.imap_uid,
+        folder: attachment.email.folder,
+        imapHost: emailAccount.imap_host,
+        error: errorMsg,
+        stack: errorStack,
+      });
+
+      try {
+        await client.logout();
+      } catch {
+        // Ignore logout errors
+      }
+      throw error;
+    }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    const errorStack = error instanceof Error ? error.stack : undefined;
+
+    // Categorize the error for better debugging
+    let errorCategory = "unknown";
+    if (errorMessage.includes("Command failed")) {
+      errorCategory = "imap_command_failed";
+    } else if (
+      errorMessage.includes("ECONNREFUSED") ||
+      errorMessage.includes("ETIMEDOUT") ||
+      errorMessage.includes("ENOTFOUND")
+    ) {
+      errorCategory = "connection_error";
+    } else if (
+      errorMessage.includes("authentication") ||
+      errorMessage.includes("AUTH") ||
+      errorMessage.includes("LOGIN")
+    ) {
+      errorCategory = "auth_error";
+    } else if (errorMessage.includes("decrypt")) {
+      errorCategory = "decryption_error";
+    }
+
+    logger.error("Failed to fetch attachment from IMAP", {
+      attachmentId,
+      emailId: attachment.email.id,
+      error: errorMessage,
+      errorCategory,
+      stack: errorStack,
+      imapConfig: {
+        host: emailAccount.imap_host,
+        port: emailAccount.imap_port,
+        secure: emailAccount.imap_secure,
+        username: emailAccount.imap_username,
+      },
+    });
+
+    return { success: false, error: errorMessage };
+  }
+}
+
+/**
+ * Map EmailFolder enum to IMAP folder name
+ */
+function mapEnumToFolder(folder: EmailFolder): string {
+  const mapping: Record<EmailFolder, string> = {
+    INBOX: "INBOX",
+    SENT: "Sent",
+    DRAFTS: "Drafts",
+    TRASH: "Trash",
+    SPAM: "Spam",
+    ARCHIVE: "Archive",
+  };
+  return mapping[folder] || "INBOX";
 }
 
 // =============================================================================

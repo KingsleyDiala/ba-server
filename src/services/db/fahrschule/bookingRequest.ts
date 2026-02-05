@@ -1484,6 +1484,7 @@ async function _acceptLessonOfferCore(
   // (Documents may have changed since the offer was created)
   await validateStudentDocumentsForActivity(studentId, "lesson");
 
+  // First, fetch the request to get all related data needed for validation
   const request = await client.bookingRequest.findFirst({
     where: {
       id,
@@ -1618,15 +1619,30 @@ async function _acceptLessonOfferCore(
     },
   });
 
-  // Update the booking request to approved
-  const updatedRequest = await client.bookingRequest.update({
-    where: { id },
+  // Update the booking request to approved using atomic updateMany
+  // This ensures only one concurrent request can successfully update from PENDING to APPROVED
+  const updateResult = await client.bookingRequest.updateMany({
+    where: {
+      id,
+      status: "PENDING", // Only update if still PENDING (prevents race conditions)
+    },
     data: {
       status: "APPROVED",
       responded_at: new Date(),
       appointment_id: appointment.id,
       updated_at: new Date(),
     },
+  });
+
+  // If no rows were updated, the offer was already taken by another concurrent request
+  if (updateResult.count === 0) {
+    // Roll back by throwing - the transaction will clean up the created appointment
+    throw new Error("Angebot nicht gefunden oder nicht mehr verfügbar");
+  }
+
+  // Fetch the updated request for return value
+  const updatedRequest = await client.bookingRequest.findUniqueOrThrow({
+    where: { id },
   });
 
   // Create invoice if billing timing is IMMEDIATE and price > 0

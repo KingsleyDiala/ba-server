@@ -34,6 +34,7 @@ const mockPrisma = {
   },
   trainingAppointment: {
     findMany: jest.fn(),
+    findFirst: jest.fn(),
   },
 };
 
@@ -190,7 +191,7 @@ describe("VehicleService", () => {
     });
 
     it("should throw NotFoundError when vehicle does not exist", async () => {
-      mockPrisma.vehicle.findFirst.mockResolvedValue(null);
+      mockPrisma.vehicle.findUnique.mockResolvedValue(null);
 
       await expect(vehicleService.getVehicle({ id: "non-existent" })).rejects.toThrow(
         /not found/i
@@ -198,7 +199,6 @@ describe("VehicleService", () => {
     });
 
     it("should include all related data in response", async () => {
-      mockPrisma.vehicle.findFirst.mockResolvedValue(mockVehicle);
       mockPrisma.vehicle.findUnique.mockResolvedValue(mockVehicle);
 
       await vehicleService.getVehicle({ id: "vehicle-1" });
@@ -708,6 +708,7 @@ describe("VehicleService", () => {
 
       expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledWith({
         where: {
+          deleted_at: null,
           OR: [{ name: "Mercedes A-Class", id: "vehicle-1" }],
         },
       });
@@ -726,9 +727,13 @@ describe("VehicleService", () => {
   // checkVehicleAvailabilityService Tests
   // ===========================================================================
   describe("checkVehicleAvailabilityService", () => {
-    it("should return true when vehicle is available", async () => {
+    it("should return true when vehicle is available (no conflicting appointments)", async () => {
+      // checkVehicleExist returns true
       mockPrisma.vehicle.findFirst.mockResolvedValue(mockVehicle);
-      mockPrisma.vehicle.findUnique.mockResolvedValue(mockVehicle);
+      // Vehicle exists and is ACTIVE
+      mockPrisma.vehicle.findUnique.mockResolvedValue({ ...mockVehicle, status: VehicleStatus.ACTIVE });
+      // No conflicting appointments
+      mockPrisma.trainingAppointment.findFirst.mockResolvedValue(null);
 
       const result = await vehicleService.checkVehicleAvailabilityService({
         vehicle_id: "vehicle-1",
@@ -739,9 +744,28 @@ describe("VehicleService", () => {
       expect(result).toBe(true);
     });
 
-    it("should return false when vehicle is not available", async () => {
+    it("should return false when vehicle has conflicting appointments", async () => {
+      // checkVehicleExist returns true
       mockPrisma.vehicle.findFirst.mockResolvedValue(mockVehicle);
-      mockPrisma.vehicle.findUnique.mockResolvedValue(null);
+      // Vehicle exists and is ACTIVE
+      mockPrisma.vehicle.findUnique.mockResolvedValue({ ...mockVehicle, status: VehicleStatus.ACTIVE });
+      // Has conflicting appointment
+      mockPrisma.trainingAppointment.findFirst.mockResolvedValue({ id: "appointment-1" });
+
+      const result = await vehicleService.checkVehicleAvailabilityService({
+        vehicle_id: "vehicle-1",
+        start_date: "2024-01-15T09:00:00Z",
+        end_date: "2024-01-15T10:00:00Z",
+      });
+
+      expect(result).toBe(false);
+    });
+
+    it("should return false when vehicle is not ACTIVE", async () => {
+      // checkVehicleExist returns true
+      mockPrisma.vehicle.findFirst.mockResolvedValue(mockVehicle);
+      // Vehicle exists but is IN_MAINTENANCE
+      mockPrisma.vehicle.findUnique.mockResolvedValue({ ...mockVehicle, status: VehicleStatus.IN_MAINTENANCE });
 
       const result = await vehicleService.checkVehicleAvailabilityService({
         vehicle_id: "vehicle-1",
@@ -773,6 +797,7 @@ describe("VehicleService", () => {
     });
 
     it("should throw NotFoundError when vehicle does not exist", async () => {
+      // checkVehicleExist returns false (deleted_at: null filter means soft-deleted not found)
       mockPrisma.vehicle.findFirst.mockResolvedValue(null);
 
       await expect(
@@ -786,7 +811,8 @@ describe("VehicleService", () => {
 
     it("should check against ACTIVE status only", async () => {
       mockPrisma.vehicle.findFirst.mockResolvedValue(mockVehicle);
-      mockPrisma.vehicle.findUnique.mockResolvedValue(mockVehicle);
+      mockPrisma.vehicle.findUnique.mockResolvedValue({ ...mockVehicle, status: VehicleStatus.ACTIVE });
+      mockPrisma.trainingAppointment.findFirst.mockResolvedValue(null);
 
       await vehicleService.checkVehicleAvailabilityService({
         vehicle_id: "vehicle-1",
@@ -794,10 +820,13 @@ describe("VehicleService", () => {
         end_date: "2024-01-15T10:00:00Z",
       });
 
+      // The service should check the vehicle status
       expect(mockPrisma.vehicle.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            status: { equals: VehicleStatus.ACTIVE },
+            id: "vehicle-1",
+            deleted_at: null,
+            archived_at: null,
           }),
         })
       );

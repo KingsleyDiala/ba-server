@@ -79,6 +79,8 @@ describe("Email Account Controller Tests", () => {
   });
 
   describe("getEmailAccounts", () => {
+    // Mock data uses DATABASE field names (email_address, is_active)
+    // Controller transforms to frontend format (email, status)
     const mockAccountsData = {
       data: [
         {
@@ -86,12 +88,14 @@ describe("Email Account Controller Tests", () => {
           name: "Support",
           email_address: "support@example.com",
           is_active: true,
+          last_sync_at: null,
         },
         {
           id: "account-2",
           name: "Sales",
           email_address: "sales@example.com",
           is_active: true,
+          last_sync_at: null,
         },
       ],
       pagination: {
@@ -101,6 +105,46 @@ describe("Email Account Controller Tests", () => {
         totalPages: 1,
       },
     };
+
+    // Expected transformed data (FRONTEND format)
+    const expectedTransformedData = [
+      {
+        id: "account-1",
+        name: "Support",
+        email: "support@example.com",
+        provider: "IMAP",
+        status: "ACTIVE",
+        is_default: false,
+        last_sync_at: null,
+        error_message: null,
+        created_at: undefined,
+        updated_at: undefined,
+        imap_host: undefined,
+        imap_port: undefined,
+        smtp_host: undefined,
+        smtp_port: undefined,
+        sync_frequency_minutes: undefined,
+        _count: undefined,
+      },
+      {
+        id: "account-2",
+        name: "Sales",
+        email: "sales@example.com",
+        provider: "IMAP",
+        status: "ACTIVE",
+        is_default: false,
+        last_sync_at: null,
+        error_message: null,
+        created_at: undefined,
+        updated_at: undefined,
+        imap_host: undefined,
+        imap_port: undefined,
+        smtp_host: undefined,
+        smtp_port: undefined,
+        sync_frequency_minutes: undefined,
+        _count: undefined,
+      },
+    ];
 
     beforeEach(() => {
       emailAccountService.getAllEmailAccounts.mockResolvedValue(mockAccountsData);
@@ -123,7 +167,7 @@ describe("Email Account Controller Tests", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         message: "success.emailAccount.accounts_retrieved",
-        data: mockAccountsData.data,
+        data: expectedTransformedData,
         pagination: mockAccountsData.pagination,
       });
     });
@@ -210,6 +254,7 @@ describe("Email Account Controller Tests", () => {
   });
 
   describe("getEmailAccountById", () => {
+    // Mock uses DATABASE field names
     const mockAccount = {
       id: "account-1",
       name: "Support",
@@ -217,6 +262,7 @@ describe("Email Account Controller Tests", () => {
       imap_host: "imap.example.com",
       smtp_host: "smtp.example.com",
       is_active: true,
+      last_sync_at: null,
     };
 
     beforeEach(() => {
@@ -233,17 +279,26 @@ describe("Email Account Controller Tests", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         message: "success.emailAccount.account_retrieved",
-        data: mockAccount,
+        data: expect.objectContaining({
+          id: "account-1",
+          name: "Support",
+          email: "support@example.com",
+          status: "ACTIVE",
+          imap_host: "imap.example.com",
+          smtp_host: "smtp.example.com",
+        }),
       });
     });
   });
 
   describe("createNewEmailAccount", () => {
+    // Mock uses DATABASE field names
     const mockCreatedAccount = {
       id: "account-new",
       name: "New Account",
       email_address: "new@example.com",
       is_active: true,
+      last_sync_at: null,
     };
 
     const createData = {
@@ -293,17 +348,24 @@ describe("Email Account Controller Tests", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         message: "success.emailAccount.account_created",
-        data: mockCreatedAccount,
+        data: expect.objectContaining({
+          id: "account-new",
+          name: "New Account",
+          email: "new@example.com",
+          status: "ACTIVE",
+        }),
       });
     });
   });
 
   describe("updateExistingEmailAccount", () => {
+    // Mock uses DATABASE field names
     const mockUpdatedAccount = {
       id: "account-1",
       name: "Updated Account",
       email_address: "updated@example.com",
       is_active: true,
+      last_sync_at: null,
     };
 
     beforeEach(() => {
@@ -323,7 +385,12 @@ describe("Email Account Controller Tests", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         message: "success.emailAccount.account_updated",
-        data: mockUpdatedAccount,
+        data: expect.objectContaining({
+          id: "account-1",
+          name: "Updated Account",
+          email: "updated@example.com",
+          status: "ACTIVE",
+        }),
       });
     });
   });
@@ -363,8 +430,8 @@ describe("Email Account Controller Tests", () => {
         success: true,
         message: "success.emailAccount.connection_test_success",
         data: {
-          imap: { success: true, message: "IMAP connected" },
-          smtp: { success: true, message: "SMTP connected" },
+          imap_connected: true,
+          smtp_connected: true,
         },
       });
     });
@@ -381,9 +448,11 @@ describe("Email Account Controller Tests", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
         message: "success.emailAccount.connection_test_failed",
-        data: expect.objectContaining({
-          imap: { success: false, message: "IMAP connection failed" },
-        }),
+        data: {
+          imap_connected: false,
+          smtp_connected: true,
+          errors: ["IMAP connection failed"],
+        },
       });
     });
 
@@ -399,9 +468,11 @@ describe("Email Account Controller Tests", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
         message: "success.emailAccount.connection_test_failed",
-        data: expect.objectContaining({
-          smtp: { success: false, message: "SMTP connection failed" },
-        }),
+        data: {
+          imap_connected: true,
+          smtp_connected: false,
+          errors: ["SMTP connection failed"],
+        },
       });
     });
   });

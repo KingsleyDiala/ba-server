@@ -147,7 +147,7 @@ describe("Rate Limiter Middleware Tests", () => {
         // Security: DISABLE_RATE_LIMIT is ignored in production
         { NODE_ENV: "production", DISABLE_RATE_LIMIT: "true", shouldBypass: false },
         { NODE_ENV: "production", DISABLE_RATE_LIMIT: undefined, shouldBypass: false },
-        { NODE_ENV: "test", DISABLE_RATE_LIMIT: undefined, shouldBypass: false },
+        { NODE_ENV: "test", DISABLE_RATE_LIMIT: undefined, shouldBypass: true },
         // Non-production: DISABLE_RATE_LIMIT=true should work
         { NODE_ENV: "development", DISABLE_RATE_LIMIT: "true", shouldBypass: true },
       ];

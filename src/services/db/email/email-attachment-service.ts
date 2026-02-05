@@ -73,12 +73,16 @@ export interface AttachmentRecord {
   filename: string;
   content_type: string;
   size: number;
-  storage_key: string;
+  storage_key: string | null;
   created_at: Date;
   // These fields are optional and depend on the attachment type
   email_id?: string;
   draft_id?: string;
   scheduled_email_id?: string;
+  // IMAP-specific fields (for attachments fetched from mail server)
+  imap_part_id?: string | null;
+  content_id?: string | null;
+  is_inline?: boolean;
 }
 
 // =============================================================================
@@ -296,6 +300,10 @@ async function getAttachment(
       size: emailAttachment.size,
       storage_key: emailAttachment.storage_key,
       created_at: emailAttachment.created_at,
+      // IMAP-specific fields
+      imap_part_id: emailAttachment.imap_part_id,
+      content_id: emailAttachment.content_id,
+      is_inline: emailAttachment.is_inline,
     };
   }
 
@@ -526,32 +534,56 @@ async function getAllAttachments(
 // Download Attachment
 // =============================================================================
 
+export interface DownloadAttachmentResult {
+  url: string;
+  filename: string;
+  content_type: string;
+  /** Whether this attachment needs to be fetched from IMAP (no S3 storage) */
+  requires_imap_fetch?: boolean;
+  /** The attachment ID (for IMAP fetch endpoint) */
+  attachment_id?: string;
+}
+
 /**
  * Get a download URL for an attachment
  *
- * Returns a signed S3 URL that expires after the specified time
+ * For S3-stored attachments: Returns a signed S3 URL
+ * For IMAP-sourced attachments: Returns info to fetch from IMAP endpoint
  */
 async function downloadAttachment(
   id: string,
   expiresInSeconds: number = 3600,
   tx?: Prisma.TransactionClient
-): Promise<{ url: string; filename: string; content_type: string }> {
+): Promise<DownloadAttachmentResult> {
   const attachment = await getAttachment(id, tx);
 
   if (!attachment) {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Attachment"));
   }
 
-  const url = await getSignedDownloadUrl(
-    attachment.storage_key,
-    attachment.filename,
-    expiresInSeconds
-  );
+  // If attachment has a storage_key, it's stored in S3
+  if (attachment.storage_key) {
+    const url = await getSignedDownloadUrl(
+      attachment.storage_key,
+      attachment.filename,
+      expiresInSeconds
+    );
 
+    return {
+      url,
+      filename: attachment.filename,
+      content_type: attachment.content_type,
+    };
+  }
+
+  // IMAP-sourced attachment - needs to be fetched from mail server
+  // Return a URL to the IMAP streaming endpoint
   return {
-    url,
+    url: `/api/v1/email/attachments/${id}/stream`,
     filename: attachment.filename,
     content_type: attachment.content_type,
+    requires_imap_fetch: true,
+    attachment_id: id,
   };
 }
 
@@ -576,8 +608,10 @@ async function deleteAttachment(id: string, tx?: Prisma.TransactionClient): Prom
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Attachment"));
   }
 
-  // Delete from S3
-  await deleteFromS3(attachment.storage_key);
+  // Delete from S3 (only if stored there - IMAP-sourced attachments have null storage_key)
+  if (attachment.storage_key) {
+    await deleteFromS3(attachment.storage_key);
+  }
 
   // Delete from appropriate database table
   if (attachment.email_id) {
@@ -619,6 +653,10 @@ async function getAttachmentsByEmailId(
     size: a.size,
     storage_key: a.storage_key,
     created_at: a.created_at,
+    // IMAP-specific fields
+    imap_part_id: a.imap_part_id,
+    content_id: a.content_id,
+    is_inline: a.is_inline,
   }));
 }
 

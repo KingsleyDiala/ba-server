@@ -14,6 +14,7 @@ import {
   createTranslationHelpers,
   getLanguageFromReq,
 } from "../utils/response-translation-helper.js";
+import { calculateIsMinor } from "../utils/age-helpers.js";
 import { env } from "../config/env.js";
 import prisma from "../prismaClient.js";
 import { DocumentSignSessionStatus } from "@prisma/client";
@@ -57,43 +58,6 @@ export const createSignSessionController: RequestHandler = asyncHandler(
     }
   }
 );
-
-/**
- * Calculate if a student is a minor based on their birthday
- * @param birthday - Birthday string in format "DD.MM.YYYY"
- * @returns true if student is under 18
- */
-function calculateIsMinor(birthday: string | null): boolean {
-  if (!birthday) {
-    return false;
-  }
-
-  // Parse German date format "DD.MM.YYYY"
-  const parts = birthday.split(".");
-  if (parts.length !== 3) {
-    return false;
-  }
-
-  const day = parseInt(parts[0], 10);
-  const month = parseInt(parts[1], 10) - 1; // JS months are 0-indexed
-  const year = parseInt(parts[2], 10);
-
-  if (isNaN(day) || isNaN(month) || isNaN(year)) {
-    return false;
-  }
-
-  const birthDate = new Date(year, month, day);
-  const today = new Date();
-
-  let age = today.getFullYear() - birthDate.getFullYear();
-  const monthDiff = today.getMonth() - birthDate.getMonth();
-
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-    age--;
-  }
-
-  return age < 18;
-}
 
 // @desc        Validate token and get documents
 // route        GET /api/v1/document-sign-sessions/:token
@@ -204,13 +168,9 @@ export const signDocumentController: RequestHandler = asyncHandler(
         payload = jwt.verify(token, env.JWT_SECRET) as typeof payload;
       } catch (jwtError: any) {
         if (jwtError?.name === "TokenExpiredError") {
-          throw new UnauthorizedError(
-            "Your signing session has expired. Please scan a new QR code to start a new signing session."
-          );
+          throw new UnauthorizedError(tError("document.sessionExpired"));
         }
-        throw new UnauthorizedError(
-          "Invalid signing session. Please scan a new QR code to start a new signing session."
-        );
+        throw new UnauthorizedError(tError("document.invalidSession"));
       }
 
       // Find the session in the database
@@ -229,24 +189,16 @@ export const signDocumentController: RequestHandler = asyncHandler(
       // Check session status - must be IN_USE (already validated and accessed)
       if (session.status !== DocumentSignSessionStatus.IN_USE) {
         if (session.status === DocumentSignSessionStatus.USED) {
-          throw new BadRequestError(
-            "This signing session has already been completed. Please scan a new QR code to start a new signing session."
-          );
+          throw new BadRequestError(tError("document.sessionAlreadyUsed"));
         }
         if (session.status === DocumentSignSessionStatus.INVALIDATED) {
-          throw new BadRequestError(
-            "This signing session has been cancelled. Please scan a new QR code to start a new signing session."
-          );
+          throw new BadRequestError(tError("document.sessionInvalidated"));
         }
         if (session.status === DocumentSignSessionStatus.EXPIRED) {
-          throw new UnauthorizedError(
-            "Your signing session has expired. Please scan a new QR code to start a new signing session."
-          );
+          throw new UnauthorizedError(tError("document.sessionExpired"));
         }
         // ACTIVE status means it hasn't been consumed yet (should call GET first)
-        throw new BadRequestError(
-          "This signing session has not been properly started. Please go back and try scanning the QR code again."
-        );
+        throw new BadRequestError(tError("document.sessionNotStarted"));
       }
 
       // Check if expired
@@ -255,9 +207,7 @@ export const signDocumentController: RequestHandler = asyncHandler(
           where: { id: session.id },
           data: { status: DocumentSignSessionStatus.EXPIRED },
         });
-        throw new UnauthorizedError(
-          "Your signing session has expired. Please scan a new QR code to start a new signing session."
-        );
+        throw new UnauthorizedError(tError("document.sessionExpired"));
       }
 
       const { student_id, document_id, signature, signature_type, signer_name } = req.body;

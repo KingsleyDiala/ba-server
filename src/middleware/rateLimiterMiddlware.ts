@@ -2,11 +2,12 @@ import { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { logger } from "../utils/logger.js";
 
-// More robust development environment detection
+// More robust development/test environment detection
 // SECURITY: DISABLE_RATE_LIMIT is ignored in production to prevent accidental exposure
 const isNonProdEnv =
   process.env.NODE_ENV === "development" ||
   (process.env.NODE_ENV as string) === "dev" ||
+  process.env.NODE_ENV === "test" ||
   !process.env.NODE_ENV;
 
 const disableRateLimitRequested = process.env.DISABLE_RATE_LIMIT === "true";

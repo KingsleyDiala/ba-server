@@ -4292,6 +4292,7 @@ enum EmailFolder {
 }
 
 /// Email attachments
+/// Supports both IMAP-sourced (fetched on-demand) and locally-stored (S3) attachments
 model EmailAttachment {
   id           String   @id @default(uuid()) @db.VarChar(36)
   email_id     String   @db.VarChar(36)
@@ -4299,7 +4300,20 @@ model EmailAttachment {
   filename     String   @db.VarChar(255)
   content_type String   @db.VarChar(100)
   size         Int
-  storage_key  String   @db.VarChar(500)
+
+  /// S3 storage key - only set for locally uploaded attachments (drafts, scheduled)
+  /// NULL for IMAP-sourced attachments (fetched on-demand from mail server)
+  storage_key  String?  @db.VarChar(500)
+
+  /// IMAP part identifier - used to fetch attachment content from IMAP server on-demand
+  /// Format varies by server but typically like "1.2" or "2"
+  imap_part_id String?  @db.VarChar(100)
+
+  /// Content-ID for inline images (e.g., "cid:image001@example.com")
+  content_id   String?  @db.VarChar(255)
+
+  /// Whether this is an inline attachment (embedded in email body)
+  is_inline    Boolean  @default(false)
 
   created_at   DateTime @default(now()) @db.Timestamp(6)
 

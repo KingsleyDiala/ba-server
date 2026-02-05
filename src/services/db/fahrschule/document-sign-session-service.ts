@@ -4,46 +4,11 @@ import prisma from "../../../prismaClient.js";
 import { env } from "../../../config/env.js";
 import { BadRequestError, NotFoundError, UnauthorizedError } from "../../../middleware/appError.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
+import { calculateIsMinor } from "../../../utils/age-helpers.js";
+import { logger } from "../../../utils/logger.js";
 import { DocumentSignSessionStatus } from "@prisma/client";
 import { getFileSignedUrl } from "../../files/signedUrlService.js";
 import { getAllSignaturePlaceholders } from "../../pdf-signature-service.js";
-
-/**
- * Calculate if a student is a minor based on their birthday
- * @param birthday - Birthday string in format "DD.MM.YYYY"
- * @returns true if student is under 18
- */
-function calculateIsMinor(birthday: string | null | undefined): boolean {
-  if (!birthday) {
-    return false;
-  }
-
-  // Parse German date format "DD.MM.YYYY"
-  const parts = birthday.split(".");
-  if (parts.length !== 3) {
-    return false;
-  }
-
-  const day = parseInt(parts[0], 10);
-  const month = parseInt(parts[1], 10) - 1; // JS months are 0-indexed
-  const year = parseInt(parts[2], 10);
-
-  if (isNaN(day) || isNaN(month) || isNaN(year)) {
-    return false;
-  }
-
-  const birthDate = new Date(year, month, day);
-  const today = new Date();
-
-  let age = today.getFullYear() - birthDate.getFullYear();
-  const monthDiff = today.getMonth() - birthDate.getMonth();
-
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-    age--;
-  }
-
-  return age < 18;
-}
 
 // Token expiry: 20 minutes - enough time to review and sign multiple documents
 const SESSION_TOKEN_EXPIRY = "20m";
@@ -99,7 +64,7 @@ export async function createDocumentSignSession(params: {
   // Use student's branch if branch_id not provided
   if (!branch_id) {
     if (!student.branch_id) {
-      throw new BadRequestError("Student has no branch assigned");
+      throw new BadRequestError(serviceMessages.student.noBranchAssigned());
     }
     branch_id = student.branch_id;
   }
@@ -225,16 +190,12 @@ export async function validateAndConsumeToken(token: string) {
 
   // Check if already used
   if (session.status === DocumentSignSessionStatus.USED) {
-    throw new BadRequestError(
-      "This signing session has already been completed. Please scan a new QR code to start a new signing session."
-    );
+    throw new BadRequestError(serviceMessages.document.sessionAlreadyUsed());
   }
 
   // Check if invalidated
   if (session.status === DocumentSignSessionStatus.INVALIDATED) {
-    throw new BadRequestError(
-      "This signing session has been cancelled. Please scan a new QR code to start a new signing session."
-    );
+    throw new BadRequestError(serviceMessages.document.sessionInvalidated());
   }
 
   // Check if expired (manual check in case of clock skew)
@@ -366,7 +327,7 @@ export async function getDocumentsForSignSession(session_id: string) {
         try {
           downloadUrl = await getFileSignedUrl(doc.pdf_file.id, 300); // 5 minutes
         } catch (error) {
-          console.error(`Failed to generate signed URL for document ${doc.id}:`, error);
+          logger.error(`Failed to generate signed URL for document ${doc.id}`, error as Error);
         }
       }
 
@@ -423,7 +384,9 @@ export async function getDocumentsForSignSession(session_id: string) {
             }
           } catch (error) {
             // Fallback: if signature is required but can't parse template, assume 1
-            console.warn(`Failed to parse template placeholders for document ${doc.id}:`, error);
+            logger.warn(`Failed to parse template placeholders for document ${doc.id}`, {
+              error: error instanceof Error ? error.message : String(error),
+            });
             requiredSignaturesCount = 1;
           }
         } else {
@@ -608,7 +571,9 @@ export async function getDocumentSignatureCounts(documentId: string): Promise<{
           // drivingSchool placeholders are NOT counted - they're auto-embedded
         }
       } catch (error) {
-        console.warn(`Failed to parse template placeholders for document ${doc.id}:`, error);
+        logger.warn(`Failed to parse template placeholders for document ${doc.id}`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
         requiredSignaturesCount = 1;
       }
     } else {
@@ -653,7 +618,7 @@ export async function cleanupExpiredSessions() {
     },
   });
 
-  console.log(`Cleaned up ${result.count} expired document sign sessions`);
+  logger.info(`Cleaned up ${result.count} expired document sign sessions`);
 
   return { expired_count: result.count };
 }

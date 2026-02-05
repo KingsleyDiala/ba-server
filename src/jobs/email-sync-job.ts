@@ -50,7 +50,9 @@ let consecutiveFailures = 0;
  * Check if an email account needs to be synced based on its sync frequency
  */
 function needsSync(lastSyncAt: Date | null, syncFrequencyMinutes: number): boolean {
-  if (!lastSyncAt) return true;
+  if (!lastSyncAt) {
+    return true;
+  }
 
   const now = new Date();
   const minutesSinceLastSync = (now.getTime() - lastSyncAt.getTime()) / (1000 * 60);

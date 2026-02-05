@@ -676,13 +676,16 @@ export async function sendStudentOnboardingEmails(params: {
   });
 
   // Send Datenschutz email (with a small delay to avoid rate limiting)
-  setTimeout(async () => {
-    await sendDatenschutzEmailService({
-      email,
-      firstName,
-      language,
-    });
-  }, 2000);
+  // Skip in test mode to avoid async operations interfering with test cleanup
+  if (process.env.NODE_ENV !== "test") {
+    setTimeout(async () => {
+      await sendDatenschutzEmailService({
+        email,
+        firstName,
+        language,
+      });
+    }, 2000);
+  }
 
   console.log(`📧 Onboarding email sequence initiated for ${email}`);
 }

@@ -68,6 +68,37 @@ interface FrontendUpdateEmailAccountData {
 }
 
 // =============================================================================
+// Response Transformation
+// =============================================================================
+
+/**
+ * Transform database email account model to frontend format
+ * Maps: email_address -> email, is_active -> status, etc.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function transformEmailAccountForFrontend(account: any) {
+  return {
+    id: account.id,
+    email: account.email_address,
+    name: account.name,
+    provider: "IMAP" as const, // Default provider type for IMAP/SMTP accounts
+    status: account.is_active ? ("ACTIVE" as const) : ("INACTIVE" as const),
+    is_default: false, // TODO: Implement default account logic if needed
+    last_sync_at: account.last_sync_at?.toISOString() || null,
+    error_message: null,
+    created_at: account.created_at?.toISOString(),
+    updated_at: account.updated_at?.toISOString(),
+    // Include additional fields for detailed views
+    imap_host: account.imap_host,
+    imap_port: account.imap_port,
+    smtp_host: account.smtp_host,
+    smtp_port: account.smtp_port,
+    sync_frequency_minutes: account.sync_frequency_minutes,
+    _count: account._count,
+  };
+}
+
+// =============================================================================
 // Email Account CRUD Controllers
 // =============================================================================
 
@@ -95,10 +126,13 @@ export const getEmailAccounts = expressAsyncHandler(async (req: Request, res: Re
 
   const result = await getAllEmailAccounts(options);
 
+  // Transform data to frontend format
+  const transformedData = result.data.map(transformEmailAccountForFrontend);
+
   res.status(200).json({
     success: true,
     message: tSuccess("emailAccount.accounts_retrieved"),
-    data: result.data,
+    data: transformedData,
     pagination: result.pagination,
   });
 });
@@ -116,7 +150,7 @@ export const getEmailAccountById = expressAsyncHandler(async (req: Request, res:
   res.status(200).json({
     success: true,
     message: tSuccess("emailAccount.account_retrieved"),
-    data: account,
+    data: transformEmailAccountForFrontend(account),
   });
 });
 
@@ -174,7 +208,7 @@ export const createNewEmailAccount = expressAsyncHandler(async (req: Request, re
   res.status(201).json({
     success: true,
     message: tSuccess("emailAccount.account_created"),
-    data: account,
+    data: transformEmailAccountForFrontend(account),
   });
 });
 
@@ -235,7 +269,7 @@ export const updateExistingEmailAccount = expressAsyncHandler(
     res.status(200).json({
       success: true,
       message: tSuccess("emailAccount.account_updated"),
-      data: account,
+      data: transformEmailAccountForFrontend(account),
     });
   }
 );
@@ -275,12 +309,25 @@ export const testEmailAccountConnection = expressAsyncHandler(
 
     const overallSuccess = result.imap.success && result.smtp.success;
 
+    // Collect errors from failed connections
+    const errors: string[] = [];
+    if (!result.imap.success) {
+      errors.push(result.imap.message);
+    }
+    if (!result.smtp.success) {
+      errors.push(result.smtp.message);
+    }
+
     res.status(200).json({
       success: overallSuccess,
       message: overallSuccess
         ? tSuccess("emailAccount.connection_test_success")
         : tSuccess("emailAccount.connection_test_failed"),
-      data: result,
+      data: {
+        imap_connected: result.imap.success,
+        smtp_connected: result.smtp.success,
+        ...(errors.length > 0 && { errors }),
+      },
     });
   }
 );
@@ -340,25 +387,24 @@ export const testConnectionWithCredentials = expressAsyncHandler(
 
     const overallSuccess = imapResult.success && smtpResult.success;
 
+    // Collect errors from failed connections
+    const errors: string[] = [];
+    if (!imapResult.success) {
+      errors.push(imapResult.error || "IMAP connection failed");
+    }
+    if (!smtpResult.success) {
+      errors.push(smtpResult.error || "SMTP connection failed");
+    }
+
     res.status(200).json({
       success: overallSuccess,
       message: overallSuccess
         ? tSuccess("emailAccount.connection_test_success")
         : tError("emailAccount.connection_test_failed"),
       data: {
-        imap: {
-          success: imapResult.success,
-          message: imapResult.success
-            ? `IMAP connection successful to ${imapConfig.host}:${imapConfig.port}`
-            : imapResult.error || "IMAP connection failed",
-          serverInfo: imapResult.serverInfo,
-        },
-        smtp: {
-          success: smtpResult.success,
-          message: smtpResult.success
-            ? `SMTP connection successful to ${smtpConfig.host}:${smtpConfig.port}`
-            : smtpResult.error || "SMTP connection failed",
-        },
+        imap_connected: imapResult.success,
+        smtp_connected: smtpResult.success,
+        ...(errors.length > 0 && { errors }),
       },
     });
   }
@@ -434,7 +480,7 @@ export const getEmailAccountAccessList = expressAsyncHandler(
  */
 export const syncEmailAccount = expressAsyncHandler(async (req: Request, res: Response) => {
   const language = getLanguageFromReq(req);
-  const { tSuccess, tError } = createTranslationHelpers(language);
+  const { tSuccess } = createTranslationHelpers(language);
 
   const { id } = req.params;
   const { folder, full } = req.query;
@@ -462,7 +508,7 @@ export const syncEmailAccount = expressAsyncHandler(async (req: Request, res: Re
     res.status(200).json({
       success: !hasErrors,
       message: hasErrors
-        ? tError("emailAccount.sync_completed_with_errors")
+        ? tSuccess("emailAccount.sync_completed_with_errors")
         : tSuccess("emailAccount.sync_completed"),
       data: {
         folder: targetFolder,

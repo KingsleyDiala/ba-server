@@ -24,9 +24,21 @@ services:
     command:
       - "postgres"
       - "-c"
-      - "log_statement=all"
+      - "log_statement=none"
       - "-c"
-      - "log_min_duration_statement=0"
+      - "max_connections=300"
+      - "-c"
+      - "max_wal_size=256MB"
+      - "-c"
+      - "min_wal_size=64MB"
+      - "-c"
+      - "wal_level=minimal"
+      - "-c"
+      - "max_wal_senders=0"
+      - "-c"
+      - "checkpoint_completion_target=0.9"
+      - "-c"
+      - "checkpoint_timeout=5min"
 
   # Optional: Redis for session/cache testing
   test-redis:

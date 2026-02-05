@@ -110,6 +110,7 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       emailVerified: () => tSuccess("auth.email_verified"),
       passwordResetSent: () => tSuccess("auth.password_reset_sent"),
       passwordResetSuccess: () => tSuccess("auth.password_reset_success"),
+      passwordChangeSuccess: () => tSuccess("auth.password_change_success"),
       tokensRefreshed: () => tSuccess("auth.tokens_refreshed"),
       profileRetrieved: () => tSuccess("auth.profile_retrieved"),
       profileUpdated: () => tSuccess("auth.profile_updated"),

@@ -19,7 +19,7 @@ function createBenefactorValidationSchemas(language: string = "en") {
     city: z.string().min(1, vm.general.requiredField()).max(30, vm.general.maxLength(30)),
     postcode: z.string().min(1, vm.general.requiredField()).max(7, vm.general.maxLength(7)),
     info: z.string().max(500, vm.general.maxLength(500)).optional(),
-    students: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
+    students: z.array(z.string().min(1, vm.id.required())).optional(),
   });
 
   // Update benefactor schema (all fields optional)

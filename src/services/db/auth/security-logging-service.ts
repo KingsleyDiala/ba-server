@@ -151,6 +151,12 @@ function formatLocation(city?: string, country?: string): string {
  * Log a security event (login attempt) with full context
  */
 export async function logSecurityEvent(data: LogSecurityEventData): Promise<void> {
+  // Skip security event logging in test environment to prevent async database writes
+  // that race with test cleanup (TRUNCATE) operations
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
+
   const { accountId, email, req, status, failureReason } = data;
 
   const ipAddress = extractIpAddress(req);
@@ -369,6 +375,9 @@ export async function logAccountLockout(
   ipAddress?: string,
   userAgent?: string
 ): Promise<void> {
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
   try {
     await createAuditLogService({
       account_id: accountId,
@@ -422,6 +431,9 @@ export async function logAccountUnlock(
   ipAddress?: string,
   userAgent?: string
 ): Promise<void> {
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
   try {
     await createAuditLogService({
       account_id: unlockedBy,
@@ -452,6 +464,12 @@ export async function logRateLimitExceeded(
   accountId?: string,
   email?: string
 ): Promise<void> {
+  // Skip in test environment to prevent async database writes
+  // that race with test cleanup (TRUNCATE) operations
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
+
   const ipAddress = extractIpAddress(req);
   const userAgent = extractUserAgent(req);
 
@@ -492,6 +510,9 @@ export async function logTokenRefreshSuccess(
   tokenFamily: string,
   sessionId: string
 ): Promise<void> {
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
   const ipAddress = extractIpAddress(req);
   const userAgent = extractUserAgent(req);
 
@@ -522,6 +543,9 @@ export async function logTokenRefreshFailed(
   error: string,
   accountId?: string
 ): Promise<void> {
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
   const ipAddress = extractIpAddress(req);
   const userAgent = extractUserAgent(req);
 
@@ -556,6 +580,9 @@ export async function logTwoFactorVerified(
   accountId: string,
   method: "totp" | "backup_code" | "email"
 ): Promise<void> {
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
   const ipAddress = extractIpAddress(req);
   const userAgent = extractUserAgent(req);
 

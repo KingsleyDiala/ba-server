@@ -335,6 +335,10 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
       bulkStatusUpdated: (count: number) => tSuccess("document.bulk_status_updated", { count }),
       bulkBranchesAssigned: (count: number) =>
         tSuccess("document.bulk_branches_assigned", { count }),
+
+      // Document sign session errors
+      sessionAlreadyUsed: () => tError("document.sessionAlreadyUsed"),
+      sessionInvalidated: () => tError("document.sessionInvalidated"),
     },
 
     // =========================================================================
@@ -472,6 +476,7 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
     student: {
       notFound: () => tError("student.not_found"),
       hasBookingRestriction: () => tError("student.has_booking_restriction"),
+      noBranchAssigned: () => tError("student.no_branch_assigned"),
     },
 
     // =========================================================================

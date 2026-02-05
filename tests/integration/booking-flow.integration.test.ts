@@ -1,19 +1,22 @@
 /**
- * E2E Test: Complete Booking Flow
+ * Integration Test: Complete Booking Flow
  *
- * Tests the full user journey for booking lessons:
+ * Tests the full user journey for booking lessons using mock Express routes:
  * 1. Student browses instructors
  * 2. Student views available slots
  * 3. Student creates booking request
  * 4. Instructor approves booking
  * 5. Student views confirmed appointment
+ *
+ * Note: This test uses mock Express routes instead of real database connections,
+ * making it an integration test rather than a true E2E test.
  */
 
 import { jest, describe, it, expect, beforeAll, beforeEach } from "@jest/globals";
 import request from "supertest";
 import express, { type Express } from "express";
 
-describe("E2E: Complete Booking Flow", () => {
+describe("Integration: Complete Booking Flow", () => {
   let app: Express;
 
   // Mock data

@@ -2,6 +2,34 @@ import expressAsyncHandler from "express-async-handler";
 import { Response, Request } from "express";
 import prisma from "@/prismaClient.js";
 import { Prisma } from "@prisma/client";
+import { logger } from "@/utils/logger.js";
+
+/**
+ * Track in-flight audit log writes so test cleanup can wait for them.
+ * Prevents TRUNCATE lock contention with async res.on("finish") callbacks.
+ */
+const _pendingWrites: Set<Promise<unknown>> = new Set();
+
+function _trackAuditWrite(promise: Promise<unknown>): void {
+  _pendingWrites.add(promise);
+  promise
+    .catch(err => {
+      if (process.env.NODE_ENV !== "test") {
+        logger.error("Audit log write failed", { error: err });
+      }
+    })
+    .finally(() => _pendingWrites.delete(promise));
+}
+
+/**
+ * Wait for all in-flight audit log writes to complete.
+ * Called by test cleanup before TRUNCATE to prevent lock contention.
+ */
+export async function flushPendingAuditWrites(): Promise<void> {
+  if (_pendingWrites.size > 0) {
+    await Promise.allSettled([..._pendingWrites]);
+  }
+}
 
 // Audit middleware options interface
 interface AuditOptions {
@@ -45,6 +73,23 @@ function stripFiles(obj: any) {
   return result;
 }
 
+// Utility to ensure entity_id is always a string
+function normalizeEntityId(id: unknown): string {
+  if (Array.isArray(id)) {
+    // For arrays, join with comma for audit trail readability
+    return id.join(",");
+  }
+  if (id === null || id === undefined) {
+    return "";
+  }
+  return String(id);
+}
+
+// Check if request is a bulk delete operation (POST used for DELETE)
+function isBulkDeleteRequest(req: Request): boolean {
+  return req.method === "POST" && Boolean(req.url?.includes("/delete"));
+}
+
 // Main audit middleware factory - supports both old and new usage
 const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, action?: string) => {
   // Handle backward compatibility and new options
@@ -62,7 +107,7 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
       // Log warning but don't throw error - let the route handle authentication
       // Suppress warning in test environment to reduce noise
       if (process.env.NODE_ENV !== "test") {
-        console.warn("Audit middleware: No user ID found in request");
+        logger.warn("Audit middleware: No user ID found in request");
       }
       return next();
     }
@@ -72,9 +117,14 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
     const safeData = stripFiles(data || {});
 
     // Determine the action
-    const getAction = (method: string, explicitAction?: string): string => {
+    const getAction = (method: string, explicitAction?: string, isBulkDelete?: boolean): string => {
       if (explicitAction) {
         return explicitAction.toUpperCase();
+      }
+
+      // Handle POST requests that are actually delete operations
+      if (isBulkDelete) {
+        return "DELETE";
       }
 
       switch (method) {
@@ -90,6 +140,9 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
       }
     };
 
+    // Check if this is a bulk delete operation (POST /delete)
+    const isBulkDelete = isBulkDeleteRequest(req);
+
     if (req.method === "PUT" || req.method === "PATCH") {
       const id = req.params.id;
       if (!id) {
@@ -102,17 +155,44 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
         where: { id },
       });
 
-      res.on("finish", async () => {
+      res.on("finish", () => {
         if (res.statusCode === 200) {
-          await prisma.auditLog.create({
-            data: {
-              account_id: userId,
-              action: getAction(req.method, explicitAction),
-              entity: entity,
-              entity_id: id,
-              new_values: compareChanges(original, safeData),
-            },
-          });
+          _trackAuditWrite(
+            prisma.auditLog.create({
+              data: {
+                account_id: userId,
+                action: getAction(req.method, explicitAction),
+                entity: entity,
+                entity_id: id,
+                new_values: compareChanges(original, safeData),
+              },
+            })
+          );
+        }
+      });
+    } else if (isBulkDelete) {
+      // Handle POST requests that are actually bulk delete operations (POST /delete)
+      // Extract IDs from body - support both 'ids' and 'id' properties
+      const bodyIds = req.body.ids || req.body.id;
+      const idsToLog: string[] = Array.isArray(bodyIds) ? bodyIds : bodyIds ? [bodyIds] : [];
+
+      if (idsToLog.length === 0) {
+        return next();
+      }
+
+      res.on("finish", () => {
+        if (res.statusCode === 200) {
+          _trackAuditWrite(
+            prisma.auditLog.createMany({
+              data: idsToLog.map((id: string) => ({
+                account_id: userId,
+                action: getAction(req.method, explicitAction, true),
+                entity: entity,
+                entity_id: normalizeEntityId(id),
+                new_values: { timestamp: new Date().toISOString() },
+              })),
+            })
+          );
         }
       });
     } else if (req.method === "POST") {
@@ -141,7 +221,7 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
         return originalJson.call(this, body);
       };
 
-      res.on("finish", async () => {
+      res.on("finish", () => {
         if (res.statusCode === 200 || res.statusCode === 201) {
           // Try multiple ways to get the record ID
           let recordId = res.locals.createdId || data.id;
@@ -153,42 +233,54 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
           }
 
           if (recordId) {
-            await prisma.auditLog.create({
-              data: {
-                account_id: userId,
-                action: getAction(req.method, explicitAction),
-                entity: entity,
-                entity_id: recordId,
-                new_values: captureRequest
-                  ? { newData: safeData }
-                  : { timestamp: new Date().toISOString() },
-              },
-            });
+            _trackAuditWrite(
+              prisma.auditLog.create({
+                data: {
+                  account_id: userId,
+                  action: getAction(req.method, explicitAction),
+                  entity: entity,
+                  entity_id: normalizeEntityId(recordId),
+                  new_values: captureRequest
+                    ? { newData: safeData }
+                    : { timestamp: new Date().toISOString() },
+                },
+              })
+            );
           }
         }
       });
     } else if (req.method === "DELETE") {
-      // Handle both URL params and body IDs
-      const { ids } = req.body; // Array of IDs from body
+      // Handle both URL params and body IDs (support both 'ids' and 'id' properties)
+      const bodyIds = req.body.ids || req.body.id;
       const paramId = req.params.id; // Single ID from URL params
 
-      const idsToLog = ids && Array.isArray(ids) && ids.length > 0 ? ids : paramId ? [paramId] : [];
+      // Build array of IDs to log
+      let idsToLog: string[] = [];
+      if (Array.isArray(bodyIds) && bodyIds.length > 0) {
+        idsToLog = bodyIds;
+      } else if (bodyIds) {
+        idsToLog = [bodyIds];
+      } else if (paramId) {
+        idsToLog = [paramId];
+      }
 
       if (idsToLog.length === 0) {
         return next();
       } // Skip if no IDs found
 
-      res.on("finish", async () => {
+      res.on("finish", () => {
         if (res.statusCode === 200) {
-          await prisma.auditLog.createMany({
-            data: idsToLog.map((id: string) => ({
-              account_id: userId,
-              action: getAction(req.method, explicitAction),
-              entity: entity,
-              entity_id: id,
-              new_values: { timestamp: new Date().toISOString() },
-            })),
-          });
+          _trackAuditWrite(
+            prisma.auditLog.createMany({
+              data: idsToLog.map((id: string) => ({
+                account_id: userId,
+                action: getAction(req.method, explicitAction),
+                entity: entity,
+                entity_id: normalizeEntityId(id),
+                new_values: { timestamp: new Date().toISOString() },
+              })),
+            })
+          );
         }
       });
     } else if (
@@ -202,21 +294,23 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
         return next();
       }
 
-      res.on("finish", async () => {
+      res.on("finish", () => {
         if (res.statusCode === 200) {
           const action = explicitAction || (req.url.includes("/download") ? "DOWNLOAD" : "EXPORT");
-          await prisma.auditLog.create({
-            data: {
-              account_id: userId,
-              action: action,
-              entity: entity,
-              entity_id: paramId,
-              new_values: {
-                url: req.url,
-                timestamp: new Date().toISOString(),
+          _trackAuditWrite(
+            prisma.auditLog.create({
+              data: {
+                account_id: userId,
+                action: action,
+                entity: entity,
+                entity_id: normalizeEntityId(paramId),
+                new_values: {
+                  url: req.url,
+                  timestamp: new Date().toISOString(),
+                },
               },
-            },
-          });
+            })
+          );
         }
       });
     }
