@@ -136,3 +136,88 @@ jobs:
         timeout-minutes: 30
         env:
           NODE_OPTIONS: --experimental-vm-modules --max-old-space-size=4096
+
+  # E2E Tests - Run after unit/integration tests pass
+  run-e2e-tests:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    needs: run-jest-tests
+
+    # PostgreSQL service container for E2E tests
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        # Health checks to wait for PostgreSQL to be ready
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # App environment variables
+      PORT: ${{ secrets.PORT }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+      CLIENT_URL: ${{ secrets.CLIENT_URL }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      REMOTE_DATABASE_URL: ${{ secrets.REMOTE_DATABASE_URL }}
+      UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+      CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
+      # Test database URL for E2E tests
+      TEST_DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_db
+      # PNPM optimization variables
+      PNPM_CONFIG_PROGRESS: false
+      PNPM_CONFIG_AUDIT: false
+      PNPM_CONFIG_FUND: false
+      # Increase Node.js heap size for large test suites
+      NODE_OPTIONS: --max-old-space-size=4096
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: latest
+
+      - name: Cache pnpm dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
+
+      - name: Setup test database schema
+        run: pnpm exec prisma db push --skip-generate
+        env:
+          REMOTE_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      - name: Run E2E tests
+        run: pnpm exec jest --detectOpenHandles --runInBand tests/e2e
+        timeout-minutes: 20
+        env:
+          NODE_OPTIONS: --experimental-vm-modules --max-old-space-size=4096
