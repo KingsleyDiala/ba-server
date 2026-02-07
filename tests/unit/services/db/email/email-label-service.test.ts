@@ -17,6 +17,7 @@ const mockPrisma = {
   emailLabel: {
     findMany: jest.fn(),
     findFirst: jest.fn(),
+    findUnique: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
@@ -236,6 +237,7 @@ describe("Email Label Service Tests", () => {
     const mockExistingLabel = {
       id: "label-1",
       email_account_id: "account-1",
+      name: "Important",
     };
 
     const mockUpdatedLabel = {
@@ -249,6 +251,8 @@ describe("Email Label Service Tests", () => {
         .mockResolvedValueOnce(mockExistingLabel) // Check exists
         .mockResolvedValueOnce(null); // Check duplicate name
       mockPrisma.emailLabel.update.mockResolvedValue(mockUpdatedLabel);
+      // Mock for getting emails with this label (for IMAP sync)
+      mockPrisma.emailLabelAssignment.findMany.mockResolvedValue([]);
     });
 
     it("should throw NotFoundError if label does not exist", async () => {
@@ -300,6 +304,8 @@ describe("Email Label Service Tests", () => {
   describe("deleteLabel", () => {
     beforeEach(() => {
       mockPrisma.emailLabel.findFirst.mockResolvedValue({ id: "label-1" });
+      mockPrisma.emailLabel.findUnique.mockResolvedValue({ id: "label-1", name: "Important" });
+      mockPrisma.emailLabelAssignment.findMany.mockResolvedValue([]);
       mockPrisma.$transaction.mockImplementation(async (callback: any) => {
         return callback({
           emailLabel: { update: jest.fn() },

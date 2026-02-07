@@ -5,6 +5,7 @@ const mockPrisma = {
   email: {
     findMany: jest.fn(),
     findFirst: jest.fn(),
+    findUnique: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
     count: jest.fn(),
@@ -251,6 +252,7 @@ describe("Email Service Tests", () => {
     beforeEach(() => {
       mockPrisma.email.findFirst.mockResolvedValue({ id: "email-1" });
       mockPrisma.email.update.mockResolvedValue(mockUpdatedEmail);
+      mockPrisma.email.findUnique.mockResolvedValue(mockUpdatedEmail);
     });
 
     it("should throw NotFoundError if email does not exist", async () => {
