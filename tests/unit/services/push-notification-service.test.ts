@@ -1,5 +1,19 @@
 import { jest, describe, it, expect, beforeEach, afterEach } from "@jest/globals";
 
+// Mock environment utility to enable external services in tests
+jest.unstable_mockModule("../../../src/utils/environment.js", () => ({
+  __esModule: true,
+  isExternalServicesEnabled: jest.fn(() => true),
+  getEnvironment: jest.fn(() => "test"),
+  isTestEnvironment: jest.fn(() => true),
+  isProductionEnvironment: jest.fn(() => false),
+  isProduction: jest.fn(() => false),
+  isStaging: jest.fn(() => false),
+  isDevelopment: jest.fn(() => false),
+  isTest: jest.fn(() => true),
+  isProductionOrStaging: jest.fn(() => false),
+}));
+
 // Mock the Expo SDK
 const mockSendPushNotificationsAsync = jest.fn();
 const mockChunkPushNotifications = jest.fn((messages: any[]) => [messages]);

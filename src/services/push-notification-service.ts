@@ -10,6 +10,7 @@ import {
 } from "./db/auth/account-service.js";
 import { logger } from "../utils/logger.js";
 import { isNotificationEnabled } from "./notification-preference-service.js";
+import { isExternalServicesEnabled, getEnvironment } from "../utils/environment.js";
 
 // Create a new Expo SDK client
 const expo = new Expo();
@@ -66,11 +67,11 @@ export async function sendPushNotification(
   notification: PushNotificationData
 ): Promise<PushNotificationResult> {
   // Skip in development and test environments to avoid sending real notifications
-  if (["test", "development"].includes(process.env.NODE_ENV || "development")) {
+  if (!isExternalServicesEnabled()) {
     return {
       success: true,
       accountId,
-      error: `Push notifications skipped in ${process.env.NODE_ENV || "development"} environment`,
+      error: `Push notifications skipped in ${getEnvironment()} environment`,
     };
   }
 
@@ -186,11 +187,11 @@ export async function sendBulkPushNotifications(
   notifications: Array<{ accountId: string; data: PushNotificationData }>
 ): Promise<PushNotificationResult[]> {
   // Skip in development and test environments to avoid sending real notifications
-  if (["test", "development"].includes(process.env.NODE_ENV || "development")) {
+  if (!isExternalServicesEnabled()) {
     return notifications.map(n => ({
       success: true,
       accountId: n.accountId,
-      error: `Push notifications skipped in ${process.env.NODE_ENV || "development"} environment`,
+      error: `Push notifications skipped in ${getEnvironment()} environment`,
     }));
   }
 
