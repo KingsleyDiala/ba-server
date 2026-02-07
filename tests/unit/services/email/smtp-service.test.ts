@@ -19,6 +19,15 @@ jest.unstable_mockModule("../../../../src/services/email/email-encryption-servic
   decryptPassword: jest.fn((encrypted: string) => `decrypted_${encrypted}`),
 }));
 
+// Mock environment utility to enable external services in tests
+jest.unstable_mockModule("../../../../src/utils/environment.js", () => ({
+  __esModule: true,
+  isExternalServicesEnabled: jest.fn(() => true),
+  getEnvironment: jest.fn(() => "test"),
+  isTestEnvironment: jest.fn(() => true),
+  isProductionEnvironment: jest.fn(() => false),
+}));
+
 // Mock Prisma client
 const mockPrisma = {
   emailAccount: {

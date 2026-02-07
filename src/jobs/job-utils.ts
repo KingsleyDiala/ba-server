@@ -371,14 +371,17 @@ export async function executeJob<T extends Record<string, unknown>>(
  * Create and schedule a cron job with consistent configuration
  */
 export function scheduleJob(config: JobConfig, executor: () => Promise<void>): ScheduledTask {
-  logJob(config.name, "Initializing job...", {
-    schedule: `${config.schedule} (${config.scheduleDescription})`,
-    timezone: config.timezone ?? DEFAULT_TIMEZONE,
+  const timezone = config.timezone ?? DEFAULT_TIMEZONE;
+
+  logger.info(`[${config.name}] Initializing job`, {
+    schedule: config.schedule,
+    scheduleDescription: config.scheduleDescription,
+    timezone,
   });
 
   const task = cron.schedule(config.schedule, executor, {
     scheduled: true,
-    timezone: config.timezone ?? DEFAULT_TIMEZONE,
+    timezone,
     name: config.name,
   });
 

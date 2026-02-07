@@ -200,7 +200,7 @@ async function sendDigestEmail(
 
   for (const email of adminEmails) {
     try {
-      const { data, error } = await resend.emails.send({
+      const { error } = await resend.emails.send({
         from: env.RESEND_FROM_EMAIL,
         to: email,
         subject,
@@ -216,10 +216,6 @@ async function sendDigestEmail(
       }
 
       emailsSent++;
-      logger.info("[lesson-rating-digest] Digest email sent", {
-        email: email.substring(0, 3) + "***",
-        messageId: data?.id,
-      });
     } catch (error) {
       logger.error(`[lesson-rating-digest] Failed to send email`, {
         email: email.substring(0, 3) + "***",

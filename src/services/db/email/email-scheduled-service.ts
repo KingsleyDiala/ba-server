@@ -183,7 +183,7 @@ async function createScheduledEmail(data: CreateScheduledEmailInput) {
 
   // Ensure scheduled_for is in the future
   if (new Date(data.scheduled_for) <= new Date()) {
-    throw new BadRequestError("Scheduled time must be in the future");
+    throw new BadRequestError(serviceMessages.custom("email.scheduled_time_past"));
   }
 
   const scheduledEmail = await (prisma as any).scheduledEmail.create({
@@ -324,7 +324,7 @@ async function updateScheduledEmail(id: string, data: UpdateScheduledEmailInput)
   if (data.scheduled_for !== undefined) {
     // Ensure scheduled_for is in the future
     if (new Date(data.scheduled_for) <= new Date()) {
-      throw new BadRequestError("Scheduled time must be in the future");
+      throw new BadRequestError(serviceMessages.custom("email.scheduled_time_past"));
     }
     updateData.scheduled_for = new Date(data.scheduled_for);
   }

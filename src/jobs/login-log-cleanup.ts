@@ -41,13 +41,10 @@ export async function executeLoginLogCleanup(): Promise<{
 }> {
   try {
     const retentionDays = getRetentionDays();
-    logger.info("Starting login log cleanup job", { retentionDays });
 
     // Calculate cutoff date
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
-
-    logger.info("Deleting login logs", { cutoffDate: cutoffDate.toISOString() });
 
     // Find logs to be deleted for audit purposes
     const logsToDelete = await prisma.loginLog.findMany({
@@ -68,8 +65,6 @@ export async function executeLoginLogCleanup(): Promise<{
       logger.info("No login logs to delete");
       return { success: true, deletedCount: 0, retentionDays };
     }
-
-    logger.info("Found login logs to delete", { count: logsToDelete.length });
 
     // Delete the logs
     const deleteResult = await prisma.loginLog.deleteMany({
@@ -105,8 +100,6 @@ export async function executeLoginLogCleanup(): Promise<{
       logger.error("Failed to create audit log", auditError as Error);
       // Don't fail the main operation if audit logging fails
     }
-
-    logger.info("Successfully deleted login logs", { deletedCount: deleteResult.count });
 
     return {
       success: true,
@@ -155,7 +148,8 @@ export function startLoginLogCleanupJob(): void {
   }
 
   try {
-    const retentionDays = getRetentionDays();
+    // Get retention days from environment (validated at job start)
+    getRetentionDays();
 
     // Schedule job to run daily at 01:00 UTC
     loginLogCleanupTask = cron.schedule(
@@ -169,11 +163,6 @@ export function startLoginLogCleanupJob(): void {
         name: "login-log-cleanup", // Named task for better management
       }
     );
-
-    logger.info("Login log cleanup job scheduled successfully", {
-      schedule: "daily at 01:00 UTC",
-      retentionDays,
-    });
   } catch (error) {
     logger.error("Failed to start login log cleanup job", error as Error);
   }

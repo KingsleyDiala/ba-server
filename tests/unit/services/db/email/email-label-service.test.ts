@@ -12,6 +12,14 @@ jest.unstable_mockModule("../../../../../src/services/db/email/email-service.js"
   checkEmailExists: jest.fn(),
 }));
 
+// Mock IMAP service to prevent real IMAP calls during tests
+jest.unstable_mockModule("../../../../../src/services/email/imap-service.js", () => ({
+  __esModule: true,
+  addImapKeywords: jest.fn().mockResolvedValue({ success: true }),
+  removeImapKeywords: jest.fn().mockResolvedValue({ success: true }),
+  updateImapKeyword: jest.fn().mockResolvedValue({ success: true }),
+}));
+
 // Mock Prisma client
 const mockPrisma = {
   emailLabel: {

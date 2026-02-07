@@ -13,6 +13,7 @@ import { NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import { EmailFolder, Prisma } from "@prisma/client";
 import { createLabel, assignLabelsToEmail } from "@/services/db/email/email-label-service.js";
+import { isExternalServicesEnabled, getEnvironment } from "@/utils/environment.js";
 
 // =============================================================================
 // Types
@@ -336,6 +337,20 @@ export async function syncMailbox(
   options: SyncEmailsOptions = {}
 ): Promise<SyncEmailsResult> {
   const { folder = "INBOX", since, limit = 100 } = options;
+
+  // Environment check: Only sync emails in production and staging
+  if (!isExternalServicesEnabled()) {
+    logger.info(`[IMAP] Email sync skipped in ${getEnvironment()} environment`, {
+      emailAccountId,
+      folder,
+    });
+    return {
+      synced: 0,
+      errors: [
+        `Email sync is disabled in ${getEnvironment()} environment. This feature only runs in production and staging.`,
+      ],
+    };
+  }
 
   logger.info("Starting mailbox sync", {
     emailAccountId,
@@ -728,6 +743,17 @@ export async function syncAllFolders(emailAccountId: string): Promise<{
   totalSynced: number;
   folderResults: Record<string, SyncEmailsResult>;
 }> {
+  // Environment check: Only sync emails in production and staging
+  if (!isExternalServicesEnabled()) {
+    logger.info(`[IMAP] Full email sync skipped in ${getEnvironment()} environment`, {
+      emailAccountId,
+    });
+    return {
+      totalSynced: 0,
+      folderResults: {},
+    };
+  }
+
   logger.info("Starting full email sync", { emailAccountId });
 
   const folderResults: Record<string, SyncEmailsResult> = {};
@@ -1497,7 +1523,7 @@ export async function addImapKeywords(
             imap_port: true,
             imap_secure: true,
             email_address: true,
-            imap_password: true,
+            imap_password_encrypted: true,
           },
         },
       },
@@ -1510,7 +1536,7 @@ export async function addImapKeywords(
     }
 
     // Decrypt password and connect to IMAP
-    const decryptedPassword = decryptPassword(email.email_account.imap_password);
+    const decryptedPassword = decryptPassword(email.email_account.imap_password_encrypted);
     const client = new ImapFlow({
       host: email.email_account.imap_host,
       port: email.email_account.imap_port,
@@ -1542,7 +1568,9 @@ export async function addImapKeywords(
             /* Try next */
           }
         }
-        if (!opened) throw folderError;
+        if (!opened) {
+          throw folderError;
+        }
       }
 
       // Convert label names to IMAP keywords (prefix with $)
@@ -1607,7 +1635,7 @@ export async function removeImapKeywords(
             imap_port: true,
             imap_secure: true,
             email_address: true,
-            imap_password: true,
+            imap_password_encrypted: true,
           },
         },
       },
@@ -1619,7 +1647,7 @@ export async function removeImapKeywords(
     }
 
     // Decrypt password and connect to IMAP
-    const decryptedPassword = decryptPassword(email.email_account.imap_password);
+    const decryptedPassword = decryptPassword(email.email_account.imap_password_encrypted);
     const client = new ImapFlow({
       host: email.email_account.imap_host,
       port: email.email_account.imap_port,
@@ -1651,7 +1679,9 @@ export async function removeImapKeywords(
             /* Try next */
           }
         }
-        if (!opened) throw folderError;
+        if (!opened) {
+          throw folderError;
+        }
       }
 
       // Convert label names to IMAP keywords (prefix with $)

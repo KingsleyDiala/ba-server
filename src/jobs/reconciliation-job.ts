@@ -137,21 +137,19 @@ export async function triggerReconciliationManually(triggeredById?: string): Pro
 }> {
   const startTime = Date.now();
 
-  try {
-    logger.info(`[${JOB_CONFIG.name}] Manual reconciliation triggered`, {
-      triggeredById,
-    });
+  logger.info(`[${JOB_CONFIG.name}] Manual reconciliation triggered`, {
+    triggeredById: triggeredById ?? "unknown",
+  });
 
+  try {
     // Run reconciliation with MANUAL trigger
     const run = await runFullReconciliation(ReconciliationTrigger.MANUAL, triggeredById);
-
-    const durationMs = Date.now() - startTime;
 
     logger.info(`[${JOB_CONFIG.name}] Manual reconciliation completed`, {
       runId: run.id,
       entitiesChecked: run.entities_checked,
       discrepanciesFound: run.discrepancies_found,
-      durationMs,
+      durationMs: Date.now() - startTime,
     });
 
     return {
@@ -161,13 +159,11 @@ export async function triggerReconciliationManually(triggeredById?: string): Pro
       discrepanciesFound: run.discrepancies_found,
     };
   } catch (error) {
-    const durationMs = Date.now() - startTime;
-
     logger.error(`[${JOB_CONFIG.name}] Manual reconciliation failed`, {
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
       triggeredById,
-      durationMs,
+      durationMs: Date.now() - startTime,
     });
 
     return {
