@@ -38,6 +38,7 @@ export function isJobsEnabled(): boolean {
   const environment = process.env.NODE_ENV as string | undefined;
 
   // Only enable jobs in production and staging environments
+  // Prevents jobs from running during local development and testing
   return environment === "production" || environment === "staging";
 }
 

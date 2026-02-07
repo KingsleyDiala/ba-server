@@ -75,7 +75,7 @@ interface FrontendUpdateEmailAccountData {
  * Transform database email account model to frontend format
  * Maps: email_address -> email, is_active -> status, etc.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+
 function transformEmailAccountForFrontend(account: any) {
   return {
     id: account.id,
@@ -225,7 +225,7 @@ export const updateExistingEmailAccount = expressAsyncHandler(
     const frontendData = req.body as FrontendUpdateEmailAccountData;
 
     // Build update data, only including fields that are provided
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
     const serviceData: Record<string, any> = {};
 
     if (frontendData.name !== undefined) {

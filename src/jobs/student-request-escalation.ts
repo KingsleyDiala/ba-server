@@ -27,11 +27,6 @@ async function executeStudentRequestEscalation(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
-    logger.info("Student request escalation completed", {
-      requestsEscalated: escalatedCount,
-      durationMs: duration,
-    });
-
     // Log the operation for audit purposes (only if any were escalated)
     if (escalatedCount > 0) {
       try {
@@ -82,11 +77,6 @@ async function executeStudentRequestEscalation(): Promise<void> {
  * Start the student request escalation cron job
  */
 export function startStudentRequestEscalationJob(): void {
-  logger.info("Initializing student request escalation job", {
-    schedule: SCHEDULE,
-    timezone: "Europe/Berlin",
-  });
-
   // Schedule the job
   cron.schedule(SCHEDULE, executeStudentRequestEscalation, {
     scheduled: true,
@@ -94,7 +84,7 @@ export function startStudentRequestEscalationJob(): void {
     name: "student-request-escalation",
   });
 
-  logger.info("Student request escalation job scheduled successfully");
+  logger.info("Student request escalation job started");
 }
 
 /**

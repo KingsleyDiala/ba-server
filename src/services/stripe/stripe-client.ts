@@ -9,6 +9,7 @@ import prisma from "../../prismaClient.js";
 import { decrypt } from "../../utils/crypto-utils.js";
 import { AppError } from "../../middleware/appError.js";
 import { logger } from "../../utils/logger.js";
+import { isProduction, getEnvironment } from "../../utils/environment.js";
 
 // Stripe API version - use a specific version for stability
 const STRIPE_API_VERSION = "2025-12-15.clover" as const;
@@ -270,6 +271,27 @@ export async function validateStripeEnabled(): Promise<void> {
 
   if (!config.publishableKey) {
     throw new AppError("Stripe is not fully configured", 500);
+  }
+
+  // Environment safety check: Ensure test mode in non-production environments
+  const environment = getEnvironment();
+  if (!isProduction() && !config.testMode) {
+    logger.error(`[STRIPE] Live Stripe keys detected in ${environment} environment`, {
+      environment,
+      testMode: config.testMode,
+    });
+    throw new AppError(
+      `Stripe live mode is not allowed in ${environment} environment. Please use test mode.`,
+      500
+    );
+  }
+
+  if (isProduction() && config.testMode) {
+    logger.warn("[STRIPE] Test mode enabled in production environment", {
+      environment,
+      testMode: config.testMode,
+    });
+    // Note: This is a warning, not an error, as some production environments might use test mode intentionally
   }
 }
 

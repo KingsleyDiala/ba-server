@@ -9,6 +9,7 @@ import { decryptPassword } from "./email-encryption-service.js";
 import { NotFoundError } from "../../middleware/appError.js";
 import { serviceMessages } from "../../utils/service-translation-helper.js";
 import { logger } from "../../utils/logger.js";
+import { isExternalServicesEnabled, getEnvironment } from "../../utils/environment.js";
 
 // =============================================================================
 // Types
@@ -156,6 +157,19 @@ export async function testSmtpConnection(config: SmtpConfig): Promise<TestSmtpCo
  */
 export async function sendEmail(options: SendEmailOptions): Promise<SendEmailResult> {
   const { emailAccountId, to, cc, bcc, subject, html, text, attachments } = options;
+
+  // Environment check: Only send emails in production and staging
+  if (!isExternalServicesEnabled()) {
+    logger.info(`[SMTP] Email sending skipped in ${getEnvironment()} environment`, {
+      to,
+      subject,
+      emailAccountId,
+    });
+    return {
+      success: false,
+      error: `Email sending is disabled in ${getEnvironment()} environment. This feature only runs in production and staging.`,
+    };
+  }
 
   try {
     // Fetch the email account configuration

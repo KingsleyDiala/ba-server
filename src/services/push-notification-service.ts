@@ -65,9 +65,13 @@ export async function sendPushNotification(
   accountId: string,
   notification: PushNotificationData
 ): Promise<PushNotificationResult> {
-  // Skip in test mode to avoid async operations interfering with test cleanup
-  if (process.env.NODE_ENV === "test") {
-    return { success: true, accountId, error: "Skipped in test mode" };
+  // Skip in development and test environments to avoid sending real notifications
+  if (["test", "development"].includes(process.env.NODE_ENV || "development")) {
+    return {
+      success: true,
+      accountId,
+      error: `Push notifications skipped in ${process.env.NODE_ENV || "development"} environment`,
+    };
   }
 
   try {
@@ -181,6 +185,15 @@ export async function sendPushNotification(
 export async function sendBulkPushNotifications(
   notifications: Array<{ accountId: string; data: PushNotificationData }>
 ): Promise<PushNotificationResult[]> {
+  // Skip in development and test environments to avoid sending real notifications
+  if (["test", "development"].includes(process.env.NODE_ENV || "development")) {
+    return notifications.map(n => ({
+      success: true,
+      accountId: n.accountId,
+      error: `Push notifications skipped in ${process.env.NODE_ENV || "development"} environment`,
+    }));
+  }
+
   if (notifications.length === 0) {
     return [];
   }

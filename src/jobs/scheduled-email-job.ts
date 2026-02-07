@@ -392,19 +392,13 @@ let scheduledTask: ScheduledTask | null = null;
  * Start the scheduled email cron job
  */
 export function startScheduledEmailJob(): void {
-  logger.info("[scheduled-email] Initializing scheduled email job", {
-    schedule: SCHEDULE,
-    maxEmailsPerRun: MAX_EMAILS_PER_RUN,
-    maxRetryAttempts: MAX_RETRY_ATTEMPTS,
-  });
-
   scheduledTask = cron.schedule(SCHEDULE, executeScheduledEmailJob, {
     scheduled: true,
     timezone: "UTC",
     name: JOB_NAME,
   });
 
-  logger.info("[scheduled-email] Scheduled email job started successfully");
+  logger.info("[scheduled-email] Job started (runs every minute)");
 }
 
 /**

@@ -27,11 +27,6 @@ async function executeBookingRequestExpiration(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
-    logger.info("Booking request expiration completed", {
-      requestsExpired: expiredCount,
-      durationMs: duration,
-    });
-
     // Log the operation for audit purposes (only if any were expired)
     if (expiredCount > 0) {
       try {
@@ -82,8 +77,6 @@ async function executeBookingRequestExpiration(): Promise<void> {
  * Start the booking request expiration cron job
  */
 export function startBookingRequestExpirationJob(): void {
-  logger.info("Initializing booking request expiration job", { schedule: SCHEDULE });
-
   // Schedule the job
   cron.schedule(SCHEDULE, executeBookingRequestExpiration, {
     scheduled: true,
@@ -91,7 +84,7 @@ export function startBookingRequestExpirationJob(): void {
     name: "booking-request-expiration",
   });
 
-  logger.info("Booking request expiration job scheduled successfully");
+  logger.info("Booking request expiration job started");
 }
 
 /**

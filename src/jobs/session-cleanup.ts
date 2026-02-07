@@ -30,11 +30,6 @@ async function executeSessionCleanup(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
-    logger.info("Session cleanup completed", {
-      sessionsDeleted: deletedCount,
-      durationMs: duration,
-    });
-
     // Log the cleanup operation for audit purposes
     try {
       await createAuditLogService({
@@ -81,11 +76,6 @@ async function executeSessionCleanup(): Promise<void> {
  * Start the session cleanup cron job
  */
 export function startSessionCleanupJob(): void {
-  logger.info("Initializing session cleanup job", {
-    schedule: SCHEDULE,
-    cleanupDays: CLEANUP_DAYS,
-  });
-
   // Schedule the job
   cron.schedule(SCHEDULE, executeSessionCleanup, {
     scheduled: true,
@@ -93,7 +83,7 @@ export function startSessionCleanupJob(): void {
     name: "session-cleanup",
   });
 
-  logger.info("Session cleanup job scheduled successfully");
+  logger.info("Session cleanup job started");
 }
 
 /**

@@ -116,13 +116,6 @@ async function executeInvoiceStatusJob(): Promise<{
 
     const duration = Date.now() - startTime;
 
-    logger.info("Invoice status job completed", {
-      processed: result.processed,
-      markedOverdue: result.markedOverdue,
-      errorsCount: result.errors.length,
-      durationMs: duration,
-    });
-
     // Log the job execution for audit purposes
     try {
       await createAuditLogService({
@@ -173,8 +166,6 @@ export function startInvoiceStatusJob(): void {
     logger.info("Invoice status job is already running");
     return;
   }
-
-  logger.info("Starting invoice status job scheduler", { schedule: SCHEDULE });
 
   scheduledTask = cron.schedule(SCHEDULE, async () => {
     try {

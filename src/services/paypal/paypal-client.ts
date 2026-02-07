@@ -8,6 +8,7 @@ import { decrypt } from "../../utils/crypto-utils.js";
 import { AppError } from "../../middleware/appError.js";
 import { logger } from "../../utils/logger.js";
 import prisma from "../../prismaClient.js";
+import { isProduction, getEnvironment } from "../../utils/environment.js";
 
 // ============================================================
 // Types
@@ -85,6 +86,31 @@ export async function validatePayPalEnabled(businessId: string): Promise<void> {
 
   if (!paymentSettings.paypal_client_id || !paymentSettings.paypal_secret_encrypted) {
     throw new AppError("PayPal is not fully configured", 500);
+  }
+
+  // Environment safety check: Ensure sandbox mode in non-production environments
+  const mode = (paymentSettings.paypal_mode as "sandbox" | "live") || "sandbox";
+  const environment = getEnvironment();
+
+  if (!isProduction() && mode === "live") {
+    logger.error(`[PAYPAL] Live PayPal mode detected in ${environment} environment`, {
+      environment,
+      mode,
+      businessId,
+    });
+    throw new AppError(
+      `PayPal live mode is not allowed in ${environment} environment. Please use sandbox mode.`,
+      500
+    );
+  }
+
+  if (isProduction() && mode === "sandbox") {
+    logger.warn("[PAYPAL] Sandbox mode enabled in production environment", {
+      environment,
+      mode,
+      businessId,
+    });
+    // Note: This is a warning, not an error, as some production environments might use sandbox mode intentionally
   }
 }
 

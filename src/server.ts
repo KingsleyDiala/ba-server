@@ -4,6 +4,10 @@ import { env } from "@/config/env.js";
 import { startAllJobs, stopAllJobs } from "./jobs/index.js";
 import { initializeSystemData } from "./utils/system-init.js";
 import { logger } from "./utils/logger.js";
+import {
+  startIdleForAllAccounts,
+  stopIdleForAllAccounts,
+} from "./services/email/imap-idle-service.js";
 
 // Initialize module
 const app = createServer();
@@ -20,12 +24,20 @@ if (process.env.NODE_ENV !== "test") {
         logger.info("System initialization completed");
         // Start cron jobs after system initialization
         startAllJobs();
+        // Start IMAP IDLE for all active email accounts
+        startIdleForAllAccounts().catch(error => {
+          logger.error("Failed to start IMAP IDLE connections", error as Error);
+        });
       })
       .catch(error => {
         logger.error("System initialization failed, but server will continue", error);
         // Still start cron jobs even if system initialization fails
         try {
           startAllJobs();
+          // Start IMAP IDLE even if system initialization fails
+          startIdleForAllAccounts().catch(idleError => {
+            logger.error("Failed to start IMAP IDLE connections", idleError as Error);
+          });
         } catch (jobError) {
           logger.error("Failed to start cron jobs", jobError as Error);
         }
@@ -34,6 +46,15 @@ if (process.env.NODE_ENV !== "test") {
 
   // Graceful shutdown
   process.on("SIGTERM", () => {
+    logger.info("SIGTERM signal received: closing HTTP server");
+
+    // Stop IMAP IDLE connections
+    try {
+      stopIdleForAllAccounts();
+    } catch (error) {
+      logger.error("Error stopping IMAP IDLE connections", error as Error);
+    }
+
     // Stop cron jobs
     try {
       stopAllJobs();
@@ -43,11 +64,21 @@ if (process.env.NODE_ENV !== "test") {
 
     // Close server
     server.close(() => {
+      logger.info("HTTP server closed");
       process.exit(0);
     });
   });
 
   process.on("SIGINT", () => {
+    logger.info("SIGINT signal received: closing HTTP server");
+
+    // Stop IMAP IDLE connections
+    try {
+      stopIdleForAllAccounts();
+    } catch (error) {
+      logger.error("Error stopping IMAP IDLE connections", error as Error);
+    }
+
     // Stop cron jobs
     try {
       stopAllJobs();
@@ -57,6 +88,7 @@ if (process.env.NODE_ENV !== "test") {
 
     // Close server
     server.close(() => {
+      logger.info("HTTP server closed");
       process.exit(0);
     });
   });

@@ -28,11 +28,6 @@ async function executeNotificationCleanup(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
-    logger.info("Notification cleanup completed", {
-      notificationsDeleted: deletedCount,
-      durationMs: duration,
-    });
-
     // Log the cleanup operation for audit purposes
     try {
       await createAuditLogService({
@@ -129,7 +124,6 @@ export const notificationCleanupJob = cron.schedule(SCHEDULE, executeNotificatio
  */
 export function startNotificationCleanupJob(): void {
   notificationCleanupJob.start();
-  logger.info("Notification cleanup job scheduled", { schedule: "runs at 01:00 UTC daily" });
 }
 
 /**

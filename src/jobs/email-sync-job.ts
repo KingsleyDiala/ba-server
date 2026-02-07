@@ -269,18 +269,13 @@ let scheduledTask: ScheduledTask | null = null;
  * Start the email sync cron job
  */
 export function startEmailSyncJob(): void {
-  logger.info("[email-sync] Initializing email sync job", {
-    schedule: SCHEDULE,
-    maxParallelSyncs: MAX_PARALLEL_SYNCS,
-  });
-
   scheduledTask = cron.schedule(SCHEDULE, executeEmailSync, {
     scheduled: true,
     timezone: "UTC",
     name: JOB_NAME,
   });
 
-  logger.info("[email-sync] Email sync job scheduled successfully");
+  logger.info("[email-sync] Job started (runs every 5 minutes)");
 }
 
 /**

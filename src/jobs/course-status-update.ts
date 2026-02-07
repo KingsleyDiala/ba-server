@@ -50,8 +50,6 @@ export async function executeCourseStatusUpdate(): Promise<{
       return { success: true, updatedCount: 0 };
     }
 
-    logger.info("Found courses to update", { count: expiredCourses.length });
-
     // Update courses to completed status
     const updatePromises = expiredCourses.map(course =>
       prisma.trainingCourse.update({
@@ -89,10 +87,6 @@ export async function executeCourseStatusUpdate(): Promise<{
       logger.error("Failed to create audit log", auditError as Error);
       // Don't fail the main operation if audit logging fails
     }
-
-    logger.info("Successfully updated courses to completed status", {
-      updatedCount: expiredCourses.length,
-    });
 
     return { success: true, updatedCount: expiredCourses.length };
   } catch (error) {
@@ -143,10 +137,6 @@ export function startCourseStatusUpdateJob(): void {
         name: "course-status-update", // Named task for better management
       }
     );
-
-    logger.info("Course status update job scheduled successfully", {
-      schedule: "daily at 00:00 UTC",
-    });
   } catch (error) {
     logger.error("Failed to start course status update job", error as Error);
   }

@@ -41,16 +41,6 @@ async function executePaymentReminderJob(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
-    logger.info("Consolidated payment reminder job completed", {
-      invoicesProcessed: result.processed,
-      recipientsEmailed: result.recipientsEmailed,
-      remindersCreated: result.remindersCreated,
-      emailsSent: result.emailsSent,
-      bookingsRestricted: result.bookingsRestricted,
-      errorsCount: result.errors.length,
-      durationMs: duration,
-    });
-
     if (result.errors.length > 0) {
       logger.error("Payment reminder job encountered errors", { errors: result.errors });
     }
@@ -106,8 +96,6 @@ export function startPaymentReminderJob(): void {
     logger.info("Payment reminder job is already running");
     return;
   }
-
-  logger.info("Starting payment reminder job scheduler", { schedule: SCHEDULE });
 
   scheduledTask = cron.schedule(SCHEDULE, async () => {
     try {

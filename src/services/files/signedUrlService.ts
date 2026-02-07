@@ -4,6 +4,8 @@ import prisma from "../../prismaClient.js";
 import { NotFoundError } from "@/middleware/appError.js";
 import { env } from "@/config/env.js";
 import { Readable } from "stream";
+import { logger } from "@/utils/logger.js";
+import { isDevelopment, isTest, getEnvironment } from "@/utils/environment.js";
 
 const s3Client = new S3Client({
   region: env.AWS_REGION,
@@ -12,6 +14,31 @@ const s3Client = new S3Client({
     secretAccessKey: env.AWS_SECRET_ACCESS_KEY!,
   },
 });
+
+// Validate S3 bucket configuration on startup
+(() => {
+  const bucketName = env.AWS_S3_PRIVATE_BUCKET_NAME;
+  const environment = getEnvironment();
+
+  if ((isDevelopment() || isTest()) && bucketName) {
+    // Check if bucket name suggests it's for production
+    const isProdBucket =
+      bucketName.toLowerCase().includes("prod") ||
+      bucketName.toLowerCase().includes("production") ||
+      (!bucketName.toLowerCase().includes("dev") &&
+        !bucketName.toLowerCase().includes("test") &&
+        !bucketName.toLowerCase().includes("staging"));
+
+    if (isProdBucket) {
+      logger.warn(`[S3] Potential production S3 bucket detected in ${environment} environment`, {
+        bucketName,
+        environment,
+        recommendation:
+          "Use separate S3 buckets for development, staging, and production environments to prevent data mixing",
+      });
+    }
+  }
+})();
 
 export async function getFileSignedUrl(fileId: string, expiresInSeconds = 60) {
   // Get file record from DB
