@@ -723,12 +723,13 @@ router.get(
 /**
  * PATCH /api/v1/email/scheduled/:id
  * Update a scheduled email (only PENDING emails can be updated)
- * Body: { to?: string[], cc?: string[], bcc?: string[], subject?: string, body_html?: string, scheduled_for?: string }
+ * Body: { to?: string[], cc?: string[], bcc?: string[], subject?: string, body_html?: string, scheduled_for?: string, attachments?: File[], keep_attachment_ids?: string[] }
  */
 router.patch(
   "/scheduled/:id",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  emailFileUpload,
   updateScheduledEmailById
 );
 

@@ -3,6 +3,11 @@ import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appE
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import { checkEmailAccountExists } from "./email-account-service.js";
 import { checkEmailExists } from "./email-service.js";
+import {
+  addImapKeywords,
+  removeImapKeywords,
+  updateImapKeyword,
+} from "@/services/email/imap-service.js";
 
 // =============================================================================
 // Types
@@ -59,10 +64,28 @@ async function checkLabelExists(id: string): Promise<boolean> {
 }
 
 /**
- * Validate hex color format
+ * Validate color format (hex or Tailwind class)
  */
 function isValidHexColor(color: string): boolean {
-  return /^#[0-9A-Fa-f]{6}$/.test(color);
+  // Allow hex colors: #RRGGBB or #RRGGBBAA (with alpha)
+  const hexPattern = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
+  // Allow Tailwind color classes: bg-{color}-{shade}
+  const tailwindPattern =
+    /^bg-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(50|100|200|300|400|500|600|700|800|900|950)$/;
+
+  return hexPattern.test(color) || tailwindPattern.test(color);
+}
+
+/**
+ * Normalize color value for storage
+ * - Hex colors are converted to uppercase
+ * - Tailwind classes are kept as-is (lowercase)
+ */
+function normalizeColor(color: string): string {
+  if (color.startsWith("#")) {
+    return color.toUpperCase();
+  }
+  return color; // Tailwind class, keep as-is
 }
 
 // =============================================================================
@@ -201,7 +224,7 @@ async function createLabel(data: CreateLabelInput) {
     data: {
       email_account_id: data.email_account_id,
       name: data.name.trim(),
-      color: data.color.toUpperCase(),
+      color: normalizeColor(data.color),
     },
     include: {
       email_account: {
@@ -221,9 +244,11 @@ async function createLabel(data: CreateLabelInput) {
  * Update an existing label
  */
 async function updateLabel(id: string, data: UpdateLabelInput) {
-  const label = await (prisma as any).emailLabel.findFirst({
+  const p = prisma as any;
+
+  const label = await p.emailLabel.findFirst({
     where: { id, deleted_at: null },
-    select: { id: true, email_account_id: true },
+    select: { id: true, email_account_id: true, name: true },
   });
 
   if (!label) {
@@ -237,7 +262,7 @@ async function updateLabel(id: string, data: UpdateLabelInput) {
 
   // Check for duplicate name if name is being changed
   if (data.name) {
-    const existingLabel = await (prisma as any).emailLabel.findFirst({
+    const existingLabel = await p.emailLabel.findFirst({
       where: {
         email_account_id: label.email_account_id,
         name: { equals: data.name, mode: "insensitive" },
@@ -251,11 +276,25 @@ async function updateLabel(id: string, data: UpdateLabelInput) {
     }
   }
 
-  const updatedLabel = await (prisma as any).emailLabel.update({
+  // Store old name for IMAP keyword update
+  const oldName = label.name;
+  const isNameChanged = data.name && data.name.trim() !== oldName;
+
+  // Get all emails with this label (for IMAP sync if name changed)
+  let emailIds: string[] = [];
+  if (isNameChanged) {
+    const assignments = await p.emailLabelAssignment.findMany({
+      where: { label_id: id },
+      select: { email_id: true },
+    });
+    emailIds = assignments.map((a: any) => a.email_id);
+  }
+
+  const updatedLabel = await p.emailLabel.update({
     where: { id },
     data: {
       ...(data.name !== undefined && { name: data.name.trim() }),
-      ...(data.color !== undefined && { color: data.color.toUpperCase() }),
+      ...(data.color !== undefined && { color: normalizeColor(data.color) }),
     },
     include: {
       email_account: {
@@ -267,6 +306,16 @@ async function updateLabel(id: string, data: UpdateLabelInput) {
       },
     },
   });
+
+  // Sync label rename to IMAP keywords (two-way sync)
+  // This happens after the database update to not block the operation
+  if (isNameChanged && emailIds.length > 0) {
+    const newName = data.name!.trim();
+    // Update keyword on all emails in parallel (best-effort)
+    await Promise.allSettled(
+      emailIds.map((emailId: string) => updateImapKeyword(emailId, oldName, newName))
+    );
+  }
 
   return updatedLabel;
 }
@@ -280,9 +329,23 @@ async function deleteLabel(id: string): Promise<void> {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Label"));
   }
 
-  // Use transaction to ensure atomicity
+  const p = prisma as any;
 
-  await (prisma as any).$transaction(async (tx: any) => {
+  // Get label info and all emails that have this label (for IMAP sync)
+  const label = await p.emailLabel.findUnique({
+    where: { id },
+    select: { name: true },
+  });
+
+  const assignments = await p.emailLabelAssignment.findMany({
+    where: { label_id: id },
+    select: { email_id: true },
+  });
+
+  const emailIds = assignments.map((a: any) => a.email_id);
+
+  // Use transaction to ensure atomicity
+  await p.$transaction(async (tx: any) => {
     // Soft delete the label
     await tx.emailLabel.update({
       where: { id },
@@ -294,6 +357,16 @@ async function deleteLabel(id: string): Promise<void> {
       where: { label_id: id },
     });
   });
+
+  // Sync removal to IMAP keywords for all affected emails (two-way sync)
+  // This happens after the transaction to not block the database operation
+  if (label && emailIds.length > 0) {
+    const labelName = label.name;
+    // Remove keyword from all emails in parallel (best-effort)
+    await Promise.allSettled(
+      emailIds.map((emailId: string) => removeImapKeywords(emailId, [labelName]))
+    );
+  }
 }
 
 /**
@@ -382,6 +455,19 @@ async function assignLabelsToEmail(emailId: string, labelIds: string[]): Promise
       })),
       skipDuplicates: true,
     });
+
+    // Sync new labels to IMAP keywords (two-way sync)
+    // Get label names for the newly assigned labels
+    const newLabels = await p.emailLabel.findMany({
+      where: { id: { in: newLabelIds } },
+      select: { name: true },
+    });
+
+    const labelNames = newLabels.map((label: any) => label.name);
+    if (labelNames.length > 0) {
+      // Best-effort sync - don't fail if IMAP sync fails
+      await addImapKeywords(emailId, labelNames);
+    }
   }
 }
 
@@ -389,12 +475,33 @@ async function assignLabelsToEmail(emailId: string, labelIds: string[]): Promise
  * Remove labels from an email
  */
 async function removeLabelsFromEmail(emailId: string, labelIds: string[]): Promise<void> {
-  await (prisma as any).emailLabelAssignment.deleteMany({
+  if (!labelIds || labelIds.length === 0) {
+    return;
+  }
+
+  const p = prisma as any;
+
+  // Get label names before removing (for IMAP sync)
+  const labels = await p.emailLabel.findMany({
+    where: { id: { in: labelIds } },
+    select: { name: true },
+  });
+
+  const labelNames = labels.map((label: any) => label.name);
+
+  // Remove from database
+  await p.emailLabelAssignment.deleteMany({
     where: {
       email_id: emailId,
       label_id: { in: labelIds },
     },
   });
+
+  // Sync removal to IMAP keywords (two-way sync)
+  if (labelNames.length > 0) {
+    // Best-effort sync - don't fail if IMAP sync fails
+    await removeImapKeywords(emailId, labelNames);
+  }
 }
 
 /**

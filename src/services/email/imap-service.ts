@@ -12,6 +12,7 @@ import prisma from "../../prismaClient.js";
 import { NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import { EmailFolder, Prisma } from "@prisma/client";
+import { createLabel, assignLabelsToEmail } from "@/services/db/email/email-label-service.js";
 
 // =============================================================================
 // Types
@@ -413,13 +414,17 @@ export async function syncMailbox(
     // Fetch message list
     const messages: FetchMessageObject[] = [];
     try {
-      for await (const message of client.fetch(uidRange, {
+      // ImapFlow supports keywords but TypeScript types don't include it yet
+      const fetchOptions = {
         envelope: true,
         flags: true,
+        keywords: true,
         uid: true,
         bodyStructure: true,
         source: true,
-      })) {
+      } as any;
+
+      for await (const message of client.fetch(uidRange, fetchOptions)) {
         messages.push(message);
         if (messages.length >= limit) {
           break;
@@ -515,6 +520,102 @@ function getAlternativeFolderNames(folder: string): string[] {
 }
 
 /**
+ * Sync IMAP keywords to email labels
+ * Extracts custom IMAP keywords (prefixed with $) and creates/assigns corresponding labels
+ *
+ * @param emailAccountId - The email account ID
+ * @param emailId - The email ID to assign labels to
+ * @param keywords - Set of IMAP keywords from the message
+ */
+async function syncKeywordsToLabels(
+  emailAccountId: string,
+  emailId: string,
+  keywords: Set<string> | undefined
+): Promise<void> {
+  if (!keywords || keywords.size === 0) {
+    return;
+  }
+
+  // Extract custom keywords (those starting with $)
+  // Standard IMAP flags like \Seen, \Flagged are already handled separately
+  const customKeywords = Array.from(keywords)
+    .filter(k => k.startsWith("$"))
+    .map(k => k.substring(1)); // Remove $ prefix
+
+  if (customKeywords.length === 0) {
+    return;
+  }
+
+  logger.debug("Processing IMAP keywords", {
+    emailId,
+    keywords: customKeywords,
+  });
+
+  // Find or create labels for each keyword
+  const labelIds: string[] = [];
+
+  for (const keywordName of customKeywords) {
+    try {
+      // Check if label already exists for this email account
+      const existingLabel = await (prisma as any).emailLabel.findFirst({
+        where: {
+          email_account_id: emailAccountId,
+          name: { equals: keywordName, mode: "insensitive" },
+          deleted_at: null,
+        },
+      });
+
+      if (existingLabel) {
+        labelIds.push(existingLabel.id);
+      } else {
+        // Create new label with a default color
+        // Using a hash-based color generation for consistency
+        const colorHash = keywordName.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
+        const hue = colorHash % 360;
+        const color = `#${Math.floor((hue / 360) * 16777215)
+          .toString(16)
+          .padStart(6, "0")
+          .toUpperCase()}`;
+
+        const newLabel = await createLabel({
+          email_account_id: emailAccountId,
+          name: keywordName,
+          color: color,
+        });
+
+        labelIds.push(newLabel.id);
+        logger.debug("Created new label from IMAP keyword", {
+          labelName: keywordName,
+          labelId: newLabel.id,
+        });
+      }
+    } catch (error) {
+      // Log but don't fail - label sync is not critical
+      logger.warn("Failed to create/find label for keyword", {
+        keyword: keywordName,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  // Assign labels to email
+  if (labelIds.length > 0) {
+    try {
+      await assignLabelsToEmail(emailId, labelIds);
+      logger.debug("Assigned labels from IMAP keywords", {
+        emailId,
+        labelCount: labelIds.length,
+      });
+    } catch (error) {
+      logger.warn("Failed to assign labels to email", {
+        emailId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+}
+
+/**
  * Process a fetched message and save it to the database
  */
 async function processAndSaveEmail(
@@ -557,6 +658,10 @@ async function processAndSaveEmail(
         is_flagged: flags.has("\\Flagged"),
       },
     });
+
+    // Sync IMAP keywords to labels
+    await syncKeywordsToLabels(emailAccountId, existing.id, (message as any).keywords);
+
     return;
   }
 
@@ -608,6 +713,9 @@ async function processAndSaveEmail(
       count: attachmentData.length,
     });
   }
+
+  // Sync IMAP keywords to labels
+  await syncKeywordsToLabels(emailAccountId, email.id, (message as any).keywords);
 }
 
 /**
@@ -1352,4 +1460,258 @@ export async function syncFolder(
   options: Omit<SyncEmailsOptions, "folder"> = {}
 ): Promise<SyncEmailsResult> {
   return syncMailbox(emailAccountId, { ...options, folder: folderName });
+}
+
+// =============================================================================
+// IMAP Keyword Management (Two-Way Sync)
+// =============================================================================
+
+/**
+ * Add IMAP keywords to an email on the server
+ * Used when labels are assigned to an email
+ *
+ * @param emailId - The email ID in the database
+ * @param labelNames - Array of label names to add as keywords (e.g., ['Work', 'Important'])
+ * @returns Success status and any errors
+ */
+export async function addImapKeywords(
+  emailId: string,
+  labelNames: string[]
+): Promise<{ success: boolean; error?: string }> {
+  if (!labelNames || labelNames.length === 0) {
+    return { success: true };
+  }
+
+  try {
+    // Get email details
+    const email = await (prisma as any).email.findUnique({
+      where: { id: emailId },
+      select: {
+        imap_uid: true,
+        folder: true,
+        email_account_id: true,
+        email_account: {
+          select: {
+            id: true,
+            imap_host: true,
+            imap_port: true,
+            imap_secure: true,
+            email_address: true,
+            imap_password: true,
+          },
+        },
+      },
+    });
+
+    if (!email || !email.imap_uid) {
+      // Email might be locally created (sent email) - skip IMAP sync
+      logger.debug("Email has no IMAP UID, skipping keyword sync", { emailId });
+      return { success: true };
+    }
+
+    // Decrypt password and connect to IMAP
+    const decryptedPassword = decryptPassword(email.email_account.imap_password);
+    const client = new ImapFlow({
+      host: email.email_account.imap_host,
+      port: email.email_account.imap_port,
+      secure: email.email_account.imap_secure,
+      auth: {
+        user: email.email_account.email_address,
+        pass: decryptedPassword,
+      },
+      logger: false,
+    });
+
+    await client.connect();
+
+    try {
+      // Open the mailbox where the email is located
+      let openedFolder = email.folder;
+      try {
+        await client.mailboxOpen(email.folder);
+      } catch (folderError) {
+        const alternatives = getAlternativeFolderNames(email.folder);
+        let opened = false;
+        for (const alt of alternatives) {
+          try {
+            await client.mailboxOpen(alt);
+            openedFolder = alt;
+            opened = true;
+            break;
+          } catch {
+            /* Try next */
+          }
+        }
+        if (!opened) throw folderError;
+      }
+
+      // Convert label names to IMAP keywords (prefix with $)
+      const keywords = labelNames.map(name => `$${name}`);
+
+      // Add keywords to the message
+      await client.messageFlagsAdd(email.imap_uid, keywords, { uid: true });
+
+      logger.debug("Added IMAP keywords to email", {
+        emailId,
+        uid: email.imap_uid,
+        folder: openedFolder,
+        keywords,
+      });
+
+      await client.logout();
+      return { success: true };
+    } catch (error) {
+      await client.logout();
+      throw error;
+    }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.warn("Failed to add IMAP keywords", {
+      emailId,
+      labelNames,
+      error: errorMessage,
+    });
+    // Don't fail the whole operation - IMAP sync is best-effort
+    return { success: false, error: errorMessage };
+  }
+}
+
+/**
+ * Remove IMAP keywords from an email on the server
+ * Used when labels are removed from an email
+ *
+ * @param emailId - The email ID in the database
+ * @param labelNames - Array of label names to remove as keywords
+ * @returns Success status and any errors
+ */
+export async function removeImapKeywords(
+  emailId: string,
+  labelNames: string[]
+): Promise<{ success: boolean; error?: string }> {
+  if (!labelNames || labelNames.length === 0) {
+    return { success: true };
+  }
+
+  try {
+    // Get email details
+    const email = await (prisma as any).email.findUnique({
+      where: { id: emailId },
+      select: {
+        imap_uid: true,
+        folder: true,
+        email_account_id: true,
+        email_account: {
+          select: {
+            id: true,
+            imap_host: true,
+            imap_port: true,
+            imap_secure: true,
+            email_address: true,
+            imap_password: true,
+          },
+        },
+      },
+    });
+
+    if (!email || !email.imap_uid) {
+      logger.debug("Email has no IMAP UID, skipping keyword sync", { emailId });
+      return { success: true };
+    }
+
+    // Decrypt password and connect to IMAP
+    const decryptedPassword = decryptPassword(email.email_account.imap_password);
+    const client = new ImapFlow({
+      host: email.email_account.imap_host,
+      port: email.email_account.imap_port,
+      secure: email.email_account.imap_secure,
+      auth: {
+        user: email.email_account.email_address,
+        pass: decryptedPassword,
+      },
+      logger: false,
+    });
+
+    await client.connect();
+
+    try {
+      // Open the mailbox where the email is located
+      let openedFolder = email.folder;
+      try {
+        await client.mailboxOpen(email.folder);
+      } catch (folderError) {
+        const alternatives = getAlternativeFolderNames(email.folder);
+        let opened = false;
+        for (const alt of alternatives) {
+          try {
+            await client.mailboxOpen(alt);
+            openedFolder = alt;
+            opened = true;
+            break;
+          } catch {
+            /* Try next */
+          }
+        }
+        if (!opened) throw folderError;
+      }
+
+      // Convert label names to IMAP keywords (prefix with $)
+      const keywords = labelNames.map(name => `$${name}`);
+
+      // Remove keywords from the message
+      await client.messageFlagsRemove(email.imap_uid, keywords, { uid: true });
+
+      logger.debug("Removed IMAP keywords from email", {
+        emailId,
+        uid: email.imap_uid,
+        folder: openedFolder,
+        keywords,
+      });
+
+      await client.logout();
+      return { success: true };
+    } catch (error) {
+      await client.logout();
+      throw error;
+    }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.warn("Failed to remove IMAP keywords", {
+      emailId,
+      labelNames,
+      error: errorMessage,
+    });
+    return { success: false, error: errorMessage };
+  }
+}
+
+/**
+ * Update IMAP keywords for an email (replaces all keywords)
+ * Used when label rename occurs
+ *
+ * @param emailId - The email ID in the database
+ * @param oldLabelName - The old label name to replace
+ * @param newLabelName - The new label name
+ * @returns Success status and any errors
+ */
+export async function updateImapKeyword(
+  emailId: string,
+  oldLabelName: string,
+  newLabelName: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    // Remove old keyword and add new one
+    await removeImapKeywords(emailId, [oldLabelName]);
+    await addImapKeywords(emailId, [newLabelName]);
+
+    return { success: true };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.warn("Failed to update IMAP keyword", {
+      emailId,
+      oldLabelName,
+      newLabelName,
+      error: errorMessage,
+    });
+    return { success: false, error: errorMessage };
+  }
 }

@@ -29,7 +29,24 @@ export const scheduleEmail = expressAsyncHandler(async (req: Request, res: Respo
   const language = getLanguageFromReq(req);
   const { tSuccess, tError } = createTranslationHelpers(language);
 
-  const { email_account_id, to, cc, bcc, subject, body_html, scheduled_for } = req.body;
+  const { email_account_id, subject, body_html, scheduled_for } = req.body;
+
+  // Parse arrays if they were stringified (happens with FormData uploads)
+  const to = req.body.to
+    ? typeof req.body.to === "string"
+      ? JSON.parse(req.body.to)
+      : req.body.to
+    : undefined;
+  const cc = req.body.cc
+    ? typeof req.body.cc === "string"
+      ? JSON.parse(req.body.cc)
+      : req.body.cc
+    : undefined;
+  const bcc = req.body.bcc
+    ? typeof req.body.bcc === "string"
+      ? JSON.parse(req.body.bcc)
+      : req.body.bcc
+    : undefined;
 
   // Validate email_account_id
   if (!email_account_id) {
@@ -65,6 +82,10 @@ export const scheduleEmail = expressAsyncHandler(async (req: Request, res: Respo
     throw new BadRequestError(tError("validation.field_required", { field: "scheduled_for" }));
   }
 
+  // Handle file attachments
+  const files = req.files?.attachments;
+  const attachments = files ? (Array.isArray(files) ? files : [files]) : [];
+
   const scheduledEmail = await createScheduledEmail({
     email_account_id,
     created_by_account_id: account.id,
@@ -74,6 +95,7 @@ export const scheduleEmail = expressAsyncHandler(async (req: Request, res: Respo
     subject,
     body_html,
     scheduled_for: new Date(scheduled_for),
+    attachments,
   });
 
   res.status(201).json({
@@ -167,7 +189,24 @@ export const updateScheduledEmailById = expressAsyncHandler(async (req: Request,
   const { tSuccess, tError } = createTranslationHelpers(language);
 
   const { id } = req.params;
-  const { to, cc, bcc, subject, body_html, scheduled_for } = req.body;
+  const { subject, body_html, scheduled_for, keep_attachment_ids } = req.body;
+
+  // Parse arrays if they were stringified (happens with FormData uploads)
+  const to = req.body.to
+    ? typeof req.body.to === "string"
+      ? JSON.parse(req.body.to)
+      : req.body.to
+    : undefined;
+  const cc = req.body.cc
+    ? typeof req.body.cc === "string"
+      ? JSON.parse(req.body.cc)
+      : req.body.cc
+    : undefined;
+  const bcc = req.body.bcc
+    ? typeof req.body.bcc === "string"
+      ? JSON.parse(req.body.bcc)
+      : req.body.bcc
+    : undefined;
 
   if (!id) {
     throw new BadRequestError(tError("validation.field_required", { field: "Scheduled email ID" }));
@@ -188,6 +227,10 @@ export const updateScheduledEmailById = expressAsyncHandler(async (req: Request,
     throw new ForbiddenError(tError("email.access_denied"));
   }
 
+  // Handle file attachments
+  const files = req.files?.attachments;
+  const attachments = files ? (Array.isArray(files) ? files : [files]) : [];
+
   const scheduledEmail = await updateScheduledEmail(id, {
     to_addresses: to,
     cc_addresses: cc,
@@ -195,6 +238,8 @@ export const updateScheduledEmailById = expressAsyncHandler(async (req: Request,
     subject,
     body_html,
     scheduled_for: scheduled_for ? new Date(scheduled_for) : undefined,
+    attachments,
+    keep_attachment_ids: keep_attachment_ids ? JSON.parse(keep_attachment_ids) : undefined,
   });
 
   res.status(200).json({

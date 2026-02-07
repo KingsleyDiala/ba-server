@@ -1,6 +1,8 @@
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { uploadAttachment, bulkDeleteAttachments } from "./email-attachment-service.js";
+import { UploadedFile } from "express-fileupload";
 
 // =============================================================================
 // Types
@@ -15,6 +17,7 @@ export interface CreateScheduledEmailInput {
   subject: string;
   body_html: string;
   scheduled_for: Date;
+  attachments?: UploadedFile[];
 }
 
 export interface UpdateScheduledEmailInput {
@@ -24,6 +27,9 @@ export interface UpdateScheduledEmailInput {
   subject?: string;
   body_html?: string;
   scheduled_for?: Date;
+  attachments?: UploadedFile[];
+  /** Optional: IDs of existing attachments to keep (any not listed will be deleted) */
+  keep_attachment_ids?: string[];
 }
 
 export interface ScheduledEmailFilters {
@@ -69,8 +75,6 @@ const scheduledEmailInclude = {
     select: {
       id: true,
       email: true,
-      first_name: true,
-      last_name: true,
     },
   },
 };
@@ -197,6 +201,30 @@ async function createScheduledEmail(data: CreateScheduledEmailInput) {
     include: scheduledEmailInclude,
   });
 
+  // Upload attachments if provided
+  if (data.attachments && data.attachments.length > 0) {
+    for (const file of data.attachments) {
+      await uploadAttachment({
+        file: {
+          name: file.name,
+          data: file.data,
+          mimetype: file.mimetype,
+          size: file.size,
+        },
+        email_account_id: data.email_account_id,
+        scheduled_email_id: scheduledEmail.id,
+      });
+    }
+
+    // Re-fetch to include attachments
+    const emailWithAttachments = await (prisma as any).scheduledEmail.findUnique({
+      where: { id: scheduledEmail.id },
+      include: scheduledEmailInclude,
+    });
+
+    return emailWithAttachments;
+  }
+
   return scheduledEmail;
 }
 
@@ -307,6 +335,53 @@ async function updateScheduledEmail(id: string, data: UpdateScheduledEmailInput)
     include: scheduledEmailInclude,
   });
 
+  // Handle attachment updates if provided
+  if (data.attachments !== undefined || data.keep_attachment_ids !== undefined) {
+    // Get existing attachments
+    const existingAttachments = await (prisma as any).scheduledEmailAttachment.findMany({
+      where: { scheduled_email_id: id },
+      select: { id: true },
+    });
+
+    const existingIds = existingAttachments.map((a: any) => a.id);
+    const keepIds = data.keep_attachment_ids || [];
+
+    // Delete attachments that should be removed (from both S3 and database)
+    const idsToDelete = existingIds.filter((existingId: string) => !keepIds.includes(existingId));
+    if (idsToDelete.length > 0) {
+      await bulkDeleteAttachments(idsToDelete);
+    }
+
+    // Upload new attachments if provided
+    if (data.attachments && data.attachments.length > 0) {
+      const emailAccount = await (prisma as any).scheduledEmail.findUnique({
+        where: { id },
+        select: { email_account_id: true },
+      });
+
+      for (const file of data.attachments) {
+        await uploadAttachment({
+          file: {
+            name: file.name,
+            data: file.data,
+            mimetype: file.mimetype,
+            size: file.size,
+          },
+          email_account_id: emailAccount.email_account_id,
+          scheduled_email_id: id,
+        });
+      }
+    }
+
+    // Re-fetch to include updated attachments
+    const emailWithAttachments = await (prisma as any).scheduledEmail.findUnique({
+      where: { id },
+      include: scheduledEmailInclude,
+    });
+
+    return emailWithAttachments;
+  }
+
   return scheduledEmail;
 }
 
@@ -335,6 +410,18 @@ async function cancelScheduledEmail(id: string) {
 
   if (existing.status === "CANCELLED") {
     throw new BadRequestError("Scheduled email has already been cancelled");
+  }
+
+  // Get all attachments for this scheduled email
+  const attachments = await (prisma as any).scheduledEmailAttachment.findMany({
+    where: { scheduled_email_id: id },
+    select: { id: true },
+  });
+
+  // Delete all attachments from S3 and database
+  if (attachments.length > 0) {
+    const attachmentIds = attachments.map((a: any) => a.id);
+    await bulkDeleteAttachments(attachmentIds);
   }
 
   const scheduledEmail = await (prisma as any).scheduledEmail.update({

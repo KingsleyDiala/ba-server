@@ -19,6 +19,28 @@ import { BadRequestError, ForbiddenError } from "../../middleware/appError.js";
 // Types
 // =============================================================================
 
+/**
+ * Safely parse JSON string, returning the original value if parsing fails.
+ * Handles FormData stringified arrays safely without throwing exceptions.
+ */
+function safeJsonParse<T>(value: string | T, fallbackToArray = true): T | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== "string") {
+    return value;
+  }
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    // If parsing fails, return the original string wrapped in an array for email arrays
+    if (fallbackToArray) {
+      return [value] as unknown as T;
+    }
+    return undefined;
+  }
+}
+
 interface SendEmailBody {
   email_account_id: string;
   to: string[];
@@ -244,11 +266,17 @@ export const sendEmail = expressAsyncHandler(async (req: Request, res: Response)
 
   const body = req.body as SendEmailBody;
 
+  // Parse arrays if they were stringified (happens with FormData uploads)
+  // Using safeJsonParse to prevent exceptions from malformed JSON
+  const to = safeJsonParse<string[]>(body.to);
+  const cc = safeJsonParse<string[]>(body.cc);
+  const bcc = safeJsonParse<string[]>(body.bcc);
+
   // Validate required fields
   if (!body.email_account_id) {
     throw new BadRequestError(tError("email.email_account_required"));
   }
-  if (!body.to || body.to.length === 0) {
+  if (!to || to.length === 0) {
     throw new BadRequestError(tError("email.recipients_required"));
   }
   if (!body.subject) {
@@ -293,9 +321,9 @@ export const sendEmail = expressAsyncHandler(async (req: Request, res: Response)
   // Send via SMTP
   await sendEmailViaSMTP({
     emailAccountId: body.email_account_id,
-    to: body.to,
-    cc: body.cc,
-    bcc: body.bcc,
+    to: to,
+    cc: cc,
+    bcc: bcc,
     subject: body.subject,
     html: finalHtml,
     text: body.body_text,
@@ -310,9 +338,9 @@ export const sendEmail = expressAsyncHandler(async (req: Request, res: Response)
       message_id: messageId,
       from_address: emailAccount.email_address,
       from_name: emailAccount.name,
-      to_addresses: body.to,
-      cc_addresses: body.cc || [],
-      bcc_addresses: body.bcc || [],
+      to_addresses: to,
+      cc_addresses: cc || [],
+      bcc_addresses: bcc || [],
       subject: body.subject,
       body_html: finalHtml,
       body_text: body.body_text,
@@ -393,6 +421,11 @@ export const replyToEmail = expressAsyncHandler(async (req: Request, res: Respon
 
   const body = req.body as ReplyEmailBody;
 
+  // Parse arrays if they were stringified (happens with FormData uploads)
+  // Using safeJsonParse to prevent exceptions from malformed JSON
+  const cc = safeJsonParse<string[]>(body.cc);
+  const bcc = safeJsonParse<string[]>(body.bcc);
+
   // Validate required fields
   if (!body.body_html) {
     throw new BadRequestError(tError("email.body_required"));
@@ -411,7 +444,7 @@ export const replyToEmail = expressAsyncHandler(async (req: Request, res: Respon
   const toAddresses = [originalEmail.from_address];
 
   // If reply_all, include original recipients (excluding self)
-  let ccAddresses = body.cc || [];
+  let ccAddresses = cc || [];
   if (body.reply_all) {
     const allOriginalRecipients = [
       ...originalEmail.to_addresses,
@@ -448,7 +481,7 @@ export const replyToEmail = expressAsyncHandler(async (req: Request, res: Respon
     emailAccountId: originalEmail.email_account_id,
     to: toAddresses,
     cc: ccAddresses.length > 0 ? ccAddresses : undefined,
-    bcc: body.bcc,
+    bcc: bcc,
     subject,
     html: replyHtml,
     text: body.body_text,
@@ -467,7 +500,7 @@ export const replyToEmail = expressAsyncHandler(async (req: Request, res: Respon
       from_name: emailAccount.name,
       to_addresses: toAddresses,
       cc_addresses: ccAddresses,
-      bcc_addresses: body.bcc || [],
+      bcc_addresses: bcc || [],
       reply_to: originalEmail.from_address,
       subject,
       body_html: replyHtml,
@@ -552,8 +585,14 @@ export const forwardEmail = expressAsyncHandler(async (req: Request, res: Respon
 
   const body = req.body as ForwardEmailBody;
 
+  // Parse arrays if they were stringified (happens with FormData uploads)
+  // Using safeJsonParse to prevent exceptions from malformed JSON
+  const to = safeJsonParse<string[]>(body.to);
+  const cc = safeJsonParse<string[]>(body.cc);
+  const bcc = safeJsonParse<string[]>(body.bcc);
+
   // Validate required fields
-  if (!body.to || body.to.length === 0) {
+  if (!to || to.length === 0) {
     throw new BadRequestError(tError("email.recipients_required"));
   }
 
@@ -597,9 +636,9 @@ export const forwardEmail = expressAsyncHandler(async (req: Request, res: Respon
   // Send via SMTP
   await sendEmailViaSMTP({
     emailAccountId: originalEmail.email_account_id,
-    to: body.to,
-    cc: body.cc,
-    bcc: body.bcc,
+    to: to,
+    cc: cc,
+    bcc: bcc,
     subject,
     html: forwardHtml,
     text: body.body_text,
@@ -614,9 +653,9 @@ export const forwardEmail = expressAsyncHandler(async (req: Request, res: Respon
       message_id: messageId,
       from_address: emailAccount.email_address,
       from_name: emailAccount.name,
-      to_addresses: body.to,
-      cc_addresses: body.cc || [],
-      bcc_addresses: body.bcc || [],
+      to_addresses: to,
+      cc_addresses: cc || [],
+      bcc_addresses: bcc || [],
       subject,
       body_html: forwardHtml,
       body_text: body.body_text,

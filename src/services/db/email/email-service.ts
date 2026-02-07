@@ -1,6 +1,7 @@
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { setEmailLabels } from "./email-label-service.js";
 
 // =============================================================================
 // Types
@@ -15,6 +16,7 @@ export interface EmailFilters {
   is_read?: boolean;
   is_starred?: boolean;
   label_id?: string;
+  label_ids?: string[];
   search?: string;
 }
 
@@ -31,6 +33,7 @@ export interface UpdateEmailInput {
   is_starred?: boolean;
   is_flagged?: boolean;
   folder?: EmailFolder;
+  label_ids?: string[];
 }
 
 export interface SearchEmailsOptions {
@@ -49,7 +52,7 @@ interface EmailWhereInput {
   is_starred?: boolean;
   labels?: {
     some: {
-      label_id: string;
+      label_id: string | { in: string[] };
     };
   };
   OR?: Array<{
@@ -149,11 +152,20 @@ function buildWhereClause(filters?: EmailFilters): EmailWhereInput {
     where.is_starred = filters.is_starred;
   }
 
-  // Filter by label
+  // Filter by label (single label)
   if (filters.label_id) {
     where.labels = {
       some: {
         label_id: filters.label_id,
+      },
+    };
+  }
+
+  // Filter by labels (multiple labels - match emails with ANY of these labels)
+  if (filters.label_ids && filters.label_ids.length > 0) {
+    where.labels = {
+      some: {
+        label_id: { in: filters.label_ids },
       },
     };
   }
@@ -243,7 +255,7 @@ async function getEmail(id: string) {
 }
 
 /**
- * Update an email (mark read/unread, starred, move folder)
+ * Update an email (mark read/unread, starred, move folder, assign labels)
  */
 async function updateEmail(id: string, data: UpdateEmailInput) {
   const exists = await checkEmailExists(id);
@@ -266,17 +278,29 @@ async function updateEmail(id: string, data: UpdateEmailInput) {
     updateData.folder = data.folder;
   }
 
-  const email = await (prisma as any).email.update({
+  // Update basic fields
+  await (prisma as any).email.update({
     where: { id },
     data: updateData,
     include: emailInclude,
   });
 
+  // Update labels if provided
+  if (data.label_ids !== undefined) {
+    await setEmailLabels(id, data.label_ids);
+  }
+
+  // Fetch the updated email with labels
+  const updatedEmail = await (prisma as any).email.findUnique({
+    where: { id },
+    include: emailInclude,
+  });
+
   // Transform labels to flat array
   return {
-    ...email,
+    ...updatedEmail,
 
-    labels: email.labels.map((la: any) => la.label),
+    labels: updatedEmail.labels.map((la: any) => la.label),
   };
 }
 

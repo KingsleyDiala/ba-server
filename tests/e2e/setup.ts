@@ -151,7 +151,8 @@ export async function createIsolatedSchema(schemaName: string): Promise<PrismaCl
     // Create enums in the new schema
     for (const [typname, labels] of enumTypes) {
       try {
-        const labelsSql = labels.map(l => `'${l}'`).join(", ");
+        // Escape single quotes in enum labels to prevent SQL injection
+        const labelsSql = labels.map(l => `'${l.replace(/'/g, "''")}'`).join(", ");
         await mgmt.$executeRawUnsafe(
           `CREATE TYPE "${schemaName}"."${typname}" AS ENUM (${labelsSql})`
         );

@@ -36,6 +36,7 @@ export const getEmails = expressAsyncHandler(async (req: Request, res: Response)
     is_read,
     is_starred,
     label_id,
+    label_ids,
     search,
     page,
     limit,
@@ -49,6 +50,11 @@ export const getEmails = expressAsyncHandler(async (req: Request, res: Response)
     is_read: is_read === "true" ? true : is_read === "false" ? false : undefined,
     is_starred: is_starred === "true" ? true : is_starred === "false" ? false : undefined,
     label_id: label_id as string,
+    label_ids: label_ids
+      ? Array.isArray(label_ids)
+        ? (label_ids as string[])
+        : [label_ids as string]
+      : undefined,
     search: search as string,
   };
 

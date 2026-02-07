@@ -18,6 +18,7 @@ jest.unstable_mockModule("../../../../src/services/db/email/email-account-servic
   revokeAccess: jest.fn(),
   getAccessList: jest.fn(),
   testConnection: jest.fn(),
+  checkEmailAccountExists: jest.fn(),
 }));
 
 // Mock response translation helper
