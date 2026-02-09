@@ -23,11 +23,7 @@ const s3Client = new S3Client({
   if ((isDevelopment() || isTest()) && bucketName) {
     // Check if bucket name suggests it's for production
     const isProdBucket =
-      bucketName.toLowerCase().includes("prod") ||
-      bucketName.toLowerCase().includes("production") ||
-      (!bucketName.toLowerCase().includes("dev") &&
-        !bucketName.toLowerCase().includes("test") &&
-        !bucketName.toLowerCase().includes("staging"));
+      bucketName.toLowerCase().includes("prod") || bucketName.toLowerCase().includes("production");
 
     if (isProdBucket) {
       logger.warn(`[S3] Potential production S3 bucket detected in ${environment} environment`, {

@@ -116,6 +116,13 @@ async function executeInvoiceStatusJob(): Promise<{
 
     const duration = Date.now() - startTime;
 
+    logger.debug("[InvoiceStatus] Job completed", {
+      processed: result.processed,
+      markedOverdue: result.markedOverdue,
+      errors_count: result.errors.length,
+      duration_ms: duration,
+    });
+
     // Log the job execution for audit purposes
     try {
       await createAuditLogService({

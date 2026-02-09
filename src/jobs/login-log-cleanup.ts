@@ -75,6 +75,11 @@ export async function executeLoginLogCleanup(): Promise<{
       },
     });
 
+    logger.debug("[LoginLogCleanup] Job completed", {
+      deletedCount: deleteResult.count,
+      retentionDays,
+    });
+
     // Create audit log for the operation
     try {
       await createAuditLogService({

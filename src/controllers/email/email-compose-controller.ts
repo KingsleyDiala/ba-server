@@ -33,9 +33,12 @@ function safeJsonParse<T>(value: string | T, fallbackToArray = true): T | undefi
   try {
     return JSON.parse(value) as T;
   } catch {
-    // If parsing fails, return the original string wrapped in an array for email arrays
+    // If parsing fails and fallback is enabled, wrap in array only if it looks like an email
     if (fallbackToArray) {
-      return [value] as unknown as T;
+      if (typeof value === "string" && value.includes("@")) {
+        return [value] as unknown as T;
+      }
+      return [] as unknown as T;
     }
     return undefined;
   }

@@ -80,7 +80,6 @@ model User {
   updated_at          DateTime?           @updatedAt
   active_since        DateTime?           @default(now()) @db.Timestamp(6)
   status              UserStatus?         @default(ACTIVE)
-  temporary_password  String?             @db.VarChar(200)
   availability        Availability[]
   instructors         DrivingInstructor?  @relation("UserToInstructor")
   students            Student?            @relation("UserToStudent")
@@ -108,7 +107,6 @@ model Account {
   entity_id                  String
   email_verified_at          DateTime?                   @db.Timestamp(6)
   last_login_at              DateTime?                   @db.Timestamp(6)
-  temporary_password         String?                     @db.VarChar(200)
   password_reset_token       String?                     @db.VarChar(500)
   password_reset_expires     DateTime?                   @db.Timestamp(6)
   userId                     String?
@@ -1363,6 +1361,11 @@ model CompanySettings {
   stripe_sepa_enabled       Boolean @default(true) // SEPA Direct Debit (~0.35% + €0.25, max €5)
   stripe_klarna_enabled     Boolean @default(true) // Klarna Pay Now (instant bank transfer, ~1.4% + €0.25)
   stripe_paypal_enabled     Boolean @default(true) // PayPal (~3.4% + €0.35 for EU)
+
+  // Security Settings
+  // "OPTIONAL" = users can enable 2FA voluntarily (default)
+  // "REQUIRED_ALL" = all users must set up 2FA on next login
+  two_factor_enforcement String @default("OPTIONAL") @db.VarChar(20)
 
   // Relations
   cancellation_policy_tiers CancellationPolicyTier[]

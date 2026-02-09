@@ -131,6 +131,7 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       twoFactorVerified: () => tSuccess("auth.two_factor_verified"),
       twoFactorEmailSent: () => tSuccess("auth.two_factor_email_sent"),
       twoFactorDisabled: () => tSuccess("auth.two_factor_disabled"),
+      twoFactorSetupRequired: () => tSuccess("auth.two_factor_setup_required"),
       backupCodesRegenerated: () => tSuccess("auth.backup_codes_regenerated"),
       // Trusted Devices
       trustedDevicesRetrieved: () => tSuccess("auth.trusted_devices_retrieved"),

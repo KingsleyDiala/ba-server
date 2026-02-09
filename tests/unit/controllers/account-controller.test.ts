@@ -16,6 +16,10 @@ jest.unstable_mockModule("../../../src/prismaClient.js", () => ({
       findMany: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(0),
     },
+    companySettings: {
+      findFirst: jest.fn().mockResolvedValue({ id: "cs-1", company_name: "Test Fahrschule", two_factor_required: false }),
+      create: jest.fn().mockResolvedValue({ id: "cs-1", company_name: "Test Fahrschule", two_factor_required: false }),
+    },
     $transaction: jest.fn((callback) => callback({
       account: {
         findUnique: jest.fn().mockResolvedValue(null),

@@ -17,6 +17,35 @@ import {
 import { BadRequestError, ForbiddenError } from "../../middleware/appError.js";
 
 // =============================================================================
+// Helpers
+// =============================================================================
+
+/**
+ * Safely parse JSON string, returning the original value if parsing fails.
+ * Handles FormData stringified arrays safely without throwing exceptions.
+ */
+function safeJsonParse<T>(value: string | T, fallbackToArray = true): T | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== "string") {
+    return value;
+  }
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    // If parsing fails and fallback is enabled, wrap in array if it looks like an email
+    if (fallbackToArray) {
+      if (typeof value === "string" && value.includes("@")) {
+        return [value] as unknown as T;
+      }
+      return [] as unknown as T;
+    }
+    return undefined;
+  }
+}
+
+// =============================================================================
 // Scheduled Email CRUD Controllers
 // =============================================================================
 
@@ -32,21 +61,10 @@ export const scheduleEmail = expressAsyncHandler(async (req: Request, res: Respo
   const { email_account_id, subject, body_html, scheduled_for } = req.body;
 
   // Parse arrays if they were stringified (happens with FormData uploads)
-  const to = req.body.to
-    ? typeof req.body.to === "string"
-      ? JSON.parse(req.body.to)
-      : req.body.to
-    : undefined;
-  const cc = req.body.cc
-    ? typeof req.body.cc === "string"
-      ? JSON.parse(req.body.cc)
-      : req.body.cc
-    : undefined;
-  const bcc = req.body.bcc
-    ? typeof req.body.bcc === "string"
-      ? JSON.parse(req.body.bcc)
-      : req.body.bcc
-    : undefined;
+  // Using safeJsonParse to prevent exceptions from malformed JSON
+  const to = safeJsonParse<string[]>(req.body.to);
+  const cc = safeJsonParse<string[]>(req.body.cc);
+  const bcc = safeJsonParse<string[]>(req.body.bcc);
 
   // Validate email_account_id
   if (!email_account_id) {
@@ -192,21 +210,10 @@ export const updateScheduledEmailById = expressAsyncHandler(async (req: Request,
   const { subject, body_html, scheduled_for, keep_attachment_ids } = req.body;
 
   // Parse arrays if they were stringified (happens with FormData uploads)
-  const to = req.body.to
-    ? typeof req.body.to === "string"
-      ? JSON.parse(req.body.to)
-      : req.body.to
-    : undefined;
-  const cc = req.body.cc
-    ? typeof req.body.cc === "string"
-      ? JSON.parse(req.body.cc)
-      : req.body.cc
-    : undefined;
-  const bcc = req.body.bcc
-    ? typeof req.body.bcc === "string"
-      ? JSON.parse(req.body.bcc)
-      : req.body.bcc
-    : undefined;
+  // Using safeJsonParse to prevent exceptions from malformed JSON
+  const to = safeJsonParse<string[]>(req.body.to);
+  const cc = safeJsonParse<string[]>(req.body.cc);
+  const bcc = safeJsonParse<string[]>(req.body.bcc);
 
   if (!id) {
     throw new BadRequestError(tError("validation.field_required", { field: "Scheduled email ID" }));
@@ -239,7 +246,7 @@ export const updateScheduledEmailById = expressAsyncHandler(async (req: Request,
     body_html,
     scheduled_for: scheduled_for ? new Date(scheduled_for) : undefined,
     attachments,
-    keep_attachment_ids: keep_attachment_ids ? JSON.parse(keep_attachment_ids) : undefined,
+    keep_attachment_ids: safeJsonParse<string[]>(keep_attachment_ids, false),
   });
 
   res.status(200).json({

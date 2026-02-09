@@ -1041,8 +1041,65 @@ async function getAccountBySetupTokenService(token: string): Promise<Account | n
   });
 }
 
+/**
+ * Create a user account without password (email-based onboarding)
+ * Generates a 48-hour email verification token
+ */
+async function createUserAccountService({
+  email,
+  entityId,
+}: {
+  email: string;
+  entityId: string;
+}): Promise<{ account: Account; verificationToken: string }> {
+  if (!email || !entityId) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Email and user ID"));
+  }
+
+  // Check if account with email already exists
+  const existingAccount = await checkAccountExist({ email });
+  if (existingAccount) {
+    throw new ConflictError(serviceMessages.auth.accountAlreadyExists());
+  }
+
+  // Check if account for this user already exists
+  const existingEntityAccount = await checkAccountExist({
+    entity_type: "USER",
+    entity_id: entityId,
+  });
+  if (existingEntityAccount) {
+    throw new ConflictError(
+      serviceMessages.validation.alreadyExists(`Account for user with ID ${entityId}`)
+    );
+  }
+
+  // Validate the user exists
+  await validateEntity("USER", entityId);
+
+  // Generate 48-hour verification token
+  const verificationToken = crypto.randomBytes(32).toString("hex");
+  const verificationExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+
+  // Create account WITHOUT password
+  const account = await prisma.account.create({
+    data: {
+      email,
+      password: null, // No password initially - user sets via email flow
+      entity_type: "USER",
+      entity_id: entityId,
+      provider: "local",
+      is_active: true,
+      email_verified: false,
+      email_verification_token: verificationToken,
+      email_verification_expires: verificationExpiry,
+    },
+  });
+
+  return { account, verificationToken };
+}
+
 // ============================================================
-// END STUDENT ONBOARDING FUNCTIONS
+// END ONBOARDING FUNCTIONS
 // ============================================================
 
 // Change account password (for authenticated users)
@@ -1140,8 +1197,9 @@ export {
   removePushTokenService,
   getAccountPushTokensService,
   deactivatePushTokenService,
-  // Student onboarding functions
+  // Onboarding functions
   createStudentAccountService,
+  createUserAccountService,
   verifyEmailWithTokenService,
   setInitialPasswordService,
   resendVerificationTokenService,

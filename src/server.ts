@@ -45,51 +45,27 @@ if (process.env.NODE_ENV !== "test") {
   });
 
   // Graceful shutdown
-  process.on("SIGTERM", () => {
-    logger.info("SIGTERM signal received: closing HTTP server");
+  function gracefulShutdown(signal: string) {
+    logger.info(`${signal} received. Shutting down gracefully...`);
 
-    // Stop IMAP IDLE connections
-    try {
-      stopIdleForAllAccounts();
-    } catch (error) {
-      logger.error("Error stopping IMAP IDLE connections", error as Error);
-    }
-
-    // Stop cron jobs
+    // Stop cron jobs synchronously
     try {
       stopAllJobs();
     } catch (error) {
       logger.error("Error stopping cron jobs", error as Error);
     }
 
-    // Close server
-    server.close(() => {
-      logger.info("HTTP server closed");
-      process.exit(0);
-    });
-  });
+    // Stop IMAP IDLE connections (async) then close server
+    stopIdleForAllAccounts()
+      .catch(error => logger.error("Error stopping IMAP IDLE connections", error as Error))
+      .finally(() => {
+        server.close(() => {
+          logger.info("Server closed");
+          process.exit(0);
+        });
+      });
+  }
 
-  process.on("SIGINT", () => {
-    logger.info("SIGINT signal received: closing HTTP server");
-
-    // Stop IMAP IDLE connections
-    try {
-      stopIdleForAllAccounts();
-    } catch (error) {
-      logger.error("Error stopping IMAP IDLE connections", error as Error);
-    }
-
-    // Stop cron jobs
-    try {
-      stopAllJobs();
-    } catch (error) {
-      logger.error("Error stopping cron jobs", error as Error);
-    }
-
-    // Close server
-    server.close(() => {
-      logger.info("HTTP server closed");
-      process.exit(0);
-    });
-  });
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 }

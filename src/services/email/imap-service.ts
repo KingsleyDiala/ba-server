@@ -1745,3 +1745,186 @@ export async function updateImapKeyword(
     return { success: false, error: errorMessage };
   }
 }
+
+/**
+ * Batch update IMAP keywords for multiple emails using a single connection
+ * Used when renaming a label to avoid opening 2*N connections for N emails
+ *
+ * @param emailIds - Array of email IDs in the database
+ * @param oldLabelName - The old label name to remove as a keyword
+ * @param newLabelName - The new label name to add as a keyword
+ * @returns Results for each email
+ */
+export async function batchUpdateImapKeywords(
+  emailIds: string[],
+  oldLabelName: string,
+  newLabelName: string
+): Promise<{ results: Array<{ emailId: string; success: boolean; error?: string }> }> {
+  if (!emailIds || emailIds.length === 0) {
+    return { results: [] };
+  }
+
+  const results: Array<{ emailId: string; success: boolean; error?: string }> = [];
+
+  try {
+    // Get all email details in a single query
+    const emails = await (prisma as any).email.findMany({
+      where: { id: { in: emailIds } },
+      select: {
+        id: true,
+        imap_uid: true,
+        folder: true,
+        email_account_id: true,
+        email_account: {
+          select: {
+            id: true,
+            imap_host: true,
+            imap_port: true,
+            imap_secure: true,
+            email_address: true,
+            imap_password_encrypted: true,
+          },
+        },
+      },
+    });
+
+    // Group emails by email account to share connections
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const emailsByAccount = new Map<string, any[]>();
+    for (const email of emails) {
+      if (!email.imap_uid) {
+        // Skip emails without IMAP UID (locally created)
+        results.push({ emailId: email.id, success: true });
+        continue;
+      }
+      const accountId = email.email_account_id;
+      if (!emailsByAccount.has(accountId)) {
+        emailsByAccount.set(accountId, []);
+      }
+      emailsByAccount.get(accountId)!.push(email);
+    }
+
+    // Process each account group with a single connection
+    for (const [, accountEmails] of emailsByAccount) {
+      const emailAccount = accountEmails[0].email_account;
+
+      let client: ImapFlow | null = null;
+      try {
+        // Decrypt password and create a single connection
+        const decryptedPassword = decryptPassword(emailAccount.imap_password_encrypted);
+        client = new ImapFlow({
+          host: emailAccount.imap_host,
+          port: emailAccount.imap_port,
+          secure: emailAccount.imap_secure,
+          auth: {
+            user: emailAccount.email_address,
+            pass: decryptedPassword,
+          },
+          logger: false,
+        });
+
+        await client.connect();
+
+        // Group emails by folder to minimize mailbox opens
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const emailsByFolder = new Map<string, any[]>();
+        for (const email of accountEmails) {
+          const folder = email.folder;
+          if (!emailsByFolder.has(folder)) {
+            emailsByFolder.set(folder, []);
+          }
+          emailsByFolder.get(folder)!.push(email);
+        }
+
+        const oldKeyword = `$${oldLabelName}`;
+        const newKeyword = `$${newLabelName}`;
+
+        for (const [folder, folderEmails] of emailsByFolder) {
+          try {
+            // Open the mailbox
+            try {
+              await client.mailboxOpen(folder);
+            } catch (folderError) {
+              const alternatives = getAlternativeFolderNames(folder);
+              let opened = false;
+              for (const alt of alternatives) {
+                try {
+                  await client.mailboxOpen(alt);
+                  opened = true;
+                  break;
+                } catch {
+                  /* Try next */
+                }
+              }
+              if (!opened) {
+                throw folderError;
+              }
+            }
+
+            // Process each email in this folder
+            for (const email of folderEmails) {
+              try {
+                // Remove old keyword and add new one
+                await client.messageFlagsRemove(email.imap_uid, [oldKeyword], { uid: true });
+                await client.messageFlagsAdd(email.imap_uid, [newKeyword], { uid: true });
+                results.push({ emailId: email.id, success: true });
+              } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : String(error);
+                results.push({ emailId: email.id, success: false, error: errorMessage });
+              }
+            }
+          } catch (error) {
+            // If folder open fails, mark all emails in that folder as failed
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            for (const email of folderEmails) {
+              results.push({ emailId: email.id, success: false, error: errorMessage });
+            }
+          }
+        }
+
+        await client.logout();
+      } catch (error) {
+        // Connection-level failure - mark all emails for this account as failed
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        for (const email of accountEmails) {
+          // Only add result if not already added
+          if (!results.find(r => r.emailId === email.id)) {
+            results.push({ emailId: email.id, success: false, error: errorMessage });
+          }
+        }
+        if (client) {
+          try {
+            await client.logout();
+          } catch {
+            // Ignore logout errors
+          }
+        }
+      }
+    }
+
+    logger.debug("Batch IMAP keyword update completed", {
+      total: emailIds.length,
+      successful: results.filter(r => r.success).length,
+      failed: results.filter(r => !r.success).length,
+    });
+
+    return { results };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.warn("Failed to batch update IMAP keywords", {
+      emailCount: emailIds.length,
+      oldLabelName,
+      newLabelName,
+      error: errorMessage,
+    });
+
+    // Mark all remaining emails as failed
+    for (const emailId of emailIds) {
+      if (!results.find(r => r.emailId === emailId)) {
+        results.push({ emailId, success: false, error: errorMessage });
+      }
+    }
+
+    return { results };
+  }
+}

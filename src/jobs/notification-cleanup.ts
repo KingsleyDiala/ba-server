@@ -28,6 +28,11 @@ async function executeNotificationCleanup(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
+    logger.debug("[NotificationCleanup] Job completed", {
+      deletedCount,
+      duration_ms: duration,
+    });
+
     // Log the cleanup operation for audit purposes
     try {
       await createAuditLogService({

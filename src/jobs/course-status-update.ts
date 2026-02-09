@@ -88,6 +88,10 @@ export async function executeCourseStatusUpdate(): Promise<{
       // Don't fail the main operation if audit logging fails
     }
 
+    logger.debug("[CourseStatusUpdate] Job completed", {
+      updatedCount: expiredCourses.length,
+    });
+
     return { success: true, updatedCount: expiredCourses.length };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";

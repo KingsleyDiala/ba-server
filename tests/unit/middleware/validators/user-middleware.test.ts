@@ -93,7 +93,6 @@ describe("User Middleware Validation Tests", () => {
           email: "max.mustermann@example.de",
           phone: "+49 30 12345678",
           password: "SecurePassword123!",
-          temporary_password: "TempPass123",
           salutation: "Herr",
           bio: "Experienced driving instructor with 10 years of experience",
           postcode: "10115",

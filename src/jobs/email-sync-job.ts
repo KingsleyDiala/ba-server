@@ -212,6 +212,13 @@ async function executeEmailSync(): Promise<void> {
       errors_count: errors.length,
     });
 
+    logger.debug("[EmailSync] Job completed", {
+      duration_ms: duration,
+      accounts_synced: accountsSynced,
+      accounts_failed: accountsFailed,
+      total_emails_synced: totalSynced,
+    });
+
     // Create audit log for significant syncs
     if (totalSynced > 0 || accountsFailed > 0) {
       try {

@@ -71,6 +71,7 @@ import {
   checkIpAddressThrottle,
 } from "../services/db/auth/account-lockout-service.js";
 import prisma from "../prismaClient.js";
+import { getCompanySettings as getCompanySettingsService } from "../services/db/fahrschule/companySettings.js";
 
 // Token expiry constants
 const ACCESS_TOKEN_EXPIRY = 15 * 60 * 1000; // 15 minutes
@@ -348,6 +349,43 @@ const loginAccount = expressAsyncHandler(
               : "Two-factor authentication required",
             data: {
               two_factor_required: true,
+              account: {
+                id: account.id,
+                email: account.email,
+                entity_type: account.entity_type,
+                entity_id: account.entity_id,
+              },
+              partialToken: partialTokenResult.partialToken,
+              expiresAt: partialTokenResult.expiresAt.toISOString(),
+            },
+          });
+          return;
+        }
+      }
+
+      // Step 5b: Check if 2FA enforcement requires setup (user has no 2FA but enforcement is on)
+      if (!has2FA) {
+        const companySettings = await getCompanySettingsService();
+        if (companySettings.two_factor_enforcement === "REQUIRED_ALL") {
+          // User must set up 2FA before completing login
+          const partialTokenResult = await generatePartialToken(account.id);
+
+          await createAuditLogService({
+            account_id: account.id,
+            action: "LOGIN_2FA_SETUP_REQUIRED",
+            entity: "Account",
+            entity_id: account.id,
+            ip_address: req.ip,
+            user_agent: req.get("User-Agent"),
+          });
+
+          res.status(200).json({
+            success: true,
+            message: rm.auth.twoFactorSetupRequired
+              ? rm.auth.twoFactorSetupRequired()
+              : "Two-factor authentication setup required",
+            data: {
+              two_factor_setup_required: true,
               account: {
                 id: account.id,
                 email: account.email,
@@ -1363,6 +1401,46 @@ const updatePushToken = expressAsyncHandler(
   }
 );
 
+/**
+ * Look up the first name for any entity type (student, user, instructor)
+ */
+async function getEntityFirstName(
+  entityType: EntityType | null,
+  entityId: string | null
+): Promise<string | undefined> {
+  if (!entityId) return undefined;
+
+  try {
+    switch (entityType) {
+      case EntityType.STUDENT: {
+        const student = await prisma.student.findUnique({
+          where: { id: entityId },
+          select: { first_name: true },
+        });
+        return student?.first_name;
+      }
+      case EntityType.USER: {
+        const user = await prisma.user.findUnique({
+          where: { id: entityId },
+          select: { first_name: true },
+        });
+        return user?.first_name;
+      }
+      case EntityType.INSTRUCTOR: {
+        const instructor = await prisma.drivingInstructor.findUnique({
+          where: { id: entityId },
+          select: { first_name: true },
+        });
+        return instructor?.first_name;
+      }
+      default:
+        return undefined;
+    }
+  } catch {
+    return undefined;
+  }
+}
+
 // Verify student email (for student onboarding flow)
 // This is a PUBLIC endpoint - no authentication required
 // It verifies the email and triggers sending the "Set Password" email
@@ -1384,21 +1462,8 @@ const verifyStudentEmail = expressAsyncHandler(
       // Verify email and get setup token
       const { account, initialSetupToken } = await verifyEmailWithTokenService(token);
 
-      // Get student name for personalized email
-      let firstName: string | undefined;
-      try {
-        // Dynamically import to avoid circular dependencies
-        const prisma = await import("../prismaClient.js").then(m => m.default);
-        if (account.entity_id) {
-          const student = await prisma.student.findUnique({
-            where: { id: account.entity_id },
-            select: { first_name: true },
-          });
-          firstName = student?.first_name;
-        }
-      } catch {
-        // Ignore errors fetching student name
-      }
+      // Get entity name for personalized email
+      const firstName = await getEntityFirstName(account.entity_type, account.entity_id);
 
       // Send "Set Password" email
       await sendSetPasswordEmailService({
@@ -1478,20 +1543,8 @@ const setInitialPassword = expressAsyncHandler(
       // Set the initial password
       const account = await setInitialPasswordService({ token, password });
 
-      // Get student name for personalized email
-      let firstName: string | undefined;
-      try {
-        const prisma = await import("../prismaClient.js").then(m => m.default);
-        if (account.entity_id) {
-          const student = await prisma.student.findUnique({
-            where: { id: account.entity_id },
-            select: { first_name: true },
-          });
-          firstName = student?.first_name;
-        }
-      } catch {
-        // Ignore errors fetching student name
-      }
+      // Get entity name for personalized email
+      const firstName = await getEntityFirstName(account.entity_type, account.entity_id);
 
       // Send password changed confirmation email
       await sendPasswordChangedEmailService({
@@ -1516,6 +1569,7 @@ const setInitialPassword = expressAsyncHandler(
         data: {
           password_set: true,
           can_login: true,
+          entity_type: account.entity_type,
         },
       });
     } catch (error: any) {

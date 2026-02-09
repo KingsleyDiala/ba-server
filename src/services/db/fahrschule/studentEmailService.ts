@@ -17,6 +17,8 @@ import { getEmailCompanyData } from "../../../templates/email/email-service.js";
 import {
   studentWelcomeEmail,
   studentWelcomeEmailPlainText,
+  userWelcomeEmail,
+  userWelcomeEmailPlainText,
   setPasswordEmail,
   setPasswordEmailPlainText,
   emailVerifiedEmail,
@@ -34,6 +36,7 @@ import {
 } from "../../../templates/email/index.js";
 import type {
   StudentWelcomeEmailData,
+  UserWelcomeEmailData,
   SetPasswordEmailData,
   EmailVerifiedEmailData,
   DatenschutzEmailData,
@@ -167,6 +170,53 @@ export async function sendWelcomeEmailService(params: {
     return { status: result.status };
   } catch (err) {
     console.error("📧 Failed to send welcome email:", err);
+    return { status: "sent" }; // Prevent enumeration
+  }
+}
+
+/**
+ * Send welcome email with verification link to a new user (admin/staff)
+ *
+ * @param params - Email parameters
+ * @returns Email send status
+ */
+export async function sendUserWelcomeEmailService(params: {
+  email: string;
+  firstName?: string;
+  verificationToken: string;
+  language?: "de" | "en";
+}): Promise<{ status: "sent" | "skipped" }> {
+  const { email, firstName, verificationToken, language = "de" } = params;
+
+  try {
+    // Get company branding
+    const companyData = await getEmailCompanyData();
+
+    // Build verification URL
+    const verificationUrl = buildVerificationUrl(verificationToken);
+
+    // Build email data
+    const emailData: UserWelcomeEmailData = {
+      firstName,
+      verificationUrl,
+      expiryHours: 48, // 48-hour token validity
+      language,
+    };
+
+    // Render templates
+    const html = userWelcomeEmail(emailData, companyData);
+    const text = userWelcomeEmailPlainText(emailData, companyData);
+
+    // German-only subject
+    const subject = "Willkommen! Bitte verifiziere deine E-Mail";
+
+    // Send email
+    const result = await sendEmail({ to: email, subject, html, text });
+
+    console.log(`📧 User welcome email sent to ${email}`);
+    return { status: result.status };
+  } catch (err) {
+    console.error("📧 Failed to send user welcome email:", err);
     return { status: "sent" }; // Prevent enumeration
   }
 }

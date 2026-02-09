@@ -72,6 +72,8 @@ export type CompanySettingsData = {
   default_late_cancellation_fee_percent?: number;
   // Cost Estimate Settings
   cost_estimate_retention_days?: number | null;
+  // Security Settings
+  two_factor_enforcement?: "OPTIONAL" | "REQUIRED_ALL";
   // Opening Hours
   monday_is_open?: boolean;
   monday_open_time?: string | null;

@@ -91,6 +91,20 @@ export interface StudentWelcomeEmailData {
 }
 
 /**
+ * User (admin/staff) welcome / email verification email data
+ */
+export interface UserWelcomeEmailData {
+  /** Recipient's first name for personalization */
+  firstName?: string;
+  /** Email verification URL */
+  verificationUrl: string;
+  /** Token expiry time in hours (default 48) */
+  expiryHours?: number;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
  * Set password email data (sent after email verification)
  */
 export interface SetPasswordEmailData {

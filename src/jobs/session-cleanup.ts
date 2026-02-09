@@ -30,6 +30,12 @@ async function executeSessionCleanup(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
+    logger.debug("[SessionCleanup] Job completed", {
+      deletedCount,
+      cleanup_days: CLEANUP_DAYS,
+      duration_ms: duration,
+    });
+
     // Log the cleanup operation for audit purposes
     try {
       await createAuditLogService({

@@ -27,6 +27,11 @@ async function executeStudentRequestEscalation(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
+    logger.debug("[StudentRequestEscalation] Job completed", {
+      escalatedCount,
+      duration_ms: duration,
+    });
+
     // Log the operation for audit purposes (only if any were escalated)
     if (escalatedCount > 0) {
       try {

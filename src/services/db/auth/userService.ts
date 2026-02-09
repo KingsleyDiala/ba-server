@@ -2,7 +2,8 @@ import { User, UserStatus, EntityType } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 import { UploadedFile } from "express-fileupload";
-import { createAccountForEntityService, checkAccountExist } from "./account-service.js";
+import { createUserAccountService, checkAccountExist } from "./account-service.js";
+import { sendUserWelcomeEmailService } from "../fahrschule/studentEmailService.js";
 import { logExistingSoftDeletionMany } from "../retention/deletion-service.js";
 import { assignRoleToUser } from "./role-service.js";
 
@@ -126,13 +127,12 @@ async function updateUserService(
 // Create new user (and automatically create an Account for authentication)
 async function createUserService(
   data: Omit<User, "id" | "created_at" | "deleted_at" | "archived_at"> & {
-    temporary_password?: string;
     roles?: string | string[];
   },
   language: string = "de"
 ): Promise<User> {
-  // Extract temporary_password and roles before creating user (they're not User fields)
-  const { temporary_password, roles, ...userData } = data;
+  // Extract roles and discard temporary_password (no longer used, removed in migration)
+  const { roles, temporary_password: _tp, ...userData } = data as any;
 
   const user = await prisma.user.create({
     data: {
@@ -152,11 +152,19 @@ async function createUserService(
       });
 
       if (!accountExists) {
-        await createAccountForEntityService({
-          entity_type: EntityType.USER,
-          entity_id: user.id,
+        const { verificationToken } = await createUserAccountService({
           email: user.email,
-          password: temporary_password || undefined,
+          entityId: user.id,
+        });
+
+        // Send welcome email with verification link (non-blocking)
+        sendUserWelcomeEmailService({
+          email: user.email,
+          firstName: user.first_name || undefined,
+          verificationToken,
+          language: language as "de" | "en",
+        }).catch(err => {
+          console.error("Failed to send user welcome email:", err);
         });
       }
 

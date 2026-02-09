@@ -24,6 +24,8 @@ jest.unstable_mockModule("../../../src/utils/logger.js", () => ({
   logger: {
     info: mockLoggerInfo,
     error: mockLoggerError,
+    warn: jest.fn(),
+    debug: jest.fn(),
   },
 }));
 

@@ -28,6 +28,7 @@
     "two_factor_verified": "Code erfolgreich verifiziert",
     "two_factor_email_sent": "Bestätigungscode wurde per E-Mail gesendet",
     "two_factor_disabled": "Zwei-Faktor-Authentifizierung erfolgreich deaktiviert",
+    "two_factor_setup_required": "Zwei-Faktor-Authentifizierung muss eingerichtet werden, bevor Sie sich anmelden können",
     "backup_codes_regenerated": "Backup-Codes erfolgreich neu generiert",
     "trusted_devices_retrieved": "Vertrauenswürdige Geräte erfolgreich abgerufen",
     "trusted_device_revoked": "Vertrauenswürdiges Gerät erfolgreich widerrufen",

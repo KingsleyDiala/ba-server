@@ -27,6 +27,11 @@ async function executeBookingRequestExpiration(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
+    logger.debug("[BookingRequestExpiration] Job completed", {
+      expiredCount,
+      duration_ms: duration,
+    });
+
     // Log the operation for audit purposes (only if any were expired)
     if (expiredCount > 0) {
       try {

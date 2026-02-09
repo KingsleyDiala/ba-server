@@ -6,7 +6,7 @@ import { checkEmailExists } from "./email-service.js";
 import {
   addImapKeywords,
   removeImapKeywords,
-  updateImapKeyword,
+  batchUpdateImapKeywords,
 } from "@/services/email/imap-service.js";
 
 // =============================================================================
@@ -309,12 +309,10 @@ async function updateLabel(id: string, data: UpdateLabelInput) {
 
   // Sync label rename to IMAP keywords (two-way sync)
   // This happens after the database update to not block the operation
+  // Uses batch function to open ONE connection per account instead of 2*N connections
   if (isNameChanged && emailIds.length > 0) {
     const newName = data.name!.trim();
-    // Update keyword on all emails in parallel (best-effort)
-    await Promise.allSettled(
-      emailIds.map((emailId: string) => updateImapKeyword(emailId, oldName, newName))
-    );
+    await batchUpdateImapKeywords(emailIds, oldName, newName);
   }
 
   return updatedLabel;

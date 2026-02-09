@@ -1,13 +1,21 @@
 import { jest } from "@jest/globals";
 
 // Mock account service
-const mockCreateAccountForEntityService = jest.fn();
+const mockCreateUserAccountService = jest.fn();
 const mockCheckAccountExist = jest.fn();
 
 jest.unstable_mockModule("../../../../../src/services/db/auth/account-service.js", () => ({
   __esModule: true,
-  createAccountForEntityService: mockCreateAccountForEntityService,
+  createUserAccountService: mockCreateUserAccountService,
   checkAccountExist: mockCheckAccountExist,
+}));
+
+// Mock email service
+const mockSendUserWelcomeEmailService = jest.fn().mockResolvedValue({ status: "sent" });
+
+jest.unstable_mockModule("../../../../../src/services/db/fahrschule/studentEmailService.js", () => ({
+  __esModule: true,
+  sendUserWelcomeEmailService: mockSendUserWelcomeEmailService,
 }));
 
 // Mock Prisma client
@@ -44,8 +52,10 @@ const { BadRequestError, NotFoundError } = await import(
 describe("User Service Tests", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockCreateAccountForEntityService.mockReset();
+    mockCreateUserAccountService.mockReset();
     mockCheckAccountExist.mockReset();
+    mockSendUserWelcomeEmailService.mockReset();
+    mockSendUserWelcomeEmailService.mockResolvedValue({ status: "sent" });
   });
 
   describe("getAllUsersService", () => {
@@ -176,27 +186,29 @@ describe("User Service Tests", () => {
       accounts: [{ id: "account-1", user_id: "user-1", deleted_at: null, account_roles: [] }],
     };
 
-    const mockCreatedAccount = {
-      id: "account-1",
-      email: "new@example.com",
-      entity_type: "USER",
-      entity_id: "user-1",
+    const mockCreatedAccountResult = {
+      account: {
+        id: "account-1",
+        email: "new@example.com",
+        entity_type: "USER",
+        entity_id: "user-1",
+      },
+      verificationToken: "mock-verification-token-123",
     };
 
     beforeEach(() => {
       prisma.user.create.mockResolvedValue(mockCreatedUser);
       mockCheckAccountExist.mockResolvedValue(false); // No account exists by default
-      mockCreateAccountForEntityService.mockResolvedValue(mockCreatedAccount);
+      mockCreateUserAccountService.mockResolvedValue(mockCreatedAccountResult);
       prisma.user.findUnique.mockResolvedValue(mockCreatedUserWithAccount);
     });
 
-    it("should create user and automatically create an account when user has email", async () => {
+    it("should create user and automatically create an account with email onboarding", async () => {
       const userData = {
         email: "new@example.com",
         first_name: "New",
         last_name: "User",
         status: "ACTIVE",
-        temporary_password: "TempPass123!",
       } as any;
 
       const result = await createUserService(userData);
@@ -207,12 +219,20 @@ describe("User Service Tests", () => {
         entity_id: "user-1",
       });
 
-      // Should create an account for the user
-      expect(mockCreateAccountForEntityService).toHaveBeenCalledWith({
-        entity_type: "USER",
-        entity_id: "user-1",
+      // Should create a passwordless account with verification token
+      expect(mockCreateUserAccountService).toHaveBeenCalledWith({
         email: "new@example.com",
-        password: "TempPass123!",
+        entityId: "user-1",
+      });
+
+      // Should send welcome email with verification token (non-blocking)
+      // Wait for the promise to resolve
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(mockSendUserWelcomeEmailService).toHaveBeenCalledWith({
+        email: "new@example.com",
+        firstName: "New",
+        verificationToken: "mock-verification-token-123",
+        language: "de",
       });
 
       // Should re-fetch user with the new account
@@ -246,7 +266,7 @@ describe("User Service Tests", () => {
 
       // Should NOT try to create an account
       expect(mockCheckAccountExist).not.toHaveBeenCalled();
-      expect(mockCreateAccountForEntityService).not.toHaveBeenCalled();
+      expect(mockCreateUserAccountService).not.toHaveBeenCalled();
     });
 
     it("should not create duplicate account if one already exists", async () => {
@@ -265,11 +285,11 @@ describe("User Service Tests", () => {
       expect(mockCheckAccountExist).toHaveBeenCalled();
 
       // Should NOT create a new account
-      expect(mockCreateAccountForEntityService).not.toHaveBeenCalled();
+      expect(mockCreateUserAccountService).not.toHaveBeenCalled();
     });
 
     it("should still return user even if account creation fails", async () => {
-      mockCreateAccountForEntityService.mockRejectedValue(new Error("Account creation failed"));
+      mockCreateUserAccountService.mockRejectedValue(new Error("Account creation failed"));
 
       const userData = {
         email: "new@example.com",

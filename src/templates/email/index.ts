@@ -7,6 +7,7 @@
 export { twoFactorCodeEmail, twoFactorCodeEmailPlainText } from "./two-factor-code.js";
 export { buildEmailTemplate } from "./base-template.js";
 export { studentWelcomeEmail, studentWelcomeEmailPlainText } from "./student-welcome.js";
+export { userWelcomeEmail, userWelcomeEmailPlainText } from "./user-welcome.js";
 export { setPasswordEmail, setPasswordEmailPlainText } from "./set-password.js";
 export { emailVerifiedEmail, emailVerifiedEmailPlainText } from "./email-verified.js";
 export { datenschutzEmail, datenschutzEmailPlainText } from "./datenschutz.js";
@@ -69,6 +70,7 @@ export type {
   PasswordResetEmailData,
   BaseEmailOptions,
   StudentWelcomeEmailData,
+  UserWelcomeEmailData,
   SetPasswordEmailData,
   EmailVerifiedEmailData,
   DatenschutzEmailData,

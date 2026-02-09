@@ -41,6 +41,14 @@ async function executePaymentReminderJob(): Promise<void> {
 
     const duration = Date.now() - startTime;
 
+    logger.debug("[PaymentReminder] Job completed", {
+      invoices_processed: result.processed,
+      recipients_emailed: result.recipientsEmailed,
+      reminders_created: result.remindersCreated,
+      emails_sent: result.emailsSent,
+      duration_ms: duration,
+    });
+
     if (result.errors.length > 0) {
       logger.error("Payment reminder job encountered errors", { errors: result.errors });
     }

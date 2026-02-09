@@ -11,7 +11,7 @@ import {
   authorizeAccountPermissions,
 } from "@/middleware/account-auth-middleware.js";
 import {
-  deleteValidatorMiddleware,
+  bulkDeleteValidatorMiddleware,
   updateValidatorMiddleware,
 } from "@/middleware/validators/generic-validators.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
@@ -39,7 +39,6 @@ const createRouteFields = [
   "address",
   "country",
   "salutation",
-  "temporary_password",
   "image_id",
   "image",
 ];
@@ -70,7 +69,7 @@ userRoutes
     authenticateAccount,
     authorizeAccountPermissions("DELETE_USERS"),
     validateExactFields(["ids"]),
-    deleteValidatorMiddleware,
+    bulkDeleteValidatorMiddleware,
     auditLogMiddleware("User"),
     deleteUserController
   );

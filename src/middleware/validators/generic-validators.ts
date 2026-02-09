@@ -21,6 +21,10 @@ const deleteSchema = z.object({
   id: z.string().uuid(vm.id.uuidRequired()),
 });
 
+const bulkDeleteSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
+});
+
 const ticketSchema = z.object({
   title: z.string().max(200, vm.general.maxLength(200)),
   description: z.string().max(1000, vm.description.maxLength(1000)).optional(),
@@ -73,4 +77,5 @@ function zodValidate(schema) {
 
 export const updateValidatorMiddleware = zodValidate(updateSchema);
 export const deleteValidatorMiddleware = zodValidate(deleteSchema);
+export const bulkDeleteValidatorMiddleware = zodValidate(bulkDeleteSchema);
 export const registerTicketValidatorMiddleware = zodValidate(ticketSchema);

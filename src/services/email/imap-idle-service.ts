@@ -44,6 +44,7 @@ interface IdleConnection {
   client: ImapFlow;
   accountId: string;
   isActive: boolean;
+  isReconnecting: boolean;
   reconnectAttempts: number;
   supportsIdle: boolean;
 }
@@ -152,6 +153,7 @@ export async function startImapIdle(emailAccountId: string): Promise<void> {
       client,
       accountId: emailAccountId,
       isActive: true,
+      isReconnecting: false,
       reconnectAttempts: 0,
       supportsIdle: true,
     };
@@ -215,14 +217,27 @@ export async function startImapIdle(emailAccountId: string): Promise<void> {
 
 /**
  * Schedule reconnection with exponential backoff
+ * Prevents duplicate reconnections when both 'close' and 'error' events fire
  */
 function scheduleReconnect(emailAccountId: string, attemptCount: number): void {
+  // Check if a reconnect is already scheduled to prevent double-reconnect race condition
+  const existingConnection = activeConnections.get(emailAccountId);
+  if (existingConnection?.isReconnecting) {
+    logger.debug(`[IMAP IDLE] Reconnect already scheduled for ${emailAccountId}, skipping`);
+    return;
+  }
+
   if (attemptCount >= MAX_RECONNECT_ATTEMPTS) {
     logger.error(`[IMAP IDLE] Max reconnection attempts reached for ${emailAccountId}`, {
       attempts: attemptCount,
     });
     activeConnections.delete(emailAccountId);
     return;
+  }
+
+  // Mark as reconnecting to prevent duplicate schedules
+  if (existingConnection) {
+    existingConnection.isReconnecting = true;
   }
 
   // Calculate delay with exponential backoff
@@ -238,6 +253,7 @@ function scheduleReconnect(emailAccountId: string, attemptCount: number): void {
     const connection = activeConnections.get(emailAccountId);
     if (connection) {
       connection.reconnectAttempts = attemptCount + 1;
+      connection.isReconnecting = false;
     }
 
     await startImapIdle(emailAccountId);

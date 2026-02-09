@@ -301,7 +301,9 @@ async function updateScheduledEmail(id: string, data: UpdateScheduledEmailInput)
 
   // Only PENDING emails can be updated
   if (existing.status !== "PENDING") {
-    throw new BadRequestError(`Cannot update scheduled email with status ${existing.status}`);
+    throw new BadRequestError(
+      serviceMessages.custom("email.scheduled_cannot_update", { status: existing.status })
+    );
   }
 
   const updateData: Record<string, unknown> = {};
@@ -405,11 +407,11 @@ async function cancelScheduledEmail(id: string) {
 
   // Check current status
   if (existing.status === "SENT") {
-    throw new BadRequestError("Cannot cancel a scheduled email that has already been sent");
+    throw new BadRequestError(serviceMessages.custom("email.scheduled_already_sent"));
   }
 
   if (existing.status === "CANCELLED") {
-    throw new BadRequestError("Scheduled email has already been cancelled");
+    throw new BadRequestError(serviceMessages.custom("email.scheduled_already_cancelled"));
   }
 
   // Get all attachments for this scheduled email

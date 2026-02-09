@@ -85,6 +85,8 @@ const updateFields = [
   "payment_reminder_final_days",
   "payment_reminder_restrict_booking",
   "auto_mark_overdue",
+  // Security Settings
+  "two_factor_enforcement",
   // Opening Hours
   "monday_is_open",
   "monday_open_time",
