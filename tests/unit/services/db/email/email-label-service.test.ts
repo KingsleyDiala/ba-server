@@ -18,6 +18,7 @@ jest.unstable_mockModule("../../../../../src/services/email/imap-service.js", ()
   addImapKeywords: jest.fn().mockResolvedValue({ success: true }),
   removeImapKeywords: jest.fn().mockResolvedValue({ success: true }),
   updateImapKeyword: jest.fn().mockResolvedValue({ success: true }),
+  batchUpdateImapKeywords: jest.fn().mockResolvedValue({ success: true, results: [] }),
 }));
 
 // Mock Prisma client

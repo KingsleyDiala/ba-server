@@ -57,6 +57,7 @@ jest.unstable_mockModule("../../../src/middleware/validators/generic-validators.
   __esModule: true,
   deleteValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
   updateValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
+  bulkDeleteValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 jest.unstable_mockModule(

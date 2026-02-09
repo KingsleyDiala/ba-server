@@ -57,6 +57,8 @@ jest.unstable_mockModule("../../../../../src/templates/email/index.js", () => ({
   gutschriftEmailPlainText: jest.fn().mockReturnValue("Gutschrift"),
   paymentFailedEmail: jest.fn().mockReturnValue("<html>Payment Failed</html>"),
   paymentFailedEmailPlainText: jest.fn().mockReturnValue("Payment Failed"),
+  userWelcomeEmail: jest.fn().mockReturnValue("<html>User Welcome</html>"),
+  userWelcomeEmailPlainText: jest.fn().mockReturnValue("User Welcome"),
 }));
 
 // Import service functions
