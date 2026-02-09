@@ -16,6 +16,8 @@ import { generateInvoiceNumber } from "./paymentService.js";
 import { getCompanySettings } from "./companySettings.js";
 import { PAYMENT_METHOD_LABELS } from "./receiptService.js";
 import { logger } from "@/utils/logger.js";
+import { validateCouponService } from "./couponService.js";
+import type { CouponValidationResult } from "./couponService.js";
 import {
   verifyBeforeTransaction,
   verifyInvoiceBeforePayment,
@@ -107,6 +109,8 @@ export interface PaymentCollectionInput {
   advancePaymentAmount?: number;
   notes?: string;
   recordedById: string;
+  couponCode?: string;
+  couponDiscountAmount?: number;
 }
 
 export interface PaymentAllocationResult {
@@ -566,6 +570,35 @@ export async function processPaymentCollection(
     }
   }
 
+  // Pre-validate coupon if provided (coupons are only for student payers)
+  let couponValidation: CouponValidationResult | null = null;
+  if (input.couponCode && input.payerType === "student") {
+    // Calculate total due for coupon validation
+    const invoicesForValidation =
+      input.invoiceIds.length > 0
+        ? await prisma.trainingInvoice.findMany({
+            where: { id: { in: input.invoiceIds } },
+            select: { balance_due: true },
+          })
+        : [];
+    const totalDueForCoupon = input.isAdvancePayment
+      ? new Decimal(input.advancePaymentAmount ?? 0)
+      : invoicesForValidation.reduce(
+          (sum, inv) => sum.plus(new Decimal(inv.balance_due ?? 0)),
+          new Decimal(0)
+        );
+
+    couponValidation = await validateCouponService(
+      input.couponCode,
+      input.payerId,
+      totalDueForCoupon
+    );
+
+    if (!couponValidation.valid) {
+      throw new BadRequestError(`Coupon is not valid: ${couponValidation.error ?? "UNKNOWN"}`);
+    }
+  }
+
   // Execute the transaction
   const result = await prisma.$transaction(
     async tx => {
@@ -612,8 +645,55 @@ export async function processPaymentCollection(
         new Decimal(0)
       );
 
-      // Total funds available = payment + credit
-      const totalFundsAvailable = totalPaymentAmount.plus(creditToApply);
+      // 2.5. Handle coupon discount if provided
+      let couponDiscountApplied = new Decimal(0);
+      if (
+        couponValidation?.valid &&
+        couponValidation.coupon &&
+        couponValidation.discountAmount &&
+        couponValidation.discountAmount.greaterThan(0)
+      ) {
+        couponDiscountApplied = couponValidation.discountAmount;
+
+        // Create TOP_UP credit transaction for the coupon discount
+        const couponCreditTx = await tx.creditTransaction.create({
+          data: {
+            student_id: input.payerId,
+            benefactor_id: null,
+            type: CreditTransactionType.TOP_UP,
+            amount: couponDiscountApplied,
+            description: `Gutschein ${input.couponCode}`,
+            gateway_provider: "COUPON",
+            date: new Date(),
+          },
+        });
+
+        // Create coupon redemption record
+        await tx.coupon_redemptions.create({
+          data: {
+            id: uuidv4(),
+            coupons: { connect: { id: couponValidation.coupon.id } },
+            Student: { connect: { id: input.payerId } },
+            CreditTransaction: { connect: { id: couponCreditTx.id } },
+            discount_applied: couponDiscountApplied,
+          },
+        });
+
+        // Increment coupon usage
+        await tx.coupons.update({
+          where: { id: couponValidation.coupon.id },
+          data: { current_uses: { increment: 1 } },
+        });
+
+        logger.info(
+          `Coupon ${input.couponCode} applied for student ${input.payerId}: ${couponDiscountApplied.toString()} discount`
+        );
+      }
+
+      // Total funds available = payment + credit + coupon discount
+      const totalFundsAvailable = totalPaymentAmount
+        .plus(creditToApply)
+        .plus(couponDiscountApplied);
 
       // Calculate overpayment (amount that goes to credit after paying invoices)
       let overpaymentAmount = new Decimal(0);
@@ -829,7 +909,24 @@ export async function processPaymentCollection(
         );
       }
 
-      // 8.3. Credit top-up entry (if overpayment was credited)
+      // 8.3. Coupon discount entry (if coupon was applied)
+      if (couponDiscountApplied.greaterThan(0)) {
+        await createLedgerEntry(
+          {
+            entityType: input.payerType,
+            entityId: input.payerId,
+            entryType: LedgerEntryType.CREDIT_TOP_UP,
+            amount: couponDiscountApplied,
+            referenceType: LedgerReferenceType.PAYMENT_RECORD,
+            referenceId: paymentRecord.id,
+            description: `Gutschein ${input.couponCode}: ${paymentRecord.payment_number}`,
+            recordedById: input.recordedById,
+          },
+          tx
+        );
+      }
+
+      // 8.4. Credit top-up entry (if overpayment was credited)
       if (overpaymentAmount.greaterThan(0)) {
         await createLedgerEntry(
           {
@@ -855,6 +952,8 @@ export async function processPaymentCollection(
           paymentId: paymentRecord.id,
           totalAmount: totalPaymentAmount.toString(),
           creditApplied: creditToApply.toString(),
+          couponDiscount: couponDiscountApplied.toString(),
+          couponCode: input.couponCode ?? null,
           allocations: allocations.length,
           isSmartTopUp,
         }

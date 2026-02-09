@@ -6,6 +6,10 @@ import {
   getRetentionConfig,
   getRetentionConfigWithStats,
   updateRetentionConfig,
+  getRetentionConfigHistory,
+  placeHold,
+  releaseHold,
+  getAllHolds,
 } from "../services/db/retention/retention-config-service.js";
 import {
   smartDelete,
@@ -133,6 +137,32 @@ const updateRetentionConfigHandler = expressAsyncHandler(
       success: true,
       message: rm.retention.configUpdated(),
       data: updatedConfig,
+    });
+  }
+);
+
+/**
+ * Get retention configuration change history
+ * GET /api/v1/admin/retention/configs/:entityName/history
+ */
+const getRetentionConfigHistoryHandler = expressAsyncHandler(
+  async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const { entityName } = req.params;
+    const { limit = "50", offset = "0" } = req.query;
+
+    const history = await getRetentionConfigHistory(
+      entityName,
+      parseInt(limit as string),
+      parseInt(offset as string)
+    );
+
+    res.status(200).json({
+      success: true,
+      message: rm.retention.configHistoryRetrieved(),
+      data: history,
     });
   }
 );
@@ -450,11 +480,110 @@ const getRetentionLogStats = expressAsyncHandler(async (req: Request, res: Respo
   });
 });
 
+// ============================================================================
+// Legal Hold Endpoints
+// ============================================================================
+
+/**
+ * Get holds (active or all)
+ * GET /api/v1/admin/retention/holds
+ */
+const getHoldsHandler = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
+  const { entityName, includeReleased } = req.query;
+
+  const holds = await getAllHolds({
+    entity_name: entityName as string | undefined,
+    include_released: includeReleased === "true",
+  });
+
+  res.status(200).json({
+    success: true,
+    message: rm.retention.holdsRetrieved(),
+    data: holds,
+  });
+});
+
+/**
+ * Place a legal hold
+ * POST /api/v1/admin/retention/holds
+ */
+const placeHoldHandler = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
+  const accountId = req.account?.id;
+
+  if (!accountId) {
+    res.status(401).json({
+      success: false,
+      message: rm.error.unauthorized(),
+    });
+    return;
+  }
+
+  const { entity_name, entity_id, reason, notes } = req.body;
+
+  if (!entity_name || !reason) {
+    res.status(400).json({
+      success: false,
+      message: rm.retention.holdMissingFields(),
+    });
+    return;
+  }
+
+  const hold = await placeHold({
+    entity_name,
+    entity_id: entity_id || null,
+    reason,
+    notes,
+    placed_by: accountId,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: rm.retention.holdPlaced(),
+    data: hold,
+  });
+});
+
+/**
+ * Release a legal hold
+ * POST /api/v1/admin/retention/holds/:holdId/release
+ */
+const releaseHoldHandler = expressAsyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+
+  const accountId = req.account?.id;
+
+  if (!accountId) {
+    res.status(401).json({
+      success: false,
+      message: rm.error.unauthorized(),
+    });
+    return;
+  }
+
+  const { holdId } = req.params;
+
+  const hold = await releaseHold(holdId, accountId);
+
+  res.status(200).json({
+    success: true,
+    message: rm.retention.holdReleased(),
+    data: hold,
+  });
+});
+
 export {
   // Config endpoints
   getRetentionConfigs,
   getRetentionConfigByEntity,
   updateRetentionConfigHandler,
+  getRetentionConfigHistoryHandler,
   // Deletion endpoints
   previewEntityDeletion,
   deleteEntity,
@@ -467,4 +596,8 @@ export {
   // Log endpoints
   getRetentionLogs,
   getRetentionLogStats,
+  // Hold endpoints
+  getHoldsHandler,
+  placeHoldHandler,
+  releaseHoldHandler,
 };

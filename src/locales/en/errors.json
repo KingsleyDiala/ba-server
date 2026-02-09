@@ -495,7 +495,8 @@
     "creation_failed": "Failed to create appointment request"
   },
   "retention": {
-    "config_not_found": "Retention configuration not found"
+    "config_not_found": "Retention configuration not found",
+    "hold_missing_fields": "Entity name and reason are required to place a hold"
   },
   "payment": {
     "not_found": "Payment not found",
@@ -588,7 +589,8 @@
     "attachment_no_file": "No file provided for upload",
     "attachment_too_large": "Attachment size exceeds the maximum allowed limit (25 MB)",
     "attachment_upload_failed": "Failed to upload attachment",
-    "attachment_delete_failed": "Failed to delete attachment"
+    "attachment_delete_failed": "Failed to delete attachment",
+    "scheduled_cannot_update": "Scheduled email cannot be updated in {{status}} status"
   },
   "stripe": {
     "not_enabled": "Stripe payments are not enabled",

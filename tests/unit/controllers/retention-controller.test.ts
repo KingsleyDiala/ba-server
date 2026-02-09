@@ -14,6 +14,12 @@ jest.unstable_mockModule("../../../src/services/db/retention/retention-config-se
   getRetentionConfig: jest.fn(),
   getRetentionConfigWithStats: jest.fn(),
   updateRetentionConfig: jest.fn(),
+  getRetentionConfigHistory: jest.fn(),
+  placeHold: jest.fn(),
+  releaseHold: jest.fn(),
+  getAllHolds: jest.fn(),
+  getActiveHolds: jest.fn(),
+  isEntityOnHold: jest.fn(),
 }));
 
 // Mock deletion service
@@ -66,6 +72,11 @@ jest.unstable_mockModule("../../../src/utils/response-translation-helper.js", ()
       cleanupCompleted: () => "Cleanup completed successfully",
       logsRetrieved: () => "Logs retrieved successfully",
       logStatsRetrieved: () => "Log stats retrieved successfully",
+      configHistoryRetrieved: () => "Config history retrieved successfully",
+      holdsRetrieved: () => "Holds retrieved successfully",
+      holdPlaced: () => "Hold placed successfully",
+      holdReleased: () => "Hold released successfully",
+      holdMissingFields: () => "entity_name and reason are required",
     },
     error: {
       unauthorized: () => "Unauthorized",

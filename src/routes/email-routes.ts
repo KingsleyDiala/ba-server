@@ -80,6 +80,7 @@ import {
   authenticateAccount,
   authorizeAccountPermissions,
 } from "../middleware/account-auth-middleware.js";
+import auditLogMiddleware from "../middleware/auditLogMiddleware.js";
 import fileUpload from "express-fileupload";
 
 const router = express.Router();
@@ -114,6 +115,7 @@ router.post(
   "/accounts",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
+  auditLogMiddleware("EmailAccount"),
   createNewEmailAccount
 );
 
@@ -149,6 +151,7 @@ router.patch(
   "/accounts/:id",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
+  auditLogMiddleware("EmailAccount"),
   updateExistingEmailAccount
 );
 
@@ -160,6 +163,7 @@ router.delete(
   "/accounts/:id",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
+  auditLogMiddleware("EmailAccount"),
   deleteExistingEmailAccount
 );
 
@@ -202,6 +206,7 @@ router.post(
   "/accounts/:id/access",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
+  auditLogMiddleware("EmailAccount"),
   grantEmailAccountAccess
 );
 
@@ -213,6 +218,7 @@ router.delete(
   "/accounts/:id/access/:accountId",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_ACCOUNTS"),
+  auditLogMiddleware("EmailAccount"),
   revokeEmailAccountAccess
 );
 
@@ -276,6 +282,7 @@ router.patch(
   "/messages/:id",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAILS"),
+  auditLogMiddleware("Email"),
   updateExistingEmail
 );
 
@@ -287,6 +294,7 @@ router.delete(
   "/messages/:id",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAILS"),
+  auditLogMiddleware("Email"),
   deleteExistingEmail
 );
 
@@ -299,6 +307,7 @@ router.post(
   "/messages/bulk-update",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAILS"),
+  auditLogMiddleware("Email"),
   bulkUpdateEmailsHandler
 );
 
@@ -311,6 +320,7 @@ router.post(
   "/messages/bulk-delete",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAILS"),
+  auditLogMiddleware("Email"),
   bulkDeleteEmailsHandler
 );
 
@@ -360,6 +370,7 @@ router.post(
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
   emailFileUpload,
+  auditLogMiddleware("Email"),
   replyToEmail
 );
 
@@ -373,6 +384,7 @@ router.post(
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
   emailFileUpload,
+  auditLogMiddleware("Email"),
   forwardEmail
 );
 
@@ -390,6 +402,7 @@ router.post(
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
   emailFileUpload,
+  auditLogMiddleware("Email"),
   sendEmail
 );
 
@@ -413,6 +426,7 @@ router.post(
   "/drafts",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  auditLogMiddleware("EmailDraft"),
   createNewDraft
 );
 
@@ -436,6 +450,7 @@ router.patch(
   "/drafts/:id",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  auditLogMiddleware("EmailDraft"),
   updateExistingDraft
 );
 
@@ -447,6 +462,7 @@ router.delete(
   "/drafts/:id",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  auditLogMiddleware("EmailDraft"),
   deleteExistingDraft
 );
 
@@ -458,6 +474,7 @@ router.post(
   "/drafts/:id/send",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  auditLogMiddleware("EmailDraft"),
   sendDraft
 );
 
@@ -509,6 +526,7 @@ router.post(
   "/labels",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_LABELS"),
+  auditLogMiddleware("EmailLabel"),
   createNewLabel
 );
 
@@ -532,6 +550,7 @@ router.patch(
   "/labels/:id",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_LABELS"),
+  auditLogMiddleware("EmailLabel"),
   updateExistingLabel
 );
 
@@ -543,6 +562,7 @@ router.delete(
   "/labels/:id",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_LABELS"),
+  auditLogMiddleware("EmailLabel"),
   deleteExistingLabel
 );
 
@@ -555,6 +575,7 @@ router.post(
   "/labels/bulk-delete",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_LABELS"),
+  auditLogMiddleware("EmailLabel"),
   bulkDeleteLabels
 );
 
@@ -595,6 +616,7 @@ router.post(
   "/templates",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_TEMPLATES"),
+  auditLogMiddleware("EmailTemplate"),
   createNewTemplate
 );
 
@@ -642,6 +664,7 @@ router.patch(
   "/templates/:id",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_TEMPLATES"),
+  auditLogMiddleware("EmailTemplate"),
   updateExistingTemplate
 );
 
@@ -653,6 +676,7 @@ router.delete(
   "/templates/:id",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_TEMPLATES"),
+  auditLogMiddleware("EmailTemplate"),
   deleteExistingTemplate
 );
 
@@ -665,6 +689,7 @@ router.post(
   "/templates/:id/duplicate",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_TEMPLATES"),
+  auditLogMiddleware("EmailTemplate"),
   duplicateExistingTemplate
 );
 
@@ -677,6 +702,7 @@ router.post(
   "/templates/bulk-delete",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAIL_TEMPLATES"),
+  auditLogMiddleware("EmailTemplate"),
   bulkDeleteTemplates
 );
 
@@ -694,6 +720,7 @@ router.post(
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
   emailFileUpload,
+  auditLogMiddleware("ScheduledEmail"),
   scheduleEmail
 );
 
@@ -730,6 +757,7 @@ router.patch(
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
   emailFileUpload,
+  auditLogMiddleware("ScheduledEmail"),
   updateScheduledEmailById
 );
 
@@ -741,6 +769,7 @@ router.delete(
   "/scheduled/:id",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  auditLogMiddleware("ScheduledEmail"),
   cancelScheduledEmailById
 );
 
@@ -762,6 +791,7 @@ router.post(
   "/attachments/upload",
   authenticateAccount,
   authorizeAccountPermissions("SEND_EMAILS"),
+  auditLogMiddleware("EmailAttachment"),
   uploadAttachmentHandler
 );
 
@@ -820,6 +850,7 @@ router.delete(
   "/attachments/:id",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_EMAILS"),
+  auditLogMiddleware("EmailAttachment"),
   deleteAttachmentHandler
 );
 

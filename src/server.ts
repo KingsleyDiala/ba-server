@@ -48,6 +48,13 @@ if (process.env.NODE_ENV !== "test") {
   function gracefulShutdown(signal: string) {
     logger.info(`${signal} received. Shutting down gracefully...`);
 
+    // Force exit after 10 seconds if graceful shutdown hangs
+    const shutdownTimeout = setTimeout(() => {
+      logger.error("Forced shutdown after timeout");
+      process.exit(1);
+    }, 10_000);
+    shutdownTimeout.unref();
+
     // Stop cron jobs synchronously
     try {
       stopAllJobs();

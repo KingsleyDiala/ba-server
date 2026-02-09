@@ -270,3 +270,27 @@ export const generateSignSessionRateLimiter = isDev
         return `sign_session_${accountId}`;
       },
     });
+
+// Rate limiter for data export requests: 5 requests per 24 hours per account
+export const dataExportLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 24 * 60 * 60 * 1000, // 24 hours
+      max: 5, // Limit each account to 5 data export requests per day
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(24 * 60 * 60));
+        return createErrorResponse(
+          "Too many data export requests, please try again after 24 hours.",
+          "RATE_LIMITED",
+          24 * 60 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+      keyGenerator: req => {
+        const accountId = (req as any).account?.id || req.ip;
+        return `data_export_${accountId}`;
+      },
+    });

@@ -56,8 +56,9 @@ async function sendEmail(options: {
   subject: string;
   html: string;
   text?: string;
+  attachments?: Array<{ filename: string; content: Buffer | string }>;
 }): Promise<{ status: "sent" | "skipped"; messageId?: string }> {
-  const { to, subject, html, text } = options;
+  const { to, subject, html, text, attachments } = options;
 
   // Check if Resend is configured
   if (!env.RESEND_API_KEY) {
@@ -79,6 +80,7 @@ async function sendEmail(options: {
       subject,
       html,
       text: text || undefined,
+      ...(attachments && attachments.length > 0 && { attachments }),
     });
 
     if (error) {

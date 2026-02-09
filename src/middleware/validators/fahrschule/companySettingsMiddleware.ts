@@ -157,6 +157,26 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
     payment_reminder_restrict_booking: z.boolean().optional().nullable(),
     auto_mark_overdue: z.boolean().optional().nullable(),
 
+    // Security Settings
+    two_factor_enforcement: z.enum(["OPTIONAL", "REQUIRED_ALL"]).optional().nullable(),
+
+    // Invoice Configuration
+    default_tax_rate: z.number().min(0).max(100).optional().nullable(),
+    invoice_payment_terms_days: z.number().int().min(0).max(365).optional().nullable(),
+    invoice_footer_text: optionalString(2000),
+    invoice_terms_conditions: optionalString(5000),
+    invoice_legal_disclaimer: optionalString(2000),
+    invoice_payment_instructions: optionalString(2000),
+
+    // Invoice Display Toggles
+    invoice_show_tax_id: z.boolean().optional().nullable(),
+    invoice_show_vat_number: z.boolean().optional().nullable(),
+    invoice_show_registration: z.boolean().optional().nullable(),
+    invoice_show_court: z.boolean().optional().nullable(),
+    invoice_show_directors: z.boolean().optional().nullable(),
+    invoice_show_contact: z.boolean().optional().nullable(),
+    invoice_hide_bank_when_paid: z.boolean().optional().nullable(),
+
     // Opening Hours - Time fields (HH:MM format)
     monday_is_open: z.boolean().optional(),
     monday_open_time: z

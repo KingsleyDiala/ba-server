@@ -2846,11 +2846,28 @@ model DataRetentionLog {
   @@map("data_retention_logs")
 }
 
+model DataRetentionHold {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  entity_name String    @db.VarChar(100)
+  entity_id   String?   @db.VarChar(36) // null = hold on ALL entities of this type
+  reason      String    @db.VarChar(500)
+  placed_by   String    @db.VarChar(36)
+  placed_at   DateTime  @default(now())
+  released_at DateTime?
+  released_by String?   @db.VarChar(36)
+  notes       String?   @db.Text
+
+  @@index([entity_name, entity_id])
+  @@index([released_at])
+  @@map("data_retention_holds")
+}
+
 enum DataRetentionAction {
   SOFT_DELETED
   HARD_DELETED
   ANONYMIZED
   RESTORED
+  ARCHIVED
 }
 
 // Payment Collection Wizard - Payment Record Status

@@ -11,6 +11,7 @@ import {
   getNotificationStatistics,
 } from "@/controllers/notification-controller.js";
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const router = express.Router();
 
@@ -51,7 +52,7 @@ router.patch("/read-all", markAllNotificationsAsRead);
  * @desc    Delete all notifications
  * @access  Private
  */
-router.delete("/", deleteAllNotificationsForUser);
+router.delete("/", auditLogMiddleware("Notification"), deleteAllNotificationsForUser);
 
 /**
  * @route   GET /api/notifications/:id
@@ -79,6 +80,6 @@ router.patch("/:id/archive", archiveNotificationById);
  * @desc    Delete notification
  * @access  Private
  */
-router.delete("/:id", deleteNotificationById);
+router.delete("/:id", auditLogMiddleware("Notification"), deleteNotificationById);
 
 export default router;

@@ -27,6 +27,7 @@ import {
   authenticateAccount,
   authorizeAccountPermissions,
 } from "../middleware/account-auth-middleware.js";
+import auditLogMiddleware from "../middleware/auditLogMiddleware.js";
 import {
   validateCreateContact,
   validateUpdateContact,
@@ -84,6 +85,7 @@ router.post(
   authorizeAccountPermissions("DELETE_CONTACTS"),
   customLimiter,
   validateBulkDelete,
+  auditLogMiddleware("Contact"),
   deleteContactsBulk
 );
 
@@ -93,6 +95,7 @@ router.post(
   authenticateAccount,
   authorizeAccountPermissions("CREATE_CONTACTS"),
   validateCreateContact,
+  auditLogMiddleware("Contact"),
   createNewContact
 );
 
@@ -112,6 +115,7 @@ router.patch(
   authorizeAccountPermissions("UPDATE_CONTACTS"),
   validateIdParam,
   validateUpdateContact,
+  auditLogMiddleware("Contact"),
   updateExistingContact
 );
 
@@ -121,6 +125,7 @@ router.delete(
   authenticateAccount,
   authorizeAccountPermissions("DELETE_CONTACTS"),
   validateIdParam,
+  auditLogMiddleware("Contact"),
   deleteSingleContact
 );
 
@@ -130,6 +135,7 @@ router.post(
   authenticateAccount,
   authorizeAccountPermissions("UPDATE_CONTACTS"),
   validateIdParam,
+  auditLogMiddleware("Contact"),
   toggleContactFavorite
 );
 
@@ -144,6 +150,7 @@ router.post(
   authorizeAccountPermissions("UPDATE_CONTACTS"),
   validateContactIdParam,
   validateEntityLink,
+  auditLogMiddleware("Contact"),
   addContactEntityLink
 );
 
@@ -153,6 +160,7 @@ router.delete(
   authenticateAccount,
   authorizeAccountPermissions("UPDATE_CONTACTS"),
   validateLinkIdParam,
+  auditLogMiddleware("Contact"),
   removeContactEntityLink
 );
 
@@ -176,6 +184,7 @@ router.post(
   authorizeAccountPermissions("UPDATE_CONTACTS"),
   validateContactIdParam,
   validateGuardianLink,
+  auditLogMiddleware("Contact"),
   addContactGuardianLink
 );
 
@@ -185,6 +194,7 @@ router.delete(
   authenticateAccount,
   authorizeAccountPermissions("UPDATE_CONTACTS"),
   validateLinkIdParam,
+  auditLogMiddleware("Contact"),
   removeContactGuardianLink
 );
 
@@ -199,6 +209,7 @@ router.put(
   authorizeAccountPermissions("UPDATE_CONTACTS"),
   validateContactIdParam,
   validateSetTags,
+  auditLogMiddleware("Contact"),
   setContactTagsHandler
 );
 
@@ -220,6 +231,7 @@ router.post(
   "/tags/predefined",
   authenticateAccount,
   authorizeAccountPermissions("MANAGE_CONTACTS"),
+  auditLogMiddleware("ContactTag"),
   createPredefinedTagsHandler
 );
 
@@ -229,6 +241,7 @@ router.post(
   authenticateAccount,
   authorizeAccountPermissions("CREATE_CONTACTS"),
   validateCreateTag,
+  auditLogMiddleware("ContactTag"),
   createNewTag
 );
 
@@ -239,6 +252,7 @@ router.post(
   authorizeAccountPermissions("DELETE_CONTACTS"),
   customLimiter,
   validateBulkDelete,
+  auditLogMiddleware("ContactTag"),
   deleteTagsBulk
 );
 
@@ -258,6 +272,7 @@ router.patch(
   authorizeAccountPermissions("UPDATE_CONTACTS"),
   validateIdParam,
   validateUpdateTag,
+  auditLogMiddleware("ContactTag"),
   updateExistingTag
 );
 
@@ -267,6 +282,7 @@ router.delete(
   authenticateAccount,
   authorizeAccountPermissions("DELETE_CONTACTS"),
   validateIdParam,
+  auditLogMiddleware("ContactTag"),
   deleteSingleTag
 );
 

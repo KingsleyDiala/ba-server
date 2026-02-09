@@ -6,6 +6,7 @@ import { createUserAccountService, checkAccountExist } from "./account-service.j
 import { sendUserWelcomeEmailService } from "../fahrschule/studentEmailService.js";
 import { logExistingSoftDeletionMany } from "../retention/deletion-service.js";
 import { assignRoleToUser } from "./role-service.js";
+import { logger } from "@/utils/logger.js";
 
 // Standard include for user queries - get roles via Account → AccountRole → Role
 const userInclude = {
@@ -48,7 +49,11 @@ function transformUserWithRoles(user: any): any {
 // Return all users
 async function getAllUsersService(): Promise<User[]> {
   const users = await prisma.user.findMany({
-    where: { deleted_at: null },
+    where: {
+      deleted_at: null,
+      // Exclude system user (used for automated operations)
+      accounts: { none: { provider: "system" } },
+    },
     include: userInclude,
   });
 
@@ -132,7 +137,11 @@ async function createUserService(
   language: string = "de"
 ): Promise<User> {
   // Extract roles and discard temporary_password (no longer used, removed in migration)
-  const { roles, temporary_password: _tp, ...userData } = data as any;
+  const {
+    roles,
+    temporary_password: _tp,
+    ...userData
+  } = data as typeof data & { temporary_password?: string };
 
   const user = await prisma.user.create({
     data: {
@@ -164,7 +173,7 @@ async function createUserService(
           verificationToken,
           language: language as "de" | "en",
         }).catch(err => {
-          console.error("Failed to send user welcome email:", err);
+          logger.error("Failed to send user welcome email", err as Error);
         });
       }
 
@@ -175,7 +184,7 @@ async function createUserService(
           try {
             await assignRoleToUser(user.id, roleId, language);
           } catch (roleError) {
-            console.error(`Failed to assign role ${roleId} to user:`, roleError);
+            logger.error(`Failed to assign role ${roleId} to user`, roleError as Error);
           }
         }
       }
@@ -191,7 +200,7 @@ async function createUserService(
       }
     } catch (accountError) {
       // Log the error but don't fail user creation
-      console.error("Failed to create account for user:", accountError);
+      logger.error("Failed to create account for user", accountError as Error);
     }
   }
 
@@ -220,7 +229,7 @@ async function deleteUsersService(ids: string[], deletedBy?: string): Promise<bo
       await logExistingSoftDeletionMany("User", ids, deletedBy, "Deleted via user management");
     } catch (error) {
       // Don't fail the deletion if logging fails
-      console.error("Failed to log user deletion to retention system:", error);
+      logger.error("Failed to log user deletion to retention system", error as Error);
     }
   }
 

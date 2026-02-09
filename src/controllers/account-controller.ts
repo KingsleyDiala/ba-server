@@ -1408,7 +1408,9 @@ async function getEntityFirstName(
   entityType: EntityType | null,
   entityId: string | null
 ): Promise<string | undefined> {
-  if (!entityId) return undefined;
+  if (!entityId) {
+    return undefined;
+  }
 
   try {
     switch (entityType) {
@@ -1645,6 +1647,96 @@ const requestAccountDeletion = expressAsyncHandler(async (req: Request, res: Res
   });
 });
 
+// Get deletion request status
+// Authenticated users can check if they have an active deletion request
+const getDeletionRequestStatus = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const account = req.account;
+
+  const { getDeletionRequestStatus: getStatus } =
+    await import("../services/db/auth/account-deletion-request-service.js");
+
+  const status = await getStatus(account.id);
+
+  res.status(200).json({
+    success: true,
+    message:
+      language === "de" ? "Löschungsanfrage-Status abgerufen" : "Deletion request status retrieved",
+    data: status,
+  });
+});
+
+// Cancel deletion request
+// Authenticated users can cancel their pending deletion request
+const cancelDeletionRequest = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const account = req.account;
+
+  const { cancelDeletionRequest: cancelRequest } =
+    await import("../services/db/auth/account-deletion-request-service.js");
+
+  await cancelRequest(account.id);
+
+  // Log the cancellation
+  await createAuditLogService({
+    account_id: account.id,
+    action: "ACCOUNT_DELETION_CANCELLED",
+    entity: "Account",
+    entity_id: account.id,
+    ip_address: req.ip,
+    user_agent: req.get("User-Agent"),
+  });
+
+  res.status(200).json({
+    success: true,
+    message:
+      language === "de"
+        ? "Ihre Löschungsanfrage wurde zurückgezogen."
+        : "Your deletion request has been cancelled.",
+  });
+});
+
+// Resolve (approve/reject) a deletion request — archives ALL related notifications
+// Admin-only endpoint
+const resolveDeletionRequestHandler = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const { accountId, action, rejectionReason } = req.body as {
+    accountId?: string;
+    action?: "approved" | "rejected";
+    rejectionReason?: string;
+  };
+
+  if (!accountId) {
+    throw new BadRequestError(
+      language === "de" ? "Konto-ID ist erforderlich." : "Account ID is required."
+    );
+  }
+
+  const { resolveDeletionRequest } =
+    await import("../services/db/auth/account-deletion-request-service.js");
+
+  const archivedCount = await resolveDeletionRequest(accountId, action, rejectionReason);
+
+  // Log the resolution
+  await createAuditLogService({
+    account_id: req.account.id,
+    action: "ACCOUNT_DELETION_RESOLVED",
+    entity: "Account",
+    entity_id: accountId,
+    ip_address: req.ip,
+    user_agent: req.get("User-Agent"),
+  });
+
+  res.status(200).json({
+    success: true,
+    message:
+      language === "de"
+        ? "Löschungsanfrage wurde bearbeitet."
+        : "Deletion request has been resolved.",
+    data: { archivedCount },
+  });
+});
+
 // Resend verification email
 // This is a PUBLIC endpoint - no authentication required
 const resendVerificationEmail = expressAsyncHandler(
@@ -1704,6 +1796,54 @@ const resendVerificationEmail = expressAsyncHandler(
   }
 );
 
+// Request data export (GDPR Art. 15/20)
+// Authenticated users can request a full export of their personal data
+const requestDataExport = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const account = req.account;
+
+  const { canRequestExport, requestDataExport: exportService } =
+    await import("../services/db/auth/data-export-service.js");
+
+  // Check rate limit (1 per 24h)
+  const rateCheck = await canRequestExport(account.id);
+  if (!rateCheck.allowed) {
+    res.status(429).json({
+      success: false,
+      error: "EXPORT_RATE_LIMITED",
+      message:
+        language === "de"
+          ? "Sie können nur einmal pro 24 Stunden einen Datenexport anfordern."
+          : "You can only request a data export once every 24 hours.",
+      data: { nextAvailableAt: rateCheck.nextAvailableAt },
+    });
+    return;
+  }
+
+  // Generate and send export (runs in background)
+  exportService(account.id).catch(err => {
+    logger.error("Data export failed", { err, accountId: account.id });
+  });
+
+  // Log the export request
+  await createAuditLogService({
+    account_id: account.id,
+    action: "DATA_EXPORT_REQUESTED",
+    entity: "Account",
+    entity_id: account.id,
+    ip_address: req.ip,
+    user_agent: req.get("User-Agent"),
+  });
+
+  res.status(200).json({
+    success: true,
+    message:
+      language === "de"
+        ? "Ihr Datenexport wird erstellt und an Ihre E-Mail-Adresse gesendet."
+        : "Your data export is being generated and will be sent to your email address.",
+  });
+});
+
 export {
   registerAccount,
   loginAccount,
@@ -1731,4 +1871,8 @@ export {
   setInitialPassword,
   resendVerificationEmail,
   requestAccountDeletion,
+  getDeletionRequestStatus,
+  cancelDeletionRequest,
+  resolveDeletionRequestHandler,
+  requestDataExport,
 };

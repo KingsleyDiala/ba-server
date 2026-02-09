@@ -39,12 +39,17 @@ const mockPreviewCleanup = jest.fn((req: any, res: any) => res.json({ success: t
 const mockTriggerCleanup = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockGetRetentionLogs = jest.fn((req: any, res: any) => res.json({ success: true, data: [] }));
 const mockGetRetentionLogStats = jest.fn((req: any, res: any) => res.json({ success: true }));
+const mockGetRetentionConfigHistoryHandler = jest.fn((req: any, res: any) => res.json({ success: true, data: { logs: [], total: 0 } }));
+const mockGetHoldsHandler = jest.fn((req: any, res: any) => res.json({ success: true, data: [] }));
+const mockPlaceHoldHandler = jest.fn((req: any, res: any) => res.status(201).json({ success: true }));
+const mockReleaseHoldHandler = jest.fn((req: any, res: any) => res.json({ success: true }));
 
 jest.unstable_mockModule("../../../src/controllers/retention-controller.js", () => ({
   __esModule: true,
   getRetentionConfigs: mockGetRetentionConfigs,
   getRetentionConfigByEntity: mockGetRetentionConfigByEntity,
   updateRetentionConfigHandler: mockUpdateRetentionConfigHandler,
+  getRetentionConfigHistoryHandler: mockGetRetentionConfigHistoryHandler,
   previewEntityDeletion: mockPreviewEntityDeletion,
   deleteEntity: mockDeleteEntity,
   deleteEntities: mockDeleteEntities,
@@ -54,6 +59,9 @@ jest.unstable_mockModule("../../../src/controllers/retention-controller.js", () 
   triggerCleanup: mockTriggerCleanup,
   getRetentionLogs: mockGetRetentionLogs,
   getRetentionLogStats: mockGetRetentionLogStats,
+  getHoldsHandler: mockGetHoldsHandler,
+  placeHoldHandler: mockPlaceHoldHandler,
+  releaseHoldHandler: mockReleaseHoldHandler,
 }));
 
 // Control flags for middleware behavior
@@ -757,6 +765,249 @@ describe("Retention Routes Integration Tests", () => {
 
       expect(response.body).toHaveProperty("success", false);
       expect(response.body).toHaveProperty("message");
+    });
+  });
+
+  // ===========================================================================
+  // F8: Config History Routes
+  // ===========================================================================
+  describe("GET /retention/configs/:entityName/history (F8)", () => {
+    it("should get config change history", async () => {
+      mockGetRetentionConfigHistoryHandler.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          data: {
+            logs: [
+              {
+                id: "log-1",
+                action: "RETENTION_CONFIG_UPDATED",
+                created_at: "2024-06-01T10:00:00Z",
+                account_id: "admin-1",
+                old_values: { soft_delete_days: 90 },
+                new_values: { soft_delete_days: 180 },
+              },
+            ],
+            total: 1,
+          },
+        });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/admin/retention/configs/User/history")
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.logs).toHaveLength(1);
+      expect(response.body.data.total).toBe(1);
+      expect(mockGetRetentionConfigHistoryHandler).toHaveBeenCalled();
+    });
+
+    it("should return 401 for unauthenticated history request", async () => {
+      shouldAuthenticate = false;
+
+      await request(app).get("/api/v1/admin/retention/configs/User/history").expect(401);
+    });
+
+    it("should return 403 without required role", async () => {
+      hasRequiredRole = false;
+
+      await request(app).get("/api/v1/admin/retention/configs/User/history").expect(403);
+    });
+  });
+
+  // ===========================================================================
+  // F7: Legal Hold Routes
+  // ===========================================================================
+  describe("GET /retention/holds (F7)", () => {
+    it("should get active holds", async () => {
+      const mockHolds = [
+        {
+          id: "hold-1",
+          entity_name: "Student",
+          entity_id: "student-123",
+          reason: "Pending litigation",
+          placed_at: "2024-06-01T10:00:00Z",
+          released_at: null,
+        },
+      ];
+      mockGetHoldsHandler.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: mockHolds });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/admin/retention/holds")
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toHaveLength(1);
+      expect(mockGetHoldsHandler).toHaveBeenCalled();
+    });
+
+    it("should pass includeReleased query parameter", async () => {
+      mockGetHoldsHandler.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: [], query: req.query });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/admin/retention/holds?includeReleased=true")
+        .expect(200);
+
+      expect(response.body.query.includeReleased).toBe("true");
+    });
+
+    it("should pass entityName filter", async () => {
+      mockGetHoldsHandler.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: [], query: req.query });
+      });
+
+      const response = await request(app)
+        .get("/api/v1/admin/retention/holds?entityName=Student")
+        .expect(200);
+
+      expect(response.body.query.entityName).toBe("Student");
+    });
+
+    it("should return 401 for unauthenticated holds request", async () => {
+      shouldAuthenticate = false;
+
+      await request(app).get("/api/v1/admin/retention/holds").expect(401);
+    });
+  });
+
+  describe("POST /retention/holds (F7)", () => {
+    it("should place a legal hold", async () => {
+      const holdData = {
+        entity_name: "Student",
+        entity_id: "student-123",
+        reason: "Pending litigation",
+        notes: "Court case #2024-456",
+      };
+
+      mockPlaceHoldHandler.mockImplementation((req: any, res: any) => {
+        res.status(201).json({
+          success: true,
+          data: { id: "hold-1", ...holdData },
+          message: "Legal hold placed successfully",
+        });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/admin/retention/holds")
+        .send(holdData)
+        .expect(201);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.entity_name).toBe("Student");
+      expect(mockPlaceHoldHandler).toHaveBeenCalled();
+    });
+
+    it("should place a wildcard hold (no entity_id)", async () => {
+      const holdData = {
+        entity_name: "Student",
+        reason: "Regulatory investigation",
+      };
+
+      mockPlaceHoldHandler.mockImplementation((req: any, res: any) => {
+        res.status(201).json({
+          success: true,
+          data: { id: "hold-2", ...holdData, entity_id: null },
+        });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/admin/retention/holds")
+        .send(holdData)
+        .expect(201);
+
+      expect(response.body.data.entity_id).toBeNull();
+    });
+
+    it("should return 400 for missing required fields", async () => {
+      mockPlaceHoldHandler.mockImplementation((req: any, res: any) => {
+        res.status(400).json({
+          success: false,
+          message: "entity_name and reason are required",
+        });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/admin/retention/holds")
+        .send({ entity_name: "Student" }) // Missing reason
+        .expect(400);
+
+      expect(response.body.success).toBe(false);
+    });
+
+    it("should return 401 for unauthenticated hold placement", async () => {
+      shouldAuthenticate = false;
+
+      await request(app)
+        .post("/api/v1/admin/retention/holds")
+        .send({ entity_name: "Student", reason: "Test" })
+        .expect(401);
+    });
+  });
+
+  describe("POST /retention/holds/:holdId/release (F7)", () => {
+    it("should release a legal hold", async () => {
+      mockReleaseHoldHandler.mockImplementation((req: any, res: any) => {
+        res.json({
+          success: true,
+          data: {
+            id: "hold-1",
+            released_at: new Date().toISOString(),
+            released_by: "account-123",
+          },
+          message: "Legal hold released successfully",
+        });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/admin/retention/holds/hold-1/release")
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.released_at).toBeDefined();
+      expect(mockReleaseHoldHandler).toHaveBeenCalled();
+    });
+
+    it("should return 404 for non-existent hold", async () => {
+      mockReleaseHoldHandler.mockImplementation((req: any, res: any) => {
+        res.status(404).json({ success: false, message: "Legal hold not found" });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/admin/retention/holds/non-existent/release")
+        .expect(404);
+
+      expect(response.body.success).toBe(false);
+    });
+
+    it("should return 400 for already released hold", async () => {
+      mockReleaseHoldHandler.mockImplementation((req: any, res: any) => {
+        res.status(400).json({
+          success: false,
+          message: "This hold has already been released",
+        });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/admin/retention/holds/hold-1/release")
+        .expect(400);
+
+      expect(response.body.success).toBe(false);
+    });
+
+    it("should pass holdId parameter correctly", async () => {
+      mockReleaseHoldHandler.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, params: req.params });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/admin/retention/holds/hold-xyz-123/release")
+        .expect(200);
+
+      expect(response.body.params.holdId).toBe("hold-xyz-123");
     });
   });
 });

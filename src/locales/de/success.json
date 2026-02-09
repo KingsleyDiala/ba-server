@@ -296,6 +296,7 @@
     "configs_retrieved": "Aufbewahrungskonfigurationen erfolgreich abgerufen",
     "config_retrieved": "Aufbewahrungskonfiguration erfolgreich abgerufen",
     "config_updated": "Aufbewahrungskonfiguration erfolgreich aktualisiert",
+    "config_history_retrieved": "Änderungsverlauf der Konfiguration erfolgreich abgerufen",
     "deletion_preview_retrieved": "Löschvorschau erfolgreich abgerufen",
     "entity_hard_deleted": "Datensatz wurde dauerhaft gelöscht",
     "entity_soft_deleted": "Datensatz wurde zur Löschung markiert",
@@ -305,7 +306,10 @@
     "cleanup_preview_retrieved": "Bereinigungsvorschau erfolgreich abgerufen",
     "cleanup_completed": "Datenbereinigung erfolgreich abgeschlossen",
     "logs_retrieved": "Aufbewahrungsprotokolle erfolgreich abgerufen",
-    "log_stats_retrieved": "Protokollstatistiken erfolgreich abgerufen"
+    "log_stats_retrieved": "Protokollstatistiken erfolgreich abgerufen",
+    "holds_retrieved": "Aufbewahrungssperren erfolgreich abgerufen",
+    "hold_placed": "Aufbewahrungssperre erfolgreich gesetzt",
+    "hold_released": "Aufbewahrungssperre erfolgreich aufgehoben"
   },
   "payment": {
     "recorded": "Zahlung erfolgreich erfasst",

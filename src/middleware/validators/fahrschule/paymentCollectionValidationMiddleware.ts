@@ -53,6 +53,12 @@ function createPaymentCollectionSchemas(language: string = "en") {
       .optional(),
     calculationData: calculationDataSchema,
     notes: z.string().max(500, vm.general.maxLength(500)).nullable().optional(),
+    couponCode: z.string().min(1).max(50).optional(),
+    couponDiscountAmount: z
+      .union([z.number(), z.string()])
+      .transform(val => (typeof val === "string" ? parseFloat(val) : val))
+      .refine(val => val >= 0, "Discount amount must be non-negative")
+      .optional(),
   });
 
   // Void payment schema

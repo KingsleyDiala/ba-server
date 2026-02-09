@@ -28,6 +28,18 @@ const mockPrisma = {
     findFirst: jest.fn(),
     groupBy: jest.fn(),
   },
+  auditLog: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+    count: jest.fn(),
+  },
+  dataRetentionHold: {
+    create: jest.fn(),
+    findUnique: jest.fn(),
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+    update: jest.fn(),
+  },
   account: {
     findUnique: jest.fn(),
   },
@@ -129,6 +141,8 @@ describe("RetentionConfigService", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default mock for audit log creation (used by updateRetentionConfig)
+    mockPrisma.auditLog.create.mockResolvedValue({});
   });
 
   // ===========================================================================

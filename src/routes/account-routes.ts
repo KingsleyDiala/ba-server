@@ -25,6 +25,10 @@ import {
   setInitialPassword,
   resendVerificationEmail,
   requestAccountDeletion,
+  getDeletionRequestStatus,
+  cancelDeletionRequest,
+  resolveDeletionRequestHandler,
+  requestDataExport,
 } from "../controllers/account-controller.js";
 import {
   getNotificationPreferences,
@@ -34,11 +38,13 @@ import {
   authenticate,
   authenticateAccount,
   requireAdmin,
+  requireRoles,
 } from "../middleware/account-auth-middleware.js";
 import {
   passwordResetLimiter,
   refreshTokenLimiter,
   pushTokenLimiter,
+  dataExportLimiter,
 } from "../middleware/rateLimiterMiddlware.js";
 import {
   validateAccountRegistration,
@@ -129,6 +135,17 @@ router.put("/notification-preferences", authenticate, updateNotificationPreferen
 
 // Account deletion request (user-initiated)
 router.post("/request-deletion", authenticate, requestAccountDeletion);
+router.get("/deletion-request-status", authenticate, getDeletionRequestStatus);
+router.post("/cancel-deletion-request", authenticate, cancelDeletionRequest);
+router.post(
+  "/resolve-deletion-request",
+  authenticate,
+  requireRoles("ADMIN", "SUPER_ADMIN"),
+  resolveDeletionRequestHandler
+);
+
+// GDPR data export (Art. 15/20)
+router.post("/request-data-export", authenticate, dataExportLimiter, requestDataExport);
 
 // Entity-related routes
 router.post("/entity", authenticate, validateRoleAssignment, createAccountForEntity);

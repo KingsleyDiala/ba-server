@@ -13,6 +13,8 @@ const translations = {
   title: "Willkommen!",
   heading: "Willkommen!",
   welcomeMessage: "Vielen Dank für deine Registrierung. Wir freuen uns, dich im Team zu haben!",
+  welcomeMessagePersonal: (name: string) =>
+    `Hallo ${name}, vielen Dank für deine Registrierung. Wir freuen uns, dich im Team zu haben!`,
   verifyDescription:
     "Verifiziere bitte deine E-Mail-Adresse, indem du auf den Button unten klickst.",
   expiryNote: (hours: number) => `Der Link ist ${hours} Stunden lang gültig.`,
@@ -141,7 +143,7 @@ function buildWhatsNextSection(): string {
  * Generate the user welcome / email verification email HTML
  */
 export function userWelcomeEmail(data: UserWelcomeEmailData, company: EmailCompanyData): string {
-  const { verificationUrl, expiryHours = 48 } = data;
+  const { firstName, verificationUrl, expiryHours = 48 } = data;
   const t = translations;
 
   // Build the content section
@@ -149,7 +151,7 @@ export function userWelcomeEmail(data: UserWelcomeEmailData, company: EmailCompa
     <!-- Welcome Message -->
     <tr>
       <td class="text-16 lh-26 a-center pb-25" style="font-size: 16px; color: #282828; font-family: 'PT Sans', Arial, sans-serif; min-width: auto !important; line-height: 26px; text-align: center; padding-bottom: 25px;">
-        ${t.welcomeMessage}
+        ${firstName ? t.welcomeMessagePersonal(firstName) : t.welcomeMessage}
       </td>
     </tr>
     <!-- Verification Description -->
@@ -196,7 +198,7 @@ export function userWelcomeEmailPlainText(
   data: UserWelcomeEmailData,
   company: EmailCompanyData
 ): string {
-  const { verificationUrl, expiryHours = 48 } = data;
+  const { firstName, verificationUrl, expiryHours = 48 } = data;
   const t = translations;
 
   return `
@@ -205,7 +207,7 @@ ${company.companyName}
 ${t.heading}
 ${"=".repeat(t.heading.length)}
 
-${t.welcomeMessage}
+${firstName ? t.welcomeMessagePersonal(firstName) : t.welcomeMessage}
 
 ${t.verifyDescription}
 

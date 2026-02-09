@@ -21,16 +21,24 @@ const s3Client = new S3Client({
   const environment = getEnvironment();
 
   if ((isDevelopment() || isTest()) && bucketName) {
-    // Check if bucket name suggests it's for production
-    const isProdBucket =
-      bucketName.toLowerCase().includes("prod") || bucketName.toLowerCase().includes("production");
+    const lowerBucket = bucketName.toLowerCase();
 
-    if (isProdBucket) {
+    // Check if bucket name suggests it's for production
+    const isProdBucket = lowerBucket.includes("prod") || lowerBucket.includes("production");
+
+    // Check if bucket name contains any environment indicator
+    const hasEnvIndicator =
+      lowerBucket.includes("dev") ||
+      lowerBucket.includes("test") ||
+      lowerBucket.includes("staging") ||
+      lowerBucket.includes("local");
+
+    if (isProdBucket || !hasEnvIndicator) {
       logger.warn(`[S3] Potential production S3 bucket detected in ${environment} environment`, {
         bucketName,
         environment,
         recommendation:
-          "Use separate S3 buckets for development, staging, and production environments to prevent data mixing",
+          "Use separate S3 buckets for development, staging, and production environments to prevent data mixing. Bucket name should contain 'dev', 'test', 'staging', or 'local' to indicate the environment.",
       });
     }
   }

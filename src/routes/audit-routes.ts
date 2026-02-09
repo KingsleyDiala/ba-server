@@ -3,6 +3,7 @@ import {
   getEntityAuditLogsController,
   getAccountAuditLogsController,
   getLessonHistoryController,
+  getMyAuditLogsController,
 } from "../controllers/audit-controller.js";
 import {
   authenticateAccount,
@@ -11,9 +12,20 @@ import {
 import {
   validateEntityAuditLogsRequest,
   validateAccountAuditLogsRequest,
+  validateMyAuditLogsRequest,
 } from "../middleware/validators/audit-validators.js";
 
 const auditRoutes = express.Router();
+
+/**
+ * Self-service activity log (no admin permission required)
+ */
+auditRoutes.get(
+  "/my-logs",
+  authenticateAccount,
+  validateMyAuditLogsRequest,
+  getMyAuditLogsController
+);
 
 /**
  * Entity Audit Logs Routes

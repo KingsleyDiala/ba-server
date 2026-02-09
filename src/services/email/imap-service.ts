@@ -1768,7 +1768,7 @@ export async function batchUpdateImapKeywords(
 
   try {
     // Get all email details in a single query
-    const emails = await (prisma as any).email.findMany({
+    const emails = await prisma.email.findMany({
       where: { id: { in: emailIds } },
       select: {
         id: true,
@@ -1789,7 +1789,7 @@ export async function batchUpdateImapKeywords(
     });
 
     // Group emails by email account to share connections
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
     const emailsByAccount = new Map<string, any[]>();
     for (const email of emails) {
       if (!email.imap_uid) {
@@ -1826,7 +1826,7 @@ export async function batchUpdateImapKeywords(
         await client.connect();
 
         // Group emails by folder to minimize mailbox opens
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
         const emailsByFolder = new Map<string, any[]>();
         for (const email of accountEmails) {
           const folder = email.folder;

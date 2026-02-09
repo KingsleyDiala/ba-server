@@ -557,6 +557,84 @@ async function getAuditLogsService(account_id: string, limit: number = 100): Pro
   });
 }
 
+// Get own audit logs with filtering and pagination
+interface MyAuditLogsOptions {
+  limit?: number;
+  offset?: number;
+  action?: string;
+  entity?: string;
+  search?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+async function getMyAuditLogsService(
+  account_id: string,
+  options: MyAuditLogsOptions = {}
+): Promise<{ logs: AuditLog[]; total: number; limit: number; offset: number }> {
+  const limit = Math.min(options.limit || 50, 200);
+  const offset = options.offset || 0;
+
+  const where: any = { account_id };
+
+  if (options.action) {
+    where.action = options.action;
+  }
+
+  if (options.entity) {
+    where.entity = options.entity;
+  }
+
+  if (options.search) {
+    where.entity = {
+      ...(typeof where.entity === "string" ? { equals: where.entity } : {}),
+      contains: options.search,
+      mode: "insensitive",
+    };
+  }
+
+  if (options.startDate || options.endDate) {
+    where.created_at = {};
+    if (options.startDate) {
+      where.created_at.gte = new Date(options.startDate);
+    }
+    if (options.endDate) {
+      const endDate = new Date(options.endDate);
+      endDate.setHours(23, 59, 59, 999);
+      where.created_at.lte = endDate;
+    }
+  }
+
+  const [logs, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      orderBy: { created_at: "desc" },
+      take: limit,
+      skip: offset,
+      include: {
+        account: {
+          select: {
+            id: true,
+            email: true,
+            entity_type: true,
+            entity_id: true,
+            User: {
+              select: {
+                first_name: true,
+                last_name: true,
+                middle_name: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  return { logs, total, limit, offset };
+}
+
 // Get audit logs for a specific entity
 async function getEntityAuditLogsService(
   entity: string,
@@ -590,12 +668,31 @@ async function getEntityAuditLogsService(
   });
 }
 
-// Helper function to extract device info from user agent
-function extractDeviceInfo(userAgent: string): {
+// Helper function to extract device info from user agent (or mobile headers)
+function extractDeviceInfo(
+  userAgent: string,
+  req?: Request
+): {
   device?: string;
   browser?: string;
   os?: string;
 } {
+  // Mobile clients send structured headers since ua-parser-js can't parse custom User-Agent formats
+  if (req) {
+    const clientType = req.headers["x-client-type"] as string | undefined;
+    const deviceName = req.headers["x-device-name"] as string | undefined;
+    const deviceOS = req.headers["x-device-os"] as string | undefined;
+    const appVersion = req.headers["x-app-version"] as string | undefined;
+
+    if (clientType === "mobile" && (deviceName || deviceOS)) {
+      return {
+        device: deviceName || undefined,
+        browser: appVersion ? `BAMobile ${appVersion}` : "BAMobile",
+        os: deviceOS || undefined,
+      };
+    }
+  }
+
   try {
     const parser = new UAParser();
     parser.setUA(userAgent);
@@ -698,7 +795,7 @@ async function completeLoginFlowService(
   const user_agent = extractUserAgent(req);
 
   // Extract device and location info
-  const deviceInfo = extractDeviceInfo(user_agent);
+  const deviceInfo = extractDeviceInfo(user_agent, req);
   const locationInfo = extractLocationInfo(ip_address);
 
   // Session expiry should match refresh token expiry for consistent behavior
@@ -760,6 +857,7 @@ export {
   getLoginLogsService,
   createAuditLogService,
   getAuditLogsService,
+  getMyAuditLogsService,
   getEntityAuditLogsService,
   extractDeviceInfo,
   extractLocationInfo,

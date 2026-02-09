@@ -15,35 +15,7 @@ import {
   createTranslationHelpers,
 } from "../../utils/response-translation-helper.js";
 import { BadRequestError, ForbiddenError } from "../../middleware/appError.js";
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-/**
- * Safely parse JSON string, returning the original value if parsing fails.
- * Handles FormData stringified arrays safely without throwing exceptions.
- */
-function safeJsonParse<T>(value: string | T, fallbackToArray = true): T | undefined {
-  if (value === undefined || value === null) {
-    return undefined;
-  }
-  if (typeof value !== "string") {
-    return value;
-  }
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    // If parsing fails and fallback is enabled, wrap in array if it looks like an email
-    if (fallbackToArray) {
-      if (typeof value === "string" && value.includes("@")) {
-        return [value] as unknown as T;
-      }
-      return [] as unknown as T;
-    }
-    return undefined;
-  }
-}
+import { safeJsonParse } from "../../utils/json-helpers.js";
 
 // =============================================================================
 // Scheduled Email CRUD Controllers

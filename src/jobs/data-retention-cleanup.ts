@@ -12,7 +12,10 @@ import {
   logJob,
   logJobError,
 } from "./job-utils.js";
-import { getAllRetentionConfigs } from "../services/db/retention/retention-config-service.js";
+import {
+  getAllRetentionConfigs,
+  isEntityOnHold,
+} from "../services/db/retention/retention-config-service.js";
 import { anonymizeEntity } from "../services/db/retention/deletion-service.js";
 
 // =============================================================================
@@ -34,6 +37,7 @@ const config: JobConfig = {
 
 interface CleanupStats {
   entity: string;
+  archived: number;
   anonymized: number;
   purged: number;
   skipped: number;
@@ -41,6 +45,7 @@ interface CleanupStats {
 }
 
 interface CleanupResult {
+  totalArchived: number;
   totalAnonymized: number;
   totalPurged: number;
   totalSkipped: number;
@@ -61,10 +66,12 @@ async function cleanupEntityType(
   entityName: string,
   softDeleteDays: number,
   minRetentionDays: number,
-  requiresAnonymization: boolean
+  requiresAnonymization: boolean,
+  archiveDays: number | null
 ): Promise<CleanupStats> {
   const stats: CleanupStats = {
     entity: entityName,
+    archived: 0,
     anonymized: 0,
     purged: 0,
     skipped: 0,
@@ -80,12 +87,78 @@ async function cleanupEntityType(
   // Use the more restrictive (later) date
   const effectiveCutoff = minRetentionDays > softDeleteDays ? minRetentionCutoff : softDeleteCutoff;
 
-  // Find records that are soft-deleted and past the retention period
+  // Archive step: mark records past archive_days but not yet past soft_delete_days
+  if (archiveDays !== null && archiveDays < softDeleteDays) {
+    const archiveCutoff = subDays(new Date(), archiveDays);
+
+    const recordsToArchive = await prisma.dataRetentionLog.findMany({
+      where: {
+        entity_name: entityName,
+        action: "SOFT_DELETED", // Only archive soft-deleted records, not already archived
+        purged_at: null,
+        deleted_at: {
+          lt: archiveCutoff,
+          gte: effectiveCutoff, // Not yet ready for hard delete
+        },
+      },
+    });
+
+    for (const record of recordsToArchive) {
+      try {
+        // Mark the entity as archived if the model supports archived_at
+        const modelName = getModelName(entityName);
+        const model = (prisma as any)[modelName];
+
+        if (model) {
+          const existingRecord = await model.findUnique({
+            where: { id: record.entity_id },
+            select: { id: true, deleted_at: true },
+          });
+
+          if (existingRecord && existingRecord.deleted_at) {
+            // Try to set archived_at on the entity if the field exists
+            try {
+              await model.update({
+                where: { id: record.entity_id },
+                data: { archived_at: new Date() },
+              });
+            } catch {
+              // Model may not have archived_at field - that's OK
+            }
+          }
+        }
+
+        // Update retention log to ARCHIVED
+        await prisma.dataRetentionLog.update({
+          where: { id: record.id },
+          data: {
+            action: "ARCHIVED",
+            metadata: {
+              ...((record.metadata as object) || {}),
+              archived_by_job: true,
+              archived_after_days: archiveDays,
+            },
+          },
+        });
+
+        stats.archived++;
+      } catch (error) {
+        logJobError(
+          config.name,
+          `Failed to archive ${entityName} record ${record.entity_id}`,
+          error
+        );
+        stats.errors++;
+      }
+    }
+  }
+
+  // Find records that are soft-deleted/archived and past the retention period
   // These are tracked in the retention log
   const recordsToProcess = await prisma.dataRetentionLog.findMany({
     where: {
       entity_name: entityName,
-      action: { in: ["SOFT_DELETED", "ANONYMIZED"] },
+      action: { in: ["SOFT_DELETED", "ANONYMIZED", "ARCHIVED"] },
       purged_at: null, // Not yet purged
       deleted_at: {
         lt: effectiveCutoff,
@@ -95,6 +168,13 @@ async function cleanupEntityType(
 
   for (const record of recordsToProcess) {
     try {
+      // Check legal holds before processing
+      const onHold = await isEntityOnHold(entityName, record.entity_id);
+      if (onHold) {
+        stats.skipped++;
+        continue;
+      }
+
       // Check if record still exists (it might have been manually restored)
       const modelName = getModelName(entityName);
       const model = (prisma as any)[modelName];
@@ -232,6 +312,7 @@ async function cleanupOrphanedRecords(entityName: string, softDeleteDays: number
  */
 async function runCleanup(): Promise<CleanupResult> {
   const result: CleanupResult = {
+    totalArchived: 0,
     totalAnonymized: 0,
     totalPurged: 0,
     totalSkipped: 0,
@@ -250,7 +331,8 @@ async function runCleanup(): Promise<CleanupResult> {
       retentionConfig.entity_name,
       retentionConfig.soft_delete_days,
       retentionConfig.min_retention_days,
-      retentionConfig.requires_anonymization
+      retentionConfig.requires_anonymization,
+      retentionConfig.archive_days
     );
 
     // Also cleanup orphaned records
@@ -262,6 +344,7 @@ async function runCleanup(): Promise<CleanupResult> {
     stats.purged += orphanedPurged;
 
     result.entityStats.push(stats);
+    result.totalArchived += stats.archived;
     result.totalAnonymized += stats.anonymized;
     result.totalPurged += stats.purged;
     result.totalSkipped += stats.skipped;
@@ -376,7 +459,7 @@ export async function previewDataRetentionCleanup(): Promise<
     const pendingCount = await prisma.dataRetentionLog.count({
       where: {
         entity_name: retentionConfig.entity_name,
-        action: { in: ["SOFT_DELETED", "ANONYMIZED"] },
+        action: { in: ["SOFT_DELETED", "ANONYMIZED", "ARCHIVED"] },
         purged_at: null,
         deleted_at: {
           lt: cutoffDate,

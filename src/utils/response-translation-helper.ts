@@ -415,6 +415,7 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       configRetrieved: () => tSuccess("retention.config_retrieved"),
       configNotFound: () => tError("retention.config_not_found"),
       configUpdated: () => tSuccess("retention.config_updated"),
+      configHistoryRetrieved: () => tSuccess("retention.config_history_retrieved"),
       // Deletion messages
       deletionPreviewRetrieved: () => tSuccess("retention.deletion_preview_retrieved"),
       entityHardDeleted: () => tSuccess("retention.entity_hard_deleted"),
@@ -429,6 +430,11 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       // Log messages
       logsRetrieved: () => tSuccess("retention.logs_retrieved"),
       logStatsRetrieved: () => tSuccess("retention.log_stats_retrieved"),
+      // Hold messages
+      holdsRetrieved: () => tSuccess("retention.holds_retrieved"),
+      holdPlaced: () => tSuccess("retention.hold_placed"),
+      holdReleased: () => tSuccess("retention.hold_released"),
+      holdMissingFields: () => tError("retention.hold_missing_fields"),
     },
 
     // =========================================================================

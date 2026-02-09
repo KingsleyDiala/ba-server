@@ -11,6 +11,7 @@ jest.unstable_mockModule("../../../src/services/db/auth/session-service.js", () 
   __esModule: true,
   getEntityAuditLogsService: jest.fn(),
   getAuditLogsService: jest.fn(),
+  getMyAuditLogsService: jest.fn(),
 }));
 
 // Mock prisma client

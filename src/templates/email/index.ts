@@ -49,6 +49,10 @@ export {
   accountDeletionRequestEmail,
   accountDeletionRequestEmailPlainText,
 } from "./account-deletion-request.js";
+export {
+  accountDeletionResolvedEmail,
+  accountDeletionResolvedEmailPlainText,
+} from "./account-deletion-resolved.js";
 
 // Template functions - Standalone Invoicing
 export {
@@ -104,4 +108,5 @@ export type {
   CostEstimateEmailData,
   // Account Deletion types
   AccountDeletionRequestEmailData,
+  AccountDeletionResolvedEmailData,
 } from "./types.js";

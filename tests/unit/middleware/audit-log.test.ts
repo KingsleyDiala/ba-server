@@ -21,11 +21,13 @@ describe("Audit Log Middleware Tests", () => {
         name: "Test Item",
         description: "Test description",
       },
+      get: jest.fn(() => "test-user-agent"),
     };
 
     mockResponse = {
       json: jest.fn(),
       locals: {},
+      on: jest.fn(),
     } as any;
 
     mockNext = jest.fn();

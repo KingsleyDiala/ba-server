@@ -3,6 +3,7 @@ import { Response, Request } from "express";
 import prisma from "@/prismaClient.js";
 import { Prisma } from "@prisma/client";
 import { logger } from "@/utils/logger.js";
+import { extractIpAddress, extractUserAgent } from "@/utils/device-id.js";
 
 /**
  * Track in-flight audit log writes so test cleanup can wait for them.
@@ -112,6 +113,10 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
       return next();
     }
 
+    // Extract client info for audit trail
+    const ip_address = extractIpAddress(req);
+    const user_agent = extractUserAgent(req);
+
     // Use safeData for logging
     const data = captureRequest ? req.body : {};
     const safeData = stripFiles(data || {});
@@ -164,6 +169,8 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
                 action: getAction(req.method, explicitAction),
                 entity: entity,
                 entity_id: id,
+                ip_address,
+                user_agent,
                 new_values: compareChanges(original, safeData),
               },
             })
@@ -189,6 +196,8 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
                 action: getAction(req.method, explicitAction, true),
                 entity: entity,
                 entity_id: normalizeEntityId(id),
+                ip_address,
+                user_agent,
                 new_values: { timestamp: new Date().toISOString() },
               })),
             })
@@ -240,6 +249,8 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
                   action: getAction(req.method, explicitAction),
                   entity: entity,
                   entity_id: normalizeEntityId(recordId),
+                  ip_address,
+                  user_agent,
                   new_values: captureRequest
                     ? { newData: safeData }
                     : { timestamp: new Date().toISOString() },
@@ -277,6 +288,8 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
                 action: getAction(req.method, explicitAction),
                 entity: entity,
                 entity_id: normalizeEntityId(id),
+                ip_address,
+                user_agent,
                 new_values: { timestamp: new Date().toISOString() },
               })),
             })
@@ -304,6 +317,8 @@ const auditLogMiddleware = (entityOrOptions: Prisma.ModelName | AuditOptions, ac
                 action: action,
                 entity: entity,
                 entity_id: normalizeEntityId(paramId),
+                ip_address,
+                user_agent,
                 new_values: {
                   url: req.url,
                   timestamp: new Date().toISOString(),

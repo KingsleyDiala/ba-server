@@ -1,4 +1,4 @@
-import { DataRetentionConfig } from "@prisma/client";
+import { DataRetentionConfig, Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "../../../middleware/appError.js";
 
@@ -66,6 +66,7 @@ export async function getRetentionConfigById(id: string): Promise<DataRetentionC
 /**
  * Update retention configuration
  * Only SUPER_ADMIN can modify these settings
+ * Creates an audit log entry tracking old vs. new values
  */
 export async function updateRetentionConfig(
   entityName: string,
@@ -95,13 +96,95 @@ export async function updateRetentionConfig(
     throw new BadRequestError("Soft delete period must be at least 1 day.");
   }
 
-  return prisma.dataRetentionConfig.update({
+  // Capture old values for audit trail (only fields being updated)
+  const oldValues: Record<string, unknown> = {};
+  const newValues: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(data)) {
+    if (value !== undefined) {
+      oldValues[key] = existing[key as keyof DataRetentionConfig];
+      newValues[key] = value;
+    }
+  }
+
+  const updated = await prisma.dataRetentionConfig.update({
     where: { entity_name: entityName },
     data: {
       ...data,
       updated_by: accountId,
     },
   });
+
+  // Create audit log entry for the config change
+  if (Object.keys(newValues).length > 0) {
+    await prisma.auditLog.create({
+      data: {
+        action: "RETENTION_CONFIG_UPDATED",
+        account_id: accountId,
+        entity: "DataRetentionConfig",
+        entity_id: existing.id,
+        old_values: oldValues as Prisma.InputJsonValue,
+        new_values: newValues as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  return updated;
+}
+
+/**
+ * Get change history for a retention configuration
+ * Returns audit log entries for a specific config entity
+ */
+export async function getRetentionConfigHistory(
+  entityName: string,
+  limit: number = 50,
+  offset: number = 0
+): Promise<{
+  logs: Array<{
+    id: string;
+    action: string;
+    created_at: Date;
+    account_id: string;
+    old_values: unknown;
+    new_values: unknown;
+  }>;
+  total: number;
+}> {
+  // First get the config to find its ID
+  const config = await prisma.dataRetentionConfig.findUnique({
+    where: { entity_name: entityName },
+  });
+
+  if (!config) {
+    throw new NotFoundError(`Retention configuration not found for entity: ${entityName}`);
+  }
+
+  const where = {
+    entity: "DataRetentionConfig",
+    entity_id: config.id,
+    action: "RETENTION_CONFIG_UPDATED",
+  };
+
+  const [logs, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      orderBy: { created_at: "desc" },
+      take: limit,
+      skip: offset,
+      select: {
+        id: true,
+        action: true,
+        created_at: true,
+        account_id: true,
+        old_values: true,
+        new_values: true,
+      },
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  return { logs, total };
 }
 
 /**
@@ -240,4 +323,101 @@ export async function createRetentionConfig(
   return prisma.dataRetentionConfig.create({
     data,
   });
+}
+
+// ============================================================================
+// Legal Hold Functions
+// ============================================================================
+
+/**
+ * Place a legal hold on an entity or entity type
+ * entity_id = null means hold on ALL entities of this type
+ */
+export async function placeHold(params: {
+  entity_name: string;
+  entity_id?: string | null;
+  reason: string;
+  notes?: string;
+  placed_by: string;
+}) {
+  return prisma.dataRetentionHold.create({
+    data: {
+      entity_name: params.entity_name,
+      entity_id: params.entity_id || null,
+      reason: params.reason,
+      notes: params.notes || null,
+      placed_by: params.placed_by,
+    },
+  });
+}
+
+/**
+ * Release a legal hold
+ */
+export async function releaseHold(holdId: string, releasedBy: string) {
+  const hold = await prisma.dataRetentionHold.findUnique({
+    where: { id: holdId },
+  });
+
+  if (!hold) {
+    throw new NotFoundError("Legal hold not found");
+  }
+
+  if (hold.released_at) {
+    throw new BadRequestError("This hold has already been released");
+  }
+
+  return prisma.dataRetentionHold.update({
+    where: { id: holdId },
+    data: {
+      released_at: new Date(),
+      released_by: releasedBy,
+    },
+  });
+}
+
+/**
+ * Get all active holds (optionally filtered by entity_name)
+ */
+export async function getActiveHolds(entityName?: string) {
+  return prisma.dataRetentionHold.findMany({
+    where: {
+      released_at: null,
+      ...(entityName ? { entity_name: entityName } : {}),
+    },
+    orderBy: { placed_at: "desc" },
+  });
+}
+
+/**
+ * Get all holds (including released)
+ */
+export async function getAllHolds(params?: { entity_name?: string; include_released?: boolean }) {
+  return prisma.dataRetentionHold.findMany({
+    where: {
+      ...(params?.entity_name ? { entity_name: params.entity_name } : {}),
+      ...(params?.include_released ? {} : { released_at: null }),
+    },
+    orderBy: { placed_at: "desc" },
+  });
+}
+
+/**
+ * Check if a specific entity is on hold
+ * Returns true if there is an active hold for this entity_name + entity_id,
+ * or if there is a wildcard hold (entity_id = null) for this entity_name
+ */
+export async function isEntityOnHold(entityName: string, entityId: string): Promise<boolean> {
+  const hold = await prisma.dataRetentionHold.findFirst({
+    where: {
+      entity_name: entityName,
+      released_at: null,
+      OR: [
+        { entity_id: entityId }, // Specific entity hold
+        { entity_id: null }, // Wildcard hold for the entire type
+      ],
+    },
+  });
+
+  return hold !== null;
 }

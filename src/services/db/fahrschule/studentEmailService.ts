@@ -13,6 +13,7 @@
 import { Resend } from "resend";
 import { getRecipientEmail } from "../../../utils/email-utils.js";
 import { env } from "../../../config/env.js";
+import { logger } from "@/utils/logger.js";
 import { getEmailCompanyData } from "../../../templates/email/email-service.js";
 import {
   studentWelcomeEmail,
@@ -160,17 +161,21 @@ export async function sendWelcomeEmailService(params: {
     const html = studentWelcomeEmail(emailData, companyData);
     const text = studentWelcomeEmailPlainText(emailData, companyData);
 
-    // German-only subject
-    const subject = "Willkommen! Bitte verifiziere deine E-Mail";
+    // Select subject based on language
+    const subject =
+      language === "en"
+        ? "Welcome! Please verify your email"
+        : "Willkommen! Bitte verifiziere deine E-Mail";
 
     // Send email
     const result = await sendEmail({ to: email, subject, html, text });
 
-    console.log(`📧 Welcome email sent to ${email}`);
+    logger.info(`Welcome email sent to ${email}`);
     return { status: result.status };
   } catch (err) {
-    console.error("📧 Failed to send welcome email:", err);
-    return { status: "sent" }; // Prevent enumeration
+    logger.error("Failed to send welcome email", err as Error);
+    // Return success even on failure to avoid blocking student creation
+    return { status: "sent" };
   }
 }
 
@@ -207,17 +212,21 @@ export async function sendUserWelcomeEmailService(params: {
     const html = userWelcomeEmail(emailData, companyData);
     const text = userWelcomeEmailPlainText(emailData, companyData);
 
-    // German-only subject
-    const subject = "Willkommen! Bitte verifiziere deine E-Mail";
+    // Select subject based on language
+    const subject =
+      language === "en"
+        ? "Welcome! Please verify your email"
+        : "Willkommen! Bitte verifiziere deine E-Mail";
 
     // Send email
     const result = await sendEmail({ to: email, subject, html, text });
 
-    console.log(`📧 User welcome email sent to ${email}`);
+    logger.info(`User welcome email sent to ${email}`);
     return { status: result.status };
   } catch (err) {
-    console.error("📧 Failed to send user welcome email:", err);
-    return { status: "sent" }; // Prevent enumeration
+    logger.error("Failed to send user welcome email", err as Error);
+    // Return success even on failure to avoid blocking user creation
+    return { status: "sent" };
   }
 }
 

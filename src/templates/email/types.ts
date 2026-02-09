@@ -663,3 +663,22 @@ export interface AccountDeletionRequestEmailData {
   /** Language for localized content */
   language?: "de" | "en";
 }
+
+/**
+ * Account deletion resolved email data
+ * Sent to the user when their deletion request has been approved or rejected
+ */
+export interface AccountDeletionResolvedEmailData {
+  /** User's full name */
+  userName: string;
+  /** User's email address */
+  userEmail: string;
+  /** Request timestamp (formatted) */
+  requestDate: string;
+  /** Whether the request was approved or rejected */
+  action: "approved" | "rejected";
+  /** Admin's reason for rejection (only for rejected requests) */
+  rejectionReason?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}

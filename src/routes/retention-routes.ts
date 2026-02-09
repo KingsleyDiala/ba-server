@@ -3,6 +3,7 @@ import {
   getRetentionConfigs,
   getRetentionConfigByEntity,
   updateRetentionConfigHandler,
+  getRetentionConfigHistoryHandler,
   previewEntityDeletion,
   deleteEntity,
   deleteEntities,
@@ -12,6 +13,9 @@ import {
   triggerCleanup,
   getRetentionLogs,
   getRetentionLogStats,
+  getHoldsHandler,
+  placeHoldHandler,
+  releaseHoldHandler,
 } from "@/controllers/retention-controller.js";
 import { authenticateAccount, requireRoles } from "@/middleware/account-auth-middleware.js";
 
@@ -41,6 +45,11 @@ router.get("/configs/:entityName", getRetentionConfigByEntity);
 // PUT /api/v1/admin/retention/configs/:entityName
 // Body: { soft_delete_days, archive_days, allow_hard_delete, requires_anonymization, delete_permission }
 router.put("/configs/:entityName", updateRetentionConfigHandler);
+
+// Get retention configuration change history
+// GET /api/v1/admin/retention/configs/:entityName/history
+// Query: ?limit=50&offset=0
+router.get("/configs/:entityName/history", getRetentionConfigHistoryHandler);
 
 // ============================================================================
 // Entity Deletion Routes
@@ -93,5 +102,23 @@ router.get("/logs", getRetentionLogs);
 // GET /api/v1/admin/retention/logs/stats
 // Query: ?days=30
 router.get("/logs/stats", getRetentionLogStats);
+
+// ============================================================================
+// Legal Hold Routes
+// ============================================================================
+
+// Get holds (active by default, or all with ?includeReleased=true)
+// GET /api/v1/admin/retention/holds
+// Query: ?entityName=User&includeReleased=true
+router.get("/holds", getHoldsHandler);
+
+// Place a legal hold on an entity or entity type
+// POST /api/v1/admin/retention/holds
+// Body: { entity_name, entity_id?, reason, notes? }
+router.post("/holds", placeHoldHandler);
+
+// Release a legal hold
+// POST /api/v1/admin/retention/holds/:holdId/release
+router.post("/holds/:holdId/release", releaseHoldHandler);
 
 export default router;

@@ -40,9 +40,12 @@ import {
   calculatePaymentAmounts,
   STRIPE_FEE_RATES,
 } from "@/services/stripe/index.js";
-import { StripePaymentType, StripeRefundDestination } from "@prisma/client";
+import { StripePaymentType, StripeRefundDestination, CreditTransactionType } from "@prisma/client";
+import { Decimal } from "@prisma/client/runtime/library";
 import prisma from "@/prismaClient.js";
 import { encrypt } from "@/utils/crypto-utils.js";
+import { validateCouponService } from "@/services/db/fahrschule/couponService.js";
+import { v4 as uuidv4 } from "uuid";
 
 // ============================================================
 // Configuration Endpoints
@@ -1362,7 +1365,14 @@ export const createPaymentSheetEndpoint = expressAsyncHandler(
     const rm = createResponseMessages(language);
 
     const { studentId } = req.params;
-    const { invoiceIds, amount, description, paymentMethodType = "card" } = req.body;
+    const {
+      invoiceIds,
+      amount,
+      description,
+      paymentMethodType = "card",
+      couponCode,
+      couponDiscountAmount,
+    } = req.body;
 
     console.log(
       `[Payment Sheet] Request for student ${studentId}, amount: ${amount}, invoiceIds:`,
@@ -1465,18 +1475,70 @@ export const createPaymentSheetEndpoint = expressAsyncHandler(
           // Calculate total balance (invoice amount in euros)
           const totalBalance = invoices.reduce((sum, inv) => sum + Number(inv.balance_due || 0), 0);
 
-          // Validate amount matches the invoice balance
+          // Handle coupon discount if provided
+          let appliedCouponDiscount = 0;
+          if (couponCode && couponDiscountAmount && couponDiscountAmount > 0) {
+            // Validate coupon server-side
+            const couponValidation = await validateCouponService(
+              couponCode,
+              studentId,
+              new Decimal(totalBalance)
+            );
+
+            if (!couponValidation.valid) {
+              throw new BadRequestError(
+                `Coupon is not valid: ${couponValidation.error ?? "UNKNOWN"}`
+              );
+            }
+
+            appliedCouponDiscount = couponValidation.discountAmount
+              ? Number(couponValidation.discountAmount)
+              : couponDiscountAmount;
+
+            // Create credit transaction for coupon discount
+            const couponCreditTx = await tx.creditTransaction.create({
+              data: {
+                student_id: studentId,
+                benefactor_id: null,
+                type: CreditTransactionType.TOP_UP,
+                amount: new Decimal(appliedCouponDiscount),
+                description: `Gutschein ${couponCode}`,
+                gateway_provider: "COUPON",
+                date: new Date(),
+              },
+            });
+
+            // Create coupon redemption record
+            await tx.coupon_redemptions.create({
+              data: {
+                id: uuidv4(),
+                coupons: { connect: { id: couponValidation.coupon!.id } },
+                Student: { connect: { id: studentId } },
+                CreditTransaction: { connect: { id: couponCreditTx.id } },
+                discount_applied: new Decimal(appliedCouponDiscount),
+              },
+            });
+
+            // Increment coupon usage
+            await tx.coupons.update({
+              where: { id: couponValidation.coupon!.id },
+              data: { current_uses: { increment: 1 } },
+            });
+          }
+
+          // Validate amount matches the invoice balance minus coupon discount
+          const expectedAmount = totalBalance - appliedCouponDiscount;
           const tolerance = 0.01;
-          if (Math.abs(amount - totalBalance) > tolerance) {
+          if (Math.abs(amount - expectedAmount) > tolerance) {
             throw new BadRequestError(
               rm.error.stripe.amount_mismatch({
                 requestedAmount: amount.toFixed(2),
-                actualBalance: totalBalance.toFixed(2),
+                actualBalance: expectedAmount.toFixed(2),
               })
             );
           }
 
-          return { totalBalance, invoices };
+          return { totalBalance: expectedAmount, invoices };
         },
         {
           isolationLevel: "Serializable",
@@ -1587,7 +1649,14 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
     const rm = createResponseMessages(language);
 
     const { studentId } = req.params;
-    const { invoiceIds, paymentMethodId, amount, paymentMethodType = "card" } = req.body;
+    const {
+      invoiceIds,
+      paymentMethodId,
+      amount,
+      paymentMethodType = "card",
+      couponCode,
+      couponDiscountAmount,
+    } = req.body;
 
     if (!studentId) {
       throw new BadRequestError("Student ID is required");
@@ -1742,20 +1811,72 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
         // Calculate total balance from fresh database data (invoice amount in euros)
         const totalBalance = invoices.reduce((sum, inv) => sum + Number(inv.balance_due || 0), 0);
 
-        // Strict balance validation: amount must match exactly (with small tolerance for floating point)
-        // This prevents paying with stale data from the client
+        // Handle coupon discount if provided
+        let appliedCouponDiscount = 0;
+        if (couponCode && couponDiscountAmount && couponDiscountAmount > 0) {
+          // Validate coupon server-side
+          const couponValidation = await validateCouponService(
+            couponCode,
+            studentId,
+            new Decimal(totalBalance)
+          );
+
+          if (!couponValidation.valid) {
+            throw new BadRequestError(
+              `Coupon is not valid: ${couponValidation.error ?? "UNKNOWN"}`
+            );
+          }
+
+          appliedCouponDiscount = couponValidation.discountAmount
+            ? Number(couponValidation.discountAmount)
+            : couponDiscountAmount;
+
+          // Create credit transaction for coupon discount
+          const couponCreditTx = await tx.creditTransaction.create({
+            data: {
+              student_id: studentId,
+              benefactor_id: null,
+              type: CreditTransactionType.TOP_UP,
+              amount: new Decimal(appliedCouponDiscount),
+              description: `Gutschein ${couponCode}`,
+              gateway_provider: "COUPON",
+              date: new Date(),
+            },
+          });
+
+          // Create coupon redemption record
+          await tx.coupon_redemptions.create({
+            data: {
+              id: uuidv4(),
+              coupons: { connect: { id: couponValidation.coupon!.id } },
+              Student: { connect: { id: studentId } },
+              CreditTransaction: { connect: { id: couponCreditTx.id } },
+              discount_applied: new Decimal(appliedCouponDiscount),
+            },
+          });
+
+          // Increment coupon usage
+          await tx.coupons.update({
+            where: { id: couponValidation.coupon!.id },
+            data: { current_uses: { increment: 1 } },
+          });
+        }
+
+        // Validate amount matches the invoice balance minus coupon discount
+        const expectedAmount = totalBalance - appliedCouponDiscount;
         const tolerance = 0.01; // 1 cent tolerance for floating point issues
-        if (Math.abs(amount - totalBalance) > tolerance) {
+        if (Math.abs(amount - expectedAmount) > tolerance) {
           throw new BadRequestError(
             rm.error.stripe.amount_mismatch({
               requestedAmount: amount.toFixed(2),
-              actualBalance: totalBalance.toFixed(2),
+              actualBalance: expectedAmount.toFixed(2),
             })
           );
         }
 
         // Calculate payment amounts with fee if student absorbs
-        const invoiceAmountInCents = Math.round(totalBalance * 100);
+        // Use expectedAmount (after coupon discount) for fee calculation
+        const invoiceAmountInCents = Math.round(expectedAmount * 100);
         const paymentAmounts = calculatePaymentAmounts(
           invoiceAmountInCents,
           paymentMethodType as "card" | "sepa",
@@ -1776,7 +1897,7 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
 
         return {
           paymentResult,
-          totalBalance,
+          totalBalance: expectedAmount,
           invoices,
           paymentAmounts,
         };

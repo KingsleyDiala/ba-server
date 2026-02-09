@@ -495,7 +495,8 @@
     "creation_failed": "Terminanfrage konnte nicht erstellt werden"
   },
   "retention": {
-    "config_not_found": "Aufbewahrungskonfiguration nicht gefunden"
+    "config_not_found": "Aufbewahrungskonfiguration nicht gefunden",
+    "hold_missing_fields": "Entitätsname und Begründung sind erforderlich, um eine Sperre zu setzen"
   },
   "payment": {
     "not_found": "Zahlung nicht gefunden",
@@ -588,7 +589,8 @@
     "attachment_no_file": "Keine Datei zum Hochladen bereitgestellt",
     "attachment_too_large": "Anhang überschreitet die maximale Größe (25 MB)",
     "attachment_upload_failed": "Anhang konnte nicht hochgeladen werden",
-    "attachment_delete_failed": "Anhang konnte nicht gelöscht werden"
+    "attachment_delete_failed": "Anhang konnte nicht gelöscht werden",
+    "scheduled_cannot_update": "Geplante E-Mail kann im Status {{status}} nicht aktualisiert werden"
   },
   "stripe": {
     "not_enabled": "Stripe-Zahlungen sind nicht aktiviert",

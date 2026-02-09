@@ -277,7 +277,7 @@ async function trustDeviceFromRequestService(
   const userAgent = extractUserAgent(req);
   const ipAddress = extractIpAddress(req);
 
-  const deviceInfo = extractDeviceInfo(userAgent);
+  const deviceInfo = extractDeviceInfo(userAgent, req);
   const locationInfo = extractLocationInfo(ipAddress);
 
   return trustDeviceService(accountId, deviceId, {

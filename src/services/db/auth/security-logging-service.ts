@@ -162,7 +162,7 @@ export async function logSecurityEvent(data: LogSecurityEventData): Promise<void
   const ipAddress = extractIpAddress(req);
   const userAgent = extractUserAgent(req);
   const deviceId = generateDeviceIdFromRequest(req);
-  const deviceInfo = extractDeviceInfo(userAgent);
+  const deviceInfo = extractDeviceInfo(userAgent, req);
   const locationInfo = extractLocationInfo(ipAddress);
 
   let anomalies: AnomalyDetectionResult = { isNewDevice: false, isNewLocation: false };
