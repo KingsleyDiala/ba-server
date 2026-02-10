@@ -112,6 +112,18 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   requestAccountDeletion: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, message: "Account deletion requested" })
   ),
+  getDeletionRequestStatus: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: null })
+  ),
+  cancelDeletionRequest: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Deletion request cancelled" })
+  ),
+  resolveDeletionRequestHandler: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Deletion request resolved" })
+  ),
+  requestDataExport: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Data export requested" })
+  ),
 }));
 
 // Mock middleware
@@ -126,6 +138,7 @@ jest.unstable_mockModule("../../../src/middleware/account-auth-middleware.js", (
     next();
   }),
   requireAdmin: jest.fn((req: any, res: any, next: any) => next()),
+  requireRoles: jest.fn(() => (req: any, res: any, next: any) => next()),
 }));
 
 jest.unstable_mockModule("../../../src/middleware/rateLimiterMiddlware.js", () => ({
@@ -133,6 +146,7 @@ jest.unstable_mockModule("../../../src/middleware/rateLimiterMiddlware.js", () =
   passwordResetLimiter: jest.fn((req: any, res: any, next: any) => next()),
   refreshTokenLimiter: jest.fn((req: any, res: any, next: any) => next()),
   pushTokenLimiter: jest.fn((req: any, res: any, next: any) => next()),
+  dataExportLimiter: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 jest.unstable_mockModule("../../../src/middleware/validators/zod-validation.js", () => ({

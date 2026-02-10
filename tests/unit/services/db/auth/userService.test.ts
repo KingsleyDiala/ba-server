@@ -86,7 +86,10 @@ describe("User Service Tests", () => {
       const result = await getAllUsersService();
 
       expect(prisma.user.findMany).toHaveBeenCalledWith({
-        where: { deleted_at: null },
+        where: {
+          deleted_at: null,
+          accounts: { none: { provider: "system" } },
+        },
         include: expect.objectContaining({ image: true }),
       });
       expect(result).toBeDefined();

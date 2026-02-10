@@ -41,6 +41,14 @@ jest.unstable_mockModule("../../../src/controllers/audit-controller.js", () => (
       controller: "getLessonHistoryController",
     })
   ),
+  getMyAuditLogsController: jest.fn((req: any, res: any) =>
+    res.status(200).json({
+      success: true,
+      message: "My audit logs retrieved successfully",
+      data: { total: 0, logs: [] },
+      controller: "getMyAuditLogsController",
+    })
+  ),
 }));
 
 // Mock middleware
@@ -62,6 +70,7 @@ jest.unstable_mockModule("../../../src/middleware/validators/audit-validators.js
   __esModule: true,
   validateEntityAuditLogsRequest: jest.fn((req: any, res: any, next: any) => next()),
   validateAccountAuditLogsRequest: jest.fn((req: any, res: any, next: any) => next()),
+  validateMyAuditLogsRequest: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 // Import mocked modules

@@ -14,6 +14,12 @@ jest.unstable_mockModule("express-async-handler", () => ({
   default: jest.fn((fn) => fn),
 }));
 
+// Mock audit log middleware
+jest.unstable_mockModule("../../../src/middleware/auditLogMiddleware.js", () => ({
+  __esModule: true,
+  default: jest.fn(() => (req: any, res: any, next: any) => next()),
+}));
+
 // Mock email account controller
 jest.unstable_mockModule("../../../src/controllers/email/email-account-controller.js", () => ({
   __esModule: true,

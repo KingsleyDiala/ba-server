@@ -77,6 +77,7 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
     auditLog: {
       create: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
     },
     refreshToken: {
       deleteMany: jest.fn(),
@@ -895,6 +896,7 @@ describe("Session Service Tests", () => {
       ip: "127.0.0.1",
       connection: { remoteAddress: "192.168.1.1" },
       get: jest.fn().mockReturnValue("Mozilla/5.0"),
+      headers: {},
     } as any;
 
     const mockSession = { id: "session-1", account_id: "account-1" };

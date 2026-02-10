@@ -53,10 +53,18 @@ const mockGetEmailCompanyData = jest.fn().mockResolvedValue({
   logoUrl: "https://example.com/logo.png",
 });
 
+const mockAccountDeletionResolvedEmail = jest.fn().mockReturnValue("<html>Resolved email</html>");
+const mockAccountDeletionResolvedEmailPlainText = jest.fn().mockReturnValue("Resolved email");
+
+const mockBuildEmailTemplate = jest.fn().mockReturnValue("<html>Built email</html>");
+
 jest.unstable_mockModule("../../../../../src/templates/email/index.js", () => ({
   __esModule: true,
   accountDeletionRequestEmail: mockAccountDeletionRequestEmail,
   accountDeletionRequestEmailPlainText: mockAccountDeletionRequestEmailPlainText,
+  accountDeletionResolvedEmail: mockAccountDeletionResolvedEmail,
+  accountDeletionResolvedEmailPlainText: mockAccountDeletionResolvedEmailPlainText,
+  buildEmailTemplate: mockBuildEmailTemplate,
   getEmailCompanyData: mockGetEmailCompanyData,
 }));
 
@@ -372,7 +380,7 @@ describe("Account Deletion Request Service Tests", () => {
             userType: "student",
             requestDate: expect.any(String),
             reason: "Test reason",
-            adminPanelUrl: "https://example.com/fs-manager/stammdaten/benutzerkonten",
+            adminPanelUrl: "https://example.com/fs-manager/deletion-requests",
             language: "de",
           },
           expect.any(Object)
@@ -447,7 +455,7 @@ describe("Account Deletion Request Service Tests", () => {
 
         expect(mockCreateNotification).toHaveBeenCalledWith(
           expect.objectContaining({
-            action_url: "/fs-manager/stammdaten/benutzerkonten",
+            action_url: "/fs-manager/deletion-requests",
           })
         );
       });
@@ -481,7 +489,7 @@ describe("Account Deletion Request Service Tests", () => {
 
         await requestAccountDeletion({ accountId: mockAccountId });
 
-        // First call is for email recipients (SUPER_ADMIN, ADMIN, ADMINISTRATOR)
+        // First call is for email recipients (SUPER_ADMIN only)
         expect(mockAccountFindMany).toHaveBeenNthCalledWith(
           1,
           expect.objectContaining({
@@ -489,7 +497,7 @@ describe("Account Deletion Request Service Tests", () => {
               account_roles: {
                 some: {
                   role: {
-                    name: { in: ["SUPER_ADMIN", "ADMIN", "ADMINISTRATOR"] },
+                    name: { in: ["SUPER_ADMIN"] },
                     deleted_at: null,
                   },
                   deleted_at: null,
@@ -568,7 +576,7 @@ describe("Account Deletion Request Service Tests", () => {
 
         expect(mockAccountDeletionRequestEmail).toHaveBeenCalledWith(
           expect.objectContaining({
-            adminPanelUrl: "https://example.com/fs-manager/stammdaten/benutzerkonten",
+            adminPanelUrl: "https://example.com/fs-manager/deletion-requests",
           }),
           expect.any(Object)
         );
