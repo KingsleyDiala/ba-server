@@ -174,6 +174,55 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
         tError("validation.cannot_delete_instructor_with_future_lessons", { count }),
       cannotDeleteInstructorWithSignatures: (count: number) =>
         tError("validation.cannot_delete_instructor_with_signatures", { count }),
+      cannotDeleteInstructorWithActiveStudents: (count: number) =>
+        tError("validation.cannot_delete_instructor_with_active_students", { count }),
+      cannotDeleteInstructorWithFutureAppointments: (count: number) =>
+        tError("validation.cannot_delete_instructor_with_future_appointments", { count }),
+      cannotDeleteInstructorWithPendingRequests: (count: number) =>
+        tError("validation.cannot_delete_instructor_with_pending_requests", { count }),
+      cannotDeleteInstructorWithPendingTransfers: (count: number) =>
+        tError("validation.cannot_delete_instructor_with_pending_transfers", { count }),
+      cannotArchiveInstructorWithFutureLessons: (count: number) =>
+        tError("validation.cannot_archive_instructor_with_future_lessons", { count }),
+      cannotArchiveInstructorWithFutureAppointments: (count: number) =>
+        tError("validation.cannot_archive_instructor_with_future_appointments", { count }),
+      cannotArchiveInstructorWithPendingRequests: (count: number) =>
+        tError("validation.cannot_archive_instructor_with_pending_requests", { count }),
+
+      // Student constraints
+      cannotDeleteStudentWithUnpaidInvoices: (count: number) =>
+        tError("validation.cannot_delete_student_with_unpaid_invoices", { count }),
+      cannotDeleteStudentWithFutureAppointments: (count: number) =>
+        tError("validation.cannot_delete_student_with_future_appointments", { count }),
+      cannotDeleteStudentWithSignedAttendances: (count: number) =>
+        tError("validation.cannot_delete_student_with_signed_attendances", { count }),
+      cannotDeleteStudentWithPendingRequests: (count: number) =>
+        tError("validation.cannot_delete_student_with_pending_requests", { count }),
+      cannotArchiveStudentWithUnpaidInvoices: (count: number) =>
+        tError("validation.cannot_archive_student_with_unpaid_invoices", { count }),
+      cannotArchiveStudentWithFutureAppointments: (count: number) =>
+        tError("validation.cannot_archive_student_with_future_appointments", { count }),
+
+      // Vehicle constraints
+      cannotDeleteVehicleWithFutureAppointments: (count: number) =>
+        tError("validation.cannot_delete_vehicle_with_future_appointments", { count }),
+      cannotDeleteVehicleWithPendingRequests: (count: number) =>
+        tError("validation.cannot_delete_vehicle_with_pending_requests", { count }),
+      cannotArchiveVehicleWithFutureAppointments: (count: number) =>
+        tError("validation.cannot_archive_vehicle_with_future_appointments", { count }),
+
+      // Benefactor constraints
+      cannotDeleteBenefactorWithUnpaidInvoices: (count: number) =>
+        tError("validation.cannot_delete_benefactor_with_unpaid_invoices", { count }),
+      cannotDeleteBenefactorWithActiveStudents: (count: number) =>
+        tError("validation.cannot_delete_benefactor_with_active_students", { count }),
+      cannotDeleteBenefactorWithOutstandingBalance: (amount: string) =>
+        tError("validation.cannot_delete_benefactor_with_outstanding_balance", { amount }),
+      cannotArchiveBenefactorWithUnpaidInvoices: (count: number) =>
+        tError("validation.cannot_archive_benefactor_with_unpaid_invoices", { count }),
+      cannotArchiveBenefactorWithOutstandingBalance: (amount: string) =>
+        tError("validation.cannot_archive_benefactor_with_outstanding_balance", { amount }),
+
       cannotCompleteCourseWithPendingAttendances: (count: number) =>
         tError("validation.cannot_complete_course_with_pending_attendances", { count }),
 

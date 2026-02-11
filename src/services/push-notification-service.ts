@@ -11,6 +11,7 @@ import {
 import { logger } from "../utils/logger.js";
 import { isNotificationEnabled } from "./notification-preference-service.js";
 import { isExternalServicesEnabled, getEnvironment } from "../utils/environment.js";
+import { isInstructorPushEnabled } from "./instructor-push-check.js";
 
 // Create a new Expo SDK client
 const expo = new Expo();
@@ -89,6 +90,20 @@ export async function sendPushNotification(
         success: true, // Not an error, just user preference
         accountId,
         error: "Notification disabled by user preference",
+      };
+    }
+
+    // Check instructor mobile settings — admin can disable push for instructors
+    const instructorPushAllowed = await isInstructorPushEnabled(accountId);
+    if (!instructorPushAllowed) {
+      logger.info(`Push notification skipped - disabled by admin mobile settings`, {
+        accountId,
+        notificationType,
+      });
+      return {
+        success: true,
+        accountId,
+        error: "Push notifications disabled by admin",
       };
     }
 

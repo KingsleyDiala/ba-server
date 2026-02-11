@@ -14,6 +14,9 @@ const mockBenefactorUpdate = jest.fn();
 const mockBenefactorUpdateMany = jest.fn();
 const mockStudentFindMany = jest.fn();
 
+const mockTrainingInvoiceCount = jest.fn();
+const mockStudentCount = jest.fn();
+
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,
   default: {
@@ -27,6 +30,10 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     },
     student: {
       findMany: mockStudentFindMany,
+      count: mockStudentCount,
+    },
+    trainingInvoice: {
+      count: mockTrainingInvoiceCount,
     },
   },
 }));
@@ -86,8 +93,29 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
       alreadyExists: (entity: string) => `${entity} already exists`,
       idsRequired: (entity: string) => `${entity} IDs are required`,
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
+      cannotDeleteBenefactorWithUnpaidInvoices: (count: number) =>
+        `Cannot delete benefactor with ${count} unpaid invoices`,
+      cannotDeleteBenefactorWithActiveStudents: (count: number) =>
+        `Cannot delete benefactor with ${count} active students`,
+      cannotDeleteBenefactorWithOutstandingBalance: (amount: string) =>
+        `Cannot delete benefactor with outstanding balance of ${amount}`,
     },
   },
+  createServiceMessages: () => ({
+    validation: {
+      idRequired: (entity: string) => `${entity} ID is required`,
+      idsRequired: (entity: string) => `${entity} IDs are required`,
+      recordNotFound: (entity: string) => `${entity} not found`,
+      invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
+      alreadyExists: (entity: string) => `${entity} already exists`,
+      cannotDeleteBenefactorWithUnpaidInvoices: (count: number) =>
+        `Cannot delete benefactor with ${count} unpaid invoices`,
+      cannotDeleteBenefactorWithActiveStudents: (count: number) =>
+        `Cannot delete benefactor with ${count} active students`,
+      cannotDeleteBenefactorWithOutstandingBalance: (amount: string) =>
+        `Cannot delete benefactor with outstanding balance of ${amount}`,
+    },
+  }),
 }));
 
 // Mock company settings
@@ -394,10 +422,9 @@ describe("Benefactors Service", () => {
 
   describe("deleteBenefactors", () => {
     it("should soft delete benefactors", async () => {
-      mockBenefactorFindMany.mockResolvedValueOnce([
-        { id: "benef-1" },
-        { id: "benef-2" },
-      ]);
+      mockBenefactorFindMany
+        .mockResolvedValueOnce([{ id: "benef-1" }, { id: "benef-2" }]) // existence check
+        .mockResolvedValueOnce([]); // balance check - no outstanding balance
       mockBenefactorUpdateMany.mockResolvedValueOnce({ count: 2 });
 
       const result = await benefactorsService.deleteBenefactors(["benef-1", "benef-2"]);

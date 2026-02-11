@@ -3,7 +3,11 @@ import { Prisma, Vehicle, VehicleStatus } from "@prisma/client";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
-import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { serviceMessages, createServiceMessages } from "@/utils/service-translation-helper.js";
+
+function getMessages(language?: string) {
+  return language ? createServiceMessages(language) : serviceMessages;
+}
 
 // Sanitize vehicle data - convert string numbers to proper types
 function sanitizeVehicleData(data: any): any {
@@ -305,10 +309,13 @@ async function createVehicle(data: any) {
 }
 
 // Delete vehicle
-async function deleteVehicles(ids: string[]): Promise<Prisma.BatchPayload> {
+async function deleteVehicles(ids: string[], language?: string): Promise<Prisma.BatchPayload> {
+  // Fix #17: Rename to avoid shadowing module-level `messages` import
+  const localMessages = getMessages(language);
+
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError(serviceMessages.validation.idsRequired("vehicle"));
+    throw new BadRequestError(localMessages.validation.idsRequired("vehicle"));
   }
 
   // Check that ids are valid
@@ -323,8 +330,44 @@ async function deleteVehicles(ids: string[]): Promise<Prisma.BatchPayload> {
   if (idsExist.length < ids.length) {
     // Extract ids
     const invalidIds = ids.filter(id => !idsExist.includes(id));
-    // Throw error
-    throw new NotFoundError(`Vehicles with ids: ${invalidIds} not found!`);
+    // Fix #18: Use i18n system instead of hardcoded English error
+    throw new NotFoundError(
+      localMessages.validation.notFound(`vehicle (${invalidIds.join(", ")})`)
+    );
+  }
+
+  const now = new Date();
+
+  // Fix #8: Parallelize independent count queries with Promise.all
+  const [futureAppointmentsCount, pendingRequestsCount] = await Promise.all([
+    // Protection Rule 1: Check for future appointments
+    prisma.trainingAppointment.count({
+      where: {
+        vehicle_id: { in: ids },
+        start: { gt: now },
+        deleted_at: null,
+        cancelled_at: null,
+      },
+    }),
+    // Protection Rule 2: Check for pending booking requests
+    prisma.bookingRequest.count({
+      where: {
+        vehicle_id: { in: ids },
+        status: "PENDING",
+      },
+    }),
+  ]);
+
+  if (futureAppointmentsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteVehicleWithFutureAppointments(futureAppointmentsCount)
+    );
+  }
+
+  if (pendingRequestsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteVehicleWithPendingRequests(pendingRequestsCount)
+    );
   }
 
   const res = await prisma.vehicle.updateMany({

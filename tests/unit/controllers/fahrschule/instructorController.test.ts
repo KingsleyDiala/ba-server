@@ -353,7 +353,7 @@ describe("Instructor Controller", () => {
 
       await controller.deleteInstructor(req, res, next);
 
-      expect(instructorService.deleteInstructors).toHaveBeenCalledWith(["instructor-1"]);
+      expect(instructorService.deleteInstructors).toHaveBeenCalledWith(["instructor-1"], "de");
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         deleted: { count: 1 },
@@ -370,10 +370,10 @@ describe("Instructor Controller", () => {
 
       await controller.deleteInstructor(req, res, next);
 
-      expect(instructorService.deleteInstructors).toHaveBeenCalledWith([
-        "instructor-1",
-        "instructor-2",
-      ]);
+      expect(instructorService.deleteInstructors).toHaveBeenCalledWith(
+        ["instructor-1", "instructor-2"],
+        "de",
+      );
       expect(res.json).toHaveBeenCalledWith({
         deleted: { count: 2 },
         message: "Datensätze gelöscht",

@@ -310,10 +310,10 @@ describe("Benefactor Controller", () => {
 
       await controller.deleteBenefactor(req, res, next);
 
-      expect(benefactorService.deleteBenefactors).toHaveBeenCalledWith([
-        "benefactor-1",
-        "benefactor-2",
-      ]);
+      expect(benefactorService.deleteBenefactors).toHaveBeenCalledWith(
+        ["benefactor-1", "benefactor-2"],
+        "de",
+      );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         deleted: { count: 2 },
@@ -331,7 +331,7 @@ describe("Benefactor Controller", () => {
 
       await controller.deleteBenefactor(req, res, next);
 
-      expect(benefactorService.deleteBenefactors).toHaveBeenCalledWith(["benefactor-1"]);
+      expect(benefactorService.deleteBenefactors).toHaveBeenCalledWith(["benefactor-1"], "de");
       expect(res.status).toHaveBeenCalledWith(200);
     });
 

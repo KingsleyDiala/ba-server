@@ -25,6 +25,10 @@ const mockPrisma = {
   },
   student: {
     findMany: jest.fn(),
+    count: jest.fn(),
+  },
+  trainingInvoice: {
+    count: jest.fn(),
   },
   branch: {
     findUnique: jest.fn(),
@@ -49,8 +53,29 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       recordNotFound: (entity: string) => `${entity} not found`,
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
       alreadyExists: (entity: string) => `${entity} already exists`,
+      cannotDeleteBenefactorWithUnpaidInvoices: (count: number) =>
+        `Cannot delete benefactor with ${count} unpaid invoices`,
+      cannotDeleteBenefactorWithActiveStudents: (count: number) =>
+        `Cannot delete benefactor with ${count} active students`,
+      cannotDeleteBenefactorWithOutstandingBalance: (amount: string) =>
+        `Cannot delete benefactor with outstanding balance of ${amount}`,
     },
   },
+  createServiceMessages: () => ({
+    validation: {
+      idRequired: (entity: string) => `${entity} ID is required`,
+      idsRequired: (entity: string) => `${entity} IDs are required`,
+      recordNotFound: (entity: string) => `${entity} not found`,
+      invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
+      alreadyExists: (entity: string) => `${entity} already exists`,
+      cannotDeleteBenefactorWithUnpaidInvoices: (count: number) =>
+        `Cannot delete benefactor with ${count} unpaid invoices`,
+      cannotDeleteBenefactorWithActiveStudents: (count: number) =>
+        `Cannot delete benefactor with ${count} active students`,
+      cannotDeleteBenefactorWithOutstandingBalance: (amount: string) =>
+        `Cannot delete benefactor with outstanding balance of ${amount}`,
+    },
+  }),
 }));
 
 // Mock aux functions
@@ -538,6 +563,54 @@ describe("BenefactorService", () => {
       const result = await benefactorService.deleteBenefactors(["benefactor-1"]);
 
       expect(result.count).toBe(1);
+    });
+
+    it("should prevent deletion when benefactor has unpaid invoices", async () => {
+      mockPrisma.benefactor.findMany.mockResolvedValue([{ id: "benefactor-1" }]);
+      mockPrisma.trainingInvoice.count.mockResolvedValue(2); // 2 unpaid invoices
+
+      await expect(
+        benefactorService.deleteBenefactors(["benefactor-1"])
+      ).rejects.toThrow(/unpaid invoices/i);
+    });
+
+    it("should prevent deletion when benefactor has active linked students", async () => {
+      mockPrisma.benefactor.findMany.mockResolvedValue([{ id: "benefactor-1" }]);
+      mockPrisma.trainingInvoice.count.mockResolvedValue(0);
+      mockPrisma.student.count.mockResolvedValue(3); // 3 active students
+
+      await expect(
+        benefactorService.deleteBenefactors(["benefactor-1"])
+      ).rejects.toThrow(/active students/i);
+    });
+
+    it("should prevent deletion when benefactor has outstanding balance", async () => {
+      // First findMany for existence check returns valid IDs
+      // Second findMany for balance check returns balance data
+      mockPrisma.benefactor.findMany
+        .mockResolvedValueOnce([{ id: "benefactor-1" }]) // existence check
+        .mockResolvedValueOnce([{ to_pay: 150, balance: 50 }]); // balance check
+      mockPrisma.trainingInvoice.count.mockResolvedValue(0);
+      mockPrisma.student.count.mockResolvedValue(0);
+
+      await expect(
+        benefactorService.deleteBenefactors(["benefactor-1"])
+      ).rejects.toThrow(/outstanding balance/i);
+    });
+
+    it("should allow deletion when no blocking conditions exist", async () => {
+      mockPrisma.benefactor.findMany
+        .mockResolvedValueOnce([{ id: "benefactor-1" }]) // existence check
+        .mockResolvedValueOnce([]); // balance check - no benefactors with balance
+      mockPrisma.trainingInvoice.count.mockResolvedValue(0);
+      mockPrisma.student.count.mockResolvedValue(0);
+      mockPrisma.benefactor.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await benefactorService.deleteBenefactors(["benefactor-1"]);
+
+      expect(result.count).toBe(1);
+      expect(mockPrisma.trainingInvoice.count).toHaveBeenCalled();
+      expect(mockPrisma.student.count).toHaveBeenCalled();
     });
   });
 

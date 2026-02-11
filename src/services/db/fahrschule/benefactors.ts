@@ -4,7 +4,11 @@ import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appE
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { checkBranchExist } from "./branches.js";
 import { benefactorInclude } from "./include-objects.js";
-import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { serviceMessages, createServiceMessages } from "@/utils/service-translation-helper.js";
+
+function getMessages(language?: string) {
+  return language ? createServiceMessages(language) : serviceMessages;
+}
 import { getCompanySettings } from "./companySettings.js";
 
 // Return all benefactors
@@ -188,10 +192,12 @@ async function updateBenefactor(
 }
 
 // Delete benefactor
-async function deleteBenefactors(ids: string[]): Promise<Prisma.BatchPayload> {
+async function deleteBenefactors(ids: string[], language?: string): Promise<Prisma.BatchPayload> {
+  const messages = getMessages(language);
+
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError(serviceMessages.validation.idsRequired("benefactor"));
+    throw new BadRequestError(messages.validation.idsRequired("benefactor"));
   }
 
   if (ids.length) {
@@ -207,9 +213,62 @@ async function deleteBenefactors(ids: string[]): Promise<Prisma.BatchPayload> {
       const invalidIds = ids.filter(x => !benefactor.includes(x));
       if (invalidIds.length) {
         throw new NotFoundError(
-          serviceMessages.validation.invalidIds("benefactor", invalidIds.join(", "))
+          messages.validation.invalidIds("benefactor", invalidIds.join(", "))
         );
       }
+    }
+  }
+
+  // Protection Rule 1: Check for unpaid invoices
+  const unpaidInvoicesCount = await prisma.trainingInvoice.count({
+    where: {
+      benefactor_id: { in: ids },
+      deleted_at: null,
+      status: { in: ["SENT", "OVERDUE"] },
+    },
+  });
+
+  if (unpaidInvoicesCount > 0) {
+    throw new BadRequestError(
+      messages.validation.cannotDeleteBenefactorWithUnpaidInvoices(unpaidInvoicesCount)
+    );
+  }
+
+  // Protection Rule 2: Check for active linked students
+  const activeStudentsCount = await prisma.student.count({
+    where: {
+      benefactors: { some: { id: { in: ids } } },
+      deleted_at: null,
+      archived_at: null,
+    },
+  });
+
+  if (activeStudentsCount > 0) {
+    throw new BadRequestError(
+      messages.validation.cannotDeleteBenefactorWithActiveStudents(activeStudentsCount)
+    );
+  }
+
+  // Protection Rule 3: Check for outstanding balance
+  const benefactorsWithBalance = await prisma.benefactor.findMany({
+    where: {
+      id: { in: ids },
+      OR: [{ to_pay: { not: 0 } }, { balance: { not: 0 } }],
+    },
+    select: { to_pay: true, balance: true },
+  });
+
+  if (benefactorsWithBalance.length > 0) {
+    const totalBalance = benefactorsWithBalance.reduce(
+      (sum, b) => sum + (Number(b.to_pay) || 0) + (Number(b.balance) || 0),
+      0
+    );
+    if (totalBalance !== 0) {
+      throw new BadRequestError(
+        messages.validation.cannotDeleteBenefactorWithOutstandingBalance(
+          `€${Math.abs(totalBalance).toFixed(2)}`
+        )
+      );
     }
   }
 

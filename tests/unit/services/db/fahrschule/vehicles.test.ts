@@ -35,6 +35,10 @@ const mockPrisma = {
   trainingAppointment: {
     findMany: jest.fn(),
     findFirst: jest.fn(),
+    count: jest.fn(),
+  },
+  bookingRequest: {
+    count: jest.fn(),
   },
 };
 
@@ -53,11 +57,36 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       alreadyExists: (entity: string) => `${entity} already exists`,
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} ids: ${ids}`,
       fieldsRequired: (fields: string) => `Fields required: ${fields}`,
+      cannotDeleteVehicleWithFutureAppointments: (count: number) =>
+        `Cannot delete vehicle with ${count} future appointments`,
+      cannotDeleteVehicleWithPendingRequests: (count: number) =>
+        `Cannot delete vehicle with ${count} pending requests`,
+      cannotArchiveVehicleWithFutureAppointments: (count: number) =>
+        `Cannot archive vehicle with ${count} future appointments`,
     },
     general: {
       prismaError: () => "Prisma encountered a problem",
     },
   },
+  createServiceMessages: () => ({
+    validation: {
+      idRequired: (entity: string) => `${entity} ID is required`,
+      idsRequired: (entity: string) => `${entity} IDs are required`,
+      recordNotFound: (entity: string) => `${entity} not found`,
+      alreadyExists: (entity: string) => `${entity} already exists`,
+      invalidIds: (entity: string, ids: string) => `Invalid ${entity} ids: ${ids}`,
+      fieldsRequired: (fields: string) => `Fields required: ${fields}`,
+      cannotDeleteVehicleWithFutureAppointments: (count: number) =>
+        `Cannot delete vehicle with ${count} future appointments`,
+      cannotDeleteVehicleWithPendingRequests: (count: number) =>
+        `Cannot delete vehicle with ${count} pending requests`,
+      cannotArchiveVehicleWithFutureAppointments: (count: number) =>
+        `Cannot archive vehicle with ${count} future appointments`,
+    },
+    general: {
+      prismaError: () => "Prisma encountered a problem",
+    },
+  }),
 }));
 
 // Mock messages config
@@ -673,6 +702,38 @@ describe("VehicleService", () => {
       const result = await vehicleService.deleteVehicles(["vehicle-1"]);
 
       expect(result.count).toBe(1);
+    });
+
+    it("should prevent deletion when vehicle has future appointments", async () => {
+      mockPrisma.vehicle.findMany.mockResolvedValue([{ id: "vehicle-1" }]);
+      mockPrisma.trainingAppointment.count.mockResolvedValue(3); // 3 future appointments
+
+      await expect(vehicleService.deleteVehicles(["vehicle-1"])).rejects.toThrow(
+        /future appointments/i
+      );
+    });
+
+    it("should prevent deletion when vehicle has pending booking requests", async () => {
+      mockPrisma.vehicle.findMany.mockResolvedValue([{ id: "vehicle-1" }]);
+      mockPrisma.trainingAppointment.count.mockResolvedValue(0);
+      mockPrisma.bookingRequest.count.mockResolvedValue(2); // 2 pending requests
+
+      await expect(vehicleService.deleteVehicles(["vehicle-1"])).rejects.toThrow(
+        /pending requests/i
+      );
+    });
+
+    it("should allow deletion when no blocking conditions exist", async () => {
+      mockPrisma.vehicle.findMany.mockResolvedValue([{ id: "vehicle-1" }]);
+      mockPrisma.trainingAppointment.count.mockResolvedValue(0);
+      mockPrisma.bookingRequest.count.mockResolvedValue(0);
+      mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await vehicleService.deleteVehicles(["vehicle-1"]);
+
+      expect(result.count).toBe(1);
+      expect(mockPrisma.trainingAppointment.count).toHaveBeenCalled();
+      expect(mockPrisma.bookingRequest.count).toHaveBeenCalled();
     });
   });
 

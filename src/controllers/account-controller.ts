@@ -72,6 +72,7 @@ import {
 } from "../services/db/auth/account-lockout-service.js";
 import prisma from "../prismaClient.js";
 import { getCompanySettings as getCompanySettingsService } from "../services/db/fahrschule/companySettings.js";
+import { isInstructorMobileAccessEnabled } from "../services/db/fahrschule/instructor-mobile-settings.js";
 
 // Token expiry constants
 const ACCESS_TOKEN_EXPIRY = 15 * 60 * 1000; // 15 minutes
@@ -296,11 +297,23 @@ const loginAccount = expressAsyncHandler(
         return;
       }
 
-      // Step 5: Clear failed login attempts on successful authentication
-      await clearFailedLoginAttempts(account.id);
-
-      // Check if client is mobile (React Native)
+      // Step 5: Check mobile access for instructor mobile login
       const isMobile = isMobileClient(req);
+      if (isMobile && account.entity_type === "INSTRUCTOR" && account.entity_id) {
+        const mobileAccessEnabled = await isInstructorMobileAccessEnabled(account.entity_id);
+        if (!mobileAccessEnabled) {
+          logEvent("FAILED_CREDENTIALS", account.id, "Mobile access disabled");
+          res.status(403).json({
+            success: false,
+            error: "MOBILE_ACCESS_DISABLED",
+            message: rm.error.auth.mobileAccessDisabled(),
+          });
+          return;
+        }
+      }
+
+      // Step 6: Clear failed login attempts on successful authentication
+      await clearFailedLoginAttempts(account.id);
       const refreshTokenExpiry = getRefreshTokenExpiry(isMobile);
 
       // Check if 2FA is enabled for this account

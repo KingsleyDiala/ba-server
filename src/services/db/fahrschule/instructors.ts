@@ -9,7 +9,14 @@ import {
 } from "@prisma/client";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
-import { serviceMessages } from "../../../utils/service-translation-helper.js";
+import {
+  serviceMessages,
+  createServiceMessages,
+} from "../../../utils/service-translation-helper.js";
+
+function getMessages(language?: string) {
+  return language ? createServiceMessages(language) : serviceMessages;
+}
 import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
 import { generateUniqueNumericalID, getFormattedDate } from "../auxFunctions.js";
@@ -537,10 +544,13 @@ async function createInstructor({
 }
 
 // Delete drivingInstructor
-async function deleteInstructors(ids: string[]): Promise<boolean> {
+async function deleteInstructors(ids: string[], language?: string): Promise<boolean> {
+  // Fix #17: Rename to avoid shadowing module-level `messages` import
+  const localMessages = getMessages(language);
+
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError(serviceMessages.validation.fieldRequired("instructor IDs"));
+    throw new BadRequestError(localMessages.validation.fieldRequired("instructor IDs"));
   }
 
   // Fetch all instructors with the provided IDs
@@ -562,38 +572,102 @@ async function deleteInstructors(ids: string[]): Promise<boolean> {
     );
   }
 
-  // Protection Rule 1: Check for future lessons
+  // Fix #8: Parallelize independent count queries with Promise.all
   const now = new Date();
-  const futureLessonsCount = await prisma.lesson.count({
-    where: {
-      instructor_id: { in: ids },
-      deleted_at: null,
-      start: { gt: now },
-    },
-  });
+  const [
+    futureLessonsCount,
+    lessonsWithSignaturesCount,
+    activeStudentsCount,
+    futureAppointmentsCount,
+    pendingRequestsCount,
+    pendingTransfersCount,
+  ] = await Promise.all([
+    // Protection Rule 1: Check for future lessons
+    prisma.lesson.count({
+      where: {
+        instructor_id: { in: ids },
+        deleted_at: null,
+        start: { gt: now },
+      },
+    }),
+    // Protection Rule 2: Check for lessons with signed attendances
+    prisma.lesson.count({
+      where: {
+        instructor_id: { in: ids },
+        deleted_at: null,
+        attendances: {
+          some: {
+            signature_id: { not: null },
+          },
+        },
+      },
+    }),
+    // Protection Rule 3: Check for active students
+    prisma.student.count({
+      where: {
+        driving_instructors: { some: { id: { in: ids } } },
+        deleted_at: null,
+        archived_at: null,
+      },
+    }),
+    // Protection Rule 4: Check for future appointments
+    prisma.trainingAppointment.count({
+      where: {
+        instructor_id: { in: ids },
+        start: { gt: now },
+        deleted_at: null,
+        cancelled_at: null,
+      },
+    }),
+    // Protection Rule 5: Check for pending booking requests
+    prisma.bookingRequest.count({
+      where: {
+        instructor_id: { in: ids },
+        status: "PENDING",
+      },
+    }),
+    // Protection Rule 6: Check for pending transfer requests
+    prisma.studentInstructorRequest.count({
+      where: {
+        OR: [{ requesting_instructor_id: { in: ids } }, { current_instructor_id: { in: ids } }],
+        status: "PENDING",
+      },
+    }),
+  ]);
 
   if (futureLessonsCount > 0) {
     throw new BadRequestError(
-      serviceMessages.validation.cannotDeleteInstructorWithFutureLessons(futureLessonsCount)
+      localMessages.validation.cannotDeleteInstructorWithFutureLessons(futureLessonsCount)
     );
   }
 
-  // Protection Rule 2: Check for lessons with signed attendances
-  const lessonsWithSignaturesCount = await prisma.lesson.count({
-    where: {
-      instructor_id: { in: ids },
-      deleted_at: null,
-      attendances: {
-        some: {
-          signature_id: { not: null },
-        },
-      },
-    },
-  });
-
   if (lessonsWithSignaturesCount > 0) {
     throw new BadRequestError(
-      serviceMessages.validation.cannotDeleteInstructorWithSignatures(lessonsWithSignaturesCount)
+      localMessages.validation.cannotDeleteInstructorWithSignatures(lessonsWithSignaturesCount)
+    );
+  }
+
+  if (activeStudentsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithActiveStudents(activeStudentsCount)
+    );
+  }
+
+  if (futureAppointmentsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithFutureAppointments(futureAppointmentsCount)
+    );
+  }
+
+  if (pendingRequestsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithPendingRequests(pendingRequestsCount)
+    );
+  }
+
+  if (pendingTransfersCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithPendingTransfers(pendingTransfersCount)
     );
   }
 

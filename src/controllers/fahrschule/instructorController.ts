@@ -94,7 +94,7 @@ const deleteInstructor: RequestHandler = asyncHandler(async (req, res, next) => 
     }
 
     // Delete Record
-    const deletedRecord = await deleteInstructors(idsArray);
+    const deletedRecord = await deleteInstructors(idsArray, language);
 
     res.status(200).json({
       deleted: deletedRecord,

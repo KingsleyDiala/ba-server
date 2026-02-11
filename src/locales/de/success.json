@@ -199,7 +199,10 @@
     "students_assigned": "{{count}} Student(en) erfolgreich dem Fahrlehrer zugewiesen",
     "student_unassigned": "Student erfolgreich vom Fahrlehrer entfernt",
     "vehicles_assigned": "{{count}} Fahrzeug(e) erfolgreich dem Fahrlehrer zugewiesen",
-    "vehicle_unassigned": "Fahrzeug erfolgreich vom Fahrlehrer entfernt"
+    "vehicle_unassigned": "Fahrzeug erfolgreich vom Fahrlehrer entfernt",
+    "mobile_settings_updated": "Mobile Einstellungen erfolgreich aktualisiert",
+    "mobile_sessions_revoked": "Alle mobilen Sitzungen wurden beendet",
+    "mobile_session_revoked": "Mobile Sitzung wurde beendet"
   },
   "availabilityOverride": {
     "retrieved": "Verfügbarkeitsausnahmen erfolgreich abgerufen",

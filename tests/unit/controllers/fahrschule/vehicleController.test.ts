@@ -284,7 +284,7 @@ describe("Vehicle Controller", () => {
 
       await controller.deleteVehicle(req, res, next);
 
-      expect(vehicleService.deleteVehicles).toHaveBeenCalledWith(["vehicle-1", "vehicle-2"]);
+      expect(vehicleService.deleteVehicles).toHaveBeenCalledWith(["vehicle-1", "vehicle-2"], "de");
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         deleted: { count: 2 },
@@ -302,7 +302,7 @@ describe("Vehicle Controller", () => {
 
       await controller.deleteVehicle(req, res, next);
 
-      expect(vehicleService.deleteVehicles).toHaveBeenCalledWith(["vehicle-1"]);
+      expect(vehicleService.deleteVehicles).toHaveBeenCalledWith(["vehicle-1"], "de");
       expect(res.status).toHaveBeenCalledWith(200);
     });
 

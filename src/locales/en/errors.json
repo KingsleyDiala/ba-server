@@ -49,7 +49,9 @@
     "too_many_failed_attempts": "Too many failed login attempts. {{remaining}} attempt(s) remaining.",
     "rate_limited": "Too many login attempts. Please try again later.",
     "login_from_new_device": "Login detected from a new device",
-    "trusted_device_not_found": "Trusted device not found or already revoked"
+    "trusted_device_not_found": "Trusted device not found or already revoked",
+    "mobile_access_disabled": "Your mobile app access has been disabled by the administrator. Please contact your driving school.",
+    "mobile_feature_disabled": "This feature is not available in the mobile app for your account."
   },
   "security": {
     "new_device_login_title": "New Device Login",
@@ -153,7 +155,28 @@
     "cannot_remove_student_with_signatures": "Cannot remove student '{{studentName}}' from course - they have signed attendance in {{count}} lesson(s)",
     "cannot_delete_instructor_with_future_lessons": "Cannot delete instructor - they have {{count}} upcoming lesson(s) scheduled",
     "cannot_delete_instructor_with_signatures": "Cannot delete instructor - they have {{count}} lesson(s) with signed attendance records",
-    "cannot_complete_course_with_pending_attendances": "Cannot complete course - {{count}} lesson(s) have unresolved attendance records"
+    "cannot_complete_course_with_pending_attendances": "Cannot complete course - {{count}} lesson(s) have unresolved attendance records",
+    "cannot_delete_instructor_with_active_students": "Cannot delete instructor - {{count}} active student(s) are still assigned",
+    "cannot_delete_instructor_with_future_appointments": "Cannot delete instructor - {{count}} future appointment(s) are scheduled",
+    "cannot_delete_instructor_with_pending_requests": "Cannot delete instructor - {{count}} pending booking request(s) must be resolved first",
+    "cannot_delete_instructor_with_pending_transfers": "Cannot delete instructor - {{count}} pending student transfer request(s) must be resolved first",
+    "cannot_archive_instructor_with_future_lessons": "Cannot archive instructor - {{count}} future lesson(s) are scheduled",
+    "cannot_archive_instructor_with_future_appointments": "Cannot archive instructor - {{count}} future appointment(s) are scheduled",
+    "cannot_archive_instructor_with_pending_requests": "Cannot archive instructor - {{count}} pending booking request(s) must be resolved first",
+    "cannot_delete_student_with_unpaid_invoices": "Cannot delete student - {{count}} unpaid invoice(s) exist",
+    "cannot_delete_student_with_future_appointments": "Cannot delete student - {{count}} future appointment(s) are scheduled",
+    "cannot_delete_student_with_signed_attendances": "Cannot delete student - {{count}} lesson(s) have signed attendance records",
+    "cannot_delete_student_with_pending_requests": "Cannot delete student - {{count}} pending booking request(s) must be resolved first",
+    "cannot_archive_student_with_unpaid_invoices": "Cannot archive student - {{count}} unpaid invoice(s) exist",
+    "cannot_archive_student_with_future_appointments": "Cannot archive student - {{count}} future appointment(s) are scheduled",
+    "cannot_delete_vehicle_with_future_appointments": "Cannot delete vehicle - {{count}} future appointment(s) are scheduled",
+    "cannot_delete_vehicle_with_pending_requests": "Cannot delete vehicle - {{count}} pending booking request(s) reference this vehicle",
+    "cannot_archive_vehicle_with_future_appointments": "Cannot archive vehicle - {{count}} future appointment(s) are scheduled",
+    "cannot_delete_benefactor_with_unpaid_invoices": "Cannot delete cost carrier - {{count}} unpaid invoice(s) exist",
+    "cannot_delete_benefactor_with_active_students": "Cannot delete cost carrier - {{count}} active student(s) are linked",
+    "cannot_delete_benefactor_with_outstanding_balance": "Cannot delete cost carrier - outstanding balance of {{amount}}",
+    "cannot_archive_benefactor_with_unpaid_invoices": "Cannot archive cost carrier - {{count}} unpaid invoice(s) exist",
+    "cannot_archive_benefactor_with_outstanding_balance": "Cannot archive cost carrier - outstanding balance of {{amount}}"
   },
   "general": {
     "database_error": "Database operation failed",

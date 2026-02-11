@@ -36,6 +36,14 @@ jest.unstable_mockModule("@/utils/service-translation-helper.js", () => ({
         `Cannot delete instructor with ${count} future lessons`,
       cannotDeleteInstructorWithSignatures: (count: number) =>
         `Cannot delete instructor with ${count} signed lessons`,
+      cannotDeleteInstructorWithActiveStudents: (count: number) =>
+        `Cannot delete instructor with ${count} active students`,
+      cannotDeleteInstructorWithFutureAppointments: (count: number) =>
+        `Cannot delete instructor with ${count} future appointments`,
+      cannotDeleteInstructorWithPendingRequests: (count: number) =>
+        `Cannot delete instructor with ${count} pending requests`,
+      cannotDeleteInstructorWithPendingTransfers: (count: number) =>
+        `Cannot delete instructor with ${count} pending transfers`,
     },
     database: {
       queryFailed: () => "Database query failed",
@@ -47,6 +55,36 @@ jest.unstable_mockModule("@/utils/service-translation-helper.js", () => ({
       vehicleUnassigned: () => "Vehicle unassigned",
     },
   },
+  createServiceMessages: () => ({
+    validation: {
+      fieldRequired: (field: string) => `${field} is required`,
+      fieldsRequired: (fields: string) => `${fields} are required`,
+      recordNotFound: (entity: string) => `${entity} not found`,
+      invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
+      invalidFormat: (field: string) => `Invalid ${field} format`,
+      cannotDeleteInstructorWithFutureLessons: (count: number) =>
+        `Cannot delete instructor with ${count} future lessons`,
+      cannotDeleteInstructorWithSignatures: (count: number) =>
+        `Cannot delete instructor with ${count} signed lessons`,
+      cannotDeleteInstructorWithActiveStudents: (count: number) =>
+        `Cannot delete instructor with ${count} active students`,
+      cannotDeleteInstructorWithFutureAppointments: (count: number) =>
+        `Cannot delete instructor with ${count} future appointments`,
+      cannotDeleteInstructorWithPendingRequests: (count: number) =>
+        `Cannot delete instructor with ${count} pending requests`,
+      cannotDeleteInstructorWithPendingTransfers: (count: number) =>
+        `Cannot delete instructor with ${count} pending transfers`,
+    },
+    database: {
+      queryFailed: () => "Database query failed",
+    },
+    instructor: {
+      studentsAssigned: (count: number) => `${count} student(s) assigned`,
+      studentUnassigned: () => "Student unassigned",
+      vehiclesAssigned: (count: number) => `${count} vehicle(s) assigned`,
+      vehicleUnassigned: () => "Vehicle unassigned",
+    },
+  }),
 }));
 
 // Mock files service
@@ -97,6 +135,18 @@ const mockPrisma = {
   },
   stripePaymentIntent: {
     findMany: jest.fn(),
+  },
+  student: {
+    count: jest.fn(),
+  },
+  trainingAppointment: {
+    count: jest.fn(),
+  },
+  bookingRequest: {
+    count: jest.fn(),
+  },
+  studentInstructorRequest: {
+    count: jest.fn(),
   },
 };
 
@@ -518,6 +568,52 @@ describe("Instructor Service", () => {
         // This is the signed attendances check
         return 3;
       });
+
+      await expect(deleteInstructors(["instructor-123"])).rejects.toThrow(
+        appErrorMock.BadRequestError
+      );
+    });
+
+    it("should prevent deletion when instructor has active students", async () => {
+      mockPrisma.drivingInstructor.findMany.mockResolvedValue([{ id: "instructor-123" }]);
+      mockPrisma.lesson.count.mockResolvedValue(0); // No future lessons or signed attendances
+      mockPrisma.student.count.mockResolvedValue(3); // 3 active students
+
+      await expect(deleteInstructors(["instructor-123"])).rejects.toThrow(
+        appErrorMock.BadRequestError
+      );
+    });
+
+    it("should prevent deletion when instructor has future appointments", async () => {
+      mockPrisma.drivingInstructor.findMany.mockResolvedValue([{ id: "instructor-123" }]);
+      mockPrisma.lesson.count.mockResolvedValue(0);
+      mockPrisma.student.count.mockResolvedValue(0);
+      mockPrisma.trainingAppointment.count.mockResolvedValue(4); // 4 future appointments
+
+      await expect(deleteInstructors(["instructor-123"])).rejects.toThrow(
+        appErrorMock.BadRequestError
+      );
+    });
+
+    it("should prevent deletion when instructor has pending booking requests", async () => {
+      mockPrisma.drivingInstructor.findMany.mockResolvedValue([{ id: "instructor-123" }]);
+      mockPrisma.lesson.count.mockResolvedValue(0);
+      mockPrisma.student.count.mockResolvedValue(0);
+      mockPrisma.trainingAppointment.count.mockResolvedValue(0);
+      mockPrisma.bookingRequest.count.mockResolvedValue(2); // 2 pending requests
+
+      await expect(deleteInstructors(["instructor-123"])).rejects.toThrow(
+        appErrorMock.BadRequestError
+      );
+    });
+
+    it("should prevent deletion when instructor has pending transfer requests", async () => {
+      mockPrisma.drivingInstructor.findMany.mockResolvedValue([{ id: "instructor-123" }]);
+      mockPrisma.lesson.count.mockResolvedValue(0);
+      mockPrisma.student.count.mockResolvedValue(0);
+      mockPrisma.trainingAppointment.count.mockResolvedValue(0);
+      mockPrisma.bookingRequest.count.mockResolvedValue(0);
+      mockPrisma.studentInstructorRequest.count.mockResolvedValue(1); // 1 pending transfer
 
       await expect(deleteInstructors(["instructor-123"])).rejects.toThrow(
         appErrorMock.BadRequestError

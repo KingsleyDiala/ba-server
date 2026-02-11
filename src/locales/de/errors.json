@@ -49,7 +49,9 @@
     "account_locked": "Ihr Konto ist für {{minutes}} Minuten gesperrt. Bitte versuchen Sie es später erneut.",
     "too_many_failed_attempts": "Zu viele fehlgeschlagene Anmeldeversuche. Noch {{remaining}} Versuch(e) verbleibend.",
     "rate_limited": "Zu viele Anmeldeversuche. Bitte versuchen Sie es später erneut.",
-    "login_from_new_device": "Anmeldung von einem neuen Gerät erkannt"
+    "login_from_new_device": "Anmeldung von einem neuen Gerät erkannt",
+    "mobile_access_disabled": "Ihr mobiler App-Zugriff wurde vom Administrator deaktiviert. Bitte wenden Sie sich an Ihre Fahrschule.",
+    "mobile_feature_disabled": "Diese Funktion ist in der mobilen App für Ihr Konto nicht verfügbar."
   },
   "security": {
     "new_device_login_title": "Neue Geräteanmeldung",
@@ -153,7 +155,28 @@
     "cannot_remove_student_with_signatures": "Schüler '{{studentName}}' kann nicht aus dem Kurs entfernt werden - er hat in {{count}} Unterrichtsstunde(n) unterschrieben",
     "cannot_delete_instructor_with_future_lessons": "Ausbilder kann nicht gelöscht werden - {{count}} zukünftige Unterrichtsstunde(n) sind geplant",
     "cannot_delete_instructor_with_signatures": "Ausbilder kann nicht gelöscht werden - {{count}} Unterrichtsstunde(n) haben unterschriebene Anwesenheitslisten",
-    "cannot_complete_course_with_pending_attendances": "Kurs kann nicht abgeschlossen werden - {{count}} Unterrichtsstunde(n) haben unaufgelöste Anwesenheitseinträge"
+    "cannot_complete_course_with_pending_attendances": "Kurs kann nicht abgeschlossen werden - {{count}} Unterrichtsstunde(n) haben unaufgelöste Anwesenheitseinträge",
+    "cannot_delete_instructor_with_active_students": "Ausbilder kann nicht gelöscht werden - {{count}} aktive(r) Schüler sind noch zugewiesen",
+    "cannot_delete_instructor_with_future_appointments": "Ausbilder kann nicht gelöscht werden - {{count}} zukünftige(r) Termin(e) sind geplant",
+    "cannot_delete_instructor_with_pending_requests": "Ausbilder kann nicht gelöscht werden - {{count}} ausstehende Buchungsanfrage(n) müssen zuerst bearbeitet werden",
+    "cannot_delete_instructor_with_pending_transfers": "Ausbilder kann nicht gelöscht werden - {{count}} ausstehende Schüler-Transferanfrage(n) müssen zuerst bearbeitet werden",
+    "cannot_archive_instructor_with_future_lessons": "Ausbilder kann nicht archiviert werden - {{count}} zukünftige Unterrichtsstunde(n) sind geplant",
+    "cannot_archive_instructor_with_future_appointments": "Ausbilder kann nicht archiviert werden - {{count}} zukünftige(r) Termin(e) sind geplant",
+    "cannot_archive_instructor_with_pending_requests": "Ausbilder kann nicht archiviert werden - {{count}} ausstehende Buchungsanfrage(n) müssen zuerst bearbeitet werden",
+    "cannot_delete_student_with_unpaid_invoices": "Schüler kann nicht gelöscht werden - {{count}} unbezahlte Rechnung(en) vorhanden",
+    "cannot_delete_student_with_future_appointments": "Schüler kann nicht gelöscht werden - {{count}} zukünftige(r) Termin(e) sind geplant",
+    "cannot_delete_student_with_signed_attendances": "Schüler kann nicht gelöscht werden - {{count}} Unterrichtsstunde(n) haben unterschriebene Anwesenheitslisten",
+    "cannot_delete_student_with_pending_requests": "Schüler kann nicht gelöscht werden - {{count}} ausstehende Buchungsanfrage(n) müssen zuerst bearbeitet werden",
+    "cannot_archive_student_with_unpaid_invoices": "Schüler kann nicht archiviert werden - {{count}} unbezahlte Rechnung(en) vorhanden",
+    "cannot_archive_student_with_future_appointments": "Schüler kann nicht archiviert werden - {{count}} zukünftige(r) Termin(e) sind geplant",
+    "cannot_delete_vehicle_with_future_appointments": "Fahrzeug kann nicht gelöscht werden - {{count}} zukünftige(r) Termin(e) sind geplant",
+    "cannot_delete_vehicle_with_pending_requests": "Fahrzeug kann nicht gelöscht werden - {{count}} ausstehende Buchungsanfrage(n) verweisen auf dieses Fahrzeug",
+    "cannot_archive_vehicle_with_future_appointments": "Fahrzeug kann nicht archiviert werden - {{count}} zukünftige(r) Termin(e) sind geplant",
+    "cannot_delete_benefactor_with_unpaid_invoices": "Kostenträger kann nicht gelöscht werden - {{count}} unbezahlte Rechnung(en) vorhanden",
+    "cannot_delete_benefactor_with_active_students": "Kostenträger kann nicht gelöscht werden - {{count}} aktive(r) Schüler sind verknüpft",
+    "cannot_delete_benefactor_with_outstanding_balance": "Kostenträger kann nicht gelöscht werden - offener Saldo von {{amount}}",
+    "cannot_archive_benefactor_with_unpaid_invoices": "Kostenträger kann nicht archiviert werden - {{count}} unbezahlte Rechnung(en) vorhanden",
+    "cannot_archive_benefactor_with_outstanding_balance": "Kostenträger kann nicht archiviert werden - offener Saldo von {{amount}}"
   },
   "general": {
     "database_error": "Datenbankoperation fehlgeschlagen",

@@ -41,6 +41,18 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     account: {
       findUnique: jest.fn(),
     },
+    trainingInvoice: {
+      count: jest.fn(),
+    },
+    trainingAppointment: {
+      count: jest.fn(),
+    },
+    lesson: {
+      count: jest.fn(),
+    },
+    bookingRequest: {
+      count: jest.fn(),
+    },
   },
 }));
 
@@ -63,6 +75,18 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
       idsRequired: (entity: string) => `${entity} IDs are required`,
       idRequired: (entity: string) => `${entity} ID is required`,
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
+      cannotDeleteStudentWithUnpaidInvoices: (count: number) =>
+        `Cannot delete student with ${count} unpaid invoices`,
+      cannotDeleteStudentWithFutureAppointments: (count: number) =>
+        `Cannot delete student with ${count} future appointments`,
+      cannotDeleteStudentWithSignedAttendances: (count: number) =>
+        `Cannot delete student with ${count} signed attendances`,
+      cannotDeleteStudentWithPendingRequests: (count: number) =>
+        `Cannot delete student with ${count} pending requests`,
+      cannotArchiveStudentWithUnpaidInvoices: (count: number) =>
+        `Cannot archive student with ${count} unpaid invoices`,
+      cannotArchiveStudentWithFutureAppointments: (count: number) =>
+        `Cannot archive student with ${count} future appointments`,
     },
   },
   createServiceMessages: () => ({
@@ -81,6 +105,18 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
       idsRequired: (entity: string) => `${entity} IDs are required`,
       idRequired: (entity: string) => `${entity} ID is required`,
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
+      cannotDeleteStudentWithUnpaidInvoices: (count: number) =>
+        `Cannot delete student with ${count} unpaid invoices`,
+      cannotDeleteStudentWithFutureAppointments: (count: number) =>
+        `Cannot delete student with ${count} future appointments`,
+      cannotDeleteStudentWithSignedAttendances: (count: number) =>
+        `Cannot delete student with ${count} signed attendances`,
+      cannotDeleteStudentWithPendingRequests: (count: number) =>
+        `Cannot delete student with ${count} pending requests`,
+      cannotArchiveStudentWithUnpaidInvoices: (count: number) =>
+        `Cannot archive student with ${count} unpaid invoices`,
+      cannotArchiveStudentWithFutureAppointments: (count: number) =>
+        `Cannot archive student with ${count} future appointments`,
     },
   }),
 }));

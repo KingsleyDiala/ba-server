@@ -53,6 +53,13 @@ import {
   updateNoteHandler,
   deleteNoteHandler,
 } from "@/controllers/fahrschule/instructorStudentNoteController.js";
+import {
+  getMobileSettings,
+  updateMobileSettings,
+  revokeAllMobileSessions,
+  revokeMobileSession,
+  getMobileRestrictions,
+} from "@/controllers/fahrschule/instructorMobileSettingsController.js";
 import { updateBookingSettingsValidatorMiddleware } from "@/middleware/validators/fahrschule/booking-settings-validation-middleware.js";
 import {
   createOverrideValidatorMiddleware,
@@ -430,6 +437,52 @@ instructorRoutes.delete(
   authenticateAccount,
   auditLogMiddleware("InstructorStudentNote"),
   deleteNoteHandler
+);
+
+// ============================================================
+// Mobile Settings Routes
+// ============================================================
+
+instructorRoutes
+  .route("/:instructorId/mobile-settings")
+  .get(
+    authenticateAccount,
+    authorizeAccountPermissions("MANAGE_INSTRUCTOR_MOBILE_ACCESS"),
+    getMobileSettings
+  )
+  .patch(
+    authenticateAccount,
+    authorizeAccountPermissions("MANAGE_INSTRUCTOR_MOBILE_ACCESS"),
+    updateMobileSettings
+  );
+
+instructorRoutes.post(
+  "/:instructorId/mobile-settings/revoke-all-sessions",
+  authenticateAccount,
+  authorizeAccountPermissions("MANAGE_INSTRUCTOR_MOBILE_ACCESS"),
+  revokeAllMobileSessions
+);
+
+instructorRoutes.delete(
+  "/:instructorId/mobile-settings/sessions/:sessionId",
+  authenticateAccount,
+  authorizeAccountPermissions("MANAGE_INSTRUCTOR_MOBILE_ACCESS"),
+  revokeMobileSession
+);
+
+// Self-access endpoint for mobile client (instructor can only access their own restrictions)
+instructorRoutes.get(
+  "/:instructorId/mobile-restrictions",
+  authenticateAccount,
+  expressAsyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    const account = req.account as any;
+    if (!account || account.entity_id !== req.params.instructorId) {
+      res.status(403).json({ success: false, message: "Access denied" });
+      return;
+    }
+    next();
+  }),
+  getMobileRestrictions
 );
 
 instructorRoutes

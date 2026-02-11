@@ -28,6 +28,18 @@ jest.unstable_mockModule("@/utils/service-translation-helper.js", () => ({
       emailUndeliverable: () => "Email appears to be undeliverable",
       emailValid: () => "Email is valid",
       emailAvailableBasic: () => "Email is available",
+      cannotDeleteStudentWithUnpaidInvoices: (count: number) =>
+        `Cannot delete student with ${count} unpaid invoices`,
+      cannotDeleteStudentWithFutureAppointments: (count: number) =>
+        `Cannot delete student with ${count} future appointments`,
+      cannotDeleteStudentWithSignedAttendances: (count: number) =>
+        `Cannot delete student with ${count} signed attendances`,
+      cannotDeleteStudentWithPendingRequests: (count: number) =>
+        `Cannot delete student with ${count} pending requests`,
+      cannotArchiveStudentWithUnpaidInvoices: (count: number) =>
+        `Cannot archive student with ${count} unpaid invoices`,
+      cannotArchiveStudentWithFutureAppointments: (count: number) =>
+        `Cannot archive student with ${count} future appointments`,
     },
     custom: (key: string, params?: Record<string, string>) => {
       const messages: Record<string, string> = {
@@ -55,6 +67,18 @@ jest.unstable_mockModule("@/utils/service-translation-helper.js", () => ({
       emailUndeliverable: () => "Email appears to be undeliverable",
       emailValid: () => "Email is valid",
       emailAvailableBasic: () => "Email is available",
+      cannotDeleteStudentWithUnpaidInvoices: (count: number) =>
+        `Cannot delete student with ${count} unpaid invoices`,
+      cannotDeleteStudentWithFutureAppointments: (count: number) =>
+        `Cannot delete student with ${count} future appointments`,
+      cannotDeleteStudentWithSignedAttendances: (count: number) =>
+        `Cannot delete student with ${count} signed attendances`,
+      cannotDeleteStudentWithPendingRequests: (count: number) =>
+        `Cannot delete student with ${count} pending requests`,
+      cannotArchiveStudentWithUnpaidInvoices: (count: number) =>
+        `Cannot archive student with ${count} unpaid invoices`,
+      cannotArchiveStudentWithFutureAppointments: (count: number) =>
+        `Cannot archive student with ${count} future appointments`,
     },
     custom: (key: string, params?: Record<string, string>) => {
       const messages: Record<string, string> = {
@@ -235,6 +259,18 @@ const mockPrisma = {
   },
   licensePrerequisite: {
     findMany: jest.fn(),
+  },
+  trainingInvoice: {
+    count: jest.fn(),
+  },
+  trainingAppointment: {
+    count: jest.fn(),
+  },
+  lesson: {
+    count: jest.fn(),
+  },
+  bookingRequest: {
+    count: jest.fn(),
   },
 };
 
@@ -519,6 +555,48 @@ describe("Student Service", () => {
 
       await expect(deleteStudentsService(["non-existent"])).rejects.toThrow(
         appErrorMock.NotFoundError
+      );
+    });
+
+    it("should prevent deletion when student has unpaid invoices", async () => {
+      mockPrisma.student.findMany.mockResolvedValue([{ id: "student-1" }]);
+      mockPrisma.trainingInvoice.count.mockResolvedValue(2); // 2 unpaid invoices
+
+      await expect(deleteStudentsService(["student-1"])).rejects.toThrow(
+        appErrorMock.BadRequestError
+      );
+    });
+
+    it("should prevent deletion when student has future appointments", async () => {
+      mockPrisma.student.findMany.mockResolvedValue([{ id: "student-1" }]);
+      mockPrisma.trainingInvoice.count.mockResolvedValue(0);
+      mockPrisma.trainingAppointment.count.mockResolvedValue(3); // 3 future appointments
+
+      await expect(deleteStudentsService(["student-1"])).rejects.toThrow(
+        appErrorMock.BadRequestError
+      );
+    });
+
+    it("should prevent deletion when student has signed attendances", async () => {
+      mockPrisma.student.findMany.mockResolvedValue([{ id: "student-1" }]);
+      mockPrisma.trainingInvoice.count.mockResolvedValue(0);
+      mockPrisma.trainingAppointment.count.mockResolvedValue(0);
+      mockPrisma.lesson.count.mockResolvedValue(5); // 5 signed attendances
+
+      await expect(deleteStudentsService(["student-1"])).rejects.toThrow(
+        appErrorMock.BadRequestError
+      );
+    });
+
+    it("should prevent deletion when student has pending booking requests", async () => {
+      mockPrisma.student.findMany.mockResolvedValue([{ id: "student-1" }]);
+      mockPrisma.trainingInvoice.count.mockResolvedValue(0);
+      mockPrisma.trainingAppointment.count.mockResolvedValue(0);
+      mockPrisma.lesson.count.mockResolvedValue(0);
+      mockPrisma.bookingRequest.count.mockResolvedValue(2); // 2 pending requests
+
+      await expect(deleteStudentsService(["student-1"])).rejects.toThrow(
+        appErrorMock.BadRequestError
       );
     });
   });

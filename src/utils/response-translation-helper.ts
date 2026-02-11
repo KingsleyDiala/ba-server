@@ -480,6 +480,15 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
     },
 
     // =========================================================================
+    // Instructor Messages
+    // =========================================================================
+    instructor: {
+      mobileSettingsUpdated: () => tSuccess("instructor.mobile_settings_updated"),
+      mobileSessionsRevoked: () => tSuccess("instructor.mobile_sessions_revoked"),
+      mobileSessionRevoked: () => tSuccess("instructor.mobile_session_revoked"),
+    },
+
+    // =========================================================================
     // Error Messages
     // =========================================================================
     error: {
@@ -490,6 +499,8 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
         authenticationRequired: () => tError("auth.authentication_required"),
         invalidToken: () => tError("auth.invalid_token"),
         accessDenied: () => tError("auth.access_denied"),
+        mobileAccessDisabled: () => tError("auth.mobile_access_disabled"),
+        mobileFeatureDisabled: () => tError("auth.mobile_feature_disabled"),
         roleMismatch: (expected: string, actual: string) =>
           tError("auth.role_mismatch", { expected, actual }),
         noPassword: () => tError("auth.no_password"),
@@ -498,12 +509,14 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
         rateLimited: () => tError("auth.rate_limited"),
         tooManyFailedAttempts: (options: { remaining: number }) =>
           tError("auth.too_many_failed_attempts", { remaining: options.remaining }),
+        sessionNotFound: () => tError("auth.session_not_found"),
       },
       /** General unauthorized error */
       unauthorized: () => tError("auth.authentication_required"),
       /** Validation errors */
       validation: {
         idsRequired: () => tError("validation.ids_required"),
+        invalidValue: (field: string) => tError("validation.invalid_value", { field }),
       },
       twoFactor: {
         notEnabled: () => tError("twoFactor.not_enabled"),

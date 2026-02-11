@@ -351,6 +351,7 @@ model DrivingInstructor {
   availability_overrides    AvailabilityOverride[]
   booking_requests          BookingRequest[]
   booking_settings          InstructorBookingSettings?
+  mobile_settings           InstructorMobileSettings?
   incoming_student_requests StudentInstructorRequest[] @relation("CurrentInstructor")
   outgoing_student_requests StudentInstructorRequest[] @relation("RequestingInstructor")
   classes                   Class[]                    @relation("ClassToDrivingInstructor")
@@ -2090,6 +2091,29 @@ model InstructorBookingSettings {
 
   @@index([instructor_id])
   @@map("instructor_booking_settings")
+}
+
+model InstructorMobileSettings {
+  id                         String            @id @default(uuid()) @db.VarChar(36)
+  instructor_id              String            @unique @db.VarChar(10)
+
+  // Access Control Toggles
+  mobile_access_enabled      Boolean           @default(true)
+  push_notifications_enabled Boolean           @default(true)
+  availability_self_edit     Boolean           @default(true)
+  student_contact_visible    Boolean           @default(true)
+
+  // App Feature Restrictions
+  lesson_management_mode     String            @default("FULL") @db.VarChar(20)
+  document_access_enabled    Boolean           @default(true)
+  offline_caching_enabled    Boolean           @default(true)
+
+  created_at                 DateTime          @default(now()) @db.Timestamp(6)
+  updated_at                 DateTime?         @updatedAt @db.Timestamp(6)
+
+  instructor                 DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+
+  @@map("instructor_mobile_settings")
 }
 
 model AvailabilityOverride {

@@ -79,7 +79,7 @@ const deleteVehicle: RequestHandler = asyncHandler(async (req, res, next) => {
     const idArray = req.body.id;
 
     // Delete Record
-    const deletedRecord = await deleteVehicles(idArray);
+    const deletedRecord = await deleteVehicles(idArray, language);
 
     res.status(200).json({
       deleted: deletedRecord,

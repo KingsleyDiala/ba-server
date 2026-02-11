@@ -103,6 +103,7 @@ async function seedPermissions() {
     { name: "READ_INSTRUCTORS", description: "Fahrlehrerdaten lesen", category: "instructor_management" },
     { name: "UPDATE_INSTRUCTORS", description: "Fahrlehrerdaten aktualisieren", category: "instructor_management" },
     { name: "DELETE_INSTRUCTORS", description: "Fahrlehrerdaten löschen", category: "instructor_management" },
+    { name: "MANAGE_INSTRUCTOR_MOBILE_ACCESS", description: "Mobilen Zugriff von Fahrlehrern verwalten", category: "instructor_management" },
 
     // ============================================
     // LESSON MANAGEMENT (Action-based)
@@ -285,7 +286,7 @@ async function seedRolePermissions() {
         // Student Management
         "CREATE_STUDENTS", "READ_STUDENTS", "UPDATE_STUDENTS", "DELETE_STUDENTS",
         // Instructor Management
-        "CREATE_INSTRUCTORS", "READ_INSTRUCTORS", "UPDATE_INSTRUCTORS", "DELETE_INSTRUCTORS",
+        "CREATE_INSTRUCTORS", "READ_INSTRUCTORS", "UPDATE_INSTRUCTORS", "DELETE_INSTRUCTORS", "MANAGE_INSTRUCTOR_MOBILE_ACCESS",
         // Lesson Management
         "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
         // Document Management
@@ -368,7 +369,7 @@ async function seedRolePermissions() {
         // Student Management
         "CREATE_STUDENTS", "READ_STUDENTS", "UPDATE_STUDENTS", "DELETE_STUDENTS",
         // Instructor Management
-        "CREATE_INSTRUCTORS", "READ_INSTRUCTORS", "UPDATE_INSTRUCTORS", "DELETE_INSTRUCTORS",
+        "CREATE_INSTRUCTORS", "READ_INSTRUCTORS", "UPDATE_INSTRUCTORS", "DELETE_INSTRUCTORS", "MANAGE_INSTRUCTOR_MOBILE_ACCESS",
         // Lesson Management
         "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
         // Document Management

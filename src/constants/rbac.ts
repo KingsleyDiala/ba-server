@@ -122,6 +122,9 @@ export const PERMISSIONS = {
   READ_FINANCIAL_ANALYTICS: "READ_FINANCIAL_ANALYTICS",
   READ_OWN_ANALYTICS: "READ_OWN_ANALYTICS",
 
+  // Instructor Mobile Access
+  MANAGE_INSTRUCTOR_MOBILE_ACCESS: "MANAGE_INSTRUCTOR_MOBILE_ACCESS",
+
   // Contacts Management (Granular CRUD)
   CREATE_CONTACTS: "CREATE_CONTACTS",
   READ_CONTACTS: "READ_CONTACTS",
@@ -161,6 +164,7 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.READ_INSTRUCTORS,
     PERMISSIONS.UPDATE_INSTRUCTORS,
     PERMISSIONS.DELETE_INSTRUCTORS,
+    PERMISSIONS.MANAGE_INSTRUCTOR_MOBILE_ACCESS,
   ],
   "Lesson Management": [
     PERMISSIONS.TEACH_LESSONS,
@@ -696,6 +700,9 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [PERMISSIONS.READ_COST_ESTIMATE]: "Kostenvoranschläge anzeigen",
   [PERMISSIONS.UPDATE_COST_ESTIMATE]: "Kostenvoranschläge bearbeiten",
   [PERMISSIONS.DELETE_COST_ESTIMATE]: "Kostenvoranschläge löschen",
+
+  // Instructor Mobile Access
+  [PERMISSIONS.MANAGE_INSTRUCTOR_MOBILE_ACCESS]: "Mobile Einstellungen der Fahrlehrer verwalten",
 };
 
 // ============================================================================

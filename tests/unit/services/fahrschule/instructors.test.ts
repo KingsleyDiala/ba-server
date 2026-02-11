@@ -60,6 +60,16 @@ const mockPrisma = {
   student: {
     findMany: jest.fn(),
     findUnique: jest.fn(),
+    count: jest.fn(),
+  },
+  trainingAppointment: {
+    count: jest.fn(),
+  },
+  bookingRequest: {
+    count: jest.fn(),
+  },
+  studentInstructorRequest: {
+    count: jest.fn(),
   },
   studentExam: {
     findMany: jest.fn(),
@@ -114,6 +124,14 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
         `validation.cannot_delete_instructor_with_future_lessons:${count}`,
       cannotDeleteInstructorWithSignatures: (count: number) =>
         `validation.cannot_delete_instructor_with_signatures:${count}`,
+      cannotDeleteInstructorWithActiveStudents: (count: number) =>
+        `validation.cannot_delete_instructor_with_active_students:${count}`,
+      cannotDeleteInstructorWithFutureAppointments: (count: number) =>
+        `validation.cannot_delete_instructor_with_future_appointments:${count}`,
+      cannotDeleteInstructorWithPendingRequests: (count: number) =>
+        `validation.cannot_delete_instructor_with_pending_requests:${count}`,
+      cannotDeleteInstructorWithPendingTransfers: (count: number) =>
+        `validation.cannot_delete_instructor_with_pending_transfers:${count}`,
     },
     database: {
       queryFailed: () => "database.query_failed",
@@ -128,7 +146,31 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
   createServiceMessages: () => ({
     validation: {
       fieldRequired: (field: string) => `validation.field_required:${field}`,
+      fieldsRequired: (fields: string) => `validation.fields_required:${fields}`,
       recordNotFound: (entity: string) => `validation.record_not_found:${entity}`,
+      invalidIds: (entity: string, ids: string) => `validation.invalid_ids:${entity}:${ids}`,
+      invalidFormat: (field: string) => `validation.invalid_format:${field}`,
+      cannotDeleteInstructorWithFutureLessons: (count: number) =>
+        `validation.cannot_delete_instructor_with_future_lessons:${count}`,
+      cannotDeleteInstructorWithSignatures: (count: number) =>
+        `validation.cannot_delete_instructor_with_signatures:${count}`,
+      cannotDeleteInstructorWithActiveStudents: (count: number) =>
+        `validation.cannot_delete_instructor_with_active_students:${count}`,
+      cannotDeleteInstructorWithFutureAppointments: (count: number) =>
+        `validation.cannot_delete_instructor_with_future_appointments:${count}`,
+      cannotDeleteInstructorWithPendingRequests: (count: number) =>
+        `validation.cannot_delete_instructor_with_pending_requests:${count}`,
+      cannotDeleteInstructorWithPendingTransfers: (count: number) =>
+        `validation.cannot_delete_instructor_with_pending_transfers:${count}`,
+    },
+    database: {
+      queryFailed: () => "database.query_failed",
+    },
+    instructor: {
+      studentsAssigned: (count: number) => `instructor.students_assigned:${count}`,
+      studentUnassigned: () => "instructor.student_unassigned",
+      vehiclesAssigned: (count: number) => `instructor.vehicles_assigned:${count}`,
+      vehicleUnassigned: () => "instructor.vehicle_unassigned",
     },
   }),
 }));
