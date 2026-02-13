@@ -66,6 +66,9 @@ jest.unstable_mockModule(
     updateAttendance: mockUpdateAttendance,
     signAttendance: mockSignAttendance,
     bulkUpdateAttendances: mockBulkUpdateAttendances,
+    bulkSignAttendances: jest.fn((req: any, res: any) =>
+      res.json({ success: true, data: [] })
+    ),
   })
 );
 
@@ -77,6 +80,7 @@ jest.unstable_mockModule(
     updateAttendanceValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
     signAttendanceValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
     bulkUpdateAttendancesValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
+    bulkSignAttendancesValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
   })
 );
 

@@ -1210,6 +1210,9 @@ describe("deleteCourses", () => {
     // Mock lesson count (no signatures)
     prisma.lesson.count = jest.fn<any>().mockResolvedValue(0);
 
+    // Mock lesson findMany for chapter protection check (flatMap)
+    prisma.lesson.findMany = jest.fn<any>().mockResolvedValue([]);
+
     // Mock completed course check
     prisma.trainingCourse.findFirst = jest.fn<any>().mockResolvedValue(null);
 
@@ -1217,6 +1220,9 @@ describe("deleteCourses", () => {
     prisma.chapterCompletion = {
       groupBy: jest.fn<any>().mockResolvedValue([]),
     };
+
+    // Mock lesson updateMany for cascade soft-delete
+    prisma.lesson.updateMany = jest.fn<any>().mockResolvedValue({ count: 0 });
 
     // Mock update
     prisma.trainingCourse.updateMany.mockResolvedValue({ count: 2 });
@@ -1298,6 +1304,9 @@ describe("deleteCourses", () => {
       },
     ] as any);
     prisma.lesson.count = jest.fn<any>().mockResolvedValue(0);
+    prisma.lesson.findMany = jest.fn<any>().mockResolvedValue([
+      { chapters: [{ id: "ch1" }] },
+    ]);
     prisma.trainingCourse.findFirst = jest.fn<any>().mockResolvedValue(null);
     prisma.chapterCompletion = {
       groupBy: jest
@@ -1320,6 +1329,8 @@ describe("deleteCourses", () => {
       },
     ] as any);
     prisma.lesson.count = jest.fn<any>().mockResolvedValue(0);
+    prisma.lesson.findMany = jest.fn<any>().mockResolvedValue([]);
+    prisma.lesson.updateMany = jest.fn<any>().mockResolvedValue({ count: 0 });
     prisma.trainingCourse.findFirst = jest.fn<any>().mockResolvedValue(null);
     prisma.chapterCompletion = {
       groupBy: jest.fn<any>().mockResolvedValue([]), // No progress

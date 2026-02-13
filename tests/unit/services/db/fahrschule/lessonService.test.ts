@@ -100,6 +100,10 @@ const mockPrisma = {
     findFirst: jest.fn(),
     count: jest.fn(),
   },
+  student: {
+    findUnique: jest.fn(),
+    findMany: jest.fn(),
+  },
   $transaction: jest.fn((callback: any) => callback(mockPrisma)),
 };
 
@@ -644,6 +648,12 @@ describe("Lesson Service", () => {
     const now = new Date();
     const futureDate = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     const pastDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+    beforeEach(() => {
+      mockPrisma.student.findUnique.mockResolvedValue({
+        classes: [{ id: "class-1" }],
+      });
+    });
 
     const mockAttendance = {
       id: "att-123",

@@ -373,22 +373,17 @@ describe("Student Lessons Routes Integration Tests", () => {
   // The tests below verify the routes as they currently function.
   // ============================================================
 
-  describe("GET /students/:studentId/lessons/theory (route ordering note)", () => {
-    // Note: Due to route ordering in studentLessonsRoutes.ts, the /theory endpoint
-    // is matched by /:lessonId route instead. This is a known issue.
-    // The /theory/:lessonId route works correctly because it's more specific.
-    it("should note that /theory route has ordering issue with /:lessonId", async () => {
-      // When requesting /theory, it matches /:lessonId with lessonId="theory"
-      mockGetStudentLesson.mockImplementation((req: any, res: any) => {
-        res.json({ success: true, params: req.params, note: "Matched lessonId route" });
-      });
-
+  describe("GET /students/:studentId/lessons/theory (route ordering)", () => {
+    // The /theory route is defined BEFORE /:lessonId, so it correctly
+    // matches the theory controller instead of the lessonId param route.
+    it("should correctly route /theory to the theory lessons controller", async () => {
       const response = await request(app)
         .get("/api/v1/fahrschule/students/student-123/lessons/theory")
         .expect(200);
 
-      // This confirms that the /:lessonId route is matched instead of /theory
-      expect(response.body.params.lessonId).toBe("theory");
+      // /theory route is matched correctly — calls getStudentTheoryLessonsController
+      expect(mockGetStudentTheoryLessons).toHaveBeenCalledTimes(1);
+      expect(mockGetStudentLesson).not.toHaveBeenCalled();
     });
   });
 

@@ -16,6 +16,7 @@ const mockPrisma = {
   },
   lesson: {
     findUnique: jest.fn() as jest.Mock<any>,
+    findMany: jest.fn() as jest.Mock<any>,
     count: jest.fn() as jest.Mock<any>,
     updateMany: jest.fn() as jest.Mock<any>,
   },
@@ -86,6 +87,8 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       cannotDeleteCompletedCourse: () => "Cannot delete completed course",
       cannotDeleteCourseWithProgress: (count: number) =>
         `Cannot delete: ${count} students have progress`,
+      invalidStatusTransition: (from: string, to: string) =>
+        `Invalid status transition from ${from} to ${to}`,
     },
   },
 }));
@@ -451,6 +454,8 @@ describe("Courses Service Tests", () => {
   describe("deleteCourses", () => {
     beforeEach(() => {
       mockPrisma.lesson.count.mockResolvedValue(0);
+      mockPrisma.lesson.findMany.mockResolvedValue([]);
+      mockPrisma.lesson.updateMany.mockResolvedValue({ count: 0 });
       mockPrisma.trainingCourse.findFirst.mockResolvedValue(null);
       mockPrisma.trainingCourse.findMany.mockResolvedValue([mockCourse]);
       mockPrisma.chapterCompletion.groupBy.mockResolvedValue([]);
@@ -489,6 +494,9 @@ describe("Courses Service Tests", () => {
     });
 
     it("should throw BadRequestError when students have progress", async () => {
+      mockPrisma.lesson.findMany.mockResolvedValue([
+        { chapters: [{ id: "ch-1" }] },
+      ]);
       mockPrisma.chapterCompletion.groupBy.mockResolvedValue([
         { student_id: "student-1" },
         { student_id: "student-2" },

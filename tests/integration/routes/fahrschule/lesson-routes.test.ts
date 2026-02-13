@@ -45,6 +45,8 @@ const mockRegisterLesson = jest.fn();
 const mockUpdateLesson = jest.fn();
 const mockDeleteLesson = jest.fn();
 
+const mockGetInstructorTheoryLessons = jest.fn();
+
 jest.unstable_mockModule("../../../../src/controllers/fahrschule/lessonController.js", () => ({
   __esModule: true,
   getLessonsController: mockGetLessons,
@@ -52,6 +54,7 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/lessonControlle
   registerLesson: mockRegisterLesson,
   updateLessonController: mockUpdateLesson,
   deleteLessonController: mockDeleteLesson,
+  getInstructorTheoryLessonsController: mockGetInstructorTheoryLessons,
 }));
 
 // Mock validators

@@ -254,14 +254,14 @@ describe("getInstructorTheoryLessonsService", () => {
     expect(result.data[0].is_past).toBe(true);
   });
 
-  it("should only query lessons with training_course_id set", async () => {
+  it("should query lessons filtered by instructor_id and not deleted", async () => {
     mockLesson.findMany.mockResolvedValue([]);
     mockLesson.count.mockResolvedValue(0);
 
     await getInstructorTheoryLessonsService("instructor-1");
 
     const findManyCall = mockLesson.findMany.mock.calls[0][0];
-    expect(findManyCall.where.training_course_id).toEqual({ not: null });
+    // training_course_id is a required (non-nullable) field, so no explicit filter needed
     expect(findManyCall.where.instructor_id).toBe("instructor-1");
     expect(findManyCall.where.deleted_at).toBeNull();
   });

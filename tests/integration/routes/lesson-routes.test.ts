@@ -67,6 +67,13 @@ jest.unstable_mockModule("../../../src/controllers/fahrschule/lessonController.j
       controller: "deleteLessonController",
     })
   ),
+  getInstructorTheoryLessonsController: jest.fn((req: any, res: any) =>
+    res.status(200).json({
+      success: true,
+      data: [],
+      controller: "getInstructorTheoryLessonsController",
+    })
+  ),
 }));
 
 // Mock authentication middleware
