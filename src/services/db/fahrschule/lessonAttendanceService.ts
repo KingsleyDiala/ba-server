@@ -2,6 +2,9 @@ import { AttendanceStatus, LessonStatus, Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { logger } from "@/utils/logger.js";
+import { robustDeleteFile } from "@/services/files/robustFileOps.js";
+import { notifyFileOperationError } from "@/utils/admin-notification-helper.js";
 
 // Lesson statuses that don't allow attendance modifications
 const LOCKED_LESSON_STATUSES: LessonStatus[] = [LessonStatus.COMPLETED, LessonStatus.CANCELLED];
@@ -193,6 +196,13 @@ async function reverseProgressForRemovedStudent(
     return;
   }
 
+  logger.info("Progress reversal initiated", {
+    studentId,
+    attendanceId,
+    chaptersToReverse: completions.length,
+    completionIds: completions.map(c => c.id),
+  });
+
   // Group completions by class to know how many hours to decrement per class
   const hoursPerClass = new Map<string, number>();
   for (const completion of completions) {
@@ -217,6 +227,16 @@ async function reverseProgressForRemovedStudent(
         where: { id: trainingProgress.id },
         data: { completed_hours: newHours },
       });
+
+      logger.info("Training progress decremented", {
+        studentId,
+        classId,
+        attendanceId,
+        trainingProgressId: trainingProgress.id,
+        previousHours: trainingProgress.completed_hours,
+        decrementedBy: hoursToDecrement,
+        newHours,
+      });
     }
   }
 
@@ -226,6 +246,12 @@ async function reverseProgressForRemovedStudent(
       lesson_attendance_id: attendanceId,
       student_id: studentId,
     },
+  });
+
+  logger.info("Chapter completions removed during progress reversal", {
+    studentId,
+    attendanceId,
+    completionsRemoved: completions.length,
   });
 }
 
@@ -256,6 +282,13 @@ async function incrementProgressForStudent(
 
   const studentClassIds = new Set(student.classes.map(c => c.id));
   let totalChaptersCountedAcrossClasses = 0;
+
+  logger.info("Progress increment initiated", {
+    studentId,
+    attendanceId,
+    chaptersToProcess: chapters.length,
+    enrolledClasses: Array.from(studentClassIds),
+  });
 
   // For each chapter, check each class it belongs to
   for (const chapter of chapters) {
@@ -305,8 +338,25 @@ async function incrementProgressForStudent(
           data: { completed_hours: { increment: 1 } },
         });
         totalChaptersCountedAcrossClasses++;
+
+        logger.info("Training progress incremented", {
+          studentId,
+          classId: cls.id,
+          chapterId: chapter.id,
+          attendanceId,
+          trainingProgressId: trainingProgress.id,
+          newCompletedHours: trainingProgress.completed_hours + 1,
+        });
       }
     }
+  }
+
+  if (totalChaptersCountedAcrossClasses > 0) {
+    logger.info("Progress increment completed", {
+      studentId,
+      attendanceId,
+      totalChaptersCounted: totalChaptersCountedAcrossClasses,
+    });
   }
 
   return totalChaptersCountedAcrossClasses;
@@ -549,6 +599,8 @@ async function signAttendanceService(
 
   // Check if this is a re-sign (already has signature) - allowed for invalid signatures
   const isResigning = !!existing.signature_id;
+  const oldSignatureIdToCleanup =
+    isResigning && existing.signature_id !== signatureId ? existing.signature_id : null;
 
   // Determine if we need to change status from PENDING to PRESENT
   const needsStatusChange = existing.status === AttendanceStatus.PENDING;
@@ -558,7 +610,7 @@ async function signAttendanceService(
   const shouldCountProgress = !existing.progress_counted && !isResigning;
 
   // Use transaction to update status (if needed), sign, and count progress
-  return prisma.$transaction(async tx => {
+  const result = await prisma.$transaction(async tx => {
     // Increment progress (only for chapters not already completed)
     if (shouldCountProgress) {
       await incrementProgressForStudent(
@@ -581,6 +633,32 @@ async function signAttendanceService(
       include: attendanceInclude,
     });
   });
+
+  // Clean up old signature file after successful transaction (S3 ops can't be rolled back)
+  if (oldSignatureIdToCleanup) {
+    try {
+      await robustDeleteFile(oldSignatureIdToCleanup);
+      logger.info("Old signature file cleaned up during re-sign", {
+        attendanceId,
+        oldSignatureId: oldSignatureIdToCleanup,
+        newSignatureId: signatureId,
+      });
+    } catch (cleanupErr) {
+      logger.error("Failed to clean up old signature file during re-sign", {
+        attendanceId,
+        oldSignatureId: oldSignatureIdToCleanup,
+        error: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+      });
+      await notifyFileOperationError({
+        operation: "cleanup",
+        fileName: `old-attendance-signature-${oldSignatureIdToCleanup}`,
+        fileId: oldSignatureIdToCleanup,
+        errorMessage: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+      });
+    }
+  }
+
+  return result;
 }
 
 // Update attendance status AND sign in one operation
@@ -648,9 +726,17 @@ async function updateAndSignAttendanceService(
   // - Progress was counted
   const shouldReverseProgress = isChangingFromPresent && existing.progress_counted;
 
+  // Check if re-signing (new signature replacing an old one)
+  const oldSignatureIdToCleanup =
+    signatureId && existing.signature_id && existing.signature_id !== signatureId
+      ? existing.signature_id
+      : null;
+
+  let result: AttendanceWithRelations;
+
   // Use transaction if we need to update progress
   if (shouldCountProgress || shouldReverseProgress) {
-    return prisma.$transaction(async tx => {
+    result = await prisma.$transaction(async tx => {
       if (shouldReverseProgress) {
         await reverseProgressForRemovedStudent(
           tx,
@@ -680,19 +766,45 @@ async function updateAndSignAttendanceService(
         include: attendanceInclude,
       });
     });
+  } else {
+    result = await prisma.lessonAttendance.update({
+      where: { id: attendanceId },
+      data: {
+        ...(data.status && { status: data.status }),
+        ...(signatureId && {
+          signature: { connect: { id: signatureId } },
+          signed_at: new Date(),
+        }),
+      },
+      include: attendanceInclude,
+    });
   }
 
-  return prisma.lessonAttendance.update({
-    where: { id: attendanceId },
-    data: {
-      ...(data.status && { status: data.status }),
-      ...(signatureId && {
-        signature: { connect: { id: signatureId } },
-        signed_at: new Date(),
-      }),
-    },
-    include: attendanceInclude,
-  });
+  // Clean up old signature file after successful transaction (S3 ops can't be rolled back)
+  if (oldSignatureIdToCleanup) {
+    try {
+      await robustDeleteFile(oldSignatureIdToCleanup);
+      logger.info("Old signature file cleaned up during re-sign (updateAndSign)", {
+        attendanceId,
+        oldSignatureId: oldSignatureIdToCleanup,
+        newSignatureId: signatureId,
+      });
+    } catch (cleanupErr) {
+      logger.error("Failed to clean up old signature file during re-sign (updateAndSign)", {
+        attendanceId,
+        oldSignatureId: oldSignatureIdToCleanup,
+        error: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+      });
+      await notifyFileOperationError({
+        operation: "cleanup",
+        fileName: `old-attendance-signature-${oldSignatureIdToCleanup}`,
+        fileId: oldSignatureIdToCleanup,
+        errorMessage: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+      });
+    }
+  }
+
+  return result;
 }
 
 // Bulk update attendance statuses for a lesson
@@ -820,6 +932,269 @@ async function countSignedAttendances(lessonId: string): Promise<number> {
   });
 }
 
+/**
+ * Result of a bulk sign operation
+ */
+export interface BulkSignResult {
+  signed: AttendanceWithRelations[];
+  skipped: { studentId: string; reason: string }[];
+  totalSigned: number;
+  totalSkipped: number;
+}
+
+/**
+ * Bulk sign attendances for a lesson.
+ * Signs multiple students' attendances with the same signature file.
+ * Handles progress counting for each student individually.
+ *
+ * Eligible students: PENDING or PRESENT status, not already signed, not ABSENT/EXCUSED.
+ * PENDING students are auto-promoted to PRESENT when signed.
+ */
+async function bulkSignAttendancesService(
+  lessonId: string,
+  studentIds: string[],
+  signatureId: string
+): Promise<BulkSignResult> {
+  if (!lessonId) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("lessonId"));
+  }
+
+  if (!studentIds || studentIds.length === 0) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("studentIds"));
+  }
+
+  if (!signatureId) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("signatureId"));
+  }
+
+  // Verify lesson exists with chapters
+  const lesson = await prisma.lesson.findUnique({
+    where: { id: lessonId, deleted_at: null },
+    select: {
+      id: true,
+      start: true,
+      status: true,
+      chapters: {
+        select: {
+          id: true,
+          classes: { select: { id: true } },
+        },
+      },
+    },
+  });
+
+  if (!lesson) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Lesson"));
+  }
+
+  // Check if lesson is locked
+  if (isLessonLocked(lesson.status)) {
+    throw new BadRequestError(serviceMessages.validation.lessonCompletedOrCancelled(lesson.status));
+  }
+
+  // Prevent signing before lesson start
+  const now = new Date();
+  if (now < lesson.start) {
+    throw new BadRequestError(serviceMessages.validation.cannotSignBeforeLessonStart());
+  }
+
+  // Verify signature file exists
+  const signatureFile = await prisma.file.findUnique({
+    where: { id: signatureId },
+  });
+
+  if (!signatureFile) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Signature file"));
+  }
+
+  // Fetch all attendances for the specified students in this lesson
+  const attendances = await prisma.lessonAttendance.findMany({
+    where: {
+      lesson_id: lessonId,
+      student_id: { in: studentIds },
+      deleted_at: null,
+    },
+    include: {
+      signature: true,
+    },
+  });
+
+  // Create a map for quick lookup
+  const attendanceMap = new Map(attendances.map(a => [a.student_id, a]));
+
+  const signed: AttendanceWithRelations[] = [];
+  const skipped: { studentId: string; reason: string }[] = [];
+
+  // Process each student in a transaction
+  const result = await prisma.$transaction(async tx => {
+    for (const studentId of studentIds) {
+      const attendance = attendanceMap.get(studentId);
+
+      // Skip if no attendance record found
+      if (!attendance) {
+        skipped.push({ studentId, reason: "no_attendance_record" });
+        continue;
+      }
+
+      // Skip ABSENT/EXCUSED — explicit instructor decisions
+      if (
+        attendance.status === AttendanceStatus.ABSENT ||
+        attendance.status === AttendanceStatus.EXCUSED
+      ) {
+        skipped.push({ studentId, reason: `status_${attendance.status.toLowerCase()}` });
+        continue;
+      }
+
+      // Skip if already signed (don't re-sign in bulk)
+      if (attendance.signature_id) {
+        skipped.push({ studentId, reason: "already_signed" });
+        continue;
+      }
+
+      // Determine if we need to change status from PENDING to PRESENT
+      const needsStatusChange = attendance.status === AttendanceStatus.PENDING;
+
+      // Count progress if not already counted
+      const shouldCountProgress = !attendance.progress_counted;
+
+      if (shouldCountProgress) {
+        await incrementProgressForStudent(tx, studentId, attendance.id, lesson.chapters);
+      }
+
+      // Update attendance with signature
+      const updated = await tx.lessonAttendance.update({
+        where: { id: attendance.id },
+        data: {
+          ...(needsStatusChange && { status: AttendanceStatus.PRESENT }),
+          signature: { connect: { id: signatureId } },
+          signed_at: new Date(),
+          progress_counted: true,
+        },
+        include: attendanceInclude,
+      });
+
+      signed.push(updated);
+    }
+
+    return { signed, skipped };
+  });
+
+  logger.info("Bulk sign completed", {
+    lessonId,
+    signatureId,
+    totalSigned: result.signed.length,
+    totalSkipped: result.skipped.length,
+    skippedReasons: result.skipped.map(s => ({ studentId: s.studentId, reason: s.reason })),
+  });
+
+  return {
+    signed: result.signed,
+    skipped: result.skipped,
+    totalSigned: result.signed.length,
+    totalSkipped: result.skipped.length,
+  };
+}
+
+/**
+ * Cascade cleanup when a chapter is soft-deleted.
+ * Removes all ChapterCompletion records for the chapter and decrements
+ * the corresponding TrainingProgress completed_hours for each affected student/class.
+ *
+ * Call this function when soft-deleting a chapter to prevent orphaned completion records
+ * from inflating student progress.
+ */
+async function cascadeChapterSoftDelete(
+  chapterId: string,
+  tx?: Prisma.TransactionClient
+): Promise<{ completionsRemoved: number; studentsAffected: number }> {
+  const client = tx || prisma;
+
+  // Find all completions for this chapter
+  const completions = await client.chapterCompletion.findMany({
+    where: { chapter_id: chapterId },
+    select: {
+      id: true,
+      student_id: true,
+      class_id: true,
+    },
+  });
+
+  if (completions.length === 0) {
+    logger.info("Chapter soft-delete cascade: no completions to clean up", { chapterId });
+    return { completionsRemoved: 0, studentsAffected: 0 };
+  }
+
+  logger.info("Chapter soft-delete cascade initiated", {
+    chapterId,
+    totalCompletions: completions.length,
+  });
+
+  // Group completions by student_id + class_id to know hours to decrement
+  const hoursPerStudentClass = new Map<
+    string,
+    { studentId: string; classId: string; count: number }
+  >();
+  for (const completion of completions) {
+    const key = `${completion.student_id}:${completion.class_id}`;
+    const existing = hoursPerStudentClass.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      hoursPerStudentClass.set(key, {
+        studentId: completion.student_id,
+        classId: completion.class_id,
+        count: 1,
+      });
+    }
+  }
+
+  // Decrement TrainingProgress for each affected student/class pair
+  for (const [, { studentId, classId, count }] of hoursPerStudentClass) {
+    const trainingProgress = await client.trainingProgress.findFirst({
+      where: {
+        student_id: studentId,
+        class_id: classId,
+        type: "THEORY",
+        deleted_at: null,
+      },
+    });
+
+    if (trainingProgress) {
+      const newHours = Math.max(0, trainingProgress.completed_hours - count);
+      await client.trainingProgress.update({
+        where: { id: trainingProgress.id },
+        data: { completed_hours: newHours },
+      });
+
+      logger.info("Chapter cascade: training progress decremented", {
+        chapterId,
+        studentId,
+        classId,
+        trainingProgressId: trainingProgress.id,
+        previousHours: trainingProgress.completed_hours,
+        decrementedBy: count,
+        newHours,
+      });
+    }
+  }
+
+  // Delete all ChapterCompletion records for this chapter
+  const deleted = await client.chapterCompletion.deleteMany({
+    where: { chapter_id: chapterId },
+  });
+
+  logger.info("Chapter soft-delete cascade completed", {
+    chapterId,
+    completionsRemoved: deleted.count,
+    studentsAffected: hoursPerStudentClass.size,
+  });
+
+  return {
+    completionsRemoved: deleted.count,
+    studentsAffected: hoursPerStudentClass.size,
+  };
+}
+
 export {
   getAttendancesByLessonService,
   getAttendanceService,
@@ -827,10 +1202,12 @@ export {
   signAttendanceService,
   updateAndSignAttendanceService,
   bulkUpdateAttendancesService,
+  bulkSignAttendancesService,
   syncLessonAttendances,
   restoreAttendanceIfExists,
   reverseProgressForRemovedStudent,
   incrementProgressForStudent,
   countSignedAttendances,
+  cascadeChapterSoftDelete,
   attendanceInclude,
 };

@@ -6,6 +6,7 @@ import {
   updateAttendance,
   signAttendance,
   bulkUpdateAttendances,
+  bulkSignAttendances,
 } from "@/controllers/fahrschule/lessonAttendanceController.js";
 import {
   authenticateAccount,
@@ -16,6 +17,7 @@ import {
   updateAttendanceValidatorMiddleware,
   signAttendanceValidatorMiddleware,
   bulkUpdateAttendancesValidatorMiddleware,
+  bulkSignAttendancesValidatorMiddleware,
 } from "@/middleware/validators/fahrschule/lessonAttendanceValidationMiddleware.js";
 
 const lessonAttendanceRoutes = express.Router();
@@ -55,6 +57,17 @@ lessonAttendanceRoutes.patch(
   updateAttendanceValidatorMiddleware,
   auditLogMiddleware("LessonAttendance"),
   updateAttendance
+);
+
+// POST /api/v1/lessons/:lessonId/attendances/bulk-sign - Bulk sign attendances
+lessonAttendanceRoutes.post(
+  "/lessons/:lessonId/attendances/bulk-sign",
+  authenticateAccount,
+  authorizeAccountPermissions("TEACH_LESSONS", "UPDATE_STUDENTS"),
+  fileUpload({ limits: { fileSize: 5 * 1024 * 1024 } }), // 5MB limit for signature
+  bulkSignAttendancesValidatorMiddleware,
+  auditLogMiddleware("LessonAttendance"),
+  bulkSignAttendances
 );
 
 // POST /api/v1/attendances/:attendanceId/sign - Sign attendance with signature file

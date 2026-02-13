@@ -695,31 +695,30 @@ async function updateStudentService(
     if (!currentStudent?.archived_at) {
       const now = new Date();
 
-      // Check for unpaid invoices
-      const unpaidInvoicesCount = await prisma.trainingInvoice.count({
-        where: {
-          student_id: id,
-          deleted_at: null,
-          status: { in: ["SENT", "OVERDUE"] },
-        },
-      });
+      // Run archive pre-checks in parallel
+      const [unpaidInvoicesCount, futureAppointmentsCount] = await Promise.all([
+        prisma.trainingInvoice.count({
+          where: {
+            student_id: id,
+            deleted_at: null,
+            status: { in: ["SENT", "OVERDUE"] },
+          },
+        }),
+        prisma.trainingAppointment.count({
+          where: {
+            student_id: id,
+            start: { gt: now },
+            deleted_at: null,
+            cancelled_at: null,
+          },
+        }),
+      ]);
 
       if (unpaidInvoicesCount > 0) {
         throw new BadRequestError(
           messages.validation.cannotArchiveStudentWithUnpaidInvoices(unpaidInvoicesCount)
         );
       }
-
-      // Check for future appointments
-      const futureAppointmentsCount = await prisma.trainingAppointment.count({
-        where: {
-          student_id: id,
-          start: { gt: now },
-          deleted_at: null,
-          cancelled_at: null,
-        },
-      });
-
       if (futureAppointmentsCount > 0) {
         throw new BadRequestError(
           messages.validation.cannotArchiveStudentWithFutureAppointments(futureAppointmentsCount)
@@ -867,65 +866,67 @@ async function deleteStudentsService(ids: string[], language?: string): Promise<
 
   const now = new Date();
 
-  // Protection Rule 1: Check for unpaid invoices
-  const unpaidInvoicesCount = await prisma.trainingInvoice.count({
-    where: {
-      student_id: { in: ids },
-      deleted_at: null,
-      status: { in: ["SENT", "OVERDUE"] },
-    },
-  });
+  // Run all protection checks in parallel
+  const [
+    unpaidInvoicesCount,
+    futureAppointmentsCount,
+    signedAttendancesCount,
+    pendingRequestsCount,
+  ] = await Promise.all([
+    // Protection Rule 1: Check for unpaid invoices
+    prisma.trainingInvoice.count({
+      where: {
+        student_id: { in: ids },
+        deleted_at: null,
+        status: { in: ["SENT", "OVERDUE"] },
+      },
+    }),
+    // Protection Rule 2: Check for future appointments
+    prisma.trainingAppointment.count({
+      where: {
+        student_id: { in: ids },
+        start: { gt: now },
+        deleted_at: null,
+        cancelled_at: null,
+      },
+    }),
+    // Protection Rule 3: Check for signed attendances
+    prisma.lesson.count({
+      where: {
+        students: { some: { id: { in: ids } } },
+        deleted_at: null,
+        attendances: {
+          some: {
+            signature_id: { not: null },
+            student_id: { in: ids },
+          },
+        },
+      },
+    }),
+    // Protection Rule 4: Check for pending booking requests
+    prisma.bookingRequest.count({
+      where: {
+        student_id: { in: ids },
+        status: "PENDING",
+      },
+    }),
+  ]);
 
   if (unpaidInvoicesCount > 0) {
     throw new BadRequestError(
       messages.validation.cannotDeleteStudentWithUnpaidInvoices(unpaidInvoicesCount)
     );
   }
-
-  // Protection Rule 2: Check for future appointments
-  const futureAppointmentsCount = await prisma.trainingAppointment.count({
-    where: {
-      student_id: { in: ids },
-      start: { gt: now },
-      deleted_at: null,
-      cancelled_at: null,
-    },
-  });
-
   if (futureAppointmentsCount > 0) {
     throw new BadRequestError(
       messages.validation.cannotDeleteStudentWithFutureAppointments(futureAppointmentsCount)
     );
   }
-
-  // Protection Rule 3: Check for signed attendances
-  const signedAttendancesCount = await prisma.lesson.count({
-    where: {
-      students: { some: { id: { in: ids } } },
-      deleted_at: null,
-      attendances: {
-        some: {
-          signature_id: { not: null },
-          student_id: { in: ids },
-        },
-      },
-    },
-  });
-
   if (signedAttendancesCount > 0) {
     throw new BadRequestError(
       messages.validation.cannotDeleteStudentWithSignedAttendances(signedAttendancesCount)
     );
   }
-
-  // Protection Rule 4: Check for pending booking requests
-  const pendingRequestsCount = await prisma.bookingRequest.count({
-    where: {
-      student_id: { in: ids },
-      status: "PENDING",
-    },
-  });
-
   if (pendingRequestsCount > 0) {
     throw new BadRequestError(
       messages.validation.cannotDeleteStudentWithPendingRequests(pendingRequestsCount)

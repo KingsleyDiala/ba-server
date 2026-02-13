@@ -56,6 +56,7 @@
     "updated": "Lesson updated successfully",
     "retrieved": "Lesson retrieved successfully",
     "lessons_retrieved": "Lessons retrieved successfully",
+    "instructor_theory_lessons_retrieved": "Instructor theory lessons retrieved successfully",
     "chapters_retrieved": "Lesson chapters retrieved successfully"
   },
   "attendance": {
@@ -63,7 +64,10 @@
     "attendances_retrieved": "Attendances retrieved successfully",
     "updated": "Attendance updated successfully",
     "signed": "Attendance signed successfully",
-    "bulk_updated": "Attendances updated successfully"
+    "bulk_updated": "Attendances updated successfully",
+    "bulk_signed": "{{count}} attendance(s) signed successfully",
+    "self_signed": "Attendance confirmed and signed successfully",
+    "qr_token_generated": "QR attendance token generated"
   },
   "lessonTemplate": {
     "templateCreated": "Lesson template created successfully",

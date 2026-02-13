@@ -16,8 +16,16 @@ jest.unstable_mockModule("../../../src/config/env.js", () => ({
 }));
 
 // Import after mocking
-const { encrypt, decrypt, generateSecureToken, generateBackupCode, generateBackupCodes, generateEmailOtpCode } =
-  await import("../../../src/utils/crypto-utils.js");
+const {
+  encrypt,
+  decrypt,
+  generateSecureToken,
+  generateBackupCode,
+  generateBackupCodes,
+  generateEmailOtpCode,
+  generateAttendanceQrToken,
+  validateAttendanceQrToken,
+} = await import("../../../src/utils/crypto-utils.js");
 
 describe("Crypto Utils Tests", () => {
   beforeEach(() => {
@@ -446,5 +454,106 @@ describe("Crypto Utils with Different Salt Values", () => {
     const modified = buffer.toString("base64");
 
     expect(() => decrypt(modified)).toThrow();
+  });
+});
+
+// =============================================================================
+// Attendance QR Token Tests
+// =============================================================================
+
+describe("Attendance QR Token", () => {
+  const LESSON_ID = "lesson-abc-123";
+  const INSTRUCTOR_ID = "instructor-xyz-456";
+
+  describe("generateAttendanceQrToken", () => {
+    it("should generate a 64-character hex string", () => {
+      const token = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID);
+
+      expect(token).toHaveLength(64);
+      expect(token).toMatch(/^[a-f0-9]{64}$/);
+    });
+
+    it("should produce the same token within the same 30s window", () => {
+      const token1 = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID);
+      const token2 = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID);
+
+      expect(token1).toBe(token2);
+    });
+
+    it("should produce different tokens for different lesson IDs", () => {
+      const token1 = generateAttendanceQrToken("lesson-1", INSTRUCTOR_ID);
+      const token2 = generateAttendanceQrToken("lesson-2", INSTRUCTOR_ID);
+
+      expect(token1).not.toBe(token2);
+    });
+
+    it("should produce different tokens for different instructor IDs", () => {
+      const token1 = generateAttendanceQrToken(LESSON_ID, "instructor-1");
+      const token2 = generateAttendanceQrToken(LESSON_ID, "instructor-2");
+
+      expect(token1).not.toBe(token2);
+    });
+
+    it("should produce different tokens for different time windows", () => {
+      const tokenCurrent = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID, 0);
+      const tokenPrevious = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID, -1);
+      const tokenFuture = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID, 1);
+
+      expect(tokenCurrent).not.toBe(tokenPrevious);
+      expect(tokenCurrent).not.toBe(tokenFuture);
+      expect(tokenPrevious).not.toBe(tokenFuture);
+    });
+  });
+
+  describe("validateAttendanceQrToken", () => {
+    it("should validate a token from the current time window", () => {
+      const token = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID, 0);
+
+      expect(validateAttendanceQrToken(token, LESSON_ID, INSTRUCTOR_ID)).toBe(true);
+    });
+
+    it("should validate a token from the previous time window (grace period)", () => {
+      const token = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID, -1);
+
+      expect(validateAttendanceQrToken(token, LESSON_ID, INSTRUCTOR_ID)).toBe(true);
+    });
+
+    it("should reject a token from 2+ windows ago", () => {
+      const token = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID, -2);
+
+      expect(validateAttendanceQrToken(token, LESSON_ID, INSTRUCTOR_ID)).toBe(false);
+    });
+
+    it("should reject a random string of correct length", () => {
+      const randomToken = crypto.randomBytes(32).toString("hex");
+
+      expect(validateAttendanceQrToken(randomToken, LESSON_ID, INSTRUCTOR_ID)).toBe(false);
+    });
+
+    it("should reject an empty string", () => {
+      expect(validateAttendanceQrToken("", LESSON_ID, INSTRUCTOR_ID)).toBe(false);
+    });
+
+    it("should reject a token of incorrect length", () => {
+      expect(validateAttendanceQrToken("abc123", LESSON_ID, INSTRUCTOR_ID)).toBe(false);
+    });
+
+    it("should reject a non-hex string of correct length", () => {
+      const nonHex = "z".repeat(64);
+
+      expect(validateAttendanceQrToken(nonHex, LESSON_ID, INSTRUCTOR_ID)).toBe(false);
+    });
+
+    it("should reject a valid token with wrong lesson ID", () => {
+      const token = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID);
+
+      expect(validateAttendanceQrToken(token, "wrong-lesson-id", INSTRUCTOR_ID)).toBe(false);
+    });
+
+    it("should reject a valid token with wrong instructor ID", () => {
+      const token = generateAttendanceQrToken(LESSON_ID, INSTRUCTOR_ID);
+
+      expect(validateAttendanceQrToken(token, LESSON_ID, "wrong-instructor-id")).toBe(false);
+    });
   });
 });

@@ -45,6 +45,8 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/lessonAttendanc
   signAttendanceService: jest.fn() as jest.Mock<any>,
   updateAndSignAttendanceService: jest.fn() as jest.Mock<any>,
   bulkUpdateAttendancesService: jest.fn() as jest.Mock<any>,
+  bulkSignAttendancesService: jest.fn() as jest.Mock<any>,
+  BulkAttendanceUpdate: {},
 }));
 
 // Mock admin notification helper

@@ -23,12 +23,14 @@ function createTestPlannerSchemas(language: string = "en") {
   const updateTestPlannerSchema = createTestPlannerSchema.partial().extend({
     deleted_at: z
       .string()
+      .nullable()
       .optional()
       .refine(val => !val || !isNaN(Date.parse(val)), {
         message: vm.date.invalid(),
       }),
     archived_at: z
       .string()
+      .nullable()
       .optional()
       .refine(val => !val || !isNaN(Date.parse(val)), {
         message: vm.date.invalid(),

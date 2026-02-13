@@ -105,3 +105,63 @@ export function generateEmailOtpCode(): string {
   const num = randomBytes.readUInt32BE(0) % 1000000;
   return num.toString().padStart(6, "0");
 }
+
+// =============================================================================
+// Attendance QR Token (HMAC-SHA256, rotating 30-second windows)
+// =============================================================================
+
+const QR_TOKEN_WINDOW_SECONDS = 30;
+
+/**
+ * Generates an HMAC-SHA256 attendance QR token for a specific time window.
+ * Tokens are stateless and rotate every 30 seconds.
+ *
+ * @param lessonId - The lesson ID
+ * @param instructorEntityId - The instructor's entity ID (binds token to instructor)
+ * @param windowOffset - Offset from current time window (0 = current, -1 = previous)
+ * @returns 64-character hex string
+ */
+export function generateAttendanceQrToken(
+  lessonId: string,
+  instructorEntityId: string,
+  windowOffset: number = 0
+): string {
+  const timeWindow = Math.floor(Date.now() / (QR_TOKEN_WINDOW_SECONDS * 1000)) + windowOffset;
+  const payload = `attendance:${lessonId}:${instructorEntityId}:${timeWindow}`;
+  return crypto.createHmac("sha256", env.JWT_SECRET).update(payload).digest("hex");
+}
+
+/**
+ * Validates an attendance QR token against the current and previous time windows.
+ * Uses timing-safe comparison to prevent timing attacks.
+ *
+ * @param token - The 64-char hex token to validate
+ * @param lessonId - The lesson ID
+ * @param instructorEntityId - The instructor's entity ID
+ * @returns true if token matches current or previous window
+ */
+export function validateAttendanceQrToken(
+  token: string,
+  lessonId: string,
+  instructorEntityId: string
+): boolean {
+  if (!token || token.length !== 64) {
+    return false;
+  }
+
+  const tokenBuffer = Buffer.from(token, "hex");
+  if (tokenBuffer.length !== 32) {
+    return false;
+  }
+
+  // Check current window and previous window (grace period for clock skew)
+  for (const offset of [0, -1]) {
+    const expected = generateAttendanceQrToken(lessonId, instructorEntityId, offset);
+    const expectedBuffer = Buffer.from(expected, "hex");
+    if (crypto.timingSafeEqual(tokenBuffer, expectedBuffer)) {
+      return true;
+    }
+  }
+
+  return false;
+}

@@ -669,6 +669,12 @@
     "payment_method_type_invalid": "Invalid payment method type",
     "account_holder_required": "Account holder name is required for SEPA"
   },
+  "attendance": {
+    "invalid_qr_token": "Invalid or expired QR code. Please scan the current QR code displayed by your instructor.",
+    "not_enrolled": "You are not enrolled in this lesson",
+    "already_signed": "Attendance has already been signed",
+    "instructor_not_assigned": "You are not the assigned instructor for this lesson"
+  },
   "emailAccount": {
     "connection_test_failed": "Connection test failed",
     "imap_connection_failed": "IMAP connection failed: {{error}}",

@@ -541,6 +541,7 @@ async function getVehicleFormDependencies() {
       select: {
         id: true,
         name: true,
+        category: true,
       },
       orderBy: { name: "asc" },
     }),
@@ -554,6 +555,7 @@ async function getVehicleFormDependencies() {
     classes: classes.map(c => ({
       id: c.id,
       name: c.name,
+      category: c.category,
     })),
   };
 }

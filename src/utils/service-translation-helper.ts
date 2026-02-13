@@ -225,6 +225,8 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
 
       cannotCompleteCourseWithPendingAttendances: (count: number) =>
         tError("validation.cannot_complete_course_with_pending_attendances", { count }),
+      invalidStatusTransition: (from: string, to: string) =>
+        tError("validation.invalid_status_transition", { from, to }),
 
       // Record lookup
       recordNotFound: (entity: string) => tError("validation.record_not_found", { entity }),

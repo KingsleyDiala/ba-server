@@ -330,6 +330,8 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       updated: () => tSuccess("lesson.updated"),
       retrieved: () => tSuccess("lesson.retrieved"),
       lessonsRetrieved: () => tSuccess("lesson.lessons_retrieved"),
+      instructorTheoryLessonsRetrieved: () =>
+        tSuccess("lesson.instructor_theory_lessons_retrieved"),
       chaptersRetrieved: () => tSuccess("lesson.chapters_retrieved"),
     },
 
@@ -342,6 +344,7 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       updated: () => tSuccess("attendance.updated"),
       signed: () => tSuccess("attendance.signed"),
       bulkUpdated: () => tSuccess("attendance.bulk_updated"),
+      bulkSigned: (count: number) => tSuccess("attendance.bulk_signed", { count }),
     },
 
     // =========================================================================

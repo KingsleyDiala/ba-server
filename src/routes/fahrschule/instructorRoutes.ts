@@ -1,5 +1,6 @@
 import express, { Request, Response, NextFunction } from "express";
 import expressAsyncHandler from "express-async-handler";
+import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 import {
   registerInstructor,
   updateInstructor,
@@ -475,9 +476,11 @@ instructorRoutes.get(
   "/:instructorId/mobile-restrictions",
   authenticateAccount,
   expressAsyncHandler(async (req: Request, res: Response, next: NextFunction) => {
-    const account = req.account as any;
+    const account = req.account;
     if (!account || account.entity_id !== req.params.instructorId) {
-      res.status(403).json({ success: false, message: "Access denied" });
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      res.status(403).json({ success: false, message: rm.error.auth.accessDenied() });
       return;
     }
     next();

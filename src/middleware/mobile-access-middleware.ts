@@ -23,13 +23,17 @@ type MobileFeature =
 export const requireMobileFeature = (feature: MobileFeature) =>
   asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
     // Only enforce for mobile requests
-    if (req.headers["x-client-type"] !== "mobile") return next();
+    if (req.headers["x-client-type"] !== "mobile") {
+      return next();
+    }
 
-    const account = (req as any).account;
-    if (!account || account.entity_type !== "INSTRUCTOR" || !account.entity_id) return next();
+    const account = req.account;
+    if (!account || account.entity_type !== "INSTRUCTOR" || !account.entity_id) {
+      return next();
+    }
 
     const restrictions = await getInstructorMobileRestrictions(account.entity_id);
-    if (!(restrictions as any)[feature]) {
+    if (!restrictions[feature as keyof typeof restrictions]) {
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);
       throw new ForbiddenError(rm.error.auth.mobileFeatureDisabled());
@@ -45,11 +49,17 @@ export const requireMobileFeature = (feature: MobileFeature) =>
 export const requireLessonWriteAccess = asyncHandler(
   async (req: Request, _res: Response, next: NextFunction) => {
     // Only enforce for mobile requests with write methods
-    if (req.headers["x-client-type"] !== "mobile") return next();
-    if (!["POST", "PATCH", "PUT", "DELETE"].includes(req.method)) return next();
+    if (req.headers["x-client-type"] !== "mobile") {
+      return next();
+    }
+    if (!["POST", "PATCH", "PUT", "DELETE"].includes(req.method)) {
+      return next();
+    }
 
-    const account = (req as any).account;
-    if (!account || account.entity_type !== "INSTRUCTOR" || !account.entity_id) return next();
+    const account = req.account;
+    if (!account || account.entity_type !== "INSTRUCTOR" || !account.entity_id) {
+      return next();
+    }
 
     const restrictions = await getInstructorMobileRestrictions(account.entity_id);
     if (restrictions.lesson_management_mode === "READ_ONLY") {

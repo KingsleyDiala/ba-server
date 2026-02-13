@@ -109,3 +109,58 @@ export const signAttendanceValidatorMiddleware = expressAsyncHandler(async (req,
 
   next();
 });
+
+// Bulk sign attendances validator middleware
+// Validates: signature file present + studentIds JSON array in body
+export const bulkSignAttendancesValidatorMiddleware = expressAsyncHandler(
+  async (req, res, next) => {
+    const language = req.getLanguage?.() || "en";
+    const { vm } = createAttendanceValidationSchemas(language);
+
+    // Check if signature file is present
+    if (!req.files || !req.files.signature) {
+      res.status(400).json({
+        success: false,
+        message: vm.file.signatureRequired(),
+      });
+      return;
+    }
+
+    // Parse studentIds from JSON string (multipart form data sends strings)
+    let studentIds: string[];
+    try {
+      studentIds =
+        typeof req.body.studentIds === "string"
+          ? JSON.parse(req.body.studentIds)
+          : req.body.studentIds;
+    } catch {
+      res.status(400).json({
+        success: false,
+        message: vm.general.invalidFormat(),
+      });
+      return;
+    }
+
+    // Validate studentIds array
+    const studentIdsSchema = z
+      .array(z.string().min(1, vm.id.required()).max(36, vm.id.invalidFormat()))
+      .min(1, vm.attendance.atLeastOneUpdateRequired());
+
+    try {
+      studentIdsSchema.parse(studentIds);
+      // Replace parsed value back into body for controller
+      req.body.studentIds = studentIds;
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);

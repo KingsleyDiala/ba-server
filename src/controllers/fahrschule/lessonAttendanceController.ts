@@ -10,6 +10,7 @@ import {
   signAttendanceService,
   updateAndSignAttendanceService,
   bulkUpdateAttendancesService,
+  bulkSignAttendancesService,
   BulkAttendanceUpdate,
 } from "@/services/db/fahrschule/lessonAttendanceService.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
@@ -209,10 +210,77 @@ const bulkUpdateAttendances: RequestHandler<{ lessonId: string }, {}, BulkUpdate
     }
   });
 
+// Request body interface for bulk sign
+interface BulkSignAttendancesBody {
+  studentIds: string[];
+}
+
+// @desc        Bulk sign attendances for a lesson
+// route        POST api/v1/lessons/:lessonId/attendances/bulk-sign
+// @access      Private
+const bulkSignAttendances: RequestHandler<{ lessonId: string }, {}, BulkSignAttendancesBody> =
+  asyncHandler(async (req, res, next) => {
+    const { lessonId } = req.params;
+    const { studentIds } = req.body;
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    // Check if signature file is uploaded
+    let signature: UploadedFile | undefined;
+    if (req.files && req.files.signature) {
+      signature = Array.isArray(req.files.signature) ? req.files.signature[0] : req.files.signature;
+    }
+
+    if (!signature) {
+      res.status(400).json({
+        success: false,
+        message: rm.error.file.noFileUploaded(),
+      });
+      return;
+    }
+
+    let signatureId: string | undefined;
+
+    try {
+      // Upload signature to S3 private bucket
+      const privateBucket = env.AWS_S3_PRIVATE_BUCKET_NAME;
+      signatureId = await uploadWithCleanup(
+        signature,
+        privateBucket ? { bucket: privateBucket } : undefined
+      );
+
+      // Bulk sign attendances
+      const result = await bulkSignAttendancesService(lessonId, studentIds, signatureId);
+
+      res.status(200).json({
+        success: true,
+        message: rm.attendance.bulkSigned(result.totalSigned),
+        data: result,
+      });
+    } catch (error) {
+      // Clean up uploaded file if DB operations failed
+      if (signatureId) {
+        try {
+          await robustDeleteFile(signatureId);
+        } catch (cleanupErr) {
+          console.error("Error during cleanup of uploaded signature file:", cleanupErr);
+          await notifyFileOperationError({
+            operation: "cleanup",
+            fileName: `bulk-sign-signature-${signatureId}`,
+            fileId: signatureId,
+            errorMessage: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+          });
+        }
+      }
+      next(error);
+    }
+  });
+
 export {
   getAttendancesByLesson,
   getAttendance,
   updateAttendance,
   signAttendance,
   bulkUpdateAttendances,
+  bulkSignAttendances,
 };

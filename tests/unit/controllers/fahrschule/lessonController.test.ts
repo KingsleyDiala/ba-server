@@ -13,10 +13,12 @@ afterAll(() => {
   console.error = originalError;
 });
 
-// Mock express-async-handler
+// Mock express-async-handler — must catch errors and pass to next like the real one
 jest.unstable_mockModule("express-async-handler", () => ({
   __esModule: true,
-  default: jest.fn(fn => fn),
+  default: jest.fn((fn: Function) => (req: any, res: any, next: any) => {
+    return Promise.resolve(fn(req, res, next)).catch(next);
+  }),
 }));
 
 // Mock the lesson service
@@ -29,6 +31,7 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/lessonService.j
   deleteLessonsService: jest.fn() as jest.Mock<any>,
   getStudentTheoryLessonsService: jest.fn() as jest.Mock<any>,
   getStudentTheoryLessonDetailService: jest.fn() as jest.Mock<any>,
+  getInstructorTheoryLessonsService: jest.fn() as jest.Mock<any>,
 }));
 
 // Mock response translation helper
@@ -47,6 +50,9 @@ jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js",
     },
     error: {
       general: (key: string) => key,
+      auth: {
+        accessDenied: () => "Zugriff verweigert",
+      },
     },
   }),
 }));

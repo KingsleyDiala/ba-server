@@ -569,6 +569,40 @@ export const notificationTemplates = {
   }),
 
   // ============================================================================
+  // Theory Lesson Attendance Reminder Templates
+  // ============================================================================
+
+  // Pre-lesson reminder for instructor (lesson starts in ~30 minutes)
+  theoryLessonPreReminder: (lessonId: string): PushNotificationData => ({
+    title: "Theorieunterricht startet bald",
+    body: "Anwesenheitsliste öffnen und QR-Code bereithalten!",
+    data: {
+      type: "theory_lesson_pre_reminder",
+      entityType: "Lesson",
+      entityId: lessonId,
+      screen: "/(instructor)/lessons/attendance",
+      lessonId,
+    },
+    sound: "default",
+    priority: "high",
+  }),
+
+  // Post-lesson reminder for instructor (unsigned attendances remain)
+  theoryLessonPostReminder: (lessonId: string, unsignedCount: number): PushNotificationData => ({
+    title: "Unterschriften ausstehend",
+    body: `${unsignedCount} ${unsignedCount === 1 ? "Schüler hat" : "Schüler haben"} noch nicht unterschrieben`,
+    data: {
+      type: "theory_lesson_post_reminder",
+      entityType: "Lesson",
+      entityId: lessonId,
+      screen: "/(instructor)/lessons/attendance",
+      lessonId,
+    },
+    sound: "default",
+    priority: "high",
+  }),
+
+  // ============================================================================
   // Student-Initiated Reschedule Request Templates
   // ============================================================================
 

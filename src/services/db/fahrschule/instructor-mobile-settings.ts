@@ -4,6 +4,7 @@
  */
 
 import prisma from "@/prismaClient.js";
+import { Prisma } from "@prisma/client";
 import { NotFoundError } from "@/middleware/appError.js";
 
 export interface MobileSettingsUpdate {
@@ -31,8 +32,11 @@ export async function getInstructorMobileSettings(instructorId: string) {
         data: { instructor_id: instructorId },
       });
     } catch (error: unknown) {
-      // Foreign key constraint failure if instructorId is invalid
-      throw new NotFoundError(`Instructor with ID ${instructorId} not found`);
+      // Foreign key constraint failure (P2003) if instructorId is invalid
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+        throw new NotFoundError(`Instructor not found`);
+      }
+      throw error; // Re-throw unexpected errors
     }
   }
 

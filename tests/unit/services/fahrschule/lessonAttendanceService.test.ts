@@ -39,6 +39,28 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   default: mockPrisma,
 }));
 
+// Mock logger
+jest.unstable_mockModule("../../../../src/utils/logger.js", () => ({
+  logger: {
+    info: jest.fn(),
+    error: jest.fn(),
+    warn: jest.fn(),
+  },
+}));
+
+// Mock robust file operations
+const mockRobustDeleteFile = jest.fn() as jest.Mock<any>;
+jest.unstable_mockModule("../../../../src/services/files/robustFileOps.js", () => ({
+  robustDeleteFile: mockRobustDeleteFile,
+  uploadWithCleanup: jest.fn(),
+}));
+
+// Mock admin notification helper
+const mockNotifyFileOperationError = jest.fn() as jest.Mock<any>;
+jest.unstable_mockModule("../../../../src/utils/admin-notification-helper.js", () => ({
+  notifyFileOperationError: mockNotifyFileOperationError,
+}));
+
 jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
   serviceMessages: {
     validation: {
@@ -1034,6 +1056,240 @@ describe("Lesson Attendance Service", () => {
 
       expect(result).toBe(false);
       expect(prisma.lessonAttendance.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("bulkSignAttendancesService", () => {
+    const mockLesson = {
+      id: "lesson-1",
+      start: new Date("2020-01-01"), // In the past so signing is allowed
+      status: "SCHEDULED",
+      chapters: [{ id: "ch-1", classes: [{ id: "class-1" }] }],
+    };
+
+    it("should throw if lessonId is missing", async () => {
+      await expect(
+        attendanceService.bulkSignAttendancesService("", ["s1"], "sig-1")
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw if studentIds is empty", async () => {
+      await expect(
+        attendanceService.bulkSignAttendancesService("lesson-1", [], "sig-1")
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw if lesson not found", async () => {
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(null);
+
+      await expect(
+        attendanceService.bulkSignAttendancesService("lesson-1", ["s1"], "sig-1")
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it("should throw if lesson is locked (COMPLETED)", async () => {
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue({
+        ...mockLesson,
+        status: "COMPLETED",
+      });
+
+      await expect(
+        attendanceService.bulkSignAttendancesService("lesson-1", ["s1"], "sig-1")
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw if lesson has not started yet", async () => {
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue({
+        ...mockLesson,
+        start: new Date("2099-12-31"), // Future date
+      });
+
+      await expect(
+        attendanceService.bulkSignAttendancesService("lesson-1", ["s1"], "sig-1")
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it("should throw if signature file not found", async () => {
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.file.findUnique as jest.Mock<any>).mockResolvedValue(null);
+
+      await expect(
+        attendanceService.bulkSignAttendancesService("lesson-1", ["s1"], "sig-1")
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it("should sign eligible attendances and skip ineligible ones", async () => {
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.file.findUnique as jest.Mock<any>).mockResolvedValue({ id: "sig-1" });
+
+      // Two attendances: one PENDING (eligible), one ABSENT (skip)
+      (prisma.lessonAttendance.findMany as jest.Mock<any>).mockResolvedValue([
+        {
+          id: "att-1",
+          student_id: "s1",
+          status: "PENDING",
+          signature_id: null,
+          progress_counted: false,
+        },
+        {
+          id: "att-2",
+          student_id: "s2",
+          status: "ABSENT",
+          signature_id: null,
+          progress_counted: false,
+        },
+      ]);
+
+      // Mock transaction to execute the callback
+      const mockTx = {
+        lessonAttendance: {
+          update: jest.fn().mockResolvedValue({
+            id: "att-1",
+            student_id: "s1",
+            status: "PRESENT",
+            signature_id: "sig-1",
+            signed_at: new Date(),
+            progress_counted: true,
+            student: { first_name: "Test", last_name: "Student", image: null },
+            signature: { id: "sig-1" },
+            lesson: { id: "lesson-1" },
+          }),
+        },
+        student: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: "s1",
+            classes: [{ id: "class-1" }],
+          }),
+        },
+        chapterCompletion: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({}),
+        },
+        trainingProgress: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: "tp-1",
+            completed_hours: 0,
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      };
+      (prisma.$transaction as jest.Mock<any>).mockImplementation(
+        async (fn: any) => fn(mockTx)
+      );
+
+      const result = await attendanceService.bulkSignAttendancesService(
+        "lesson-1",
+        ["s1", "s2"],
+        "sig-1"
+      );
+
+      expect(result.totalSigned).toBe(1);
+      expect(result.totalSkipped).toBe(1);
+      expect(result.skipped[0]).toEqual({
+        studentId: "s2",
+        reason: "status_absent",
+      });
+    });
+
+    it("should skip already signed attendances", async () => {
+      (prisma.lesson.findUnique as jest.Mock<any>).mockResolvedValue(mockLesson);
+      (prisma.file.findUnique as jest.Mock<any>).mockResolvedValue({ id: "sig-1" });
+
+      (prisma.lessonAttendance.findMany as jest.Mock<any>).mockResolvedValue([
+        {
+          id: "att-1",
+          student_id: "s1",
+          status: "PRESENT",
+          signature_id: "old-sig", // already signed
+          progress_counted: true,
+        },
+      ]);
+
+      (prisma.$transaction as jest.Mock<any>).mockImplementation(
+        async (fn: any) => fn({})
+      );
+
+      const result = await attendanceService.bulkSignAttendancesService(
+        "lesson-1",
+        ["s1"],
+        "sig-1"
+      );
+
+      expect(result.totalSigned).toBe(0);
+      expect(result.totalSkipped).toBe(1);
+      expect(result.skipped[0].reason).toBe("already_signed");
+    });
+  });
+
+  describe("cascadeChapterSoftDelete", () => {
+    it("should return zero counts if no completions exist", async () => {
+      (prisma.chapterCompletion.findMany as jest.Mock<any>).mockResolvedValue([]);
+
+      const result = await attendanceService.cascadeChapterSoftDelete("ch-1");
+
+      expect(result).toEqual({ completionsRemoved: 0, studentsAffected: 0 });
+    });
+
+    it("should decrement progress and remove completions", async () => {
+      const mockCompletions = [
+        { id: "cc-1", student_id: "s1", class_id: "class-1" },
+        { id: "cc-2", student_id: "s1", class_id: "class-1" },
+        { id: "cc-3", student_id: "s2", class_id: "class-1" },
+      ];
+
+      (prisma.chapterCompletion.findMany as jest.Mock<any>).mockResolvedValue(mockCompletions);
+
+      (prisma.trainingProgress.findFirst as jest.Mock<any>)
+        .mockResolvedValueOnce({
+          id: "tp-1",
+          completed_hours: 5,
+        })
+        .mockResolvedValueOnce({
+          id: "tp-2",
+          completed_hours: 3,
+        });
+
+      (prisma.trainingProgress.update as jest.Mock<any>).mockResolvedValue({});
+      (prisma.chapterCompletion.deleteMany as jest.Mock<any>).mockResolvedValue({ count: 3 });
+
+      const result = await attendanceService.cascadeChapterSoftDelete("ch-1");
+
+      expect(result.completionsRemoved).toBe(3);
+      expect(result.studentsAffected).toBe(2);
+
+      // Should have decremented s1 by 2 and s2 by 1
+      expect(prisma.trainingProgress.update).toHaveBeenCalledTimes(2);
+      expect(prisma.trainingProgress.update).toHaveBeenCalledWith({
+        where: { id: "tp-1" },
+        data: { completed_hours: 3 }, // 5 - 2
+      });
+      expect(prisma.trainingProgress.update).toHaveBeenCalledWith({
+        where: { id: "tp-2" },
+        data: { completed_hours: 2 }, // 3 - 1
+      });
+    });
+
+    it("should not decrement below zero", async () => {
+      (prisma.chapterCompletion.findMany as jest.Mock<any>).mockResolvedValue([
+        { id: "cc-1", student_id: "s1", class_id: "class-1" },
+        { id: "cc-2", student_id: "s1", class_id: "class-1" },
+      ]);
+
+      (prisma.trainingProgress.findFirst as jest.Mock<any>).mockResolvedValue({
+        id: "tp-1",
+        completed_hours: 1, // Only 1, but decrementing by 2
+      });
+
+      (prisma.trainingProgress.update as jest.Mock<any>).mockResolvedValue({});
+      (prisma.chapterCompletion.deleteMany as jest.Mock<any>).mockResolvedValue({ count: 2 });
+
+      const result = await attendanceService.cascadeChapterSoftDelete("ch-1");
+
+      expect(result.completionsRemoved).toBe(2);
+      expect(prisma.trainingProgress.update).toHaveBeenCalledWith({
+        where: { id: "tp-1" },
+        data: { completed_hours: 0 }, // Math.max(0, 1-2) = 0
+      });
     });
   });
 });

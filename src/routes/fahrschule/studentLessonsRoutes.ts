@@ -26,12 +26,11 @@ studentLessonsRoutes.get("/", authenticateAccount, getStudentLessonsHandler);
 // Get most recent unrated completed lesson
 studentLessonsRoutes.get("/unrated", authenticateAccount, getUnratedLessonHandler);
 
-// Get a single driving lesson by ID
-studentLessonsRoutes.get("/:lessonId", authenticateAccount, getStudentLessonHandler);
-
 // =============================================================================
 // THEORY LESSONS ENDPOINTS
 // Get theory lessons from Lesson table via LessonAttendance
+// IMPORTANT: These static routes must be defined BEFORE the /:lessonId param
+// route, otherwise Express matches "theory" as a lessonId and returns 404.
 // =============================================================================
 
 // Get all theory lessons for a student
@@ -43,6 +42,14 @@ studentLessonsRoutes.get(
   authenticateAccount,
   getStudentTheoryLessonDetailController
 );
+
+// =============================================================================
+// PARAMETERIZED DRIVING LESSON ENDPOINTS
+// Must come AFTER static routes like /theory and /unrated
+// =============================================================================
+
+// Get a single driving lesson by ID
+studentLessonsRoutes.get("/:lessonId", authenticateAccount, getStudentLessonHandler);
 
 // =============================================================================
 // CANCELLATION ENDPOINTS

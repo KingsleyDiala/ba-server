@@ -555,6 +555,14 @@ async function getStudentTheoryLessonsService(
   const skip = (page - 1) * limit;
   const now = new Date();
 
+  // Fetch the student's enrolled class IDs so we can return the correct class
+  // for each lesson (training courses can have many classes)
+  const studentRecord = await prisma.student.findUnique({
+    where: { id: studentId },
+    select: { classes: { where: { deleted_at: null }, select: { id: true } } },
+  });
+  const studentClassIds = new Set(studentRecord?.classes.map(c => c.id) || []);
+
   // Base where clause for attendances
   const baseWhere: Prisma.LessonAttendanceWhereInput = {
     student_id: studentId,
@@ -623,7 +631,6 @@ async function getStudentTheoryLessonsService(
                     id: true,
                     name: true,
                   },
-                  take: 1,
                 },
               },
             },
@@ -669,7 +676,12 @@ async function getStudentTheoryLessonsService(
   const data: StudentTheoryLesson[] = attendances.map(att => {
     const lesson = att.lesson;
     const isPast = new Date(lesson.end) < now;
-    const firstClass = lesson.training_course?.classes?.[0] || null;
+    // Pick the class that matches the student's enrollment (not an arbitrary first class).
+    // Training courses can cover many classes (e.g., B, B197, BE, BF17), so we
+    // return the one that's relevant to this student for correct client-side filtering.
+    const courseClasses = lesson.training_course?.classes || [];
+    const matchingClass =
+      courseClasses.find(c => studentClassIds.has(c.id)) || courseClasses[0] || null;
 
     return {
       id: lesson.id,
@@ -689,7 +701,7 @@ async function getStudentTheoryLessonsService(
               : null,
           }
         : null,
-      class: firstClass,
+      class: matchingClass,
       chapters: lesson.chapters,
       attendance_status: att.status,
       signed_at: att.signed_at,
@@ -757,7 +769,6 @@ async function getStudentTheoryLessonDetailService(
                   id: true,
                   name: true,
                 },
-                take: 1,
               },
             },
           },
@@ -770,9 +781,18 @@ async function getStudentTheoryLessonDetailService(
     return null;
   }
 
+  // Get the student's enrolled classes to pick the matching one
+  const studentRecord = await prisma.student.findUnique({
+    where: { id: studentId },
+    select: { classes: { where: { deleted_at: null }, select: { id: true } } },
+  });
+  const studentClassIds = new Set(studentRecord?.classes.map(c => c.id) || []);
+
   const lesson = attendance.lesson;
   const isPast = new Date(lesson.end) < now;
-  const firstClass = lesson.training_course?.classes?.[0] || null;
+  const courseClasses = lesson.training_course?.classes || [];
+  const matchingClass =
+    courseClasses.find(c => studentClassIds.has(c.id)) || courseClasses[0] || null;
 
   return {
     id: lesson.id,
@@ -792,12 +812,149 @@ async function getStudentTheoryLessonDetailService(
             : null,
         }
       : null,
-    class: firstClass,
+    class: matchingClass,
     chapters: lesson.chapters,
     attendance_status: attendance.status,
     signed_at: attendance.signed_at,
     is_past: isPast,
     progress_counted: attendance.progress_counted,
+  };
+}
+
+/**
+ * Instructor theory lesson response type
+ */
+export interface InstructorTheoryLesson {
+  id: string;
+  description: string | null;
+  start: Date;
+  end: Date;
+  status: LessonStatus;
+  chapters: Array<{ id: string; name: string }>;
+  class: { id: string; name: string } | null;
+  is_past: boolean;
+  attendance_summary: {
+    total: number;
+    present: number;
+    absent: number;
+    excused: number;
+    pending: number;
+    signed: number;
+  };
+}
+
+export interface InstructorTheoryLessonsResult {
+  data: InstructorTheoryLesson[];
+  total: number;
+  upcoming_count: number;
+  past_count: number;
+}
+
+/**
+ * Get theory lessons for an instructor
+ * Queries the Lesson table directly by instructor_id (theory lessons have training_course_id set)
+ */
+async function getInstructorTheoryLessonsService(
+  instructorId: string,
+  filters: {
+    status?: "upcoming" | "past" | "all";
+  } = {},
+  pagination: {
+    page?: number;
+    limit?: number;
+  } = {}
+): Promise<InstructorTheoryLessonsResult> {
+  const page = pagination.page || 1;
+  const limit = pagination.limit || 50;
+  const skip = (page - 1) * limit;
+  const now = new Date();
+
+  // Base where clause: instructor's lessons
+  // training_course_id is required (non-nullable) so all Lesson rows are theory lessons
+  const baseWhere: Prisma.LessonWhereInput = {
+    instructor_id: instructorId,
+    deleted_at: null,
+  };
+
+  // Add time filter based on status
+  let where: Prisma.LessonWhereInput = baseWhere;
+  if (filters.status === "upcoming") {
+    where = { ...baseWhere, start: { gte: now } };
+  } else if (filters.status === "past") {
+    where = { ...baseWhere, end: { lt: now } };
+  }
+
+  const [lessons, total, upcomingCount, pastCount] = await Promise.all([
+    prisma.lesson.findMany({
+      where,
+      include: {
+        chapters: {
+          where: { deleted_at: null },
+          select: { id: true, name: true },
+        },
+        training_course: {
+          include: {
+            classes: {
+              where: { deleted_at: null },
+              select: { id: true, name: true },
+              take: 1,
+            },
+          },
+        },
+        attendances: {
+          where: { deleted_at: null },
+          select: {
+            id: true,
+            status: true,
+            signature_id: true,
+          },
+        },
+      },
+      orderBy: {
+        start: filters.status === "past" ? "desc" : "asc",
+      },
+      skip,
+      take: limit,
+    }),
+    prisma.lesson.count({ where }),
+    prisma.lesson.count({
+      where: { ...baseWhere, start: { gte: now } },
+    }),
+    prisma.lesson.count({
+      where: { ...baseWhere, end: { lt: now } },
+    }),
+  ]);
+
+  const data: InstructorTheoryLesson[] = lessons.map(lesson => {
+    const isPast = new Date(lesson.end) < now;
+    const firstClass = lesson.training_course?.classes?.[0] || null;
+    const attendances = lesson.attendances || [];
+
+    return {
+      id: lesson.id,
+      description: lesson.description,
+      start: lesson.start,
+      end: lesson.end,
+      status: lesson.status,
+      chapters: lesson.chapters,
+      class: firstClass,
+      is_past: isPast,
+      attendance_summary: {
+        total: attendances.length,
+        present: attendances.filter(a => a.status === AttendanceStatus.PRESENT).length,
+        absent: attendances.filter(a => a.status === AttendanceStatus.ABSENT).length,
+        excused: attendances.filter(a => a.status === AttendanceStatus.EXCUSED).length,
+        pending: attendances.filter(a => a.status === AttendanceStatus.PENDING).length,
+        signed: attendances.filter(a => a.signature_id !== null).length,
+      },
+    };
+  });
+
+  return {
+    data,
+    total,
+    upcoming_count: upcomingCount,
+    past_count: pastCount,
   };
 }
 
@@ -810,4 +967,5 @@ export {
   checkLessonExist,
   getStudentTheoryLessonsService,
   getStudentTheoryLessonDetailService,
+  getInstructorTheoryLessonsService,
 };

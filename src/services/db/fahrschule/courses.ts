@@ -291,6 +291,30 @@ async function updateCourse({ id, data }: UpdateCourseInput) {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Training Course"));
   }
 
+  // Status state machine: enforce valid transitions
+  if (data.status && data.status !== existingCourse.status) {
+    const validTransitions: Record<string, TrainingCourseStatus[]> = {
+      [TrainingCourseStatus.UPCOMING]: [
+        TrainingCourseStatus.IN_PROGRESS,
+        TrainingCourseStatus.ARCHIVED,
+      ],
+      [TrainingCourseStatus.IN_PROGRESS]: [
+        TrainingCourseStatus.COMPLETED,
+        TrainingCourseStatus.UPCOMING,
+        TrainingCourseStatus.ARCHIVED,
+      ],
+      [TrainingCourseStatus.COMPLETED]: [TrainingCourseStatus.ARCHIVED],
+      [TrainingCourseStatus.ARCHIVED]: [TrainingCourseStatus.UPCOMING],
+    };
+
+    const allowed = validTransitions[existingCourse.status] || [];
+    if (!allowed.includes(data.status)) {
+      throw new BadRequestError(
+        serviceMessages.validation.invalidStatusTransition(existingCourse.status, data.status)
+      );
+    }
+  }
+
   // Protection Rule: Block manual completion if lessons have pending attendances
   if (
     data.status === TrainingCourseStatus.COMPLETED &&
@@ -595,32 +619,27 @@ async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
   }
 
   // Protection Rule 3: Check if any student has progress (ChapterCompletion records)
-  // Find all students in these courses
-  const coursesWithStudents = await prisma.trainingCourse.findMany({
-    where: { id: { in: ids }, deleted_at: null },
+  // Scope to lesson chapters that belong to these specific courses
+  const courseLessons = await prisma.lesson.findMany({
+    where: {
+      training_course_id: { in: ids },
+      deleted_at: null,
+    },
     select: {
-      students: {
+      chapters: {
         select: { id: true },
-        where: { deleted_at: null },
-      },
-      classes: {
-        select: { id: true },
-        where: { deleted_at: null },
       },
     },
   });
 
-  // Collect student IDs and class IDs from these courses
-  const studentIds = [...new Set(coursesWithStudents.flatMap(c => c.students.map(s => s.id)))];
-  const classIds = [...new Set(coursesWithStudents.flatMap(c => c.classes.map(cl => cl.id)))];
+  const courseChapterIds = [...new Set(courseLessons.flatMap(l => l.chapters.map(ch => ch.id)))];
 
-  if (studentIds.length > 0 && classIds.length > 0) {
-    // Count students with any chapter completions in these classes
+  if (courseChapterIds.length > 0) {
+    // Only check completions for chapters that are part of these courses' lessons
     const studentsWithProgress = await prisma.chapterCompletion.groupBy({
       by: ["student_id"],
       where: {
-        student_id: { in: studentIds },
-        class_id: { in: classIds },
+        chapter_id: { in: courseChapterIds },
       },
     });
 
@@ -631,9 +650,20 @@ async function deleteCourses(ids: string[]): Promise<Prisma.BatchPayload> {
     }
   }
 
+  const now = new Date();
+
+  // Cascade soft-delete to lessons
+  await prisma.lesson.updateMany({
+    where: {
+      training_course_id: { in: ids },
+      deleted_at: null,
+    },
+    data: { deleted_at: now },
+  });
+
   const deletedCourses = await prisma.trainingCourse.updateMany({
     where: { id: { in: ids } },
-    data: { deleted_at: new Date() },
+    data: { deleted_at: now },
   });
   return deletedCourses;
 }

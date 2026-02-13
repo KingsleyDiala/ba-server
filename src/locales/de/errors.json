@@ -669,6 +669,12 @@
     "payment_method_type_invalid": "Ungültiger Zahlungsmethodentyp",
     "account_holder_required": "Kontoinhaber-Name ist für SEPA erforderlich"
   },
+  "attendance": {
+    "invalid_qr_token": "Ungültiger oder abgelaufener QR-Code. Bitte scannen Sie den aktuellen QR-Code Ihres Fahrlehrers.",
+    "not_enrolled": "Sie sind nicht in dieser Unterrichtsstunde eingeschrieben",
+    "already_signed": "Anwesenheit wurde bereits unterschrieben",
+    "instructor_not_assigned": "Sie sind nicht der zugewiesene Fahrlehrer für diese Unterrichtsstunde"
+  },
   "emailAccount": {
     "connection_test_failed": "Verbindungstest fehlgeschlagen",
     "imap_connection_failed": "IMAP-Verbindung fehlgeschlagen: {{error}}",

@@ -28,10 +28,14 @@ export async function isInstructorPushEnabled(accountId: string): Promise<boolea
   });
 
   // If no settings exist, default to enabled
-  if (!settings) return true;
+  if (!settings) {
+    return true;
+  }
 
   // If mobile access is disabled, push is also disabled
-  if (!settings.mobile_access_enabled) return false;
+  if (!settings.mobile_access_enabled) {
+    return false;
+  }
 
   return settings.push_notifications_enabled;
 }

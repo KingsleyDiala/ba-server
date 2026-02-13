@@ -10,7 +10,6 @@ import adminRoutes from "@/routes/admin-routes.js";
 import retentionRoutes from "@/routes/retention-routes.js";
 import userRoutes from "@/routes/userRoutes.js";
 import roleRoutes from "@/routes/role-routes.js";
-import appThemeRoutes from "@/routes/appTheme.js";
 import countriesRoute from "@/routes/countries.js";
 import healthRoutes from "@/routes/health-routes.js";
 import studentRoutes from "@/routes/fahrschule/studentRoutes.js";
@@ -73,6 +72,7 @@ import webhookRoutes from "@/routes/webhook-routes.js";
 import { handleWebhook } from "@/controllers/stripe-controller.js";
 import standaloneRoutes from "@/routes/standalone/index.js";
 import emailRoutes from "@/routes/email-routes.js";
+import qrAttendanceRoutes from "@/routes/fahrschule/qrAttendanceRoutes.js";
 
 export function createServer() {
   // Load environment variables - use .env.test for test environment
@@ -150,9 +150,6 @@ export function createServer() {
   app.use("/api/v1/users", customLimiter, userRoutes);
   app.use("/api/v1/roles", customLimiter, roleRoutes);
 
-  // App Theme Routes
-  app.use("/api/v1/app-theme", appThemeRoutes);
-
   // Fetch all countries
   app.use("/api/v1/countries", countriesRoute);
 
@@ -177,6 +174,7 @@ export function createServer() {
   app.use("/api/v1/fahrschule/courses", customLimiter, courseRoutes);
   app.use("/api/v1/fahrschule/lessons", customLimiter, lessonRoutes);
   app.use("/api/v1/fahrschule", customLimiter, lessonAttendanceRoutes);
+  app.use("/api/v1/fahrschule", customLimiter, qrAttendanceRoutes);
   app.use("/api/v1/fahrschule/lesson-templates", customLimiter, lessonTemplateRoutes);
   app.use("/api/v1/fahrschule/benefactors", customLimiter, benefactorRoutes);
   app.use("/api/v1/fahrschule/students/:studentId", customLimiter, studentBenefactorConfigRoutes);
