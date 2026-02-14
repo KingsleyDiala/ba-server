@@ -4,7 +4,12 @@ import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appE
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { checkBranchExist } from "./branches.js";
 import { benefactorInclude } from "./include-objects.js";
-import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { serviceMessages, createServiceMessages } from "@/utils/service-translation-helper.js";
+
+function getMessages(language?: string) {
+  return language ? createServiceMessages(language) : serviceMessages;
+}
+import { getCompanySettings } from "./companySettings.js";
 
 // Return all benefactors
 async function getAllBenefactors() {
@@ -73,10 +78,15 @@ async function createBenefactor(data: CreateUpdateRequestBody & { students?: str
     benefactorIdExists = await checkBenefactorExist({ id: benefactorID });
   }
 
+  // Get company settings for default credit limit
+  const companySettings = await getCompanySettings();
+  const defaultCreditLimit = companySettings.default_benefactor_credit_limit;
+
   // Create new benefactor object to be saved in database
   const benefactor = {
     ...data,
     id: benefactorID,
+    credit_limit: defaultCreditLimit,
   };
   // Save to database
   const record = await prisma.benefactor.create({
@@ -90,6 +100,41 @@ async function createBenefactor(data: CreateUpdateRequestBody & { students?: str
     },
     include: benefactorInclude,
   });
+
+  // =================================================================
+  // AUTO-CREATE CONTACT
+  // Creates a contact record linked to this benefactor
+  // This runs asynchronously and won't block benefactor creation
+  // =================================================================
+  import("./contact-service.js")
+    .then(async ({ autoCreateContactForEntity }) => {
+      const { ContactEntityType } = await import("@prisma/client");
+      // Benefactors have a single 'name' field, so we split it for contact
+      const nameParts = record.name.split(" ");
+      const firstName = nameParts[0] || "";
+      const lastName = nameParts.slice(1).join(" ") || nameParts[0] || "";
+      await autoCreateContactForEntity({
+        entity_type: ContactEntityType.BENEFACTOR,
+        entity_id: record.id,
+        first_name: firstName,
+        last_name: lastName,
+        email: record.email,
+        phone: record.telephone,
+        street: record.address,
+        city: record.city,
+        postal_code: record.postcode,
+        country: null,
+        birthday: null,
+        branch_id: record.branch_id,
+        company: record.name, // Use the full name as company for benefactors
+      });
+    })
+    .catch(contactError => {
+      console.error(
+        `⚠️  Failed to auto-create contact for benefactor ${record.id}:`,
+        contactError instanceof Error ? contactError.message : contactError
+      );
+    });
 
   return record;
 }
@@ -147,10 +192,12 @@ async function updateBenefactor(
 }
 
 // Delete benefactor
-async function deleteBenefactors(ids: string[]): Promise<Prisma.BatchPayload> {
+async function deleteBenefactors(ids: string[], language?: string): Promise<Prisma.BatchPayload> {
+  const messages = getMessages(language);
+
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError(serviceMessages.validation.idsRequired("benefactor"));
+    throw new BadRequestError(messages.validation.idsRequired("benefactor"));
   }
 
   if (ids.length) {
@@ -166,9 +213,62 @@ async function deleteBenefactors(ids: string[]): Promise<Prisma.BatchPayload> {
       const invalidIds = ids.filter(x => !benefactor.includes(x));
       if (invalidIds.length) {
         throw new NotFoundError(
-          serviceMessages.validation.invalidIds("benefactor", invalidIds.join(", "))
+          messages.validation.invalidIds("benefactor", invalidIds.join(", "))
         );
       }
+    }
+  }
+
+  // Protection Rule 1: Check for unpaid invoices
+  const unpaidInvoicesCount = await prisma.trainingInvoice.count({
+    where: {
+      benefactor_id: { in: ids },
+      deleted_at: null,
+      status: { in: ["SENT", "OVERDUE"] },
+    },
+  });
+
+  if (unpaidInvoicesCount > 0) {
+    throw new BadRequestError(
+      messages.validation.cannotDeleteBenefactorWithUnpaidInvoices(unpaidInvoicesCount)
+    );
+  }
+
+  // Protection Rule 2: Check for active linked students
+  const activeStudentsCount = await prisma.student.count({
+    where: {
+      benefactors: { some: { id: { in: ids } } },
+      deleted_at: null,
+      archived_at: null,
+    },
+  });
+
+  if (activeStudentsCount > 0) {
+    throw new BadRequestError(
+      messages.validation.cannotDeleteBenefactorWithActiveStudents(activeStudentsCount)
+    );
+  }
+
+  // Protection Rule 3: Check for outstanding balance
+  const benefactorsWithBalance = await prisma.benefactor.findMany({
+    where: {
+      id: { in: ids },
+      OR: [{ to_pay: { not: 0 } }, { balance: { not: 0 } }],
+    },
+    select: { to_pay: true, balance: true },
+  });
+
+  if (benefactorsWithBalance.length > 0) {
+    const totalBalance = benefactorsWithBalance.reduce(
+      (sum, b) => sum + (Number(b.to_pay) || 0) + (Number(b.balance) || 0),
+      0
+    );
+    if (totalBalance !== 0) {
+      throw new BadRequestError(
+        messages.validation.cannotDeleteBenefactorWithOutstandingBalance(
+          `€${Math.abs(totalBalance).toFixed(2)}`
+        )
+      );
     }
   }
 

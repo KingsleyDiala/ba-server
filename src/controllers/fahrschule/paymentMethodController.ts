@@ -23,11 +23,11 @@ const getPaymentMethods: RequestHandler = asyncHandler(async (_, res, next) => {
 });
 
 // @desc        Get paymentMethod
-// route        GET api/v1/payment methods/paymentMethod/id
+// route        GET api/v1/fahrschule/payment-methods/:id
 // @access      Private
 const getPaymentMethod: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const { id }: { id?: string } = req.query;
+    const { id } = req.params;
 
     const record = await getSinglePaymentMethod(id);
     res.status(200).json(record);

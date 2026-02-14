@@ -4,7 +4,7 @@ import PriceListService, {
   priceListEntryTypeService,
   PriceListItemService as PriceListItem,
 } from "@/services/db/fahrschule/priceLists.js";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, PriceListItemStatus } from "@prisma/client";
 import { NotFoundError } from "@/middleware/appError.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
@@ -101,12 +101,12 @@ const updatePriceListController: RequestHandler<{ id: string }, {}, UpdatePriceL
         if (req.body?.archived_at && !priceList.archived_at) {
           await transaction.priceListItem.updateMany({
             where: { price_list_id: id },
-            data: { archived_at: new Date(), status: "Archiviert" },
+            data: { archived_at: new Date(), status: PriceListItemStatus.ARCHIVED },
           });
         } else if (!req.body?.archived_at && priceList.archived_at) {
           await transaction.priceListItem.updateMany({
             where: { price_list_id: id },
-            data: { archived_at: null, status: "Aktiv" },
+            data: { archived_at: null, status: PriceListItemStatus.ACTIVE },
           });
         }
         const newPriceList = await transaction.priceList.update({
@@ -176,7 +176,7 @@ interface IPriceListItemBody {
   additional_class_price?: number;
   upgrade_price?: number;
   tax_rate_id: string;
-  status?: string;
+  status?: PriceListItemStatus;
   archived_at?: Date | null;
   deleted_at?: Date | null;
   price_list_id: string;
@@ -238,7 +238,7 @@ interface UpdatePriceListItemBody {
   additional_class_price?: number;
   upgrade_price?: number;
   tax_rate_id?: string;
-  status?: string;
+  status?: PriceListItemStatus;
   archived_at?: Date | null;
   deleted_at?: Date | null;
   print_contract: boolean;

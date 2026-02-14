@@ -6,7 +6,7 @@ import {
   getPaymentMethods,
   getPaymentMethod,
 } from "@/controllers/fahrschule/paymentMethodController.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const studentPaymentMethodRoutes = express.Router();
@@ -14,19 +14,31 @@ const studentPaymentMethodRoutes = express.Router();
 studentPaymentMethodRoutes.post(
   "/",
   authenticateAccount,
+  requirePermissions("MANAGE_PAYMENTS"),
   auditLogMiddleware("StudentPaymentMethod"),
   registerPaymentMethod
 );
-studentPaymentMethodRoutes.get("/", authenticateAccount, getPaymentMethods);
+studentPaymentMethodRoutes.get(
+  "/",
+  authenticateAccount,
+  requirePermissions("MANAGE_PAYMENTS"),
+  getPaymentMethods
+);
 studentPaymentMethodRoutes.delete(
   "/",
   authenticateAccount,
+  requirePermissions("MANAGE_PAYMENTS"),
   auditLogMiddleware("StudentPaymentMethod"),
   deletePaymentMethod
 );
 studentPaymentMethodRoutes
   .route("/:id")
-  .get(authenticateAccount, getPaymentMethod)
-  .patch(authenticateAccount, auditLogMiddleware("StudentPaymentMethod"), updatePaymentMethod);
+  .get(authenticateAccount, requirePermissions("MANAGE_PAYMENTS"), getPaymentMethod)
+  .patch(
+    authenticateAccount,
+    requirePermissions("MANAGE_PAYMENTS"),
+    auditLogMiddleware("StudentPaymentMethod"),
+    updatePaymentMethod
+  );
 
 export default studentPaymentMethodRoutes;

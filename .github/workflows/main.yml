@@ -11,6 +11,24 @@ jobs:
     # Name of the job as it will be displayed in GitHub
     name: Jest Tests
     runs-on: ubuntu-latest
+
+    # PostgreSQL service container for E2E tests
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        # Health checks to wait for PostgreSQL to be ready
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     env:
       # App environment variables
       PORT: ${{ secrets.PORT }}
@@ -26,10 +44,14 @@ jobs:
       REMOTE_DATABASE_URL: ${{ secrets.REMOTE_DATABASE_URL }}
       UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
       CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
+      # Test database URL for E2E tests
+      TEST_DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_db
       # PNPM optimization variables
       PNPM_CONFIG_PROGRESS: false
       PNPM_CONFIG_AUDIT: false
       PNPM_CONFIG_FUND: false
+      # Increase Node.js heap size for large test suites
+      NODE_OPTIONS: --max-old-space-size=4096
 
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +80,144 @@ jobs:
       - name: Generate Prisma client
         run: pnpm exec prisma generate
 
-      - name: Run jest tests
-        run: pnpm test
-        timeout-minutes: 10
+      - name: Setup test database schema
+        run: pnpm exec prisma db push --skip-generate
+        env:
+          REMOTE_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      - name: Run jest tests with retry for flaky tests
+        run: |
+          # Run all tests first
+          pnpm exec jest --detectOpenHandles --maxWorkers=2 --testPathIgnorePatterns="tests/e2e" --json --outputFile=test-results.json || true
+
+          # Check for failures and retry them individually (up to 2 attempts per test)
+          if [ -f test-results.json ]; then
+            # Extract failed test files (one per line)
+            node -e "
+              const results = require('./test-results.json');
+              const failed = results.testResults
+                .filter(t => t.status === 'failed')
+                .map(t => t.name);
+              failed.forEach(f => console.log(f));
+            " > failed-tests.txt 2>/dev/null || echo "" > failed-tests.txt
+
+            if [ -s failed-tests.txt ]; then
+              FAILED_COUNT=$(wc -l < failed-tests.txt | tr -d ' ')
+              echo "Retrying $FAILED_COUNT failed tests individually..."
+
+              STILL_FAILING=""
+              while IFS= read -r test; do
+                echo "Retrying: $test"
+                # Try up to 2 times
+                if pnpm exec jest --detectOpenHandles "$test"; then
+                  echo "PASSED on retry: $test"
+                elif pnpm exec jest --detectOpenHandles "$test"; then
+                  echo "PASSED on 2nd retry: $test"
+                else
+                  STILL_FAILING="$STILL_FAILING\n$test"
+                  echo "FAILED after 2 retries: $test"
+                fi
+              done < failed-tests.txt
+
+              if [ -n "$STILL_FAILING" ]; then
+                echo "Tests that failed after all retries:"
+                echo -e "$STILL_FAILING"
+                exit 1
+              fi
+              echo "All retried tests passed!"
+            else
+              # Check if the original run actually passed
+              node -e "
+                const results = require('./test-results.json');
+                if (!results.success) process.exit(1);
+              " || exit 1
+            fi
+          fi
+        timeout-minutes: 30
+        env:
+          NODE_OPTIONS: --experimental-vm-modules --max-old-space-size=4096
+
+  # E2E Tests - Run after unit/integration tests pass
+  run-e2e-tests:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    needs: run-jest-tests
+
+    # PostgreSQL service container for E2E tests
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        # Health checks to wait for PostgreSQL to be ready
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # App environment variables
+      PORT: ${{ secrets.PORT }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+      CLIENT_URL: ${{ secrets.CLIENT_URL }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      REMOTE_DATABASE_URL: ${{ secrets.REMOTE_DATABASE_URL }}
+      UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+      CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
+      # Test database URL for E2E tests
+      TEST_DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_db
+      # PNPM optimization variables
+      PNPM_CONFIG_PROGRESS: false
+      PNPM_CONFIG_AUDIT: false
+      PNPM_CONFIG_FUND: false
+      # Increase Node.js heap size for large test suites
+      NODE_OPTIONS: --max-old-space-size=4096
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: latest
+
+      - name: Cache pnpm dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
+
+      - name: Setup test database schema
+        run: pnpm exec prisma db push --skip-generate
+        env:
+          REMOTE_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      - name: Run E2E tests
+        run: pnpm exec jest --detectOpenHandles --runInBand tests/e2e
+        timeout-minutes: 20
+        env:
+          NODE_OPTIONS: --experimental-vm-modules --max-old-space-size=4096

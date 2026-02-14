@@ -5,6 +5,7 @@ type JsonValue = string | number | boolean | JsonObject | JsonArray | null;
 interface JsonObject {
   [key: string]: JsonValue;
 }
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface JsonArray extends Array<JsonValue> {}
 
 /**
@@ -33,16 +34,54 @@ export interface TipTapMark {
  */
 export function validateTipTapJSON(json: any): boolean {
   try {
-    if (!json || typeof json !== "object" || Array.isArray(json)) return false;
+    if (!json || typeof json !== "object" || Array.isArray(json)) {
+      return false;
+    }
 
-    if (json.type !== "doc") return false;
-    if (!Array.isArray(json.content)) return false;
+    if (json.type !== "doc") {
+      return false;
+    }
+    if (!Array.isArray(json.content)) {
+      return false;
+    }
 
     // Basic validation - could be more comprehensive
     return true;
-  } catch (error) {
+  } catch {
     return false;
   }
+}
+
+/**
+ * Checks if the template content is HTML format (not TipTap JSON)
+ * HTML templates start with HTML tags like <!DOCTYPE, <html, or other HTML elements
+ */
+export function isHTMLTemplate(content: any): boolean {
+  // If it's not a string, it could be TipTap JSON object
+  if (typeof content !== "string") {
+    return false;
+  }
+
+  const trimmedContent = content.trim();
+
+  // Check for common HTML patterns
+  return (
+    trimmedContent.startsWith("<!DOCTYPE") ||
+    trimmedContent.startsWith("<html") ||
+    trimmedContent.startsWith("<HTML") ||
+    trimmedContent.startsWith("<!doctype") ||
+    // Also check for templates that start directly with HTML tags
+    (trimmedContent.startsWith("<") && !trimmedContent.startsWith("<{"))
+  );
+}
+
+/**
+ * Processes an HTML template with Handlebars variable substitution
+ */
+export function processHTMLTemplate(htmlContent: string, variables: Record<string, any>): string {
+  // Process Handlebars template with variables
+  const template = Handlebars.compile(htmlContent);
+  return template(variables);
 }
 
 /**
@@ -137,6 +176,27 @@ function convertNodeToHTML(node: TipTapNode): string {
     case "horizontalRule":
       return "<hr>";
 
+    case "signaturePlaceholder": {
+      // Render signature placeholder as a visual element
+      const attrs = node.attrs || {};
+      const signatureType = attrs.type || "student";
+      const width = attrs.width || 150;
+      const height = attrs.height || 75;
+      const label = attrs.label || "Unterschrift";
+
+      return `
+        <div class="signature-placeholder" 
+             data-type="${signatureType}" 
+             data-width="${width}" 
+             data-height="${height}"
+             style="width: ${width}px; height: ${height}px; border: 2px dashed #3b82f6; background: #eff6ff; padding: 20px; margin: 20px 0; border-radius: 8px; text-align: center; page-break-inside: avoid;">
+          <div class="signature-label" style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">
+            ${label}
+          </div>
+        </div>
+      `.trim();
+    }
+
     default:
       // For unknown nodes, just process their content
       if (node.content) {
@@ -198,6 +258,8 @@ function applyMark(text: string, mark: TipTapMark): string {
  * Gets CSS style for text alignment
  */
 function getAlignmentStyle(textAlign?: string): string {
-  if (!textAlign || textAlign === "left") return "";
+  if (!textAlign || textAlign === "left") {
+    return "";
+  }
   return ` style="text-align: ${textAlign}"`;
 }

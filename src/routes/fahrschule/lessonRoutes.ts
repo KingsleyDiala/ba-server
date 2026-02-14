@@ -5,6 +5,7 @@ import {
   registerLesson,
   updateLessonController,
   deleteLessonController,
+  getInstructorTheoryLessonsController,
 } from "@/controllers/fahrschule/lessonController.js";
 import {
   authenticateAccount,
@@ -57,6 +58,15 @@ lessonRoutes.delete(
   auditLogMiddleware("Lesson"),
   deleteLessonController
 );
+
+// Instructor theory lessons — must be BEFORE /:id to avoid /:id catching "instructor-theory"
+lessonRoutes.get(
+  "/instructor-theory/:instructorId",
+  authenticateAccount,
+  authorizeAccountPermissions("TEACH_LESSONS"),
+  getInstructorTheoryLessonsController
+);
+
 lessonRoutes
   .route("/:id")
   .get(
@@ -66,7 +76,7 @@ lessonRoutes
   )
   .patch(
     authenticateAccount,
-    authorizeAccountPermissions("TEACH_LESSONS", "WRITE_USERS"),
+    authorizeAccountPermissions("TEACH_LESSONS", "UPDATE_STUDENTS"),
     validateExactFields(allowedUpdateFields),
     editLessonValidatorMiddleware,
     auditLogMiddleware("Lesson"),

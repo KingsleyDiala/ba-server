@@ -14,8 +14,8 @@ model Role {
   archived_at DateTime?        @db.Timestamp(6)
   updated_at  DateTime?        @updatedAt
   description String?
+  is_system   Boolean          @default(false)
   permissions RolePermission[]
-  users       UserRole[]
   accounts    AccountRole[]
 }
 
@@ -26,18 +26,8 @@ model Permission {
   archived_at DateTime?        @db.Timestamp(6)
   updated_at  DateTime?        @updatedAt
   description String?
+  category    String?          @db.VarChar(50)
   roles       RolePermission[]
-}
-
-model UserRole {
-  user_id     String
-  role_id     String
-  deleted_at  DateTime? @db.Timestamp(6)
-  id          String    @id @default(uuid()) @db.VarChar(36)
-  archived_at DateTime? @db.Timestamp(6)
-  updated_at  DateTime? @updatedAt
-  role        Role      @relation(fields: [role_id], references: [id])
-  user        User      @relation(fields: [user_id], references: [id])
 }
 
 model RolePermission {
@@ -89,13 +79,11 @@ model User {
   postcode            String?             @db.VarChar(10)
   updated_at          DateTime?           @updatedAt
   active_since        DateTime?           @default(now()) @db.Timestamp(6)
-  status              UserStatus?         @default(AKTIV)
-  temporary_password  String?             @db.VarChar(200)
+  status              UserStatus?         @default(ACTIVE)
   availability        Availability[]
   instructors         DrivingInstructor?  @relation("UserToInstructor")
   students            Student?            @relation("UserToStudent")
   theme               Theme?
-  roles               UserRole[]
   accounts            Account[]
   image               File?               @relation(fields: [image_id], references: [id])
   verification_tokens VerificationToken[]
@@ -104,32 +92,81 @@ model User {
 }
 
 model Account {
-  id                     String          @id @default(cuid())
-  provider               String          @default("local")
-  provider_account_id    String?         @map("provider_account_id")
-  created_at             DateTime        @default(now()) @db.Timestamp(6)
-  deleted_at             DateTime?       @db.Timestamp(6)
-  archived_at            DateTime?       @db.Timestamp(6)
-  updated_at             DateTime?       @updatedAt @db.Timestamp(6)
-  email                  String          @unique @db.VarChar(100)
-  password               String?         @db.VarChar(200)
-  is_active              Boolean         @default(true)
-  email_verified         Boolean         @default(false)
-  entity_type            EntityType
-  entity_id              String
-  email_verified_at      DateTime?       @db.Timestamp(6)
-  last_login_at          DateTime?       @db.Timestamp(6)
-  temporary_password     String?         @db.VarChar(200)
-  password_reset_token   String?         @db.VarChar(500)
-  password_reset_expires DateTime?       @db.Timestamp(6)
-  userId                 String?
-  User                   User?           @relation(fields: [userId], references: [id], onDelete: Restrict)
-  account_roles          AccountRole[]
-  audit_logs             AuditLog[]
-  device_sessions        DeviceSession[]
-  login_logs             LoginLog[]
-  refresh_tokens         RefreshToken[]
-  sessions               Session[]
+  id                         String                      @id @default(cuid())
+  provider                   String                      @default("local")
+  provider_account_id        String?                     @map("provider_account_id")
+  created_at                 DateTime                    @default(now()) @db.Timestamp(6)
+  deleted_at                 DateTime?                   @db.Timestamp(6)
+  archived_at                DateTime?                   @db.Timestamp(6)
+  updated_at                 DateTime?                   @updatedAt @db.Timestamp(6)
+  email                      String                      @unique @db.VarChar(100)
+  password                   String?                     @db.VarChar(200)
+  is_active                  Boolean                     @default(true)
+  email_verified             Boolean                     @default(false)
+  entity_type                EntityType
+  entity_id                  String
+  email_verified_at          DateTime?                   @db.Timestamp(6)
+  last_login_at              DateTime?                   @db.Timestamp(6)
+  password_reset_token       String?                     @db.VarChar(500)
+  password_reset_expires     DateTime?                   @db.Timestamp(6)
+  userId                     String?
+  push_token                 String?                     @db.VarChar(200)
+  push_token_platform        String?                     @db.VarChar(20)
+  push_token_updated_at      DateTime?                   @db.Timestamp(6)
+  two_factor_enabled         Boolean                     @default(false)
+  two_factor_method          TwoFactorMethod?
+  two_factor_verified_at     DateTime?                   @db.Timestamp(6)
+  email_verification_token   String?                     @db.VarChar(500)
+  email_verification_expires DateTime?                   @db.Timestamp(6)
+  initial_setup_token        String?                     @db.VarChar(500)
+  initial_setup_expires      DateTime?                   @db.Timestamp(6)
+  account_roles              AccountRole[]
+  User                       User?                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  audit_logs                 AuditLog[]
+  device_sessions            DeviceSession[]
+  login_logs                 LoginLog[]
+  notification_preference    NotificationPreference?
+  notifications              Notification[]
+  push_tokens                PushToken[]
+  refresh_tokens             RefreshToken[]
+  sessions                   Session[]
+  two_factor_secret          TwoFactorSecret?
+  two_factor_backup_codes    TwoFactorBackupCode[]
+  two_factor_email_otps      TwoFactorEmailOtp[]
+  verified_compliance        StudentComplianceDocument[] @relation("ComplianceVerifier")
+  verified_licenses          StudentExistingLicense[]    @relation("LicenseVerifier")
+  admin_created_requests     BookingRequest[]            @relation("AdminCreatedRequests")
+  payment_records_recorded   PaymentRecord[]             @relation("PaymentRecordRecordedBy")
+
+  // Financial Reconciliation relations
+  ledger_entries_recorded FinancialLedger[]      @relation("LedgerRecordedBy")
+  discrepancies_resolved  FinancialDiscrepancy[] @relation("DiscrepancyResolvedBy")
+
+  // Bulk Regeneration Jobs
+  bulk_regeneration_jobs BulkRegenerationJob[]
+
+  // Stripe Payment Integration
+  stripe_refunds_initiated StripeRefund[] @relation("StripeRefundInitiator")
+
+  // Account lockout fields for security
+  failed_login_attempts Int       @default(0)
+  lockout_until         DateTime? @db.Timestamp(6)
+  last_failed_login_at  DateTime? @db.Timestamp(6)
+  lockout_count         Int       @default(0)
+
+  // Issue Reporting
+  issue_reports IssueReport[]
+
+  // Trusted Devices (for 2FA bypass)
+  trusted_devices TrustedDevice[]
+
+  // Document Sign Sessions
+  document_sign_sessions_issued DocumentSignSession[] @relation("DocumentSignSessionIssuedBy")
+
+  // Email Client relations
+  email_account_access     EmailAccountAccess[]
+  email_drafts             EmailDraft[]
+  scheduled_emails         ScheduledEmail[]
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -161,6 +198,7 @@ model RefreshToken {
   account_id   String
   session_id   String
   token_family String   @db.VarChar(100)
+  jti          String?  @db.VarChar(100) // Unique token identifier for individual revocation
   expires_at   DateTime @db.Timestamp(6)
   is_revoked   Boolean  @default(false)
   created_at   DateTime @default(now()) @db.Timestamp(6)
@@ -171,6 +209,7 @@ model RefreshToken {
   @@index([account_id, token_family])
   @@index([session_id, is_revoked])
   @@index([expires_at, is_revoked])
+  @@index([jti]) // Index for token revocation by jti
   @@map("refresh_tokens")
 }
 
@@ -191,6 +230,29 @@ model DeviceSession {
   @@map("device_sessions")
 }
 
+model TrustedDevice {
+  id             String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  account_id     String
+  device_id      String    @db.VarChar(255)
+  device_name    String?   @db.VarChar(100) // "Chrome on MacOS"
+  browser        String?   @db.VarChar(100)
+  os             String?   @db.VarChar(100)
+  city           String?   @db.VarChar(100)
+  country        String?   @db.VarChar(100)
+  trusted_at     DateTime  @default(now()) @db.Timestamp(6)
+  trusted_until  DateTime  @db.Timestamp(6)
+  last_used_at   DateTime? @db.Timestamp(6)
+  revoked_at     DateTime? @db.Timestamp(6)
+  revoked_reason String?   @db.VarChar(100) // "user_action", "password_change", "admin_action", "2fa_disabled"
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([account_id, device_id])
+  @@index([account_id, trusted_until])
+  @@index([device_id])
+  @@map("trusted_devices")
+}
+
 model LoginLog {
   id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
   account_id String
@@ -201,9 +263,19 @@ model LoginLog {
   city       String?
   country    String?
   login_at   DateTime @default(now()) @db.Timestamp(6)
-  account    Account  @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  // Security tracking fields
+  login_status    String? @db.VarChar(30) // SUCCESS, FAILED_CREDENTIALS, FAILED_2FA, ACCOUNT_LOCKED, RATE_LIMITED
+  failure_reason  String? @db.VarChar(100)
+  is_new_device   Boolean @default(false)
+  is_new_location Boolean @default(false)
+  device_id       String? @db.VarChar(255)
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([account_id, login_at])
+  @@index([account_id, login_status])
+  @@index([ip_address, login_at])
   @@map("login_logs")
 }
 
@@ -242,106 +314,149 @@ model VerificationToken {
 }
 
 model DrivingInstructor {
-  id                    String                @id @db.VarChar(10)
-  first_name            String                @db.VarChar(25)
-  last_name             String                @db.VarChar(25)
-  middle_name           String?               @db.VarChar(25)
-  gender                String                @db.VarChar(15)
-  birthday              String                @db.VarChar(10)
-  email                 String                @unique @db.VarChar(50)
-  telephone             String                @db.VarChar(20)
-  address               String?               @db.VarChar(80)
-  city                  String?               @db.VarChar(30)
-  postcode              String?               @db.VarChar(10)
-  training_classes      String[]
-  active_since          DateTime?             @default(now())
-  active_till           DateTime?
-  also_active_at        String?               @db.VarChar(50)
-  password              String?               @db.VarChar(200)
-  created_at            DateTime              @default(now())
-  deleted_at            DateTime?             @db.Timestamp(6)
-  archived_at           DateTime?             @db.Timestamp(6)
-  status                String?               @db.VarChar(10)
-  country               String?               @db.VarChar(50)
-  salutation            String?               @db.VarChar(10)
-  additional_info       String?               @db.VarChar(500)
-  image_id              String?
-  branch_Id             String?
-  user_id               String?               @unique @db.VarChar(191)
-  updated_at            DateTime?             @updatedAt
-  availability          Availability[]
-  branch                Branch?               @relation(fields: [branch_Id], references: [id])
-  image                 File?                 @relation(fields: [image_id], references: [id], onUpdate: NoAction)
-  user                  User?                 @relation("UserToInstructor", fields: [user_id], references: [id], onDelete: Cascade)
-  lessons               Lesson[]
-  training_appointments TrainingAppointment[]
-  classes               Class[]               @relation("ClassToDrivingInstructor")
-  students              Student[]             @relation("DrivingInstructorToStudent")
-  vehicles              Vehicle[]             @relation("DrivingInstructorToVehicle")
+  id                        String                     @id @db.VarChar(10)
+  first_name                String                     @db.VarChar(25)
+  last_name                 String                     @db.VarChar(25)
+  middle_name               String?                    @db.VarChar(25)
+  gender                    String                     @db.VarChar(15)
+  birthday                  String                     @db.VarChar(10)
+  email                     String                     @unique @db.VarChar(50)
+  telephone                 String                     @db.VarChar(20)
+  address                   String?                    @db.VarChar(80)
+  city                      String?                    @db.VarChar(30)
+  postcode                  String?                    @db.VarChar(10)
+  training_classes          String[]
+  active_since              DateTime?                  @default(now())
+  active_till               DateTime?
+  also_active_at            String?                    @db.VarChar(50)
+  password                  String?                    @db.VarChar(200)
+  created_at                DateTime                   @default(now())
+  deleted_at                DateTime?                  @db.Timestamp(6)
+  archived_at               DateTime?                  @db.Timestamp(6)
+  country                   String?                    @db.VarChar(50)
+  salutation                String?                    @db.VarChar(10)
+  additional_info           String?                    @db.VarChar(500)
+  image_id                  String?
+  branch_Id                 String?
+  user_id                   String?                    @unique @db.VarChar(191)
+  updated_at                DateTime?                  @updatedAt
+  status                    InstructorStatus?          @default(ACTIVE)
+  availability              Availability[]
+  branch                    Branch?                    @relation(fields: [branch_Id], references: [id])
+  image                     File?                      @relation(fields: [image_id], references: [id], onUpdate: NoAction)
+  user                      User?                      @relation("UserToInstructor", fields: [user_id], references: [id], onDelete: Cascade)
+  lessons                   Lesson[]
+  lesson_templates          LessonTemplate[]
+  training_appointments     TrainingAppointment[]
+  availability_overrides    AvailabilityOverride[]
+  booking_requests          BookingRequest[]
+  booking_settings          InstructorBookingSettings?
+  mobile_settings           InstructorMobileSettings?
+  incoming_student_requests StudentInstructorRequest[] @relation("CurrentInstructor")
+  outgoing_student_requests StudentInstructorRequest[] @relation("RequestingInstructor")
+  classes                   Class[]                    @relation("ClassToDrivingInstructor")
+  students                  Student[]                  @relation("DrivingInstructorToStudent")
+  vehicles                  Vehicle[]                  @relation("DrivingInstructorToVehicle")
+  exams                     StudentExam[]              @relation("InstructorExams")
+  lesson_ratings            LessonRating[]
+  student_notes             InstructorStudentNote[]
 }
 
 model Student {
-  id                  String                 @id @db.VarChar(10)
-  first_name          String                 @db.VarChar(50)
-  last_name           String                 @db.VarChar(50)
-  middle_name         String?                @db.VarChar(50)
-  gender              String                 @db.VarChar(10)
-  birthday            String                 @db.VarChar(50)
-  email               String                 @unique @db.VarChar(50)
-  telephone           String                 @db.VarChar(20)
-  address             String                 @db.VarChar(80)
-  city                String                 @db.VarChar(30)
-  postcode            String                 @db.VarChar(10)
-  registered_at       DateTime?              @default(now())
-  salutation          String?                @db.VarChar(10)
-  issue_type          String?                @db.VarChar(30)
-  language            String?                @db.VarChar(50)
-  citizenship         String?                @db.VarChar(100)
-  visual_aid          Boolean?               @default(false)
-  deleted_at          DateTime?              @db.Timestamp(6)
-  created_at          DateTime               @default(now()) @db.Timestamp(6)
-  application_date    DateTime?              @db.Timestamp(6)
-  archived_at         DateTime?              @db.Timestamp(6)
-  extra_personal_info String?                @db.VarChar(500)
-  extra_training_info String?                @db.VarChar(500)
-  place_of_birth      String?                @db.VarChar(50)
-  return_number       String?                @db.VarChar(20)
-  test_center         String?                @db.VarChar(50)
-  title               String?                @db.VarChar(20)
-  balance             Decimal?               @default(0.00) @db.Decimal(65, 2)
-  country             String?                @db.VarChar(100)
-  expiration_date     DateTime?              @db.Timestamp(6)
-  total               Decimal?               @default(0.00) @db.Decimal(65, 2)
-  branch_id           String?
-  registration_date   DateTime?              @db.Timestamp(6)
-  status              String?                @default("Aktiv") @db.VarChar(20)
-  price_list_id       String?
-  image_id            String?
-  to_pay              Decimal?               @default(0.00) @db.Decimal(65, 2)
-  userId              String?                @unique @db.VarChar(191)
-  updated_at          DateTime?              @updatedAt
-  credit_transactions CreditTransaction[]
-  lesson_attendance   LessonAttendance[]
-  orders              Order[]
-  branch              Branch?                @relation(fields: [branch_id], references: [id])
-  image               File?                  @relation(fields: [image_id], references: [id], onUpdate: NoAction)
-  price_list          PriceList?             @relation(fields: [price_list_id], references: [id], onUpdate: NoAction)
-  user                User?                  @relation("UserToStudent", fields: [userId], references: [id], onDelete: Cascade)
-  documents           StudentDocument[]
-  tickets             Ticket[]
-  payer_appointments  TrainingAppointment[]  @relation("PayerStudent")
-  appointments        TrainingAppointment[]
-  invoices            TrainingInvoice[]
-  payments            TrainingPayment[]
-  trainings_progress  TrainingProgress[]
-  benefactors         Benefactor[]           @relation("BenefactorToStudent")
-  classes             Class[]                @relation("ClassToStudent")
-  driving_instructors DrivingInstructor[]    @relation("DrivingInstructorToStudent")
-  lessons             Lesson[]               @relation("LessonToStudent")
-  payment_methods     StudentPaymentMethod[] @relation("StudentToStudentPaymentMethod")
-  tests               TestPlanner[]          @relation("StudentToTestPlanner")
-  courses             TrainingCourse[]       @relation("StudentToTrainingCourse")
-  tuvs                Tuv[]                  @relation("StudentToTuv")
+  id                         String                       @id @db.VarChar(10)
+  first_name                 String                       @db.VarChar(50)
+  last_name                  String                       @db.VarChar(50)
+  middle_name                String?                      @db.VarChar(50)
+  gender                     String                       @db.VarChar(10)
+  birthday                   String                       @db.VarChar(50)
+  email                      String                       @unique @db.VarChar(50)
+  telephone                  String                       @db.VarChar(20)
+  address                    String                       @db.VarChar(80)
+  city                       String                       @db.VarChar(30)
+  postcode                   String                       @db.VarChar(10)
+  registered_at              DateTime?                    @default(now())
+  salutation                 String?                      @db.VarChar(10)
+  issue_type                 String?                      @db.VarChar(30)
+  language                   String?                      @db.VarChar(50)
+  citizenship                String?                      @db.VarChar(100)
+  visual_aid                 Boolean?                     @default(false)
+  deleted_at                 DateTime?                    @db.Timestamp(6)
+  created_at                 DateTime                     @default(now()) @db.Timestamp(6)
+  application_date           DateTime?                    @db.Timestamp(6)
+  archived_at                DateTime?                    @db.Timestamp(6)
+  extra_personal_info        String?                      @db.VarChar(500)
+  extra_training_info        String?                      @db.VarChar(500)
+  place_of_birth             String?                      @db.VarChar(50)
+  return_number              String?                      @db.VarChar(20)
+  test_center                String?                      @db.VarChar(50)
+  title                      String?                      @db.VarChar(20)
+  balance                    Decimal?                     @default(0.00) @db.Decimal(65, 2)
+  paid                       Decimal?                     @default(0.00) @db.Decimal(65, 2)
+  country                    String?                      @db.VarChar(100)
+  expiration_date            DateTime?                    @db.Timestamp(6)
+  branch_id                  String?
+  registration_date          DateTime?                    @db.Timestamp(6)
+  status                     StudentStatus                @default(ACTIVE)
+  price_list_id              String?
+  image_id                   String?
+  to_pay                     Decimal?                     @default(0.00) @db.Decimal(65, 2)
+  userId                     String?                      @unique @db.VarChar(191)
+  updated_at                 DateTime?                    @updatedAt
+  booking_restricted         Boolean                      @default(false)
+  last_transaction_at        DateTime?                    @db.Timestamp(6)
+  restriction_reason         String?                      @db.VarChar(500)
+  credit_limit               Decimal?                     @default(500.00) @db.Decimal(10, 2)
+  chapter_completions        ChapterCompletion[]
+  credit_transactions        CreditTransaction[]
+  lesson_attendance          LessonAttendance[]
+  branch                     Branch?                      @relation(fields: [branch_id], references: [id])
+  image                      File?                        @relation(fields: [image_id], references: [id], onUpdate: NoAction)
+  price_list                 PriceList?                   @relation(fields: [price_list_id], references: [id], onUpdate: NoAction)
+  user                       User?                        @relation("UserToStudent", fields: [userId], references: [id], onDelete: Cascade)
+  documents                  StudentDocument[]
+  payer_appointments         TrainingAppointment[]        @relation("PayerStudent")
+  appointments               TrainingAppointment[]
+  invoices                   TrainingInvoice[]
+  trainings_progress         TrainingProgress[]
+  booking_requests           BookingRequest[]
+  coupon_redemptions         coupon_redemptions[]
+  license_applications       LicenseApplication[]
+  payment_reminders          payment_reminders[]
+  student_benefactor_configs student_benefactor_configs[]
+  compliance_documents       StudentComplianceDocument[]
+  exams                      StudentExam[]
+  existing_licenses          StudentExistingLicense[]
+  student_requests           StudentInstructorRequest[]   @relation("StudentRequests")
+  benefactors                Benefactor[]                 @relation("BenefactorToStudent")
+  classes                    Class[]                      @relation("ClassToStudent")
+  driving_instructors        DrivingInstructor[]          @relation("DrivingInstructorToStudent")
+  lessons                    Lesson[]                     @relation("LessonToStudent")
+  payment_methods            StudentPaymentMethod[]       @relation("StudentToStudentPaymentMethod")
+  tests                      TestPlanner[]                @relation("StudentToTestPlanner")
+  courses                    TrainingCourse[]             @relation("StudentToTrainingCourse")
+  tuvs                       Tuv[]                        @relation("StudentToTuv")
+  lesson_ratings             LessonRating[]
+  payment_records            PaymentRecord[]              @relation("PaymentRecordStudent")
+  financial_ledger           FinancialLedger[]            @relation("StudentFinancialLedger")
+  cost_estimates             CostEstimate[]
+  instructor_notes           InstructorStudentNote[]
+  stripe_customer            StripeCustomer?              @relation("StudentStripeCustomer")
+  document_sign_sessions     DocumentSignSession[]
+
+  // Guardian information (required for minors)
+  guardian_name         String? @db.VarChar(200)
+  guardian_phone        String? @db.VarChar(50)
+  guardian_email        String? @db.VarChar(255)
+  guardian_relationship String? @db.VarChar(100)
+
+  // Second guardian (optional, for joint custody)
+  second_guardian_name         String? @db.VarChar(200)
+  second_guardian_phone        String? @db.VarChar(50)
+  second_guardian_relationship String? @db.VarChar(100)
+
+  // Analytics indexes
+  @@index([created_at, branch_id])
+  @@index([status, branch_id])
 }
 
 model Availability {
@@ -370,46 +485,51 @@ model TestPlanner {
   date             String                @db.VarChar(40)
   seats_available  Int
   seats_booked     Int                   @default(0)
-  status           String                @default("Geplant") @db.VarChar(15)
+  status           String                @default("Scheduled") @db.VarChar(15)
   updated_at       DateTime?             @updatedAt
   test_center      Tuv                   @relation(fields: [test_center_id], references: [id])
   appointment_info TrainingAppointment[]
+  exams            StudentExam[]
   classes          Class[]               @relation("ClassToTestPlanner")
   students         Student[]             @relation("StudentToTestPlanner")
 }
 
 model PriceList {
-  name        String          @db.VarChar(25)
-  created_at  DateTime?       @default(now()) @db.Timestamp(6)
-  deleted_at  DateTime?       @db.Timestamp(6)
-  archived_at DateTime?       @db.Timestamp(6)
-  is_standard Boolean?        @default(false)
-  id          String          @id @unique(map: "PriceList_new_id_key") @default(dbgenerated("gen_random_uuid()"))
-  updated_at  DateTime?       @updatedAt
-  items       PriceListItem[]
-  students    Student[]
+  name           String          @db.VarChar(25)
+  created_at     DateTime?       @default(now()) @db.Timestamp(6)
+  deleted_at     DateTime?       @db.Timestamp(6)
+  archived_at    DateTime?       @db.Timestamp(6)
+  is_standard    Boolean?        @default(false)
+  id             String          @id @unique(map: "PriceList_new_id_key") @default(dbgenerated("gen_random_uuid()"))
+  updated_at     DateTime?       @updatedAt
+  items          PriceListItem[]
+  students       Student[]
+  cost_estimates CostEstimate[]
 }
 
 model PriceListItem {
-  id                     String             @id @default(dbgenerated("gen_random_uuid()"))
-  description            String             @db.VarChar(200)
-  main_class_price       Float
-  additional_class_price Float?             @default(0.00)
-  upgrade_price          Float?             @default(0.00)
-  status                 String?            @default("Aktiv") @db.VarChar(15)
-  archived_at            DateTime?          @db.Timestamp(6)
-  deleted_at             DateTime?          @db.Timestamp(6)
-  created_at             DateTime?          @default(now()) @db.Timestamp(6)
-  price_list_id          String
-  tax_rate_id            String
-  entry_type_id          String
-  class_id               String
-  print_contract         Boolean            @default(false)
-  updated_at             DateTime?          @updatedAt
-  class                  Class              @relation(fields: [class_id], references: [id])
-  entry_type             PriceListEntryType @relation(fields: [entry_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  price_list             PriceList          @relation(fields: [price_list_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  tax_rate               TaxRate            @relation(fields: [tax_rate_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                        String               @id @default(dbgenerated("gen_random_uuid()"))
+  description               String               @db.VarChar(200)
+  main_class_price          Float
+  additional_class_price    Float?               @default(0.00)
+  upgrade_price             Float?               @default(0.00)
+  archived_at               DateTime?            @db.Timestamp(6)
+  deleted_at                DateTime?            @db.Timestamp(6)
+  created_at                DateTime?            @default(now()) @db.Timestamp(6)
+  price_list_id             String
+  tax_rate_id               String
+  entry_type_id             String
+  class_id                  String
+  print_contract            Boolean              @default(false)
+  updated_at                DateTime?            @updatedAt
+  status                    PriceListItemStatus? @default(ACTIVE)
+  auto_book_on_registration Boolean              @default(false)
+  charge_per_class          Boolean              @default(false)
+  class                     Class                @relation(fields: [class_id], references: [id])
+  entry_type                PriceListEntryType   @relation(fields: [entry_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  price_list                PriceList            @relation(fields: [price_list_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tax_rate                  TaxRate              @relation(fields: [tax_rate_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  credit_transactions       CreditTransaction[]
 
   @@index([price_list_id])
   @@index([tax_rate_id])
@@ -437,69 +557,109 @@ model PriceListEntryType {
   deleted_at       DateTime?              @db.Timestamp(6)
   id               String                 @id @unique(map: "PriceListEntryType_new_id_key") @default(dbgenerated("gen_random_uuid()"))
   updated_at       DateTime?              @updatedAt
-  category         PriceListEntryCategory @default(SONSTIGE)
+  category         PriceListEntryCategory @default(OTHER)
+  name_en          String?                @db.VarChar(255)
   price_list_items PriceListItem[]
   appointments     TrainingAppointment[]
   training_hours   TrainingHours[]
+  booking_requests BookingRequest[]
 }
 
 model Vehicle {
-  id                  String                @id @db.VarChar(50)
-  name                String                @unique @db.VarChar(100)
-  license_plate       String                @unique @db.VarChar(20)
-  chassis_no          String                @db.VarChar(50)
-  transmission        String                @db.VarChar(10)
-  status              String                @db.VarChar(30)
-  created_at          DateTime              @default(now()) @db.Timestamp(6)
-  deleted_at          DateTime?             @db.Timestamp(6)
-  archived_at         DateTime?             @db.Timestamp(6)
-  updated_at          DateTime?             @updatedAt
-  current_millage     String?               @db.VarChar(10)
-  appointments        TrainingAppointment[]
-  classes             Class[]               @relation("ClassToVehicle")
-  driving_instructors DrivingInstructor[]   @relation("DrivingInstructorToVehicle")
+  id                   String                @id @db.VarChar(50)
+  name                 String                @unique @db.VarChar(100)
+  license_plate        String                @unique @db.VarChar(20)
+  chassis_no           String                @db.VarChar(50)
+  transmission         String                @db.VarChar(10)
+  created_at           DateTime              @default(now()) @db.Timestamp(6)
+  deleted_at           DateTime?             @db.Timestamp(6)
+  archived_at          DateTime?             @db.Timestamp(6)
+  updated_at           DateTime?             @updatedAt
+  current_millage      String?               @db.VarChar(10)
+  brand                String?               @db.VarChar(50)
+  color                String?               @db.VarChar(30)
+  fuel_type            String?               @db.VarChar(20)
+  image_id             String?
+  insurance_expiry     DateTime?             @db.Timestamp(6)
+  maintenance_notes    String?
+  model                String?               @db.VarChar(50)
+  next_inspection_date DateTime?             @db.Timestamp(6)
+  purchase_date        DateTime?             @db.Timestamp(6)
+  purchase_price       Decimal?              @db.Decimal(10, 2)
+  registration_date    DateTime?             @db.Timestamp(6)
+  seats                Int?
+  vehicle_type         String?               @db.VarChar(30)
+  vin                  String?               @db.VarChar(17)
+  year                 String?               @db.VarChar(4)
+  status               VehicleStatus         @default(ACTIVE)
+  appointments         TrainingAppointment[]
+  booking_requests     BookingRequest[]
+  classes              Class[]               @relation("ClassToVehicle")
+  driving_instructors  DrivingInstructor[]   @relation("DrivingInstructorToVehicle")
 }
 
 model Branch {
-  id                       String                        @id @default(uuid()) @db.VarChar(50)
-  name                     String                        @unique @db.VarChar(100)
-  address                  String                        @db.VarChar(80)
-  city                     String                        @db.VarChar(30)
-  postcode                 String                        @db.VarChar(10)
-  country                  String                        @db.VarChar(30)
-  email                    String?                       @db.VarChar(80)
-  phone                    String?                       @db.VarChar(80)
-  created_at               DateTime                      @default(now()) @db.Timestamp(6)
-  deleted_at               DateTime?                     @db.Timestamp(6)
-  archived_at              DateTime?                     @db.Timestamp(6)
-  is_active                Boolean                       @default(true)
-  updated_at               DateTime?                     @updatedAt
-  benefactors              Benefactor[]
-  document_templates       DocumentTemplate[]
-  instructors              DrivingInstructor[]
-  students                 Student[]
-  courses                  TrainingCourse[]
+  id                            String              @id @default(uuid()) @db.VarChar(50)
+  name                          String              @unique @db.VarChar(100)
+  address                       String              @db.VarChar(80)
+  city                          String              @db.VarChar(30)
+  postcode                      String              @db.VarChar(10)
+  country                       String              @db.VarChar(30)
+  created_at                    DateTime            @default(now()) @db.Timestamp(6)
+  deleted_at                    DateTime?           @db.Timestamp(6)
+  archived_at                   DateTime?           @db.Timestamp(6)
+  is_active                     Boolean             @default(true)
+  updated_at                    DateTime?           @updatedAt
+  email                         String?             @db.VarChar(80)
+  phone                         String?             @db.VarChar(80)
+  payment_timing                PaymentTiming       @default(IMMEDIATE)
+  cancellation_window_hours     Int                 @default(24)
+  late_cancellation_fee_percent Int                 @default(100)
+  no_show_fee_percent           Int                 @default(100)
+  owner_name                    String?             @db.VarChar(200)
+  benefactors                   Benefactor[]
+  instructors                   DrivingInstructor[]
+  students                      Student[]
+  courses                       TrainingCourse[]
+  document_templates            DocumentTemplate[]  @relation("BranchToDocumentTemplate")
+  contacts                      Contact[]
+  contact_tags                  ContactTag[]
+  document_sign_sessions        DocumentSignSession[] @relation("DocumentSignSessionBranch")
 }
 
 model File {
-  id                          String                        @id @default(uuid())
-  bucket                      String
-  file_name                   String
-  original_name               String
-  size                        Int
-  created_at                  DateTime                      @default(now())
-  updated_at                  DateTime?                     @updatedAt
-  type                        String
-  url                         String
-  instructors                 DrivingInstructor[]
-  feat_images                 FeaturedImage[]
-  students                    Student[]
-  student_document_pdfs       StudentDocument[]             @relation("StudentDocumentPdfFile")
-  student_document_signatures StudentDocument[]             @relation("StudentDocumentSignature")
-  training_appointments       TrainingAppointment[]
-  training_invoices           TrainingInvoice[]
-  users                       User[]
-  document_layout_logos       DocumentLayoutConfiguration[] @relation("DocumentLayoutLogo")
+  id                                    String                        @id @default(uuid())
+  bucket                                String
+  file_name                             String
+  original_name                         String
+  size                                  Int
+  created_at                            DateTime                      @default(now())
+  updated_at                            DateTime?                     @updatedAt
+  type                                  String
+  url                                   String
+  document_layout_logos                 DocumentLayoutConfiguration[] @relation("DocumentLayoutLogo")
+  document_layout_signatures            DocumentLayoutConfiguration[] @relation("DocumentLayoutSignature")
+  instructors                           DrivingInstructor[]
+  feat_images                           FeaturedImage[]
+  lesson_attendances                    LessonAttendance[]
+  students                              Student[]
+  student_document_pdfs                 StudentDocument[]             @relation("StudentDocumentPdfFile")
+  student_document_signatures           StudentDocument[]             @relation("StudentDocumentSignature")
+  student_document_student_signatures   StudentDocument[]             @relation("StudentDocumentStudentSignature")
+  student_document_guardian1_signatures StudentDocument[]             @relation("StudentDocumentGuardian1Signature")
+  student_document_guardian2_signatures StudentDocument[]             @relation("StudentDocumentGuardian2Signature")
+  training_appointments                 TrainingAppointment[]
+  training_invoices                     TrainingInvoice[]
+  compliance_documents                  StudentComplianceDocument[]   @relation("ComplianceDocumentFile")
+  existing_licenses                     StudentExistingLicense[]      @relation("ExistingLicenseFile")
+  users                                 User[]
+  company_settings_logos                CompanySettings[]             @relation("CompanySettingsLogo")
+  company_settings_favicons             CompanySettings[]             @relation("CompanySettingsFavicon")
+  payment_receipts                      PaymentReceipt[]              @relation("PaymentReceiptPdf")
+  cost_estimate_pdfs                    CostEstimate[]                @relation("CostEstimatePdf")
+  issue_report_screenshots              IssueReport[]                 @relation("IssueReportScreenshot")
+  standalone_invoice_pdfs               StandaloneInvoice[]           @relation("StandaloneInvoicePdf")
+  business_branding_logos               BusinessBranding[]            @relation("BusinessBrandingLogo")
 }
 
 model FeaturedImage {
@@ -510,92 +670,104 @@ model FeaturedImage {
   file       File      @relation(fields: [file_id], references: [id])
 }
 
-model TrainingPayment {
-  id                      String                 @id @default(uuid()) @db.VarChar(50)
-  subject                 String                 @db.VarChar(25)
-  price                   Decimal                @db.Decimal(65, 2)
-  class_id                String?
-  student_id              String
-  created_at              DateTime               @default(now()) @db.Timestamp(6)
-  deleted_at              DateTime?              @db.Timestamp(6)
-  archived_at             DateTime?              @db.Timestamp(6)
-  training_appointment_id String?
-  payment_type            PaymentType?
-  updated_at              DateTime?              @updatedAt
-  class                   Class?                 @relation(fields: [class_id], references: [id])
-  student                 Student                @relation(fields: [student_id], references: [id])
-  training_appointment    TrainingAppointment?   @relation(fields: [training_appointment_id], references: [id], onUpdate: NoAction)
-  payment_method          StudentPaymentMethod[] @relation("StudentPaymentMethodToTrainingPayment")
-}
-
 model CreditTransaction {
-  id                String                @id @default(uuid()) @db.VarChar(50)
-  student_id        String?
-  amount            Decimal               @db.Decimal(65, 2)
-  type              CreditTransactionType
-  description       String?               @db.VarChar(200)
-  created_at        DateTime              @default(now()) @db.Timestamp(6)
-  deleted_at        DateTime?             @db.Timestamp(6)
-  archived_at       DateTime?             @db.Timestamp(6)
-  appointment_id    String?
-  payment_method_id String?
-  invoice_id        String?
-  date              DateTime?             @db.Timestamp(6)
-  updated_at        DateTime?             @updatedAt
-  benefactor_id     String?
-  appointment       TrainingAppointment?  @relation(fields: [appointment_id], references: [id])
-  benefactor        Benefactor?           @relation(fields: [benefactor_id], references: [id])
-  invoice           TrainingInvoice?      @relation(fields: [invoice_id], references: [id])
-  payment_method    StudentPaymentMethod? @relation(fields: [payment_method_id], references: [id])
-  student           Student?              @relation(fields: [student_id], references: [id])
+  id                      String                @id @default(uuid()) @db.VarChar(50)
+  student_id              String?
+  amount                  Decimal               @db.Decimal(65, 2)
+  type                    CreditTransactionType
+  description             String?               @db.VarChar(200)
+  created_at              DateTime              @default(now()) @db.Timestamp(6)
+  deleted_at              DateTime?             @db.Timestamp(6)
+  archived_at             DateTime?             @db.Timestamp(6)
+  appointment_id          String?
+  payment_method_id       String?
+  invoice_id              String?
+  date                    DateTime?             @db.Timestamp(6)
+  updated_at              DateTime?             @updatedAt
+  benefactor_id           String?
+  gateway_provider        String?               @db.VarChar(50)
+  gateway_reference       String?               @db.VarChar(100)
+  original_transaction_id String?               @db.VarChar(50)
+  refund_reason           String?               @db.VarChar(500)
+  price_list_item_id      String?
+  auto_booked             Boolean               @default(false)
+  appointment             TrainingAppointment?  @relation(fields: [appointment_id], references: [id])
+  benefactor              Benefactor?           @relation(fields: [benefactor_id], references: [id])
+  invoice                 TrainingInvoice?      @relation(fields: [invoice_id], references: [id])
+  CreditTransaction       CreditTransaction?    @relation("CreditTransactionToCreditTransaction", fields: [original_transaction_id], references: [id])
+  other_CreditTransaction CreditTransaction[]   @relation("CreditTransactionToCreditTransaction")
+  payment_method          StudentPaymentMethod? @relation(fields: [payment_method_id], references: [id])
+  student                 Student?              @relation(fields: [student_id], references: [id])
+  price_list_item         PriceListItem?        @relation(fields: [price_list_item_id], references: [id])
+  coupon_redemptions      coupon_redemptions?
+
+  // Analytics indexes
+  @@index([created_at, type])
 }
 
 model TrainingAppointment {
-  type                String                    @db.VarChar(50)
-  price               Decimal?                  @db.Decimal(65, 2)
-  instructor_id       String?
-  created_at          DateTime                  @default(now()) @db.Timestamp(6)
-  deleted_at          DateTime?                 @db.Timestamp(6)
-  student_id          String
-  archived_at         DateTime?                 @db.Timestamp(6)
-  vehicle_id          String?
-  notes               String?                   @db.VarChar(500)
-  test_info_id        String?
-  class_id            String
-  units               Int?
-  end                 DateTime                  @db.Timestamp(6)
-  is_paid             Boolean                   @default(false)
-  start               DateTime                  @db.Timestamp(6)
-  updated_at          DateTime?                 @updatedAt
-  id                  String                    @id @unique(map: "TrainingAppointment_new_id_key") @default(dbgenerated("gen_random_uuid()"))
-  payment_type        PaymentType?
-  product_id          String?
-  payer_benefactor_id String?
-  payer_student_id    String?
-  status              TrainingAppointmentStatus @default(PLANNED)
-  is_payment_refunded Boolean?
-  signature_id        String?
-  instructor_notes    String?
-  vehicle_mileage     String?                   @db.VarChar(10)
-  signed_at           DateTime?
-  progress_counted    Boolean                   @default(false)
-  credit_transaction  CreditTransaction[]
-  class               Class                     @relation(fields: [class_id], references: [id])
-  instructor          DrivingInstructor?        @relation(fields: [instructor_id], references: [id])
-  payer_benefactor    Benefactor?               @relation("PayerBenefactor", fields: [payer_benefactor_id], references: [id])
-  payer_student       Student?                  @relation("PayerStudent", fields: [payer_student_id], references: [id])
-  product             PriceListEntryType?       @relation(fields: [product_id], references: [id])
-  signature           File?                     @relation(fields: [signature_id], references: [id])
-  student             Student                   @relation(fields: [student_id], references: [id])
-  test_info           TestPlanner?              @relation(fields: [test_info_id], references: [id])
-  vehicle             Vehicle?                  @relation(fields: [vehicle_id], references: [id])
-  payments            TrainingPayment[]
+  type                  String                    @db.VarChar(50)
+  price                 Decimal?                  @db.Decimal(65, 2)
+  instructor_id         String?
+  created_at            DateTime                  @default(now()) @db.Timestamp(6)
+  deleted_at            DateTime?                 @db.Timestamp(6)
+  student_id            String
+  archived_at           DateTime?                 @db.Timestamp(6)
+  vehicle_id            String?
+  notes                 String?                   @db.VarChar(500)
+  test_info_id          String?
+  class_id              String
+  units                 Int?
+  end                   DateTime                  @db.Timestamp(6)
+  is_paid               Boolean                   @default(false)
+  start                 DateTime                  @db.Timestamp(6)
+  updated_at            DateTime?                 @updatedAt
+  id                    String                    @id @unique(map: "TrainingAppointment_new_id_key") @default(dbgenerated("gen_random_uuid()"))
+  payment_type          PaymentType?
+  product_id            String?
+  payer_benefactor_id   String?
+  payer_student_id      String?
+  status                TrainingAppointmentStatus @default(PLANNED)
+  is_payment_refunded   Boolean?
+  signature_id          String?
+  instructor_notes      String?
+  vehicle_mileage       String?                   @db.VarChar(10)
+  signed_at             DateTime?
+  progress_counted      Boolean                   @default(false)
+  is_charged            Boolean                   @default(false)
+  payment_timing        PaymentTiming?            @default(IMMEDIATE)
+  cancellation_reason   String?                   @db.VarChar(500)
+  cancelled_at          DateTime?
+  cancelled_by          CancelledByRole?
+  completed_at          DateTime?
+  is_late_cancellation  Boolean?
+  started_at            DateTime?
+  credit_transaction    CreditTransaction[]
+  class                 Class                     @relation(fields: [class_id], references: [id])
+  instructor            DrivingInstructor?        @relation(fields: [instructor_id], references: [id])
+  payer_benefactor      Benefactor?               @relation("PayerBenefactor", fields: [payer_benefactor_id], references: [id])
+  payer_student         Student?                  @relation("PayerStudent", fields: [payer_student_id], references: [id])
+  product               PriceListEntryType?       @relation(fields: [product_id], references: [id])
+  signature             File?                     @relation(fields: [signature_id], references: [id])
+  student               Student                   @relation(fields: [student_id], references: [id])
+  test_info             TestPlanner?              @relation(fields: [test_info_id], references: [id])
+  vehicle               Vehicle?                  @relation(fields: [vehicle_id], references: [id])
+  booking_request       BookingRequest?           @relation("BookingRequestAppointment")
+  reschedule_requests   BookingRequest[]          @relation("RescheduleRequest")
+  cancellation_requests CancellationRequest[]
+  lesson_rating         LessonRating?
+
+  // Analytics indexes
+  @@index([start, status])
+  @@index([instructor_id, start])
+  @@index([cancelled_at])
+  @@index([vehicle_id, start])
 }
 
 model TrainingHours {
   id                String              @id @default(uuid())
   class_id          String
-  type              String              @db.VarChar(50)
+  type              TrainingHoursType
   mandatory_hours   Int
   created_at        DateTime            @default(now()) @db.Timestamp(6)
   deleted_at        DateTime?           @db.Timestamp(6)
@@ -609,20 +781,21 @@ model TrainingHours {
 }
 
 model TrainingProgress {
-  id               String         @id @default(uuid())
+  id               String                 @id @default(uuid())
   mandatory_hours  Int
   completed_hours  Int
-  created_at       DateTime       @default(now()) @db.Timestamp(6)
-  deleted_at       DateTime?      @db.Timestamp(6)
+  created_at       DateTime               @default(now()) @db.Timestamp(6)
+  deleted_at       DateTime?              @db.Timestamp(6)
   student_id       String
   class_id         String
-  archived_at      DateTime?      @db.Timestamp(6)
-  updated_at       DateTime       @updatedAt
-  type             String         @db.VarChar(50)
+  archived_at      DateTime?              @db.Timestamp(6)
+  updated_at       DateTime               @updatedAt
+  type             TrainingHoursType
   training_hour_id String?
-  class            Class          @relation(fields: [class_id], references: [id])
-  student          Student        @relation(fields: [student_id], references: [id])
-  training_hour    TrainingHours? @relation(fields: [training_hour_id], references: [id])
+  status           TrainingProgressStatus @default(NOT_STARTED)
+  class            Class                  @relation(fields: [class_id], references: [id])
+  student          Student                @relation(fields: [student_id], references: [id])
+  training_hour    TrainingHours?         @relation(fields: [training_hour_id], references: [id])
 }
 
 model Tuv {
@@ -643,47 +816,56 @@ model Tuv {
 }
 
 model Class {
-  id                 String                @id @default(uuid()) @db.VarChar(50)
-  name               String                @unique @db.VarChar(25)
-  description        String?               @db.VarChar(100)
-  created_at         DateTime              @default(now()) @db.Timestamp(6)
-  deleted_at         DateTime?             @db.Timestamp(6)
-  archived_at        DateTime?             @db.Timestamp(6)
-  category           String                @db.VarChar(25)
-  is_active          Boolean               @default(true)
-  updated_at         DateTime?             @updatedAt
-  chapters           Chapter[]
-  price_list_item    PriceListItem[]
-  appointments       TrainingAppointment[]
-  training_details   TrainingHours[]
-  training_payments  TrainingPayment[]
-  trainings_progress TrainingProgress[]
-  instructors        DrivingInstructor[]   @relation("ClassToDrivingInstructor")
-  students           Student[]             @relation("ClassToStudent")
-  testPlanners       TestPlanner[]         @relation("ClassToTestPlanner")
-  trainingCourses    TrainingCourse[]      @relation("ClassToTrainingCourse")
-  vehicles           Vehicle[]             @relation("ClassToVehicle")
+  id                   String                   @id @default(uuid()) @db.VarChar(50)
+  name                 String                   @unique @db.VarChar(25)
+  description          String?                  @db.VarChar(100)
+  created_at           DateTime                 @default(now()) @db.Timestamp(6)
+  deleted_at           DateTime?                @db.Timestamp(6)
+  archived_at          DateTime?                @db.Timestamp(6)
+  category             String                   @db.VarChar(25)
+  is_active            Boolean                  @default(true)
+  updated_at           DateTime?                @updatedAt
+  chapter_completions  ChapterCompletion[]
+  price_list_item      PriceListItem[]
+  appointments         TrainingAppointment[]
+  training_details     TrainingHours[]
+  trainings_progress   TrainingProgress[]
+  booking_requests     BookingRequest[]
+  license_applications LicenseApplication[]     @relation("ApplicationClass")
+  credit_rules_source  LicenseCreditRule[]      @relation("CreditRuleSource")
+  credit_rules_target  LicenseCreditRule[]      @relation("CreditRuleTarget")
+  prerequisite_of      LicensePrerequisite[]    @relation("PrerequisiteRequired")
+  prerequisites_for    LicensePrerequisite[]    @relation("PrerequisiteTarget")
+  exams                StudentExam[]            @relation("ExamClass")
+  existing_licenses    StudentExistingLicense[] @relation("ExistingLicenseClass")
+  chapters             Chapter[]                @relation("ChapterToClass")
+  instructors          DrivingInstructor[]      @relation("ClassToDrivingInstructor")
+  students             Student[]                @relation("ClassToStudent")
+  testPlanners         TestPlanner[]            @relation("ClassToTestPlanner")
+  trainingCourses      TrainingCourse[]         @relation("ClassToTrainingCourse")
+  vehicles             Vehicle[]                @relation("ClassToVehicle")
+  cost_estimates       CostEstimate[]
 }
 
 model TrainingCourse {
-  id               String    @id @default(uuid()) @db.VarChar(36)
-  name             String    @db.VarChar(50)
-  description      String?   @db.VarChar(2000)
-  start_date       DateTime  @db.Timestamp(6)
-  end_date         DateTime  @db.Timestamp(6)
+  id               String               @id @default(uuid()) @db.VarChar(36)
+  name             String               @db.VarChar(50)
+  description      String?              @db.VarChar(2000)
+  start_date       DateTime             @db.Timestamp(6)
+  end_date         DateTime             @db.Timestamp(6)
   max_participants Int
-  bookable_online  Boolean   @default(true)
-  created_at       DateTime  @default(now()) @db.Timestamp(6)
-  deleted_at       DateTime? @db.Timestamp(6)
-  archived_at      DateTime? @db.Timestamp(6)
-  overbooking      Boolean   @default(false)
-  status           String    @default("Demnächst") @db.VarChar(10)
+  bookable_online  Boolean              @default(true)
+  created_at       DateTime             @default(now()) @db.Timestamp(6)
+  deleted_at       DateTime?            @db.Timestamp(6)
+  archived_at      DateTime?            @db.Timestamp(6)
+  overbooking      Boolean              @default(false)
   branch_id        String
-  updated_at       DateTime? @updatedAt
+  updated_at       DateTime?            @updatedAt
+  status           TrainingCourseStatus @default(UPCOMING)
   lessons          Lesson[]
-  branch           Branch    @relation(fields: [branch_id], references: [id])
-  classes          Class[]   @relation("ClassToTrainingCourse")
-  students         Student[] @relation("StudentToTrainingCourse")
+  branch           Branch               @relation(fields: [branch_id], references: [id])
+  classes          Class[]              @relation("ClassToTrainingCourse")
+  students         Student[]            @relation("StudentToTrainingCourse")
 }
 
 model Lesson {
@@ -697,9 +879,10 @@ model Lesson {
   deleted_at         DateTime?          @db.Timestamp(6)
   archived_at        DateTime?          @db.Timestamp(6)
   updated_at         DateTime           @updatedAt
-  status             LessonStatus       @default(GEPLANT)
+  status             LessonStatus       @default(SCHEDULED)
   prev_end           DateTime?          @db.Timestamp(6)
   prev_start         DateTime?          @db.Timestamp(6)
+  progress_counted   Boolean            @default(false)
   instructor         DrivingInstructor  @relation(fields: [instructor_id], references: [id])
   training_course    TrainingCourse     @relation(fields: [training_course_id], references: [id])
   attendances        LessonAttendance[]
@@ -707,30 +890,68 @@ model Lesson {
   students           Student[]          @relation("LessonToStudent")
 }
 
+model LessonTemplate {
+  id               String             @id @default(uuid()) @db.VarChar(36)
+  name             String             @db.VarChar(200)
+  description      String?            @db.VarChar(1000)
+  duration_minutes Int
+  instructor_id    String?
+  created_at       DateTime           @default(now()) @db.Timestamp(6)
+  updated_at       DateTime           @updatedAt
+  deleted_at       DateTime?          @db.Timestamp(6)
+  instructor       DrivingInstructor? @relation(fields: [instructor_id], references: [id])
+  chapters         Chapter[]          @relation("ChapterToLessonTemplate")
+
+  @@index([deleted_at])
+}
+
 model Chapter {
-  id          String    @id @default(uuid()) @db.VarChar(36)
-  name        String    @db.VarChar(100)
-  description String?   @db.VarChar(500)
-  class_id    String
-  created_at  DateTime  @default(now()) @db.Timestamp(6)
-  updated_at  DateTime  @updatedAt
-  deleted_at  DateTime? @db.Timestamp(6)
-  class       Class     @relation(fields: [class_id], references: [id])
-  lessons     Lesson[]  @relation("LessonToChapter")
+  id               String              @id @default(uuid()) @db.VarChar(36)
+  name             String              @db.VarChar(100)
+  description      String?             @db.VarChar(500)
+  created_at       DateTime            @default(now()) @db.Timestamp(6)
+  updated_at       DateTime            @updatedAt
+  deleted_at       DateTime?           @db.Timestamp(6)
+  completions      ChapterCompletion[]
+  classes          Class[]             @relation("ChapterToClass")
+  lesson_templates LessonTemplate[]    @relation("ChapterToLessonTemplate")
+  lessons          Lesson[]            @relation("LessonToChapter")
+}
+
+model ChapterCompletion {
+  id                   String           @id @default(uuid()) @db.VarChar(36)
+  student_id           String
+  chapter_id           String
+  class_id             String
+  lesson_attendance_id String
+  created_at           DateTime         @default(now()) @db.Timestamp(6)
+  chapter              Chapter          @relation(fields: [chapter_id], references: [id])
+  class                Class            @relation(fields: [class_id], references: [id])
+  lesson_attendance    LessonAttendance @relation(fields: [lesson_attendance_id], references: [id])
+  student              Student          @relation(fields: [student_id], references: [id])
+
+  @@unique([student_id, chapter_id, class_id])
+  @@index([student_id])
+  @@index([lesson_attendance_id])
 }
 
 model LessonAttendance {
-  id         String       @id @default(uuid()) @db.VarChar(36)
-  lesson_id  String
-  student_id String
-  status     LessonStatus @default(GEPLANT)
-  signature  String?      @db.VarChar(255)
-  signed_at  DateTime?    @db.Timestamp(6)
-  created_at DateTime     @default(now()) @db.Timestamp(6)
-  updated_at DateTime     @updatedAt
-  deleted_at DateTime?    @db.Timestamp(6)
-  lesson     Lesson       @relation(fields: [lesson_id], references: [id])
-  student    Student      @relation(fields: [student_id], references: [id])
+  id                  String              @id @default(uuid()) @db.VarChar(36)
+  lesson_id           String
+  student_id          String
+  signed_at           DateTime?           @db.Timestamp(6)
+  created_at          DateTime            @default(now()) @db.Timestamp(6)
+  updated_at          DateTime            @updatedAt
+  deleted_at          DateTime?           @db.Timestamp(6)
+  progress_counted    Boolean             @default(false)
+  status              AttendanceStatus    @default(PENDING)
+  signature_id        String?
+  chapter_completions ChapterCompletion[]
+  lesson              Lesson              @relation(fields: [lesson_id], references: [id])
+  signature           File?               @relation(fields: [signature_id], references: [id])
+  student             Student             @relation(fields: [student_id], references: [id])
+
+  @@unique([lesson_id, student_id])
 }
 
 model StudentPaymentMethod {
@@ -744,97 +965,94 @@ model StudentPaymentMethod {
   updated_at          DateTime?           @updatedAt
   benefactors         Benefactor[]
   credit_transactions CreditTransaction[]
-  payment_methods     TrainingPayment[]   @relation("StudentPaymentMethodToTrainingPayment")
   students            Student[]           @relation("StudentToStudentPaymentMethod")
 }
 
 model Benefactor {
-  id                  String                @id @default(uuid()) @db.VarChar(50)
-  address             String                @db.VarChar(80)
-  city                String                @db.VarChar(30)
-  postcode            String                @db.VarChar(10)
-  telephone           String                @db.VarChar(20)
-  email               String                @unique @db.VarChar(50)
-  info                String?               @db.VarChar(200)
-  created_at          DateTime              @default(now()) @db.Timestamp(6)
-  deleted_at          DateTime?             @db.Timestamp(6)
-  archived_at         DateTime?             @db.Timestamp(6)
-  additional_address  String?               @db.VarChar(80)
-  balance             Decimal               @default(0.00) @db.Decimal(65, 2)
-  branch_id           String
-  name                String                @db.VarChar(50)
-  payment_method_id   String
-  telephone_office    String?               @db.VarChar(20)
-  status              String                @default("Aktiv") @db.VarChar(20)
-  paid                Decimal?              @default(0.00) @db.Decimal(65, 2)
-  total               Decimal?              @default(0.00) @db.Decimal(65, 2)
-  updated_at          DateTime?             @updatedAt
-  to_pay              Decimal?              @default(0.00) @db.Decimal(65, 2)
-  branch              Branch                @relation(fields: [branch_id], references: [id])
-  payment_method      StudentPaymentMethod  @relation(fields: [payment_method_id], references: [id])
-  credit_transactions CreditTransaction[]
-  payer_appointments  TrainingAppointment[] @relation("PayerBenefactor")
-  invoice             TrainingInvoice[]
-  students            Student[]             @relation("BenefactorToStudent")
-}
-
-model Order {
-  id            String            @id @db.VarChar(20)
-  order_number  String            @unique @db.VarChar(10)
-  total_price   Decimal           @db.Decimal(65, 2)
-  order_date    DateTime          @db.Timestamp(6)
-  shipping_info String            @db.VarChar(100)
-  payment_info  String            @db.VarChar(100)
-  status        Boolean
-  deleted_at    DateTime?         @db.Timestamp(6)
-  student_id    String
-  created_at    DateTime          @default(now()) @db.Timestamp(6)
-  archived_at   DateTime?         @db.Timestamp(6)
-  updated_at    DateTime?         @updatedAt
-  student       Student           @relation(fields: [student_id], references: [id])
-  tickets       Ticket[]
-  invoices      TrainingInvoice[] @relation("InvoiceToOrder")
-}
-
-model Ticket {
-  id             String    @id @db.VarChar(10)
-  valid          Boolean   @default(true)
-  student_id     String
-  units          Int
-  price          Decimal   @db.Decimal(65, 2)
-  drive_type     String    @db.VarChar(20)
-  comment        String?   @db.VarChar(200)
-  payment_method String    @db.VarChar(20)
-  paid           Boolean   @default(false)
-  order_id       String?
-  created_at     DateTime  @default(now()) @db.Timestamp(6)
-  deleted_at     DateTime? @db.Timestamp(6)
-  archived_at    DateTime? @db.Timestamp(6)
-  updated_at     DateTime? @updatedAt
-  order          Order?    @relation(fields: [order_id], references: [id])
-  student        Student   @relation(fields: [student_id], references: [id])
+  id                         String                       @id @default(uuid()) @db.VarChar(50)
+  address                    String                       @db.VarChar(80)
+  city                       String                       @db.VarChar(30)
+  postcode                   String                       @db.VarChar(10)
+  telephone                  String                       @db.VarChar(20)
+  email                      String                       @unique @db.VarChar(50)
+  info                       String?                      @db.VarChar(200)
+  created_at                 DateTime                     @default(now()) @db.Timestamp(6)
+  deleted_at                 DateTime?                    @db.Timestamp(6)
+  archived_at                DateTime?                    @db.Timestamp(6)
+  additional_address         String?                      @db.VarChar(80)
+  balance                    Decimal                      @default(0.00) @db.Decimal(65, 2)
+  branch_id                  String
+  name                       String                       @db.VarChar(50)
+  payment_method_id          String
+  telephone_office           String?                      @db.VarChar(20)
+  status                     String                       @default("Aktiv") @db.VarChar(20)
+  paid                       Decimal?                     @default(0.00) @db.Decimal(65, 2)
+  updated_at                 DateTime?                    @updatedAt
+  to_pay                     Decimal?                     @default(0.00) @db.Decimal(65, 2)
+  company_registration       String?                      @db.VarChar(50)
+  contact_person             String?                      @db.VarChar(100)
+  last_transaction_at        DateTime?                    @db.Timestamp(6)
+  send_monthly_statements    Boolean                      @default(true)
+  statement_email            String?                      @db.VarChar(100)
+  vat_number                 String?                      @db.VarChar(30)
+  credit_limit               Decimal?                     @default(2000.00) @db.Decimal(10, 2)
+  branch                     Branch                       @relation(fields: [branch_id], references: [id])
+  payment_method             StudentPaymentMethod         @relation(fields: [payment_method_id], references: [id])
+  credit_transactions        CreditTransaction[]
+  payer_appointments         TrainingAppointment[]        @relation("PayerBenefactor")
+  invoice                    TrainingInvoice[]
+  student_benefactor_configs student_benefactor_configs[]
+  students                   Student[]                    @relation("BenefactorToStudent")
+  payment_records            PaymentRecord[]              @relation("PaymentRecordBenefactor")
+  financial_ledger           FinancialLedger[]            @relation("BenefactorFinancialLedger")
+  stripe_customer            StripeCustomer?              @relation("BenefactorStripeCustomer")
 }
 
 model TrainingInvoice {
-  id                  String              @id @default(uuid())
-  issue_date          DateTime            @db.Timestamp(6)
-  due_date            DateTime            @db.Timestamp(6)
-  student_id          String?
-  created_at          DateTime            @default(now()) @db.Timestamp(6)
-  deleted_at          DateTime?           @db.Timestamp(6)
-  status              InvoiceStatus
-  payment_type        PaymentType
-  note                String?             @db.VarChar(1000)
-  archived_at         DateTime?           @db.Timestamp(6)
-  invoice_number      Int                 @unique @default(autoincrement())
-  updated_at          DateTime?           @updatedAt
-  benefactor_id       String?
-  file_id             String?
-  credit_transactions CreditTransaction[]
-  benefactor          Benefactor?         @relation(fields: [benefactor_id], references: [id])
-  file                File?               @relation(fields: [file_id], references: [id])
-  student             Student?            @relation(fields: [student_id], references: [id])
-  orders              Order[]             @relation("InvoiceToOrder")
+  id                       String               @id @default(uuid())
+  issue_date               DateTime             @db.Timestamp(6)
+  due_date                 DateTime             @db.Timestamp(6)
+  delivery_date            DateTime?            @db.Timestamp(6) // Leistungsdatum (§14 UStG)
+  student_id               String?
+  created_at               DateTime             @default(now()) @db.Timestamp(6)
+  deleted_at               DateTime?            @db.Timestamp(6)
+  status                   InvoiceStatus
+  payment_type             PaymentType
+  note                     String?              @db.VarChar(1000)
+  archived_at              DateTime?            @db.Timestamp(6)
+  invoice_number           Int                  @unique @default(autoincrement())
+  updated_at               DateTime?            @updatedAt
+  benefactor_id            String?
+  file_id                  String?
+  amount_paid              Decimal?             @default(0.00) @db.Decimal(10, 2)
+  balance_due              Decimal?             @db.Decimal(10, 2)
+  invoice_type             InvoiceType          @default(SERVICE)
+  paid_at                  DateTime?            @db.Timestamp(6)
+  subtotal                 Decimal?             @db.Decimal(10, 2)
+  tax_amount               Decimal?             @db.Decimal(10, 2)
+  total_amount             Decimal?             @db.Decimal(10, 2)
+  invoice_prefix           String               @default("RE") @db.VarChar(10)
+  invoice_year             Int?
+  invoice_sequence         Int?
+  invoice_number_formatted String?              @db.VarChar(50)
+  voided_at                DateTime?            @db.Timestamp(6)
+  void_reason              String?              @db.VarChar(500)
+  original_invoice_id      String?
+  sent_at                  DateTime?            @db.Timestamp(6)
+  credit_transactions      CreditTransaction[]
+  InvoiceAuditLog          InvoiceAuditLog[]
+  benefactor               Benefactor?          @relation(fields: [benefactor_id], references: [id])
+  file                     File?                @relation(fields: [file_id], references: [id])
+  TrainingInvoice          TrainingInvoice?     @relation("TrainingInvoiceToTrainingInvoice", fields: [original_invoice_id], references: [id])
+  other_TrainingInvoice    TrainingInvoice[]    @relation("TrainingInvoiceToTrainingInvoice")
+  student                  Student?             @relation(fields: [student_id], references: [id])
+  invoice_line_items       invoice_line_items[]
+  payment_reminders        payment_reminders[]
+  payment_allocations      PaymentAllocation[]
+
+  @@unique([invoice_prefix, invoice_year, invoice_sequence])
+  // Analytics indexes
+  @@index([issue_date, status])
 }
 
 model Theme {
@@ -851,29 +1069,30 @@ model Theme {
 }
 
 model DocumentTemplate {
-  id                    String                    @id @default(uuid())
-  name                  String                    @db.VarChar(200)
-  description           String?                   @db.VarChar(500)
-  document_type         DocumentType
-  template_content      Json
-  template_variables    Json?
-  version               String                    @db.VarChar(20)
-  status                DocumentTemplateStatus    @default(ACTIVE)
-  is_required           Boolean                   @default(false)
-  legal_basis           String?                   @db.VarChar(500)
-  retention_period_days Int?
-  auto_generate         Boolean                   @default(false)
-  requires_signature    Boolean                   @default(false)
-  priority              DocumentPriority          @default(MEDIUM)
-  created_by            String?
-  created_at            DateTime                  @default(now()) @db.Timestamp(6)
-  updated_at            DateTime                  @updatedAt @db.Timestamp(6)
-  deleted_at            DateTime?                 @db.Timestamp(6)
-  archived_at           DateTime?                 @db.Timestamp(6)
-  applicable_classes    String[]
-  branches              Branch[]
-  template_versions     DocumentTemplateVersion[]
-  student_documents     StudentDocument[]
+  id                     String                    @id @default(uuid())
+  name                   String                    @db.VarChar(200)
+  description            String?                   @db.VarChar(500)
+  document_type          DocumentType
+  template_variables     Json?
+  version                String                    @db.VarChar(20)
+  status                 DocumentTemplateStatus    @default(ACTIVE)
+  is_required            Boolean                   @default(false)
+  legal_basis            String?                   @db.VarChar(500)
+  retention_period_days  Int?
+  auto_generate          Boolean                   @default(false)
+  requires_signature     Boolean                   @default(false)
+  priority               DocumentPriority          @default(MEDIUM)
+  created_by             String?
+  created_at             DateTime                  @default(now()) @db.Timestamp(6)
+  updated_at             DateTime                  @updatedAt @db.Timestamp(6)
+  deleted_at             DateTime?                 @db.Timestamp(6)
+  archived_at            DateTime?                 @db.Timestamp(6)
+  applicable_classes     String[]
+  template_content       Json
+  template_versions      DocumentTemplateVersion[]
+  student_documents      StudentDocument[]
+  branches               Branch[]                  @relation("BranchToDocumentTemplate")
+  bulk_regeneration_jobs BulkRegenerationJob[]
 
   @@index([document_type, status])
   @@index([is_required, auto_generate])
@@ -883,12 +1102,12 @@ model DocumentTemplateVersion {
   id                 String           @id @default(uuid())
   template_id        String
   version            String           @db.VarChar(20)
-  template_content   Json
   template_variables Json?
   change_notes       String?          @db.VarChar(1000)
   created_by         String?
   created_at         DateTime         @default(now()) @db.Timestamp(6)
   is_active          Boolean          @default(false)
+  template_content   Json
   template           DocumentTemplate @relation(fields: [template_id], references: [id], onDelete: Cascade)
 
   @@index([template_id, version])
@@ -919,13 +1138,32 @@ model StudentDocument {
   compliance_checked_by String?
   gdpr_consent_given    Boolean               @default(false)
   gdpr_consent_at       DateTime?             @db.Timestamp(6)
-  signature_required    Boolean               @default(false)
   version_used          String?               @db.VarChar(20)
-  audit_logs            DocumentAuditLog[]
-  pdf_file              File?                 @relation("StudentDocumentPdfFile", fields: [pdf_file_id], references: [id])
-  signature_file        File?                 @relation("StudentDocumentSignature", fields: [signature_file_id], references: [id])
-  student               Student               @relation(fields: [student_id], references: [id], onDelete: Cascade)
-  template              DocumentTemplate      @relation(fields: [template_id], references: [id])
+  signature_required    Boolean               @default(false)
+
+  // Multi-signature support for consent forms
+  // Student signature
+  student_signature_file_id String?
+  student_signed_at         DateTime? @db.Timestamp(6)
+
+  // First legal guardian signature
+  guardian1_signature_file_id String?
+  guardian1_signed_at         DateTime? @db.Timestamp(6)
+  guardian1_signer_name       String?   @db.VarChar(200)
+
+  // Second legal guardian signature
+  guardian2_signature_file_id String?
+  guardian2_signed_at         DateTime? @db.Timestamp(6)
+  guardian2_signer_name       String?   @db.VarChar(200)
+
+  audit_logs               DocumentAuditLog[]
+  pdf_file                 File?              @relation("StudentDocumentPdfFile", fields: [pdf_file_id], references: [id])
+  signature_file           File?              @relation("StudentDocumentSignature", fields: [signature_file_id], references: [id])
+  student_signature_file   File?              @relation("StudentDocumentStudentSignature", fields: [student_signature_file_id], references: [id])
+  guardian1_signature_file File?              @relation("StudentDocumentGuardian1Signature", fields: [guardian1_signature_file_id], references: [id])
+  guardian2_signature_file File?              @relation("StudentDocumentGuardian2Signature", fields: [guardian2_signature_file_id], references: [id])
+  student                  Student            @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  template                 DocumentTemplate   @relation(fields: [template_id], references: [id])
 
   @@index([student_id, document_type])
   @@index([template_id, status])
@@ -952,6 +1190,30 @@ model DocumentAuditLog {
   @@index([action, created_at])
 }
 
+model DocumentSignSession {
+  id            String                      @id @default(uuid())
+  student_id    String
+  document_ids  String[] // Array of document IDs to be signed
+  issued_by     String // Account ID of the user who created this session
+  branch_id     String
+  jti           String                      @unique @db.VarChar(100) // JWT ID for token validation
+  status        DocumentSignSessionStatus   @default(ACTIVE)
+  expires_at    DateTime                    @db.Timestamp(6)
+  accessed_at   DateTime?                   @db.Timestamp(6) // When the token was first accessed
+  used_at       DateTime?                   @db.Timestamp(6) // When signing was completed
+  invalidated_at DateTime?                  @db.Timestamp(6) // If manually invalidated
+  created_at    DateTime                    @default(now()) @db.Timestamp(6)
+  updated_at    DateTime                    @updatedAt @db.Timestamp(6)
+
+  student       Student                     @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  issued_by_account Account                 @relation("DocumentSignSessionIssuedBy", fields: [issued_by], references: [id])
+  branch        Branch                      @relation("DocumentSignSessionBranch", fields: [branch_id], references: [id])
+
+  @@index([student_id])
+  @@index([issued_by])
+  @@index([expires_at])
+}
+
 model DocumentCategory {
   id          String    @id @default(uuid())
   name        String    @unique @db.VarChar(100)
@@ -967,14 +1229,1159 @@ model DocumentCategory {
   @@index([is_active, sort_order])
 }
 
+model DocumentLayoutConfiguration {
+  id                String       @id @default(uuid()) @db.VarChar(36)
+  logo_file_id      String?
+  logo_type         LogoType?    @default(SQUARE)
+  logo_position     LogoPosition @default(TOP_LEFT)
+  page_margins      Json
+  created_at        DateTime     @default(now())
+  updated_at        DateTime?    @updatedAt
+  deleted_at        DateTime?
+  signature_file_id String?
+  logo_file         File?        @relation("DocumentLayoutLogo", fields: [logo_file_id], references: [id])
+  signature_file    File?        @relation("DocumentLayoutSignature", fields: [signature_file_id], references: [id])
+
+  @@index([created_at])
+}
+
+/// Stores company-wide settings (singleton - only one record should exist)
+model CompanySettings {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Basic Company Info
+  company_name    String  @db.VarChar(200)
+  company_email   String? @db.VarChar(100)
+  company_website String? @db.VarChar(200)
+  company_phone_1 String? @db.VarChar(30)
+  company_phone_2 String? @db.VarChar(30)
+
+  // Address
+  address  String? @db.VarChar(200)
+  city     String? @db.VarChar(100)
+  postcode String? @db.VarChar(20)
+  country  String? @db.VarChar(100)
+
+  // Legal Information
+  tax_id              String? @db.VarChar(50) // Steuernummer
+  vat_number          String? @db.VarChar(50) // USt-IdNr
+  registration_number String? @db.VarChar(100) // Handelsregisternummer
+  registration_court  String? @db.VarChar(200) // Registergericht
+  managing_directors  String? @db.VarChar(500) // Geschaeftsfuehrer (comma-separated)
+
+  // Legal Document URLs (for mobile app compliance)
+  privacy_policy_url    String? @db.VarChar(500) // Datenschutzerklärung URL
+  terms_of_service_url  String? @db.VarChar(500) // AGB URL
+  imprint_url           String? @db.VarChar(500) // Impressum URL
+
+  // Social Media
+  facebook_url  String? @db.VarChar(300)
+  instagram_url String? @db.VarChar(300)
+  twitter_url   String? @db.VarChar(300)
+  linkedin_url  String? @db.VarChar(300)
+  youtube_url   String? @db.VarChar(300)
+  tiktok_url    String? @db.VarChar(300)
+
+  // Branding (linked to File model for S3)
+  logo_file_id    String?
+  favicon_file_id String?
+  primary_color   String? @db.VarChar(7) // Hex e.g., #003D82
+  secondary_color String? @db.VarChar(7) // Hex e.g., #00A8CC
+
+  // Credit Limits (defaults for new students/benefactors)
+  default_student_credit_limit    Decimal? @default(500.00) @db.Decimal(10, 2)
+  default_benefactor_credit_limit Decimal? @default(2000.00) @db.Decimal(10, 2)
+
+  // Banking Information (for invoice display)
+  bank_name           String? @db.VarChar(100)
+  bank_iban           String? @db.VarChar(34)
+  bank_bic            String? @db.VarChar(11)
+  bank_account_holder String? @db.VarChar(100)
+
+  // Billing Configuration
+  billing_timing String? @default("IMMEDIATE") @db.VarChar(20) // IMMEDIATE | ON_COMPLETION
+
+  // Invoice Configuration
+  default_tax_rate             Decimal? @default(0.19) @db.Decimal(5, 4)
+  invoice_payment_terms_days   Int?     @default(14)
+  invoice_footer_text          String?  @db.Text
+  invoice_terms_conditions     String?  @db.Text
+  invoice_legal_disclaimer     String?  @db.Text
+  invoice_payment_instructions String?  @db.Text
+
+  // Invoice Display Toggles (which optional company info to show on invoices)
+  invoice_show_tax_id         Boolean @default(true)
+  invoice_show_vat_number     Boolean @default(true)
+  invoice_show_registration   Boolean @default(false)
+  invoice_show_court          Boolean @default(false)
+  invoice_show_directors      Boolean @default(false)
+  invoice_show_contact        Boolean @default(false)
+  invoice_hide_bank_when_paid Boolean @default(false) // Hide bank details section when invoice is fully paid
+
+  // Payment Reminder Settings
+  payment_reminder_enabled          Boolean @default(true) // Enable/disable automated payment reminders
+  payment_reminder_first_days       Int     @default(7) // Days after due date for first reminder
+  payment_reminder_second_days      Int     @default(14) // Days after due date for second reminder
+  payment_reminder_final_days       Int     @default(21) // Days after due date for final reminder
+  payment_reminder_restrict_booking Boolean @default(true) // Restrict new bookings on final reminder
+
+  // Invoice Status Automation
+  auto_mark_overdue Boolean @default(true) // Auto-mark invoices as OVERDUE when past due date
+
+  // Cancellation Policy Settings
+  cancellation_policy_enabled           Boolean @default(false) // Enable multi-tier cancellation policy
+  default_cancellation_window_hours     Int     @default(24) // Fallback window when policy disabled
+  default_late_cancellation_fee_percent Int     @default(100) // Fallback fee when policy disabled
+
+  // Payment Collection Settings
+  minimum_payment_amount          Decimal @default(1.00) @db.Decimal(10, 2) // Minimum payment allowed
+  minimum_overdue_payment_percent Int     @default(0) // Min % of overdue invoice (0 = no minimum)
+  allow_advance_payments          Boolean @default(true) // Allow payments without selecting invoices
+  auto_apply_credit_to_invoices   Boolean @default(true) // Auto-deduct existing credit when paying
+
+  // Cost Estimate Settings
+  cost_estimate_retention_days Int @default(30) // Days before CUSTOM cost estimates are auto-deleted
+
+  // Stripe Payment Integration
+  stripe_enabled              Boolean @default(false) // Enable Stripe payments
+  stripe_test_mode            Boolean @default(true) // Use Stripe test mode (default true for safety)
+  stripe_publishable_key      String? @db.VarChar(200) // pk_test_xxx or pk_live_xxx (public, plain text)
+  stripe_secret_key           String? @db.VarChar(500) // sk_test_xxx or sk_live_xxx (encrypted with AES-256-GCM)
+  stripe_webhook_secret       String? @db.VarChar(500) // whsec_xxx (encrypted with AES-256-GCM)
+  stripe_terminal_location_id String? @db.VarChar(100) // tml_xxx - Terminal location for Tap to Pay
+  // Stripe Fee Absorption Configuration
+  // "company" = company absorbs fees, student pays invoice amount only
+  // "student" = student absorbs fees, pays invoice amount + Stripe processing fees
+  stripe_fee_absorbed_by      String? @default("company") @db.VarChar(20)
+
+  // Stripe Payment Methods Configuration (all enabled by default)
+  // Admin can disable specific payment methods
+  stripe_apple_pay_enabled  Boolean @default(true) // Apple Pay (~1.5% + €0.25)
+  stripe_google_pay_enabled Boolean @default(true) // Google Pay (~1.5% + €0.25)
+  stripe_card_enabled       Boolean @default(true) // Credit/Debit Cards (~1.5% + €0.25)
+  stripe_sepa_enabled       Boolean @default(true) // SEPA Direct Debit (~0.35% + €0.25, max €5)
+  stripe_klarna_enabled     Boolean @default(true) // Klarna Pay Now (instant bank transfer, ~1.4% + €0.25)
+  stripe_paypal_enabled     Boolean @default(true) // PayPal (~3.4% + €0.35 for EU)
+
+  // Security Settings
+  // "OPTIONAL" = users can enable 2FA voluntarily (default)
+  // "REQUIRED_ALL" = all users must set up 2FA on next login
+  two_factor_enforcement String @default("OPTIONAL") @db.VarChar(20)
+
+  // Relations
+  cancellation_policy_tiers CancellationPolicyTier[]
+
+  // Opening Hours (per day: is_open, open_time HH:MM, close_time HH:MM)
+  monday_is_open    Boolean @default(true)
+  monday_open_time  String? @default("09:00") @db.VarChar(5)
+  monday_close_time String? @default("18:00") @db.VarChar(5)
+
+  tuesday_is_open    Boolean @default(true)
+  tuesday_open_time  String? @default("09:00") @db.VarChar(5)
+  tuesday_close_time String? @default("18:00") @db.VarChar(5)
+
+  wednesday_is_open    Boolean @default(true)
+  wednesday_open_time  String? @default("09:00") @db.VarChar(5)
+  wednesday_close_time String? @default("18:00") @db.VarChar(5)
+
+  thursday_is_open    Boolean @default(true)
+  thursday_open_time  String? @default("09:00") @db.VarChar(5)
+  thursday_close_time String? @default("18:00") @db.VarChar(5)
+
+  friday_is_open    Boolean @default(true)
+  friday_open_time  String? @default("09:00") @db.VarChar(5)
+  friday_close_time String? @default("18:00") @db.VarChar(5)
+
+  saturday_is_open    Boolean @default(false)
+  saturday_open_time  String? @db.VarChar(5)
+  saturday_close_time String? @db.VarChar(5)
+
+  sunday_is_open    Boolean @default(false)
+  sunday_open_time  String? @db.VarChar(5)
+  sunday_close_time String? @db.VarChar(5)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt @db.Timestamp(6)
+
+  // Relations to File model
+  logo_file    File? @relation("CompanySettingsLogo", fields: [logo_file_id], references: [id])
+  favicon_file File? @relation("CompanySettingsFavicon", fields: [favicon_file_id], references: [id])
+
+  @@map("company_settings")
+}
+
+// Cancellation Policy Tier - defines graduated cancellation fees
+model CancellationPolicyTier {
+  id                  String @id @default(uuid()) @db.VarChar(36)
+  company_settings_id String @db.VarChar(36)
+
+  // Tier configuration
+  hours_before Int // Hours before appointment start (e.g., 24, 48, 72)
+  fee_percent  Int // Fee percentage to charge (0-100)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  company_settings CompanySettings @relation(fields: [company_settings_id], references: [id], onDelete: Cascade)
+
+  @@unique([company_settings_id, hours_before])
+  @@index([company_settings_id])
+  @@map("cancellation_policy_tiers")
+}
+
+// =============================================================================
+// Payment Collection Wizard - New Models
+// =============================================================================
+
+// PaymentRecord - Records payment collection transactions with invoice linking
+model PaymentRecord {
+  id               String @id @default(uuid()) @db.VarChar(36)
+  payment_number   String @unique @db.VarChar(20) // P-2026-0001 format
+  payment_prefix   String @default("P") @db.VarChar(5)
+  payment_year     Int
+  payment_sequence Int
+
+  // Payer (exactly one must be set)
+  student_id    String? @db.VarChar(10)
+  benefactor_id String? @db.VarChar(50)
+
+  // Payment amounts
+  total_amount         Decimal @db.Decimal(10, 2) // Total payment received
+  credit_applied       Decimal @default(0) @db.Decimal(10, 2) // Existing credit used
+  overpayment_credited Decimal @default(0) @db.Decimal(10, 2) // Excess credited to balance
+
+  // Payment methods (supports split payments)
+  // JSON format: [{method: "CASH", amount: 100.00}, {method: "BANK_TRANSFER", amount: 50.00}]
+  payment_methods Json
+
+  // Calculation helper data (for audit)
+  // JSON format: {amount_given: 200, change_due: 50, denomination_breakdown: {...}}
+  calculation_data Json?
+
+  // Metadata
+  recorded_by_id String              @db.VarChar(36)
+  notes          String?             @db.VarChar(500)
+  status         PaymentRecordStatus @default(COMPLETED)
+
+  // Timestamps
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime  @updatedAt @db.Timestamp(6)
+  voided_at   DateTime? @db.Timestamp(6)
+  void_reason String?   @db.VarChar(500)
+
+  // Relations
+  student               Student?             @relation("PaymentRecordStudent", fields: [student_id], references: [id], onDelete: SetNull)
+  benefactor            Benefactor?          @relation("PaymentRecordBenefactor", fields: [benefactor_id], references: [id], onDelete: SetNull)
+  recorded_by           Account              @relation("PaymentRecordRecordedBy", fields: [recorded_by_id], references: [id])
+  allocations           PaymentAllocation[]
+  receipt               PaymentReceipt?
+  stripe_payment_intent StripePaymentIntent? @relation("PaymentRecordStripeIntent")
+
+  @@unique([payment_prefix, payment_year, payment_sequence])
+  @@index([student_id])
+  @@index([benefactor_id])
+  @@index([created_at])
+  @@index([status])
+  @@map("payment_records")
+}
+
+// PaymentAllocation - Links payments to specific invoices
+model PaymentAllocation {
+  id         String  @id @default(uuid()) @db.VarChar(36)
+  payment_id String  @db.VarChar(36)
+  invoice_id String
+  amount     Decimal @db.Decimal(10, 2)
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  // Relations
+  payment PaymentRecord   @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+  invoice TrainingInvoice @relation(fields: [invoice_id], references: [id])
+
+  @@index([payment_id])
+  @@index([invoice_id])
+  @@map("payment_allocations")
+}
+
+// PaymentReceipt - Receipt/Quittung for payment confirmations
+model PaymentReceipt {
+  id               String @id @default(uuid()) @db.VarChar(36)
+  receipt_number   String @unique @db.VarChar(20) // QU-2026-0001 format
+  receipt_prefix   String @default("QU") @db.VarChar(5)
+  receipt_year     Int
+  receipt_sequence Int
+
+  payment_id String @unique @db.VarChar(36)
+
+  type        ReceiptType @default(QUITTUNG)
+  pdf_file_id String?
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  // Relations
+  payment  PaymentRecord @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+  pdf_file File?         @relation("PaymentReceiptPdf", fields: [pdf_file_id], references: [id])
+
+  @@unique([receipt_prefix, receipt_year, receipt_sequence])
+  @@map("payment_receipts")
+}
+
+// ============================================================
+// Stripe Payment Integration Models
+// ============================================================
+
+/// Links students or benefactors to Stripe Customer IDs
+model StripeCustomer {
+  id                        String  @id @default(uuid()) @db.VarChar(36)
+  stripe_customer_id        String  @unique @db.VarChar(50) // cus_xxx from Stripe
+  default_payment_method_id String? @db.VarChar(50) // pm_xxx - default card for payments
+
+  // Entity reference (exactly one must be set)
+  student_id    String? @unique @db.VarChar(10)
+  benefactor_id String? @unique @db.VarChar(50)
+
+  // Metadata
+  email String? @db.VarChar(255) // Email used in Stripe
+  name  String? @db.VarChar(200) // Name used in Stripe
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  student            Student?                @relation("StudentStripeCustomer", fields: [student_id], references: [id], onDelete: Cascade)
+  benefactor         Benefactor?             @relation("BenefactorStripeCustomer", fields: [benefactor_id], references: [id], onDelete: Cascade)
+  payment_methods    StripePaymentMethod[]   @relation("StripeCustomerPaymentMethods")
+  sepa_bank_accounts StripeSepaBankAccount[] @relation("StripeCustomerSepaBankAccounts")
+  payment_intents    StripePaymentIntent[]   @relation("StripeCustomerPaymentIntents")
+
+  @@map("stripe_customers")
+}
+
+/// Tracks Stripe PaymentIntent lifecycle for all payment types
+model StripePaymentIntent {
+  id                        String  @id @default(uuid()) @db.VarChar(36)
+  stripe_payment_intent_id  String  @unique @db.VarChar(50) // pi_xxx from Stripe
+  stripe_customer_id        String? @db.VarChar(36) // Link to our StripeCustomer
+  stripe_payment_method_id  String? @db.VarChar(50) // pm_xxx used for this payment
+  stripe_client_secret      String? @db.VarChar(200) // For client-side confirmation (encrypted)
+  stripe_terminal_reader_id String? @db.VarChar(50) // Terminal reader ID for Tap to Pay
+
+  // Amount
+  amount          Decimal @db.Decimal(10, 2) // Amount in EUR
+  currency        String  @default("eur") @db.VarChar(3)
+  amount_received Decimal @default(0) @db.Decimal(10, 2) // Actual amount received (may differ)
+
+  // Status tracking
+  status       StripePaymentStatus @default(PENDING)
+  payment_type StripePaymentType // TAP_TO_PAY, ONLINE, etc.
+
+  // What this payment is for
+  appointment_id String? @db.VarChar(36) // If paying for a specific appointment
+  invoice_ids    Json? // Array of invoice IDs being paid
+
+  // Context
+  description String? @db.VarChar(500) // Description shown to customer
+  metadata    Json? // Additional Stripe metadata
+
+  // Link to our PaymentRecord when completed
+  payment_record_id String? @unique @db.VarChar(36)
+
+  // Fees
+  stripe_fee Decimal? @db.Decimal(10, 2) // Stripe processing fee
+  net_amount Decimal? @db.Decimal(10, 2) // Amount after fee
+
+  // Timestamps
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  updated_at   DateTime  @updatedAt @db.Timestamp(6)
+  succeeded_at DateTime? @db.Timestamp(6)
+  failed_at    DateTime? @db.Timestamp(6)
+  canceled_at  DateTime? @db.Timestamp(6)
+
+  // Error tracking
+  last_error_code    String? @db.VarChar(100)
+  last_error_message String? @db.VarChar(500)
+
+  // Relations
+  stripe_customer StripeCustomer? @relation("StripeCustomerPaymentIntents", fields: [stripe_customer_id], references: [id], onDelete: SetNull)
+  payment_record  PaymentRecord?  @relation("PaymentRecordStripeIntent", fields: [payment_record_id], references: [id])
+  refunds         StripeRefund[]  @relation("StripePaymentIntentRefunds")
+
+  @@index([stripe_customer_id])
+  @@index([status])
+  @@index([payment_type])
+  @@index([created_at])
+  @@index([appointment_id])
+  @@map("stripe_payment_intents")
+}
+
+/// Saved payment methods (cards) with customer consent
+model StripePaymentMethod {
+  id                       String @id @default(uuid()) @db.VarChar(36)
+  stripe_payment_method_id String @unique @db.VarChar(50) // pm_xxx from Stripe
+  stripe_customer_id       String @db.VarChar(36) // Link to our StripeCustomer
+
+  // Card details (safe to store - no sensitive data)
+  card_brand     String  @db.VarChar(20) // visa, mastercard, etc.
+  card_last4     String  @db.VarChar(4) // Last 4 digits
+  card_exp_month Int // 1-12
+  card_exp_year  Int // YYYY
+  card_funding   String? @db.VarChar(20) // credit, debit, prepaid
+
+  // Status
+  is_default Boolean @default(false) // Is this the default payment method
+  is_active  Boolean @default(true) // Card can be used (not expired/removed)
+
+  // Consent tracking (required for saving cards)
+  consent_given_at   DateTime @db.Timestamp(6) // When customer consented
+  consent_ip_address String?  @db.VarChar(45) // IP address at consent (IPv6 compatible)
+  consent_user_agent String?  @db.VarChar(500) // Browser/app user agent
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  removed_at DateTime? @db.Timestamp(6) // Soft delete when customer removes
+
+  // Relations
+  stripe_customer StripeCustomer @relation("StripeCustomerPaymentMethods", fields: [stripe_customer_id], references: [id], onDelete: Cascade)
+
+  @@index([stripe_customer_id])
+  @@index([is_active])
+  @@map("stripe_payment_methods")
+}
+
+/// Saved SEPA bank accounts with customer consent and mandate tracking
+model StripeSepaBankAccount {
+  id                       String @id @default(uuid()) @db.VarChar(36)
+  stripe_payment_method_id String @unique @db.VarChar(50) // pm_xxx from Stripe (SEPA payment method)
+  stripe_customer_id       String @db.VarChar(36) // Link to our StripeCustomer
+
+  // Bank account details (safe to store - only last 4 of IBAN)
+  iban_last4          String  @db.VarChar(4) // Last 4 digits of IBAN
+  bank_name           String? @db.VarChar(100) // Bank name (e.g., "Deutsche Bank")
+  country             String  @db.VarChar(2) // Country code (DE, AT, etc.)
+  account_holder_name String  @db.VarChar(200) // Account holder name
+
+  // SEPA mandate tracking (required for Direct Debit)
+  mandate_reference String?   @db.VarChar(100) // Stripe mandate reference
+  mandate_url       String?   @db.VarChar(500) // URL to view mandate
+  mandate_status    String?   @db.VarChar(20) // active, pending, inactive, etc.
+  mandate_accepted  DateTime? @db.Timestamp(6) // When mandate was accepted
+
+  // Status
+  is_default Boolean @default(false) // Is this the default SEPA method
+  is_active  Boolean @default(true) // Bank account can be used
+
+  // Consent tracking (required for SEPA Direct Debit)
+  consent_given_at   DateTime @db.Timestamp(6) // When customer consented
+  consent_ip_address String?  @db.VarChar(45) // IP address at consent
+  consent_user_agent String?  @db.VarChar(500) // Browser/app user agent
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  removed_at DateTime? @db.Timestamp(6) // Soft delete when customer removes
+
+  // Relations
+  stripe_customer StripeCustomer @relation("StripeCustomerSepaBankAccounts", fields: [stripe_customer_id], references: [id], onDelete: Cascade)
+
+  @@index([stripe_customer_id])
+  @@index([is_active])
+  @@map("stripe_sepa_bank_accounts")
+}
+
+/// Tracks refunds for Stripe payments
+model StripeRefund {
+  id                       String @id @default(uuid()) @db.VarChar(36)
+  stripe_refund_id         String @unique @db.VarChar(50) // re_xxx from Stripe
+  stripe_payment_intent_id String @db.VarChar(36) // Link to our StripePaymentIntent
+
+  // Amount
+  amount   Decimal @db.Decimal(10, 2) // Refund amount
+  currency String  @default("eur") @db.VarChar(3)
+
+  // Refund details
+  status      StripeRefundStatus      @default(PENDING)
+  refund_type StripeRefundType // FULL or PARTIAL
+  destination StripeRefundDestination // CARD or BALANCE
+
+  // Reason
+  reason      String? @db.VarChar(100) // Stripe reason code
+  reason_text String? @db.VarChar(500) // Custom reason text
+
+  // If destination is BALANCE, link to credit transaction
+  credit_transaction_id String? @db.VarChar(36)
+
+  // Timestamps
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  updated_at   DateTime  @updatedAt @db.Timestamp(6)
+  succeeded_at DateTime? @db.Timestamp(6)
+  failed_at    DateTime? @db.Timestamp(6)
+
+  // Who initiated
+  initiated_by_id String? @db.VarChar(36)
+
+  // Error tracking
+  last_error_code    String? @db.VarChar(100)
+  last_error_message String? @db.VarChar(500)
+
+  // Relations
+  stripe_payment_intent StripePaymentIntent @relation("StripePaymentIntentRefunds", fields: [stripe_payment_intent_id], references: [id])
+  initiated_by          Account?            @relation("StripeRefundInitiator", fields: [initiated_by_id], references: [id], onDelete: SetNull)
+
+  @@index([stripe_payment_intent_id])
+  @@index([status])
+  @@index([created_at])
+  @@map("stripe_refunds")
+}
+
+/// Webhook events for idempotent processing
+model StripeWebhookEvent {
+  id              String  @id @default(uuid()) @db.VarChar(36)
+  stripe_event_id String  @unique @db.VarChar(50) // evt_xxx from Stripe
+  event_type      String  @db.VarChar(100) // payment_intent.succeeded, etc.
+  api_version     String? @db.VarChar(20) // Stripe API version
+
+  // Processing status
+  processed    Boolean   @default(false)
+  processed_at DateTime? @db.Timestamp(6)
+  attempts     Int       @default(0)
+
+  // Payload (stored for debugging/replay)
+  payload Json // Full webhook payload
+
+  // Error tracking
+  last_error String? @db.VarChar(1000)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  @@index([event_type])
+  @@index([processed])
+  @@index([created_at])
+  @@map("stripe_webhook_events")
+}
+
+model Notification {
+  id          String               @id @default(uuid()) @db.VarChar(36)
+  account_id  String
+  type        NotificationType
+  title       String               @db.VarChar(200)
+  message     String
+  priority    NotificationPriority @default(NORMAL)
+  entity_type String?              @db.VarChar(50)
+  entity_id   String?              @db.VarChar(100)
+  action_url  String?              @db.VarChar(500)
+  metadata    Json?
+  is_read     Boolean              @default(false)
+  read_at     DateTime?            @db.Timestamp(6)
+  is_archived Boolean              @default(false)
+  archived_at DateTime?            @db.Timestamp(6)
+  created_at  DateTime             @default(now()) @db.Timestamp(6)
+  updated_at  DateTime             @updatedAt @db.Timestamp(6)
+  expires_at  DateTime?            @db.Timestamp(6)
+  account     Account              @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, is_read, created_at])
+  @@index([account_id, type, is_read])
+  @@index([created_at])
+  @@index([expires_at])
+  @@map("notifications")
+}
+
+model LicensePrerequisite {
+  id                String    @id @default(uuid()) @db.VarChar(36)
+  target_class_id   String
+  required_class_id String?
+  min_age           Int
+  exam_min_age      Int
+  min_months_held   Int?
+  notes             String?   @db.VarChar(500)
+  created_at        DateTime  @default(now()) @db.Timestamp(6)
+  updated_at        DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at        DateTime? @db.Timestamp(6)
+  allows_bf17       Boolean   @default(false)
+  is_active         Boolean   @default(true)
+  required_class    Class?    @relation("PrerequisiteRequired", fields: [required_class_id], references: [id])
+  target_class      Class     @relation("PrerequisiteTarget", fields: [target_class_id], references: [id])
+
+  @@unique([target_class_id, required_class_id])
+  @@index([target_class_id])
+  @@index([is_active])
+  @@map("license_prerequisites")
+}
+
+model LicenseCreditRule {
+  id              String            @id @default(uuid()) @db.VarChar(36)
+  source_class_id String
+  target_class_id String
+  training_type   TrainingHoursType
+  credit_type     CreditRuleType
+  credit_value    Float
+  min_months_held Int?
+  description     String?           @db.VarChar(500)
+  created_at      DateTime          @default(now()) @db.Timestamp(6)
+  updated_at      DateTime          @updatedAt @db.Timestamp(6)
+  deleted_at      DateTime?         @db.Timestamp(6)
+  is_active       Boolean           @default(true)
+  source_class    Class             @relation("CreditRuleSource", fields: [source_class_id], references: [id])
+  target_class    Class             @relation("CreditRuleTarget", fields: [target_class_id], references: [id])
+
+  @@unique([source_class_id, target_class_id, training_type])
+  @@index([source_class_id])
+  @@index([target_class_id])
+  @@index([is_active])
+  @@map("license_credit_rules")
+}
+
+model StudentExistingLicense {
+  id                String                    @id @default(uuid()) @db.VarChar(36)
+  student_id        String
+  class_id          String
+  license_number    String?                   @db.VarChar(50)
+  issue_date        DateTime                  @db.Date
+  expiry_date       DateTime?                 @db.Date
+  issuing_authority String?                   @db.VarChar(100)
+  verified_at       DateTime?                 @db.Timestamp(6)
+  created_at        DateTime                  @default(now()) @db.Timestamp(6)
+  updated_at        DateTime                  @updatedAt @db.Timestamp(6)
+  deleted_at        DateTime?                 @db.Timestamp(6)
+  is_bf17           Boolean                   @default(false)
+  rejection_reason  String?                   @db.VarChar(500)
+  restrictions      String?                   @db.VarChar(200)
+  status            LicenseVerificationStatus @default(PENDING)
+  verified_by       String?
+  file_id           String?
+  class             Class                     @relation("ExistingLicenseClass", fields: [class_id], references: [id])
+  file              File?                     @relation("ExistingLicenseFile", fields: [file_id], references: [id])
+  student           Student                   @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  verifier          Account?                  @relation("LicenseVerifier", fields: [verified_by], references: [id])
+
+  @@unique([student_id, class_id])
+  @@index([student_id])
+  @@index([status])
+  @@map("student_existing_licenses")
+}
+
+model StudentComplianceDocument {
+  id                 String                   @id @default(uuid()) @db.VarChar(36)
+  student_id         String
+  document_type      ComplianceDocumentType
+  status             ComplianceDocumentStatus @default(PENDING_SUBMISSION)
+  file_id            String?
+  issue_date         DateTime                 @db.Date
+  expiry_date        DateTime?                @db.Date
+  verified_at        DateTime?                @db.Timestamp(6)
+  rejection_reason   String?                  @db.VarChar(500)
+  notes              String?                  @db.VarChar(500)
+  created_at         DateTime                 @default(now()) @db.Timestamp(6)
+  updated_at         DateTime                 @updatedAt @db.Timestamp(6)
+  deleted_at         DateTime?                @db.Timestamp(6)
+  certificate_number String?                  @db.VarChar(50)
+  issuer_name        String?                  @db.VarChar(100)
+  verified_by        String?
+  file               File?                    @relation("ComplianceDocumentFile", fields: [file_id], references: [id])
+  student            Student                  @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  verifier           Account?                 @relation("ComplianceVerifier", fields: [verified_by], references: [id])
+
+  @@index([student_id])
+  @@index([document_type])
+  @@index([status])
+  @@index([expiry_date])
+  @@map("student_compliance_documents")
+}
+
+model StudentExam {
+  id              String             @id @default(uuid()) @db.VarChar(36)
+  student_id      String
+  class_id        String
+  instructor_id   String?            @db.VarChar(10) // Instructor assigned to student at time of exam
+  exam_type       ExamType
+  attempt_number  Int                @default(1)
+  scheduled_date  DateTime           @db.Timestamp(6)
+  result          ExamResult?
+  created_at      DateTime           @default(now()) @db.Timestamp(6)
+  updated_at      DateTime           @updatedAt @db.Timestamp(6)
+  deleted_at      DateTime?          @db.Timestamp(6)
+  actual_date     DateTime?          @db.Timestamp(6)
+  exam_location   String?            @db.VarChar(200)
+  examiner_name   String?            @db.VarChar(100)
+  fee_amount      Decimal?           @db.Decimal(10, 2)
+  fee_paid        Boolean            @default(false)
+  notes           String?            @db.VarChar(500)
+  test_planner_id String?            @db.VarChar(20)
+  class           Class              @relation("ExamClass", fields: [class_id], references: [id])
+  instructor      DrivingInstructor? @relation("InstructorExams", fields: [instructor_id], references: [id])
+  student         Student            @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  test_planner    TestPlanner?       @relation(fields: [test_planner_id], references: [id])
+
+  @@index([student_id])
+  @@index([class_id])
+  @@index([instructor_id])
+  @@index([exam_type])
+  @@index([scheduled_date])
+  @@index([test_planner_id])
+  @@map("student_exams")
+}
+
+model LicenseApplication {
+  id                  String            @id @default(uuid()) @db.VarChar(36)
+  student_id          String
+  class_id            String
+  status              ApplicationStatus @default(NOT_STARTED)
+  submission_date     DateTime?         @db.Date
+  approval_date       DateTime?         @db.Date
+  expiry_date         DateTime?         @db.Date
+  rejection_reason    String?           @db.VarChar(500)
+  authority_reference String?           @db.VarChar(50)
+  notes               String?           @db.VarChar(500)
+  created_at          DateTime          @default(now()) @db.Timestamp(6)
+  updated_at          DateTime          @updatedAt @db.Timestamp(6)
+  deleted_at          DateTime?         @db.Timestamp(6)
+  class               Class             @relation("ApplicationClass", fields: [class_id], references: [id])
+  student             Student           @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@unique([student_id, class_id])
+  @@index([student_id])
+  @@index([status])
+  @@map("license_applications")
+}
+
+model InvoiceAuditLog {
+  id              String          @id
+  invoice_id      String
+  action          String          @db.VarChar(50)
+  field_changes   Json?
+  performed_by    String?
+  performed_at    DateTime        @default(now()) @db.Timestamp(6)
+  ip_address      String?         @db.VarChar(45)
+  user_agent      String?         @db.VarChar(500)
+  TrainingInvoice TrainingInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+
+  @@index([invoice_id, performed_at])
+}
+
+model coupon_redemptions {
+  id                String             @id @db.VarChar(36)
+  coupon_id         String
+  student_id        String
+  transaction_id    String?            @unique
+  discount_applied  Decimal            @db.Decimal(10, 2)
+  redeemed_at       DateTime           @default(now()) @db.Timestamp(6)
+  coupons           coupons            @relation(fields: [coupon_id], references: [id])
+  Student           Student            @relation(fields: [student_id], references: [id])
+  CreditTransaction CreditTransaction? @relation(fields: [transaction_id], references: [id])
+
+  @@index([coupon_id])
+  @@index([student_id])
+}
+
+model coupons {
+  id                    String               @id @db.VarChar(36)
+  code                  String               @unique @db.VarChar(50)
+  name                  String               @db.VarChar(100)
+  description           String?              @db.VarChar(500)
+  discount_type         DiscountType
+  discount_value        Decimal              @db.Decimal(10, 2)
+  applicable_categories CoverageCategory[]
+  class_ids             String[]
+  min_purchase_amount   Decimal?             @db.Decimal(10, 2)
+  max_discount_amount   Decimal?             @db.Decimal(10, 2)
+  max_uses              Int?
+  max_uses_per_student  Int?
+  current_uses          Int                  @default(0)
+  valid_from            DateTime             @db.Timestamp(6)
+  valid_until           DateTime?            @db.Timestamp(6)
+  is_active             Boolean              @default(true)
+  created_at            DateTime             @default(now()) @db.Timestamp(6)
+  updated_at            DateTime?
+  deleted_at            DateTime?            @db.Timestamp(6)
+  coupon_redemptions    coupon_redemptions[]
+  invoice_line_items    invoice_line_items[]
+
+  @@index([code, is_active])
+  @@index([valid_from, valid_until])
+}
+
+model invoice_line_items {
+  id                 String           @id @db.VarChar(36)
+  invoice_id         String
+  description        String           @db.VarChar(500)
+  category           CoverageCategory @default(ALL)
+  quantity           Int              @default(1)
+  unit_price         Decimal          @db.Decimal(10, 2)
+  tax_rate           Decimal          @default(0.19) @db.Decimal(5, 4)
+  line_total         Decimal          @db.Decimal(10, 2)
+  line_tax           Decimal          @db.Decimal(10, 2)
+  appointment_id     String?
+  price_list_item_id String?
+  class_id           String?
+  coupon_id          String?
+  discount_amount    Decimal?         @db.Decimal(10, 2)
+  created_at         DateTime         @default(now()) @db.Timestamp(6)
+  updated_at         DateTime?
+  coupons            coupons?         @relation(fields: [coupon_id], references: [id])
+  TrainingInvoice    TrainingInvoice  @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+
+  @@index([category])
+  @@index([invoice_id])
+}
+
+model payment_reminders {
+  id                     String          @id @db.VarChar(36)
+  invoice_id             String
+  student_id             String?
+  benefactor_id          String?
+  reminder_type          ReminderType
+  sent_at                DateTime        @default(now()) @db.Timestamp(6)
+  sent_to_email          String          @db.VarChar(100)
+  email_sent             Boolean         @default(false)
+  email_error            String?         @db.VarChar(500)
+  booking_restricted     Boolean         @default(false)
+  restriction_applied_at DateTime?       @db.Timestamp(6)
+  restriction_lifted_at  DateTime?       @db.Timestamp(6)
+  created_at             DateTime        @default(now()) @db.Timestamp(6)
+  TrainingInvoice        TrainingInvoice @relation(fields: [invoice_id], references: [id])
+  Student                Student?        @relation(fields: [student_id], references: [id])
+
+  @@index([invoice_id, reminder_type])
+  @@index([student_id, sent_at])
+}
+
+model student_benefactor_configs {
+  id                  String       @id @db.VarChar(36)
+  student_id          String
+  benefactor_id       String
+  coverage_type       CoverageType @default(FULL)
+  coverage_percentage Decimal?     @db.Decimal(5, 2)
+  fixed_amount        Decimal?     @db.Decimal(10, 2)
+  max_amount          Decimal?     @db.Decimal(10, 2)
+  category_rules      Json?
+  priority            Int          @default(1)
+  valid_from          DateTime     @default(now()) @db.Timestamp(6)
+  valid_until         DateTime?    @db.Timestamp(6)
+  is_active           Boolean      @default(true)
+  total_covered       Decimal      @default(0.00) @db.Decimal(10, 2)
+  created_at          DateTime     @default(now()) @db.Timestamp(6)
+  updated_at          DateTime?
+  deleted_at          DateTime?    @db.Timestamp(6)
+  Benefactor          Benefactor   @relation(fields: [benefactor_id], references: [id])
+  Student             Student      @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@unique([student_id, benefactor_id])
+  @@index([benefactor_id, is_active])
+  @@index([student_id, is_active])
+}
+
+model InstructorBookingSettings {
+  id                   String            @id @default(uuid()) @db.VarChar(36)
+  instructor_id        String            @unique
+  auto_approve         Boolean           @default(false)
+  request_expiry_hours Int               @default(24)
+  booking_window_days  Int               @default(14)
+  min_notice_hours     Int               @default(0)
+  created_at           DateTime          @default(now()) @db.Timestamp(6)
+  updated_at           DateTime          @updatedAt @db.Timestamp(6)
+  deleted_at           DateTime?         @db.Timestamp(6)
+  instructor           DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+
+  @@index([instructor_id])
+  @@map("instructor_booking_settings")
+}
+
+model InstructorMobileSettings {
+  id                         String            @id @default(uuid()) @db.VarChar(36)
+  instructor_id              String            @unique @db.VarChar(10)
+
+  // Access Control Toggles
+  mobile_access_enabled      Boolean           @default(true)
+  push_notifications_enabled Boolean           @default(true)
+  availability_self_edit     Boolean           @default(true)
+  student_contact_visible    Boolean           @default(true)
+
+  // App Feature Restrictions
+  lesson_management_mode     String            @default("FULL") @db.VarChar(20)
+  document_access_enabled    Boolean           @default(true)
+  offline_caching_enabled    Boolean           @default(true)
+
+  created_at                 DateTime          @default(now()) @db.Timestamp(6)
+  updated_at                 DateTime?         @updatedAt @db.Timestamp(6)
+
+  instructor                 DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+
+  @@map("instructor_mobile_settings")
+}
+
+model AvailabilityOverride {
+  id            String                   @id @default(uuid()) @db.VarChar(36)
+  instructor_id String
+  date          DateTime                 @db.Date
+  type          AvailabilityOverrideType
+  from_time     String?                  @db.VarChar(10)
+  till_time     String?                  @db.VarChar(10)
+  reason        String?                  @db.VarChar(500)
+  created_at    DateTime                 @default(now()) @db.Timestamp(6)
+  updated_at    DateTime                 @updatedAt @db.Timestamp(6)
+  deleted_at    DateTime?                @db.Timestamp(6)
+  block_reason  BlockReason?
+  instructor    DrivingInstructor        @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+
+  @@index([instructor_id, date])
+  @@index([date, type])
+  @@map("availability_overrides")
+}
+
+model BookingRequest {
+  id                           String                  @id @default(uuid()) @db.VarChar(36)
+  student_id                   String
+  instructor_id                String
+  class_id                     String
+  product_id                   String?
+  lesson_type                  String                  @db.VarChar(50)
+  requested_start              DateTime                @db.Timestamp(6)
+  requested_end                DateTime                @db.Timestamp(6)
+  pickup_location              String?                 @db.VarChar(200)
+  notes                        String?                 @db.VarChar(500)
+  status                       BookingRequestStatus    @default(PENDING)
+  price                        Decimal                 @db.Decimal(10, 2)
+  expires_at                   DateTime                @db.Timestamp(6)
+  approved_start               DateTime?               @db.Timestamp(6)
+  approved_end                 DateTime?               @db.Timestamp(6)
+  approved_lesson_type         String?                 @db.VarChar(50)
+  vehicle_id                   String?
+  instructor_notes             String?                 @db.VarChar(500)
+  rejection_reason             String?                 @db.VarChar(500)
+  responded_at                 DateTime?               @db.Timestamp(6)
+  appointment_id               String?                 @unique
+  created_at                   DateTime                @default(now()) @db.Timestamp(6)
+  updated_at                   DateTime                @updatedAt @db.Timestamp(6)
+  deleted_at                   DateTime?               @db.Timestamp(6)
+  rejection_reason_enum        RejectionReason?
+  initiated_by                 BookingRequestInitiator @default(STUDENT)
+  is_reschedule                Boolean                 @default(false)
+  original_appointment_id      String?
+  original_end                 DateTime?               @db.Timestamp(6)
+  original_start               DateTime?               @db.Timestamp(6)
+  // Admin-initiated request fields
+  requires_instructor_approval Boolean?                @default(false)
+  requires_student_approval    Boolean?                @default(false)
+  instructor_approved_at       DateTime?               @db.Timestamp(6)
+  student_approved_at          DateTime?               @db.Timestamp(6)
+  rejected_by                  ApproverRole?
+  created_by_account_id        String?
+  appointment                  TrainingAppointment?    @relation("BookingRequestAppointment", fields: [appointment_id], references: [id])
+  created_by_account           Account?                @relation("AdminCreatedRequests", fields: [created_by_account_id], references: [id])
+  class                        Class                   @relation(fields: [class_id], references: [id])
+  instructor                   DrivingInstructor       @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+  original_appointment         TrainingAppointment?    @relation("RescheduleRequest", fields: [original_appointment_id], references: [id])
+  product                      PriceListEntryType?     @relation(fields: [product_id], references: [id])
+  student                      Student                 @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  vehicle                      Vehicle?                @relation(fields: [vehicle_id], references: [id])
+
+  @@index([student_id, status])
+  @@index([instructor_id, status])
+  @@index([status, expires_at])
+  @@index([created_at])
+  @@index([original_appointment_id])
+  @@map("booking_requests")
+}
+
+model CancellationRequest {
+  id                  String                    @id @default(uuid()) @db.VarChar(36)
+  appointment_id      String
+  requested_by_id     String
+  reason              String                    @db.VarChar(500)
+  status              CancellationRequestStatus @default(PENDING)
+  instructor_response String?                   @db.VarChar(500)
+  refund_granted      Boolean?
+  responded_at        DateTime?                 @db.Timestamp(6)
+  created_at          DateTime                  @default(now()) @db.Timestamp(6)
+  updated_at          DateTime                  @updatedAt @db.Timestamp(6)
+  deleted_at          DateTime?                 @db.Timestamp(6)
+  appointment         TrainingAppointment       @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
+
+  @@index([appointment_id])
+  @@index([requested_by_id])
+  @@index([status])
+  @@map("cancellation_requests")
+}
+
+model PushToken {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  account_id String
+  token      String   @db.VarChar(200)
+  platform   String?  @db.VarChar(20)
+  device_id  String?  @db.VarChar(100)
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+  account    Account  @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@unique([account_id, token])
+  @@index([account_id, is_active])
+  @@index([token])
+  @@map("push_tokens")
+}
+
+/// Stores user notification preferences for push, email, and SMS channels
+model NotificationPreference {
+  id         String  @id @default(uuid()) @db.VarChar(36)
+  account_id String  @unique
+  account    Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  // Master toggles per channel
+  push_enabled  Boolean @default(true)
+  email_enabled Boolean @default(true)
+  sms_enabled   Boolean @default(false) // Disabled by default until Twilio ready
+
+  // Push notification preferences
+  push_upcoming_lessons     Boolean @default(true) // 24h lesson reminders
+  push_lesson_confirmations Boolean @default(true) // Booking approved/rejected
+  push_schedule_changes     Boolean @default(true) // Cancellations/reschedules
+  push_platform_updates     Boolean @default(true) // System announcements
+
+  // Email notification preferences
+  email_upcoming_lessons     Boolean @default(true)
+  email_lesson_confirmations Boolean @default(true)
+  email_schedule_changes     Boolean @default(true)
+  email_platform_updates     Boolean @default(true)
+
+  // SMS notification preferences (UI only - no sending until Twilio integrated)
+  sms_upcoming_lessons     Boolean @default(false)
+  sms_lesson_confirmations Boolean @default(false)
+  sms_schedule_changes     Boolean @default(false)
+  sms_platform_updates     Boolean @default(false)
+
+  // In-app notification preferences (notification center / bell icon)
+  inapp_enabled              Boolean @default(true)
+  inapp_upcoming_lessons     Boolean @default(true)
+  inapp_lesson_confirmations Boolean @default(true)
+  inapp_schedule_changes     Boolean @default(true)
+  inapp_platform_updates     Boolean @default(true)
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  @@index([account_id])
+  @@map("notification_preferences")
+}
+
+// ============================================================
+// Two-Factor Authentication Models
+// ============================================================
+
+/// Stores encrypted TOTP secrets for authenticator app 2FA
+model TwoFactorSecret {
+  id               String          @id @default(uuid()) @db.VarChar(36)
+  account_id       String          @unique
+  encrypted_secret String          @db.VarChar(500)
+  method           TwoFactorMethod @default(TOTP)
+  verified_at      DateTime?       @db.Timestamp(6)
+  enabled_at       DateTime?       @db.Timestamp(6)
+  created_at       DateTime        @default(now()) @db.Timestamp(6)
+  updated_at       DateTime        @updatedAt @db.Timestamp(6)
+  account          Account         @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id])
+  @@map("two_factor_secrets")
+}
+
+/// Stores hashed backup codes for 2FA recovery
+model TwoFactorBackupCode {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  account_id String
+  code_hash  String    @db.VarChar(100)
+  used_at    DateTime? @db.Timestamp(6)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  account    Account   @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id])
+  @@map("two_factor_backup_codes")
+}
+
+/// Stores temporary email OTP codes for 2FA verification
+model TwoFactorEmailOtp {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  account_id String
+  code_hash  String    @db.VarChar(100)
+  expires_at DateTime  @db.Timestamp(6)
+  attempts   Int       @default(0)
+  used_at    DateTime? @db.Timestamp(6)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  account    Account   @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, expires_at])
+  @@map("two_factor_email_otps")
+}
+
+model StudentInstructorRequest {
+  id                       String                         @id @default(uuid()) @db.VarChar(36)
+  student_id               String
+  requesting_instructor_id String
+  current_instructor_id    String?
+  reason                   StudentRequestReason
+  reason_text              String?                        @db.VarChar(500)
+  status                   StudentInstructorRequestStatus @default(PENDING)
+  responded_by             String?
+  responded_at             DateTime?                      @db.Timestamp(6)
+  rejection_reason         StudentRequestRejection?
+  rejection_text           String?                        @db.VarChar(500)
+  escalated_at             DateTime?                      @db.Timestamp(6)
+  escalation_reason        String?                        @db.VarChar(200)
+  created_at               DateTime                       @default(now()) @db.Timestamp(6)
+  updated_at               DateTime                       @updatedAt @db.Timestamp(6)
+  deleted_at               DateTime?                      @db.Timestamp(6)
+  current_instructor       DrivingInstructor?             @relation("CurrentInstructor", fields: [current_instructor_id], references: [id])
+  requesting_instructor    DrivingInstructor              @relation("RequestingInstructor", fields: [requesting_instructor_id], references: [id], onDelete: Cascade)
+  student                  Student                        @relation("StudentRequests", fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id, status])
+  @@index([requesting_instructor_id, status])
+  @@index([current_instructor_id, status])
+  @@index([status, created_at])
+  @@index([escalated_at])
+  @@map("student_instructor_requests")
+}
+
+// ============================================================
+// Lesson Rating Model
+// ============================================================
+
+/// Stores student ratings and feedback for completed lessons
+model LessonRating {
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  rating         Int // 1-5 stars
+  feedback       String?  @db.VarChar(1000)
+  appointment_id String   @unique
+  student_id     String
+  instructor_id  String
+  skipped_count  Int      @default(0)
+  created_at     DateTime @default(now()) @db.Timestamp(6)
+  updated_at     DateTime @updatedAt @db.Timestamp(6)
+
+  appointment TrainingAppointment @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
+  student     Student             @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  instructor  DrivingInstructor   @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id])
+  @@index([instructor_id])
+  @@index([rating])
+  @@index([created_at])
+  @@map("lesson_ratings")
+}
+
 enum Day {
-  Montag
-  Dienstag
-  Mittwoch
-  Donnerstag
-  Freitag
-  Samstag
-  Sonntag
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
 }
 
 enum InvoiceStatus {
@@ -992,6 +2399,13 @@ enum TrainingAppointmentStatus {
   PENDING
   PASSED
   FAILED
+  IN_PROGRESS
+  NO_SHOW
+}
+
+enum CancelledByRole {
+  STUDENT
+  INSTRUCTOR
 }
 
 enum Action {
@@ -1001,12 +2415,19 @@ enum Action {
 }
 
 enum LessonStatus {
-  GEPLANT
-  ABGESCHLOSSEN
-  VERPASST
-  ABGESAGT
-  VERSCHOBEN
-  ARCHIVIERT
+  SCHEDULED
+  COMPLETED
+  MISSED
+  CANCELLED
+  RESCHEDULED
+  ARCHIVED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+  PENDING
 }
 
 enum PaymentType {
@@ -1018,29 +2439,65 @@ enum CreditTransactionType {
   TOP_UP
   DEDUCTION
   ADJUSTMENT
+  REFUND
 }
 
 enum UserStatus {
-  AKTIV
-  DEAKTIVIERT
-  AUSSTEHEND
+  ACTIVE
+  DEACTIVATED
+  PENDING
+}
+
+enum StudentStatus {
+  ACTIVE // Aktiv - Currently training
+  INACTIVE // Inaktiv - Temporarily paused
+  QUIT // Abgebrochen - Left voluntarily
+  TRANSFERRED_OUT // Wechsel (ausgehend) - Transferred to another school
+  TRANSFERRED_IN // Wechsel (eingehend) - Came from another school
+  COMPLETED // Abgeschlossen - Finished training
+  SUSPENDED // Gesperrt - Account suspended
+  ARCHIVED // Archiviert - Historical record
+}
+
+enum TrainingCourseStatus {
+  UPCOMING
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum VehicleStatus {
+  ACTIVE
+  IN_MAINTENANCE
+  ARCHIVED
+}
+
+enum InstructorStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum PriceListItemStatus {
+  ACTIVE
+  ARCHIVED
 }
 
 enum PriceListEntryCategory {
-  THEORIE
-  PRAXIS
-  SONDERFAHRT
-  GEBÜHR
-  VERMISST
+  THEORY
+  PRACTICE
+  SPECIAL_TRIP
+  FEE
+  MISSING
   MATERIAL
-  SONSTIGE
-  PRÜFUNG
+  OTHER
+  EXAM
 }
 
 enum EntityType {
   USER
   STUDENT
   INSTRUCTOR
+  BUSINESS
 }
 
 enum DocumentTemplateStatus {
@@ -1059,17 +2516,34 @@ enum StudentDocumentStatus {
   EXPIRED
 }
 
+enum BulkRegenerationStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum DocumentSignSessionStatus {
+  ACTIVE
+  IN_USE
+  USED
+  INVALIDATED
+  EXPIRED
+}
+
 enum DocumentType {
-  AUSBILDUNGSVERTRAG
-  AGB
+  TRAINING_CONTRACT
+  TERMS_AND_CONDITIONS
+  TRAINING_CERTIFICATE
+  EXAM_APPLICATION
+  DATA_PROTECTION
+  CONSENT_FORM
+  COST_ESTIMATE
+  CERTIFICATE
+  EXCUSE_LETTER
   AUSBILDUNGSNACHWEIS
-  PRUEFUNGSANTRAG
-  DATENSCHUTZ
-  EINVERSTAENDNISERKLAERUNG
-  KOSTENVORANSCHLAG
-  RECHNUNG
-  BESCHEINIGUNG
-  SONSTIGES
+  OTHER
 }
 
 enum DocumentPriority {
@@ -1079,33 +2553,1971 @@ enum DocumentPriority {
   URGENT
 }
 
-model DocumentLayoutConfiguration {
-  id                    String    @id @default(uuid()) @db.VarChar(36)
-  logo_file_id          String?
-  logo_type             LogoType? @default(SQUARE)
-  logo_position         LogoPosition @default(TOP_LEFT)
-  page_margins          Json      // { top: 72, right: 72, bottom: 72, left: 72 } - in points
-  created_at            DateTime  @default(now())
-  updated_at            DateTime? @updatedAt
-  deleted_at            DateTime?
-  
-  // Relations
-  logo_file             File?     @relation("DocumentLayoutLogo", fields: [logo_file_id], references: [id])
-  
-  @@index([created_at])
-}
-
 enum LogoType {
-  SQUARE      // 1:1 ratio - ideal for logos, icons
-  HORIZONTAL  // landscape - wider than tall  
-  VERTICAL    // portrait - taller than wide
+  SQUARE
+  HORIZONTAL
+  VERTICAL
 }
 
 enum LogoPosition {
   TOP_LEFT
   TOP_CENTER
   TOP_RIGHT
-  HEADER_LEFT    // Within header template
-  HEADER_CENTER  // Within header template  
-  HEADER_RIGHT   // Within header template
+  HEADER_LEFT
+  HEADER_CENTER
+  HEADER_RIGHT
+}
+
+enum NotificationType {
+  SYSTEM
+  DOCUMENT
+  APPOINTMENT
+  PAYMENT
+  STUDENT
+  INSTRUCTOR
+  COURSE
+  EXAM
+  WARNING
+  SUCCESS
+  ERROR
+  INFO
+  SECURITY_ALERT
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TrainingHoursType {
+  THEORY
+  PRACTICAL
+  SPECIAL_HIGHWAY
+  SPECIAL_RURAL
+  SPECIAL_NIGHT
+  SIMULATOR
+  BASIC_DRIVING_TASK
+  PRACTICE_TYPE1
+  PRACTICE_TYPE2
+  MANUAL_TRANSMISSION
+  MANUAL_COMPETENCY
+  TEST_DRIVE
+  OBSERVATION
+  PRACTICAL_EXERCISE
+  EXAM_DRIVE
+  MISSED_LESSON
+  OTHER
+}
+
+enum TrainingProgressStatus {
+  PREREQUISITE_PENDING
+  NOT_STARTED
+  IN_PROGRESS
+  READY_FOR_EXAM
+  EXAM_SCHEDULED
+  COMPLETED
+  ARCHIVED
+}
+
+enum ComplianceDocumentType {
+  FIRST_AID
+  EYE_TEST_GROUP1
+  EYE_TEST_GROUP2
+  MEDICAL_EXAM
+  BIOMETRIC_PHOTO
+}
+
+enum ComplianceDocumentStatus {
+  PENDING_SUBMISSION
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+  EXPIRED
+}
+
+enum ExamType {
+  THEORY
+  PRACTICAL
+}
+
+enum ExamResult {
+  PASSED
+  FAILED
+  CANCELLED
+  NO_SHOW
+}
+
+enum CreditRuleType {
+  REDUCE_HOURS
+  REDUCE_PERCENT
+  WAIVE
+}
+
+enum ApplicationStatus {
+  NOT_STARTED
+  DOCUMENTS_PENDING
+  SUBMITTED
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum LicenseVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum CoverageCategory {
+  THEORY
+  PRACTICE
+  SPECIAL_TRIP
+  FEE
+  EXAM
+  MATERIAL
+  ALL
+}
+
+enum CoverageType {
+  FULL
+  PERCENTAGE
+  FIXED_AMOUNT
+  CATEGORY_SPECIFIC
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+enum InvoiceType {
+  REGISTRATION // Anmelderechnung - registration fees
+  ADVANCE_PAYMENT // Vorauszahlung - credit top-ups
+  SERVICE // Leistungsrechnung - lessons/exams
+  CREDIT_NOTE // Gutschrift - credit note/refund
+  STATEMENT // Kontoauszug - account statement
+  RECEIPT // Quittung - payment received confirmation
+}
+
+enum ReminderType {
+  FIRST_REMINDER
+  SECOND_REMINDER
+  THIRD_REMINDER
+  FINAL_NOTICE
+}
+
+enum BookingRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum BookingRequestInitiator {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
+
+enum ApproverRole {
+  INSTRUCTOR
+  STUDENT
+}
+
+enum CancellationRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AvailabilityOverrideType {
+  BLOCK
+  ADDITION
+}
+
+enum BlockReason {
+  VACATION
+  SICK_LEAVE
+  PERSONAL_DAY
+  TRAINING
+  PUBLIC_HOLIDAY
+  OTHER
+  LUNCH_BREAK
+  APPOINTMENT
+  BREAK
+  LATE_START
+  EARLY_FINISH
+  VEHICLE_UNAVAILABLE
+  THEORY_ONLY
+}
+
+enum RejectionReason {
+  NOT_AVAILABLE
+  CHOOSE_DIFFERENT_TIME
+  VEHICLE_NOT_AVAILABLE
+  OTHER_PRIORITY
+  STUDENT_NOT_READY
+  WEATHER_CONDITIONS
+  PERSONAL_REASONS
+  OTHER
+}
+
+enum PaymentTiming {
+  IMMEDIATE
+  DEFERRED
+}
+
+enum StudentInstructorRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  ESCALATED
+}
+
+enum StudentRequestReason {
+  SCHEDULE_CONFLICT
+  STUDENT_PREFERENCE
+  LANGUAGE_BARRIER
+  TEACHING_STYLE
+  LOCATION_PROXIMITY
+  AVAILABILITY
+  SPECIALIZATION
+  OTHER
+}
+
+enum StudentRequestRejection {
+  WORKLOAD_FULL
+  SCHEDULE_CONFLICT
+  CLASS_MISMATCH
+  STUDENT_NOT_READY
+  PERSONAL_REASONS
+  OTHER
+}
+
+enum TwoFactorMethod {
+  TOTP
+  EMAIL
+}
+
+// ==========================================
+// Data Retention Configuration
+// ==========================================
+
+model DataRetentionConfig {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Entity identification
+  entity_name  String @unique @db.VarChar(100) // e.g., "User", "Student", "Invoice"
+  display_name String @db.VarChar(100) // Human-readable name for UI
+
+  // Categorization
+  category String @db.VarChar(50) // "user", "financial", "operational", "audit"
+
+  // Retention periods (in days)
+  soft_delete_days Int  @default(90) // Days before permanent deletion
+  archive_days     Int? // Optional: days before archiving (null = no archiving)
+
+  // Legal requirements
+  min_retention_days Int     @default(0) // Minimum legal retention (e.g., 3650 for 10 years)
+  legal_basis        String? @db.VarChar(500) // GDPR article or law reference
+
+  // Behavior flags
+  allow_hard_delete      Boolean @default(false) // Allow immediate hard delete if no mutations
+  requires_anonymization Boolean @default(false) // Anonymize before delete (for GDPR)
+
+  // Access control - who can perform deletion (permission name, null = SUPER_ADMIN only)
+  delete_permission String? @db.VarChar(100)
+
+  // Audit
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  updated_by String?  @db.VarChar(36) // Account ID who last modified
+
+  @@map("data_retention_configs")
+}
+
+model DataRetentionLog {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Entity reference
+  entity_name String @db.VarChar(100)
+  entity_id   String @db.VarChar(36)
+
+  // Action taken
+  action String @db.VarChar(50) // "SOFT_DELETED", "HARD_DELETED", "ANONYMIZED", "RESTORED"
+
+  // Timing
+  deleted_at DateTime // When soft-deleted
+  purged_at  DateTime? // When permanently removed (null if still soft-deleted)
+
+  // Configuration at time of action
+  retention_days Int // Configured retention at time of deletion
+
+  // Context
+  metadata   Json? // Additional context (reason, related records count, etc.)
+  deleted_by String? @db.VarChar(36) // Account ID who performed the action
+
+  // Audit
+  created_at DateTime @default(now())
+
+  @@index([entity_name, deleted_at])
+  @@index([purged_at])
+  @@index([entity_name, entity_id])
+  @@map("data_retention_logs")
+}
+
+model DataRetentionHold {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  entity_name String    @db.VarChar(100)
+  entity_id   String?   @db.VarChar(36) // null = hold on ALL entities of this type
+  reason      String    @db.VarChar(500)
+  placed_by   String    @db.VarChar(36)
+  placed_at   DateTime  @default(now())
+  released_at DateTime?
+  released_by String?   @db.VarChar(36)
+  notes       String?   @db.Text
+
+  @@index([entity_name, entity_id])
+  @@index([released_at])
+  @@map("data_retention_holds")
+}
+
+enum DataRetentionAction {
+  SOFT_DELETED
+  HARD_DELETED
+  ANONYMIZED
+  RESTORED
+  ARCHIVED
+}
+
+// Payment Collection Wizard - Payment Record Status
+enum PaymentRecordStatus {
+  COMPLETED
+  VOIDED
+}
+
+// Receipt Types (German compliance)
+enum ReceiptType {
+  QUITTUNG // German receipt for cash/card
+  RECEIPT // English receipt
+}
+
+// ============================================================
+// Stripe Payment Integration Enums
+// ============================================================
+
+// Status of a Stripe PaymentIntent
+enum StripePaymentStatus {
+  PENDING // Created but not yet processed
+  PROCESSING // Payment is being processed
+  REQUIRES_ACTION // Needs customer action (3DS, etc.)
+  REQUIRES_CONFIRMATION // Needs server-side confirmation
+  SUCCEEDED // Payment successful
+  FAILED // Payment failed
+  CANCELED // Payment was canceled
+}
+
+// Type of Stripe payment collection
+enum StripePaymentType {
+  TAP_TO_PAY // NFC terminal payment (instructor device)
+  ONLINE // Online payment (mobile app/web)
+  PAY_NOW_LINK // Payment link in email
+  TERMINAL // Physical terminal in office
+}
+
+// Status of a Stripe refund
+enum StripeRefundStatus {
+  PENDING // Refund submitted to Stripe
+  SUCCEEDED // Refund completed
+  FAILED // Refund failed
+  CANCELED // Refund was canceled
+}
+
+// Type of refund (amount)
+enum StripeRefundType {
+  FULL // Full amount refunded
+  PARTIAL // Partial amount refunded
+}
+
+// Where refund funds go
+enum StripeRefundDestination {
+  CARD // Refund back to original card
+  BALANCE // Credit to student/benefactor balance
+}
+
+// ============================================================
+// Financial Reconciliation System Models
+// ============================================================
+
+/// Immutable financial ledger for audit trail and tamper detection
+model FinancialLedger {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Entity reference (exactly one must be set)
+  student_id    String?     @db.VarChar(10)
+  benefactor_id String?     @db.VarChar(50)
+  student       Student?    @relation("StudentFinancialLedger", fields: [student_id], references: [id], onDelete: SetNull)
+  benefactor    Benefactor? @relation("BenefactorFinancialLedger", fields: [benefactor_id], references: [id], onDelete: SetNull)
+
+  // Transaction type
+  entry_type LedgerEntryType
+
+  // Amounts (always positive, entry_type determines direction)
+  amount Decimal @db.Decimal(10, 2)
+
+  // Balance snapshot (calculated balance AFTER this entry)
+  balance_before Decimal @db.Decimal(10, 2)
+  balance_after  Decimal @db.Decimal(10, 2)
+
+  // Reference to source transaction
+  reference_type LedgerReferenceType
+  reference_id   String              @db.VarChar(36)
+
+  // Checksum for tamper detection (SHA-256 of previous entry + this entry data)
+  previous_entry_id String? @db.VarChar(36)
+  checksum          String  @db.VarChar(64)
+
+  // Metadata
+  description    String   @db.VarChar(500)
+  recorded_by_id String?  @db.VarChar(36)
+  recorded_by    Account? @relation("LedgerRecordedBy", fields: [recorded_by_id], references: [id], onDelete: SetNull)
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([student_id, created_at])
+  @@index([benefactor_id, created_at])
+  @@index([reference_type, reference_id])
+  @@index([checksum])
+  @@map("financial_ledger")
+}
+
+/// Tracks financial discrepancies that require manual review
+model FinancialDiscrepancy {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Entity with discrepancy
+  entity_type DiscrepancyEntityType
+  entity_id   String                @db.VarChar(50)
+
+  // Discrepancy details
+  discrepancy_type DiscrepancyType
+  stored_value     Decimal         @db.Decimal(10, 2)
+  calculated_value Decimal         @db.Decimal(10, 2)
+  difference       Decimal         @db.Decimal(10, 2)
+
+  // Context
+  description  String @db.Text
+  context_data Json? // Additional debugging info
+
+  // Resolution
+  status           DiscrepancyStatus @default(PENDING)
+  resolution_notes String?           @db.Text
+  resolved_by_id   String?           @db.VarChar(36)
+  resolved_by      Account?          @relation("DiscrepancyResolvedBy", fields: [resolved_by_id], references: [id], onDelete: SetNull)
+  resolved_at      DateTime?         @db.Timestamp(6)
+
+  // Timestamps
+  detected_at DateTime @default(now()) @db.Timestamp(6)
+  created_at  DateTime @default(now()) @db.Timestamp(6)
+  updated_at  DateTime @updatedAt @db.Timestamp(6)
+
+  // Link to reconciliation run
+  reconciliation_run_id String?            @db.VarChar(36)
+  reconciliation_run    ReconciliationRun? @relation("ReconciliationRunDiscrepancies", fields: [reconciliation_run_id], references: [id], onDelete: SetNull)
+
+  @@index([entity_type, entity_id])
+  @@index([status])
+  @@index([detected_at])
+  @@index([reconciliation_run_id])
+  @@map("financial_discrepancies")
+}
+
+/// Records reconciliation run history and statistics
+model ReconciliationRun {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  run_type ReconciliationRunType
+  status   ReconciliationRunStatus @default(RUNNING)
+
+  // Statistics
+  entities_checked    Int @default(0)
+  discrepancies_found Int @default(0)
+
+  // Timing
+  started_at   DateTime  @default(now()) @db.Timestamp(6)
+  completed_at DateTime? @db.Timestamp(6)
+  duration_ms  Int?
+
+  // Who triggered it
+  triggered_by    ReconciliationTrigger
+  triggered_by_id String?               @db.VarChar(36) // Account ID if manual
+
+  // Results
+  summary       Json?
+  error_message String? @db.Text
+
+  // Related discrepancies
+  discrepancies FinancialDiscrepancy[] @relation("ReconciliationRunDiscrepancies")
+
+  @@index([started_at])
+  @@index([status])
+  @@map("reconciliation_runs")
+}
+
+// ============================================================
+// Financial Reconciliation Enums
+// ============================================================
+
+enum LedgerEntryType {
+  INVOICE_ISSUED // Increases balance (debt)
+  PAYMENT_RECEIVED // Decreases balance
+  CREDIT_NOTE_APPLIED // Decreases balance
+  CREDIT_TOP_UP // Decreases balance (credit added)
+  CREDIT_DEDUCTION // Increases balance (credit used)
+  ADJUSTMENT_CREDIT // Decreases balance
+  ADJUSTMENT_DEBIT // Increases balance
+  REFUND_ISSUED // Increases balance
+  VOID_REVERSAL // Reverses previous entry
+}
+
+enum LedgerReferenceType {
+  INVOICE
+  PAYMENT_RECORD
+  CREDIT_TRANSACTION
+  CREDIT_NOTE
+  ADJUSTMENT
+  APPOINTMENT
+}
+
+enum DiscrepancyEntityType {
+  STUDENT
+  BENEFACTOR
+  INVOICE
+  APPOINTMENT
+}
+
+enum DiscrepancyType {
+  BALANCE_MISMATCH // Stored balance != calculated balance
+  INVOICE_BALANCE_MISMATCH // Invoice balance_due != total - paid
+  APPOINTMENT_PRICE_ERROR // Appointment price inconsistent
+  LEDGER_CHAIN_BROKEN // Checksum verification failed
+  MISSING_LEDGER_ENTRY // Transaction without ledger entry
+  ORPHAN_LEDGER_ENTRY // Ledger entry without source transaction
+}
+
+enum DiscrepancyStatus {
+  PENDING // Awaiting review
+  UNDER_REVIEW // Being investigated
+  RESOLVED // Fixed and verified
+  ACKNOWLEDGED // Known issue, won't fix
+  FALSE_POSITIVE // Incorrectly flagged
+}
+
+enum ReconciliationRunType {
+  FULL // Check everything
+  QUICK // Per-transaction verification
+  ONE_TIME_MIGRATION // Initial data cleanup
+}
+
+enum ReconciliationRunStatus {
+  RUNNING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+}
+
+enum ReconciliationTrigger {
+  SCHEDULED // Cron job
+  MANUAL // Admin triggered
+  TRANSACTION // Pre-transaction check
+  MIGRATION // One-time script
+}
+
+// ============================================================
+// CONTACTS APP
+// ============================================================
+
+enum ContactEmailLabel {
+  PRIMARY
+  WORK
+  PERSONAL
+  OTHER
+}
+
+enum ContactPhoneLabel {
+  MOBILE
+  WORK
+  HOME
+  FAX
+  OTHER
+}
+
+enum ContactEntityType {
+  STUDENT
+  INSTRUCTOR
+  BENEFACTOR
+  CUSTOMER
+}
+
+enum GuardianRelationType {
+  PARENT
+  GUARDIAN
+  LEGAL_REPRESENTATIVE
+  EMERGENCY_CONTACT
+}
+
+enum CostEstimateStatus {
+  DRAFT
+  SENT
+  EXPIRED
+}
+
+enum CostEstimateType {
+  STUDENT
+  CUSTOM
+}
+
+model Contact {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  first_name  String    @db.VarChar(50)
+  last_name   String    @db.VarChar(50)
+  company     String?   @db.VarChar(100)
+  position    String?   @db.VarChar(100)
+  birthday    DateTime? @db.Timestamp(6)
+  notes       String?   @db.Text
+  avatar_url  String?   @db.VarChar(500)
+  is_favorite Boolean   @default(false)
+  street      String?   @db.VarChar(100)
+  city        String?   @db.VarChar(50)
+  postal_code String?   @db.VarChar(10)
+  country     String?   @db.VarChar(50)
+  branch_id   String?   @db.VarChar(50)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime? @updatedAt
+  deleted_at  DateTime? @db.Timestamp(6)
+  archived_at DateTime? @db.Timestamp(6)
+
+  branch       Branch?                @relation(fields: [branch_id], references: [id])
+  emails       ContactEmail[]
+  phones       ContactPhone[]
+  tags         ContactTagAssignment[]
+  entity_links ContactEntityLink[]
+  guardian_of  ContactGuardianLink[]
+  customers    Customer[]
+
+  @@index([first_name, last_name])
+  @@index([deleted_at])
+  @@index([branch_id])
+  @@map("contacts")
+}
+
+model ContactEmail {
+  id         String            @id @default(uuid()) @db.VarChar(36)
+  contact_id String            @db.VarChar(36)
+  email      String            @db.VarChar(100)
+  label      ContactEmailLabel @default(PRIMARY)
+  is_primary Boolean           @default(false)
+  created_at DateTime          @default(now()) @db.Timestamp(6)
+  updated_at DateTime?         @updatedAt
+  deleted_at DateTime?         @db.Timestamp(6)
+
+  contact Contact @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([contact_id])
+  @@map("contact_emails")
+}
+
+model ContactPhone {
+  id         String            @id @default(uuid()) @db.VarChar(36)
+  contact_id String            @db.VarChar(36)
+  phone      String            @db.VarChar(30)
+  label      ContactPhoneLabel @default(MOBILE)
+  is_primary Boolean           @default(false)
+  created_at DateTime          @default(now()) @db.Timestamp(6)
+  updated_at DateTime?         @updatedAt
+  deleted_at DateTime?         @db.Timestamp(6)
+
+  contact Contact @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+
+  @@index([phone])
+  @@index([contact_id])
+  @@map("contact_phones")
+}
+
+model ContactTag {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  name       String    @db.VarChar(50)
+  color      String    @db.VarChar(7) // Hex color code
+  branch_id  String?   @db.VarChar(50)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
+  deleted_at DateTime? @db.Timestamp(6)
+
+  branch   Branch?                @relation(fields: [branch_id], references: [id])
+  contacts ContactTagAssignment[]
+
+  @@unique([name, branch_id])
+  @@index([deleted_at])
+  @@map("contact_tags")
+}
+
+model ContactTagAssignment {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  contact_id String   @db.VarChar(36)
+  tag_id     String   @db.VarChar(36)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  contact Contact    @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+  tag     ContactTag @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+
+  @@unique([contact_id, tag_id])
+  @@map("contact_tag_assignments")
+}
+
+model ContactEntityLink {
+  id           String            @id @default(uuid()) @db.VarChar(36)
+  contact_id   String            @db.VarChar(36)
+  entity_type  ContactEntityType
+  entity_id    String            @db.VarChar(50)
+  relationship String?           @db.VarChar(50) // e.g., "emergency", "employer"
+  created_at   DateTime          @default(now()) @db.Timestamp(6)
+  updated_at   DateTime?         @updatedAt
+  deleted_at   DateTime?         @db.Timestamp(6)
+
+  contact Contact @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+
+  @@unique([contact_id, entity_type, entity_id])
+  @@index([entity_type, entity_id])
+  @@map("contact_entity_links")
+}
+
+model ContactGuardianLink {
+  id                String               @id @default(uuid()) @db.VarChar(36)
+  contact_id        String               @db.VarChar(36)
+  student_id        String               @db.VarChar(10)
+  relationship_type GuardianRelationType @default(PARENT)
+  is_primary        Boolean              @default(false)
+  created_at        DateTime             @default(now()) @db.Timestamp(6)
+  updated_at        DateTime?            @updatedAt
+
+  contact Contact @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+
+  @@unique([contact_id, student_id])
+  @@index([student_id])
+  @@map("contact_guardian_links")
+}
+
+model ContactAutoCreateSettings {
+  id          String            @id @default(uuid()) @db.VarChar(36)
+  entity_type ContactEntityType
+  enabled     Boolean           @default(false)
+  branch_id   String?           @db.VarChar(50)
+  created_at  DateTime          @default(now()) @db.Timestamp(6)
+  updated_at  DateTime?         @updatedAt
+
+  @@unique([entity_type, branch_id])
+  @@map("contact_auto_create_settings")
+}
+
+model CostEstimate {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Numbering
+  estimate_number           Int     @unique @default(autoincrement())
+  estimate_number_formatted String? @db.VarChar(50) // KV-2026-0001
+
+  // Type & Status
+  type   CostEstimateType   @default(CUSTOM)
+  status CostEstimateStatus @default(DRAFT)
+
+  // Student reference (null for custom)
+  student_id String? @db.VarChar(10)
+
+  // Recipient info
+  recipient_name     String  @db.VarChar(200)
+  recipient_email    String? @db.VarChar(100)
+  recipient_phone    String? @db.VarChar(30)
+  recipient_address  String? @db.VarChar(200)
+  recipient_city     String? @db.VarChar(100)
+  recipient_postcode String? @db.VarChar(20)
+
+  // References
+  class_id      String @db.VarChar(50)
+  price_list_id String
+
+  // Line items snapshot
+  line_items Json
+
+  // Pricing
+  subtotal        Decimal  @db.Decimal(10, 2)
+  discount_type   String?  @db.VarChar(20) // PERCENTAGE | FIXED
+  discount_value  Decimal? @db.Decimal(10, 2)
+  discount_amount Decimal? @db.Decimal(10, 2)
+  tax_amount      Decimal  @db.Decimal(10, 2)
+  total_amount    Decimal  @db.Decimal(10, 2)
+
+  // Validity & Notes
+  valid_until DateTime @db.Timestamp(6)
+  notes       String?  @db.VarChar(1000)
+
+  // PDF & Email
+  pdf_file_id   String?
+  sent_at       DateTime? @db.Timestamp(6)
+  sent_to_email String?   @db.VarChar(100)
+
+  // Audit
+  created_by String?   @db.VarChar(191)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt
+  expires_at DateTime? @db.Timestamp(6) // Auto-delete for CUSTOM type only (null = never delete)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  student    Student?  @relation(fields: [student_id], references: [id])
+  class      Class     @relation(fields: [class_id], references: [id])
+  price_list PriceList @relation(fields: [price_list_id], references: [id])
+  pdf_file   File?     @relation("CostEstimatePdf", fields: [pdf_file_id], references: [id])
+
+  @@index([status, created_at])
+  @@index([student_id])
+  @@index([expires_at])
+  @@map("cost_estimates")
+}
+
+// ============================================================
+// Bulk Document Regeneration System
+// ============================================================
+
+/// Tracks bulk document regeneration jobs for templates
+model BulkRegenerationJob {
+  id           String @id @default(cuid())
+  template_id  String
+  initiated_by String
+
+  // Filters used for this job
+  include_signed   Boolean  @default(false)
+  include_unsigned Boolean  @default(true)
+  student_ids      String[] // Empty = all matching students
+
+  // Progress tracking
+  status          BulkRegenerationStatus @default(PENDING)
+  total_count     Int                    @default(0)
+  processed_count Int                    @default(0)
+  success_count   Int                    @default(0)
+  error_count     Int                    @default(0)
+  error_details   Json? // Array of {studentId, studentName, error}
+
+  // Timestamps
+  started_at   DateTime? @db.Timestamp(6)
+  completed_at DateTime? @db.Timestamp(6)
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  updated_at   DateTime  @updatedAt @db.Timestamp(6)
+
+  // Relations
+  template  DocumentTemplate @relation(fields: [template_id], references: [id], onDelete: Cascade)
+  initiator Account          @relation(fields: [initiated_by], references: [id], onDelete: Cascade)
+
+  @@index([template_id, status])
+  @@index([initiated_by])
+  @@index([status, created_at])
+  @@map("bulk_regeneration_jobs")
+}
+
+// ============================================================
+// Instructor Student Notes
+// ============================================================
+
+/// Private notes instructors can add about students
+model InstructorStudentNote {
+  id            String @id @default(cuid())
+  student_id    String @db.VarChar(10)
+  instructor_id String
+  content       String @db.Text
+
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  student    Student           @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  instructor DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id, created_at])
+  @@index([instructor_id])
+  @@map("instructor_student_notes")
+}
+
+// ============================================================
+// Issue Reporting System
+// ============================================================
+
+/// User-submitted issue reports for the mobile app (auto-synced to Jira)
+/// Status values: OPEN, IN_PROGRESS, WAITING_FOR_CUSTOMER, RESOLVED, CLOSED
+model IssueReport {
+  id                 String   @id @default(cuid())
+  title              String   @db.VarChar(200)
+  description        String   @db.Text
+  category           String   @db.VarChar(50)
+  priority           String   @db.VarChar(20)
+  status             String   @default("OPEN") @db.VarChar(30)
+  screenshot_file_id String?
+  device_info        Json
+  user_context       Json
+  recent_logs        String[] @default([])
+  account_id         String
+  jira_ticket_key    String?  @db.VarChar(50)
+  jira_ticket_url    String?  @db.VarChar(500)
+  created_at         DateTime  @default(now()) @db.Timestamp(6)
+  updated_at         DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at         DateTime? @db.Timestamp(6)
+
+  // Relations
+  account    Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  screenshot File?   @relation("IssueReportScreenshot", fields: [screenshot_file_id], references: [id])
+
+  @@index([account_id, created_at])
+  @@index([jira_ticket_key])
+  @@index([status])
+  @@index([deleted_at])
+  @@map("issue_reports")
+}
+
+// ============================================================
+// STANDALONE INVOICE SYSTEM
+// ============================================================
+
+// ----------------------
+// Enums
+// ----------------------
+
+enum BusinessStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CustomerType {
+  INDIVIDUAL
+  COMPANY
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum CustomerImportSource {
+  FS_MANAGER_STUDENT
+  FS_MANAGER_BENEFACTOR
+  MANUAL
+}
+
+enum ProductType {
+  SERVICE
+  PRODUCT
+  PHYSICAL
+  DIGITAL
+  SUBSCRIPTION
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum StandaloneInvoiceType {
+  INVOICE
+  CREDIT_NOTE
+  QUOTE
+  RECEIPT
+}
+
+enum StandaloneInvoiceStatus {
+  DRAFT
+  SENT
+  VIEWED
+  PARTIAL
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum RecurrenceFrequency {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  QUARTERLY
+  SEMI_ANNUALLY
+  ANNUALLY
+  CUSTOM
+}
+
+enum RecurringScheduleStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  COMPLETED
+  EXPIRED
+}
+
+// ----------------------
+// Business Model
+// ----------------------
+
+/// Generic business entity for standalone invoicing
+model Business {
+  id String @id @default(uuid()) @db.VarChar(36)
+
+  // Basic Info
+  name       String  @db.VarChar(200)
+  legal_name String? @db.VarChar(200)
+  email      String  @unique @db.VarChar(100)
+  phone      String? @db.VarChar(30)
+  website    String? @db.VarChar(200)
+
+  // Address
+  address  String? @db.VarChar(200)
+  city     String? @db.VarChar(100)
+  postcode String? @db.VarChar(20)
+  country  String? @default("DE") @db.VarChar(3)
+
+  // Legal (German compliance)
+  tax_id              String? @db.VarChar(50)
+  vat_number          String? @db.VarChar(50)
+  registration_number String? @db.VarChar(100)
+  registration_court  String? @db.VarChar(200)
+  managing_directors  String? @db.VarChar(500)
+
+  // Banking
+  bank_name           String? @db.VarChar(100)
+  bank_iban           String? @db.VarChar(34)
+  bank_bic            String? @db.VarChar(11)
+  bank_account_holder String? @db.VarChar(100)
+
+  // Invoice Configuration
+  default_tax_rate           Decimal @default(0.19) @db.Decimal(5, 4)
+  invoice_payment_terms_days Int     @default(14)
+  invoice_prefix             String  @default("INV") @db.VarChar(10)
+  invoice_sequence           Int     @default(0)
+
+  // Invoice Default Notes (auto-populate in new invoices)
+  default_customer_notes String? @db.Text
+  default_payment_terms  String? @db.Text
+
+  // Status
+  status BusinessStatus @default(ACTIVE)
+
+  // Timestamps
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
+  archived_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  customers            Customer[]
+  products             Product[]
+  product_categories   ProductCategory[]
+  invoices             StandaloneInvoice[]
+  recurring_schedules  RecurringInvoiceSchedule[]
+  branding             BusinessBranding?
+  payment_settings     BusinessPaymentSettings?
+  stripe_account       StripeBusinessAccount?
+  sender_presets       InvoiceSenderPreset[]
+  bank_account_presets BankAccountPreset[]
+
+  @@index([status])
+  @@index([created_at])
+  @@map("businesses")
+}
+
+// ----------------------
+// Invoice Sender Preset Model
+// ----------------------
+
+/// Preconfigured sender profiles for invoices
+model InvoiceSenderPreset {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+
+  // Display name (e.g., "Hauptbüro", "Zweigstelle Nord")
+  name String @db.VarChar(100)
+
+  // Sender details
+  sender_name String  @db.VarChar(255)
+  phone       String? @db.VarChar(50)
+  address     String  @db.Text
+
+  // Default flag
+  is_default Boolean @default(false)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business Business            @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  invoices StandaloneInvoice[]
+
+  @@index([business_id, deleted_at])
+  @@map("invoice_sender_presets")
+}
+
+// ----------------------
+// Bank Account Preset Model
+// ----------------------
+
+/// Preconfigured bank account profiles for invoices
+model BankAccountPreset {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+
+  // Display name (e.g., "Hauptkonto", "Sparkonto")
+  name String @db.VarChar(100)
+
+  // Bank details
+  bank_name      String  @db.VarChar(100)
+  iban           String  @db.VarChar(34)
+  bic            String? @db.VarChar(11)
+  account_holder String  @db.VarChar(100)
+
+  // Default flag (favorite)
+  is_default Boolean @default(false)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business Business            @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  invoices StandaloneInvoice[]
+
+  @@index([business_id, deleted_at])
+  @@map("bank_account_presets")
+}
+
+// ----------------------
+// Customer Model
+// ----------------------
+
+/// Invoice recipients for non-driving-school businesses
+model Customer {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+
+  // Customer Type
+  customer_type CustomerType @default(INDIVIDUAL)
+
+  // Personal/Company Info
+  name  String  @db.VarChar(200)
+  email String  @db.VarChar(100)
+  phone String? @db.VarChar(30)
+
+  // Address
+  address  String? @db.VarChar(200)
+  city     String? @db.VarChar(100)
+  postcode String? @db.VarChar(20)
+  country  String? @default("DE") @db.VarChar(3)
+
+  // Company-specific (if COMPANY)
+  contact_person String? @db.VarChar(200)
+  vat_number     String? @db.VarChar(50)
+
+  // Import reference (for FS Manager import)
+  imported_from    CustomerImportSource?
+  source_entity_id String?               @db.VarChar(50)
+
+  // Balance tracking
+  balance      Decimal  @default(0.00) @db.Decimal(10, 2)
+  credit_limit Decimal? @db.Decimal(10, 2)
+
+  // Notes
+  notes String? @db.Text
+
+  // Status
+  status CustomerStatus @default(ACTIVE)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Contact Link (optional - for CRM integration)
+  contact_id String? @db.VarChar(36)
+
+  // Relations
+  business            Business                   @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  contact             Contact?                   @relation(fields: [contact_id], references: [id])
+  invoices            StandaloneInvoice[]
+  recurring_schedules RecurringInvoiceSchedule[]
+  stripe_customer     StripeCustomerStandalone?
+
+  @@unique([business_id, email])
+  @@index([business_id])
+  @@index([status])
+  @@index([contact_id])
+  @@index([email])
+  @@index([name])
+  @@map("customers")
+}
+
+// ----------------------
+// Product Catalog
+// ----------------------
+
+/// Product categories for organizing catalog
+model ProductCategory {
+  id          String  @id @default(uuid()) @db.VarChar(36)
+  business_id String  @db.VarChar(36)
+  name        String  @db.VarChar(100)
+  description String? @db.VarChar(500)
+  parent_id   String? @db.VarChar(36)
+  sort_order  Int     @default(0)
+
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business Business          @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  products Product[]
+  parent   ProductCategory?  @relation("CategoryHierarchy", fields: [parent_id], references: [id])
+  children ProductCategory[] @relation("CategoryHierarchy")
+
+  @@unique([business_id, name])
+  @@index([business_id])
+  @@map("product_categories")
+}
+
+/// Products/services for invoice line items
+model Product {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+
+  // Product Info
+  name        String  @db.VarChar(200)
+  description String? @db.Text
+  sku         String? @db.VarChar(50)
+  unit        String? @db.VarChar(50)
+
+  // Pricing
+  unit_price Decimal @db.Decimal(10, 2)
+  currency   String  @default("EUR") @db.VarChar(3)
+  tax_rate   Decimal @default(0.19) @db.Decimal(5, 4)
+
+  // Categorization
+  category_id String? @db.VarChar(36)
+
+  // Type
+  product_type ProductType @default(SERVICE)
+
+  // Recurring settings
+  is_recurring      Boolean              @default(false)
+  default_frequency RecurrenceFrequency?
+
+  // Status
+  status ProductStatus @default(ACTIVE)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business           Business                    @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  category           ProductCategory?            @relation(fields: [category_id], references: [id])
+  invoice_line_items StandaloneInvoiceLineItem[]
+  recurring_items    RecurringScheduleItem[]
+
+  @@unique([business_id, sku])
+  @@index([business_id, status])
+  @@map("products")
+}
+
+// ----------------------
+// Standalone Invoice
+// ----------------------
+
+/// Invoices for non-driving-school businesses
+model StandaloneInvoice {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+  customer_id String @db.VarChar(36)
+
+  // Invoice Number
+  invoice_number           Int
+  invoice_prefix           String @db.VarChar(10)
+  invoice_year             Int
+  invoice_sequence         Int
+  invoice_number_formatted String @db.VarChar(50)
+
+  // Type & Status
+  invoice_type StandaloneInvoiceType   @default(INVOICE)
+  status       StandaloneInvoiceStatus @default(DRAFT)
+
+  // Dates
+  issue_date    DateTime  @db.Timestamp(6)
+  due_date      DateTime  @db.Timestamp(6)
+  delivery_date DateTime? @db.Timestamp(6)
+
+  // Amounts
+  subtotal     Decimal @db.Decimal(10, 2)
+  tax_amount   Decimal @db.Decimal(10, 2)
+  total_amount Decimal @db.Decimal(10, 2)
+  amount_paid  Decimal @default(0) @db.Decimal(10, 2)
+  balance_due  Decimal @db.Decimal(10, 2)
+
+  // Currency
+  currency String @default("EUR") @db.VarChar(3)
+
+  // Notes
+  notes          String? @db.Text
+  internal_notes String? @db.Text
+
+  // PDF Storage
+  file_id String? @db.VarChar(36)
+
+  // Lifecycle timestamps
+  sent_at     DateTime? @db.Timestamp(6)
+  viewed_at   DateTime? @db.Timestamp(6)
+  paid_at     DateTime? @db.Timestamp(6)
+  voided_at   DateTime? @db.Timestamp(6)
+  void_reason String?   @db.VarChar(500)
+
+  // Recurring reference
+  recurring_schedule_id String? @db.VarChar(36)
+
+  // Original invoice (for credit notes)
+  original_invoice_id String? @db.VarChar(36)
+
+  // Payment link
+  payment_link_url        String?   @db.VarChar(500)
+  payment_link_expires_at DateTime? @db.Timestamp(6)
+
+  // Payment info (when paid)
+  payment_method    String? @db.VarChar(50)
+  payment_reference String? @db.VarChar(100)
+
+  // Timestamps
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt @db.Timestamp(6)
+  deleted_at DateTime? @db.Timestamp(6)
+
+  // Sender information (captured at invoice creation)
+  sender_preset_id String? @db.VarChar(36)
+  sender_name      String? @db.VarChar(255)
+  sender_phone     String? @db.VarChar(50)
+  sender_address   String? @db.Text
+
+  // Bank account information (captured at invoice creation)
+  bank_account_preset_id String? @db.VarChar(36)
+
+  // Relations
+  business              Business                    @relation(fields: [business_id], references: [id])
+  customer              Customer                    @relation(fields: [customer_id], references: [id])
+  sender_preset         InvoiceSenderPreset?        @relation(fields: [sender_preset_id], references: [id])
+  bank_account_preset   BankAccountPreset?          @relation(fields: [bank_account_preset_id], references: [id])
+  line_items            StandaloneInvoiceLineItem[]
+  payment_reminders  StandalonePaymentReminder[]
+  recurring_schedule RecurringInvoiceSchedule?   @relation(fields: [recurring_schedule_id], references: [id])
+  original_invoice   StandaloneInvoice?          @relation("CreditNoteRelation", fields: [original_invoice_id], references: [id])
+  credit_notes       StandaloneInvoice[]         @relation("CreditNoteRelation")
+  file               File?                       @relation("StandaloneInvoicePdf", fields: [file_id], references: [id])
+  audit_logs         StandaloneInvoiceAuditLog[]
+
+  @@unique([business_id, invoice_prefix, invoice_year, invoice_sequence])
+  @@index([business_id, status])
+  @@index([customer_id])
+  @@index([issue_date])
+  @@index([due_date])
+  @@index([status, due_date])
+  @@map("standalone_invoices")
+}
+
+/// Line items for standalone invoices
+model StandaloneInvoiceLineItem {
+  id         String @id @default(uuid()) @db.VarChar(36)
+  invoice_id String @db.VarChar(36)
+
+  // Product reference (optional)
+  product_id String? @db.VarChar(36)
+
+  // Line item details
+  description String  @db.VarChar(500)
+  quantity    Decimal @default(1) @db.Decimal(10, 2)
+  unit_price  Decimal @db.Decimal(10, 2)
+  tax_rate    Decimal @default(0.19) @db.Decimal(5, 4)
+
+  // Calculated fields
+  line_total Decimal @db.Decimal(10, 2)
+  line_tax   Decimal @db.Decimal(10, 2)
+
+  // Discount (optional)
+  discount_percent Decimal? @db.Decimal(5, 2)
+  discount_amount  Decimal? @db.Decimal(10, 2)
+
+  // Order
+  sort_order Int @default(0)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  invoice StandaloneInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  product Product?          @relation(fields: [product_id], references: [id])
+
+  @@index([invoice_id])
+  @@map("standalone_invoice_line_items")
+}
+
+/// Payment reminders for standalone invoices
+model StandalonePaymentReminder {
+  id         String @id @default(uuid()) @db.VarChar(36)
+  invoice_id String @db.VarChar(36)
+
+  reminder_level Int      @default(1)
+  sent_at        DateTime @default(now()) @db.Timestamp(6)
+  sent_to_email  String   @db.VarChar(100)
+
+  email_sent  Boolean @default(false)
+  email_error String? @db.VarChar(500)
+
+  // Payment link included
+  payment_link_url String? @db.VarChar(500)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  // Relations
+  invoice StandaloneInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+
+  @@index([invoice_id, reminder_level])
+  @@map("standalone_payment_reminders")
+}
+
+/// Audit log for standalone invoices
+model StandaloneInvoiceAuditLog {
+  id         String @id @default(uuid()) @db.VarChar(36)
+  invoice_id String @db.VarChar(36)
+
+  action       String  @db.VarChar(50)
+  performed_by String? @db.VarChar(36)
+  ip_address   String? @db.VarChar(45)
+  user_agent   String? @db.VarChar(500)
+
+  old_values Json?
+  new_values Json?
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  // Relations
+  invoice StandaloneInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+
+  @@index([invoice_id, created_at])
+  @@map("standalone_invoice_audit_logs")
+}
+
+// ----------------------
+// Recurring Invoice Schedule
+// ----------------------
+
+/// Recurring invoice schedules
+model RecurringInvoiceSchedule {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @db.VarChar(36)
+  customer_id String @db.VarChar(36)
+
+  // Schedule Name
+  name String @db.VarChar(200)
+
+  // Frequency
+  frequency RecurrenceFrequency
+  interval  Int                 @default(1)
+
+  // Schedule dates
+  anchor_date   DateTime  @db.Timestamp(6)
+  next_run_date DateTime  @db.Timestamp(6)
+  end_date      DateTime? @db.Timestamp(6)
+
+  // Limits
+  max_occurrences   Int?
+  occurrences_count Int  @default(0)
+
+  // Invoice Template
+  invoice_prefix     String  @db.VarChar(10)
+  payment_terms_days Int     @default(14)
+  notes              String? @db.Text
+
+  // Auto-send
+  auto_send Boolean @default(true)
+
+  // Status
+  status RecurringScheduleStatus @default(ACTIVE)
+
+  // Timestamps
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  updated_at   DateTime  @updatedAt @db.Timestamp(6)
+  paused_at    DateTime? @db.Timestamp(6)
+  cancelled_at DateTime? @db.Timestamp(6)
+
+  // Relations
+  business           Business                @relation(fields: [business_id], references: [id])
+  customer           Customer                @relation(fields: [customer_id], references: [id])
+  line_items         RecurringScheduleItem[]
+  generated_invoices StandaloneInvoice[]
+
+  @@index([business_id, status])
+  @@index([next_run_date])
+  @@map("recurring_invoice_schedules")
+}
+
+/// Line items for recurring invoice schedules
+model RecurringScheduleItem {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  schedule_id String @db.VarChar(36)
+
+  // Product reference (optional)
+  product_id String? @db.VarChar(36)
+
+  // Item details
+  description String  @db.VarChar(500)
+  quantity    Decimal @default(1) @db.Decimal(10, 2)
+  unit_price  Decimal @db.Decimal(10, 2)
+  tax_rate    Decimal @default(0.19) @db.Decimal(5, 4)
+
+  sort_order Int @default(0)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  schedule RecurringInvoiceSchedule @relation(fields: [schedule_id], references: [id], onDelete: Cascade)
+  product  Product?                 @relation(fields: [product_id], references: [id])
+
+  @@index([schedule_id])
+  @@map("recurring_schedule_items")
+}
+
+// ----------------------
+// Business Branding
+// ----------------------
+
+/// Branding settings for a business
+model BusinessBranding {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @unique @db.VarChar(36)
+
+  // Logo
+  logo_file_id String? @db.VarChar(36)
+
+  // Colors
+  primary_color   String? @db.VarChar(7)
+  secondary_color String? @db.VarChar(7)
+  accent_color    String? @db.VarChar(7)
+
+  // Invoice Customization
+  invoice_header_text          String? @db.Text
+  invoice_footer_text          String? @db.Text
+  invoice_terms_text           String? @db.Text
+  invoice_payment_instructions String? @db.Text
+
+  // Email Customization
+  email_signature String? @db.Text
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  business  Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  logo_file File?    @relation("BusinessBrandingLogo", fields: [logo_file_id], references: [id])
+
+  @@map("business_branding")
+}
+
+// ----------------------
+// Business Payment Settings
+// ----------------------
+
+/// Payment gateway settings for a business
+model BusinessPaymentSettings {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  business_id String @unique @db.VarChar(36)
+
+  // Stripe
+  stripe_enabled              Boolean @default(false)
+  stripe_account_id           String? @db.VarChar(100)
+  stripe_publishable_key      String? @db.VarChar(200)
+  stripe_secret_key_encrypted String? @db.VarChar(500)
+
+  // PayPal
+  paypal_enabled          Boolean @default(false)
+  paypal_client_id        String? @db.VarChar(200)
+  paypal_secret_encrypted String? @db.VarChar(500)
+  paypal_mode             String? @default("sandbox") @db.VarChar(20)
+
+  // Bank Transfer
+  bank_transfer_enabled Boolean @default(true)
+
+  // Payment Link Settings
+  payment_link_expiry_hours Int @default(72)
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  // Relations
+  business Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
+
+  @@map("business_payment_settings")
+}
+
+// ----------------------
+// Stripe Integration for Standalone
+// ----------------------
+
+/// Stripe customer for standalone customers
+model StripeCustomerStandalone {
+  id                        String  @id @default(uuid()) @db.VarChar(36)
+  customer_id               String  @unique @db.VarChar(36)
+  stripe_customer_id        String  @unique @db.VarChar(50)
+  default_payment_method_id String? @db.VarChar(50)
+
+  email String? @db.VarChar(255)
+  name  String? @db.VarChar(200)
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  customer Customer @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+
+  @@map("stripe_customers_standalone")
+}
+
+/// Stripe Connect account for businesses
+model StripeBusinessAccount {
+  id                String @id @default(uuid()) @db.VarChar(36)
+  business_id       String @unique @db.VarChar(36)
+  stripe_account_id String @unique @db.VarChar(50)
+
+  charges_enabled     Boolean @default(false)
+  payouts_enabled     Boolean @default(false)
+  onboarding_complete Boolean @default(false)
+
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+
+  business Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
+
+  @@map("stripe_business_accounts")
+}
+
+// ============================================
+// EMAIL CLIENT MODELS
+// ============================================
+
+/// Shared email account configuration (admin-managed)
+model EmailAccount {
+  id                      String    @id @default(uuid()) @db.VarChar(36)
+  name                    String    @db.VarChar(100)
+  email_address           String    @unique @db.VarChar(255)
+
+  // IMAP Configuration
+  imap_host               String    @db.VarChar(255)
+  imap_port               Int       @default(993)
+  imap_secure             Boolean   @default(true)
+  imap_username           String    @db.VarChar(255)
+  imap_password_encrypted String    @db.VarChar(500)
+
+  // SMTP Configuration
+  smtp_host               String    @db.VarChar(255)
+  smtp_port               Int       @default(587)
+  smtp_secure             Boolean   @default(true)
+  smtp_username           String    @db.VarChar(255)
+  smtp_password_encrypted String    @db.VarChar(500)
+
+  // Sync settings
+  sync_frequency_minutes  Int       @default(5)
+  last_sync_at            DateTime? @db.Timestamp(6)
+  is_active               Boolean   @default(true)
+
+  created_at              DateTime  @default(now()) @db.Timestamp(6)
+  updated_at              DateTime? @updatedAt
+  deleted_at              DateTime? @db.Timestamp(6)
+
+  // Relations
+  emails                  Email[]
+  drafts                  EmailDraft[]
+  scheduled_emails        ScheduledEmail[]
+  labels                  EmailLabel[]
+  templates               EmailTemplate[]
+  account_access          EmailAccountAccess[]
+
+  @@index([email_address])
+  @@index([is_active])
+  @@map("email_accounts")
+}
+
+/// Access control: which accounts can access which email accounts
+model EmailAccountAccess {
+  id               String       @id @default(uuid()) @db.VarChar(36)
+  email_account_id String       @db.VarChar(36)
+  account_id       String
+
+  created_at       DateTime     @default(now()) @db.Timestamp(6)
+
+  email_account    EmailAccount @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  account          Account      @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@unique([email_account_id, account_id])
+  @@map("email_account_access")
+}
+
+/// Stored email messages (synced from IMAP)
+model Email {
+  id               String      @id @default(uuid()) @db.VarChar(36)
+  email_account_id String      @db.VarChar(36)
+  message_id       String      @db.VarChar(500)
+
+  from_address     String      @db.VarChar(255)
+  from_name        String?     @db.VarChar(255)
+  to_addresses     String[]
+  cc_addresses     String[]
+  bcc_addresses    String[]
+  reply_to         String?     @db.VarChar(255)
+
+  subject          String      @db.VarChar(500)
+  body_text        String?     @db.Text
+  body_html        String?     @db.Text
+
+  folder           EmailFolder @default(INBOX)
+  is_read          Boolean     @default(false)
+  is_starred       Boolean     @default(false)
+  is_flagged       Boolean     @default(false)
+
+  thread_id        String?     @db.VarChar(500)
+  in_reply_to      String?     @db.VarChar(500)
+
+  sent_at          DateTime    @db.Timestamp(6)
+  received_at      DateTime    @db.Timestamp(6)
+  created_at       DateTime    @default(now()) @db.Timestamp(6)
+  deleted_at       DateTime?   @db.Timestamp(6)
+
+  imap_uid         Int?
+
+  email_account    EmailAccount          @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  attachments      EmailAttachment[]
+  labels           EmailLabelAssignment[]
+
+  @@unique([email_account_id, message_id])
+  @@index([email_account_id, folder])
+  @@index([email_account_id, is_read])
+  @@index([sent_at])
+  @@map("emails")
+}
+
+enum EmailFolder {
+  INBOX
+  SENT
+  DRAFTS
+  TRASH
+  SPAM
+  ARCHIVE
+}
+
+/// Email attachments
+/// Supports both IMAP-sourced (fetched on-demand) and locally-stored (S3) attachments
+model EmailAttachment {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  email_id     String   @db.VarChar(36)
+
+  filename     String   @db.VarChar(255)
+  content_type String   @db.VarChar(100)
+  size         Int
+
+  /// S3 storage key - only set for locally uploaded attachments (drafts, scheduled)
+  /// NULL for IMAP-sourced attachments (fetched on-demand from mail server)
+  storage_key  String?  @db.VarChar(500)
+
+  /// IMAP part identifier - used to fetch attachment content from IMAP server on-demand
+  /// Format varies by server but typically like "1.2" or "2"
+  imap_part_id String?  @db.VarChar(100)
+
+  /// Content-ID for inline images (e.g., "cid:image001@example.com")
+  content_id   String?  @db.VarChar(255)
+
+  /// Whether this is an inline attachment (embedded in email body)
+  is_inline    Boolean  @default(false)
+
+  created_at   DateTime @default(now()) @db.Timestamp(6)
+
+  email        Email    @relation(fields: [email_id], references: [id], onDelete: Cascade)
+
+  @@index([email_id])
+  @@map("email_attachments")
+}
+
+/// Custom labels/tags for email organization
+model EmailLabel {
+  id               String    @id @default(uuid()) @db.VarChar(36)
+  email_account_id String    @db.VarChar(36)
+
+  name             String    @db.VarChar(50)
+  color            String    @db.VarChar(20)
+
+  created_at       DateTime  @default(now()) @db.Timestamp(6)
+  updated_at       DateTime? @updatedAt
+  deleted_at       DateTime? @db.Timestamp(6)
+
+  email_account    EmailAccount           @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  assignments      EmailLabelAssignment[]
+
+  @@unique([email_account_id, name])
+  @@map("email_labels")
+}
+
+/// Many-to-many: emails to labels
+model EmailLabelAssignment {
+  id         String     @id @default(uuid()) @db.VarChar(36)
+  email_id   String     @db.VarChar(36)
+  label_id   String     @db.VarChar(36)
+
+  created_at DateTime   @default(now()) @db.Timestamp(6)
+
+  email      Email      @relation(fields: [email_id], references: [id], onDelete: Cascade)
+  label      EmailLabel @relation(fields: [label_id], references: [id], onDelete: Cascade)
+
+  @@unique([email_id, label_id])
+  @@map("email_label_assignments")
+}
+
+/// Email drafts
+model EmailDraft {
+  id                    String   @id @default(uuid()) @db.VarChar(36)
+  email_account_id      String   @db.VarChar(36)
+  created_by_account_id String
+
+  to_addresses          String[]
+  cc_addresses          String[]
+  bcc_addresses         String[]
+
+  subject               String?  @db.VarChar(500)
+  body_html             String?  @db.Text
+
+  reply_to_email_id     String?  @db.VarChar(36)
+
+  created_at            DateTime @default(now()) @db.Timestamp(6)
+  updated_at            DateTime? @updatedAt
+
+  email_account         EmailAccount           @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  created_by            Account                @relation(fields: [created_by_account_id], references: [id])
+  attachments           EmailDraftAttachment[]
+
+  @@index([email_account_id])
+  @@index([created_by_account_id])
+  @@map("email_drafts")
+}
+
+/// Email draft attachments
+model EmailDraftAttachment {
+  id           String     @id @default(uuid()) @db.VarChar(36)
+  draft_id     String     @db.VarChar(36)
+
+  filename     String     @db.VarChar(255)
+  content_type String     @db.VarChar(100)
+  size         Int
+  storage_key  String     @db.VarChar(500)
+
+  created_at   DateTime   @default(now()) @db.Timestamp(6)
+
+  draft        EmailDraft @relation(fields: [draft_id], references: [id], onDelete: Cascade)
+
+  @@map("email_draft_attachments")
+}
+
+/// Scheduled emails
+model ScheduledEmail {
+  id                    String               @id @default(uuid()) @db.VarChar(36)
+  email_account_id      String               @db.VarChar(36)
+  created_by_account_id String
+
+  to_addresses          String[]
+  cc_addresses          String[]
+  bcc_addresses         String[]
+
+  subject               String               @db.VarChar(500)
+  body_html             String               @db.Text
+
+  scheduled_for         DateTime             @db.Timestamp(6)
+  status                ScheduledEmailStatus @default(PENDING)
+
+  sent_at               DateTime?            @db.Timestamp(6)
+  error_message         String?              @db.VarChar(1000)
+  retry_count           Int                  @default(0)
+
+  created_at            DateTime             @default(now()) @db.Timestamp(6)
+  updated_at            DateTime?            @updatedAt
+
+  email_account         EmailAccount                @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  created_by            Account                     @relation(fields: [created_by_account_id], references: [id])
+  attachments           ScheduledEmailAttachment[]
+
+  @@index([scheduled_for, status])
+  @@index([email_account_id])
+  @@map("scheduled_emails")
+}
+
+enum ScheduledEmailStatus {
+  PENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+/// Scheduled email attachments
+model ScheduledEmailAttachment {
+  id                 String         @id @default(uuid()) @db.VarChar(36)
+  scheduled_email_id String         @db.VarChar(36)
+
+  filename           String         @db.VarChar(255)
+  content_type       String         @db.VarChar(100)
+  size               Int
+  storage_key        String         @db.VarChar(500)
+
+  scheduled_email    ScheduledEmail @relation(fields: [scheduled_email_id], references: [id], onDelete: Cascade)
+
+  @@map("scheduled_email_attachments")
+}
+
+/// Email templates
+model EmailTemplate {
+  id               String        @id @default(uuid()) @db.VarChar(36)
+  email_account_id String?       @db.VarChar(36)
+
+  name             String        @db.VarChar(100)
+  category         String        @db.VarChar(50)
+  subject          String?       @db.VarChar(500)
+  body_html        String        @db.Text
+
+  is_active        Boolean       @default(true)
+
+  created_at       DateTime      @default(now()) @db.Timestamp(6)
+  updated_at       DateTime?     @updatedAt
+  deleted_at       DateTime?     @db.Timestamp(6)
+
+  email_account    EmailAccount? @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+
+  @@index([category])
+  @@index([is_active])
+  @@map("email_templates")
 }

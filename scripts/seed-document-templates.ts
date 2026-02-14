@@ -15,7 +15,7 @@ const documentTemplates = [
   {
     name: "Ausbildungsvertrag Standard",
     description: "Standardvertrag für die Fahrschulausbildung nach FahrlG",
-    document_type: "AUSBILDUNGSVERTRAG",
+    document_type: "TRAINING_CONTRACT",
     template_file: "ausbildungsvertrag.html",
     version: "1.0",
     is_required: true,
@@ -52,21 +52,21 @@ const documentTemplates = [
   {
     name: "Allgemeine Geschäftsbedingungen",
     description: "AGB für Fahrschuldienstleistungen gemäß BGB",
-    document_type: "AGB",
+    document_type: "TERMS_AND_CONDITIONS",
     template_file: "agb.html",
-    version: "1.0",
+    version: "2.0",
     is_required: true,
     legal_basis: "§§ 305 ff. BGB (Allgemeine Geschäftsbedingungen)",
     retention_period_days: 1095, // 3 years
     auto_generate: true,
-    requires_signature: false,
+    requires_signature: true, // Now requires signature (student + guardians for minors)
     priority: "HIGH",
     template_variables: {},
   },
   {
     name: "Ausbildungsnachweis Klasse B",
     description: "Nachweis über den Ausbildungsverlauf für Führerscheinklasse B",
-    document_type: "AUSBILDUNGSNACHWEIS",
+    document_type: "TRAINING_CERTIFICATE",
     template_file: "ausbildungsnachweis.html",
     version: "1.0",
     is_required: true,
@@ -88,7 +88,7 @@ const documentTemplates = [
   {
     name: "Datenschutzerklärung DSGVO",
     description: "Datenschutzerklärung gemäß EU-DSGVO für Fahrschüler",
-    document_type: "DATENSCHUTZ",
+    document_type: "DATA_PROTECTION",
     template_file: "datenschutz.html",
     version: "1.0",
     is_required: true,
@@ -102,7 +102,7 @@ const documentTemplates = [
   {
     name: "Einverständniserklärung Minderjährige",
     description: "Einverständniserklärung der Erziehungsberechtigten für minderjährige Fahrschüler",
-    document_type: "EINVERSTAENDNISERKLAERUNG",
+    document_type: "CONSENT_FORM",
     template_file: "einverstaendniserklaerung.html",
     version: "1.0",
     is_required: false,
@@ -116,7 +116,7 @@ const documentTemplates = [
   {
     name: "Prüfungsantrag TÜV/DEKRA",
     description: "Antrag zur Anmeldung zur theoretischen und praktischen Fahrprüfung",
-    document_type: "PRUEFUNGSANTRAG",
+    document_type: "EXAM_APPLICATION",
     template_file: "pruefungsantrag.html",
     version: "1.0",
     is_required: false,
@@ -129,8 +129,8 @@ const documentTemplates = [
   },
   {
     name: "Kostenvoranschlag",
-    description: "Kostenvoranschlag für die komplette Fahrschulausbildung",
-    document_type: "KOSTENVORANSCHLAG",
+    description: "Kostenvoranschlag für die komplette Fahrschulausbildung - Dynamisch aus Preisliste",
+    document_type: "COST_ESTIMATE",
     template_file: "kostenvoranschlag.html",
     version: "1.0",
     is_required: false,
@@ -144,7 +144,7 @@ const documentTemplates = [
   {
     name: "Bescheinigung Ausbildung",
     description: "Bescheinigung über die erfolgreiche Teilnahme an der Fahrschulausbildung",
-    document_type: "BESCHEINIGUNG",
+    document_type: "CERTIFICATE",
     template_file: "bescheinigung.html",
     version: "1.0",
     is_required: false,
@@ -154,6 +154,50 @@ const documentTemplates = [
     requires_signature: true,
     priority: "MEDIUM",
     template_variables: {},
+  },
+  {
+    name: "Entschuldigungsschreiben",
+    description: "Entschuldigungsschreiben für Fahrschüler bei Terminen (Schule, Arbeitgeber)",
+    document_type: "EXCUSE_LETTER",
+    template_file: "entschuldigungsschreiben.html",
+    version: "1.0",
+    is_required: false,
+    legal_basis: "",
+    retention_period_days: 365, // 1 year
+    auto_generate: false,
+    requires_signature: true,
+    priority: "LOW",
+    template_variables: {
+      branch: {
+        name: "Muster Fahrschule",
+        address: "Musterstraße 1",
+        postcode: "12345",
+        city: "Musterstadt",
+        phone: "0123 456789",
+        email: "info@muster-fahrschule.de",
+        owner_name: "Max Mustermann",
+      },
+      student: {
+        first_name: "Max",
+        last_name: "Mustermann",
+        birth_date: "01.01.2000",
+        address: "Schülerweg 5",
+        postcode: "12345",
+        city: "Musterstadt",
+      },
+      appointment: {
+        type: "Fahrstunde",
+        date: "01.01.2026",
+        start_time: "10:00",
+        end_time: "11:30",
+        duration: "1 Stunde 30 Minuten",
+        is_future: true,
+      },
+      recipient: "Musterschule",
+      document: {
+        generated_date: "01.01.2026",
+      },
+    },
   },
 ];
 

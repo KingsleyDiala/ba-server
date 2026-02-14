@@ -29,7 +29,7 @@ function createCourseValidationSchemas(language: string = "en") {
       .int(vm.general.numericRequired())
       .positive(vm.general.numericRequired()),
     classes: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
-    students: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
+    students: z.array(z.string().min(1, vm.id.required())),
     overbooking: z.boolean(),
     bookable_online: z.boolean(),
   });

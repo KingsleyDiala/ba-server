@@ -1,6 +1,6 @@
 import express from "express";
 
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 
 import {
   getCreditTransactions,
@@ -36,9 +36,10 @@ const creditTransactionRoutes = express.Router();
 
 creditTransactionRoutes
   .route("/")
-  .get(authenticateAccount, getCreditTransactions)
+  .get(authenticateAccount, requirePermissions("MANAGE_PAYMENTS"), getCreditTransactions)
   .post(
     authenticateAccount,
+    requirePermissions("MANAGE_PAYMENTS"),
     validateExactFields(allowedCreateFields),
     createCreditTransactionValidatorMiddleware,
     auditLogMiddleware("CreditTransaction"),
@@ -46,6 +47,7 @@ creditTransactionRoutes
   )
   .delete(
     authenticateAccount,
+    requirePermissions("MANAGE_PAYMENTS"),
     validateExactFields(["ids"]),
     deleteCreditTransactionValidatorMiddleware,
     auditLogMiddleware("CreditTransaction"),
@@ -54,9 +56,10 @@ creditTransactionRoutes
 
 creditTransactionRoutes
   .route("/:id")
-  .get(authenticateAccount, getCreditTransaction)
+  .get(authenticateAccount, requirePermissions("MANAGE_PAYMENTS"), getCreditTransaction)
   .patch(
     authenticateAccount,
+    requirePermissions("MANAGE_PAYMENTS"),
     validateExactFields(allowedEditFields),
     updateCreditTransactionValidatorMiddleware,
     auditLogMiddleware("CreditTransaction"),

@@ -12,6 +12,7 @@ import {
 import { BadRequestError } from "@/middleware/appError.js";
 import { getFileSignedUrl, downloadFileFromS3 } from "@/services/files/signedUrlService.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { env } from "@/config/env.js";
 
 // Endpoint to get a signed URL for a file
 export const getSignedFileUrlController = asyncHandler(async (req, res, next) => {
@@ -88,9 +89,18 @@ export const uploadFileController = asyncHandler(
 
       const file = req.files?.file as UploadedFile | UploadedFile[] | undefined;
       if (!file) {
-        res.status(400).json({ error: rm.error.file.noFileUploaded() });
+        res.status(400).json({
+          success: false,
+          message: rm.error.file.noFileUploaded(),
+          data: null,
+        });
         return;
       }
+
+      // Check if private bucket should be used
+      const isPrivate = req.body.private === true || req.body.private === "true";
+      const bucket = isPrivate ? env.AWS_S3_PRIVATE_BUCKET_NAME! : env.AWS_S3_BUCKET_NAME!;
+
       // Handle multiple files
       if (Array.isArray(file)) {
         const files = file.map(f => ({
@@ -99,8 +109,12 @@ export const uploadFileController = asyncHandler(
           mimetype: f.mimetype,
           size: f.size,
         }));
-        const results = await uploadMultipleFilesService({ files });
-        res.json({ files: results });
+        const results = await uploadMultipleFilesService({ files, bucket });
+        res.status(201).json({
+          success: true,
+          message: rm.file.filesUploaded(),
+          data: { files: results },
+        });
       } else {
         // Single file
         const { fileRecord } = await uploadFileService({
@@ -110,8 +124,13 @@ export const uploadFileController = asyncHandler(
             mimetype: file.mimetype,
             size: file.size,
           },
+          bucket,
         });
-        res.json({ fileRecord });
+        res.status(201).json({
+          success: true,
+          message: rm.file.fileUploaded(),
+          data: { file: fileRecord },
+        });
       }
     } catch (error) {
       next(error);
@@ -128,7 +147,11 @@ export const updateFileController = asyncHandler(
       const { fileId } = req.params;
       const file = req.files?.file as UploadedFile | undefined;
       if (!file) {
-        res.status(400).json({ error: rm.error.file.noFileUploaded() });
+        res.status(400).json({
+          success: false,
+          message: rm.error.file.noFileUploaded(),
+          data: null,
+        });
         return;
       }
       const { fileRecord } = await updateFileService({
@@ -140,7 +163,11 @@ export const updateFileController = asyncHandler(
           size: file.size,
         },
       });
-      res.json({ fileRecord });
+      res.status(200).json({
+        success: true,
+        message: rm.file.fileUpdated(),
+        data: { file: fileRecord },
+      });
     } catch (error) {
       next(error);
     }
@@ -149,9 +176,16 @@ export const updateFileController = asyncHandler(
 
 export const getFileController = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { fileId } = req.params;
     const { fileRecord } = await getFileService(fileId);
-    res.status(200).json({ fileRecord });
+    res.status(200).json({
+      success: true,
+      message: rm.file.fileRetrieved(),
+      data: { file: fileRecord },
+    });
   } catch (error) {
     next(error);
   }
@@ -160,6 +194,9 @@ export const getFileController = asyncHandler(async (req, res, next) => {
 export const listFilesController = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
       const query = {
         id: req.query.id as string,
         bucket: req.query.bucket as string,
@@ -177,7 +214,11 @@ export const listFilesController = asyncHandler(
         limit: req.query.limit ? Number(req.query.limit) : undefined,
       };
       const files = await listFilesService(query);
-      res.status(200).json({ files });
+      res.status(200).json({
+        success: true,
+        message: rm.file.filesRetrieved(),
+        data: { files, count: files.length },
+      });
     } catch (error) {
       next(error);
     }
@@ -187,6 +228,9 @@ export const listFilesController = asyncHandler(
 export const deleteFileController = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
       // Support both single and multiple deletions
       const fileIds: string[] = req.body.fileIds || (req.params.fileId ? [req.params.fileId] : []);
       if (!fileIds.length) {
@@ -197,7 +241,11 @@ export const deleteFileController = asyncHandler(
         const { fileRecord } = await deleteFileService(id);
         deletedFiles.push(fileRecord);
       }
-      res.status(204).json({ deletedFiles });
+      res.status(200).json({
+        success: true,
+        message: fileIds.length > 1 ? rm.file.filesDeleted() : rm.file.fileDeleted(),
+        data: { files: deletedFiles, count: deletedFiles.length },
+      });
     } catch (error) {
       next(error);
     }

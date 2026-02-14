@@ -10,10 +10,14 @@
         size: A4;
       }
 
+      @page :first {
+        margin-top: 0.5cm;
+      }
+
       body {
         font-family: Arial, sans-serif;
         font-size: 11px;
-        line-height: 1.3;
+        line-height: 1.4;
         color: #333;
         margin: 0;
         padding: 0;
@@ -21,9 +25,9 @@
 
       .header {
         text-align: center;
-        margin-bottom: 25px;
+        margin-bottom: 12px;
         border-bottom: 2px solid #333;
-        padding-bottom: 10px;
+        padding-bottom: 8px;
       }
 
       .header h1 {
@@ -32,12 +36,25 @@
         margin: 0;
       }
 
+      .header p {
+        margin: 4px 0 0 0;
+        font-size: 11px;
+      }
+
       .business-info {
         margin-bottom: 20px;
         text-align: center;
         background-color: #f5f5f5;
         padding: 10px;
         border-radius: 5px;
+      }
+
+      .student-info {
+        margin-bottom: 20px;
+        border: 1px solid #ccc;
+        padding: 15px;
+        border-radius: 5px;
+        background-color: #f8f9fa;
       }
 
       .section {
@@ -75,10 +92,10 @@
       }
 
       .important {
-        background-color: #d1ecf1;
+        background-color: #fff3cd;
         padding: 10px;
-        border-left: 4px solid #0c5460;
-        margin: 10px 0;
+        border-left: 4px solid #ffc107;
+        margin: 15px 0;
       }
 
       .gdpr-box {
@@ -108,6 +125,29 @@
         padding-left: 20px;
       }
 
+      .legal-note {
+        background-color: #d1ecf1;
+        padding: 10px;
+        border-left: 4px solid #0c5460;
+        margin: 15px 0;
+        font-size: 10px;
+      }
+
+      .signature-section {
+        margin-top: 40px;
+        display: flex;
+        justify-content: space-between;
+        gap: 30px;
+      }
+
+      .signature-box {
+        flex: 1;
+        border-top: 1px solid #333;
+        padding-top: 5px;
+        text-align: center;
+        margin-top: 50px;
+      }
+
       .footer {
         margin-top: 30px;
         font-size: 10px;
@@ -120,13 +160,22 @@
   <body>
     <div class="header">
       <h1>Datenschutzerklärung</h1>
-      <p>nach Art. 13 EU-Datenschutz-Grundverordnung (DSGVO)</p>
+      <p>nach Art. 13 und 14 EU-Datenschutz-Grundverordnung (DSGVO)</p>
     </div>
 
     <div class="business-info">
       <strong>{{branch.name}}</strong><br />
       {{branch.address}}, {{branch.postcode}} {{branch.city}}<br />
+      Tel: {{branch.phone}} | E-Mail: {{branch.email}}<br />
       Stand: {{document.generated_date}}
+    </div>
+
+    <div class="student-info">
+      <strong>Fahrschüler/in:</strong><br />
+      {{student.first_name}} {{student.last_name}}<br />
+      Geboren am: {{student.birth_date}} in {{student.birth_place}}<br />
+      Wohnhaft: {{student.address}}, {{student.postcode}} {{student.city}}<br />
+      Telefon: {{student.phone}} | E-Mail: {{student.email}}
     </div>
 
     <div class="gdpr-box">
@@ -150,6 +199,12 @@
         Personenbezogene Daten sind alle Informationen, die sich auf eine identifizierte oder
         identifizierbare natürliche Person beziehen.
       </div>
+      <div class="clause">
+        <span class="clause-number">(3)</span>
+        Der Schutz Ihrer personenbezogenen Daten hat für uns höchste Priorität. Wir behandeln Ihre
+        Daten vertraulich und entsprechend der gesetzlichen Datenschutzvorschriften sowie dieser
+        Datenschutzerklärung.
+      </div>
     </div>
 
     <div class="section">
@@ -160,16 +215,22 @@
         <div class="sub-clause">• Name, Vorname, Anschrift</div>
         <div class="sub-clause">• Geburtsdatum und -ort</div>
         <div class="sub-clause">• Kontaktdaten (Telefon, E-Mail)</div>
-        <div class="sub-clause">• Ausweisdaten</div>
-        <div class="sub-clause">• Informationen zur Fahrausbildung</div>
-        <div class="sub-clause">• Prüfungsergebnisse</div>
-        <div class="sub-clause">• Zahlungsdaten</div>
+        <div class="sub-clause">• Ausweisdaten (Personalausweis, Reisepass)</div>
+        <div class="sub-clause">• Informationen zur Fahrausbildung (Fahrstunden, Fortschritt)</div>
+        <div class="sub-clause">• Prüfungsergebnisse (Theorie, Praxis)</div>
+        <div class="sub-clause">• Zahlungsdaten (Bankverbindung, Rechnungen)</div>
+        <div class="sub-clause">• Gesundheitsrelevante Daten (soweit für die Fahreignung erforderlich)</div>
+        <div class="sub-clause">• Notfallkontaktdaten</div>
       </div>
       <div class="clause">
         <span class="clause-number">(2)</span>
-        <span class="highlight"
-          >Diese Daten werden direkt von Ihnen oder von den zuständigen Behörden erhoben.</span
-        >
+        <span class="highlight">Diese Daten werden erhoben:</span>
+        <div class="sub-clause">• Direkt von Ihnen bei Anmeldung und während der Ausbildung</div>
+        <div class="sub-clause">• Von Erziehungsberechtigten bei minderjährigen Fahrschülern</div>
+        <div class="sub-clause">• Von der zuständigen Fahrerlaubnisbehörde (Antragsstatus, Genehmigungen)</div>
+        <div class="sub-clause">• Von Prüforganisationen (TÜV/DEKRA) nach Prüfungen</div>
+        <div class="sub-clause">• Von Arbeitgebern oder Kostenträgern bei Firmenausbildungen</div>
+        <div class="sub-clause">• Von Ärzten/Optikern (Sehtest, Erste-Hilfe-Bescheinigung)</div>
       </div>
     </div>
 
@@ -178,11 +239,13 @@
       <div class="clause">
         <span class="clause-number">(1)</span>
         Die Verarbeitung Ihrer personenbezogenen Daten erfolgt zu folgenden Zwecken:
-        <div class="sub-clause">• Durchführung der Fahrausbildung</div>
-        <div class="sub-clause">• Anmeldung zu den Führerscheinprüfungen</div>
+        <div class="sub-clause">• Durchführung der theoretischen und praktischen Fahrausbildung</div>
+        <div class="sub-clause">• Anmeldung zu den Führerscheinprüfungen bei TÜV/DEKRA</div>
+        <div class="sub-clause">• Kommunikation mit der Fahrerlaubnisbehörde</div>
         <div class="sub-clause">• Abrechnung der Ausbildungsleistungen</div>
         <div class="sub-clause">• Erfüllung gesetzlicher Aufbewahrungspflichten</div>
-        <div class="sub-clause">• Kommunikation und Terminverwaltung</div>
+        <div class="sub-clause">• Terminverwaltung und Kommunikation</div>
+        <div class="sub-clause">• Erstellung von Ausbildungsnachweisen und Bescheinigungen</div>
       </div>
     </div>
 
@@ -191,25 +254,35 @@
       <div class="clause">
         <span class="clause-number">(1)</span>
         Die Verarbeitung erfolgt auf folgenden Rechtsgrundlagen:
-        <div class="sub-clause">• Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung)</div>
-        <div class="sub-clause">• Art. 6 Abs. 1 lit. c DSGVO (rechtliche Verpflichtung)</div>
-        <div class="sub-clause">• Art. 6 Abs. 1 lit. f DSGVO (berechtigte Interessen)</div>
+        <div class="sub-clause">• <strong>Art. 6 Abs. 1 lit. b DSGVO</strong> (Vertragserfüllung) - zur Durchführung des Ausbildungsvertrags</div>
+        <div class="sub-clause">• <strong>Art. 6 Abs. 1 lit. c DSGVO</strong> (rechtliche Verpflichtung) - zur Erfüllung gesetzlicher Pflichten (FahrlG, FeV, Steuerrecht)</div>
+        <div class="sub-clause">• <strong>Art. 6 Abs. 1 lit. f DSGVO</strong> (berechtigte Interessen) - für Kommunikation und organisatorische Zwecke</div>
+        <div class="sub-clause">• <strong>Art. 6 Abs. 1 lit. a DSGVO</strong> (Einwilligung) - soweit Sie eine ausdrückliche Einwilligung erteilt haben</div>
       </div>
     </div>
 
     <div class="section">
-      <div class="section-title">5. Weitergabe von Daten</div>
+      <div class="section-title">5. Weitergabe von Daten und Auftragsverarbeiter</div>
       <div class="clause">
         <span class="clause-number">(1)</span>
         Ihre Daten werden an folgende Empfänger weitergegeben:
-        <div class="sub-clause">• Zuständige Fahrerlaubnisbehörde</div>
-        <div class="sub-clause">• Technische Prüforganisationen (TÜV, DEKRA)</div>
-        <div class="sub-clause">• Abrechnungsdienstleister</div>
-        <div class="sub-clause">• Bei minderjährigen Fahrschülern: Erziehungsberechtigte</div>
+        <div class="sub-clause">• <strong>Fahrerlaubnisbehörde</strong> - für Anträge und Genehmigungen</div>
+        <div class="sub-clause">• <strong>Technische Prüforganisationen (TÜV, DEKRA)</strong> - für Prüfungsanmeldung und -durchführung</div>
+        <div class="sub-clause">• <strong>Abrechnungs- und Zahlungsdienstleister</strong> - für die Zahlungsabwicklung</div>
+        <div class="sub-clause">• <strong>Bei minderjährigen Fahrschülern: Erziehungsberechtigte</strong></div>
       </div>
       <div class="clause">
         <span class="clause-number">(2)</span>
-        Eine Weitergabe erfolgt nur, soweit dies zur Vertragserfüllung erforderlich oder gesetzlich
+        Folgende Dienstleister verarbeiten Daten in unserem Auftrag (Auftragsverarbeiter gemäß Art. 28 DSGVO):
+        <div class="sub-clause">• IT-Dienstleister für Fahrschulverwaltungssoftware</div>
+        <div class="sub-clause">• E-Mail-Dienstleister für Benachrichtigungen und Kommunikation</div>
+        <div class="sub-clause">• Cloud-Speicherdienste für Dokumentenarchivierung (EU-Server)</div>
+        <div class="sub-clause">• Hosting-Anbieter für technische Infrastruktur</div>
+      </div>
+      <div class="clause">
+        <span class="clause-number">(3)</span>
+        Mit allen Auftragsverarbeitern haben wir Verträge gemäß Art. 28 DSGVO abgeschlossen. Eine
+        Weitergabe erfolgt nur, soweit dies zur Vertragserfüllung erforderlich oder gesetzlich
         vorgeschrieben ist.
       </div>
     </div>
@@ -218,23 +291,22 @@
       <div class="section-title">6. Speicherdauer</div>
       <div class="clause">
         <span class="clause-number">(1)</span>
-        Ihre Daten werden gespeichert:
-        <div class="sub-clause">• Ausbildungsunterlagen: 5 Jahre nach Ausbildungsende</div>
-        <div class="sub-clause">• Prüfungsunterlagen: 10 Jahre nach der Prüfung</div>
-        <div class="sub-clause">
-          • Abrechnungsunterlagen: 10 Jahre (steuerrechtliche Aufbewahrung)
-        </div>
+        Ihre Daten werden wie folgt gespeichert:
+        <div class="sub-clause">• <strong>Ausbildungsunterlagen:</strong> 5 Jahre nach Ausbildungsende</div>
+        <div class="sub-clause">• <strong>Prüfungsunterlagen:</strong> 10 Jahre nach der Prüfung</div>
+        <div class="sub-clause">• <strong>Abrechnungsunterlagen:</strong> 10 Jahre (steuerrechtliche Aufbewahrung gemäß § 147 AO)</div>
+        <div class="sub-clause">• <strong>Vertragsunterlagen:</strong> 10 Jahre nach Vertragsende</div>
       </div>
       <div class="clause">
         <span class="clause-number">(2)</span>
-        Nach Ablauf der Aufbewahrungsfristen werden die Daten gelöscht, sofern keine gesetzlichen
-        Aufbewahrungspflichten entgegenstehen.
+        Nach Ablauf der Aufbewahrungsfristen werden die Daten gelöscht oder anonymisiert, sofern
+        keine gesetzlichen Aufbewahrungspflichten entgegenstehen.
       </div>
     </div>
 
     <div class="rights-list">
       <strong>7. Ihre Rechte als Betroffener</strong>
-      <p>Sie haben folgende Rechte:</p>
+      <p>Sie haben folgende Rechte gemäß DSGVO:</p>
       <ul>
         <li>
           <strong>Auskunftsrecht (Art. 15 DSGVO):</strong> Sie können Auskunft über die zu Ihrer
@@ -253,12 +325,12 @@
           Verarbeitung verlangen.
         </li>
         <li>
-          <strong>Widerspruchsrecht (Art. 21 DSGVO):</strong> Sie können der Verarbeitung
-          widersprechen.
+          <strong>Widerspruchsrecht (Art. 21 DSGVO):</strong> Sie können der Verarbeitung aus
+          Gründen, die sich aus Ihrer besonderen Situation ergeben, widersprechen.
         </li>
         <li>
           <strong>Datenübertragbarkeit (Art. 20 DSGVO):</strong> Sie können die Herausgabe Ihrer
-          Daten in einem übertragbaren Format verlangen.
+          Daten in einem strukturierten, gängigen und maschinenlesbaren Format verlangen.
         </li>
       </ul>
     </div>
@@ -268,18 +340,28 @@
       <div class="clause">
         Soweit die Verarbeitung auf einer Einwilligung beruht, können Sie diese jederzeit mit
         Wirkung für die Zukunft widerrufen. Die Rechtmäßigkeit der bis zum Widerruf erfolgten
-        Verarbeitung bleibt unberührt.
+        Verarbeitung bleibt unberührt. Den Widerruf können Sie formlos an die oben genannten
+        Kontaktdaten richten.
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">9. Automatisierte Entscheidungsfindung</div>
+      <div class="clause">
+        Wir nutzen keine vollautomatisierte Entscheidungsfindung gemäß Art. 22 DSGVO. Alle
+        wesentlichen Entscheidungen im Rahmen Ihrer Fahrausbildung werden von Menschen getroffen.
       </div>
     </div>
 
     <div class="important">
       <strong>Beschwerderecht:</strong><br />
       Sie haben das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über die Verarbeitung Ihrer
-      personenbezogenen Daten durch uns zu beschweren.
+      personenbezogenen Daten durch uns zu beschweren. Die für uns zuständige Aufsichtsbehörde ist
+      im Fußbereich dieses Dokuments genannt.
     </div>
 
     <div class="contact-box">
-      <strong>Datenschutzbeauftragter / Kontakt für Datenschutzfragen:</strong><br />
+      <strong>Ansprechpartner für Datenschutzfragen:</strong><br />
       {{branch.data_protection_officer}}<br />
       {{branch.name}}<br />
       {{branch.address}}, {{branch.postcode}} {{branch.city}}<br />
@@ -288,22 +370,75 @@
     </div>
 
     <div class="section">
-      <div class="section-title">9. Technische und organisatorische Maßnahmen</div>
+      <div class="section-title">10. Technische und organisatorische Maßnahmen</div>
       <div class="clause">
+        <span class="clause-number">(1)</span>
         Wir haben technische und organisatorische Maßnahmen getroffen, um Ihre personenbezogenen
-        Daten vor Verlust, Zerstörung, Manipulation und unberechtigtem Zugriff zu schützen. Alle
-        unsere Mitarbeiter sind auf das Datengeheimnis verpflichtet.
+        Daten vor Verlust, Zerstörung, Manipulation und unberechtigtem Zugriff zu schützen.
+      </div>
+      <div class="clause">
+        <span class="clause-number">(2)</span>
+        Diese Maßnahmen umfassen insbesondere:
+        <div class="sub-clause">• Verschlüsselte Datenübertragung (SSL/TLS)</div>
+        <div class="sub-clause">• Zugriffskontrolle und Berechtigungsmanagement</div>
+        <div class="sub-clause">• Regelmäßige Datensicherungen</div>
+        <div class="sub-clause">• Verpflichtung aller Mitarbeiter auf das Datengeheimnis</div>
       </div>
     </div>
 
     <div class="section">
-      <div class="section-title">10. Aktualität der Datenschutzerklärung</div>
+      <div class="section-title">11. Aktualität der Datenschutzerklärung</div>
       <div class="clause">
         Diese Datenschutzerklärung ist aktuell gültig und hat den Stand {{document.generated_date}}.
         Bei Änderungen der Datenverarbeitung oder anderer Anlässe können Anpassungen dieser
-        Datenschutzerklärung erforderlich werden.
+        Datenschutzerklärung erforderlich werden. Die jeweils aktuelle Version erhalten Sie auf
+        Anfrage.
       </div>
     </div>
+
+    <div class="legal-note">
+      <strong>Rechtliche Hinweise:</strong><br />
+      Diese Datenschutzerklärung entspricht den Anforderungen der EU-Datenschutz-Grundverordnung
+      (DSGVO), des Bundesdatenschutzgesetzes (BDSG) und den gesetzlichen Bestimmungen für
+      Fahrschulen (FahrlG, FeV, FahrschAusbO).
+    </div>
+
+    {{#if student.is_minor}}
+    <div class="signature-section">
+      <div class="signature-box">
+        {{student.city}}, den {{document.generated_date}}<br /><br />
+        _________________________________<br />
+        {{student.first_name}} {{student.last_name}}<br />
+        (Fahrschüler/in)
+      </div>
+
+      <div class="signature-box">
+        {{student.city}}, den {{document.generated_date}}<br /><br />
+        _________________________________<br />
+        {{student.guardian_name}}<br />
+        (Erziehungsberechtigte/r)
+      </div>
+    </div>
+
+    {{#if student.has_second_guardian}}
+    <div class="signature-section">
+      <div class="signature-box">
+        _________________________________<br />
+        {{student.second_guardian_name}}<br />
+        (Erziehungsberechtigte/r)
+      </div>
+    </div>
+    {{/if}}
+    {{else}}
+    <div class="signature-section">
+      <div class="signature-box">
+        {{student.city}}, den {{document.generated_date}}<br /><br />
+        _________________________________<br />
+        {{student.first_name}} {{student.last_name}}<br />
+        (Fahrschüler/in)
+      </div>
+    </div>
+    {{/if}}
 
     <div class="footer">
       <strong>Zuständige Aufsichtsbehörde:</strong><br />
@@ -314,7 +449,7 @@
 
       <strong>Dokument-ID:</strong> {{document.id}}<br />
       <strong>Erstellt am:</strong> {{document.generated_date}}<br />
-      Diese Datenschutzerklärung entspricht den Anforderungen der EU-DSGVO.
+      <strong>Gültig bis:</strong> {{document.valid_until}}
     </div>
   </body>
 </html>

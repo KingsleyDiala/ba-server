@@ -1,0 +1,64 @@
+{
+  "invoice": {
+    "created": "Invoice created successfully",
+    "updated": "Invoice updated successfully",
+    "deleted": "Invoice deleted successfully",
+    "retrieved": "Invoice retrieved successfully",
+    "invoices_retrieved": "Invoices retrieved successfully",
+    "pdf_generated": "Invoice PDF generated successfully",
+    "line_item_added": "Line item added to invoice",
+    "line_item_created": "Line item created successfully",
+    "line_item_updated": "Line item updated successfully",
+    "line_item_deleted": "Line item deleted successfully"
+  },
+  "payment": {
+    "processed": "Payment processed successfully",
+    "top_up_success": "Account credited with €{{amount}}",
+    "refund_processed": "Refund of €{{amount}} processed successfully",
+    "auto_applied": "Payment automatically applied to {{count}} outstanding invoice(s)",
+    "restriction_lifted": "Booking restriction has been lifted",
+    "cash_received": "Payment of €{{amount}} received. Receipt {{receipt_number}} has been created."
+  },
+  "coupon": {
+    "created": "Coupon created successfully",
+    "updated": "Coupon updated successfully",
+    "deleted": "Coupon deactivated successfully",
+    "validated": "Coupon is valid for a discount of €{{amount}}",
+    "redeemed": "Coupon redeemed successfully - €{{amount}} discount applied"
+  },
+  "benefactor": {
+    "config_created": "Benefactor coverage configuration created",
+    "config_updated": "Benefactor coverage configuration updated",
+    "config_deleted": "Benefactor coverage configuration removed",
+    "statement_generated": "Account statement generated successfully"
+  },
+  "reminder": {
+    "sent": "Payment reminder sent successfully",
+    "reminder_created": "Payment reminder created successfully",
+    "reminders_processed": "Processed {{processed}} invoices, sent {{sent}} reminders"
+  },
+  "stripe": {
+    "config_saved": "Stripe configuration saved",
+    "config_updated": "Stripe settings updated",
+    "customer_created": "Stripe customer created",
+    "payment_intent_created": "Payment intent created",
+    "payment_intent_canceled": "Payment intent canceled",
+    "payment_succeeded": "Payment successful - €{{amount}} received",
+    "payment_failed": "Payment failed",
+    "payment_requires_action": "Payment requires additional confirmation",
+    "terminal_connected": "Terminal connected successfully",
+    "terminal_payment_started": "Terminal payment started",
+    "terminal_payment_captured": "Terminal payment captured successfully",
+    "terminal_payment_canceled": "Terminal payment canceled",
+    "tap_to_pay_ready": "Ready for contactless payment",
+    "tap_to_pay_success": "Contactless payment successful",
+    "refund_created": "Refund initiated",
+    "refund_succeeded": "Refund processed successfully - €{{amount}}",
+    "refund_to_card": "Refund to card",
+    "refund_to_balance": "Refund to balance",
+    "card_saved": "Card securely saved",
+    "card_removed": "Card removed",
+    "pay_now_link_created": "Payment link created",
+    "webhook_processed": "Stripe webhook processed successfully"
+  }
+}

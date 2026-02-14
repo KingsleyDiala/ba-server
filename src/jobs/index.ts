@@ -1,6 +1,34 @@
 import { startSessionCleanupJob, stopSessionCleanupJob } from "./session-cleanup.js";
 import { startCourseStatusUpdateJob, stopCourseStatusUpdateJob } from "./course-status-update.js";
 import { startLoginLogCleanupJob, stopLoginLogCleanupJob } from "./login-log-cleanup.js";
+import { startNotificationCleanupJob, stopNotificationCleanupJob } from "./notification-cleanup.js";
+import {
+  startBookingRequestExpirationJob,
+  stopBookingRequestExpirationJob,
+} from "./booking-request-expiration.js";
+import {
+  startStudentRequestEscalationJob,
+  stopStudentRequestEscalationJob,
+} from "./student-request-escalation.js";
+import { startLessonRatingDigestJob, stopLessonRatingDigestJob } from "./lesson-rating-digest.js";
+import {
+  startDataRetentionCleanupJob,
+  stopDataRetentionCleanupJob,
+} from "./data-retention-cleanup.js";
+import { startPaymentReminderJob, stopPaymentReminderJob } from "./payment-reminder.js";
+import { startInvoiceStatusJob, stopInvoiceStatusJob } from "./invoice-status.js";
+import { startReconciliationJob, stopReconciliationJob } from "./reconciliation-job.js";
+import {
+  startCostEstimateCleanupJob,
+  stopCostEstimateCleanupJob,
+} from "./cost-estimate-cleanup.js";
+import { startEmailSyncJob, stopEmailSyncJob } from "./email-sync-job.js";
+import { startScheduledEmailJob, stopScheduledEmailJob } from "./scheduled-email-job.js";
+import {
+  startTheoryLessonReminderJob,
+  stopTheoryLessonReminderJob,
+} from "./theory-lesson-reminder.js";
+import { logger } from "../utils/logger.js";
 
 /**
  * Central cron job manager
@@ -14,6 +42,7 @@ export function isJobsEnabled(): boolean {
   const environment = process.env.NODE_ENV as string | undefined;
 
   // Only enable jobs in production and staging environments
+  // Prevents jobs from running during local development and testing
   return environment === "production" || environment === "staging";
 }
 
@@ -54,8 +83,44 @@ export function startAllJobs(): void {
 
     // Start login log cleanup job
     startLoginLogCleanupJob();
+
+    // Start notification cleanup job
+    startNotificationCleanupJob();
+
+    // Start booking request expiration job
+    startBookingRequestExpirationJob();
+
+    // Start student request escalation job
+    startStudentRequestEscalationJob();
+
+    // Start lesson rating digest job
+    startLessonRatingDigestJob();
+
+    // Start data retention cleanup job
+    startDataRetentionCleanupJob();
+
+    // Start payment reminder job
+    startPaymentReminderJob();
+
+    // Start invoice status job (auto-mark overdue)
+    startInvoiceStatusJob();
+
+    // Start financial reconciliation job (every 6 hours)
+    startReconciliationJob();
+
+    // Start cost estimate cleanup job (daily at 2 AM)
+    startCostEstimateCleanupJob();
+
+    // Start email sync job (every 5 minutes)
+    startEmailSyncJob();
+
+    // Start scheduled email job (every minute)
+    startScheduledEmailJob();
+
+    // Start theory lesson attendance reminder job (every 5 minutes)
+    startTheoryLessonReminderJob();
   } catch (error) {
-    console.error("Failed to start cron jobs:", error);
+    logger.error("Failed to start cron jobs", error as Error);
     throw error;
   }
 }
@@ -79,8 +144,44 @@ export function stopAllJobs(): void {
 
     // Stop login log cleanup job
     stopLoginLogCleanupJob();
+
+    // Stop notification cleanup job
+    stopNotificationCleanupJob();
+
+    // Stop booking request expiration job
+    stopBookingRequestExpirationJob();
+
+    // Stop student request escalation job
+    stopStudentRequestEscalationJob();
+
+    // Stop lesson rating digest job
+    stopLessonRatingDigestJob();
+
+    // Stop data retention cleanup job
+    stopDataRetentionCleanupJob();
+
+    // Stop payment reminder job
+    stopPaymentReminderJob();
+
+    // Stop invoice status job
+    stopInvoiceStatusJob();
+
+    // Stop financial reconciliation job
+    stopReconciliationJob();
+
+    // Stop cost estimate cleanup job
+    stopCostEstimateCleanupJob();
+
+    // Stop email sync job
+    stopEmailSyncJob();
+
+    // Stop scheduled email job
+    stopScheduledEmailJob();
+
+    // Stop theory lesson attendance reminder job
+    stopTheoryLessonReminderJob();
   } catch (error) {
-    console.error("Failed to stop cron jobs:", error);
+    logger.error("Failed to stop cron jobs", error as Error);
     throw error;
   }
 }
@@ -89,3 +190,14 @@ export function stopAllJobs(): void {
 export * from "./session-cleanup.js";
 export * from "./course-status-update.js";
 export * from "./login-log-cleanup.js";
+export * from "./booking-request-expiration.js";
+export * from "./student-request-escalation.js";
+export * from "./lesson-rating-digest.js";
+export * from "./data-retention-cleanup.js";
+export * from "./payment-reminder.js";
+export * from "./invoice-status.js";
+export * from "./reconciliation-job.js";
+export * from "./cost-estimate-cleanup.js";
+export * from "./email-sync-job.js";
+export * from "./scheduled-email-job.js";
+export * from "./theory-lesson-reminder.js";

@@ -9,11 +9,14 @@ import {
   LOGO_MAX_FILE_SIZE,
   ALLOWED_IMAGE_TYPES,
   LOGO_FORM_FIELD_NAME,
+  SIGNATURE_MAX_FILE_SIZE,
+  SIGNATURE_FORM_FIELD_NAME,
   MARGIN_MIN_VALUE,
   MARGIN_MAX_VALUE,
   POINTS_PER_INCH,
   type UpdateLayoutConfigData,
   type LogoUploadData,
+  type SignatureUploadData,
 } from "../services/db/fahrschule/document-layout-service.js";
 import getDocumentLayoutTranslations from "../utils/document-layout-translations.js";
 
@@ -46,7 +49,9 @@ function isValidMargin(value: any): boolean {
 function extractLogoFile(
   file: UploadedFile | UploadedFile[] | undefined
 ): LogoUploadData | undefined {
-  if (!file) return undefined;
+  if (!file) {
+    return undefined;
+  }
 
   // Handle array of files - take first one
   const logoFile = Array.isArray(file) ? file[0] : file;
@@ -74,10 +79,45 @@ function extractLogoFile(
 }
 
 /**
+ * Helper function to extract signature file data from express-fileupload
+ */
+function extractSignatureFile(
+  file: UploadedFile | UploadedFile[] | undefined
+): SignatureUploadData | undefined {
+  if (!file) {
+    return undefined;
+  }
+
+  // Handle array of files - take first one
+  const signatureFile = Array.isArray(file) ? file[0] : file;
+
+  // Validate file size
+  if (signatureFile.size > SIGNATURE_MAX_FILE_SIZE) {
+    throw new BadRequestError(
+      `Signature file size exceeds maximum allowed size of ${SIGNATURE_MAX_FILE_SIZE / (1024 * 1024)}MB`
+    );
+  }
+
+  // Validate file type - only PNG allowed for signatures
+  if (signatureFile.mimetype.toLowerCase() !== "image/png") {
+    throw new BadRequestError("Invalid signature file type. Only PNG images are allowed");
+  }
+
+  return {
+    name: signatureFile.name,
+    data: signatureFile.data,
+    mimetype: signatureFile.mimetype,
+    size: signatureFile.size,
+  };
+}
+
+/**
  * Helper function to validate page margins object
  */
 function validatePageMargins(margins: any): boolean {
-  if (!margins || typeof margins !== "object") return true; // Optional field
+  if (!margins || typeof margins !== "object") {
+    return true; // Optional field
+  }
 
   const requiredProps = ["top", "right", "bottom", "left"];
   for (const prop of requiredProps) {
@@ -95,14 +135,14 @@ function validatePageMargins(margins: any): boolean {
 export const updateDocumentLayoutConfig: RequestHandler = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { logo_position, page_margins } = req.body;
+      const { logo_position, page_margins, remove_signature } = req.body;
 
       // Parse page_margins if it comes as a string (from form-data)
       let parsedMargins = page_margins;
       if (typeof page_margins === "string") {
         try {
           parsedMargins = JSON.parse(page_margins);
-        } catch (e) {
+        } catch {
           throw new BadRequestError("Invalid page_margins format - must be a valid JSON object");
         }
       }
@@ -119,6 +159,12 @@ export const updateDocumentLayoutConfig: RequestHandler = asyncHandler(
       // Extract logo file if provided
       const logoFile = extractLogoFile(req.files?.logo);
 
+      // Extract signature file if provided
+      const signatureFile = extractSignatureFile(req.files?.signature);
+
+      // Check if signature should be removed (when remove_signature is "true" or true)
+      const shouldRemoveSignature = remove_signature === "true" || remove_signature === true;
+
       const data: UpdateLayoutConfigData = {
         logo_position,
         page_margins: parsedMargins,
@@ -127,6 +173,8 @@ export const updateDocumentLayoutConfig: RequestHandler = asyncHandler(
       const layoutConfig = await updateDocumentLayoutConfigService({
         data,
         logoFile,
+        signatureFile,
+        removeSignature: shouldRemoveSignature,
       });
 
       res.json({
@@ -190,8 +238,11 @@ export const getDocumentLayoutDefaults: RequestHandler = asyncHandler(
 
         // File upload constraints
         max_logo_file_size: LOGO_MAX_FILE_SIZE,
+        max_signature_file_size: SIGNATURE_MAX_FILE_SIZE,
         allowed_image_types: ALLOWED_IMAGE_TYPES,
+        signature_allowed_types: ["image/png"], // Only PNG for signatures
         logo_form_field_name: LOGO_FORM_FIELD_NAME,
+        signature_form_field_name: SIGNATURE_FORM_FIELD_NAME,
 
         // Validation constraints
         margin_constraints: {
@@ -214,7 +265,9 @@ export const getDocumentLayoutDefaults: RequestHandler = asyncHandler(
           requires_authentication: true,
           required_permissions: {
             read: ["READ_DOCUMENT_TEMPLATE"],
-            manage: ["MANAGE_DOCUMENT_TEMPLATE"],
+            create: ["CREATE_DOCUMENT_TEMPLATE"],
+            update: ["UPDATE_DOCUMENT_TEMPLATE"],
+            delete: ["DELETE_DOCUMENT_TEMPLATE"],
           },
         },
 

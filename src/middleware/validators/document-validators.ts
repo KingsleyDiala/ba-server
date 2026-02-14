@@ -1,14 +1,27 @@
 import { Request, Response, NextFunction } from "express";
-import { z } from "zod";
+import { z, ZodSchema } from "zod";
 import expressAsyncHandler from "express-async-handler";
 import { createValidationMessages } from "../../utils/validation-translation-helper.js";
 import { DocumentType, DocumentTemplateStatus, DocumentPriority } from "@prisma/client";
 
-// Create document validation schemas with dynamic translation
+// =============================================================================
+// TYPES
+// =============================================================================
+
+type ValidationMessages = ReturnType<typeof createValidationMessages>;
+
+// =============================================================================
+// SCHEMA FACTORY
+// Creates all document-related validation schemas with localized messages
+// =============================================================================
+
 function createDocumentValidationSchemas(language: string = "en") {
   const vm = createValidationMessages(language);
 
-  // Document template creation schema
+  // ---------------------------------------------------------------------------
+  // TEMPLATE SCHEMAS
+  // ---------------------------------------------------------------------------
+
   const createTemplateSchema = z.object({
     name: z.string().min(1, vm.general.requiredField()).max(200, vm.general.maxLength(200)),
     description: z.string().max(500, vm.general.maxLength(500)).optional(),
@@ -49,7 +62,6 @@ function createDocumentValidationSchemas(language: string = "en") {
     applicable_classes: z.array(z.string()).optional(),
   });
 
-  // Update document template schema (all fields optional except validation)
   const updateTemplateSchema = z.object({
     name: z
       .string()
@@ -92,31 +104,6 @@ function createDocumentValidationSchemas(language: string = "en") {
     branch_ids: z.array(z.string()).optional(),
   });
 
-  // Generate document schema (for direct template ID generation)
-  const generateDocumentSchema = z.object({
-    student_id: z.string(),
-    template_id: z.string().uuid(vm.id.uuidRequired()),
-    variables_data: z.record(z.any()),
-    notes: z.string().max(1000, vm.general.maxLength(1000)).optional(),
-  });
-
-  // Generate document by type schema (for auto-template selection)
-  const generateDocumentByTypeSchema = z.object({
-    variables_data: z.record(z.any()).optional(),
-    notes: z.string().max(1000, vm.general.maxLength(1000)).optional(),
-  });
-
-  // Document ID parameter schema
-  const documentIdSchema = z.object({
-    id: z.string().uuid(vm.id.uuidRequired()),
-  });
-
-  // Student ID parameter schema
-  const studentIdSchema = z.object({
-    studentId: z.string(),
-  });
-
-  // Preview document template schema
   const previewTemplateSchema = z.object({
     sample_data: z.record(z.any()).optional(),
     format: z.enum(["pdf", "html"]).optional().default("pdf"),
@@ -129,7 +116,29 @@ function createDocumentValidationSchemas(language: string = "en") {
       .optional(),
   });
 
-  // Auto-generate documents schema
+  // ---------------------------------------------------------------------------
+  // DOCUMENT GENERATION SCHEMAS
+  // ---------------------------------------------------------------------------
+
+  const generateDocumentSchema = z.object({
+    student_id: z.string(),
+    template_id: z.string().uuid(vm.id.uuidRequired()),
+    variables_data: z.record(z.any()),
+    notes: z.string().max(1000, vm.general.maxLength(1000)).optional(),
+  });
+
+  const generateDocumentByTypeSchema = z.object({
+    variables_data: z.record(z.any()).optional(),
+    notes: z.string().max(1000, vm.general.maxLength(1000)).optional(),
+  });
+
+  const generateDocumentParamsSchema = z.object({
+    documentType: z.nativeEnum(DocumentType, {
+      errorMap: () => ({ message: "Invalid document type" }),
+    }),
+    studentId: z.string(),
+  });
+
   const autoGenerateSchema = z.object({
     document_types: z
       .array(
@@ -140,323 +149,219 @@ function createDocumentValidationSchemas(language: string = "en") {
       .optional(),
   });
 
-  // Generate document params schema (for URL parameters)
-  const generateDocumentParamsSchema = z.object({
-    documentType: z.nativeEnum(DocumentType, {
-      errorMap: () => ({ message: "Invalid document type" }),
-    }),
+  // ---------------------------------------------------------------------------
+  // ID PARAMETER SCHEMAS
+  // ---------------------------------------------------------------------------
+
+  const documentIdSchema = z.object({
+    id: z.string().uuid(vm.id.uuidRequired()),
+  });
+
+  const studentIdSchema = z.object({
     studentId: z.string(),
   });
 
-  // Export schemas for reuse if needed
   return {
     createTemplateSchema,
     updateTemplateSchema,
+    previewTemplateSchema,
     generateDocumentSchema,
     generateDocumentByTypeSchema,
+    generateDocumentParamsSchema,
+    autoGenerateSchema,
     documentIdSchema,
     studentIdSchema,
-    previewTemplateSchema,
-    autoGenerateSchema,
-    generateDocumentParamsSchema,
+  };
+}
+
+// =============================================================================
+// HELPER FUNCTIONS
+// Reusable utilities to reduce code duplication
+// =============================================================================
+
+/**
+ * Get language from request with fallback to English
+ */
+function getLanguage(req: Request): string {
+  return req.getLanguage?.() || "en";
+}
+
+/**
+ * Create standardized validation error response
+ */
+function createValidationErrorResponse(error: z.ZodError, vm: ValidationMessages) {
+  return {
+    success: false,
+    message: error.errors[0]?.message || vm.general.validationFailed(),
+    errors: error.errors,
   };
 }
 
 /**
- * Validation middleware for creating document templates
+ * Handle Zod validation errors and send response
  */
-export const validateCreateTemplate = expressAsyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { createTemplateSchema } = createDocumentValidationSchemas(language);
+function handleZodError(error: unknown, req: Request, res: Response, next: NextFunction): void {
+  if (error instanceof z.ZodError) {
+    const language = getLanguage(req);
+    const vm = createValidationMessages(language);
+    res.status(400).json(createValidationErrorResponse(error, vm));
+    return;
+  }
+  next(error);
+}
 
-      // Convert numeric fields if they come as strings
-      if (req.body.retention_period_days !== undefined) {
-        req.body.retention_period_days = Number(req.body.retention_period_days);
-      }
+/**
+ * Convert string values to appropriate types for template body fields
+ */
+function normalizeTemplateBody(body: Record<string, unknown>): void {
+  // Convert numeric fields
+  if (body.retention_period_days !== undefined) {
+    body.retention_period_days = Number(body.retention_period_days);
+  }
 
-      // Convert boolean fields
-      if (req.body.is_required !== undefined) {
-        req.body.is_required = req.body.is_required === "true" || req.body.is_required === true;
-      }
-      if (req.body.auto_generate !== undefined) {
-        req.body.auto_generate =
-          req.body.auto_generate === "true" || req.body.auto_generate === true;
-      }
-      if (req.body.requires_signature !== undefined) {
-        req.body.requires_signature =
-          req.body.requires_signature === "true" || req.body.requires_signature === true;
-      }
-
-      createTemplateSchema.parse(req.body);
-      next();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
+  // Convert boolean fields
+  const booleanFields = ["is_required", "auto_generate", "requires_signature"];
+  for (const field of booleanFields) {
+    if (body[field] !== undefined) {
+      body[field] = body[field] === "true" || body[field] === true;
     }
   }
+}
+
+/**
+ * Factory function to create validation middleware from a schema
+ */
+function createValidationMiddleware<T extends ZodSchema>(
+  getSchema: (language: string) => T,
+  options: {
+    target?: "body" | "params" | "query";
+    normalize?: (body: Record<string, unknown>) => void;
+  } = {}
+) {
+  const { target = "body", normalize } = options;
+
+  return expressAsyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const language = getLanguage(req);
+      const schema = getSchema(language);
+
+      // Apply normalization if provided
+      if (normalize && target === "body") {
+        normalize(req.body);
+      }
+
+      // Validate appropriate request property
+      const dataToValidate =
+        target === "body" ? req.body : target === "params" ? req.params : req.query;
+      schema.parse(dataToValidate);
+
+      next();
+    } catch (error) {
+      handleZodError(error, req, res, next);
+    }
+  });
+}
+
+// =============================================================================
+// TEMPLATE VALIDATION MIDDLEWARE
+// =============================================================================
+
+/**
+ * Validation middleware for creating document templates
+ */
+export const validateCreateTemplate = createValidationMiddleware(
+  language => createDocumentValidationSchemas(language).createTemplateSchema,
+  { target: "body", normalize: normalizeTemplateBody }
 );
 
 /**
  * Validation middleware for updating document templates
  */
-export const validateUpdateTemplate = expressAsyncHandler(
+export const validateUpdateTemplate = createValidationMiddleware(
+  language => createDocumentValidationSchemas(language).updateTemplateSchema,
+  { target: "body", normalize: normalizeTemplateBody }
+);
+
+/**
+ * Validation middleware for preview document template
+ */
+export const validatePreviewTemplate = expressAsyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const language = req.getLanguage?.() || "en";
-      const { updateTemplateSchema } = createDocumentValidationSchemas(language);
+      const language = getLanguage(req);
+      const { previewTemplateSchema, documentIdSchema } = createDocumentValidationSchemas(language);
 
-      // Convert numeric fields if they come as strings
-      if (req.body.retention_period_days !== undefined) {
-        req.body.retention_period_days = Number(req.body.retention_period_days);
-      }
+      // Validate URL parameters
+      documentIdSchema.parse(req.params);
 
-      // Convert boolean fields
-      if (req.body.is_required !== undefined) {
-        req.body.is_required = req.body.is_required === "true" || req.body.is_required === true;
-      }
-      if (req.body.auto_generate !== undefined) {
-        req.body.auto_generate =
-          req.body.auto_generate === "true" || req.body.auto_generate === true;
-      }
-      if (req.body.requires_signature !== undefined) {
-        req.body.requires_signature =
-          req.body.requires_signature === "true" || req.body.requires_signature === true;
+      // Validate request body (optional for preview)
+      if (req.body && Object.keys(req.body).length > 0) {
+        previewTemplateSchema.parse(req.body);
       }
 
-      updateTemplateSchema.parse(req.body);
       next();
     } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
+      handleZodError(error, req, res, next);
     }
   }
 );
 
+// =============================================================================
+// DOCUMENT GENERATION VALIDATION MIDDLEWARE
+// =============================================================================
+
 /**
  * Validation middleware for generating documents
  */
-export const validateGenerateDocument = expressAsyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { generateDocumentSchema } = createDocumentValidationSchemas(language);
-
-      generateDocumentSchema.parse(req.body);
-      next();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
-    }
-  }
+export const validateGenerateDocument = createValidationMiddleware(
+  language => createDocumentValidationSchemas(language).generateDocumentSchema
 );
 
 /**
  * Validation middleware for generate document by type request body
  */
-export const validateGenerateDocumentByType = expressAsyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { generateDocumentByTypeSchema } = createDocumentValidationSchemas(language);
-
-      generateDocumentByTypeSchema.parse(req.body);
-      next();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
-    }
-  }
+export const validateGenerateDocumentByType = createValidationMiddleware(
+  language => createDocumentValidationSchemas(language).generateDocumentByTypeSchema
 );
 
 /**
  * Validation middleware for generate document URL parameters
  */
-export const validateGenerateDocumentParams = expressAsyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { generateDocumentParamsSchema } = createDocumentValidationSchemas(language);
-
-      generateDocumentParamsSchema.parse(req.params);
-      next();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
-    }
-  }
-);
-
-/**
- * Validation middleware for document ID parameters
- */
-export const validateDocumentId = expressAsyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { documentIdSchema } = createDocumentValidationSchemas(language);
-
-      documentIdSchema.parse(req.params);
-      next();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
-    }
-  }
-);
-
-/**
- * Validation middleware for student ID parameters
- */
-export const validateStudentId = expressAsyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { studentIdSchema } = createDocumentValidationSchemas(language);
-
-      studentIdSchema.parse(req.params);
-      next();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
-    }
-  }
+export const validateGenerateDocumentParams = createValidationMiddleware(
+  language => createDocumentValidationSchemas(language).generateDocumentParamsSchema,
+  { target: "params" }
 );
 
 /**
  * Validation middleware for auto-generate documents request body
  */
-export const validateAutoGenerate = expressAsyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const { autoGenerateSchema } = createDocumentValidationSchemas(language);
+export const validateAutoGenerate = createValidationMiddleware(
+  language => createDocumentValidationSchemas(language).autoGenerateSchema
+);
 
-      autoGenerateSchema.parse(req.body);
-      next();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
-    }
-  }
+// =============================================================================
+// ID PARAMETER VALIDATION MIDDLEWARE
+// =============================================================================
+
+/**
+ * Validation middleware for document ID parameters
+ */
+export const validateDocumentId = createValidationMiddleware(
+  language => createDocumentValidationSchemas(language).documentIdSchema,
+  { target: "params" }
 );
 
 /**
- * Validation middleware for signature file uploads
+ * Validation middleware for student ID parameters
  */
-export const validateSignatureUpload = expressAsyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      // Check if files exist (express-fileupload)
-      if (!req.files || !req.files.signature) {
-        res.status(400).json({
-          success: false,
-          message: "Signature file is required",
-        });
-        return;
-      }
-
-      const signatureFile = Array.isArray(req.files.signature)
-        ? req.files.signature[0]
-        : req.files.signature;
-
-      // Validate file type
-      if (!signatureFile.mimetype.startsWith("image/")) {
-        res.status(400).json({
-          success: false,
-          message: "Signature file must be an image",
-        });
-        return;
-      }
-
-      // Validate file size (5MB limit)
-      if (signatureFile.size > 5 * 1024 * 1024) {
-        res.status(400).json({
-          success: false,
-          message: "Signature file size cannot exceed 5MB",
-        });
-        return;
-      }
-
-      next();
-    } catch (error) {
-      next(error);
-    }
-  }
+export const validateStudentId = createValidationMiddleware(
+  language => createDocumentValidationSchemas(language).studentIdSchema,
+  { target: "params" }
 );
+
+// =============================================================================
+// QUERY VALIDATION MIDDLEWARE
+// =============================================================================
 
 /**
  * Validation middleware for document query filters
@@ -469,16 +374,15 @@ export const validateDocumentQuery = expressAsyncHandler(
         template_id: z.string().uuid().optional(),
         document_type: z
           .enum([
-            "AUSBILDUNGSVERTRAG",
-            "AGB",
-            "AUSBILDUNGSNACHWEIS",
-            "PRUEFUNGSANTRAG",
-            "DATENSCHUTZ",
-            "EINVERSTAENDNISERKLAERUNG",
-            "KOSTENVORANSCHLAG",
-            "RECHNUNG",
-            "BESCHEINIGUNG",
-            "SONSTIGES",
+            "TRAINING_CONTRACT",
+            "TERMS_AND_CONDITIONS",
+            "TRAINING_CERTIFICATE",
+            "EXAM_APPLICATION",
+            "DATA_PROTECTION",
+            "CONSENT_FORM",
+            "COST_ESTIMATE",
+            "CERTIFICATE",
+            "OTHER",
           ])
           .optional(),
         status: z
@@ -496,51 +400,7 @@ export const validateDocumentQuery = expressAsyncHandler(
       querySchema.parse(req.query);
       next();
     } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
-    }
-  }
-);
-
-/**
- * Validation middleware for student document signing parameters
- */
-export const validateStudentDocumentParams = expressAsyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const language = req.getLanguage?.() || "en";
-      const vm = createValidationMessages(language);
-
-      const paramsSchema = z.object({
-        studentId: z.string(),
-        documentId: z.string().uuid(vm.id.uuidRequired()),
-      });
-
-      paramsSchema.parse(req.params);
-      next();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
+      handleZodError(error, req, res, next);
     }
   }
 );
@@ -551,12 +411,10 @@ export const validateStudentDocumentParams = expressAsyncHandler(
 export const validateGetStudentDocuments = expressAsyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      // Validate params
       const paramsSchema = z.object({
         studentId: z.string(),
       });
 
-      // Validate query parameters
       const querySchema = z.object({
         status: z
           .enum(["DRAFT", "GENERATED", "SIGNED", "COMPLETED", "ARCHIVED", "EXPIRED"])
@@ -578,53 +436,110 @@ export const validateGetStudentDocuments = expressAsyncHandler(
 
       next();
     } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
+      handleZodError(error, req, res, next);
+    }
+  }
+);
 
+// =============================================================================
+// SIGNATURE VALIDATION MIDDLEWARE
+// =============================================================================
+
+/**
+ * Validation middleware for signature file uploads
+ * Supports both file uploads (multipart/form-data) and base64 strings (JSON body for React Native)
+ */
+export const validateSignatureUpload = expressAsyncHandler(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+
+      // Check for base64 signature in JSON body (React Native support)
+      if (req.body?.signature && typeof req.body.signature === "string") {
+        const base64Data = req.body.signature.replace(/^data:image\/\w+;base64,/, "");
+
+        if (!base64Data || base64Data.length === 0) {
+          res.status(400).json({
+            success: false,
+            message: "Signature data is empty",
+          });
+          return;
+        }
+
+        // Validate base64 size (base64 is ~33% larger than binary)
+        const estimatedSize = (base64Data.length * 3) / 4;
+        if (estimatedSize > MAX_FILE_SIZE) {
+          res.status(400).json({
+            success: false,
+            message: "Signature file size cannot exceed 5MB",
+          });
+          return;
+        }
+
+        next();
+        return;
+      }
+
+      // Check for file upload (express-fileupload)
+      if (!req.files || !req.files.signature) {
         res.status(400).json({
           success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
+          message: "Signature file is required",
         });
         return;
       }
+
+      const signatureFile = Array.isArray(req.files.signature)
+        ? req.files.signature[0]
+        : req.files.signature;
+
+      // Validate file type
+      if (!signatureFile.mimetype.startsWith("image/")) {
+        res.status(400).json({
+          success: false,
+          message: "Signature file must be an image",
+        });
+        return;
+      }
+
+      // Validate file size
+      if (signatureFile.size > MAX_FILE_SIZE) {
+        res.status(400).json({
+          success: false,
+          message: "Signature file size cannot exceed 5MB",
+        });
+        return;
+      }
+
+      next();
+    } catch (error) {
       next(error);
     }
   }
 );
 
+// =============================================================================
+// STUDENT DOCUMENT VALIDATION MIDDLEWARE
+// =============================================================================
+
 /**
- * Validation middleware for preview document template
+ * Validation middleware for student document signing parameters
  */
-export const validatePreviewTemplate = expressAsyncHandler(
+export const validateStudentDocumentParams = expressAsyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const language = req.getLanguage?.() || "en";
-      const { previewTemplateSchema, documentIdSchema } = createDocumentValidationSchemas(language);
+      const language = getLanguage(req);
+      const vm = createValidationMessages(language);
 
-      // Validate URL parameters
-      documentIdSchema.parse(req.params);
+      const paramsSchema = z.object({
+        studentId: z.string(),
+        documentId: z.string().uuid(vm.id.uuidRequired()),
+      });
 
-      // Validate request body (optional for preview)
-      if (req.body && Object.keys(req.body).length > 0) {
-        previewTemplateSchema.parse(req.body);
-      }
-
+      paramsSchema.parse(req.params);
       next();
     } catch (error) {
-      if (error instanceof z.ZodError) {
-        const language = req.getLanguage?.() || "en";
-        const vm = createValidationMessages(language);
-
-        res.status(400).json({
-          success: false,
-          message: error.errors[0]?.message || vm.general.validationFailed(),
-          errors: error.errors,
-        });
-        return;
-      }
-      next(error);
+      handleZodError(error, req, res, next);
     }
   }
 );

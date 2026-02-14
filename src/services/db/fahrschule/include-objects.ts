@@ -17,8 +17,6 @@ export const studentInclude: Prisma.StudentInclude = {
   },
   classes: true,
   courses: { where: { deleted_at: null }, orderBy: { start_date: "desc" } },
-  tickets: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
-  orders: { where: { deleted_at: null }, orderBy: { created_at: "desc" } },
   invoices: {
     where: { deleted_at: null },
     orderBy: { created_at: "desc" },
@@ -26,7 +24,14 @@ export const studentInclude: Prisma.StudentInclude = {
   tests: { where: { deleted_at: null }, orderBy: { date: "desc" } },
   credit_transactions: {
     where: { deleted_at: null },
-    include: { student: true, invoice: true },
+    include: {
+      student: true,
+      invoice: true,
+      // Include refund transactions for this transaction (other_CreditTransaction)
+      other_CreditTransaction: true,
+      // Include original transaction if this is a refund (CreditTransaction)
+      CreditTransaction: true,
+    },
     orderBy: { created_at: "desc" },
   },
   trainings_progress: {
@@ -37,7 +42,6 @@ export const studentInclude: Prisma.StudentInclude = {
     where: { deleted_at: null },
     include: {
       student: true,
-      payments: true,
       product: true,
       test_info: true,
       instructor: true,
@@ -46,8 +50,17 @@ export const studentInclude: Prisma.StudentInclude = {
     },
     orderBy: { start: "desc" },
   },
-  payments: {
+  compliance_documents: {
     where: { deleted_at: null },
+    include: {
+      file: true,
+      verifier: {
+        select: {
+          id: true,
+          email: true,
+        },
+      },
+    },
     orderBy: { created_at: "desc" },
   },
   branch: true,
@@ -63,16 +76,73 @@ export const benefactorInclude: Prisma.BenefactorInclude = {
   payment_method: true,
   credit_transactions: {
     where: { deleted_at: null },
+    include: {
+      invoice: true,
+      student: true,
+    },
     orderBy: { created_at: "desc" },
   },
 };
 
 export const trainingAppointmentInclude: Prisma.TrainingAppointmentInclude = {
   test_info: true,
-  payments: true,
   instructor: true,
   student: true,
   class: true,
   product: true,
   vehicle: true,
+};
+
+// Contact include objects
+export const contactInclude: Prisma.ContactInclude = {
+  branch: true,
+  emails: {
+    where: { deleted_at: null },
+    orderBy: [{ is_primary: "desc" }, { created_at: "asc" }],
+  },
+  phones: {
+    where: { deleted_at: null },
+    orderBy: [{ is_primary: "desc" }, { created_at: "asc" }],
+  },
+  tags: {
+    include: {
+      tag: true,
+    },
+  },
+  entity_links: {
+    where: { deleted_at: null },
+  },
+  guardian_of: true,
+};
+
+export const contactListInclude: Prisma.ContactInclude = {
+  emails: {
+    where: { deleted_at: null, is_primary: true },
+    take: 1,
+  },
+  phones: {
+    where: { deleted_at: null, is_primary: true },
+    take: 1,
+  },
+  tags: {
+    include: {
+      tag: true,
+    },
+  },
+};
+
+export const contactTagInclude: Prisma.ContactTagInclude = {
+  branch: true,
+  contacts: {
+    include: {
+      contact: {
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+          avatar_url: true,
+        },
+      },
+    },
+  },
 };

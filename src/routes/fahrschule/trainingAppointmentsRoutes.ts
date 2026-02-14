@@ -7,6 +7,10 @@ import {
   createDriveAppointmentController,
   deleteAppointmentController,
   updateDriveAppointmentController,
+  startLessonController,
+  completeLessonController,
+  markNoShowController,
+  cancelAppointmentByInstructorController,
 } from "@/controllers/fahrschule/appointmentController.js";
 import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
 import {
@@ -86,6 +90,42 @@ trainingAppointmentsRoutes.post(
   validateUpdateBody,
   auditLogMiddleware("TrainingAppointment"),
   updateDriveAppointmentController
+);
+
+// =============================================================================
+// Appointment Action Routes (Start, Complete, No-Show, Cancel)
+// =============================================================================
+
+// Start a driving lesson (Instructor only)
+trainingAppointmentsRoutes.patch(
+  "/:id/start",
+  authenticateAccount,
+  auditLogMiddleware("TrainingAppointment"),
+  startLessonController
+);
+
+// Complete a driving lesson (Instructor only)
+trainingAppointmentsRoutes.patch(
+  "/:id/complete",
+  authenticateAccount,
+  auditLogMiddleware("TrainingAppointment"),
+  completeLessonController
+);
+
+// Mark student as no-show (Instructor only)
+trainingAppointmentsRoutes.patch(
+  "/:id/no-show",
+  authenticateAccount,
+  auditLogMiddleware("TrainingAppointment"),
+  markNoShowController
+);
+
+// Cancel appointment (Instructor)
+trainingAppointmentsRoutes.delete(
+  "/:id/cancel",
+  authenticateAccount,
+  auditLogMiddleware("TrainingAppointment"),
+  cancelAppointmentByInstructorController
 );
 
 export default trainingAppointmentsRoutes;

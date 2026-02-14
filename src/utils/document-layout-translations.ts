@@ -105,7 +105,7 @@ export function getDocumentLayoutTranslations(language: string = "en") {
         ),
       },
     };
-  } catch (error) {
+  } catch {
     // Fallback to English if translation fails
     console.warn(
       `Failed to load document layout translations for language: ${language}. Falling back to English.`
@@ -188,8 +188,9 @@ function getFallbackTranslations() {
     },
     business_rules: {
       authentication_required: "Authentication required for all operations",
-      manage_permission_required:
-        "MANAGE_DOCUMENT_TEMPLATE permission required for create/update/delete",
+      create_permission_required: "CREATE_DOCUMENT_TEMPLATE permission required for creating",
+      update_permission_required: "UPDATE_DOCUMENT_TEMPLATE permission required for updating",
+      delete_permission_required: "DELETE_DOCUMENT_TEMPLATE permission required for deleting",
       read_permission_required: "READ_DOCUMENT_TEMPLATE permission required for viewing",
     },
   };

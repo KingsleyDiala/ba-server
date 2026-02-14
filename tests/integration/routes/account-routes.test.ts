@@ -64,6 +64,9 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   getActiveSessions: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, data: [] })
   ),
+  revokeSessionController: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Session revoked" })
+  ),
   createAccountForEntity: jest.fn((req: any, res: any) =>
     res.status(201).json({ success: true, message: "Entity account created" })
   ),
@@ -79,6 +82,48 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   changePassword: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, message: "Password changed" })
   ),
+  updatePushToken: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Push token updated" })
+  ),
+  validateSession: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, valid: true })
+  ),
+  // Student onboarding functions
+  verifyStudentEmail: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Email verified" })
+  ),
+  setInitialPassword: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Password set" })
+  ),
+  resendVerificationEmail: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Verification email sent" })
+  ),
+  // Trusted device functions
+  getTrustedDevices: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: [] })
+  ),
+  revokeTrustedDevice: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Trusted device revoked" })
+  ),
+  revokeAllTrustedDevicesController: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "All trusted devices revoked" })
+  ),
+  // Account deletion
+  requestAccountDeletion: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Account deletion requested" })
+  ),
+  getDeletionRequestStatus: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: null })
+  ),
+  cancelDeletionRequest: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Deletion request cancelled" })
+  ),
+  resolveDeletionRequestHandler: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Deletion request resolved" })
+  ),
+  requestDataExport: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Data export requested" })
+  ),
 }));
 
 // Mock middleware
@@ -92,12 +137,16 @@ jest.unstable_mockModule("../../../src/middleware/account-auth-middleware.js", (
     req.account = { id: "account-1" };
     next();
   }),
+  requireAdmin: jest.fn((req: any, res: any, next: any) => next()),
+  requireRoles: jest.fn(() => (req: any, res: any, next: any) => next()),
 }));
 
 jest.unstable_mockModule("../../../src/middleware/rateLimiterMiddlware.js", () => ({
   __esModule: true,
   passwordResetLimiter: jest.fn((req: any, res: any, next: any) => next()),
   refreshTokenLimiter: jest.fn((req: any, res: any, next: any) => next()),
+  pushTokenLimiter: jest.fn((req: any, res: any, next: any) => next()),
+  dataExportLimiter: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 jest.unstable_mockModule("../../../src/middleware/validators/zod-validation.js", () => ({
@@ -116,6 +165,7 @@ jest.unstable_mockModule("../../../src/middleware/validators/account-validation.
   validateRoleAssignment: jest.fn((req: any, res: any, next: any) => next()),
   validateBulkRoleAssignment: jest.fn((req: any, res: any, next: any) => next()),
   validateEntityDeletion: jest.fn((req: any, res: any, next: any) => next()),
+  validatePushToken: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 // Import mocked controllers

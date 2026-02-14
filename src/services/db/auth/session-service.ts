@@ -14,6 +14,11 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { Request } from "express";
 import { generateTokenPair, revokeSessionTokens, TokenPair } from "./token-service.js";
+import {
+  generateDeviceIdFromRequest,
+  extractIpAddress,
+  extractUserAgent,
+} from "../../../utils/device-id.js";
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 const UAParser = require("ua-parser-js");
@@ -42,6 +47,20 @@ type CreateDeviceSessionData = {
   os?: string;
   city?: string;
   country?: string;
+};
+
+// Enhanced session info with device details
+type ActiveSessionInfo = {
+  id: string;
+  device_id: string;
+  device: string;
+  browser: string;
+  os: string;
+  location: string;
+  ip_address: string;
+  created_at: string;
+  last_active_at: string;
+  is_current: boolean;
 };
 
 // Login log data type
@@ -204,6 +223,70 @@ async function getActiveSessionsService(account_id: string): Promise<Session[]> 
   });
 }
 
+// Get active sessions with device info for account
+async function getActiveSessionsWithDeviceInfoService(
+  account_id: string,
+  current_session_id?: string
+): Promise<{ sessions: ActiveSessionInfo[]; total: number }> {
+  // Get all active sessions
+  const sessions = await prisma.session.findMany({
+    where: {
+      account_id,
+      is_revoked: false,
+      expires_at: { gt: new Date() },
+    },
+    orderBy: { created_at: "desc" },
+  });
+
+  // Get device info for all device_ids
+  const deviceIds = sessions.map(s => s.device_id).filter(Boolean) as string[];
+  const deviceSessions = await prisma.deviceSession.findMany({
+    where: {
+      account_id,
+      device_id: { in: deviceIds },
+    },
+  });
+
+  // Create a map for quick lookup
+  const deviceMap = new Map<string, DeviceSession>();
+  for (const ds of deviceSessions) {
+    deviceMap.set(ds.device_id, ds);
+  }
+
+  // Transform sessions with device info
+  const enrichedSessions: ActiveSessionInfo[] = sessions.map(session => {
+    const deviceInfo = session.device_id ? deviceMap.get(session.device_id) : null;
+
+    // Build location string
+    let location = "Unknown";
+    if (deviceInfo?.city && deviceInfo?.country) {
+      location = `${deviceInfo.city}, ${deviceInfo.country}`;
+    } else if (deviceInfo?.country) {
+      location = deviceInfo.country;
+    } else if (deviceInfo?.city) {
+      location = deviceInfo.city;
+    }
+
+    return {
+      id: session.id,
+      device_id: session.device_id || "",
+      device: deviceInfo?.device || "Unknown Device",
+      browser: deviceInfo?.browser || "Unknown Browser",
+      os: deviceInfo?.os || "Unknown OS",
+      location,
+      ip_address: session.ip_address || "",
+      created_at: session.created_at.toISOString(),
+      last_active_at: deviceInfo?.last_login_at?.toISOString() || session.created_at.toISOString(),
+      is_current: session.id === current_session_id,
+    };
+  });
+
+  return {
+    sessions: enrichedSessions,
+    total: enrichedSessions.length,
+  };
+}
+
 // Revoke session
 async function revokeSessionService(session_id: string, account_id?: string): Promise<boolean> {
   const whereClause: Prisma.SessionWhereInput = { id: session_id };
@@ -243,11 +326,30 @@ async function revokeSessionByDeviceService(
 
   // Revoke the session using the existing function
   return revokeSessionService(session.id, account_id);
-} // Revoke all sessions for account
-async function revokeAllSessionsService(account_id: string): Promise<number> {
-  // First revoke all refresh tokens for all sessions
+}
+
+/**
+ * Revoke all sessions for account
+ * @param account_id - The account ID
+ * @param excludeSessionId - Optional session ID to exclude (keeps current session active)
+ */
+async function revokeAllSessionsService(
+  account_id: string,
+  excludeSessionId?: string
+): Promise<number> {
+  // Build where clause, optionally excluding current session
+  const whereClause: { account_id: string; is_revoked: boolean; id?: { not: string } } = {
+    account_id,
+    is_revoked: false,
+  };
+
+  if (excludeSessionId) {
+    whereClause.id = { not: excludeSessionId };
+  }
+
+  // First revoke all refresh tokens for sessions to be revoked
   const sessions = await prisma.session.findMany({
-    where: { account_id, is_revoked: false },
+    where: whereClause,
     select: { id: true },
   });
 
@@ -256,9 +358,9 @@ async function revokeAllSessionsService(account_id: string): Promise<number> {
     await revokeSessionTokens(session.id);
   }
 
-  // Then mark all sessions as revoked (soft delete)
+  // Then mark sessions as revoked (soft delete)
   const result = await prisma.session.updateMany({
-    where: { account_id, is_revoked: false },
+    where: whereClause,
     data: { is_revoked: true },
   });
 
@@ -455,6 +557,84 @@ async function getAuditLogsService(account_id: string, limit: number = 100): Pro
   });
 }
 
+// Get own audit logs with filtering and pagination
+interface MyAuditLogsOptions {
+  limit?: number;
+  offset?: number;
+  action?: string;
+  entity?: string;
+  search?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+async function getMyAuditLogsService(
+  account_id: string,
+  options: MyAuditLogsOptions = {}
+): Promise<{ logs: AuditLog[]; total: number; limit: number; offset: number }> {
+  const limit = Math.min(options.limit || 50, 200);
+  const offset = options.offset || 0;
+
+  const where: any = { account_id };
+
+  if (options.action) {
+    where.action = options.action;
+  }
+
+  if (options.entity) {
+    where.entity = options.entity;
+  }
+
+  if (options.search) {
+    where.entity = {
+      ...(typeof where.entity === "string" ? { equals: where.entity } : {}),
+      contains: options.search,
+      mode: "insensitive",
+    };
+  }
+
+  if (options.startDate || options.endDate) {
+    where.created_at = {};
+    if (options.startDate) {
+      where.created_at.gte = new Date(options.startDate);
+    }
+    if (options.endDate) {
+      const endDate = new Date(options.endDate);
+      endDate.setHours(23, 59, 59, 999);
+      where.created_at.lte = endDate;
+    }
+  }
+
+  const [logs, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      orderBy: { created_at: "desc" },
+      take: limit,
+      skip: offset,
+      include: {
+        account: {
+          select: {
+            id: true,
+            email: true,
+            entity_type: true,
+            entity_id: true,
+            User: {
+              select: {
+                first_name: true,
+                last_name: true,
+                middle_name: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  return { logs, total, limit, offset };
+}
+
 // Get audit logs for a specific entity
 async function getEntityAuditLogsService(
   entity: string,
@@ -488,21 +668,86 @@ async function getEntityAuditLogsService(
   });
 }
 
-// Helper function to extract device info from user agent
-function extractDeviceInfo(userAgent: string): {
+// Helper function to extract device info from user agent (or mobile headers)
+function extractDeviceInfo(
+  userAgent: string,
+  req?: Request
+): {
   device?: string;
   browser?: string;
   os?: string;
 } {
-  const parser = new UAParser();
-  parser.setUA(userAgent);
-  const result = parser.getResult();
+  // Mobile clients send structured headers since ua-parser-js can't parse custom User-Agent formats
+  if (req) {
+    const clientType = req.headers["x-client-type"] as string | undefined;
+    const deviceName = req.headers["x-device-name"] as string | undefined;
+    const deviceOS = req.headers["x-device-os"] as string | undefined;
+    const appVersion = req.headers["x-app-version"] as string | undefined;
 
-  return {
-    device: result.device.model || result.device.type || undefined,
-    browser: result.browser.name ? `${result.browser.name} ${result.browser.version}` : undefined,
-    os: result.os.name ? `${result.os.name} ${result.os.version}` : undefined,
-  };
+    if (clientType === "mobile" && (deviceName || deviceOS)) {
+      return {
+        device: deviceName || undefined,
+        browser: appVersion ? `BAMobile ${appVersion}` : "BAMobile",
+        os: deviceOS || undefined,
+      };
+    }
+  }
+
+  try {
+    const parser = new UAParser();
+    parser.setUA(userAgent);
+    const result = parser.getResult();
+
+    // Build browser string, avoiding "undefined" literals
+    let browser: string | undefined;
+    if (result.browser.name) {
+      browser = result.browser.version
+        ? `${result.browser.name} ${result.browser.version}`
+        : result.browser.name;
+    }
+
+    // Build OS string, avoiding "undefined" literals
+    let os: string | undefined;
+    if (result.os.name) {
+      os = result.os.version ? `${result.os.name} ${result.os.version}` : result.os.name;
+    }
+
+    return {
+      device: result.device.model || result.device.type || undefined,
+      browser,
+      os,
+    };
+  } catch (_error) {
+    // Return undefined values on parsing failure
+    return { device: undefined, browser: undefined, os: undefined };
+  }
+}
+
+/**
+ * Validate IP address format (IPv4 or IPv6)
+ */
+function isValidIpFormat(ip: string): boolean {
+  if (!ip || typeof ip !== "string") {
+    return false;
+  }
+
+  // IPv4 pattern
+  const ipv4Regex = /^(\d{1,3}\.){3}\d{1,3}$/;
+  if (ipv4Regex.test(ip)) {
+    // Validate each octet is 0-255
+    const octets = ip.split(".");
+    return octets.every(octet => {
+      const num = parseInt(octet, 10);
+      return num >= 0 && num <= 255;
+    });
+  }
+
+  // IPv6 patterns (full, compressed, and IPv4-mapped)
+  const ipv6Full = /^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$/;
+  const ipv6Compressed = /^(([0-9a-fA-F]{1,4}:)*)?::([0-9a-fA-F]{1,4}:)*[0-9a-fA-F]{1,4}$/;
+  const ipv6Simple = /^::1?$/; // ::1 (loopback) or :: (unspecified)
+
+  return ipv6Full.test(ip) || ipv6Compressed.test(ip) || ipv6Simple.test(ip) || ip.includes("::");
 }
 
 // Helper function to extract location from IP
@@ -510,31 +755,52 @@ function extractLocationInfo(ip: string): {
   city?: string;
   country?: string;
 } {
-  const geo = geoip.lookup(ip);
-  return {
-    city: geo?.city || undefined,
-    country: geo?.country || undefined,
-  };
+  // Validate IP before lookup to prevent errors
+  if (!ip || ip === "unknown" || !isValidIpFormat(ip)) {
+    return { city: undefined, country: undefined };
+  }
+
+  try {
+    const geo = geoip.lookup(ip);
+    return {
+      city: geo?.city || undefined,
+      country: geo?.country || undefined,
+    };
+  } catch (_error) {
+    // Log warning and return undefined on lookup failure
+    console.warn(`Geolocation lookup failed for IP: ${ip}`, _error);
+    return { city: undefined, country: undefined };
+  }
 }
+
+// Session expiry constants
+const SESSION_EXPIRY_WEB = 24 * 60 * 60 * 1000; // 24 hours for web
+const SESSION_EXPIRY_MOBILE = 30 * 24 * 60 * 60 * 1000; // 30 days for mobile (matches refresh token)
 
 // Complete login flow - creates session, device session, and login log
 async function completeLoginFlowService(
   req: Request,
-  account_id: string
+  account_id: string,
+  options: { isMobile?: boolean } = {}
 ): Promise<{
   session: Session;
   tokens: TokenPair;
   device_session: DeviceSession;
   login_log: LoginLog;
 }> {
-  // Generate device ID consistently (same as in token-service.ts)
-  const ip_address = req.ip || req.connection.remoteAddress || "unknown";
-  const user_agent = req.get("User-Agent") || "unknown";
-  const device_id = crypto.createHash("md5").update(`${user_agent}-${ip_address}`).digest("hex");
+  const { isMobile = false } = options;
+  // Generate device ID consistently using utility function
+  const device_id = generateDeviceIdFromRequest(req);
+  const ip_address = extractIpAddress(req);
+  const user_agent = extractUserAgent(req);
 
   // Extract device and location info
-  const deviceInfo = extractDeviceInfo(user_agent);
+  const deviceInfo = extractDeviceInfo(user_agent, req);
   const locationInfo = extractLocationInfo(ip_address);
+
+  // Session expiry should match refresh token expiry for consistent behavior
+  // Mobile: 30 days, Web: 24 hours
+  const sessionExpiry = isMobile ? SESSION_EXPIRY_MOBILE : SESSION_EXPIRY_WEB;
 
   // Create session
   const session = await createSessionService({
@@ -542,10 +808,12 @@ async function completeLoginFlowService(
     device_id,
     ip_address,
     user_agent,
+    expires_in: sessionExpiry,
   });
 
   // Generate token pair (access + refresh tokens)
-  const tokens = await generateTokenPair(account_id, session.id);
+  // Mobile clients get 30-day refresh tokens, web clients get 6-hour tokens
+  const tokens = await generateTokenPair(account_id, session.id, { isMobile });
 
   // Create or update device session
   const device_session = await createOrUpdateDeviceSessionService({
@@ -576,6 +844,7 @@ export {
   generateJWTTokenService,
   verifyJWTTokenService,
   getActiveSessionsService,
+  getActiveSessionsWithDeviceInfoService,
   revokeSessionService,
   revokeSessionByDeviceService,
   revokeAllSessionsService,
@@ -588,6 +857,7 @@ export {
   getLoginLogsService,
   createAuditLogService,
   getAuditLogsService,
+  getMyAuditLogsService,
   getEntityAuditLogsService,
   extractDeviceInfo,
   extractLocationInfo,
@@ -597,4 +867,5 @@ export {
   type CreateLoginLogData,
   type CreateAuditLogData,
   type JWTPayload,
+  type ActiveSessionInfo,
 };

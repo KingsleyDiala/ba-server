@@ -5,6 +5,7 @@ export default {
   testPathIgnorePatterns: ["/node_modules/"],
   setupFiles: ["<rootDir>/jest.env.setup.ts"],
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
+  forceExit: true,
   extensionsToTreatAsEsm: [".ts"],
   moduleFileExtensions: ["ts", "js", "json", "node"],
   moduleNameMapper: {

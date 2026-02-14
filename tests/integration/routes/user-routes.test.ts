@@ -57,6 +57,7 @@ jest.unstable_mockModule("../../../src/middleware/validators/generic-validators.
   __esModule: true,
   deleteValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
   updateValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
+  bulkDeleteValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 jest.unstable_mockModule(
@@ -194,8 +195,8 @@ describe("User Routes Structure Tests", () => {
       // All controllers should receive permission information from middleware
       expect(getUsersCall[0].permissions).toEqual(["READ_USERS"]);
       expect(getUserCall[0].permissions).toEqual(["READ_USERS"]);
-      expect(createUserCall[0].permissions).toEqual(["WRITE_USERS"]);
-      expect(updateUserCall[0].permissions).toEqual(["WRITE_USERS"]);
+      expect(createUserCall[0].permissions).toEqual(["CREATE_USERS"]);
+      expect(updateUserCall[0].permissions).toEqual(["UPDATE_USERS"]);
       expect(deleteUserCall[0].permissions).toEqual(["DELETE_USERS"]);
     });
   });
@@ -273,7 +274,7 @@ describe("User Routes Structure Tests", () => {
 
       expect(req.body).toEqual(testData);
       expect(req.account).toEqual({ id: "account-1" });
-      expect(req.permissions).toEqual(["WRITE_USERS"]);
+      expect(req.permissions).toEqual(["CREATE_USERS"]);
     });
 
     it("should pass correct data through the request chain for user update", async () => {
@@ -291,7 +292,7 @@ describe("User Routes Structure Tests", () => {
       expect(req.body).toEqual(testData);
       expect(req.params.id).toBe("user-123");
       expect(req.account).toEqual({ id: "account-1" });
-      expect(req.permissions).toEqual(["WRITE_USERS"]);
+      expect(req.permissions).toEqual(["UPDATE_USERS"]);
     });
 
     it("should pass correct data through the request chain for user deletion", async () => {

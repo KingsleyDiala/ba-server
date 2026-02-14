@@ -10,15 +10,20 @@ import {
   getAvailabilityService,
   getInstructorAvailabilityDaysService,
   getInstructorAppointmentsService,
+  assignStudentsToInstructorService,
+  unassignStudentFromInstructorService,
+  assignVehiclesToInstructorService,
+  unassignVehicleFromInstructorService,
+  getInstructorSuccessRateService,
 } from "@/services/db/fahrschule/instructors.js";
 import { UploadedFile } from "express-fileupload";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { BadRequestError } from "@/middleware/appError.js";
 
 // @desc        Get instructors
 // route        GET api/v1/instructors/
 // @access      Private
-// @ts-ignore
-const getInstructors: RequestHandler = asyncHandler(async (req, res, next) => {
+const getInstructors: RequestHandler = asyncHandler(async (_req, res, next) => {
   try {
     const record = await getAllInstructors();
     res.status(200).json(record);
@@ -77,10 +82,19 @@ const deleteInstructor: RequestHandler = asyncHandler(async (req, res, next) => 
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
-    const idsArray: string[] = JSON.parse(req.body.ids);
+    let idsArray: string[];
+    try {
+      idsArray = JSON.parse(req.body.ids);
+    } catch {
+      throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+    }
+
+    if (!Array.isArray(idsArray)) {
+      throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+    }
 
     // Delete Record
-    const deletedRecord = await deleteInstructors(idsArray);
+    const deletedRecord = await deleteInstructors(idsArray, language);
 
     res.status(200).json({
       deleted: deletedRecord,
@@ -164,6 +178,116 @@ const getInstructorAppointmentsController: RequestHandler = asyncHandler(async (
   }
 });
 
+// @desc        Assign students to instructor
+// route        POST api/v1/instructors/:id/assign-students
+// @access      Private
+const assignStudentsToInstructorController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const { id } = req.params;
+      const { student_ids } = req.body;
+
+      if (!student_ids || !Array.isArray(student_ids) || student_ids.length === 0) {
+        throw new BadRequestError(rm.error.general("validation.student_ids_required"));
+      }
+
+      const result = await assignStudentsToInstructorService(id, student_ids);
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Unassign student from instructor
+// route        DELETE api/v1/instructors/:id/unassign-student/:studentId
+// @access      Private
+const unassignStudentFromInstructorController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const { id, studentId } = req.params;
+
+      if (!studentId) {
+        throw new BadRequestError(rm.error.general("validation.student_id_required"));
+      }
+
+      const result = await unassignStudentFromInstructorService(id, studentId);
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Assign vehicles to instructor
+// route        POST api/v1/instructors/:id/assign-vehicles
+// @access      Private
+const assignVehiclesToInstructorController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const { id } = req.params;
+      const { vehicle_ids } = req.body;
+
+      if (!vehicle_ids || !Array.isArray(vehicle_ids) || vehicle_ids.length === 0) {
+        throw new BadRequestError(rm.error.general("validation.vehicle_ids_required"));
+      }
+
+      const result = await assignVehiclesToInstructorService(id, vehicle_ids);
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Unassign vehicle from instructor
+// route        DELETE api/v1/instructors/:id/unassign-vehicle/:vehicleId
+// @access      Private
+const unassignVehicleFromInstructorController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const { id, vehicleId } = req.params;
+
+      if (!vehicleId) {
+        throw new BadRequestError(rm.error.general("validation.vehicle_id_required"));
+      }
+
+      const result = await unassignVehicleFromInstructorService(id, vehicleId);
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// @desc        Get instructor success rate
+// route        GET api/v1/fahrschule/instructors/:id/success-rate
+// @access      Private
+const getInstructorSuccessRateController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const result = await getInstructorSuccessRateService(id);
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   getAvailableVehicleController,
   getInstructorAvailabilityDaysController,
@@ -174,4 +298,9 @@ export {
   getInstructor,
   getAvailabilityController,
   getInstructorAppointmentsController,
+  assignStudentsToInstructorController,
+  unassignStudentFromInstructorController,
+  assignVehiclesToInstructorController,
+  unassignVehicleFromInstructorController,
+  getInstructorSuccessRateController,
 };

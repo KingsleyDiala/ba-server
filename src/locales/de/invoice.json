@@ -1,0 +1,75 @@
+{
+  "status": {
+    "DRAFT": "Entwurf",
+    "SENT": "Versendet",
+    "PAID": "Bezahlt",
+    "PARTIALLY_PAID": "Teilweise bezahlt",
+    "OVERDUE": "Überfällig",
+    "VOID": "Storniert"
+  },
+  "type": {
+    "SERVICE": "Rechnung",
+    "ADVANCE_PAYMENT": "Vorauszahlung",
+    "CREDIT_NOTE": "Gutschrift",
+    "STATEMENT": "Kontoauszug"
+  },
+  "email": {
+    "subject": "Ihre Rechnung {{invoiceNumber}}",
+    "subject_credit_note": "Ihre Gutschrift {{invoiceNumber}}",
+    "greeting": "Sehr geehrte/r {{name}},",
+    "body_sent": "anbei erhalten Sie Ihre Rechnung {{invoiceNumber}} über {{amount}}.",
+    "body_credit_note": "anbei erhalten Sie Ihre Gutschrift {{invoiceNumber}} über {{amount}}.",
+    "payment_info": "Bitte überweisen Sie den Betrag unter Angabe der Rechnungsnummer auf folgendes Konto:",
+    "bank_details": "Bankverbindung",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "bank_name": "Bank",
+    "payment_reference": "Verwendungszweck",
+    "attachment_note": "Die Rechnung finden Sie im Anhang dieser E-Mail.",
+    "footer": "Bei Fragen stehen wir Ihnen gerne zur Verfügung.",
+    "closing": "Mit freundlichen Grüßen",
+    "company_signature": "Ihr Fahrschulteam"
+  },
+  "watermark": {
+    "voided": "STORNIERT",
+    "draft": "ENTWURF",
+    "paid": "BEZAHLT"
+  },
+  "pdf": {
+    "invoice": "Rechnung",
+    "credit_note": "Gutschrift",
+    "invoice_number": "Rechnungsnummer",
+    "invoice_date": "Rechnungsdatum",
+    "due_date": "Fälligkeitsdatum",
+    "customer_number": "Kundennummer",
+    "service_period": "Leistungszeitraum",
+    "tax_number": "Steuernummer",
+    "vat_id": "USt-IdNr.",
+    "position": "Pos.",
+    "description": "Beschreibung",
+    "quantity": "Menge",
+    "unit_price": "Einzelpreis",
+    "total_price": "Gesamtpreis",
+    "subtotal": "Zwischensumme",
+    "vat": "MwSt. ({{rate}}%)",
+    "total": "Gesamtbetrag",
+    "payment_method": "Zahlungsmethode",
+    "bank_details": "Bankverbindung",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "bank": "Bank",
+    "legal_notice": "Diese Rechnung wurde erstellt gemäß §14 UStG",
+    "payment_terms": "Zahlbar innerhalb von {{days}} Tagen ohne Abzug.",
+    "thank_you": "Vielen Dank für Ihr Vertrauen!",
+    "notes": "Anmerkungen"
+  },
+  "action": {
+    "created": "Rechnung erstellt",
+    "updated": "Rechnung aktualisiert",
+    "finalized": "Rechnung abgeschlossen",
+    "sent": "Rechnung versendet",
+    "paid": "Rechnung bezahlt",
+    "voided": "Rechnung storniert",
+    "credit_note_created": "Gutschrift erstellt"
+  }
+}

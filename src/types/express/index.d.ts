@@ -33,13 +33,6 @@ declare global {
         | Account;
       session?: any;
       token?: string;
-      // NextAuth-related properties (for compatibility)
-      isNextAuthRequest?: boolean;
-      accessToken?: string;
-      userAccount?: {
-        id: string;
-        email: string;
-      };
     }
   }
 }

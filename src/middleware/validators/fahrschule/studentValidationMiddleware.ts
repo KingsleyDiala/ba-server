@@ -5,12 +5,20 @@ import { createValidationMessages } from "../../../utils/validation-translation-
 // Get validation messages for default language (will be overridden in middleware)
 const vm = createValidationMessages("en");
 
+// Schema for existing licenses during registration
+const existingLicenseSchema = z.object({
+  class_id: z.string().max(36, vm.general.maxLength(36)),
+  issue_date: z.string().max(30, vm.student.birthdayMax(30)), // ISO date format
+  license_number: z.string().max(50, vm.general.maxLength(50)).optional(),
+  is_bf17: z.boolean().optional(),
+});
+
 const studentSchema = z
   .object({
     first_name: z.string().max(50, vm.name.maxLength(50)),
     last_name: z.string().max(50, vm.name.maxLength(50)),
     middle_name: z.string().max(50, vm.name.middleNameMax(50)).optional(),
-    gender: z.string().max(10, vm.student.genderMax(10)),
+    gender: z.string().max(10, vm.student.genderMax(10)).optional(),
     birthday: z.string().max(30, vm.student.birthdayMax(30)),
     email: z.string().email(vm.email.invalid()).max(50, vm.general.maxLength(50)),
     telephone: z.string().max(20, vm.student.telephoneMax(20)),
@@ -45,6 +53,8 @@ const studentSchema = z
     payment_methods: z.array(z.string()).optional(),
     courses: z.array(z.string()).optional(),
     tuvs: z.array(z.string()).optional(),
+    // Existing licenses that the student already holds
+    existing_licenses: z.array(existingLicenseSchema).optional(),
   })
   .passthrough();
 
@@ -66,6 +76,22 @@ function zodValidate(schema: z.ZodTypeAny) {
     // Get language for translation
     const language = req.getLanguage ? req.getLanguage() : "en";
     const vm = createValidationMessages(language);
+
+    // Derive gender from salutation if not provided
+    if (!req.body.gender && req.body.salutation) {
+      const salutation = req.body.salutation.toLowerCase();
+      if (salutation === "mr" || salutation === "mr." || salutation === "herr") {
+        req.body.gender = "Männlich";
+      } else if (
+        salutation === "mrs" ||
+        salutation === "mrs." ||
+        salutation === "ms" ||
+        salutation === "ms." ||
+        salutation === "frau"
+      ) {
+        req.body.gender = "Weiblich";
+      }
+    }
 
     const result = schema.safeParse(req.body);
     if (!result.success) {

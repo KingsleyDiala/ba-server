@@ -12,13 +12,40 @@ import {
   changePassword,
   verifyEmail,
   getActiveSessions,
+  revokeSessionController,
+  getTrustedDevices,
+  revokeTrustedDevice,
+  revokeAllTrustedDevicesController,
   createAccountForEntity,
   getAccountByEntity,
   getAllAccounts,
   deleteAccounts,
+  updatePushToken,
+  verifyStudentEmail,
+  setInitialPassword,
+  resendVerificationEmail,
+  requestAccountDeletion,
+  getDeletionRequestStatus,
+  cancelDeletionRequest,
+  resolveDeletionRequestHandler,
+  requestDataExport,
 } from "../controllers/account-controller.js";
-import { authenticate, authenticateAccount } from "../middleware/account-auth-middleware.js";
-import { passwordResetLimiter, refreshTokenLimiter } from "../middleware/rateLimiterMiddlware.js";
+import {
+  getNotificationPreferences,
+  updateNotificationPreferences,
+} from "../controllers/notification-preference-controller.js";
+import {
+  authenticate,
+  authenticateAccount,
+  requireAdmin,
+  requireRoles,
+} from "../middleware/account-auth-middleware.js";
+import {
+  passwordResetLimiter,
+  refreshTokenLimiter,
+  pushTokenLimiter,
+  dataExportLimiter,
+} from "../middleware/rateLimiterMiddlware.js";
 import {
   validateAccountRegistration,
   validateLogin,
@@ -29,6 +56,7 @@ import {
   validateRoleAssignment,
   validateBulkRoleAssignment,
   validateEntityDeletion,
+  validatePushToken,
 } from "../middleware/validators/account-validation.js";
 
 const router = express.Router();
@@ -47,6 +75,24 @@ router.post(
   passwordResetLimiter, // Additional stricter limiting for password reset
   validatePasswordUpdate,
   resetPassword
+);
+
+// Student onboarding routes (PUBLIC - no authentication required)
+// These are used for the student registration flow
+router.post(
+  "/verify-student-email",
+  passwordResetLimiter, // Use password reset limiter for security
+  verifyStudentEmail
+);
+router.post(
+  "/set-initial-password",
+  passwordResetLimiter, // Use password reset limiter for security
+  setInitialPassword
+);
+router.post(
+  "/resend-verification",
+  passwordResetLimiter, // Use password reset limiter for security
+  resendVerificationEmail
 );
 
 router.post("/register", authenticateAccount, validateAccountRegistration, registerAccount);
@@ -73,6 +119,33 @@ router.post(
 );
 router.post("/verify-email", authenticate, validateEmailUpdate, verifyEmail);
 router.get("/sessions", authenticate, getActiveSessions);
+router.delete("/sessions/:sessionId", authenticate, revokeSessionController);
+
+// Trusted device management
+router.get("/trusted-devices", authenticate, getTrustedDevices);
+router.delete("/trusted-devices/:deviceId", authenticate, revokeTrustedDevice);
+router.delete("/trusted-devices", authenticate, revokeAllTrustedDevicesController);
+
+// Push notification token management
+router.patch("/push-token", authenticate, pushTokenLimiter, validatePushToken, updatePushToken);
+
+// Notification preferences
+router.get("/notification-preferences", authenticate, getNotificationPreferences);
+router.put("/notification-preferences", authenticate, updateNotificationPreferences);
+
+// Account deletion request (user-initiated)
+router.post("/request-deletion", authenticate, requestAccountDeletion);
+router.get("/deletion-request-status", authenticate, getDeletionRequestStatus);
+router.post("/cancel-deletion-request", authenticate, cancelDeletionRequest);
+router.post(
+  "/resolve-deletion-request",
+  authenticate,
+  requireRoles("ADMIN", "SUPER_ADMIN"),
+  resolveDeletionRequestHandler
+);
+
+// GDPR data export (Art. 15/20)
+router.post("/request-data-export", authenticate, dataExportLimiter, requestDataExport);
 
 // Entity-related routes
 router.post("/entity", authenticate, validateRoleAssignment, createAccountForEntity);
@@ -83,9 +156,15 @@ router.get(
   getAccountByEntity
 );
 
-// Admin routes (additional authorization middleware would be needed)
-router.get("/admin/accounts", authenticate, getAllAccounts);
-router.delete("/admin/accounts", authenticate, validateBulkRoleAssignment, deleteAccounts);
+// Admin routes (requires ADMIN role)
+router.get("/admin/accounts", authenticate, requireAdmin, getAllAccounts);
+router.delete(
+  "/admin/accounts",
+  authenticate,
+  requireAdmin,
+  validateBulkRoleAssignment,
+  deleteAccounts
+);
 
 // Health check
 router.get("/health", (_req, res) => {

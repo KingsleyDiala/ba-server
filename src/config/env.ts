@@ -11,26 +11,38 @@ if (process.env.NODE_ENV === "test") {
 
 const envSchema = z.object({
   PORT: z.string().default("8000"),
-  DB_USER: z.string(),
-  DB_PASSWORD: z.string(),
-  DB_PORT: z.string(),
-  DB_HOST: z.string(),
-  DB_NAME: z.string(),
   JWT_SECRET: z.string(),
-  SENDGRID_API_KEY: z.string(),
-  SENDGRID_RESET_PASSWORD_TEMPLATE_ID: z.string(),
+  RESEND_API_KEY: z.string(),
+  RESEND_FROM_EMAIL: z.string(),
   CLIENT_URL: z.string().url(),
   DATABASE_URL: z.string(),
   REMOTE_DATABASE_URL: z.string(),
-  UPLOADTHING_TOKEN: z.string(),
   CORS_ORIGINS: z.string(),
   AWS_ACCESS_KEY_ID: z.string(),
   AWS_SECRET_ACCESS_KEY: z.string(),
   AWS_REGION: z.string(),
   AWS_S3_BUCKET_NAME: z.string(),
   AWS_S3_PRIVATE_BUCKET_NAME: z.string(),
-  NEXTAUTH_SECRET: z.string(),
-  SENDGRID_SENDER_EMAIL: z.string(),
+  // JWT refresh token secret
+  // SECURITY: REQUIRED in production - must be a separate secret from JWT_SECRET
+  // In development, will derive from JWT_SECRET if not set (with a warning)
+  JWT_REFRESH_SECRET: z.string().optional(),
+  // Token race condition window in milliseconds (default: 30000 = 30 seconds)
+  // Used to handle concurrent token refresh requests
+  TOKEN_RACE_WINDOW_MS: z.string().optional(),
+  ABSTRACT_API_KEY: z.string().optional(),
+  // Development email override - redirects ALL emails to this address during testing
+  DEV_EMAIL_OVERRIDE: z.string().email().optional(),
+  // Encryption salt for sensitive data (optional - has default)
+  ENCRYPTION_SALT: z.string().optional(),
+  // Jira integration for issue reporting (optional - feature disabled if not configured)
+  // Use preprocess to convert empty strings to undefined for optional URL/email fields
+  JIRA_BASE_URL: z.preprocess(val => (val === "" ? undefined : val), z.string().url().optional()),
+  JIRA_EMAIL: z.preprocess(val => (val === "" ? undefined : val), z.string().email().optional()),
+  JIRA_API_TOKEN: z.preprocess(val => (val === "" ? undefined : val), z.string().optional()),
+  JIRA_PROJECT_KEY: z.string().default("BABM"),
+  // Email encryption key for IMAP/SMTP passwords (optional - has development fallback)
+  EMAIL_ENCRYPTION_KEY: z.string().optional(),
 });
 
 // Parse environment variables with better error handling for tests

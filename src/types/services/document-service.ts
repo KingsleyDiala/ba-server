@@ -166,6 +166,63 @@ export interface DocumentSignatureFileData {
 }
 
 /**
+ * Valid signature types for multi-signature consent forms
+ */
+export type SignatureType = "student" | "guardian1" | "guardian2" | "drivingSchool";
+
+/**
+ * Parameters for signing a student document
+ */
+export interface SignStudentDocumentParams {
+  /** Document ID to sign */
+  documentId: string;
+  /** Signature file data */
+  signatureFile: DocumentSignatureFileData;
+  /** Type of signature being added */
+  signatureType: SignatureType;
+  /** Name of the signer (required for guardian signatures) */
+  signerName?: string;
+  /** Whether the signer confirmed their identity */
+  confirmedIdentity: boolean;
+}
+
+/**
+ * Individual signature status
+ */
+export interface SignatureStatus {
+  /** Whether this signature has been collected */
+  signed: boolean;
+  /** Timestamp when signed */
+  signedAt?: Date | null;
+  /** Whether this signature is required */
+  required: boolean;
+  /** Name of the expected signer (for guardians) */
+  signerName?: string | null;
+  /** Name of who actually signed (for guardians) */
+  actualSignerName?: string | null;
+}
+
+/**
+ * Document signature status response
+ */
+export interface DocumentSignatureStatusResponse {
+  /** Document ID */
+  documentId: string;
+  /** Whether all required signatures have been collected */
+  fullySignedRequired: boolean;
+  /** Whether the driving school signature is configured in layout settings */
+  drivingSchoolSignatureConfigured: boolean;
+  /** Driving school signature status */
+  drivingSchool: SignatureStatus;
+  /** Student signature status */
+  student: SignatureStatus;
+  /** First guardian signature status */
+  guardian1: SignatureStatus;
+  /** Second guardian signature status */
+  guardian2: SignatureStatus;
+}
+
+/**
  * Document generation variables interface
  */
 export interface DocumentVariables extends Record<string, any> {

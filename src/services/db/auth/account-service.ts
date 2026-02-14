@@ -7,6 +7,7 @@ import {
   LoginLog,
   AuditLog,
   Prisma,
+  PushToken,
 } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import {
@@ -19,6 +20,7 @@ import {
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
+import { logExistingSoftDeletionMany } from "../retention/deletion-service.js";
 
 // Extended Account type with relations
 type AccountWithRelations = Account & {
@@ -210,7 +212,7 @@ async function updateAccountService(
 }
 
 // Delete accounts (soft delete)
-async function deleteAccountsService(ids: string[]): Promise<boolean> {
+async function deleteAccountsService(ids: string[], deletedBy?: string): Promise<boolean> {
   for (const id of ids) {
     const recordExist = await checkAccountExist({ id });
 
@@ -226,6 +228,21 @@ async function deleteAccountsService(ids: string[]): Promise<boolean> {
       is_active: false,
     },
   });
+
+  // Log to retention system for automated cleanup tracking
+  if (deletedBy) {
+    try {
+      await logExistingSoftDeletionMany(
+        "Account",
+        ids,
+        deletedBy,
+        "Deleted via account management"
+      );
+    } catch (error) {
+      // Don't fail the deletion if logging fails
+      console.error("Failed to log account deletion to retention system:", error);
+    }
+  }
 
   return true;
 }
@@ -474,6 +491,617 @@ async function createAccountForEntityService({
   });
 }
 
+// Update push token for account
+async function updatePushTokenService({
+  accountId,
+  pushToken,
+  platform,
+}: {
+  accountId: string;
+  pushToken: string | null;
+  platform?: string;
+}): Promise<Pick<Account, "id" | "push_token" | "push_token_platform" | "push_token_updated_at">> {
+  if (!accountId) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("Account"));
+  }
+
+  const recordExist = await checkAccountExist({ id: accountId });
+
+  if (!recordExist) {
+    throw new NotFoundError(serviceMessages.validation.notFound(`Account with id ${accountId}`));
+  }
+
+  // Update the push token
+  const updatedAccount = await prisma.account.update({
+    where: { id: accountId },
+    data: {
+      push_token: pushToken,
+      push_token_platform: platform || null,
+      push_token_updated_at: new Date(),
+    },
+    select: {
+      id: true,
+      push_token: true,
+      push_token_platform: true,
+      push_token_updated_at: true,
+    },
+  });
+
+  return updatedAccount;
+}
+
+// Get accounts with push tokens for notifications (multi-device support)
+async function getAccountsWithPushTokensService(
+  accountIds: string[]
+): Promise<Array<{ id: string; tokens: Array<Pick<PushToken, "token" | "platform">> }>> {
+  if (!accountIds || accountIds.length === 0) {
+    return [];
+  }
+
+  // First get from the new push_tokens table
+  const pushTokens = await prisma.pushToken.findMany({
+    where: {
+      account_id: { in: accountIds },
+      is_active: true,
+      account: {
+        deleted_at: null,
+        is_active: true,
+      },
+    },
+    select: {
+      account_id: true,
+      token: true,
+      platform: true,
+    },
+  });
+
+  // Group tokens by account
+  const tokensByAccount = new Map<string, Array<Pick<PushToken, "token" | "platform">>>();
+
+  for (const pt of pushTokens) {
+    if (!tokensByAccount.has(pt.account_id)) {
+      tokensByAccount.set(pt.account_id, []);
+    }
+    tokensByAccount.get(pt.account_id)!.push({
+      token: pt.token,
+      platform: pt.platform,
+    });
+  }
+
+  // Also check legacy push_token field on accounts for backward compatibility
+  const accountsWithLegacyTokens = await prisma.account.findMany({
+    where: {
+      id: { in: accountIds },
+      deleted_at: null,
+      is_active: true,
+      push_token: { not: null },
+    },
+    select: {
+      id: true,
+      push_token: true,
+      push_token_platform: true,
+    },
+  });
+
+  // Merge legacy tokens (avoid duplicates)
+  for (const account of accountsWithLegacyTokens) {
+    if (account.push_token) {
+      if (!tokensByAccount.has(account.id)) {
+        tokensByAccount.set(account.id, []);
+      }
+      const existingTokens = tokensByAccount.get(account.id)!;
+      const alreadyExists = existingTokens.some(t => t.token === account.push_token);
+      if (!alreadyExists) {
+        existingTokens.push({
+          token: account.push_token,
+          platform: account.push_token_platform,
+        });
+      }
+    }
+  }
+
+  // Convert to result array
+  return Array.from(tokensByAccount.entries()).map(([id, tokens]) => ({
+    id,
+    tokens,
+  }));
+}
+
+// Register push token for multi-device support
+async function registerPushTokenService({
+  accountId,
+  token,
+  platform,
+  deviceId,
+}: {
+  accountId: string;
+  token: string;
+  platform?: string;
+  deviceId?: string;
+}): Promise<PushToken> {
+  if (!accountId) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("Account"));
+  }
+
+  if (!token) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Push token"));
+  }
+
+  // Validate token format (Expo push token format)
+  const expoTokenRegex = /^Expo(nent)?PushToken\[[a-zA-Z0-9_-]+\]$/;
+  if (!expoTokenRegex.test(token)) {
+    throw new BadRequestError("Invalid push token format. Must be a valid Expo push token.");
+  }
+
+  // Sanitize token (trim whitespace)
+  const sanitizedToken = token.trim();
+
+  // Validate token length
+  if (sanitizedToken.length > 200) {
+    throw new BadRequestError("Push token exceeds maximum length of 200 characters");
+  }
+
+  const accountExists = await checkAccountExist({ id: accountId });
+  if (!accountExists) {
+    throw new NotFoundError(serviceMessages.validation.notFound(`Account with id ${accountId}`));
+  }
+
+  // If deviceId is provided, remove any existing token for this device
+  if (deviceId) {
+    await prisma.pushToken.deleteMany({
+      where: {
+        account_id: accountId,
+        device_id: deviceId,
+      },
+    });
+  }
+
+  // Sanitize device_id if provided
+  const sanitizedDeviceId = deviceId ? deviceId.trim() : null;
+
+  // Upsert the push token (update if same token exists, create otherwise)
+  const pushToken = await prisma.pushToken.upsert({
+    where: {
+      account_id_token: {
+        account_id: accountId,
+        token: sanitizedToken,
+      },
+    },
+    update: {
+      platform: platform || null,
+      device_id: sanitizedDeviceId,
+      is_active: true,
+      updated_at: new Date(),
+    },
+    create: {
+      account_id: accountId,
+      token: sanitizedToken,
+      platform: platform || null,
+      device_id: sanitizedDeviceId,
+      is_active: true,
+    },
+  });
+
+  // Also update legacy field for backward compatibility
+  await prisma.account.update({
+    where: { id: accountId },
+    data: {
+      push_token: sanitizedToken,
+      push_token_platform: platform || null,
+      push_token_updated_at: new Date(),
+    },
+  });
+
+  return pushToken;
+}
+
+// Remove push token (for logout or unregister)
+async function removePushTokenService({
+  accountId,
+  token,
+  deviceId,
+}: {
+  accountId: string;
+  token?: string;
+  deviceId?: string;
+}): Promise<number> {
+  if (!accountId) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("Account"));
+  }
+
+  // Build where clause
+  const whereClause: Prisma.PushTokenWhereInput = {
+    account_id: accountId,
+  };
+
+  if (token) {
+    whereClause.token = token;
+  }
+
+  if (deviceId) {
+    whereClause.device_id = deviceId;
+  }
+
+  // Remove from push_tokens table
+  const result = await prisma.pushToken.deleteMany({
+    where: whereClause,
+  });
+
+  // Also clear legacy field if removing all tokens or specific token matches
+  if (!token && !deviceId) {
+    // Removing all tokens for account
+    await prisma.account.update({
+      where: { id: accountId },
+      data: {
+        push_token: null,
+        push_token_platform: null,
+        push_token_updated_at: new Date(),
+      },
+    });
+  } else if (token) {
+    // Check if removed token was the legacy token
+    const account = await prisma.account.findUnique({
+      where: { id: accountId },
+      select: { push_token: true },
+    });
+
+    if (account?.push_token === token) {
+      await prisma.account.update({
+        where: { id: accountId },
+        data: {
+          push_token: null,
+          push_token_platform: null,
+          push_token_updated_at: new Date(),
+        },
+      });
+    }
+  }
+
+  return result.count;
+}
+
+// Get all push tokens for an account
+async function getAccountPushTokensService(accountId: string): Promise<PushToken[]> {
+  if (!accountId) {
+    throw new BadRequestError(serviceMessages.validation.idRequired("Account"));
+  }
+
+  return prisma.pushToken.findMany({
+    where: {
+      account_id: accountId,
+      is_active: true,
+    },
+    orderBy: {
+      updated_at: "desc",
+    },
+  });
+}
+
+// Deactivate stale/invalid push tokens
+async function deactivatePushTokenService(token: string): Promise<void> {
+  await prisma.pushToken.updateMany({
+    where: { token },
+    data: { is_active: false },
+  });
+
+  // Also clear from legacy field if matches
+  await prisma.account.updateMany({
+    where: { push_token: token },
+    data: {
+      push_token: null,
+      push_token_platform: null,
+    },
+  });
+}
+
+// ============================================================
+// STUDENT ONBOARDING FUNCTIONS
+// ============================================================
+
+/**
+ * Create a student account without password (passwordless onboarding)
+ * Generates a 48-hour email verification token
+ */
+async function createStudentAccountService({
+  email,
+  entityId,
+}: {
+  email: string;
+  entityId: string;
+}): Promise<{ account: Account; verificationToken: string }> {
+  if (!email || !entityId) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Email and student ID"));
+  }
+
+  // Check if account with email already exists
+  const existingAccount = await checkAccountExist({ email });
+  if (existingAccount) {
+    throw new ConflictError(serviceMessages.auth.accountAlreadyExists());
+  }
+
+  // Check if account for this student already exists
+  const existingEntityAccount = await checkAccountExist({
+    entity_type: "STUDENT",
+    entity_id: entityId,
+  });
+  if (existingEntityAccount) {
+    throw new ConflictError(
+      serviceMessages.validation.alreadyExists(`Account for student with ID ${entityId}`)
+    );
+  }
+
+  // Validate the student exists
+  await validateEntity("STUDENT", entityId);
+
+  // Generate 48-hour verification token
+  const verificationToken = crypto.randomBytes(32).toString("hex");
+  const verificationExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+
+  // Create account WITHOUT password
+  const account = await prisma.account.create({
+    data: {
+      email,
+      password: null, // No password initially
+      entity_type: "STUDENT",
+      entity_id: entityId,
+      provider: "local",
+      is_active: true,
+      email_verified: false,
+      email_verification_token: verificationToken,
+      email_verification_expires: verificationExpiry,
+    },
+  });
+
+  return { account, verificationToken };
+}
+
+/**
+ * Verify email using verification token
+ * Returns the account and generates a 24-hour initial setup token for password setup
+ */
+async function verifyEmailWithTokenService(token: string): Promise<{
+  account: Account;
+  initialSetupToken: string;
+}> {
+  if (!token) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Verification token"));
+  }
+
+  // Find account with valid verification token
+  const account = await prisma.account.findFirst({
+    where: {
+      email_verification_token: token,
+      email_verification_expires: {
+        gt: new Date(),
+      },
+      deleted_at: null,
+    },
+  });
+
+  if (!account) {
+    throw new UnauthorizedError(serviceMessages.auth.invalidVerificationToken());
+  }
+
+  // Check if already verified
+  if (account.email_verified) {
+    throw new BadRequestError(serviceMessages.auth.emailAlreadyVerified());
+  }
+
+  // Generate 24-hour initial setup token for password setup
+  const initialSetupToken = crypto.randomBytes(32).toString("hex");
+  const setupTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+  // Update account: mark as verified, clear verification token, set setup token
+  const updatedAccount = await prisma.account.update({
+    where: { id: account.id },
+    data: {
+      email_verified: true,
+      email_verified_at: new Date(),
+      email_verification_token: null,
+      email_verification_expires: null,
+      initial_setup_token: initialSetupToken,
+      initial_setup_expires: setupTokenExpiry,
+    },
+  });
+
+  return { account: updatedAccount, initialSetupToken };
+}
+
+/**
+ * Set initial password using setup token (for new student accounts)
+ * This is only allowed for accounts that have no password set
+ */
+async function setInitialPasswordService({
+  token,
+  password,
+}: {
+  token: string;
+  password: string;
+}): Promise<Account> {
+  if (!token || !password) {
+    throw new BadRequestError(
+      serviceMessages.validation.fieldsRequired("Setup token and password")
+    );
+  }
+
+  // Find account with valid setup token
+  const account = await prisma.account.findFirst({
+    where: {
+      initial_setup_token: token,
+      initial_setup_expires: {
+        gt: new Date(),
+      },
+      deleted_at: null,
+    },
+  });
+
+  if (!account) {
+    throw new UnauthorizedError(serviceMessages.auth.invalidSetupToken());
+  }
+
+  // Security check: ensure account has no password set (prevent re-use of token)
+  if (account.password) {
+    throw new BadRequestError(serviceMessages.auth.passwordAlreadySet());
+  }
+
+  // Hash password with bcrypt (12 rounds)
+  const hashedPassword = await bcrypt.hash(password, 12);
+
+  // Update account: set password, clear setup token
+  const updatedAccount = await prisma.account.update({
+    where: { id: account.id },
+    data: {
+      password: hashedPassword,
+      initial_setup_token: null,
+      initial_setup_expires: null,
+    },
+  });
+
+  return updatedAccount;
+}
+
+/**
+ * Resend email verification token
+ * Returns null if account not found (to prevent email enumeration)
+ */
+async function resendVerificationTokenService(email: string): Promise<string | null> {
+  if (!email) {
+    return null; // Silent fail to prevent enumeration
+  }
+
+  // Find account by email
+  const account = await prisma.account.findFirst({
+    where: {
+      email,
+      deleted_at: null,
+      is_active: true,
+    },
+  });
+
+  if (!account) {
+    return null; // Silent fail to prevent email enumeration
+  }
+
+  // Check if already verified
+  if (account.email_verified) {
+    return null; // Already verified, no need to resend
+  }
+
+  // Generate new 48-hour verification token
+  const verificationToken = crypto.randomBytes(32).toString("hex");
+  const verificationExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+
+  // Update account with new token
+  await prisma.account.update({
+    where: { id: account.id },
+    data: {
+      email_verification_token: verificationToken,
+      email_verification_expires: verificationExpiry,
+    },
+  });
+
+  return verificationToken;
+}
+
+/**
+ * Get account by verification token (for sending set-password email)
+ */
+async function getAccountByVerificationTokenService(token: string): Promise<Account | null> {
+  if (!token) {
+    return null;
+  }
+
+  return prisma.account.findFirst({
+    where: {
+      email_verification_token: token,
+      email_verification_expires: {
+        gt: new Date(),
+      },
+      deleted_at: null,
+    },
+  });
+}
+
+/**
+ * Get account by initial setup token
+ */
+async function getAccountBySetupTokenService(token: string): Promise<Account | null> {
+  if (!token) {
+    return null;
+  }
+
+  return prisma.account.findFirst({
+    where: {
+      initial_setup_token: token,
+      initial_setup_expires: {
+        gt: new Date(),
+      },
+      deleted_at: null,
+    },
+  });
+}
+
+/**
+ * Create a user account without password (email-based onboarding)
+ * Generates a 48-hour email verification token
+ */
+async function createUserAccountService({
+  email,
+  entityId,
+}: {
+  email: string;
+  entityId: string;
+}): Promise<{ account: Account; verificationToken: string }> {
+  if (!email || !entityId) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Email and user ID"));
+  }
+
+  // Check if account with email already exists
+  const existingAccount = await checkAccountExist({ email });
+  if (existingAccount) {
+    throw new ConflictError(serviceMessages.auth.accountAlreadyExists());
+  }
+
+  // Check if account for this user already exists
+  const existingEntityAccount = await checkAccountExist({
+    entity_type: "USER",
+    entity_id: entityId,
+  });
+  if (existingEntityAccount) {
+    throw new ConflictError(
+      serviceMessages.validation.alreadyExists(`Account for user with ID ${entityId}`)
+    );
+  }
+
+  // Validate the user exists
+  await validateEntity("USER", entityId);
+
+  // Generate 48-hour verification token
+  const verificationToken = crypto.randomBytes(32).toString("hex");
+  const verificationExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+
+  // Create account WITHOUT password
+  const account = await prisma.account.create({
+    data: {
+      email,
+      password: null, // No password initially - user sets via email flow
+      entity_type: "USER",
+      entity_id: entityId,
+      provider: "local",
+      is_active: true,
+      email_verified: false,
+      email_verification_token: verificationToken,
+      email_verification_expires: verificationExpiry,
+    },
+  });
+
+  return { account, verificationToken };
+}
+
+// ============================================================
+// END ONBOARDING FUNCTIONS
+// ============================================================
+
 // Change account password (for authenticated users)
 async function changePasswordService({
   accountId,
@@ -562,6 +1190,21 @@ export {
   getAccountByEntityService,
   createAccountForEntityService,
   validateEntity,
+  updatePushTokenService,
+  getAccountsWithPushTokensService,
+  // Multi-device push token support
+  registerPushTokenService,
+  removePushTokenService,
+  getAccountPushTokensService,
+  deactivatePushTokenService,
+  // Onboarding functions
+  createStudentAccountService,
+  createUserAccountService,
+  verifyEmailWithTokenService,
+  setInitialPasswordService,
+  resendVerificationTokenService,
+  getAccountByVerificationTokenService,
+  getAccountBySetupTokenService,
   type AccountWithRelations,
   type CreateAccountData,
   type UpdateAccountData,

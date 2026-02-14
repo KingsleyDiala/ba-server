@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { TrainingCourseStatus } from "@prisma/client";
 import {
   getAllCourses,
   getCourse as getSingleCourse,
@@ -11,6 +12,7 @@ import {
 } from "@/services/db/fahrschule/courses.js";
 import { CreateCourseBody } from "@/utils/fahrschule/course.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { BadRequestError } from "@/middleware/appError.js";
 
 // @desc        Get courses
 // route        GET api/v1/courses/
@@ -18,8 +20,15 @@ import { getLanguageFromReq, createResponseMessages } from "@/utils/response-tra
 // @ts-ignore
 const getCourses: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const record = await getAllCourses();
-    res.status(200).json(record);
+    res.status(200).json({
+      success: true,
+      message: rm.course.coursesRetrieved(),
+      data: record,
+    });
   } catch (error) {
     next(error);
   }
@@ -30,9 +39,16 @@ const getCourses: RequestHandler = asyncHandler(async (req, res, next) => {
 // @access      Private
 const getCourse: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { id }: { id?: string } = req.params;
     const record = await getSingleCourse(id);
-    res.status(200).json(record);
+    res.status(200).json({
+      success: true,
+      message: rm.course.retrieved(),
+      data: record,
+    });
   } catch (error) {
     next(error);
   }
@@ -44,10 +60,17 @@ const getCourse: RequestHandler = asyncHandler(async (req, res, next) => {
 const registerCourse: RequestHandler<{}, {}, CreateCourseBody> = asyncHandler(
   async (req, res, next) => {
     try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+
       // Create course with data
       const newCourse = await createCourse({ payload: req.body });
 
-      res.status(201).json(newCourse);
+      res.status(201).json({
+        success: true,
+        message: rm.course.created(),
+        data: newCourse,
+      });
     } catch (error) {
       next(error);
     }
@@ -62,20 +85,27 @@ const updateCourse: RequestHandler<
   {},
   Partial<
     CreateCourseBody & {
-      status: string;
-      archived_at: string;
-      deleted_at: string;
-      lesson: LessonBody;
+      status?: TrainingCourseStatus;
+      archived_at?: string;
+      deleted_at?: string;
+      lesson?: LessonBody;
     }
   >
 > = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     const { id } = req.params;
 
     // Patch course with new data
     const updatedRecord = await patchCourse({ data: req.body, id: id });
 
-    res.status(200).json(updatedRecord);
+    res.status(200).json({
+      success: true,
+      message: rm.course.updated(),
+      data: updatedRecord,
+    });
   } catch (error) {
     next(error);
   }
@@ -94,8 +124,9 @@ const deleteCourse: RequestHandler = asyncHandler(async (req, res, next) => {
     const deletedRecord = await deleteCourses(idArray);
 
     res.status(200).json({
+      success: true,
       deleted: deletedRecord,
-      message: rm.general.recordsDeleted(),
+      message: rm.course.coursesDeleted(),
       records: idArray,
     });
   } catch (error) {
@@ -105,6 +136,9 @@ const deleteCourse: RequestHandler = asyncHandler(async (req, res, next) => {
 
 const getLessonChapterController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
     // Handle both string and array cases for class_id query parameter
     let class_id: string[] = [];
     if (req.query.class_id) {
@@ -117,12 +151,21 @@ const getLessonChapterController: RequestHandler = asyncHandler(async (req, res,
       }
     }
 
-    const duplicate: boolean = req.query.duplicate
-      ? JSON.parse(req.query.duplicate as string)
-      : false;
+    let duplicate = false;
+    if (req.query.duplicate) {
+      try {
+        duplicate = JSON.parse(req.query.duplicate as string);
+      } catch {
+        throw new BadRequestError("Invalid duplicate parameter - must be 'true' or 'false'");
+      }
+    }
 
     const record = await getLessonChaptersService({ class_id, duplicate });
-    res.status(200).json(record);
+    res.status(200).json({
+      success: true,
+      message: rm.lesson.chaptersRetrieved(),
+      data: record,
+    });
   } catch (error) {
     next(error);
   }

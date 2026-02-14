@@ -3,6 +3,7 @@ import {
   PriceListItem,
   PriceListEntryType,
   PriceListEntryCategory,
+  PriceListItemStatus,
 } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
@@ -84,10 +85,16 @@ class PriceListService {
 export default new PriceListService();
 
 class PriceListItemService {
-  // Fetch all price list items with related data
+  // Fetch all price list items with related data (only for active classes)
   async getAll(): Promise<PriceListItem[]> {
     return await prisma.priceListItem.findMany({
-      where: { deleted_at: null },
+      where: {
+        deleted_at: null,
+        class: {
+          is_active: true,
+          deleted_at: null,
+        },
+      },
       orderBy: { created_at: "desc" },
       include: {
         class: true,
@@ -189,7 +196,7 @@ class PriceListItemService {
     additional_class_price?: number;
     upgrade_price?: number;
     tax_rate_id: string;
-    status?: string;
+    status?: PriceListItemStatus;
     price_list_id: string;
     print_contract: boolean;
   }): Promise<PriceListItem> {
@@ -236,7 +243,7 @@ class PriceListItemService {
         main_class_price: data.main_class_price || 0,
         additional_class_price: data.additional_class_price || 0,
         upgrade_price: data.upgrade_price || 0,
-        status: data.status || "Aktiv", // Default status
+        status: data.status || PriceListItemStatus.ACTIVE, // Default status
         price_list: { connect: { id: data.price_list_id } },
         tax_rate: { connect: { id: data.tax_rate_id } },
         print_contract: data.print_contract,
@@ -300,7 +307,20 @@ class PriceListEntryTypeService {
     return prisma.priceListEntryType.findMany({
       where,
       orderBy: { created_at: "asc" },
-      include: filters?.includeItems ? { price_list_items: true } : undefined,
+      include: filters?.includeItems
+        ? {
+            price_list_items: {
+              where: {
+                deleted_at: null,
+                status: "ACTIVE",
+              },
+              include: {
+                class: true,
+                price_list: true,
+              },
+            },
+          }
+        : undefined,
     });
   }
 
@@ -322,7 +342,7 @@ class PriceListEntryTypeService {
       data: {
         name: data.name,
         description: data.description,
-        category: data.category || "SONSTIGE",
+        category: data.category || "OTHER",
       },
     });
   }

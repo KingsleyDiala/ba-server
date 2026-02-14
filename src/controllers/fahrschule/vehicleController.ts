@@ -8,6 +8,7 @@ import {
   deleteVehicles,
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
+  getVehicleFormDependencies,
 } from "@/services/db/fahrschule/vehicles.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
 
@@ -78,7 +79,7 @@ const deleteVehicle: RequestHandler = asyncHandler(async (req, res, next) => {
     const idArray = req.body.id;
 
     // Delete Record
-    const deletedRecord = await deleteVehicles(idArray);
+    const deletedRecord = await deleteVehicles(idArray, language);
 
     res.status(200).json({
       deleted: deletedRecord,
@@ -122,6 +123,20 @@ const getVehicleAppointmentsController: RequestHandler = asyncHandler(async (req
   }
 });
 
+// @desc        Get vehicle form dependencies (instructors, classes)
+// route        GET api/v1/vehicles/form-dependencies
+// @access      Private (requires CREATE_VEHICLES or UPDATE_VEHICLES permission)
+const getVehicleFormDependenciesController: RequestHandler = asyncHandler(
+  async (_req, res, next) => {
+    try {
+      const dependencies = await getVehicleFormDependencies();
+      res.status(200).json(dependencies);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export {
   registerVehicle,
   checkVehicleAvailabilityController,
@@ -130,4 +145,5 @@ export {
   getVehicles,
   getVehicle,
   getVehicleAppointmentsController,
+  getVehicleFormDependenciesController,
 };

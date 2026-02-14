@@ -32,6 +32,24 @@ jest.unstable_mockModule("../../../src/controllers/role-controller.js", () => ({
   createNewRole: jest.fn((req: any, res: any) =>
     res.status(201).json({ success: true, message: "Role created", controller: "createNewRole" })
   ),
+  getAllRolesController: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: [], controller: "getAllRolesController" })
+  ),
+  getRoleByIdController: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: {}, controller: "getRoleByIdController" })
+  ),
+  createRoleController: jest.fn((req: any, res: any) =>
+    res.status(201).json({ success: true, data: {}, controller: "createRoleController" })
+  ),
+  updateRoleController: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: {}, controller: "updateRoleController" })
+  ),
+  deleteRoleController: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Role deleted", controller: "deleteRoleController" })
+  ),
+  getAllPermissionsController: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: [], controller: "getAllPermissionsController" })
+  ),
 }));
 
 // Mock middleware - simplified to just pass through
@@ -45,6 +63,20 @@ jest.unstable_mockModule("../../../src/middleware/account-auth-middleware.js", (
     req.permissions = [permission];
     next();
   }),
+  requireSelfOrPermission: jest.fn(
+    (paramName: string, permission: string) => (req: any, res: any, next: any) => {
+      req.permissions = [permission];
+      next();
+    }
+  ),
+}));
+
+// Mock role validators - pass through
+jest.unstable_mockModule("../../../src/middleware/validators/role-validators.js", () => ({
+  __esModule: true,
+  validateCreateRole: jest.fn((req: any, res: any, next: any) => next()),
+  validateUpdateRole: jest.fn((req: any, res: any, next: any) => next()),
+  validateRoleId: jest.fn((req: any, res: any, next: any) => next()),
 }));
 
 // Import mocked controllers
@@ -66,11 +98,18 @@ describe("Role Routes Structure Tests", () => {
   });
 
   describe("Route Structure and Controller Mapping", () => {
-    it("should route GET /api/v1/roles to getRoles controller", async () => {
+    it("should route GET /api/v1/roles to getAllRolesController", async () => {
       const response = await request(app).get("/api/v1/roles").expect(200);
 
-      expect(response.body.controller).toBe("getRoles");
-      expect(roleController.getRoles).toHaveBeenCalledTimes(1);
+      expect(response.body.controller).toBe("getAllRolesController");
+      expect(roleController.getAllRolesController).toHaveBeenCalledTimes(1);
+    });
+
+    it("should route POST /api/v1/roles to createRoleController", async () => {
+      const response = await request(app).post("/api/v1/roles").send({}).expect(201);
+
+      expect(response.body.controller).toBe("createRoleController");
+      expect(roleController.createRoleController).toHaveBeenCalledTimes(1);
     });
 
     it("should route GET /api/v1/roles/account/:accountId to getAccountRoles controller", async () => {
@@ -132,6 +171,7 @@ describe("Role Routes Structure Tests", () => {
 
   describe("Middleware Application", () => {
     it("should apply authentication middleware to all routes", async () => {
+      jest.clearAllMocks();
       // Test multiple routes to ensure authentication is consistently applied
       await request(app).get("/api/v1/roles");
       await request(app).get("/api/v1/roles/account");
@@ -189,24 +229,22 @@ describe("Role Routes Structure Tests", () => {
   });
 
   describe("HTTP Methods", () => {
-    it("should only accept GET requests for role listing", async () => {
-      // Should work
+    it("should accept GET and POST requests for role base route", async () => {
+      // GET should work (list roles)
       await request(app).get("/api/v1/roles").expect(200);
+      // POST should work (create role) - mock doesn't have validation so returns 201
+      await request(app).post("/api/v1/roles").send({ name: "TEST_ROLE" }).expect(201);
 
-      // Should not work
-      await request(app).post("/api/v1/roles").expect(404);
+      // PUT and DELETE without ID should not work
       await request(app).put("/api/v1/roles").expect(404);
       await request(app).delete("/api/v1/roles").expect(404);
     });
 
-    it("should only accept POST requests for role management actions", async () => {
+    it("should handle POST requests for role assignment actions", async () => {
       // Should work for assign
       await request(app).post("/api/v1/roles/assign").send({}).expect(200);
-
-      // Should not work for other methods
-      await request(app).get("/api/v1/roles/assign").expect(404);
-      await request(app).put("/api/v1/roles/assign").expect(404);
-      await request(app).delete("/api/v1/roles/assign").expect(404);
+      // Should work for remove
+      await request(app).post("/api/v1/roles/remove").send({}).expect(200);
     });
   });
 

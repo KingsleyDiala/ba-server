@@ -19,7 +19,7 @@ function createBenefactorValidationSchemas(language: string = "en") {
     city: z.string().min(1, vm.general.requiredField()).max(30, vm.general.maxLength(30)),
     postcode: z.string().min(1, vm.general.requiredField()).max(7, vm.general.maxLength(7)),
     info: z.string().max(500, vm.general.maxLength(500)).optional(),
-    students: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
+    students: z.array(z.string().min(1, vm.id.required())).optional(),
   });
 
   // Update benefactor schema (all fields optional)
@@ -27,6 +27,12 @@ function createBenefactorValidationSchemas(language: string = "en") {
     deleted_at: z.string().datetime(vm.date.invalid()).optional(),
     archived_at: z.string().datetime(vm.date.invalid()).optional(),
     status: z.string().max(15, vm.status.maxLength(15)).optional(),
+    credit_limit: z
+      .number()
+      .min(0, vm.general.positiveNumber())
+      .max(999999.99)
+      .optional()
+      .nullable(),
   });
 
   // Delete benefactor schema

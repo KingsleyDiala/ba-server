@@ -1,5 +1,6 @@
 import expressAsyncHandler from "express-async-handler";
 import { z } from "zod";
+import { UserStatus } from "@prisma/client";
 import { createValidationMessages } from "../../utils/validation-translation-helper.js";
 
 // Create user validation schemas with dynamic translation
@@ -14,7 +15,6 @@ function createUserValidationSchemas(language: string = "en") {
     email: z.string().email(vm.email.invalid()).max(50, vm.general.maxLength(50)).optional(),
     phone: z.string().max(20, vm.phone.maxLength(20)).optional(),
     password: z.string().max(200, vm.password.maxLength(200)).optional(),
-    temporary_password: z.string().max(200, vm.password.maxLength(200)).optional(),
     salutation: z.string().max(10, vm.general.maxLength(10)).optional(),
     bio: z.string().max(1000, vm.general.maxLength(1000)).optional(),
     postcode: z.string().max(10, vm.general.maxLength(10)).optional(),
@@ -24,7 +24,7 @@ function createUserValidationSchemas(language: string = "en") {
     birthday: z.string().datetime(vm.date.invalid()).optional(),
     active_since: z.string().datetime(vm.date.invalid()).optional(),
     status: z
-      .enum(["AKTIV", "DEAKTIVIERT", "AUSSTEHEND"], {
+      .enum(Object.values(UserStatus) as [UserStatus, ...UserStatus[]], {
         errorMap: () => ({ message: vm.status.invalid() }),
       })
       .optional(),

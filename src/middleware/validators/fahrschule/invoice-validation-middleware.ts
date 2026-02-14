@@ -2,36 +2,58 @@ import expressAsyncHandler from "express-async-handler";
 import { z } from "zod";
 import { createValidationMessages } from "@/utils/validation-translation-helper.js";
 
-// Enums for InvoiceStatus and PaymentType
-const InvoiceStatusEnum = z.enum([
-  "PENDING",
-  "PAID",
-  "CANCELLED",
-  "OVERDUE",
-  // Add all possible statuses from your Prisma schema
+// Enums for PaymentType, InvoiceType, and CoverageCategory
+const PaymentTypeEnum = z.enum(["CREDIT", "STANDARD"]);
+
+const InvoiceTypeEnum = z.enum([
+  "SERVICE",
+  "ADVANCE_PAYMENT",
+  "CREDIT_NOTE",
+  "STATEMENT",
+  "REGISTRATION",
+  "RECEIPT",
 ]);
-const PaymentTypeEnum = z.enum([
-  "CASH",
-  "CARD",
-  "BANK_TRANSFER",
-  // Add all possible payment types from your Prisma schema
+
+const CoverageCategoryEnum = z.enum([
+  "THEORY",
+  "PRACTICE",
+  "SPECIAL_TRIP",
+  "FEE",
+  "EXAM",
+  "MATERIAL",
+  "ALL",
 ]);
+
+// Line item schema for invoice creation
+const lineItemSchema = z.object({
+  description: z.string().min(1, "Description is required"),
+  quantity: z.number().positive("Quantity must be positive"),
+  unit_price: z
+    .union([z.number(), z.string()])
+    .transform(val => (typeof val === "string" ? parseFloat(val) : val)),
+  tax_rate: z
+    .union([z.number(), z.string()])
+    .optional()
+    .transform(val =>
+      val === undefined ? undefined : typeof val === "string" ? parseFloat(val) : val
+    ),
+  category: CoverageCategoryEnum.optional(),
+});
 
 // Create Zod schemas with dynamic translation
 function createInvoiceSchemas(language: string = "en") {
   const vm = createValidationMessages(language);
 
-  const createInvoiceSchema = z
-    .object({
-      issue_date: z.string().datetime(vm.date.invalid()),
-      due_date: z.string().datetime(vm.date.invalid()),
-      student_id: z.string().nullable().optional(),
-      benefactor_id: z.string().nullable().optional(),
-      status: InvoiceStatusEnum,
-      payment_type: PaymentTypeEnum,
-      note: z.string().max(1000, vm.general.maxLength(1000)).nullable().optional(),
-    })
-    .strict();
+  const createInvoiceSchema = z.object({
+    student_id: z.string().min(1, vm.id.required()),
+    benefactor_id: z.string().nullable().optional(),
+    invoice_type: InvoiceTypeEnum.optional(),
+    issue_date: z.string().datetime(vm.date.invalid()).optional(),
+    due_date: z.string().datetime(vm.date.invalid()).optional(),
+    payment_type: PaymentTypeEnum.optional(),
+    notes: z.string().max(1000, vm.general.maxLength(1000)).nullable().optional(),
+    line_items: z.array(lineItemSchema).min(1, "At least one line item is required"),
+  });
 
   const updateInvoiceSchema = createInvoiceSchema
     .partial()

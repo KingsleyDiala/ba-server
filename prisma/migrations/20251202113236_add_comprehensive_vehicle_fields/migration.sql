@@ -1,0 +1,16 @@
+-- AlterTable
+ALTER TABLE "public"."Vehicle" ADD COLUMN     "brand" VARCHAR(50),
+ADD COLUMN     "color" VARCHAR(30),
+ADD COLUMN     "fuel_type" VARCHAR(20),
+ADD COLUMN     "image_id" TEXT,
+ADD COLUMN     "insurance_expiry" TIMESTAMP(6),
+ADD COLUMN     "maintenance_notes" TEXT,
+ADD COLUMN     "model" VARCHAR(50),
+ADD COLUMN     "next_inspection_date" TIMESTAMP(6),
+ADD COLUMN     "purchase_date" TIMESTAMP(6),
+ADD COLUMN     "purchase_price" DECIMAL(10,2),
+ADD COLUMN     "registration_date" TIMESTAMP(6),
+ADD COLUMN     "seats" INTEGER,
+ADD COLUMN     "vehicle_type" VARCHAR(30),
+ADD COLUMN     "vin" VARCHAR(17),
+ADD COLUMN     "year" VARCHAR(4);

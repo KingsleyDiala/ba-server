@@ -1,5 +1,6 @@
 import prisma from "../prismaClient.js";
 import { EntityType } from "@prisma/client";
+import { logger } from "./logger.js";
 
 /**
  * Ensure system account exists for automated operations
@@ -35,7 +36,7 @@ export async function ensureSystemAccount(): Promise<void> {
       },
     });
   } catch (error) {
-    console.error(`[${new Date().toISOString()}] Failed to create system account:`, error);
+    logger.error("Failed to create system account", error as Error);
     // Don't throw - system account creation failure shouldn't stop the server
   }
 }
@@ -46,19 +47,17 @@ export async function ensureSystemAccount(): Promise<void> {
  */
 export async function initializeSystemData(): Promise<void> {
   try {
-    console.log(`[${new Date().toISOString()}] Initializing system data...`);
+    logger.info("Initializing system data");
     await ensureSystemAccount();
 
     // Add other system initialization here as needed
     // await ensureSystemRoles();
     // await ensureDefaultSettings();
 
-    console.log(`[${new Date().toISOString()}] System data initialization completed successfully`);
+    logger.info("System data initialization completed successfully");
   } catch (error) {
-    console.error(`[${new Date().toISOString()}] System data initialization failed:`, error);
+    logger.error("System data initialization failed", error as Error);
     // Don't throw - system initialization failure shouldn't stop the server
-    console.warn(
-      `[${new Date().toISOString()}] Server will continue without system data initialization`
-    );
+    logger.warn("Server will continue without system data initialization");
   }
 }

@@ -47,6 +47,18 @@ export function validateDeleteFiles(req: Request, res: Response, next: NextFunct
   const language = req.getLanguage ? req.getLanguage() : "en";
   const vm = createValidationMessages(language);
 
+  // For single deletion via URL parameter (DELETE /files/:fileId)
+  if (req.params.fileId) {
+    const fileId = req.params.fileId;
+    if (!fileId || typeof fileId !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: vm.file.invalidFileId(),
+      });
+    }
+    return next();
+  }
+
   // For multiple deletions via body
   if (Array.isArray(req.body.fileIds)) {
     const result = deleteFilesSchema.safeParse({ fileIds: req.body.fileIds });

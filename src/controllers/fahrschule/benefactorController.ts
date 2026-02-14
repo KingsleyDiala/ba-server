@@ -85,7 +85,7 @@ const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> = asyncHandler
       const idArray = req.body.id;
 
       // Delete Record
-      const deletedRecord = await deleteBenefactors(idArray);
+      const deletedRecord = await deleteBenefactors(idArray, language);
 
       res.status(200).json({
         deleted: deletedRecord,

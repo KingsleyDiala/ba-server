@@ -283,7 +283,9 @@ export interface DefaultLayoutConfigResponse {
     requires_authentication: boolean; // true
     required_permissions: {
       read: string[]; // ["READ_DOCUMENT_TEMPLATE"]
-      manage: string[]; // ["MANAGE_DOCUMENT_TEMPLATE"]
+      create: string[]; // ["CREATE_DOCUMENT_TEMPLATE"]
+      update: string[]; // ["UPDATE_DOCUMENT_TEMPLATE"]
+      delete: string[]; // ["DELETE_DOCUMENT_TEMPLATE"]
     };
   };
 
@@ -457,9 +459,11 @@ export const ValidationHelpers = {
  * 4. AUTHENTICATION: All endpoints require authentication headers
  *    - Include JWT token in Authorization header
  *
- * 5. PERMISSIONS: Check user permissions before calling endpoints
- *    - CREATE/UPDATE/DELETE: Requires "MANAGE_DOCUMENT_TEMPLATE" permission
- *    - READ operations: Requires "READ_DOCUMENT_TEMPLATE" permission
+ * 5. PERMISSIONS: Check user permissions before calling endpoints (Granular CRUD)
+ *    - CREATE: Requires "CREATE_DOCUMENT_TEMPLATE" permission
+ *    - READ: Requires "READ_DOCUMENT_TEMPLATE" permission
+ *    - UPDATE: Requires "UPDATE_DOCUMENT_TEMPLATE" permission
+ *    - DELETE: Requires "DELETE_DOCUMENT_TEMPLATE" permission
  *
  * 6. FILE UPLOADS: Use multipart/form-data with key 'logo'
  *    - Max file size: 2MB

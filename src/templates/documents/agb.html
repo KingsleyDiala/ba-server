@@ -41,9 +41,6 @@
       .business-info {
         margin-bottom: 20px;
         text-align: center;
-        background-color: #f5f5f5;
-        padding: 10px;
-        border-radius: 5px;
       }
 
       .section {
@@ -74,16 +71,11 @@
       }
 
       .highlight {
-        background-color: #fff3cd;
-        padding: 1px 3px;
-        border-radius: 2px;
+        font-weight: bold;
       }
 
       .important {
-        background-color: #f8d7da;
-        padding: 8px;
-        border-left: 4px solid #dc3545;
-        margin: 10px 0;
+        margin: 15px 0;
       }
 
       .footer {
@@ -92,6 +84,74 @@
         color: #666;
         border-top: 1px solid #ccc;
         padding-top: 10px;
+      }
+
+      .student-info {
+        margin-bottom: 15px;
+      }
+
+      .student-info-title {
+        font-weight: bold;
+        font-size: 11px;
+        margin-bottom: 5px;
+      }
+
+      .student-info-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px 20px;
+      }
+
+      .student-info-item {
+        min-width: 45%;
+      }
+
+      .student-info-label {
+        font-size: 9px;
+        color: #666;
+      }
+
+      .student-info-value {
+        font-size: 10px;
+      }
+
+      .minor-notice {
+        margin: 10px 0;
+        font-size: 10px;
+      }
+
+      .minor-notice-title {
+        font-weight: bold;
+        margin-bottom: 3px;
+      }
+
+      .signature-section {
+        margin-top: 30px;
+        display: flex;
+        justify-content: space-between;
+        gap: 30px;
+      }
+
+      .signature-box {
+        flex: 1;
+        text-align: center;
+        font-size: 10px;
+      }
+
+      .signature-placeholder {
+        margin-top: 20px;
+      }
+
+      .signature-placeholder .signature-label {
+        border-top: 1px solid #333;
+        padding-top: 5px;
+        margin-top: 40px;
+        font-size: 9px;
+      }
+
+      .acceptance-text {
+        margin: 20px 0 15px 0;
+        font-size: 10px;
       }
     </style>
   </head>
@@ -106,6 +166,46 @@
       {{branch.address}}, {{branch.postcode}} {{branch.city}}<br />
       Stand: {{document.generated_date}}
     </div>
+
+    <!-- Student Information Section -->
+    <div class="student-info">
+      <div class="student-info-title">Vertragspartner (Fahrschüler/in)</div>
+      <div class="student-info-grid">
+        <div class="student-info-item">
+          <div class="student-info-label">Name</div>
+          <div class="student-info-value">{{student.first_name}} {{student.last_name}}</div>
+        </div>
+        <div class="student-info-item">
+          <div class="student-info-label">Geburtsdatum</div>
+          <div class="student-info-value">{{student.birth_date}}</div>
+        </div>
+        <div class="student-info-item">
+          <div class="student-info-label">Anschrift</div>
+          <div class="student-info-value">{{student.address}}, {{student.postcode}} {{student.city}}</div>
+        </div>
+        <div class="student-info-item">
+          <div class="student-info-label">Kontakt</div>
+          <div class="student-info-value">{{student.email}}</div>
+        </div>
+      </div>
+    </div>
+
+    {{#if student.is_minor}}
+    <!-- Notice for minor students -->
+    <div class="minor-notice">
+      <div class="minor-notice-title">Hinweis: Minderjähriger Fahrschüler</div>
+      Der/die Fahrschüler/in ist minderjährig. Die Zustimmung der gesetzlichen Vertreter ist für den
+      Vertragsschluss erforderlich. Die nachstehenden AGB wurden dem/der Erziehungsberechtigten zur
+      Kenntnis gebracht und von diesem/dieser genehmigt.
+      {{#if student.guardian_name}}
+      <br /><br />
+      <strong>Erziehungsberechtigte/r:</strong> {{student.guardian_name}} ({{student.guardian_relationship}})
+      {{#if student.has_second_guardian}}
+      <br /><strong>2. Erziehungsberechtigte/r:</strong> {{student.second_guardian_name}} ({{student.second_guardian_relationship}})
+      {{/if}}
+      {{/if}}
+    </div>
+    {{/if}}
 
     <div class="section">
       <div class="section-title">§ 1 Geltungsbereich</div>
@@ -305,6 +405,65 @@
         <span class="clause-number">(3)</span>
         Es gilt deutsches Recht. Erfüllungsort und Gerichtsstand ist {{branch.city}}.
       </div>
+    </div>
+
+    <!-- Acceptance Declaration -->
+    <div class="acceptance-text">
+      <strong>Annahme der Allgemeinen Geschäftsbedingungen:</strong><br />
+      Mit meiner Unterschrift bestätige ich, dass ich die vorstehenden Allgemeinen Geschäftsbedingungen
+      zur Kenntnis genommen habe und diese als verbindlich anerkenne.
+    </div>
+
+    {{#if student.is_minor}}
+    <!-- Minor: Student + Guardian signatures -->
+    <div class="signature-section">
+      <div class="signature-box">
+        {{branch.city}}, den {{document.generated_date}}<br /><br />
+        <div class="signature-placeholder" data-type="student" data-width="150" data-height="75">
+          <div class="signature-label">{{student.first_name}} {{student.last_name}}<br />(Fahrschüler/in)</div>
+        </div>
+      </div>
+
+      <div class="signature-box">
+        {{student.city}}, den {{document.generated_date}}<br /><br />
+        <div class="signature-placeholder" data-type="guardian1" data-width="150" data-height="75">
+          <div class="signature-label">{{student.guardian_name}}<br />(Erziehungsberechtigte/r)</div>
+        </div>
+      </div>
+    </div>
+
+    {{#if student.has_second_guardian}}
+    <div class="signature-section">
+      <div class="signature-box">
+        <div class="signature-placeholder" data-type="guardian2" data-width="150" data-height="75">
+          <div class="signature-label">{{student.second_guardian_name}}<br />(Erziehungsberechtigte/r)</div>
+        </div>
+      </div>
+      <div class="signature-box"></div>
+    </div>
+    {{/if}}
+    {{else}}
+    <!-- Adult: Only student signature -->
+    <div class="signature-section">
+      <div class="signature-box">
+        {{branch.city}}, den {{document.generated_date}}<br /><br />
+        <div class="signature-placeholder" data-type="student" data-width="150" data-height="75">
+          <div class="signature-label">{{student.first_name}} {{student.last_name}}<br />(Fahrschüler/in)</div>
+        </div>
+      </div>
+      <div class="signature-box"></div>
+    </div>
+    {{/if}}
+
+    <!-- Driving school signature - always shown -->
+    <div class="signature-section">
+      <div class="signature-box">
+        {{branch.city}}, den {{document.generated_date}}<br /><br />
+        <div class="signature-placeholder" data-type="drivingSchool" data-width="150" data-height="75">
+          <div class="signature-label">{{branch.owner_name}}<br />(Fahrschule)</div>
+        </div>
+      </div>
+      <div class="signature-box"></div>
     </div>
 
     <div class="footer">

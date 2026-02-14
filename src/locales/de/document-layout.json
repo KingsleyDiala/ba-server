@@ -77,7 +77,9 @@
       "unique_active_per_branch": "Nur eine aktive Konfiguration pro Filiale erlaubt",
       "auto_deactivate_previous": "Das Erstellen einer neuen aktiven Konfiguration deaktiviert die vorherige",
       "authentication_required": "Authentifizierung für alle Operationen erforderlich",
-      "manage_permission_required": "MANAGE_DOCUMENT_TEMPLATE Berechtigung für Erstellen/Aktualisieren/Löschen erforderlich",
+      "create_permission_required": "CREATE_DOCUMENT_TEMPLATE Berechtigung zum Erstellen erforderlich",
+      "update_permission_required": "UPDATE_DOCUMENT_TEMPLATE Berechtigung zum Aktualisieren erforderlich",
+      "delete_permission_required": "DELETE_DOCUMENT_TEMPLATE Berechtigung zum Löschen erforderlich",
       "read_permission_required": "READ_DOCUMENT_TEMPLATE Berechtigung zum Anzeigen erforderlich"
     }
   }

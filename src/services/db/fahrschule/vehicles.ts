@@ -1,9 +1,53 @@
 import prisma from "../../../prismaClient.js";
-import { Prisma, Vehicle } from "@prisma/client";
+import { Prisma, Vehicle, VehicleStatus } from "@prisma/client";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
-import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { serviceMessages, createServiceMessages } from "@/utils/service-translation-helper.js";
+
+function getMessages(language?: string) {
+  return language ? createServiceMessages(language) : serviceMessages;
+}
+
+// Sanitize vehicle data - convert string numbers to proper types
+function sanitizeVehicleData(data: any): any {
+  const sanitized = { ...data };
+
+  // Convert seats from string to integer if provided
+  if (sanitized.seats !== undefined && sanitized.seats !== null) {
+    if (typeof sanitized.seats === "string") {
+      const seatsNum = parseInt(sanitized.seats, 10);
+      sanitized.seats = isNaN(seatsNum) ? null : seatsNum;
+    }
+  }
+
+  // Convert purchase_price from string to decimal if provided
+  if (sanitized.purchase_price !== undefined && sanitized.purchase_price !== null) {
+    if (typeof sanitized.purchase_price === "string") {
+      const priceNum = parseFloat(sanitized.purchase_price);
+      sanitized.purchase_price = isNaN(priceNum) ? null : priceNum;
+    }
+  }
+
+  // Convert date strings to Date objects for datetime fields
+  const dateFields = [
+    "registration_date",
+    "next_inspection_date",
+    "purchase_date",
+    "insurance_expiry",
+  ];
+
+  dateFields.forEach(field => {
+    if (sanitized[field] !== undefined && sanitized[field] !== null) {
+      if (typeof sanitized[field] === "string") {
+        const date = new Date(sanitized[field]);
+        sanitized[field] = isNaN(date.getTime()) ? null : date;
+      }
+    }
+  });
+
+  return sanitized;
+}
 
 // Return all vehicles
 async function getAllVehicles() {
@@ -12,7 +56,10 @@ async function getAllVehicles() {
     include: {
       classes: { where: { deleted_at: null } },
       appointments: { where: { deleted_at: null } },
-      driving_instructors: { where: { deleted_at: null } },
+      driving_instructors: {
+        where: { deleted_at: null },
+        include: { image: true },
+      },
     },
     orderBy: { name: "asc" },
   });
@@ -24,20 +71,22 @@ async function getVehicle({ id }: { id?: string }): Promise<Vehicle> {
   if (!id) {
     throw new BadRequestError(serviceMessages.validation.idRequired("vehicle"));
   }
-  const vehicleExists = await checkVehicleExist({ id: id });
-
-  if (!vehicleExists) {
-    throw new NotFoundError(serviceMessages.validation.recordNotFound("Vehicle"));
-  }
 
   const record = await prisma.vehicle.findUnique({
     where: { id: id, deleted_at: null },
     include: {
       classes: { where: { deleted_at: null } },
       appointments: { where: { deleted_at: null } },
-      driving_instructors: { where: { deleted_at: null } },
+      driving_instructors: {
+        where: { deleted_at: null },
+        include: { image: true },
+      },
     },
   });
+
+  if (!record) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Vehicle"));
+  }
 
   return record;
 }
@@ -64,65 +113,72 @@ async function updateVehicle({
     throw new Error(serviceMessages.validation.recordNotFound("Vehicle"));
   }
 
+  // Sanitize data to convert string numbers to proper types
+  const sanitizedData = sanitizeVehicleData(data);
+
   // Validate class ids
-  if (data?.classes?.length) {
+  if (sanitizedData?.classes?.length) {
     const classes = (
       await prisma.class.findMany({
-        where: { id: { in: data.classes } },
+        where: { id: { in: sanitizedData.classes } },
         select: { id: true },
       })
     ).map(x => x.id);
-    if (classes.length < data.classes.length) {
+    if (classes.length < sanitizedData.classes.length) {
       // Identify invalid ids
-      const invalidIds = data.classes.filter(id => !classes.includes(id));
+      const invalidIds = sanitizedData.classes.filter(id => !classes.includes(id));
       throw new NotFoundError(`Invalid class ids: ${invalidIds}`);
     }
   }
 
   // Validate instructor ids
-  if (data?.driving_instructors?.length) {
+  if (sanitizedData?.driving_instructors?.length) {
     const driving_instructors = (
       await prisma.drivingInstructor.findMany({
-        where: { id: { in: data.driving_instructors } },
+        where: { id: { in: sanitizedData.driving_instructors } },
         select: { id: true },
       })
     ).map(x => x.id);
-    if (driving_instructors.length < data.driving_instructors.length) {
+    if (driving_instructors.length < sanitizedData.driving_instructors.length) {
       // Identify invalid ids
-      const invalidIds = data.driving_instructors.filter(id => !driving_instructors.includes(id));
+      const invalidIds = sanitizedData.driving_instructors.filter(
+        id => !driving_instructors.includes(id)
+      );
       throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
     }
   }
 
   // Validate appointment ids
-  if (data?.appointments?.length) {
+  if (sanitizedData?.appointments?.length) {
     const appointments = (
       await prisma.trainingAppointment.findMany({
-        where: { id: { in: data.appointments } },
+        where: { id: { in: sanitizedData.appointments } },
         select: { id: true },
       })
     ).map(x => x.id);
-    if (appointments.length < data.appointments.length) {
+    if (appointments.length < sanitizedData.appointments.length) {
       // Identify invalid ids
-      const invalidIds = data.appointments.filter(id => !appointments.includes(id));
-      throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
+      const invalidIds = sanitizedData.appointments.filter(id => !appointments.includes(id));
+      throw new NotFoundError(
+        serviceMessages.validation.invalidIds("appointment", invalidIds.join(", "))
+      );
     }
   }
 
   const record = await prisma.vehicle.update({
     where: { id: id },
     data: {
-      ...data,
+      ...sanitizedData,
       classes: {
-        set: data?.classes?.map((id: string) => ({ id: id })),
+        set: sanitizedData?.classes?.map((id: string) => ({ id: id })),
       },
       driving_instructors: {
-        set: data?.driving_instructors?.map((id: string) => ({
+        set: sanitizedData?.driving_instructors?.map((id: string) => ({
           id: id,
         })),
       },
       appointments: {
-        set: data?.appointments?.map((id: string) => ({
+        set: sanitizedData?.appointments?.map((id: string) => ({
           id: id,
         })),
       },
@@ -130,7 +186,10 @@ async function updateVehicle({
     include: {
       classes: { where: { deleted_at: null } },
       appointments: { where: { deleted_at: null } },
-      driving_instructors: { where: { deleted_at: null } },
+      driving_instructors: {
+        where: { deleted_at: null },
+        include: { image: true },
+      },
     },
   });
 
@@ -143,51 +202,58 @@ async function createVehicle(data: any) {
   const recordExist = await checkVehicleExist({ name: data.name });
 
   if (recordExist) {
-    throw new BadRequestError("Vehicle already exists!");
+    throw new BadRequestError(serviceMessages.validation.alreadyExists("Vehicle"));
   }
 
+  // Sanitize data to convert string numbers to proper types
+  const sanitizedData = sanitizeVehicleData(data);
+
   // Validate class ids
-  if (data?.classes?.length) {
+  if (sanitizedData?.classes?.length) {
     const classes = (
       await prisma.class.findMany({
-        where: { id: { in: data.classes } },
+        where: { id: { in: sanitizedData.classes } },
         select: { id: true },
       })
     ).map(x => x.id);
-    if (classes.length < data.classes.length) {
+    if (classes.length < sanitizedData.classes.length) {
       // Identify invalid ids
-      const invalidIds = data.classes.filter(id => !classes.includes(id));
+      const invalidIds = sanitizedData.classes.filter(id => !classes.includes(id));
       throw new NotFoundError(`Invalid class ids: ${invalidIds}`);
     }
   }
 
   // Validate instructor ids
-  if (data?.driving_instructors?.length) {
+  if (sanitizedData?.driving_instructors?.length) {
     const driving_instructors = (
       await prisma.drivingInstructor.findMany({
-        where: { id: { in: data.driving_instructors } },
+        where: { id: { in: sanitizedData.driving_instructors } },
         select: { id: true },
       })
     ).map(x => x.id);
-    if (driving_instructors.length < data.driving_instructors.length) {
+    if (driving_instructors.length < sanitizedData.driving_instructors.length) {
       // Identify invalid ids
-      const invalidIds = data.driving_instructors.filter(id => !driving_instructors.includes(id));
+      const invalidIds = sanitizedData.driving_instructors.filter(
+        id => !driving_instructors.includes(id)
+      );
       throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
     }
   }
 
   // Validate appointment ids
-  if (data?.appointments?.length) {
+  if (sanitizedData?.appointments?.length) {
     const appointments = (
       await prisma.trainingAppointment.findMany({
-        where: { id: { in: data.appointments } },
+        where: { id: { in: sanitizedData.appointments } },
         select: { id: true },
       })
     ).map(x => x.id);
-    if (appointments.length < data.appointments.length) {
+    if (appointments.length < sanitizedData.appointments.length) {
       // Identify invalid ids
-      const invalidIds = data.appointments.filter(id => !appointments.includes(id));
-      throw new NotFoundError(`Invalid instructor ids: ${invalidIds}`);
+      const invalidIds = sanitizedData.appointments.filter(id => !appointments.includes(id));
+      throw new NotFoundError(
+        serviceMessages.validation.invalidIds("appointment", invalidIds.join(", "))
+      );
     }
   }
 
@@ -207,10 +273,10 @@ async function createVehicle(data: any) {
     driving_instructors?: string[];
     appointments?: string[];
   } = {
-    ...data,
+    ...sanitizedData,
     id: vehicleID,
   };
-  const record = prisma.vehicle.create({
+  const record = await prisma.vehicle.create({
     data: {
       ...vehicle,
       classes: {
@@ -232,7 +298,10 @@ async function createVehicle(data: any) {
     include: {
       classes: { where: { deleted_at: null } },
       appointments: { where: { deleted_at: null } },
-      driving_instructors: { where: { deleted_at: null } },
+      driving_instructors: {
+        where: { deleted_at: null },
+        include: { image: true },
+      },
     },
   });
 
@@ -240,10 +309,13 @@ async function createVehicle(data: any) {
 }
 
 // Delete vehicle
-async function deleteVehicles(ids: string[]): Promise<Prisma.BatchPayload> {
+async function deleteVehicles(ids: string[], language?: string): Promise<Prisma.BatchPayload> {
+  // Fix #17: Rename to avoid shadowing module-level `messages` import
+  const localMessages = getMessages(language);
+
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError("Missing vehicle IDs.");
+    throw new BadRequestError(localMessages.validation.idsRequired("vehicle"));
   }
 
   // Check that ids are valid
@@ -258,8 +330,44 @@ async function deleteVehicles(ids: string[]): Promise<Prisma.BatchPayload> {
   if (idsExist.length < ids.length) {
     // Extract ids
     const invalidIds = ids.filter(id => !idsExist.includes(id));
-    // Throw error
-    throw new NotFoundError(`Vehicles with ids: ${invalidIds} not found!`);
+    // Fix #18: Use i18n system instead of hardcoded English error
+    throw new NotFoundError(
+      localMessages.validation.notFound(`vehicle (${invalidIds.join(", ")})`)
+    );
+  }
+
+  const now = new Date();
+
+  // Fix #8: Parallelize independent count queries with Promise.all
+  const [futureAppointmentsCount, pendingRequestsCount] = await Promise.all([
+    // Protection Rule 1: Check for future appointments
+    prisma.trainingAppointment.count({
+      where: {
+        vehicle_id: { in: ids },
+        start: { gt: now },
+        deleted_at: null,
+        cancelled_at: null,
+      },
+    }),
+    // Protection Rule 2: Check for pending booking requests
+    prisma.bookingRequest.count({
+      where: {
+        vehicle_id: { in: ids },
+        status: "PENDING",
+      },
+    }),
+  ]);
+
+  if (futureAppointmentsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteVehicleWithFutureAppointments(futureAppointmentsCount)
+    );
+  }
+
+  if (pendingRequestsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteVehicleWithPendingRequests(pendingRequestsCount)
+    );
   }
 
   const res = await prisma.vehicle.updateMany({
@@ -269,11 +377,12 @@ async function deleteVehicles(ids: string[]): Promise<Prisma.BatchPayload> {
   return res;
 }
 
-// Check vehicle exist
+// Check vehicle exist (excludes soft-deleted vehicles)
 async function checkVehicleExist({ name, id }: { name?: string; id?: string }): Promise<boolean> {
   try {
     const record = await prisma.vehicle.findFirst({
       where: {
+        deleted_at: null,
         OR: [
           {
             name: name,
@@ -283,9 +392,9 @@ async function checkVehicleExist({ name, id }: { name?: string; id?: string }): 
       },
     });
 
-    return record ? true : false;
+    return record !== null;
   } catch {
-    throw new Error("Prisma encountered a problem checking if user exists!");
+    throw new Error(serviceMessages.general.prismaError());
   }
 }
 
@@ -299,46 +408,53 @@ async function checkVehicleAvailabilityService(props: {
   }
 
   if (!props.start_date && !props.end_date) {
-    throw new BadRequestError("start and end date is required");
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("start_date, end_date"));
   }
 
+  // First, check if the vehicle exists (non-deleted)
   const recordExist = await checkVehicleExist({ id: props.vehicle_id });
   if (!recordExist) {
     throw new NotFoundError(messages.notFound(props.vehicle_id));
   }
 
-  const vehicles = await prisma.vehicle.findUnique({
+  // Get the vehicle and check its status
+  const vehicle = await prisma.vehicle.findUnique({
     where: {
-      appointments: {
-        none: {
-          OR: [
-            {
-              start: {
-                lte: props.end_date,
-              },
-              end: {
-                gte: props.start_date,
-              },
-            },
-            {
-              start: {
-                lte: props.start_date,
-              },
-              end: {
-                gte: props.end_date,
-              },
-            },
-          ],
-        },
-      },
       id: props.vehicle_id,
-      status: { equals: "Aktiv" },
       deleted_at: null,
       archived_at: null,
     },
+    select: {
+      id: true,
+      status: true,
+    },
   });
 
-  return !!vehicles;
+  // Vehicle must be ACTIVE to be available
+  if (!vehicle || vehicle.status !== VehicleStatus.ACTIVE) {
+    return false;
+  }
+
+  // Check for conflicting appointments
+  // An appointment conflicts if:
+  // 1. It starts before the requested end AND ends after the requested start (overlap)
+  const conflictingAppointments = await prisma.trainingAppointment.findFirst({
+    where: {
+      vehicle_id: props.vehicle_id,
+      deleted_at: null,
+      archived_at: null,
+      // Check for any overlap between existing appointment and requested time slot
+      start: {
+        lt: new Date(props.end_date),
+      },
+      end: {
+        gt: new Date(props.start_date),
+      },
+    },
+  });
+
+  // Available if no conflicting appointments
+  return conflictingAppointments === null;
 }
 
 async function getVehicleAppointmentsService(
@@ -404,6 +520,46 @@ async function getVehicleAppointmentsService(
   return appointments?.appointments ?? [];
 }
 
+/**
+ * Get minimal data needed for vehicle registration/edit form dropdowns.
+ * Returns only id and name fields for instructors and classes.
+ * This endpoint requires only vehicle management permissions, not instructor/class read permissions.
+ */
+async function getVehicleFormDependencies() {
+  const [instructors, classes] = await Promise.all([
+    prisma.drivingInstructor.findMany({
+      where: { deleted_at: null },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+      },
+      orderBy: [{ last_name: "asc" }, { first_name: "asc" }],
+    }),
+    prisma.class.findMany({
+      where: { deleted_at: null },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+      },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+
+  return {
+    instructors: instructors.map(i => ({
+      id: i.id,
+      name: `${i.first_name} ${i.last_name}`,
+    })),
+    classes: classes.map(c => ({
+      id: c.id,
+      name: c.name,
+      category: c.category,
+    })),
+  };
+}
+
 export {
   getAllVehicles,
   getVehicle,
@@ -413,4 +569,5 @@ export {
   checkVehicleExist,
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
+  getVehicleFormDependencies,
 };

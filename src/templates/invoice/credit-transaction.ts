@@ -223,12 +223,21 @@ const transactionInvoiceBodyTemplate = `
       <div class="invoice-details">
         <div class="company-info">
           <p><%= company.name %> - <%= company.address %>, - <%= company.cityStateZip %></p>
+          <% if (company.steuernummer || company.ustIdNr) { %>
+            <p style="font-size: 10px; margin-top: 5px; color: #666;">
+              <% if (company.steuernummer) { %>Steuernummer: <%= company.steuernummer %><br><% } %>
+              <% if (company.ustIdNr) { %>USt-IdNr.: <%= company.ustIdNr %><% } %>
+            </p>
+          <% } %>
         </div>
         <div class="invoice-info">
           <h2>Rechnungsdetails</h2>
-          <p>Rechnungsnummer: <%= invoice.number %></p>
+          <p>Rechnungsnummer: <%= invoice.numberFormatted || invoice.number %></p>
           <p>Datum: <%= invoice.date %></p>
           <p>Fälligkeitsdatum: <%= invoice.dueDate %></p>
+          <% if (invoice.leistungszeitraum) { %>
+            <p>Leistungszeitraum: <%= invoice.leistungszeitraum %></p>
+          <% } %>
         </div>
       </div>
       <div class="client-details">
@@ -241,9 +250,9 @@ const transactionInvoiceBodyTemplate = `
         <div class="additional-info">
           <div class="bank-info grid-2col">
             <h2>Bankdetails</h2>
-            <p class="payment-title">Bank:</p><p>Deutschen Bank</p>
-            <p class="payment-title">BIC:</p><p>HELADEF1ILK</p>
-            <p class="payment-title">IBAN:</p><p>DE22 2938 2938 2017 5931 92</p>
+            <p class="payment-title">Bank:</p><p><%= company.bankName || 'Deutschen Bank' %></p>
+            <p class="payment-title">BIC:</p><p><%= company.bic || 'HELADEF1ILK' %></p>
+            <p class="payment-title">IBAN:</p><p><%= company.iban || 'DE22 2938 2938 2017 5931 92' %></p>
           </div>
           <div class="opening-hours grid-2col">
             <h2>Sprechzeiten</h2>
@@ -310,9 +319,9 @@ const transactionInvoiceBodyTemplate = `
               <%= invoice.paymentMethod || 'Überweisung auf das folgende Bankkonto:' %>
               <br>
               <span class="payment-bank">
-                <strong>Bank:</strong> Deutschen Bank<br>
-                <strong>BIC:</strong> HELADEF1ILK<br>
-                <strong>IBAN:</strong> DE22 2938 2938 2017 5931 92
+                <strong>Bank:</strong> <%= company.bankName || 'Deutschen Bank' %><br>
+                <strong>BIC:</strong> <%= company.bic || 'HELADEF1ILK' %><br>
+                <strong>IBAN:</strong> <%= company.iban || 'DE22 2938 2938 2017 5931 92' %>
               </span>
             </div>
           </div>
@@ -322,6 +331,8 @@ const transactionInvoiceBodyTemplate = `
             </div>
             <div class="notes-content">
               <%= invoice.notes || 'Bitte begleichen Sie den Rechnungsbetrag unter Angabe der Rechnungsnummer innerhalb der angegebenen Zahlungsfrist. Es gelten unsere Allgemeinen Geschäftsbedingungen, die auf Anfrage gerne zugesandt werden. Bei Fragen zur Rechnung stehen wir Ihnen gerne zur Verfügung.' %>
+              <br><br>
+              <small style="color: #888;">Diese Rechnung wurde erstellt gemäß §14 UStG.</small>
             </div>
           </div>
         </div>
@@ -342,6 +353,11 @@ interface Company {
   cityStateZip: string;
   email: string;
   phone: string;
+  steuernummer?: string; // Tax number
+  ustIdNr?: string; // VAT ID
+  bankName?: string; // Bank name
+  bic?: string; // BIC code
+  iban?: string; // IBAN
 }
 
 interface Client {
@@ -353,9 +369,14 @@ interface Client {
 
 interface Invoice {
   number: string;
+  numberFormatted?: string; // RE-2025-00001 format
   date: string;
   dueDate: string;
   paymentTerms?: string;
+  leistungszeitraum?: string; // Service period
+  taxRate?: number; // Tax rate (default 0.19)
+  paymentMethod?: string; // Payment method description
+  notes?: string; // Additional notes
 }
 
 interface Item {

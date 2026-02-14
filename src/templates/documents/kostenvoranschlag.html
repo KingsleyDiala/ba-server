@@ -3,423 +3,788 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kostenvoranschlag</title>
+    <title>Kostenvoranschlag - {{student.first_name}} {{student.last_name}}</title>
     <style>
       @page {
-        margin: 2cm;
+        margin: 35mm 15mm 20mm 15mm;
         size: A4;
       }
 
-      body {
-        font-family: Arial, sans-serif;
-        font-size: 11px;
-        line-height: 1.4;
-        color: #333;
+      @page :first {
+        margin-top: 0;
+      }
+
+      * {
         margin: 0;
         padding: 0;
+        box-sizing: border-box;
       }
 
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        font-size: 13px;
+        line-height: 1.4;
+        color: #111827;
+        background: white;
+        padding: 0;
+        min-height: 297mm;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .document-container {
+        display: flex;
+        flex-direction: column;
+        min-height: calc(297mm - 30mm);
+        position: relative;
+      }
+
+      .document-content {
+        flex: 1;
+      }
+
+      .document-footer-section {
+        margin-top: auto;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+
+      /* Header */
       .header {
-        text-align: center;
-        margin-bottom: 25px;
-        border-bottom: 2px solid #333;
-        padding-bottom: 10px;
-      }
-
-      .header h1 {
-        font-size: 16px;
-        font-weight: bold;
-        margin: 0;
-        color: #0066cc;
-      }
-
-      .business-info {
-        margin-bottom: 20px;
-        background-color: #f5f5f5;
-        padding: 15px;
-        border-radius: 5px;
-      }
-
-      .customer-info {
-        margin-bottom: 20px;
-        border: 1px solid #ccc;
-        padding: 15px;
-        border-radius: 5px;
-        background-color: #f8f9fa;
-      }
-
-      .estimate-info {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 20px;
-        background-color: #e9ecef;
-        padding: 10px;
-        border-radius: 5px;
+        align-items: flex-start;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 16px;
+        margin-bottom: 16px;
       }
 
-      .cost-table {
+      .logo-container img,
+      .logo-container svg {
+        max-width: 180px;
+        height: auto;
+        max-height: 60px;
+        object-fit: contain;
+      }
+
+      .header-right {
+        text-align: right;
+      }
+
+      .document-title {
+        font-size: 28px;
+        font-weight: 700;
+        color: #111827;
+        margin: 0;
+      }
+
+      .license-class-badge {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        font-size: 12px;
+        font-weight: 600;
+        background-color: #dbeafe;
+        color: #1e40af;
+      }
+
+      /* Info Sections Container */
+      .info-sections {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 12px;
+      }
+
+      .info-block {
+        flex: 0 0 auto;
+      }
+
+      .info-block.student {
+        text-align: right;
+      }
+
+      .info-block.student .info-block-header {
+        text-align: right;
+      }
+
+      .info-block-header {
+        font-size: 11px;
+        font-weight: 600;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .info-block-content {
+        font-size: 13px;
+        color: #374151;
+        line-height: 1.4;
+      }
+
+      .info-block-content .name {
+        font-weight: 600;
+        color: #111827;
+      }
+
+      .info-block-content p {
+        margin: 0;
+      }
+
+      /* Document Details */
+      .document-details {
+        margin-top: 12px;
+        font-size: 12px;
+        color: #6b7280;
+      }
+
+      .document-details span {
+        margin-right: 16px;
+      }
+
+      .document-details strong {
+        color: #374151;
+      }
+
+      .customer-meta {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #6b7280;
+        line-height: 1.4;
+      }
+
+      /* Price List Banner */
+      .price-list-banner {
+        background-color: #f0fdf4;
+        border: 1px solid #86efac;
+        color: #166534;
+        text-align: center;
+        padding: 8px 12px;
+        font-size: 13px;
+        font-weight: 500;
+        margin: 16px 0;
+        border-radius: 8px;
+      }
+
+      /* Error Message */
+      .error-message {
+        margin: 16px 0;
+        padding: 16px;
+        background-color: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+      }
+
+      .error-message-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #991b1b;
+        margin-bottom: 4px;
+      }
+
+      .error-message-text {
+        font-size: 14px;
+        color: #7f1d1d;
+      }
+
+      /* Line Items Section */
+      .line-items-section {
+        margin-top: 20px;
+      }
+
+      .section-header {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 8px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .section-note {
+        font-size: 11px;
+        color: #6b7280;
+        font-style: italic;
+        margin: 8px 0 0 0;
+      }
+
+      .line-items-table {
         width: 100%;
         border-collapse: collapse;
-        margin: 20px 0;
-        font-size: 11px;
       }
 
-      .cost-table th {
-        background-color: #0066cc;
-        color: white;
-        padding: 10px;
+      .line-items-table thead tr {
+        border-bottom: 2px solid #d1d5db;
+        background-color: #f9fafb;
+      }
+
+      .line-items-table th {
+        padding: 8px 12px;
         text-align: left;
-        font-weight: bold;
+        font-size: 13px;
+        font-weight: 600;
+        color: #374151;
       }
 
-      .cost-table td {
-        border: 1px solid #ddd;
-        padding: 8px;
-        vertical-align: top;
-      }
-
-      .cost-table tr:nth-child(even) {
-        background-color: #f9f9f9;
-      }
-
-      .cost-table .category-header {
-        background-color: #e9ecef;
-        font-weight: bold;
-        color: #0066cc;
-      }
-
-      .cost-table .number-col {
+      .line-items-table th.text-center {
         text-align: center;
-        width: 80px;
       }
 
-      .cost-table .price-col {
+      .line-items-table th.text-right {
         text-align: right;
-        width: 100px;
       }
 
-      .cost-table .total-col {
+      .line-items-table tbody tr {
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .line-items-table td {
+        padding: 8px 12px;
+        font-size: 13px;
+        color: #374151;
+      }
+
+      .line-items-table td.text-center {
+        text-align: center;
+      }
+
+      .line-items-table td.text-right {
         text-align: right;
-        width: 120px;
-        font-weight: bold;
+        white-space: nowrap;
+      }
+
+      .line-items-table td.font-medium {
+        font-weight: 500;
+        color: #111827;
       }
 
       .subtotal-row {
-        background-color: #f8f9fa !important;
-        font-weight: bold;
+        background-color: #f9fafb;
       }
 
-      .total-row {
-        background-color: #0066cc !important;
-        color: white !important;
-        font-weight: bold;
-        font-size: 12px;
+      .subtotal-row td {
+        font-weight: 600;
+        color: #111827;
       }
 
-      .important-note {
-        background-color: #fff3cd;
-        padding: 15px;
-        border-left: 4px solid #ffc107;
-        margin: 20px 0;
+      /* Totals Section */
+      .totals-section {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
 
-      .payment-info {
-        background-color: #d1ecf1;
-        padding: 15px;
-        border-left: 4px solid #0c5460;
-        margin: 20px 0;
+      .totals-table {
+        font-size: 14px;
+        min-width: 280px;
       }
 
-      .validity-box {
-        background-color: #f8d7da;
-        border: 2px solid #dc3545;
-        padding: 10px;
-        margin: 15px 0;
-        border-radius: 5px;
-        text-align: center;
-        font-weight: bold;
+      .totals-table td {
+        padding: 4px 16px;
       }
 
-      .section {
-        margin: 15px 0;
+      .totals-table td:first-child {
+        color: #4b5563;
       }
 
-      .section-title {
-        font-weight: bold;
-        font-size: 12px;
+      .totals-table td:last-child {
+        text-align: right;
+        font-weight: 500;
+        color: #111827;
+        white-space: nowrap;
+      }
+
+      .totals-table tr.total-row {
+        border-top: 2px solid #d1d5db;
+      }
+
+      .totals-table tr.total-row td:first-child {
+        font-weight: 600;
+        color: #111827;
+        padding-top: 8px;
+      }
+
+      .totals-table tr.total-row td:last-child {
+        font-size: 18px;
+        font-weight: 700;
+        color: #111827;
+        padding-top: 8px;
+        white-space: nowrap;
+      }
+
+      /* Discount Row */
+      .totals-table tr.discount-row td {
+        color: #166534;
+      }
+
+      .totals-table tr.discount-row td:last-child {
+        color: #166534;
+        font-weight: 500;
+      }
+
+      /* Estimated Amount Row */
+      .totals-table tr.estimated-row {
+        background-color: #dbeafe;
+      }
+
+      .totals-table tr.estimated-row td {
+        padding: 8px 16px;
+      }
+
+      .totals-table tr.estimated-row td:first-child {
+        font-weight: 600;
+        color: #1e40af;
+      }
+
+      .totals-table tr.estimated-row td:last-child {
+        font-size: 16px;
+        font-weight: 700;
+        color: #1d4ed8;
+      }
+
+      /* Custom Notes Section */
+      .custom-notes-section {
+        margin-top: 20px;
+        padding: 16px;
+        background-color: #fef3c7;
+        border: 1px solid #fcd34d;
+        border-radius: 8px;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+
+      .custom-notes-section h3 {
+        font-size: 14px;
+        font-weight: 600;
+        color: #92400e;
         margin-bottom: 8px;
-        border-bottom: 1px solid #ccc;
-        padding-bottom: 2px;
-        color: #0066cc;
       }
 
-      .footer {
-        margin-top: 30px;
-        font-size: 10px;
-        color: #666;
-        border-top: 1px solid #ccc;
-        padding-top: 10px;
+      .custom-notes-section p {
+        font-size: 13px;
+        color: #78350f;
+        line-height: 1.5;
+        margin: 0;
+        white-space: pre-wrap;
       }
 
-      .highlight {
-        background-color: #fff3cd;
-        padding: 2px 4px;
-        border-radius: 2px;
+      /* Notes Section */
+      .notes-section {
+        margin-top: 20px;
+        padding: 16px;
+        background-color: #f9fafb;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+
+      .notes-section h3 {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 12px;
+      }
+
+      .notes-section ul {
+        margin: 0;
+        padding-left: 20px;
+      }
+
+      .notes-section li {
+        margin: 6px 0;
+        font-size: 12px;
+        color: #4b5563;
+        line-height: 1.5;
+      }
+
+      .notes-section li strong {
+        color: #111827;
+      }
+
+      /* Footer Section */
+      .footer-section {
+        margin-top: 20px;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+
+      .thank-you-section {
+        text-align: center;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid #e5e7eb;
+      }
+
+      .thank-you-section .thank-you-text {
+        font-size: 14px;
+        font-weight: 500;
+        color: #374151;
+      }
+
+      .thank-you-section .legal-text {
+        margin-top: 4px;
+        font-size: 12px;
+        color: #6b7280;
+      }
+
+      .contact-info-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: #6b7280;
+        margin-top: 12px;
+        padding-top: 8px;
+        border-top: 1px solid #e5e7eb;
+      }
+
+      .contact-info-row .doc-ref {
+        text-align: right;
+      }
+
+      .contact-info-row strong {
+        color: #374151;
+      }
+
+      /* Print styles */
+      @media print {
+        body {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
       }
     </style>
   </head>
   <body>
-    <div class="header">
-      <h1>Kostenvoranschlag</h1>
-      <p>für die Fahrerlaubnis Klasse {{student.license_class}}</p>
-    </div>
+    <div class="document-container">
+      <div class="document-content">
+        <!-- Header -->
+        <div class="header">
+          <div class="logo-container">
+            {{#if branch.logo_is_svg}}
+            {{{branch.logo_svg_content}}}
+            {{else if branch.logo_url}}
+            <img src="{{branch.logo_url}}" alt="{{branch.name}}" />
+            {{else}}
+            <div style="font-size: 24px; font-weight: bold; color: #111827;">{{branch.name}}</div>
+            {{/if}}
+          </div>
+          <div class="header-right">
+            <h1 class="document-title">Kostenvoranschlag</h1>
+            <span class="license-class-badge">Klasse {{student.license_class}}</span>
+          </div>
+        </div>
 
-    <div class="business-info">
-      <strong>{{branch.name}}</strong><br />
-      {{branch.address}}, {{branch.postcode}} {{branch.city}}<br />
-      Tel: {{branch.phone}} | E-Mail: {{branch.email}}<br />
-      {{#if branch.website}}Website: {{branch.website}}{{/if}}<br />
-      {{#if branch.vat_number}}USt-IdNr.: {{branch.vat_number}}{{/if}}
-    </div>
+        <!-- Error Message if present -->
+        {{#if error}}
+        <div class="error-message">
+          <p class="error-message-label">Hinweis</p>
+          <p class="error-message-text">{{error}}</p>
+        </div>
+        {{/if}}
 
-    <div class="customer-info">
-      <strong>Kostenvoranschlag für:</strong><br />
-      {{student.first_name}} {{student.last_name}}<br />
-      {{student.address}}<br />
-      {{student.postcode}} {{student.city}}<br />
-      {{#if student.phone}}Tel: {{student.phone}}{{/if}}<br />
-      {{#if student.email}}E-Mail: {{student.email}}{{/if}}
-    </div>
+        <!-- Info Sections -->
+        <div class="info-sections">
+          <!-- Company Info -->
+          <div class="info-block">
+            <div class="info-block-header">Fahrschule</div>
+            <div class="info-block-content">
+              <p class="name">{{branch.name}}</p>
+              {{#if branch.address}}<p>{{branch.address}}</p>{{/if}}
+              {{#if branch.postcode}}<p>{{branch.postcode}} {{branch.city}}</p>{{/if}}
+              {{#if branch.phone}}<p>Tel: {{branch.phone}}</p>{{/if}}
+              {{#if branch.email}}<p>{{branch.email}}</p>{{/if}}
+            </div>
+          </div>
 
-    <div class="estimate-info">
-      <div>
-        <strong>Kostenvoranschlag Nr.:</strong> {{estimate.number}}<br />
-        <strong>Datum:</strong> {{document.generated_date}}<br />
-        <strong>Ausbildungsklasse:</strong> {{student.license_class}}
+          <!-- Student Info -->
+          <div class="info-block student">
+            <div class="info-block-header">Fahrschüler/in</div>
+            <div class="info-block-content">
+              <p class="name">{{student.first_name}} {{student.last_name}}</p>
+              {{#if student.address}}<p>{{student.address}}</p>{{/if}}
+              {{#if student.postcode}}<p>{{student.postcode}} {{student.city}}</p>{{/if}}
+              {{#if student.phone}}<p>Tel: {{student.phone}}</p>{{/if}}
+              {{#if student.email}}<p>{{student.email}}</p>{{/if}}
+            </div>
+          </div>
+        </div>
+
+        <!-- Document Details -->
+        <div class="document-details">
+          <span><strong>Datum:</strong> {{document.generated_date}}</span>
+          <span><strong>Dokument-Nr.:</strong> {{document.id}}</span>
+        </div>
+
+        <!-- Price List Info -->
+        {{#if priceList.name}}
+        <div class="price-list-banner">
+          Preisliste: {{priceList.name}}
+        </div>
+        {{/if}}
+
+        <!-- FEES Section -->
+        {{#if fees.has_items}}
+        <div class="line-items-section">
+          <div class="section-header">Grundgebühren</div>
+          <table class="line-items-table">
+            <thead>
+              <tr>
+                <th>Beschreibung</th>
+                <th class="text-center">Anzahl</th>
+                <th class="text-right">Einzelpreis</th>
+                <th class="text-right">Gesamt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each fees.items}}
+              <tr>
+                <td>{{this.description}}</td>
+                <td class="text-center">{{this.quantity}}</td>
+                <td class="text-right">{{this.unit_price}} €</td>
+                <td class="text-right font-medium">{{this.total}} €</td>
+              </tr>
+              {{/each}}
+              <tr class="subtotal-row">
+                <td colspan="3">Zwischensumme Grundgebühren</td>
+                <td class="text-right">{{fees.subtotal}} €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{/if}}
+
+        <!-- THEORY Section -->
+        {{#if theory.has_items}}
+        <div class="line-items-section">
+          <div class="section-header">Theoretische Ausbildung</div>
+          <table class="line-items-table">
+            <thead>
+              <tr>
+                <th>Beschreibung</th>
+                <th class="text-center">Stunden</th>
+                <th class="text-right">Einzelpreis</th>
+                <th class="text-right">Gesamt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each theory.items}}
+              <tr>
+                <td>{{this.description}}</td>
+                <td class="text-center">{{this.quantity}}</td>
+                <td class="text-right">{{this.unit_price}} €</td>
+                <td class="text-right font-medium">{{this.total}} €</td>
+              </tr>
+              {{/each}}
+              <tr class="subtotal-row">
+                <td colspan="3">Zwischensumme Theorie ({{theory.total_hours}} Stunden)</td>
+                <td class="text-right">{{theory.subtotal}} €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{/if}}
+
+        <!-- PRACTICE Section -->
+        {{#if practice.has_items}}
+        <div class="line-items-section">
+          <div class="section-header">Praktische Ausbildung (Fahrstunden)</div>
+          <table class="line-items-table">
+            <thead>
+              <tr>
+                <th>Beschreibung</th>
+                <th class="text-center">Stunden (gesch.)</th>
+                <th class="text-right">Einzelpreis</th>
+                <th class="text-right">Gesamt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each practice.items}}
+              <tr>
+                <td>{{this.description}}</td>
+                <td class="text-center">{{this.quantity}}</td>
+                <td class="text-right">{{this.unit_price}} €</td>
+                <td class="text-right font-medium">{{this.total}} €</td>
+              </tr>
+              {{/each}}
+              <tr class="subtotal-row">
+                <td colspan="3">Zwischensumme Fahrstunden (ca. {{practice.estimated_hours}} Stunden)</td>
+                <td class="text-right">{{practice.subtotal}} €</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="section-note">* Die tatsächliche Anzahl der Fahrstunden kann je nach individuellem Lernfortschritt höher ausfallen.</p>
+        </div>
+        {{/if}}
+
+        <!-- SPECIAL TRIPS Section -->
+        {{#if specialTrips.has_items}}
+        <div class="line-items-section">
+          <div class="section-header">Sonderfahrten (gesetzlich vorgeschrieben)</div>
+          <table class="line-items-table">
+            <thead>
+              <tr>
+                <th>Beschreibung</th>
+                <th class="text-center">Pflichtstd.</th>
+                <th class="text-right">Einzelpreis</th>
+                <th class="text-right">Gesamt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each specialTrips.items}}
+              <tr>
+                <td>{{this.description}}</td>
+                <td class="text-center">{{this.quantity}}</td>
+                <td class="text-right">{{this.unit_price}} €</td>
+                <td class="text-right font-medium">{{this.total}} €</td>
+              </tr>
+              {{/each}}
+              <tr class="subtotal-row">
+                <td colspan="3">Zwischensumme Sonderfahrten</td>
+                <td class="text-right">{{specialTrips.subtotal}} €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{/if}}
+
+        <!-- EXAMS Section -->
+        {{#if exams.has_items}}
+        <div class="line-items-section">
+          <div class="section-header">Prüfungen</div>
+          <table class="line-items-table">
+            <thead>
+              <tr>
+                <th>Beschreibung</th>
+                <th class="text-center">Anzahl</th>
+                <th class="text-right">Einzelpreis</th>
+                <th class="text-right">Gesamt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each exams.items}}
+              <tr>
+                <td>{{this.description}}</td>
+                <td class="text-center">{{this.quantity}}</td>
+                <td class="text-right">{{this.unit_price}} €</td>
+                <td class="text-right font-medium">{{this.total}} €</td>
+              </tr>
+              {{/each}}
+              <tr class="subtotal-row">
+                <td colspan="3">Zwischensumme Prüfungen</td>
+                <td class="text-right">{{exams.subtotal}} €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{/if}}
+
+        <!-- MATERIALS Section -->
+        {{#if materials.has_items}}
+        <div class="line-items-section">
+          <div class="section-header">Lehrmaterial</div>
+          <table class="line-items-table">
+            <thead>
+              <tr>
+                <th>Beschreibung</th>
+                <th class="text-center">Anzahl</th>
+                <th class="text-right">Einzelpreis</th>
+                <th class="text-right">Gesamt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each materials.items}}
+              <tr>
+                <td>{{this.description}}</td>
+                <td class="text-center">{{this.quantity}}</td>
+                <td class="text-right">{{this.unit_price}} €</td>
+                <td class="text-right font-medium">{{this.total}} €</td>
+              </tr>
+              {{/each}}
+              <tr class="subtotal-row">
+                <td colspan="3">Zwischensumme Lehrmaterial</td>
+                <td class="text-right">{{materials.subtotal}} €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{/if}}
+
+        <!-- Totals Section -->
+        {{#if has_any_items}}
+        <div class="totals-section">
+          <table class="totals-table">
+            <tbody>
+              <tr>
+                <td>Zwischensumme (netto)</td>
+                <td>{{totals.subtotal_net}} €</td>
+              </tr>
+              {{#if totals.discount_amount}}
+              <tr class="discount-row">
+                <td>Rabatt{{#if totals.discount_percentage}} ({{totals.discount_percentage}}%){{/if}}</td>
+                <td>-{{totals.discount_amount}} €</td>
+              </tr>
+              {{/if}}
+              <tr>
+                <td>MwSt. ({{totals.vat_rate}}%)</td>
+                <td>{{totals.vat_amount}} €</td>
+              </tr>
+              <tr class="total-row">
+                <td>Gesamtbetrag (brutto)</td>
+                <td>{{totals.total_gross}} €</td>
+              </tr>
+              <tr class="estimated-row">
+                <td>Geschätzter Gesamtbetrag</td>
+                <td>{{totals.total_gross}} €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{/if}}
+
+        <!-- Custom Notes Section -->
+        {{#if notes}}
+        <div class="custom-notes-section">
+          <h3>Anmerkungen</h3>
+          <p>{{notes}}</p>
+        </div>
+        {{/if}}
+
+        <!-- Important Notes -->
+        <div class="notes-section">
+          <h3>Wichtige Hinweise</h3>
+          <ul>
+            <li>Die angegebene Anzahl der Fahrstunden ist eine <strong>Schätzung</strong> basierend auf durchschnittlichen Erfahrungswerten. Die tatsächlich benötigte Stundenzahl kann je nach individuellem Lernfortschritt variieren.</li>
+            <li>Die <strong>Sonderfahrten</strong> (Autobahn, Überland, Nacht) sind gesetzlich vorgeschrieben und müssen vollständig absolviert werden.</li>
+            <li>Bei <strong>nicht bestandenen Prüfungen</strong> entstehen erneut die entsprechenden Prüfungsgebühren.</li>
+            <li>Alle Preise verstehen sich <strong>einschließlich</strong> der gesetzlichen Mehrwertsteuer von {{totals.vat_rate}}%.</li>
+            <li>Dieser Kostenvoranschlag ist <strong>unverbindlich</strong>. Preisänderungen und Irrtümer vorbehalten.</li>
+          </ul>
+        </div>
       </div>
-      <div>
-        <strong>Gültig bis:</strong> {{estimate.valid_until}}<br />
-        <strong>Bearbeiter:</strong> {{estimate.processed_by}}<br />
-        <strong>Voraussichtlicher Start:</strong> {{estimate.estimated_start}}
+
+      <!-- Footer Section -->
+      <div class="document-footer-section">
+        <div class="footer-section">
+          <div class="thank-you-section">
+            <p class="thank-you-text">Vielen Dank für Ihr Interesse an unserer Fahrschule!</p>
+            <p class="legal-text">Dieser Kostenvoranschlag wurde maschinell erstellt. Es gelten unsere Allgemeinen Geschäftsbedingungen.</p>
+          </div>
+          <div class="contact-info-row">
+            <div>
+              <strong>{{branch.name}}</strong>{{#if branch.phone}} | Tel: {{branch.phone}}{{/if}}{{#if branch.email}} | {{branch.email}}{{/if}}
+            </div>
+            <div class="doc-ref">
+              <strong>Dokument-Nr.:</strong> {{document.id}} | <strong>Erstellt:</strong> {{document.generated_date}}
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
-
-    <table class="cost-table">
-      <thead>
-        <tr>
-          <th>Position</th>
-          <th>Beschreibung</th>
-          <th class="number-col">Anzahl</th>
-          <th class="price-col">Einzelpreis</th>
-          <th class="total-col">Gesamtpreis</th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- Grundgebühren -->
-        <tr class="category-header">
-          <td colspan="5">GRUNDGEBÜHREN</td>
-        </tr>
-        <tr>
-          <td>1.1</td>
-          <td>Grundgebühr Klasse {{student.license_class}}</td>
-          <td class="number-col">1</td>
-          <td class="price-col">{{pricing.base_fee}} €</td>
-          <td class="total-col">{{pricing.base_fee}} €</td>
-        </tr>
-        <tr>
-          <td>1.2</td>
-          <td>Anmeldegebühr</td>
-          <td class="number-col">1</td>
-          <td class="price-col">{{pricing.registration_fee}} €</td>
-          <td class="total-col">{{pricing.registration_fee}} €</td>
-        </tr>
-        <tr>
-          <td>1.3</td>
-          <td>Lehrmaterial (Bücher, Online-Zugang)</td>
-          <td class="number-col">1</td>
-          <td class="price-col">{{pricing.learning_materials}} €</td>
-          <td class="total-col">{{pricing.learning_materials}} €</td>
-        </tr>
-
-        <!-- Theoretische Ausbildung -->
-        <tr class="category-header">
-          <td colspan="5">THEORETISCHE AUSBILDUNG</td>
-        </tr>
-        <tr>
-          <td>2.1</td>
-          <td>Grundstoff ({{theory.basic_lessons}} Doppelstunden à 90 Min.)</td>
-          <td class="number-col">{{theory.basic_lessons}}</td>
-          <td class="price-col">enthalten</td>
-          <td class="total-col">0,00 €</td>
-        </tr>
-        <tr>
-          <td>2.2</td>
-          <td>
-            Zusatzstoff Klasse {{student.license_class}} ({{theory.additional_lessons}}
-            Doppelstunden)
-          </td>
-          <td class="number-col">{{theory.additional_lessons}}</td>
-          <td class="price-col">enthalten</td>
-          <td class="total-col">0,00 €</td>
-        </tr>
-
-        <!-- Praktische Ausbildung -->
-        <tr class="category-header">
-          <td colspan="5">PRAKTISCHE AUSBILDUNG</td>
-        </tr>
-        <tr>
-          <td>3.1</td>
-          <td>Grundausbildung (Fahrstunden à 45 Min.)</td>
-          <td class="number-col">{{practical.estimated_basic_lessons}}</td>
-          <td class="price-col">{{pricing.driving_lesson}} €</td>
-          <td class="total-col">{{practical.basic_lessons_total}} €</td>
-        </tr>
-        <tr>
-          <td>3.2</td>
-          <td>Autobahnfahrten</td>
-          <td class="number-col">{{practical.highway_lessons}}</td>
-          <td class="price-col">{{pricing.special_drive}} €</td>
-          <td class="total-col">{{practical.highway_total}} €</td>
-        </tr>
-        <tr>
-          <td>3.3</td>
-          <td>Überlandfahrten</td>
-          <td class="number-col">{{practical.country_lessons}}</td>
-          <td class="price-col">{{pricing.special_drive}} €</td>
-          <td class="total-col">{{practical.country_total}} €</td>
-        </tr>
-        <tr>
-          <td>3.4</td>
-          <td>Nachtfahrten</td>
-          <td class="number-col">{{practical.night_lessons}}</td>
-          <td class="price-col">{{pricing.special_drive}} €</td>
-          <td class="total-col">{{practical.night_total}} €</td>
-        </tr>
-
-        <!-- Prüfungen -->
-        <tr class="category-header">
-          <td colspan="5">PRÜFUNGEN</td>
-        </tr>
-        <tr>
-          <td>4.1</td>
-          <td>Vorstellung zur theoretischen Prüfung</td>
-          <td class="number-col">1</td>
-          <td class="price-col">{{pricing.theory_exam_presentation}} €</td>
-          <td class="total-col">{{pricing.theory_exam_presentation}} €</td>
-        </tr>
-        <tr>
-          <td>4.2</td>
-          <td>Theoretische Prüfungsgebühr (TÜV/DEKRA)</td>
-          <td class="number-col">1</td>
-          <td class="price-col">{{pricing.theory_exam_fee}} €</td>
-          <td class="total-col">{{pricing.theory_exam_fee}} €</td>
-        </tr>
-        <tr>
-          <td>4.3</td>
-          <td>Vorstellung zur praktischen Prüfung</td>
-          <td class="number-col">1</td>
-          <td class="price-col">{{pricing.practical_exam_presentation}} €</td>
-          <td class="total-col">{{pricing.practical_exam_presentation}} €</td>
-        </tr>
-        <tr>
-          <td>4.4</td>
-          <td>Praktische Prüfungsgebühr (TÜV/DEKRA)</td>
-          <td class="number-col">1</td>
-          <td class="price-col">{{pricing.practical_exam_fee}} €</td>
-          <td class="total-col">{{pricing.practical_exam_fee}} €</td>
-        </tr>
-
-        <!-- Zwischensumme -->
-        <tr class="subtotal-row">
-          <td colspan="4">Zwischensumme (netto)</td>
-          <td class="total-col">{{pricing.subtotal_net}} €</td>
-        </tr>
-        <tr>
-          <td colspan="4">zzgl. MwSt. ({{pricing.vat_rate}}%)</td>
-          <td class="total-col">{{pricing.vat_amount}} €</td>
-        </tr>
-        <tr class="total-row">
-          <td colspan="4"><strong>GESAMTSUMME (brutto)</strong></td>
-          <td class="total-col"><strong>{{pricing.total_gross}} €</strong></td>
-        </tr>
-      </tbody>
-    </table>
-
-    <div class="validity-box">
-      Dieser Kostenvoranschlag ist gültig bis {{estimate.valid_until}} und unverbindlich.
-    </div>
-
-    <div class="important-note">
-      <strong>Wichtige Hinweise zu den Kosten:</strong><br />
-      • Die angegebene Anzahl der Fahrstunden ist eine Schätzung basierend auf durchschnittlichen
-      Erfahrungswerten<br />
-      • Die tatsächlich benötigte Stundenzahl kann je nach individuellem Lernfortschritt
-      variieren<br />
-      •
-      <span class="highlight"
-        >Sonderfahrten sind gesetzlich vorgeschrieben und müssen absolviert werden</span
-      ><br />
-      • Bei nicht bestandenen Prüfungen entstehen erneut die entsprechenden Gebühren<br />
-      • Alle Preise verstehen sich einschließlich der gesetzlichen Mehrwertsteuer
-    </div>
-
-    <div class="payment-info">
-      <strong>Zahlungsmodalitäten:</strong><br />
-      • Grundgebühr und Anmeldegebühr bei Vertragsabschluss<br />
-      • Fahrstunden werden nach jeder Stunde bezahlt<br />
-      • Prüfungsgebühren vor der jeweiligen Anmeldung<br />
-      • Zahlungsarten: Bar, EC-Karte, Überweisung<br />
-      {{#if pricing.payment_plan_available}} • Ratenzahlung nach Vereinbarung möglich {{/if}}
-    </div>
-
-    <div class="section">
-      <div class="section-title">Zusätzliche Leistungen (optional)</div>
-      <table class="cost-table">
-        <tr>
-          <td>5.1</td>
-          <td>Intensivkurs (verkürzte Ausbildungsdauer)</td>
-          <td class="number-col">-</td>
-          <td class="price-col">{{pricing.intensive_course}} €</td>
-          <td class="total-col">auf Anfrage</td>
-        </tr>
-        <tr>
-          <td>5.2</td>
-          <td>Einzelstunden Theorie</td>
-          <td class="number-col">-</td>
-          <td class="price-col">{{pricing.private_theory}} €</td>
-          <td class="total-col">nach Bedarf</td>
-        </tr>
-        <tr>
-          <td>5.3</td>
-          <td>Wiederholungsprüfung (Mehrkosten)</td>
-          <td class="number-col">-</td>
-          <td class="price-col">wie oben</td>
-          <td class="total-col">bei Bedarf</td>
-        </tr>
-      </table>
-    </div>
-
-    <div class="section">
-      <div class="section-title">Kostenschätzung nach Erfahrungswerten</div>
-      <p>
-        <strong>Durchschnittliche Gesamtkosten für Klasse {{student.license_class}}:</strong><br />
-        Minimum (bei wenigen Fahrstunden): ca. {{estimate.minimum_cost}} €<br />
-        Durchschnitt: ca. <span class="highlight">{{estimate.average_cost}} €</span><br />
-        Maximum (bei vielen Fahrstunden): ca. {{estimate.maximum_cost}} €
-      </p>
-    </div>
-
-    <div class="footer">
-      <strong>Gültigkeit und Rechtliches:</strong><br />
-      Dieser Kostenvoranschlag ist unverbindlich und gültig bis {{estimate.valid_until}}.
-      Preisänderungen und Irrtümer vorbehalten. Es gelten unsere Allgemeinen
-      Geschäftsbedingungen.<br /><br />
-
-      <strong>Kontakt für Rückfragen:</strong><br />
-      {{branch.name}} | Tel: {{branch.phone}} | E-Mail: {{branch.email}}<br /><br />
-
-      <strong>Dokument-ID:</strong> {{document.id}}<br />
-      <strong>Erstellt am:</strong> {{document.generated_date}}
     </div>
   </body>
 </html>

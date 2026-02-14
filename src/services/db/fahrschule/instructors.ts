@@ -1,7 +1,22 @@
-import { Availability, Class, Vehicle, DrivingInstructor, Prisma } from "@prisma/client";
+import {
+  Availability,
+  Class,
+  Vehicle,
+  DrivingInstructor,
+  Prisma,
+  InstructorStatus,
+  StripePaymentStatus,
+} from "@prisma/client";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
-import { serviceMessages } from "../../../utils/service-translation-helper.js";
+import {
+  serviceMessages,
+  createServiceMessages,
+} from "../../../utils/service-translation-helper.js";
+
+function getMessages(language?: string) {
+  return language ? createServiceMessages(language) : serviceMessages;
+}
 import { addMinutes, isAfter, isBefore, parseISO, format } from "date-fns";
 import { de } from "date-fns/locale";
 import { generateUniqueNumericalID, getFormattedDate } from "../auxFunctions.js";
@@ -11,21 +26,84 @@ import { uploadFileService } from "./files-service.js";
 
 // Return all instructors
 async function getAllInstructors() {
-  const record = await prisma.drivingInstructor.findMany({
+  const records = await prisma.drivingInstructor.findMany({
     where: { deleted_at: null },
     include: {
       classes: { where: { deleted_at: null } },
       vehicles: { where: { deleted_at: null } },
       image: true,
       availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
-      students: { where: { deleted_at: null }, include: { image: true } },
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+          branch: { select: { id: true, name: true, address: true, city: true, postcode: true } },
+          // Include training progress to calculate completed/total hours
+          trainings_progress: {
+            where: { deleted_at: null, archived_at: null },
+            select: {
+              completed_hours: true,
+              mandatory_hours: true,
+              type: true,
+            },
+          },
+          // Include exam data for theory and practical exams
+          exams: {
+            where: { deleted_at: null },
+            select: {
+              id: true,
+              exam_type: true,
+              result: true,
+              scheduled_date: true,
+              actual_date: true,
+              attempt_number: true,
+            },
+            orderBy: { scheduled_date: "desc" },
+          },
+        },
+      },
       training_appointments: {
         where: { deleted_at: null },
         include: { class: true },
       },
     },
   });
-  return record;
+
+  // Calculate completed_hours and total_hours for each student in each instructor
+  return records.map(instructor => {
+    if (instructor.students) {
+      const studentsWithProgress = instructor.students.map(student => {
+        const trainingsProgress = student.trainings_progress || [];
+
+        // Calculate total completed hours
+        const completedHours = trainingsProgress.reduce(
+          (sum, tp) => sum + (tp.completed_hours || 0),
+          0
+        );
+
+        // Calculate total mandatory hours
+        const totalHours = trainingsProgress.reduce(
+          (sum, tp) => sum + (tp.mandatory_hours || 0),
+          0
+        );
+
+        // Return student with calculated hours, excluding raw trainings_progress
+        const { trainings_progress: _tp, ...studentData } = student;
+        return {
+          ...studentData,
+          completed_hours: completedHours,
+          total_hours: totalHours,
+        };
+      });
+
+      return {
+        ...instructor,
+        students: studentsWithProgress,
+      };
+    }
+    return instructor;
+  });
 }
 
 // Return single drivingInstructor
@@ -47,13 +125,72 @@ async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClie
       vehicles: { where: { deleted_at: null } },
       image: true,
       availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
-      students: { where: { deleted_at: null }, include: { image: true } },
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+          branch: { select: { id: true, name: true, address: true, city: true, postcode: true } },
+          // Include training progress to calculate completed/total hours
+          trainings_progress: {
+            where: { deleted_at: null, archived_at: null },
+            select: {
+              completed_hours: true,
+              mandatory_hours: true,
+              type: true,
+            },
+          },
+          // Include exam data for theory and practical exams
+          exams: {
+            where: { deleted_at: null },
+            select: {
+              id: true,
+              exam_type: true,
+              result: true,
+              scheduled_date: true,
+              actual_date: true,
+              attempt_number: true,
+            },
+            orderBy: { scheduled_date: "desc" },
+          },
+        },
+      },
       training_appointments: {
         where: { deleted_at: null },
         include: { class: true },
       },
     },
   });
+
+  // If record exists, calculate completed_hours and total_hours for each student
+  if (record && record.students) {
+    const studentsWithProgress = record.students.map(student => {
+      // Aggregate all training progress records for the student
+      const trainingsProgress = student.trainings_progress || [];
+
+      // Calculate total completed hours (sum of all training types)
+      const completedHours = trainingsProgress.reduce(
+        (sum, tp) => sum + (tp.completed_hours || 0),
+        0
+      );
+
+      // Calculate total mandatory hours (sum of all training types)
+      const totalHours = trainingsProgress.reduce((sum, tp) => sum + (tp.mandatory_hours || 0), 0);
+
+      // Return student with calculated hours, excluding raw trainings_progress
+      const { trainings_progress: _tp, ...studentData } = student;
+      return {
+        ...studentData,
+        completed_hours: completedHours,
+        total_hours: totalHours,
+      };
+    });
+
+    return {
+      ...record,
+      students: studentsWithProgress,
+    };
+  }
 
   return record;
 }
@@ -184,8 +321,14 @@ async function updateInstructorService(
       classes: { where: { deleted_at: null } },
       vehicles: { where: { deleted_at: null } },
       image: true,
-      availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
-      students: { where: { deleted_at: null }, include: { image: true } },
+      availability: { where: { deleted_at: null } },
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+        },
+      },
       training_appointments: {
         where: { deleted_at: null },
         include: { class: true },
@@ -276,7 +419,7 @@ async function createInstructor({
     id: userID,
     gender: data.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
     birthday: getFormattedDate(data.birthday),
-    status: "Aktiv",
+    status: InstructorStatus.ACTIVE,
   };
 
   // Handle new_image upload
@@ -308,38 +451,38 @@ async function createInstructor({
         createMany: {
           data: [
             {
-              day: "Montag",
+              day: "MONDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Dienstag",
+              day: "TUESDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Mittwoch",
+              day: "WEDNESDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Donnerstag",
+              day: "THURSDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Freitag",
+              day: "FRIDAY",
               from_time: "08:00",
               till_time: "16:30",
             },
             {
-              day: "Samstag",
+              day: "SATURDAY",
               from_time: "08:00",
               till_time: "16:30",
               is_available: false,
             },
             {
-              day: "Sonntag",
+              day: "SUNDAY",
               from_time: "08:00",
               till_time: "16:30",
               is_available: false,
@@ -353,7 +496,13 @@ async function createInstructor({
       vehicles: { where: { deleted_at: null } },
       image: true,
       availability: { where: { deleted_at: null } },
-      students: { where: { deleted_at: null }, include: { image: true } },
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+        },
+      },
       training_appointments: {
         where: { deleted_at: null },
         include: { class: true },
@@ -361,14 +510,47 @@ async function createInstructor({
     },
   });
 
+  // =================================================================
+  // AUTO-CREATE CONTACT
+  // Creates a contact record linked to this instructor
+  // This runs asynchronously and won't block instructor creation
+  // =================================================================
+  import("./contact-service.js")
+    .then(async ({ autoCreateContactForEntity }) => {
+      const { ContactEntityType } = await import("@prisma/client");
+      await autoCreateContactForEntity({
+        entity_type: ContactEntityType.INSTRUCTOR,
+        entity_id: record.id,
+        first_name: record.first_name,
+        last_name: record.last_name,
+        email: record.email,
+        phone: record.telephone,
+        street: record.address,
+        city: record.city,
+        postal_code: record.postcode,
+        country: record.country,
+        birthday: record.birthday,
+        branch_id: null, // Instructors don't have branch_id field
+      });
+    })
+    .catch(contactError => {
+      console.error(
+        `⚠️  Failed to auto-create contact for instructor ${record.id}:`,
+        contactError instanceof Error ? contactError.message : contactError
+      );
+    });
+
   return record;
 }
 
 // Delete drivingInstructor
-async function deleteInstructors(ids: string[]): Promise<boolean> {
+async function deleteInstructors(ids: string[], language?: string): Promise<boolean> {
+  // Fix #17: Rename to avoid shadowing module-level `messages` import
+  const localMessages = getMessages(language);
+
   // Check if 'ids' is provided and is an array
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw new BadRequestError(serviceMessages.validation.fieldRequired("instructor IDs"));
+    throw new BadRequestError(localMessages.validation.fieldRequired("instructor IDs"));
   }
 
   // Fetch all instructors with the provided IDs
@@ -387,6 +569,105 @@ async function deleteInstructors(ids: string[]): Promise<boolean> {
   if (missingIds.length > 0) {
     throw new NotFoundError(
       `Record not found! Cannot delete record with IDs: ${missingIds.join(", ")}.`
+    );
+  }
+
+  // Fix #8: Parallelize independent count queries with Promise.all
+  const now = new Date();
+  const [
+    futureLessonsCount,
+    lessonsWithSignaturesCount,
+    activeStudentsCount,
+    futureAppointmentsCount,
+    pendingRequestsCount,
+    pendingTransfersCount,
+  ] = await Promise.all([
+    // Protection Rule 1: Check for future lessons
+    prisma.lesson.count({
+      where: {
+        instructor_id: { in: ids },
+        deleted_at: null,
+        start: { gt: now },
+      },
+    }),
+    // Protection Rule 2: Check for lessons with signed attendances
+    prisma.lesson.count({
+      where: {
+        instructor_id: { in: ids },
+        deleted_at: null,
+        attendances: {
+          some: {
+            signature_id: { not: null },
+          },
+        },
+      },
+    }),
+    // Protection Rule 3: Check for active students
+    prisma.student.count({
+      where: {
+        driving_instructors: { some: { id: { in: ids } } },
+        deleted_at: null,
+        archived_at: null,
+      },
+    }),
+    // Protection Rule 4: Check for future appointments
+    prisma.trainingAppointment.count({
+      where: {
+        instructor_id: { in: ids },
+        start: { gt: now },
+        deleted_at: null,
+        cancelled_at: null,
+      },
+    }),
+    // Protection Rule 5: Check for pending booking requests
+    prisma.bookingRequest.count({
+      where: {
+        instructor_id: { in: ids },
+        status: "PENDING",
+      },
+    }),
+    // Protection Rule 6: Check for pending transfer requests
+    prisma.studentInstructorRequest.count({
+      where: {
+        OR: [{ requesting_instructor_id: { in: ids } }, { current_instructor_id: { in: ids } }],
+        status: "PENDING",
+      },
+    }),
+  ]);
+
+  if (futureLessonsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithFutureLessons(futureLessonsCount)
+    );
+  }
+
+  if (lessonsWithSignaturesCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithSignatures(lessonsWithSignaturesCount)
+    );
+  }
+
+  if (activeStudentsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithActiveStudents(activeStudentsCount)
+    );
+  }
+
+  if (futureAppointmentsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithFutureAppointments(futureAppointmentsCount)
+    );
+  }
+
+  if (pendingRequestsCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithPendingRequests(pendingRequestsCount)
+    );
+  }
+
+  if (pendingTransfersCount > 0) {
+    throw new BadRequestError(
+      localMessages.validation.cannotDeleteInstructorWithPendingTransfers(pendingTransfersCount)
     );
   }
 
@@ -451,7 +732,7 @@ async function getAvailableVehiclesService(props: {
   const vehicles = await prisma.drivingInstructor.findUnique({
     where: {
       id: props.instructor_id,
-      status: { equals: "Aktiv" },
+      status: { equals: InstructorStatus.ACTIVE },
       deleted_at: null,
       archived_at: null,
     },
@@ -648,15 +929,75 @@ async function getInstructorAppointmentsService(
           class: true,
           test_info: true,
           product: true,
-          student: true,
+          student: {
+            include: {
+              image: true,
+            },
+          },
           vehicle: true,
           instructor: true,
+          booking_request: {
+            select: {
+              id: true,
+              status: true,
+              pickup_location: true,
+            },
+          },
         },
       },
     },
   });
 
-  return appointments?.training_appointments ?? [];
+  const appointmentList = appointments?.training_appointments ?? [];
+
+  // If no appointments, return early
+  if (appointmentList.length === 0) {
+    return [];
+  }
+
+  // Fetch payment intent details for paid appointments
+  const paidAppointmentIds = appointmentList.filter(a => a.is_paid).map(a => a.id);
+
+  if (paidAppointmentIds.length > 0) {
+    const paymentIntents = await prisma.stripePaymentIntent.findMany({
+      where: {
+        appointment_id: { in: paidAppointmentIds },
+        status: StripePaymentStatus.SUCCEEDED,
+      },
+      select: {
+        appointment_id: true,
+        payment_type: true,
+        stripe_payment_intent_id: true,
+        succeeded_at: true,
+        amount: true,
+      },
+    });
+
+    // Map payment intents by appointment ID
+    const paymentMap = new Map(paymentIntents.map(pi => [pi.appointment_id, pi]));
+
+    // Attach payment details to appointments
+    return appointmentList.map(appointment => {
+      const paymentIntent = paymentMap.get(appointment.id);
+      return {
+        ...appointment,
+        payment_details: paymentIntent
+          ? {
+              payment_type: paymentIntent.payment_type,
+              payment_intent_id: paymentIntent.stripe_payment_intent_id,
+              paid_at: paymentIntent.succeeded_at,
+              amount_paid: paymentIntent.amount,
+            }
+          : null,
+      };
+    });
+  }
+
+  // Return appointments with null payment_details for unpaid
+  return appointmentList.map(appointment => ({
+    ...appointment,
+    payment_details: null,
+  }));
 }
 
 // Validate Instructor
@@ -697,6 +1038,274 @@ async function validateTrainingInstructors(ids: string | string[]): Promise<void
   }
 }
 
+// Assign students to instructor
+async function assignStudentsToInstructorService(
+  instructorId: string,
+  studentIds: string[]
+): Promise<any> {
+  // Validate instructor exists
+  const instructorExists = await checkInstructorExist({ id: instructorId });
+  if (!instructorExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+  }
+
+  // Validate all students exist
+  const { validateStudents } = await import("./students.js");
+  await validateStudents(studentIds);
+
+  // Update instructor with new students
+  const updatedInstructor = await prisma.drivingInstructor.update({
+    where: { id: instructorId },
+    data: {
+      students: {
+        connect: studentIds.map(id => ({ id })),
+      },
+    },
+    include: {
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+        },
+      },
+    },
+  });
+
+  return {
+    success: true,
+    message: serviceMessages.instructor.studentsAssigned(studentIds.length),
+    data: {
+      instructor_id: updatedInstructor.id,
+      instructor_name: `${updatedInstructor.first_name} ${updatedInstructor.last_name}`,
+      assigned_students: updatedInstructor.students,
+      total_students: updatedInstructor.students.length,
+    },
+  };
+}
+
+// Unassign student from instructor
+async function unassignStudentFromInstructorService(
+  instructorId: string,
+  studentId: string
+): Promise<any> {
+  // Validate instructor exists
+  const instructorExists = await checkInstructorExist({ id: instructorId });
+  if (!instructorExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+  }
+
+  // Validate student exists
+  const { validateStudents } = await import("./students.js");
+  await validateStudents([studentId]);
+
+  // Update instructor to disconnect the student
+  const updatedInstructor = await prisma.drivingInstructor.update({
+    where: { id: instructorId },
+    data: {
+      students: {
+        disconnect: { id: studentId },
+      },
+    },
+    include: {
+      students: {
+        where: { deleted_at: null },
+        include: {
+          image: true,
+          classes: { where: { deleted_at: null } },
+        },
+      },
+    },
+  });
+
+  return {
+    success: true,
+    message: serviceMessages.instructor.studentUnassigned(),
+    data: {
+      instructor_id: updatedInstructor.id,
+      instructor_name: `${updatedInstructor.first_name} ${updatedInstructor.last_name}`,
+      remaining_students: updatedInstructor.students,
+      total_students: updatedInstructor.students.length,
+    },
+  };
+}
+
+// Assign vehicle to instructor
+async function assignVehiclesToInstructorService(
+  instructorId: string,
+  vehicleIds: string[]
+): Promise<any> {
+  // Validate instructor exists
+  const instructorExists = await checkInstructorExist({ id: instructorId });
+  if (!instructorExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+  }
+
+  // Validate all vehicles exist
+  const { checkVehicleExist } = await import("./vehicles.js");
+  for (const vehicleId of vehicleIds) {
+    const vehicleExists = await checkVehicleExist({ id: vehicleId });
+    if (!vehicleExists) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound(`Vehicle (${vehicleId})`));
+    }
+  }
+
+  // Update instructor to connect the vehicles
+  const updatedInstructor = await prisma.drivingInstructor.update({
+    where: { id: instructorId },
+    data: {
+      vehicles: {
+        connect: vehicleIds.map(id => ({ id })),
+      },
+    },
+    include: {
+      vehicles: {
+        where: { deleted_at: null },
+        select: {
+          id: true,
+          name: true,
+          license_plate: true,
+          transmission: true,
+          status: true,
+        },
+      },
+    },
+  });
+
+  return {
+    success: true,
+    message: serviceMessages.instructor.vehiclesAssigned(vehicleIds.length),
+    data: {
+      instructor_id: updatedInstructor.id,
+      instructor_name: `${updatedInstructor.first_name} ${updatedInstructor.last_name}`,
+      assigned_vehicles: updatedInstructor.vehicles,
+      total_vehicles: updatedInstructor.vehicles.length,
+    },
+  };
+}
+
+// Unassign vehicle from instructor
+async function unassignVehicleFromInstructorService(
+  instructorId: string,
+  vehicleId: string
+): Promise<any> {
+  // Validate instructor exists
+  const instructorExists = await checkInstructorExist({ id: instructorId });
+  if (!instructorExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
+  }
+
+  // Validate vehicle exists
+  const { checkVehicleExist } = await import("./vehicles.js");
+  const vehicleExists = await checkVehicleExist({ id: vehicleId });
+  if (!vehicleExists) {
+    throw new NotFoundError(serviceMessages.validation.recordNotFound("Vehicle"));
+  }
+
+  // Update instructor to disconnect the vehicle
+  const updatedInstructor = await prisma.drivingInstructor.update({
+    where: { id: instructorId },
+    data: {
+      vehicles: {
+        disconnect: { id: vehicleId },
+      },
+    },
+    include: {
+      vehicles: {
+        where: { deleted_at: null },
+        select: {
+          id: true,
+          name: true,
+          license_plate: true,
+          transmission: true,
+          status: true,
+        },
+      },
+    },
+  });
+
+  return {
+    success: true,
+    message: serviceMessages.instructor.vehicleUnassigned(),
+    data: {
+      instructor_id: updatedInstructor.id,
+      instructor_name: `${updatedInstructor.first_name} ${updatedInstructor.last_name}`,
+      remaining_vehicles: updatedInstructor.vehicles,
+      total_vehicles: updatedInstructor.vehicles.length,
+    },
+  };
+}
+
+/**
+ * Calculate instructor's practical exam success rate
+ * Based on historical exam data where instructor was assigned to the student
+ * Success rate = (passed exams / total practical exams) * 100
+ */
+async function getInstructorSuccessRateService(instructorId: string) {
+  // Get all practical exams for this instructor (historical tracking)
+  const exams = await prisma.studentExam.findMany({
+    where: {
+      instructor_id: instructorId,
+      exam_type: "PRACTICAL",
+      result: { not: null }, // Only completed exams
+      deleted_at: null,
+    },
+    select: {
+      id: true,
+      result: true,
+      student_id: true,
+    },
+  });
+
+  // Also get exams from students currently assigned to this instructor
+  // (for backwards compatibility with existing data without instructor_id)
+  const currentStudentExams = await prisma.studentExam.findMany({
+    where: {
+      instructor_id: null, // Exams without instructor_id set
+      exam_type: "PRACTICAL",
+      result: { not: null },
+      deleted_at: null,
+      student: {
+        driving_instructors: {
+          some: { id: instructorId },
+        },
+      },
+    },
+    select: {
+      id: true,
+      result: true,
+      student_id: true,
+    },
+  });
+
+  // Combine both sets (avoid duplicates)
+  const examIds = new Set(exams.map(e => e.id));
+  const allExams = [...exams, ...currentStudentExams.filter(e => !examIds.has(e.id))];
+
+  const totalExams = allExams.length;
+  const passedExams = allExams.filter(e => e.result === "PASSED").length;
+  const failedExams = allExams.filter(e => e.result === "FAILED").length;
+  const cancelledExams = allExams.filter(
+    e => e.result === "CANCELLED" || e.result === "NO_SHOW"
+  ).length;
+
+  // Calculate success rate (only passed vs failed, exclude cancelled/no-show)
+  const attemptedExams = passedExams + failedExams;
+  const successRate = attemptedExams > 0 ? Math.round((passedExams / attemptedExams) * 100) : null;
+
+  // Get unique student count
+  const uniqueStudentIds = new Set(allExams.map(e => e.student_id));
+
+  return {
+    success_rate: successRate,
+    total_practical_exams: totalExams,
+    passed_exams: passedExams,
+    failed_exams: failedExams,
+    cancelled_exams: cancelledExams,
+    students_examined: uniqueStudentIds.size,
+  };
+}
+
 export {
   getInstructorAvailabilityDaysService,
   getAvailableVehiclesService,
@@ -709,4 +1318,9 @@ export {
   getAvailabilityService,
   getInstructorAppointmentsService,
   validateTrainingInstructors,
+  assignStudentsToInstructorService,
+  unassignStudentFromInstructorService,
+  assignVehiclesToInstructorService,
+  unassignVehicleFromInstructorService,
+  getInstructorSuccessRateService,
 };

@@ -18,6 +18,11 @@ import {
 } from "@prisma/client";
 import { DefaultArgs } from "@prisma/client/runtime/library";
 import { de } from "date-fns/locale";
+import { createCreditNoteService } from "@/services/db/fahrschule/paymentService.js";
+import {
+  syncStudentFinancials,
+  syncBenefactorFinancials,
+} from "@/services/db/fahrschule/reconciliation/index.js";
 
 // Calculate overlap in minutes between two intervals
 export function calculateOverlapMinutes(startA: Date, endA: Date, startB: Date, endB: Date) {
@@ -37,29 +42,19 @@ export async function refundStudentOrBenefactor(
     "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends"
   >,
   studentId: string,
-  refundValue: Prisma.Decimal
+  _refundValue: Prisma.Decimal
 ) {
   const student = await tx.student.findUnique({
     where: { id: studentId },
-    select: { balance: true, benefactors: true },
+    select: { id: true, benefactors: true },
   });
   if (student && !student.benefactors.length) {
-    await tx.student.update({
-      where: { id: studentId },
-      data: {
-        balance: { increment: refundValue },
-        to_pay: { decrement: refundValue },
-      },
-    });
+    // Sync student financials from first principles
+    await syncStudentFinancials(studentId, tx);
   } else if (student && student.benefactors.length) {
     const benefactor = student.benefactors[0];
-    await tx.benefactor.update({
-      where: { id: benefactor.id },
-      data: {
-        balance: { increment: refundValue },
-        to_pay: { decrement: refundValue },
-      },
-    });
+    // Sync benefactor financials from first principles
+    await syncBenefactorFinancials(benefactor.id, tx);
   }
 }
 
@@ -70,38 +65,19 @@ export async function chargeStudentOrBenefactor(
     "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends"
   >,
   studentId: string,
-  chargeValue: Prisma.Decimal
+  _chargeValue: Prisma.Decimal
 ) {
   const student = await tx.student.findUnique({
     where: { id: studentId },
-    select: { balance: true, benefactors: true },
+    select: { id: true, benefactors: true },
   });
-  let toPayIncrement = new Prisma.Decimal(0.0);
   if (student && !student.benefactors.length) {
-    const balance = new Prisma.Decimal(student.balance);
-    const newBalance = balance.minus(chargeValue);
-    toPayIncrement = newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0.0);
-
-    await tx.student.update({
-      where: { id: studentId },
-      data: {
-        balance: { decrement: chargeValue },
-        to_pay: toPayIncrement,
-      },
-    });
+    // Sync student financials from first principles
+    await syncStudentFinancials(studentId, tx);
   } else if (student && student.benefactors.length) {
     const benefactor = student.benefactors[0];
-    const balance = new Prisma.Decimal(benefactor.balance);
-    const newBalance = balance.minus(chargeValue);
-    toPayIncrement = newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0.0);
-
-    await tx.benefactor.update({
-      where: { id: benefactor.id },
-      data: {
-        balance: { decrement: chargeValue },
-        to_pay: toPayIncrement,
-      },
-    });
+    // Sync benefactor financials from first principles
+    await syncBenefactorFinancials(benefactor.id, tx);
   }
 }
 
@@ -112,45 +88,35 @@ export async function chargeStudentOrBenefactorOnCreate(
   >,
   student: Student,
   benefactors: Benefactor[],
-  price: Prisma.Decimal,
-  hours: number
+  _price: Prisma.Decimal,
+  _hours: number
 ) {
   let payer_student_id = null;
   let payer_benefactor_id = null;
-  let toPayIncrement = new Prisma.Decimal(0.0);
-  const priceValue = new Prisma.Decimal(price).mul(hours);
 
   if (!benefactors.length) {
     payer_student_id = student.id;
-    const balance = new Prisma.Decimal(student.balance);
-    const newBalance = balance.minus(priceValue);
-    toPayIncrement = newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0.0);
-
-    await tx.student.update({
-      where: { id: student.id },
-      data: {
-        balance: { decrement: priceValue },
-        to_pay: toPayIncrement,
-      },
-    });
+    // Sync student financials from first principles
+    await syncStudentFinancials(student.id, tx);
   } else {
     payer_benefactor_id = benefactors[0].id;
     const benefactor = benefactors[0];
-    const balance = new Prisma.Decimal(benefactor.balance);
-    const newBalance = balance.minus(priceValue);
-    toPayIncrement = newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0.0);
-
-    await tx.benefactor.update({
-      where: { id: benefactor.id },
-      data: {
-        balance: { decrement: priceValue },
-        to_pay: toPayIncrement,
-      },
-    });
+    // Sync benefactor financials from first principles
+    await syncBenefactorFinancials(benefactor.id, tx);
   }
 
   return { payer_student_id, payer_benefactor_id };
 }
+
+/**
+ * Return type for refundToOriginalPayer with Gutschrift info
+ */
+export type RefundResult = {
+  success: boolean;
+  invoiceId?: string;
+  refundAmount: Prisma.Decimal;
+  needsGutschrift: boolean;
+};
 
 export async function refundToOriginalPayer(
   tx: Omit<
@@ -159,62 +125,83 @@ export async function refundToOriginalPayer(
   >,
   appointmentId: string,
   refundValue: Prisma.Decimal
-) {
+): Promise<RefundResult> {
   const appointment = await tx.trainingAppointment.findUnique({
     where: { id: appointmentId },
     select: {
       payer_student_id: true,
       payer_benefactor_id: true,
       student_id: true,
+      is_charged: true,
+      // Get invoice_id from the credit transaction (not directly on appointment)
+      credit_transaction: {
+        where: { deleted_at: null },
+        select: { invoice_id: true },
+        take: 1,
+        orderBy: { created_at: "desc" },
+      },
     },
   });
 
+  if (!appointment) {
+    return { success: false, refundAmount: refundValue, needsGutschrift: false };
+  }
+
+  // Get invoice_id from the first credit transaction (if any)
+  const invoiceId = appointment.credit_transaction?.[0]?.invoice_id || null;
+
+  // Sync payer's financials from first principles
   if (appointment.payer_benefactor_id) {
     const benefactor = await tx.benefactor.findUnique({
       where: { id: appointment.payer_benefactor_id },
-      select: { id: true, balance: true },
+      select: { id: true },
     });
     if (benefactor) {
-      const newBalance = new Prisma.Decimal(benefactor.balance).plus(refundValue);
-      await tx.benefactor.update({
-        where: { id: benefactor.id },
-        data: {
-          balance: newBalance,
-          to_pay: newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0),
-        },
-      });
+      await syncBenefactorFinancials(benefactor.id, tx);
     } else {
-      // Benefactor deleted, refund to student
-      const student = await tx.student.findUnique({
-        where: { id: appointment.student_id },
-        select: { id: true, balance: true },
-      });
-      if (student) {
-        const newBalance = new Prisma.Decimal(student.balance).plus(refundValue);
-        await tx.student.update({
-          where: { id: student.id },
-          data: {
-            balance: newBalance,
-            to_pay: newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0),
-          },
-        });
-      }
+      // Benefactor deleted, sync student financials
+      await syncStudentFinancials(appointment.student_id, tx);
     }
   } else if (appointment.payer_student_id) {
-    const student = await tx.student.findUnique({
-      where: { id: appointment.payer_student_id },
-      select: { id: true, balance: true },
-    });
-    if (student) {
-      const newBalance = new Prisma.Decimal(student.balance).plus(refundValue);
-      await tx.student.update({
-        where: { id: student.id },
-        data: {
-          balance: newBalance,
-          to_pay: newBalance.isNegative() ? newBalance.abs() : new Prisma.Decimal(0),
+    await syncStudentFinancials(appointment.payer_student_id, tx);
+  }
+
+  // Return info about whether Gutschrift is needed
+  const needsGutschrift = !!(invoiceId && appointment.is_charged);
+
+  return {
+    success: true,
+    invoiceId: invoiceId || undefined,
+    refundAmount: refundValue,
+    needsGutschrift,
+  };
+}
+
+/**
+ * Create Gutschrift (credit note) for cancelled appointment
+ * This should be called AFTER the main transaction completes
+ */
+export async function createAppointmentCreditNote(
+  invoiceId: string,
+  refundAmount: Prisma.Decimal,
+  reason: string
+): Promise<void> {
+  try {
+    await createCreditNoteService(invoiceId, {
+      reason,
+      line_items: [
+        {
+          description: `Gutschrift - ${reason}`,
+          quantity: 1,
+          unit_price: refundAmount.negated(), // Negative amount for credit note
+          tax_rate: new Prisma.Decimal(0.19),
         },
-      });
-    }
+      ],
+    });
+    console.log(`✅ Gutschrift created for invoice ${invoiceId}: ${refundAmount.toString()} EUR`);
+  } catch (error) {
+    console.error(`❌ Failed to create Gutschrift for invoice ${invoiceId}:`, error);
+    throw error;
   }
 }
 
@@ -233,7 +220,12 @@ export function findOverlappingAppointment(
   excludeId: string | null = null
 ) {
   return appointments.find(appointment => {
+    // Skip excluded appointment (when updating)
     if (excludeId && appointment.id === excludeId) {
+      return false;
+    }
+    // Skip cancelled appointments - they should not block new bookings
+    if (appointment.status === "CANCELLED") {
       return false;
     }
     const appointmentStart = parseISO(appointment.start.toISOString());

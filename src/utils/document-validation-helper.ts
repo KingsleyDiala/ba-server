@@ -5,6 +5,7 @@ import prisma from "@/prismaClient.js";
 
 /**
  * Translate document types using the proper translation system
+ * Handles both old German enum values and new English enum values
  */
 export function translateDocumentTypes(
   missingDocuments: Array<{ document_type: string }>,
@@ -13,6 +14,26 @@ export function translateDocumentTypes(
   return missingDocuments
     .map(doc => {
       switch (doc.document_type) {
+        // Current English enum values (from DocumentType enum)
+        case "TRAINING_CONTRACT":
+          return serviceMessages.custom("appointment.training_contract_required");
+        case "DATA_PROTECTION":
+          return serviceMessages.custom("appointment.data_protection_required");
+        case "TERMS_AND_CONDITIONS":
+          return serviceMessages.custom("appointment.terms_conditions_required");
+        case "TRAINING_CERTIFICATE":
+          return serviceMessages.custom("appointment.training_certificate_required");
+        case "EXAM_APPLICATION":
+          return serviceMessages.custom("appointment.exam_application_required");
+        case "CONSENT_FORM":
+          return serviceMessages.custom("appointment.consent_form_required");
+        case "COST_ESTIMATE":
+          return serviceMessages.custom("appointment.cost_estimate_required");
+        case "CERTIFICATE":
+          return serviceMessages.custom("appointment.certificate_required");
+        case "OTHER":
+          return serviceMessages.custom("appointment.other_document_required");
+        // Old German enum values (legacy support)
         case "AUSBILDUNGSVERTRAG":
           return serviceMessages.custom("appointment.training_contract_required");
         case "DATENSCHUTZ":
@@ -20,6 +41,7 @@ export function translateDocumentTypes(
         case "AGB":
           return serviceMessages.custom("appointment.terms_conditions_required");
         default:
+          // For any unknown document type, return the raw value as fallback
           return doc.document_type;
       }
     })
@@ -36,23 +58,26 @@ export async function validateStudentDocumentsForActivity(
   options?: {
     includeStudentName?: boolean;
     customErrorSuffix?: string;
+    /** Language for error messages. If not provided, uses student's language preference or defaults to German */
+    language?: string;
   }
 ): Promise<void> {
   const { canBook, missingDocuments } = await canStudentBookAppointments(studentId);
 
   if (!canBook) {
-    // Fetch student's language preference and name if needed
-    const student = await prisma.student.findUnique({
-      where: { id: studentId },
-      select: {
-        language: true,
-        first_name: options?.includeStudentName ? true : false,
-        last_name: options?.includeStudentName ? true : false,
-      },
-    });
+    // Fetch student's name if needed (only when includeStudentName is true)
+    const student = options?.includeStudentName
+      ? await prisma.student.findUnique({
+          where: { id: studentId },
+          select: {
+            first_name: true,
+            last_name: true,
+          },
+        })
+      : null;
 
-    // Use student's language preference, default to German if not set
-    const language = student?.language || "de";
+    // Use provided language, or default to German
+    const language = options?.language || "de";
     const sm = createServiceMessages(language);
 
     // Translate document types
@@ -97,12 +122,14 @@ export async function validateStudentDocumentsForActivity(
  */
 export async function validateMultipleStudentsDocumentsForActivity(
   studentIds: string[],
-  activityType: "appointment" | "test_appointment" | "lesson"
+  activityType: "appointment" | "test_appointment" | "lesson",
+  language: string = "de"
 ): Promise<void> {
   // Check each student individually to provide specific error messages
   for (const studentId of studentIds) {
     await validateStudentDocumentsForActivity(studentId, activityType, {
       includeStudentName: true,
+      language,
     });
   }
 }

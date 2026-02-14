@@ -1732,30 +1732,57 @@ async function seedClasses() {
     // Check if class already exists
     const existingClass = await prisma.class.findUnique({
       where: { name: classData.name },
+      include: { chapters: true },
     });
 
     if (existingClass) {
       console.log(`⏭️  Class already exists: ${classData.name}`);
-      // Update existing class
+
+      // For many-to-many: Create new chapters and connect them to this class
+      // First, disconnect existing chapters from this class
       await prisma.class.update({
         where: { name: classData.name },
         data: {
           description: classData.description,
           category: classData.category,
           is_active: classData.is_active,
-          // Update chapters if needed
           chapters: {
-            deleteMany: { class_id: existingClass.id }, // Only delete chapters for this class
-            create: classData.chapters.map(chapter => ({
-              name: chapter.name,
-              description: chapter.description,
-            })),
+            // Disconnect all existing chapters from this class
+            set: [],
           },
         },
       });
+
+      // Now create or connect chapters for this class
+      for (const chapterData of classData.chapters) {
+        // Check if chapter with same name exists
+        const existingChapter = await prisma.chapter.findFirst({
+          where: { name: chapterData.name, deleted_at: null },
+        });
+
+        if (existingChapter) {
+          // Connect existing chapter to this class
+          await prisma.chapter.update({
+            where: { id: existingChapter.id },
+            data: {
+              description: chapterData.description,
+              classes: { connect: { id: existingClass.id } },
+            },
+          });
+        } else {
+          // Create new chapter connected to this class
+          await prisma.chapter.create({
+            data: {
+              name: chapterData.name,
+              description: chapterData.description,
+              classes: { connect: { id: existingClass.id } },
+            },
+          });
+        }
+      }
     } else {
-      // Create new class
-      await prisma.class.create({
+      // Create new class with chapters
+      const newClass = await prisma.class.create({
         data: {
           name: classData.name,
           description: classData.description,
@@ -1768,14 +1795,36 @@ async function seedClasses() {
               mins_per_hour: detail.mins_per_hour,
             })),
           },
-          chapters: {
-            create: classData.chapters.map(chapter => ({
-              name: chapter.name,
-              description: chapter.description,
-            })),
-          },
         },
       });
+
+      // Create chapters and connect them to the new class
+      for (const chapterData of classData.chapters) {
+        // Check if chapter with same name exists (could be shared across classes)
+        const existingChapter = await prisma.chapter.findFirst({
+          where: { name: chapterData.name, deleted_at: null },
+        });
+
+        if (existingChapter) {
+          // Connect existing chapter to this new class
+          await prisma.chapter.update({
+            where: { id: existingChapter.id },
+            data: {
+              classes: { connect: { id: newClass.id } },
+            },
+          });
+        } else {
+          // Create new chapter connected to this class
+          await prisma.chapter.create({
+            data: {
+              name: chapterData.name,
+              description: chapterData.description,
+              classes: { connect: { id: newClass.id } },
+            },
+          });
+        }
+      }
+
       console.log(`✅ Created class: ${classData.name}`);
     }
   }

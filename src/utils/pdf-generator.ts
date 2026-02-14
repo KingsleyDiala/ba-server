@@ -156,6 +156,7 @@ async function generateBodyWithLogo(
   htmlContent: string,
   layoutConfig?: DocumentLayoutConfig
 ): Promise<string> {
+  // Skip body logo if no logo file or if logo position is in header
   if (!layoutConfig?.logo_file || layoutConfig.logo_position?.startsWith("HEADER_")) {
     return htmlContent;
   }
@@ -265,6 +266,17 @@ export async function generateDocumentPDF(
         h1, h2, h3, h4, h5, h6 {
           margin: 1.2em 0 0.8em 0;
           line-height: 1.4;
+        }
+
+        /* Remove top margin from first element on first page */
+        .document-content > h1:first-child,
+        .document-content > h2:first-child,
+        .document-content > h3:first-child,
+        .document-content > h4:first-child,
+        .document-content > h5:first-child,
+        .document-content > h6:first-child,
+        .document-content > p:first-child {
+          margin-top: 0;
         }
         
         /* List spacing */
@@ -437,6 +449,17 @@ export async function generatePreviewPDF(
           margin: 1.2em 0 0.8em 0;
           line-height: 1.4;
         }
+
+        /* Remove top margin from first element on first page */
+        .document-content > h1:first-child,
+        .document-content > h2:first-child,
+        .document-content > h3:first-child,
+        .document-content > h4:first-child,
+        .document-content > h5:first-child,
+        .document-content > h6:first-child,
+        .document-content > p:first-child {
+          margin-top: 0;
+        }
         
         /* List spacing */
         ul, ol {
@@ -527,7 +550,7 @@ export async function generatePreviewPDF(
       Boolean(options.includePageNumbers) ||
       Boolean(
         options.layoutConfig?.logo_file &&
-          options.layoutConfig?.logo_position?.startsWith("HEADER_")
+        options.layoutConfig?.logo_position?.startsWith("HEADER_")
       ),
     headerTemplate: headerTemplate,
     footerTemplate: options.includePageNumbers

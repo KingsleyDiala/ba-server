@@ -11,12 +11,18 @@ import { createValidationMessages } from "../../utils/validation-translation-hel
 const vm = createValidationMessages("en");
 
 // Zod schemas
-const updateSchema = z.object({
-  id: z.string().uuid(vm.id.uuidRequired()).optional(),
-});
+const updateSchema = z
+  .object({
+    id: z.string().uuid(vm.id.uuidRequired()).optional(),
+  })
+  .passthrough();
 
 const deleteSchema = z.object({
   id: z.string().uuid(vm.id.uuidRequired()),
+});
+
+const bulkDeleteSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
 });
 
 const ticketSchema = z.object({
@@ -71,4 +77,5 @@ function zodValidate(schema) {
 
 export const updateValidatorMiddleware = zodValidate(updateSchema);
 export const deleteValidatorMiddleware = zodValidate(deleteSchema);
+export const bulkDeleteValidatorMiddleware = zodValidate(bulkDeleteSchema);
 export const registerTicketValidatorMiddleware = zodValidate(ticketSchema);

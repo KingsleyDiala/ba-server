@@ -70,9 +70,10 @@ const updateUserController: RequestHandler = asyncHandler(async (req: Request, r
 // @access      private
 const createUserController: RequestHandler = asyncHandler(async (req: Request, res, next) => {
   try {
+    const language = getLanguageFromReq(req);
     const { password: _, ...data } = req.body;
 
-    const updatedRecord = await createUserService(data);
+    const updatedRecord = await createUserService(data, language);
     const responseData = (({ password: _, ...rest }) => rest)(updatedRecord);
 
     res.status(201).json(responseData);
@@ -96,7 +97,9 @@ const deleteUserController: RequestHandler = asyncHandler(async (req, res, next)
       throw new BadRequestError(rm.error.user.invalidUserIds());
     }
 
-    const action = await deleteUsersService(idsArray);
+    // Pass account ID for retention logging audit trail
+    const accountId = (req as any).account?.id;
+    const action = await deleteUsersService(idsArray, accountId);
 
     res.status(200).json(action);
   } catch (error) {

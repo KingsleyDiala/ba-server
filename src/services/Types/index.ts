@@ -1,6 +1,10 @@
+// Re-export the Prisma-generated TrainingHoursType enum for backward compatibility
+export { TrainingHoursType } from "@prisma/client";
+
+// TrainingTestType enum - aligned with Prisma TrainingHoursType values
 export enum TrainingTestType {
-  Theory = "Theorie",
-  Practical = "Praxis",
+  Theory = "THEORY",
+  Practical = "PRACTICAL",
 }
 
 export enum DrivingAppointmentTypes {

@@ -15,12 +15,20 @@ import {
   getExpiringController,
   exportDataController,
   getTemplateDependenciesController,
+  bulkUpdateStatusController,
+  bulkAssignBranchesController,
 } from "../controllers/document-controller.js";
 import {
   updateDocumentLayoutConfig,
   getDocumentLayoutConfig,
   getDocumentLayoutDefaults,
 } from "../controllers/document-layout-controller.js";
+import {
+  getBulkRegenerationPreviewController,
+  startBulkRegenerationController,
+  getBulkRegenerationStatusController,
+  cancelBulkRegenerationController,
+} from "../controllers/fahrschule/bulk-regeneration-controller.js";
 import {
   authenticateAccount,
   authorizeAccountPermissions,
@@ -73,6 +81,66 @@ documentRoutes.get(
   authenticateAccount,
   authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
   getTemplateDependenciesController
+);
+
+/**
+ * Bulk Document Template Operations
+ */
+
+// Bulk update template status
+documentRoutes.patch(
+  "/templates/bulk/status",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
+  auditAction("DocumentTemplate", "BULK_STATUS_UPDATE"),
+  bulkUpdateStatusController
+);
+
+// Bulk assign branches to templates
+documentRoutes.patch(
+  "/templates/bulk/assign-branches",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
+  auditAction("DocumentTemplate", "BULK_ASSIGN_BRANCHES"),
+  bulkAssignBranchesController
+);
+
+/**
+ * Bulk Document Regeneration Routes
+ */
+
+// Get bulk regeneration preview
+documentRoutes.post(
+  "/templates/:id/bulk-regeneration/preview",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
+  getBulkRegenerationPreviewController
+);
+
+// Start bulk regeneration job
+documentRoutes.post(
+  "/templates/:id/bulk-regeneration/start",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
+  auditAction("BulkRegenerationJob", "START"),
+  startBulkRegenerationController
+);
+
+// Get bulk regeneration job status
+documentRoutes.get(
+  "/bulk-regeneration/:jobId/status",
+  authenticateAccount,
+  authorizeAccountPermissions(["READ_STUDENT_DOCUMENT"]),
+  getBulkRegenerationStatusController
+);
+
+// Cancel bulk regeneration job
+documentRoutes.post(
+  "/bulk-regeneration/:jobId/cancel",
+  authenticateAccount,
+  authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
+  auditAction("BulkRegenerationJob", "CANCEL"),
+  cancelBulkRegenerationController
 );
 
 // Update document template
@@ -208,7 +276,7 @@ documentRoutes.get(
 documentRoutes.get(
   "/layout-config/defaults",
   authenticateAccount,
-  authorizeAccountPermissions(["MANAGE_DOCUMENT_TEMPLATE"]),
+  authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
   getDocumentLayoutDefaults
 );
 
@@ -216,7 +284,7 @@ documentRoutes.get(
 documentRoutes.patch(
   "/layout-config",
   authenticateAccount,
-  authorizeAccountPermissions(["MANAGE_DOCUMENT_TEMPLATE"]),
+  authorizeAccountPermissions(["UPDATE_DOCUMENT_TEMPLATE"]),
   auditLogMiddleware("DocumentLayoutConfiguration"),
   updateDocumentLayoutConfig
 );

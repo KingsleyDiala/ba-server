@@ -130,12 +130,15 @@ export function createValidationMessages(language: string = "en") {
     // General messages
     general: {
       requiredField: () => t("general.required_field"),
+      required: (field?: string) =>
+        field ? t("general.required_field") : t("general.required_field"),
       invalidFormat: () => t("general.invalid_format"),
       validationFailed: () => t("general.validation_failed"),
       atLeastOneField: () => t("general.at_least_one_field"),
       maxLength: (max: number) => t("general.max_length", { max }),
       minLength: (min: number) => t("general.min_length", { min }),
       numericRequired: () => t("general.numeric_required"),
+      positiveNumber: (_field?: string) => t("general.positive_number"),
     },
 
     // Student messages
@@ -170,6 +173,7 @@ export function createValidationMessages(language: string = "en") {
       priceRequired: () => t("payment.price_required"),
       driveTypeRequired: () => t("payment.drive_type_required"),
       paymentMethodRequired: () => t("payment.payment_method_required"),
+      amountPositive: () => t("payment.amount_positive"),
     },
 
     // Query messages
@@ -184,6 +188,12 @@ export function createValidationMessages(language: string = "en") {
     token: {
       resetTokenRequired: () => t("token.reset_token_required"),
       verificationTokenRequired: () => t("token.verification_token_required"),
+    },
+
+    // Attendance messages
+    attendance: {
+      statusInvalid: (statuses: string) => t("attendance.status_invalid", { statuses }),
+      atLeastOneUpdateRequired: () => t("attendance.at_least_one_update_required"),
     },
   };
 }
