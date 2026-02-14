@@ -53,6 +53,12 @@ jest.unstable_mockModule("../../../src/services/notification-preference-service.
   isNotificationEnabled: mockIsNotificationEnabled,
 }));
 
+// Mock instructor push check
+const mockIsInstructorPushEnabled = jest.fn();
+jest.unstable_mockModule("../../../src/services/instructor-push-check.js", () => ({
+  isInstructorPushEnabled: mockIsInstructorPushEnabled,
+}));
+
 describe("Push Notification Service", () => {
   // Save original NODE_ENV
   const originalNodeEnv = process.env.NODE_ENV;
@@ -61,6 +67,8 @@ describe("Push Notification Service", () => {
     jest.clearAllMocks();
     // Default: notifications are enabled
     mockIsNotificationEnabled.mockResolvedValue(true);
+    // Default: instructor push is allowed
+    mockIsInstructorPushEnabled.mockResolvedValue(true);
     // Set NODE_ENV to development to allow push notifications to execute
     process.env.NODE_ENV = "development";
   });

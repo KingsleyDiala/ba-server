@@ -54,6 +54,7 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       idRequired: (entity: string) => `${entity} ID is required`,
       idsRequired: (entity: string) => `${entity} IDs are required`,
       recordNotFound: (entity: string) => `${entity} not found`,
+      notFound: (entity: string) => `${entity} not found`,
       alreadyExists: (entity: string) => `${entity} already exists`,
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} ids: ${ids}`,
       fieldsRequired: (fields: string) => `Fields required: ${fields}`,
@@ -73,6 +74,7 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       idRequired: (entity: string) => `${entity} ID is required`,
       idsRequired: (entity: string) => `${entity} IDs are required`,
       recordNotFound: (entity: string) => `${entity} not found`,
+      notFound: (entity: string) => `${entity} not found`,
       alreadyExists: (entity: string) => `${entity} already exists`,
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} ids: ${ids}`,
       fieldsRequired: (fields: string) => `Fields required: ${fields}`,
@@ -1179,6 +1181,7 @@ describe("VehicleService", () => {
         select: {
           id: true,
           name: true,
+          category: true,
         },
         orderBy: { name: "asc" },
       });
