@@ -87,7 +87,8 @@ export function createServer() {
   // Use number 1 to trust the first proxy hop, or configure via environment variable
   // This ensures correct client IP extraction from X-Forwarded-For header
   const trustProxyEnv = process.env.TRUST_PROXY;
-  const trustProxyConfig = trustProxyEnv === "true" ? true : trustProxyEnv ? trustProxyEnv : 1;
+  const trustProxyConfig =
+    trustProxyEnv === "true" ? 1 : trustProxyEnv ? Number(trustProxyEnv) || 1 : 1;
   app.set("trust proxy", trustProxyConfig);
 
   // CORS configuration for production cross-origin requests
