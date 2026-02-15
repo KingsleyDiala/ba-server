@@ -86,7 +86,8 @@ export function createServer() {
   // Trust proxy configuration for cloud deployments (Render, AWS, nginx, etc.)
   // Use number 1 to trust the first proxy hop, or configure via environment variable
   // This ensures correct client IP extraction from X-Forwarded-For header
-  const trustProxyConfig = process.env.TRUST_PROXY || 1;
+  const trustProxyEnv = process.env.TRUST_PROXY;
+  const trustProxyConfig = trustProxyEnv === "true" ? true : trustProxyEnv ? trustProxyEnv : 1;
   app.set("trust proxy", trustProxyConfig);
 
   // CORS configuration for production cross-origin requests
