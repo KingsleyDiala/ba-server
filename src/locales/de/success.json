@@ -458,5 +458,9 @@
     "sync_completed_with_errors": "E-Mail-Synchronisierung mit Fehlern abgeschlossen",
     "imap_connection_test_success": "IMAP-Verbindungstest erfolgreich",
     "imap_connection_test_failed": "IMAP-Verbindungstest fehlgeschlagen"
+  },
+  "transfer_import": {
+    "verified": "Übernommene Ausbildungsstunden erfolgreich verifiziert",
+    "rejected": "Übernommene Ausbildungsstunden abgelehnt"
   }
 }

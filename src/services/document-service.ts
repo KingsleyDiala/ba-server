@@ -1010,6 +1010,11 @@ export async function updateDocumentTemplate(id: string, data: UpdateDocumentTem
     const shouldCreateNewVersion =
       data.template_content && data.template_content !== existingTemplate.template_content;
 
+    // Check if requires_signature is being changed
+    const signatureRequirementChanged =
+      data.requires_signature !== undefined &&
+      data.requires_signature !== existingTemplate.requires_signature;
+
     const template = await prisma.documentTemplate.update({
       where: { id },
       data: {
@@ -1046,6 +1051,20 @@ export async function updateDocumentTemplate(id: string, data: UpdateDocumentTem
         branches: true,
       },
     });
+
+    // Propagate signature requirement change to existing unsigned student documents
+    if (signatureRequirementChanged) {
+      await prisma.studentDocument.updateMany({
+        where: {
+          template_id: id,
+          deleted_at: null,
+          status: { in: ["DRAFT", "GENERATED"] },
+        },
+        data: {
+          signature_required: data.requires_signature!,
+        },
+      });
+    }
 
     return template;
   } catch (error) {
@@ -3325,19 +3344,29 @@ export function isDocumentValidForBusinessOperations(document: {
 
 /**
  * Get all critical documents that must be signed for a student
- * This includes ANY document where signature_required is true and the document is not signed
+ * Uses required_signatures_count logic to correctly handle:
+ * - Templates with only drivingSchool placeholders (auto-embedded, no user action needed)
+ * - Guardian signatures only required for minors with guardians
+ * - Documents already fully signed (completed_signatures_count >= required_signatures_count)
  */
 export async function getCriticalUnsignedDocuments(studentId: string) {
-  return prisma.studentDocument.findMany({
+  const docs = await prisma.studentDocument.findMany({
     where: {
       student_id: studentId,
-      signature_required: true, // Documents that require signature
-      status: { not: StudentDocumentStatus.SIGNED }, // But are not signed
-      deleted_at: null, // Exclude deleted documents
-      archived_at: null, // Exclude archived documents
+      signature_required: true,
+      status: { notIn: [StudentDocumentStatus.SIGNED, StudentDocumentStatus.ARCHIVED] },
+      deleted_at: null,
+      archived_at: null,
     },
     include: {
-      template: true,
+      template: {
+        include: {
+          template_versions: {
+            where: { is_active: true },
+            take: 1,
+          },
+        },
+      },
       student: {
         include: {
           branch: true,
@@ -3347,6 +3376,66 @@ export async function getCriticalUnsignedDocuments(studentId: string) {
     orderBy: {
       created_at: "desc",
     },
+  });
+
+  // Filter to only documents that actually require user signatures
+  return docs.filter(doc => {
+    let requiredSignaturesCount = 0;
+    let completedSignaturesCount = 0;
+
+    // Compute required signatures from template placeholders
+    const activeVersion = doc.template?.template_versions?.[0];
+    const templateContent = activeVersion?.template_content || doc.template?.template_content;
+
+    const isMinor = calculateIsMinorFromBirthday(doc.student?.birthday);
+    const hasGuardian1 = isMinor && Boolean(doc.student?.guardian_name);
+    const hasGuardian2 = isMinor && Boolean(doc.student?.second_guardian_name);
+
+    if (templateContent) {
+      try {
+        const placeholders = getAllSignaturePlaceholders(templateContent as any);
+        const countedTypes = new Set<string>();
+
+        for (const placeholder of placeholders) {
+          if (placeholder.type === "student" && !countedTypes.has("student")) {
+            countedTypes.add("student");
+            requiredSignaturesCount++;
+          } else if (
+            (placeholder.type === "guardian1" || placeholder.type === "guardian") &&
+            hasGuardian1 &&
+            !countedTypes.has("guardian1")
+          ) {
+            countedTypes.add("guardian1");
+            requiredSignaturesCount++;
+          } else if (
+            placeholder.type === "guardian2" &&
+            hasGuardian2 &&
+            !countedTypes.has("guardian2")
+          ) {
+            countedTypes.add("guardian2");
+            requiredSignaturesCount++;
+          }
+          // drivingSchool placeholders are NOT counted - they're auto-embedded
+        }
+      } catch {
+        // If template parsing fails, assume 1 required signature as fallback
+        requiredSignaturesCount = 1;
+      }
+    } else {
+      requiredSignaturesCount = 1;
+    }
+
+    // No user signatures required (e.g., only drivingSchool placeholders)
+    if (requiredSignaturesCount === 0) return false;
+
+    // Count completed signatures
+    if (doc.student_signature_file_id) completedSignaturesCount++;
+    if (doc.guardian1_signature_file_id) completedSignaturesCount++;
+    if (doc.guardian2_signature_file_id) completedSignaturesCount++;
+    if (!doc.student_signature_file_id && doc.signature_file_id) completedSignaturesCount++;
+
+    // Only include if signatures are still needed
+    return completedSignaturesCount < requiredSignaturesCount;
   });
 }
 

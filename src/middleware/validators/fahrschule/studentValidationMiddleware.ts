@@ -5,6 +5,29 @@ import { createValidationMessages } from "../../../utils/validation-translation-
 // Get validation messages for default language (will be overridden in middleware)
 const vm = createValidationMessages("en");
 
+// Valid issue type enum values
+const ISSUE_TYPES = [
+  "FIRST_ISSUE",
+  "EXTENSION",
+  "CONVERSION",
+  "REISSUANCE",
+  "SCHOOL_TRANSFER",
+  "CLASS_UPGRADE",
+  "KEY_NUMBER",
+  "RENEWAL",
+  "PROFESSIONAL_QUALIFICATION",
+] as const;
+
+const REISSUANCE_SUB_TYPES = [
+  "COURT_REVOCATION",
+  "ADMINISTRATIVE_REVOCATION",
+  "VOLUNTARY_SURRENDER",
+] as const;
+
+const KEY_NUMBER_TYPES = ["B196", "B96"] as const;
+
+const PROF_QUAL_TYPES = ["INITIAL_QUALIFICATION", "REFRESHER"] as const;
+
 // Schema for existing licenses during registration
 const existingLicenseSchema = z.object({
   class_id: z.string().max(36, vm.general.maxLength(36)),
@@ -13,7 +36,16 @@ const existingLicenseSchema = z.object({
   is_bf17: z.boolean().optional(),
 });
 
-const studentSchema = z
+// Schema for transfer training imports (Fahrschulwechsel)
+const transferTrainingImportSchema = z.object({
+  class_id: z.string().max(50, vm.general.maxLength(50)),
+  training_type: z.string().max(50, vm.general.maxLength(50)),
+  hours_completed: z.number().int().min(0),
+  notes: z.string().max(500, vm.general.maxLength(500)).optional(),
+});
+
+// Base object schema (used for both create and update)
+const studentBaseSchema = z
   .object({
     first_name: z.string().max(50, vm.name.maxLength(50)),
     last_name: z.string().max(50, vm.name.maxLength(50)),
@@ -27,7 +59,7 @@ const studentSchema = z
     postcode: z.string().max(10, vm.student.postcodeMax(10)),
     registered_at: z.string().optional(),
     salutation: z.string().max(10, vm.student.salutationMax(10)).optional(),
-    issue_type: z.string().max(30, vm.student.issueTypeMax(30)).optional(),
+    issue_type: z.enum(ISSUE_TYPES).optional(),
     language: z.string().max(50, vm.student.languageMax(50)).optional(),
     citizenship: z.string().max(50, vm.student.citizenshipMax(50)).optional(),
     visual_aid: z.boolean().optional(),
@@ -55,10 +87,117 @@ const studentSchema = z
     tuvs: z.array(z.string()).optional(),
     // Existing licenses that the student already holds
     existing_licenses: z.array(existingLicenseSchema).optional(),
+
+    // === REISSUANCE (Neuerteilung) fields ===
+    reissuance_sub_type: z.enum(REISSUANCE_SUB_TYPES).optional(),
+    sperrfrist_end: z.string().optional(),
+    mpu_required: z.boolean().optional(),
+    mpu_completed_at: z.string().optional(),
+    revocation_date: z.string().optional(),
+    revocation_authority: z.string().max(100, vm.general.maxLength(100)).optional(),
+
+    // === SCHOOL_TRANSFER (Fahrschulwechsel) fields ===
+    previous_school_name: z.string().max(200, vm.general.maxLength(200)).optional(),
+    previous_school_city: z.string().max(100, vm.general.maxLength(100)).optional(),
+    transfer_certificate_date: z.string().optional(),
+    previous_application_ref: z.string().max(50, vm.general.maxLength(50)).optional(),
+    transfer_training_imports: z.array(transferTrainingImportSchema).optional(),
+
+    // === CLASS_UPGRADE (Aufstieg) fields ===
+    upgrade_from_class_id: z.string().max(50, vm.general.maxLength(50)).optional(),
+    upgrade_holding_since: z.string().optional(),
+
+    // === KEY_NUMBER (Schlüsselzahl) fields ===
+    key_number_type: z.enum(KEY_NUMBER_TYPES).optional(),
+
+    // === RENEWAL (Verlängerung) fields ===
+    renewal_expiry_date: z.string().optional(),
+
+    // === PROFESSIONAL_QUALIFICATION (BKrFQG) fields ===
+    prof_qual_type: z.enum(PROF_QUAL_TYPES).optional(),
   })
   .passthrough();
 
-const updateStudentSchema = studentSchema
+// Create schema with conditional validation via superRefine
+const studentSchema = studentBaseSchema.superRefine((data, ctx) => {
+  const issueType = data.issue_type;
+
+  // REISSUANCE requires sub_type
+  if (issueType === "REISSUANCE") {
+    if (!data.reissuance_sub_type) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Reissuance sub-type is required for Neuerteilung",
+        path: ["reissuance_sub_type"],
+      });
+    }
+  }
+
+  // SCHOOL_TRANSFER requires previous school name
+  if (issueType === "SCHOOL_TRANSFER") {
+    if (!data.previous_school_name || data.previous_school_name.trim() === "") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Previous school name is required for Fahrschulwechsel",
+        path: ["previous_school_name"],
+      });
+    }
+  }
+
+  // CLASS_UPGRADE requires source class and holding date
+  if (issueType === "CLASS_UPGRADE") {
+    if (!data.upgrade_from_class_id) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Source class is required for class upgrade",
+        path: ["upgrade_from_class_id"],
+      });
+    }
+    if (!data.upgrade_holding_since) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Holding since date is required for class upgrade",
+        path: ["upgrade_holding_since"],
+      });
+    }
+  }
+
+  // KEY_NUMBER requires type selection
+  if (issueType === "KEY_NUMBER") {
+    if (!data.key_number_type) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Key number type (B196/B96) is required",
+        path: ["key_number_type"],
+      });
+    }
+  }
+
+  // RENEWAL requires expiry date
+  if (issueType === "RENEWAL") {
+    if (!data.renewal_expiry_date) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Current license expiry date is required for renewal",
+        path: ["renewal_expiry_date"],
+      });
+    }
+  }
+
+  // PROFESSIONAL_QUALIFICATION requires qualification type
+  if (issueType === "PROFESSIONAL_QUALIFICATION") {
+    if (!data.prof_qual_type) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Professional qualification type is required",
+        path: ["prof_qual_type"],
+      });
+    }
+  }
+});
+
+// Update schema — uses base (without superRefine) so .partial() works
+const updateStudentSchema = studentBaseSchema
   .partial()
   .extend({
     deleted_at: z.string().optional(),

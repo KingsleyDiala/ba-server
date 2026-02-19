@@ -627,10 +627,15 @@ async function registerPushTokenService({
     throw new BadRequestError(serviceMessages.validation.fieldsRequired("Push token"));
   }
 
-  // Validate token format (Expo push token format)
+  // Validate token format (Expo push tokens or native device tokens)
   const expoTokenRegex = /^Expo(nent)?PushToken\[[a-zA-Z0-9_-]+\]$/;
-  if (!expoTokenRegex.test(token)) {
-    throw new BadRequestError("Invalid push token format. Must be a valid Expo push token.");
+  const isExpoToken = expoTokenRegex.test(token);
+  // Native tokens: APNs (64 hex chars) or FCM (long alphanumeric string)
+  const isNativeToken = !isExpoToken && /^[a-zA-Z0-9:_-]{20,}$/.test(token);
+  if (!isExpoToken && !isNativeToken) {
+    throw new BadRequestError(
+      "Invalid push token format. Must be a valid Expo or native device token."
+    );
   }
 
   // Sanitize token (trim whitespace)

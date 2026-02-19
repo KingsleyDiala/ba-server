@@ -5,7 +5,17 @@ import {
   createServiceMessages,
 } from "../../../utils/service-translation-helper.js";
 import { logger } from "@/utils/logger.js";
-import { Prisma, Student, LicenseVerificationStatus, StudentStatus } from "@prisma/client";
+import {
+  Prisma,
+  Student,
+  LicenseVerificationStatus,
+  StudentStatus,
+  IssueType,
+  ReissuanceSubType,
+  KeyNumberType,
+  ProfessionalQualificationType,
+  TrainingHoursType,
+} from "@prisma/client";
 import { validateClasses, getAllClasses } from "./classes.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { validateTrainingInstructors, getAllInstructors } from "./instructors.js";
@@ -233,6 +243,147 @@ async function getStudentService(
   return record;
 }
 
+/**
+ * Build training progress data based on issue type.
+ * Different registration types have different training requirements.
+ */
+async function buildTrainingProgressData({
+  classIds,
+  issueType,
+  transferImports,
+  upgradeQualifiesShort,
+  keyNumberType,
+  profQualType,
+}: {
+  classIds: string[];
+  issueType?: string;
+  transferImports?: { class_id: string; training_type: string; hours_completed: number }[];
+  upgradeQualifiesShort?: boolean;
+  keyNumberType?: string;
+  profQualType?: string;
+}) {
+  // RENEWAL has no training — document-only flow
+  if (issueType === "RENEWAL") {
+    return [];
+  }
+
+  // KEY_NUMBER has fixed training structure (no standard class-based progress)
+  if (issueType === "KEY_NUMBER") {
+    if (keyNumberType === "B196") {
+      // B196: 4 theory + 5 practical (90-min sessions), no special drives
+      return [
+        {
+          class_id: classIds[0] || "B196",
+          completed_hours: 0,
+          mandatory_hours: 4,
+          type: "THEORY" as const,
+          training_hour_id: null,
+        },
+        {
+          class_id: classIds[0] || "B196",
+          completed_hours: 0,
+          mandatory_hours: 5,
+          type: "PRACTICAL" as const,
+          training_hour_id: null,
+        },
+      ];
+    }
+    if (keyNumberType === "B96") {
+      // B96: 1-day course (combined theory + practical)
+      return [
+        {
+          class_id: classIds[0] || "B96",
+          completed_hours: 0,
+          mandatory_hours: 3,
+          type: "THEORY" as const,
+          training_hour_id: null,
+        },
+        {
+          class_id: classIds[0] || "B96",
+          completed_hours: 0,
+          mandatory_hours: 1,
+          type: "PRACTICAL" as const,
+          training_hour_id: null,
+        },
+      ];
+    }
+    return [];
+  }
+
+  // PROFESSIONAL_QUALIFICATION has module-based structure
+  if (issueType === "PROFESSIONAL_QUALIFICATION") {
+    if (profQualType === "INITIAL_QUALIFICATION") {
+      // 140 total hours
+      return [
+        {
+          class_id: classIds[0] || "BKrFQG",
+          completed_hours: 0,
+          mandatory_hours: 140,
+          type: "THEORY" as const,
+          training_hour_id: null,
+        },
+      ];
+    }
+    if (profQualType === "REFRESHER") {
+      // 5 modules × 7h = 35 hours
+      return [
+        {
+          class_id: classIds[0] || "BKrFQG",
+          completed_hours: 0,
+          mandatory_hours: 35,
+          type: "THEORY" as const,
+          training_hour_id: null,
+        },
+      ];
+    }
+    return [];
+  }
+
+  // Standard flow: fetch training hours from class configuration
+  const records = await prisma.trainingHours.findMany({
+    where: {
+      class_id: { in: classIds },
+      deleted_at: null,
+      archived_at: null,
+    },
+  });
+
+  const progressData = records.map(x => ({
+    class_id: x.class_id,
+    completed_hours: 0,
+    mandatory_hours: x.mandatory_hours,
+    type: x.type,
+    training_hour_id: x.id,
+  }));
+
+  // CLASS_UPGRADE with 2+ years: waive theory, reduce practical
+  if (issueType === "CLASS_UPGRADE" && upgradeQualifiesShort) {
+    return progressData.map(p => ({
+      ...p,
+      // Waive theory for short upgrade path
+      ...(p.type === "THEORY" && { mandatory_hours: 0 }),
+    }));
+  }
+
+  // SCHOOL_TRANSFER: pre-populate completed hours from transfer imports
+  if (issueType === "SCHOOL_TRANSFER" && transferImports && transferImports.length > 0) {
+    return progressData.map(p => {
+      const matchingImport = transferImports.find(
+        imp => imp.class_id === p.class_id && imp.training_type === p.type
+      );
+      if (matchingImport) {
+        return {
+          ...p,
+          completed_hours: Math.min(matchingImport.hours_completed, p.mandatory_hours),
+        };
+      }
+      return p;
+    });
+  }
+
+  return progressData;
+}
+
 // Create new student
 async function createStudentService({
   new_image,
@@ -244,6 +395,23 @@ async function createStudentService({
   register_bf17: _register_bf17, // Extract but don't use - not in schema
   registration_date, // Registration date for the student
   language, // Language for localized messages
+  // Registration type-specific fields (extract before spreading into data)
+  transfer_training_imports,
+  reissuance_sub_type,
+  sperrfrist_end,
+  mpu_required,
+  mpu_completed_at,
+  revocation_date,
+  revocation_authority,
+  previous_school_name,
+  previous_school_city,
+  transfer_certificate_date,
+  previous_application_ref,
+  upgrade_from_class_id,
+  upgrade_holding_since,
+  key_number_type,
+  renewal_expiry_date,
+  prof_qual_type,
   ...data
 }: StudentCreateInput & { new_image?: UploadedFile; created_by?: string; language?: string }) {
   const messages = getMessages(language);
@@ -302,6 +470,38 @@ async function createStudentService({
     messages
   );
 
+  // =================================================================
+  // TYPE-SPECIFIC VALIDATION
+  // =================================================================
+  const issueType = data.issue_type;
+  let upgradeQualifiesShort = false;
+
+  if (issueType === "CLASS_UPGRADE" && upgrade_from_class_id) {
+    // Validate source class is a motorcycle class
+    const sourceClass = await prisma.class.findUnique({
+      where: { id: upgrade_from_class_id },
+    });
+    if (!sourceClass || !["A", "A1", "A2", "AM"].includes(sourceClass.name)) {
+      throw new BadRequestError(messages.validation.invalidValue("upgrade_from_class_id"));
+    }
+    // Calculate if 2+ years holding → qualifies for shortened exam
+    if (upgrade_holding_since) {
+      const holdingDate = new Date(upgrade_holding_since);
+      const now = new Date();
+      const monthsDiff =
+        (now.getFullYear() - holdingDate.getFullYear()) * 12 +
+        (now.getMonth() - holdingDate.getMonth());
+      upgradeQualifiesShort = monthsDiff >= 24;
+    }
+  }
+
+  if (issueType === "REISSUANCE" && sperrfrist_end) {
+    const sperrfristDate = new Date(sperrfrist_end);
+    if (sperrfristDate > new Date()) {
+      throw new BadRequestError(`Sperrfrist has not expired yet (until ${sperrfrist_end})`);
+    }
+  }
+
   // Get company settings for default credit limit
   const companySettings = await getCompanySettings();
   const defaultCreditLimit = companySettings.default_student_credit_limit;
@@ -328,6 +528,7 @@ async function createStudentService({
   // Prepare data object
   const studentData: Prisma.StudentCreateInput = {
     ...restData,
+    issue_type: data.issue_type as IssueType,
     // Set status to ACTIVE by default (enum value)
     status: StudentStatus.ACTIVE,
     // Save registration_date if provided
@@ -373,29 +574,61 @@ async function createStudentService({
         connect: { id: imageId },
       },
     }),
+    // === Registration type-specific fields ===
+    ...(issueType === "REISSUANCE" && {
+      reissuance_sub_type: reissuance_sub_type as ReissuanceSubType,
+      ...(sperrfrist_end && { sperrfrist_end: new Date(sperrfrist_end) }),
+      ...(mpu_required !== undefined && { mpu_required }),
+      ...(mpu_completed_at && { mpu_completed_at: new Date(mpu_completed_at) }),
+      ...(revocation_date && { revocation_date: new Date(revocation_date) }),
+      ...(revocation_authority && { revocation_authority }),
+    }),
+    ...(issueType === "SCHOOL_TRANSFER" && {
+      ...(previous_school_name && { previous_school_name }),
+      ...(previous_school_city && { previous_school_city }),
+      ...(transfer_certificate_date && {
+        transfer_certificate_date: new Date(transfer_certificate_date),
+      }),
+      ...(previous_application_ref && { previous_application_ref }),
+    }),
+    ...(issueType === "CLASS_UPGRADE" && {
+      ...(upgrade_from_class_id && {
+        upgrade_from_class: { connect: { id: upgrade_from_class_id } },
+      }),
+      ...(upgrade_holding_since && { upgrade_holding_since: new Date(upgrade_holding_since) }),
+      upgrade_qualifies_short: upgradeQualifiesShort,
+    }),
+    ...(issueType === "KEY_NUMBER" && {
+      key_number_type: key_number_type as KeyNumberType,
+    }),
+    ...(issueType === "RENEWAL" && {
+      ...(renewal_expiry_date && { renewal_expiry_date: new Date(renewal_expiry_date) }),
+    }),
+    ...(issueType === "PROFESSIONAL_QUALIFICATION" && {
+      prof_qual_type: prof_qual_type as ProfessionalQualificationType,
+      prof_qual_modules_completed: 0,
+    }),
   };
 
-  // Extract the training details (already validated that these exist)
-  const records = await prisma.trainingHours.findMany({
-    where: {
-      class_id: { in: data.classes },
-      deleted_at: null,
-      archived_at: null,
-    },
+  // =================================================================
+  // TYPE-AWARE TRAINING PROGRESS INITIALIZATION
+  // =================================================================
+  const trainingProgressData = await buildTrainingProgressData({
+    classIds: data.classes,
+    issueType,
+    transferImports: transfer_training_imports,
+    upgradeQualifiesShort,
+    keyNumberType: key_number_type,
+    profQualType: prof_qual_type,
   });
 
-  // Append to student object
-  studentData.trainings_progress = {
-    createMany: {
-      data: records.map(x => ({
-        class_id: x.class_id,
-        completed_hours: 0,
-        mandatory_hours: x.mandatory_hours,
-        type: x.type,
-        training_hour_id: x.id,
-      })),
-    },
-  };
+  if (trainingProgressData.length > 0) {
+    studentData.trainings_progress = {
+      createMany: {
+        data: trainingProgressData,
+      },
+    };
+  }
 
   // Create the student first
   const record = await prisma.student.create({
@@ -449,6 +682,33 @@ async function createStudentService({
       // Log error but don't fail student creation
       logger.error(`Failed to create existing licenses for student ${record.id}`, {
         error: licenseError instanceof Error ? licenseError.message : String(licenseError),
+      });
+    }
+  }
+
+  // Create transfer training imports for SCHOOL_TRANSFER
+  if (
+    issueType === "SCHOOL_TRANSFER" &&
+    transfer_training_imports &&
+    transfer_training_imports.length > 0
+  ) {
+    try {
+      await prisma.transferTrainingImport.createMany({
+        data: transfer_training_imports.map(imp => ({
+          student_id: record.id,
+          class_id: imp.class_id,
+          training_type: imp.training_type as TrainingHoursType,
+          hours_completed: imp.hours_completed,
+          verified: !!created_by, // Auto-verify if created by admin
+          verified_by: created_by || null,
+          verified_at: created_by ? new Date() : null,
+          ...(imp.notes && { notes: imp.notes }),
+        })),
+        skipDuplicates: true,
+      });
+    } catch (importError) {
+      logger.error(`Failed to create transfer training imports for student ${record.id}`, {
+        error: importError instanceof Error ? importError.message : String(importError),
       });
     }
   }
@@ -1338,4 +1598,32 @@ export type StudentCreateInput = {
   second_guardian_name?: string;
   second_guardian_phone?: string;
   second_guardian_relationship?: string;
+  // === Registration type-specific fields ===
+  // REISSUANCE (Neuerteilung)
+  reissuance_sub_type?: string;
+  sperrfrist_end?: string;
+  mpu_required?: boolean;
+  mpu_completed_at?: string;
+  revocation_date?: string;
+  revocation_authority?: string;
+  // SCHOOL_TRANSFER (Fahrschulwechsel)
+  previous_school_name?: string;
+  previous_school_city?: string;
+  transfer_certificate_date?: string;
+  previous_application_ref?: string;
+  transfer_training_imports?: {
+    class_id: string;
+    training_type: string;
+    hours_completed: number;
+    notes?: string;
+  }[];
+  // CLASS_UPGRADE (Aufstieg)
+  upgrade_from_class_id?: string;
+  upgrade_holding_since?: string;
+  // KEY_NUMBER (Schlüsselzahl)
+  key_number_type?: string;
+  // RENEWAL (Verlängerung)
+  renewal_expiry_date?: string;
+  // PROFESSIONAL_QUALIFICATION (BKrFQG)
+  prof_qual_type?: string;
 };

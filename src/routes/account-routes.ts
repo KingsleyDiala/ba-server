@@ -29,6 +29,10 @@ import {
   cancelDeletionRequest,
   resolveDeletionRequestHandler,
   requestDataExport,
+  completeOnboardingWizard,
+  dismissOnboardingChecklist,
+  getOnboardingChecklistCounts,
+  completeChecklistItem,
 } from "../controllers/account-controller.js";
 import {
   getNotificationPreferences,
@@ -143,6 +147,12 @@ router.post(
   requireRoles("ADMIN", "SUPER_ADMIN"),
   resolveDeletionRequestHandler
 );
+
+// Onboarding
+router.patch("/onboarding/complete-wizard", authenticate, completeOnboardingWizard);
+router.patch("/onboarding/dismiss-checklist", authenticate, dismissOnboardingChecklist);
+router.get("/onboarding/checklist-counts", authenticate, getOnboardingChecklistCounts);
+router.patch("/onboarding/checklist-items", authenticate, completeChecklistItem);
 
 // GDPR data export (Art. 15/20)
 router.post("/request-data-export", authenticate, dataExportLimiter, requestDataExport);

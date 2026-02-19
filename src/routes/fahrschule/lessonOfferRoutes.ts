@@ -3,6 +3,7 @@ import {
   createLessonOfferHandler,
   getStudentLessonOffersHandler,
   getStudentLessonOffersCountHandler,
+  getInstructorLessonOffersHandler,
   acceptLessonOfferHandler,
   declineLessonOfferHandler,
 } from "@/controllers/fahrschule/bookingRequestController.js";
@@ -17,6 +18,9 @@ const lessonOfferRoutes = express.Router();
 
 // Get lesson offers count for student (must be before /:id route)
 lessonOfferRoutes.get("/count", authenticateAccount, getStudentLessonOffersCountHandler);
+
+// Get lesson offers sent by instructor (must be before /:id route)
+lessonOfferRoutes.get("/instructor", authenticateAccount, getInstructorLessonOffersHandler);
 
 // Get lesson offers for a student
 lessonOfferRoutes.get("/", authenticateAccount, getStudentLessonOffersHandler);

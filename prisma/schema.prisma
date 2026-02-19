@@ -163,10 +163,18 @@ model Account {
   // Document Sign Sessions
   document_sign_sessions_issued DocumentSignSession[] @relation("DocumentSignSessionIssuedBy")
 
+  // Transfer Training Import verification
+  verified_transfer_imports TransferTrainingImport[] @relation("TransferImportVerifier")
+
   // Email Client relations
   email_account_access     EmailAccountAccess[]
   email_drafts             EmailDraft[]
   scheduled_emails         ScheduledEmail[]
+
+  // Onboarding
+  onboarding_completed_at          DateTime? @db.Timestamp(6)
+  onboarding_checklist_dismissed_at DateTime? @db.Timestamp(6)
+  onboarding_checklist_completed   Json?
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -376,7 +384,7 @@ model Student {
   postcode                   String                       @db.VarChar(10)
   registered_at              DateTime?                    @default(now())
   salutation                 String?                      @db.VarChar(10)
-  issue_type                 String?                      @db.VarChar(30)
+  issue_type                 IssueType?
   language                   String?                      @db.VarChar(50)
   citizenship                String?                      @db.VarChar(100)
   visual_aid                 Boolean?                     @default(false)
@@ -454,9 +462,68 @@ model Student {
   second_guardian_phone        String? @db.VarChar(50)
   second_guardian_relationship String? @db.VarChar(100)
 
+  // === REISSUANCE (Neuerteilung) fields ===
+  reissuance_sub_type  ReissuanceSubType?
+  sperrfrist_end       DateTime? @db.Date
+  mpu_required         Boolean   @default(false)
+  mpu_completed_at     DateTime? @db.Date
+  revocation_date      DateTime? @db.Date
+  revocation_authority String?   @db.VarChar(100)
+
+  // === SCHOOL_TRANSFER (Fahrschulwechsel) fields ===
+  previous_school_name         String?  @db.VarChar(200)
+  previous_school_city         String?  @db.VarChar(100)
+  transfer_certificate_date    DateTime? @db.Date
+  transfer_certificate_file_id String?
+  previous_application_ref     String?  @db.VarChar(50)
+
+  // === CLASS_UPGRADE (Aufstieg) fields ===
+  upgrade_from_class_id   String?
+  upgrade_holding_since   DateTime? @db.Date
+  upgrade_qualifies_short Boolean   @default(false)
+
+  // === KEY_NUMBER (Schlüsselzahl) fields ===
+  key_number_type KeyNumberType?
+
+  // === RENEWAL (Verlängerung) fields ===
+  renewal_expiry_date DateTime? @db.Date
+
+  // === PROFESSIONAL_QUALIFICATION (BKrFQG) fields ===
+  prof_qual_type              ProfessionalQualificationType?
+  prof_qual_modules_completed Int @default(0)
+
+  // === Registration type relations ===
+  transfer_certificate_file File?  @relation("TransferCertificateFile", fields: [transfer_certificate_file_id], references: [id])
+  upgrade_from_class        Class? @relation("UpgradeFromClass", fields: [upgrade_from_class_id], references: [id])
+  transfer_training_imports TransferTrainingImport[]
+
   // Analytics indexes
   @@index([created_at, branch_id])
   @@index([status, branch_id])
+}
+
+// Tracks training hours completed at a previous driving school (for Fahrschulwechsel)
+model TransferTrainingImport {
+  id              String            @id @default(uuid()) @db.VarChar(36)
+  student_id      String            @db.VarChar(10)
+  class_id        String            @db.VarChar(50)
+  training_type   TrainingHoursType
+  hours_completed Int
+  verified        Boolean           @default(false)
+  verified_by     String?
+  verified_at     DateTime?         @db.Timestamp(6)
+  notes           String?           @db.VarChar(500)
+  created_at      DateTime          @default(now()) @db.Timestamp(6)
+  updated_at      DateTime          @updatedAt @db.Timestamp(6)
+  deleted_at      DateTime?         @db.Timestamp(6)
+
+  student  Student  @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  class    Class    @relation(fields: [class_id], references: [id])
+  verifier Account? @relation("TransferImportVerifier", fields: [verified_by], references: [id])
+
+  @@unique([student_id, class_id, training_type])
+  @@index([student_id])
+  @@map("transfer_training_imports")
 }
 
 model Availability {
@@ -660,6 +727,7 @@ model File {
   issue_report_screenshots              IssueReport[]                 @relation("IssueReportScreenshot")
   standalone_invoice_pdfs               StandaloneInvoice[]           @relation("StandaloneInvoicePdf")
   business_branding_logos               BusinessBranding[]            @relation("BusinessBrandingLogo")
+  transfer_certificate_students         Student[]                     @relation("TransferCertificateFile")
 }
 
 model FeaturedImage {
@@ -845,6 +913,8 @@ model Class {
   trainingCourses      TrainingCourse[]         @relation("ClassToTrainingCourse")
   vehicles             Vehicle[]                @relation("ClassToVehicle")
   cost_estimates       CostEstimate[]
+  upgrade_students     Student[]                @relation("UpgradeFromClass")
+  transfer_imports     TransferTrainingImport[]
 }
 
 model TrainingCourse {
@@ -2627,6 +2697,9 @@ enum ComplianceDocumentType {
   EYE_TEST_GROUP2
   MEDICAL_EXAM
   BIOMETRIC_PHOTO
+  MPU_CERTIFICATE      // For REISSUANCE
+  TRANSFER_CERTIFICATE // Ausbildungsbescheinigung for SCHOOL_TRANSFER
+  MEDICAL_RENEWAL      // Medical cert for C/D RENEWAL
 }
 
 enum ComplianceDocumentStatus {
@@ -2640,6 +2713,7 @@ enum ComplianceDocumentStatus {
 enum ExamType {
   THEORY
   PRACTICAL
+  IHK // Industry exam for PROFESSIONAL_QUALIFICATION
 }
 
 enum ExamResult {
@@ -2801,6 +2875,38 @@ enum StudentRequestRejection {
 enum TwoFactorMethod {
   TOTP
   EMAIL
+}
+
+// ==========================================
+// Student Registration Type Enums
+// ==========================================
+
+enum IssueType {
+  FIRST_ISSUE                // Erstausfertigung — first-time license
+  EXTENSION                  // Erweiterung — adding a new class
+  CONVERSION                 // Umschreibung — foreign license conversion
+  REISSUANCE                 // Neuerteilung — reissuance after revocation
+  SCHOOL_TRANSFER            // Fahrschulwechsel — transfer from another school
+  CLASS_UPGRADE              // Aufstieg — stepped motorcycle upgrade (A1→A2→A)
+  KEY_NUMBER                 // Schlüsselzahl — B196, B96
+  RENEWAL                    // Verlängerung — renewal of time-limited C/D
+  PROFESSIONAL_QUALIFICATION // BKrFQG — professional driver qualification
+}
+
+enum ReissuanceSubType {
+  COURT_REVOCATION           // Nach gerichtlichem Entzug (DUI etc.)
+  ADMINISTRATIVE_REVOCATION  // Nach behördlichem Entzug (points etc.)
+  VOLUNTARY_SURRENDER        // Nach freiwilligem Verzicht
+}
+
+enum KeyNumberType {
+  B196 // 125cc motorcycle (4 theory + 5 practical, NO exam)
+  B96  // Heavier trailer (1-day course, NO exam)
+}
+
+enum ProfessionalQualificationType {
+  INITIAL_QUALIFICATION // Grundqualifikation — 140h training
+  REFRESHER             // Weiterbildung — 35h refresher (5 modules × 7h)
 }
 
 // ==========================================
