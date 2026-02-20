@@ -253,6 +253,11 @@ jest.unstable_mockModule("@aws-sdk/s3-request-presigner", () => ({
   getSignedUrl: jest.fn().mockResolvedValue("https://s3.example.com/presigned-url"),
 }));
 
+// Mock pdf signature service
+jest.unstable_mockModule("../../../src/services/pdf-signature-service.js", () => ({
+  getAllSignaturePlaceholders: jest.fn().mockReturnValue([{ type: "student", width: 150, height: 75 }]),
+}));
+
 // Mock config env
 jest.unstable_mockModule("../../../src/config/env.js", () => ({
   env: {
@@ -1235,7 +1240,7 @@ describe("DocumentService", () => {
           where: expect.objectContaining({
             student_id: "student-1",
             signature_required: true,
-            status: { not: StudentDocumentStatus.SIGNED },
+            status: { notIn: [StudentDocumentStatus.SIGNED, StudentDocumentStatus.ARCHIVED] },
           }),
         })
       );

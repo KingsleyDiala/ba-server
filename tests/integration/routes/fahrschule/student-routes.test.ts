@@ -87,6 +87,27 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/studentControll
   getStudentInvoicesController: mockGetStudentInvoices,
   getStudentInvoicePdfController: mockGetStudentInvoicePdf,
   getStudentProgressController: mockGetStudentProgress,
+  getTransferImportsController: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
+  verifyTransferImportController: jest.fn((req: any, res: any) => res.json({ success: true })),
+}));
+
+// Mock excuse letter controller
+jest.unstable_mockModule("../../../../src/controllers/fahrschule/excuse-letter-controller.js", () => ({
+  __esModule: true,
+  generateExcuseLetterController: jest.fn((req: any, res: any) => res.json({ success: true })),
+  getStudentAppointmentsController: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
+  previewExcuseLetterController: jest.fn((req: any, res: any) => res.json({ success: true })),
+  sendExcuseLetterController: jest.fn((req: any, res: any) => res.json({ success: true })),
+}));
+
+// Mock ausbildungsnachweis controller
+jest.unstable_mockModule("../../../../src/controllers/fahrschule/ausbildungsnachweis-controller.js", () => ({
+  __esModule: true,
+  generateAusbildungsnachweisController: jest.fn((req: any, res: any) => res.json({ success: true })),
+  getStudentTrainingDataController: jest.fn((req: any, res: any) => res.json({ success: true, data: {} })),
+  previewAusbildungsnachweisController: jest.fn((req: any, res: any) => res.json({ success: true })),
+  sendAusbildungsnachweisController: jest.fn((req: any, res: any) => res.json({ success: true })),
+  getStudentLicenseClassesController: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
 }));
 
 // Mock validators
