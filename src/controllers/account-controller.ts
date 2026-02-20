@@ -93,6 +93,44 @@ function getRefreshTokenExpiry(isMobile: boolean): number {
   return isMobile ? REFRESH_TOKEN_EXPIRY_MOBILE : REFRESH_TOKEN_EXPIRY_WEB;
 }
 
+/**
+ * Fetch first_name and last_name from the entity table (User, Student, DrivingInstructor)
+ */
+async function getEntityName(
+  entityType: string,
+  entityId: string
+): Promise<{ first_name: string; last_name: string } | null> {
+  try {
+    switch (entityType) {
+      case "USER": {
+        const user = await prisma.user.findUnique({
+          where: { id: entityId },
+          select: { first_name: true, last_name: true },
+        });
+        return user;
+      }
+      case "STUDENT": {
+        const student = await prisma.student.findUnique({
+          where: { id: entityId },
+          select: { first_name: true, last_name: true },
+        });
+        return student;
+      }
+      case "INSTRUCTOR": {
+        const instructor = await prisma.drivingInstructor.findUnique({
+          where: { id: entityId },
+          select: { first_name: true, last_name: true },
+        });
+        return instructor;
+      }
+      default:
+        return null;
+    }
+  } catch {
+    return null;
+  }
+}
+
 // Request body interfaces
 interface RegisterAccountBody {
   email: string;
@@ -367,6 +405,7 @@ const loginAccount = expressAsyncHandler(
                 email: account.email,
                 entity_type: account.entity_type,
                 entity_id: account.entity_id,
+                onboarding_completed_at: account.onboarding_completed_at,
               },
               partialToken: partialTokenResult.partialToken,
               expiresAt: partialTokenResult.expiresAt.toISOString(),
@@ -404,6 +443,7 @@ const loginAccount = expressAsyncHandler(
                 email: account.email,
                 entity_type: account.entity_type,
                 entity_id: account.entity_id,
+                onboarding_completed_at: account.onboarding_completed_at,
               },
               partialToken: partialTokenResult.partialToken,
               expiresAt: partialTokenResult.expiresAt.toISOString(),
@@ -426,6 +466,9 @@ const loginAccount = expressAsyncHandler(
       // Set tokens and device ID as HTTP-only cookies
       setTokenCookies(res, loginData.tokens, loginData.device_session.device_id, { isMobile });
 
+      // Get entity name for personalization
+      const entityName = await getEntityName(account.entity_type, account.entity_id);
+
       res.status(200).json({
         success: true,
         message: rm.auth.loginSuccess(),
@@ -437,6 +480,13 @@ const loginAccount = expressAsyncHandler(
             entity_id: account.entity_id,
             is_active: account.is_active,
             email_verified: account.email_verified,
+            onboarding_completed_at: account.onboarding_completed_at,
+            onboarding_checklist_dismissed_at: account.onboarding_checklist_dismissed_at,
+            onboarding_checklist_completed: account.onboarding_checklist_completed,
+            ...(entityName && {
+              first_name: entityName.first_name,
+              last_name: entityName.last_name,
+            }),
           },
           permissions,
           tokenInfo: {
@@ -1232,10 +1282,11 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
         const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
         const { account } = await verifyAccessToken(accessToken);
 
-        // Get user permissions and roles
+        // Get user permissions, roles, and entity name
         const permissions = await getAccountPermissions(account.id);
         const accountRolesData = await getAccountRolesService(account.id);
         const roles = accountRolesData?.roles?.map((r: any) => r.name) ?? [];
+        const entityName = await getEntityName(account.entity_type, account.entity_id);
 
         // Access token is valid, return user data
         res.status(200).json({
@@ -1249,6 +1300,13 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
               entity_id: account.entity_id,
               is_active: account.is_active,
               email_verified: account.email_verified,
+              onboarding_completed_at: account.onboarding_completed_at,
+              onboarding_checklist_dismissed_at: account.onboarding_checklist_dismissed_at,
+              onboarding_checklist_completed: account.onboarding_checklist_completed,
+              ...(entityName && {
+                first_name: entityName.first_name,
+                last_name: entityName.last_name,
+              }),
               roles,
             },
             permissions,
@@ -1294,10 +1352,11 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
       const { verifyAccessToken } = await import("../services/db/auth/token-service.js");
       const { account } = await verifyAccessToken(newTokens.accessToken);
 
-      // Get user permissions and roles
+      // Get user permissions, roles, and entity name
       const permissions = await getAccountPermissions(account.id);
       const accountRolesData = await getAccountRolesService(account.id);
       const roles = accountRolesData?.roles?.map((r: any) => r.name) ?? [];
+      const entityName = await getEntityName(account.entity_type, account.entity_id);
 
       res.status(200).json({
         success: true,
@@ -1310,6 +1369,12 @@ const validateSession = expressAsyncHandler(async (req: Request, res: Response) 
             entity_id: account.entity_id,
             is_active: account.is_active,
             email_verified: account.email_verified,
+            onboarding_completed_at: account.onboarding_completed_at,
+            onboarding_checklist_dismissed_at: account.onboarding_checklist_dismissed_at,
+            ...(entityName && {
+              first_name: entityName.first_name,
+              last_name: entityName.last_name,
+            }),
             roles,
           },
           permissions,
@@ -1857,6 +1922,109 @@ const requestDataExport = expressAsyncHandler(async (req: Request, res: Response
   });
 });
 
+// Complete onboarding wizard
+const completeOnboardingWizard = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const account = req.account;
+
+  await prisma.account.update({
+    where: { id: account.id },
+    data: { onboarding_completed_at: new Date() },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: language === "de" ? "Onboarding abgeschlossen." : "Onboarding completed.",
+  });
+});
+
+// Dismiss onboarding checklist
+const dismissOnboardingChecklist = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const account = req.account;
+
+  await prisma.account.update({
+    where: { id: account.id },
+    data: { onboarding_checklist_dismissed_at: new Date() },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: language === "de" ? "Checkliste ausgeblendet." : "Checklist dismissed.",
+  });
+});
+
+// Get lightweight counts for onboarding checklist
+const getOnboardingChecklistCounts = expressAsyncHandler(async (_req: Request, res: Response) => {
+  const [companySettings, branchCount, instructorCount, studentCount, vehicleCount, classCount] =
+    await Promise.all([
+      prisma.companySettings.findFirst({ select: { company_name: true } }),
+      prisma.branch.count({ where: { deleted_at: null } }),
+      prisma.drivingInstructor.count({ where: { deleted_at: null } }),
+      prisma.student.count({ where: { deleted_at: null } }),
+      prisma.vehicle.count({ where: { deleted_at: null } }),
+      prisma.class.count({ where: { deleted_at: null } }),
+    ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      hasCompanySettings: !!companySettings?.company_name,
+      hasBranches: branchCount > 0,
+      hasInstructors: instructorCount > 0,
+      hasStudents: studentCount > 0,
+      hasVehicles: vehicleCount > 0,
+      hasClasses: classCount > 0,
+    },
+  });
+});
+
+// Mark a checklist item as permanently complete
+const completeChecklistItem = expressAsyncHandler(async (req: Request, res: Response) => {
+  const account = req.account;
+  const { items } = req.body as { items: string[] };
+
+  if (!items || !Array.isArray(items) || items.length === 0) {
+    res.status(400).json({ success: false, message: "items array is required" });
+    return;
+  }
+
+  const validKeys = [
+    "companySettings",
+    "createBranch",
+    "addInstructor",
+    "addStudent",
+    "addVehicle",
+    "setupClass",
+  ];
+  const filteredItems = items.filter(key => validKeys.includes(key));
+
+  if (filteredItems.length === 0) {
+    res.status(400).json({ success: false, message: "No valid checklist keys provided" });
+    return;
+  }
+
+  // Merge with existing completed items
+  const existing = (account.onboarding_checklist_completed as Record<string, string> | null) || {};
+  const now = new Date().toISOString();
+  const updated = { ...existing };
+  for (const key of filteredItems) {
+    if (!updated[key]) {
+      updated[key] = now;
+    }
+  }
+
+  await prisma.account.update({
+    where: { id: account.id },
+    data: { onboarding_checklist_completed: updated },
+  });
+
+  res.status(200).json({
+    success: true,
+    data: { onboarding_checklist_completed: updated },
+  });
+});
+
 export {
   registerAccount,
   loginAccount,
@@ -1888,4 +2056,8 @@ export {
   cancelDeletionRequest,
   resolveDeletionRequestHandler,
   requestDataExport,
+  completeOnboardingWizard,
+  dismissOnboardingChecklist,
+  getOnboardingChecklistCounts,
+  completeChecklistItem,
 };

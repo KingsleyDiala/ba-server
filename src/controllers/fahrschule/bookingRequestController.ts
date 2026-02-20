@@ -13,6 +13,7 @@ import {
   declineLessonOffer,
   getStudentLessonOffers,
   getStudentLessonOffersCount,
+  getInstructorLessonOffers,
   createRescheduleRequest,
   approveRescheduleRequest,
   rejectRescheduleRequest,
@@ -828,6 +829,41 @@ const getStudentLessonOffersCountHandler: RequestHandler = asyncHandler(async (r
     res.status(200).json({
       success: true,
       data: { count },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get lesson offers sent by the instructor
+ * @route GET /api/v1/fahrschule/lesson-offers/instructor
+ * @access Private (Instructor only)
+ */
+const getInstructorLessonOffersHandler: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+
+    const instructorId = (req as any).account?.entity_id;
+    if (!instructorId) {
+      res.status(401).json({
+        success: false,
+        message: rm.error.auth.authenticationRequired(),
+      });
+      return;
+    }
+
+    const status = req.query.status as string | undefined;
+    const result = await getInstructorLessonOffers(instructorId, {
+      status: status as any,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      total: result.total,
+      counts: result.counts,
     });
   } catch (error) {
     next(error);
@@ -1761,6 +1797,7 @@ export {
   createLessonOfferHandler,
   getStudentLessonOffersHandler,
   getStudentLessonOffersCountHandler,
+  getInstructorLessonOffersHandler,
   acceptLessonOfferHandler,
   declineLessonOfferHandler,
   // Reschedule request handlers

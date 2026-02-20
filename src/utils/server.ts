@@ -1,3 +1,6 @@
+// IMPORTANT: env must be imported FIRST to load environment variables (including DB_ENV overlays)
+// before any route/service modules that instantiate PrismaClient at module scope
+import { env } from "@/config/env.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -45,12 +48,9 @@ import {
   benefactorConfigRoutes,
 } from "@/routes/fahrschule/benefactor-config-routes.js";
 import { errorHandler, notFound } from "@/middleware/errorMiddleware.js";
-import * as dotenv from "dotenv";
-import path from "path";
 import invoiceRoutes from "@/routes/fahrschule/invoice-routes.js";
 import fileUploadRouter from "@/routes/fahrschule/files-routes.js";
 import featuredImageRouter from "@/routes/fahrschule/featured-image-routes.js";
-import { env } from "@/config/env.js";
 import documentRoutes from "@/routes/document-routes.js";
 import documentSignSessionRoutes from "@/routes/document-sign-session-routes.js";
 import auditRoutes from "@/routes/audit-routes.js";
@@ -75,12 +75,8 @@ import emailRoutes from "@/routes/email-routes.js";
 import qrAttendanceRoutes from "@/routes/fahrschule/qrAttendanceRoutes.js";
 
 export function createServer() {
-  // Load environment variables - use .env.test for test environment
-  if (process.env.NODE_ENV === "test") {
-    dotenv.config({ path: path.resolve(process.cwd(), ".env.test") });
-  } else {
-    dotenv.config();
-  }
+  // Environment variables are loaded by @/config/env.ts (imported at top of file)
+  // including DB_ENV overlays for database switching
   const app = express();
 
   // Trust proxy configuration for cloud deployments (Render, AWS, nginx, etc.)

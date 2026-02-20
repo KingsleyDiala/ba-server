@@ -6,7 +6,16 @@ import path from "path";
 if (process.env.NODE_ENV === "test") {
   dotenv.config({ path: path.resolve(process.cwd(), ".env.test") });
 } else {
+  // Load base .env first
   dotenv.config();
+
+  // Overlay with database-specific env file if DB_ENV is set
+  // Usage: DB_ENV=staging pnpm dev → loads .env.staging to override REMOTE_DATABASE_URL
+  if (process.env.DB_ENV) {
+    const overlayPath = path.resolve(process.cwd(), `.env.${process.env.DB_ENV}`);
+    dotenv.config({ path: overlayPath, override: true });
+    console.log(`[env] Loaded database overlay: .env.${process.env.DB_ENV}`);
+  }
 }
 
 const envSchema = z.object({

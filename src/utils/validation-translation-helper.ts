@@ -151,6 +151,7 @@ export function createValidationMessages(language: string = "en") {
       postcodeMax: (max: number) => t("student.postcode_max", { max }),
       salutationMax: (max: number) => t("student.salutation_max", { max }),
       issueTypeMax: (max: number) => t("student.issue_type_max", { max }),
+      issueTypeInvalid: () => t("student.issue_type_invalid"),
       languageMax: (max: number) => t("student.language_max", { max }),
       citizenshipMax: (max: number) => t("student.citizenship_max", { max }),
       extraPersonalInfoMax: (max: number) => t("student.extra_personal_info_max", { max }),
@@ -160,6 +161,18 @@ export function createValidationMessages(language: string = "en") {
       testCenterMax: (max: number) => t("student.test_center_max", { max }),
       titleMax: (max: number) => t("student.title_max", { max }),
       countryMax: (max: number) => t("student.country_max", { max }),
+      // Registration type-specific validation
+      reissuanceSubTypeRequired: () => t("student.reissuance_sub_type_required"),
+      sperrfristNotExpired: (date: string) => t("student.sperrfrist_not_expired", { date }),
+      mpuRequiredNotCompleted: () => t("student.mpu_required_not_completed"),
+      previousSchoolRequired: () => t("student.previous_school_required"),
+      upgradeSourceRequired: () => t("student.upgrade_source_required"),
+      upgradeHoldingSinceRequired: () => t("student.upgrade_holding_since_required"),
+      upgradeSourceNotMotorcycle: () => t("student.upgrade_source_not_motorcycle"),
+      keyNumberTypeRequired: () => t("student.key_number_type_required"),
+      renewalExpiryRequired: () => t("student.renewal_expiry_required"),
+      profQualTypeRequired: () => t("student.prof_qual_type_required"),
+      b196AgeRequirement: () => t("student.b196_age_requirement"),
     },
 
     // Class messages

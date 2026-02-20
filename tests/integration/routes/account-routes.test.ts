@@ -124,6 +124,30 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   requestDataExport: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, message: "Data export requested" })
   ),
+  // Onboarding functions
+  completeOnboardingWizard: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Onboarding completed" })
+  ),
+  dismissOnboardingChecklist: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Checklist dismissed" })
+  ),
+  getOnboardingChecklistCounts: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: {} })
+  ),
+  completeChecklistItem: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Checklist item completed" })
+  ),
+}));
+
+// Mock notification preference controller
+jest.unstable_mockModule("../../../src/controllers/notification-preference-controller.js", () => ({
+  __esModule: true,
+  getNotificationPreferences: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, data: {} })
+  ),
+  updateNotificationPreferences: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Preferences updated" })
+  ),
 }));
 
 // Mock middleware

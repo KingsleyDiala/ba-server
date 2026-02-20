@@ -116,7 +116,19 @@
     "return_number_max": "Rückgabenummer darf nicht länger als {{max}} Zeichen sein",
     "test_center_max": "Prüfungszentrum darf nicht länger als {{max}} Zeichen sein",
     "title_max": "Titel darf nicht länger als {{max}} Zeichen sein",
-    "country_max": "Land darf nicht länger als {{max}} Zeichen sein"
+    "country_max": "Land darf nicht länger als {{max}} Zeichen sein",
+    "issue_type_invalid": "Ungültige Ausbildungsart",
+    "reissuance_sub_type_required": "Art der Neuerteilung ist erforderlich",
+    "sperrfrist_not_expired": "Die Sperrfrist ist noch nicht abgelaufen (bis {{date}})",
+    "mpu_required_not_completed": "MPU-Begutachtung ist erforderlich, wurde aber noch nicht abgeschlossen",
+    "previous_school_required": "Name der bisherigen Fahrschule ist für den Fahrschulwechsel erforderlich",
+    "upgrade_source_required": "Ausgangsklasse ist für den Aufstieg erforderlich",
+    "upgrade_holding_since_required": "Besitzdatum ist für den Aufstieg erforderlich",
+    "upgrade_source_not_motorcycle": "Ausgangsklasse muss eine Motorradklasse (A, A1, A2, AM) für den Aufstieg sein",
+    "key_number_type_required": "Schlüsselzahl-Typ (B196/B96) ist erforderlich",
+    "renewal_expiry_required": "Ablaufdatum des aktuellen Führerscheins ist für die Verlängerung erforderlich",
+    "prof_qual_type_required": "Art der Berufskraftfahrerqualifikation ist erforderlich",
+    "b196_age_requirement": "B196 erfordert ein Mindestalter von 25 Jahren und den Besitz der Klasse B seit mindestens 5 Jahren"
   },
   "class": {
     "at_least_one_required": "Mindestens eine Klasse ist erforderlich"

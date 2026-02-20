@@ -41,6 +41,7 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/bookingRequestC
   createLessonOfferHandler: mockCreateOffer,
   getStudentLessonOffersHandler: mockGetOffers,
   getStudentLessonOffersCountHandler: mockGetOffersCount,
+  getInstructorLessonOffersHandler: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
   acceptLessonOfferHandler: mockAcceptOffer,
   declineLessonOfferHandler: mockDeclineOffer,
 }));

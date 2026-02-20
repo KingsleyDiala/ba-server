@@ -21,6 +21,8 @@ import {
   getStudentInvoicesController,
   getStudentInvoicePdfController,
   getStudentProgressController,
+  getTransferImportsController,
+  verifyTransferImportController,
 } from "@/controllers/fahrschule/studentController.js";
 import {
   generateExcuseLetterController,
@@ -324,6 +326,27 @@ studentRoutes.post(
   authenticateAccount,
   authorizeAccountPermissions("CREATE_DOCUMENTS"),
   asRequestHandler(sendAusbildungsnachweisController)
+);
+
+// =================================================================
+// Transfer Training Imports (Fahrschulwechsel)
+// =================================================================
+
+// Get transfer training imports for a student
+studentRoutes.get(
+  "/:id/transfer-imports",
+  authenticateAccount,
+  authorizeAccountPermissions("READ_STUDENTS"),
+  asRequestHandler(getTransferImportsController)
+);
+
+// Verify/reject a transfer training import
+studentRoutes.patch(
+  "/:id/transfer-imports/:importId/verify",
+  authenticateAccount,
+  authorizeAccountPermissions("UPDATE_STUDENTS"),
+  auditLogMiddleware("TransferTrainingImport"),
+  asRequestHandler(verifyTransferImportController)
 );
 
 export default studentRoutes;
