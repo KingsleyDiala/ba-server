@@ -2,7 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { seedTaxAndPricing } from "./tax-and-pricing.js";
 import { seedRolesAndPermissions } from "./roles-and-permissions.js";
 import { seedLicenseClasses } from "./classes.js";
-import { seedBranchesAndVehicles } from "./branches-and-vehicles.js";
+
 import { seedPaymentMethods } from "./payment-methods.js";
 import { seedDocumentLayoutConfig } from "./document-layout-config.js";
 import { seedTrainingHoursData } from "./training-hours.js";
@@ -35,22 +35,19 @@ export async function runAllSeeds() {
     console.log("\n4. Seeding payment methods...");
     await seedPaymentMethods();
 
-    console.log("\n5. Seeding branches and vehicles...");
-    await seedBranchesAndVehicles();
-
-    console.log("\n6. Seeding document layout configuration...");
+    console.log("\n5. Seeding document layout configuration...");
     await seedDocumentLayoutConfig();
 
-    console.log("\n7. Seeding training hours (regulatory requirements)...");
+    console.log("\n6. Seeding training hours (regulatory requirements)...");
     await seedTrainingHoursData();
 
-    console.log("\n8. Seeding default price list...");
+    console.log("\n7. Seeding default price list...");
     await seedDefaultPriceList();
 
-    console.log("\n9. Seeding data retention configurations...");
+    console.log("\n8. Seeding data retention configurations...");
     await seedDataRetentionConfigs();
 
-    console.log("\n10. Seeding document templates...");
+    console.log("\n9. Seeding document templates...");
     await seedDocumentTemplates();
 
     console.log("\n==========================================");
@@ -82,8 +79,6 @@ async function printSummary() {
       prisma.role.count(),
       prisma.permission.count(),
       prisma.class.count({ where: { is_active: true } }),
-      prisma.branch.count({ where: { is_active: true } }),
-      prisma.vehicle.count(),
       prisma.trainingHours.count(),
       prisma.priceList.count({ where: { deleted_at: null } }),
       prisma.priceListItem.count({ where: { deleted_at: null } }),
@@ -96,8 +91,6 @@ async function printSummary() {
       roles,
       permissions,
       licenseClasses,
-      activeBranches,
-      vehicles,
       trainingHours,
       priceLists,
       priceListItems,
@@ -109,8 +102,6 @@ async function printSummary() {
     console.log(`Roles: ${roles}`);
     console.log(`Permissions: ${permissions}`);
     console.log(`License Classes: ${licenseClasses}`);
-    console.log(`Active Branches: ${activeBranches}`);
-    console.log(`Vehicles: ${vehicles}`);
     console.log(`Training Hours Configs: ${trainingHours}`);
     console.log(`Price Lists: ${priceLists}`);
     console.log(`Price List Items: ${priceListItems}`);

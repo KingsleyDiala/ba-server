@@ -123,6 +123,40 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/studentLessonsC
   rejectCancellationRequestHandler: mockRejectCancellation,
 }));
 
+// Mock student-instructor request controller
+jest.unstable_mockModule("../../../../src/controllers/fahrschule/studentInstructorRequestController.js", () => ({
+  __esModule: true,
+  getAvailableStudents: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
+  createRequest: jest.fn((req: any, res: any) => res.status(201).json({ success: true })),
+  getIncoming: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
+  getOutgoing: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
+  getCounts: jest.fn((req: any, res: any) => res.json({ success: true, data: {} })),
+  approve: jest.fn((req: any, res: any) => res.json({ success: true })),
+  reject: jest.fn((req: any, res: any) => res.json({ success: true })),
+  cancel: jest.fn((req: any, res: any) => res.json({ success: true })),
+}));
+
+// Mock instructor student note controller
+jest.unstable_mockModule("../../../../src/controllers/fahrschule/instructorStudentNoteController.js", () => ({
+  __esModule: true,
+  getStudentNotesHandler: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
+  getStudentNotesCountHandler: jest.fn((req: any, res: any) => res.json({ success: true, count: 0 })),
+  getNoteByIdHandler: jest.fn((req: any, res: any) => res.json({ success: true, data: {} })),
+  createNoteHandler: jest.fn((req: any, res: any) => res.status(201).json({ success: true })),
+  updateNoteHandler: jest.fn((req: any, res: any) => res.json({ success: true })),
+  deleteNoteHandler: jest.fn((req: any, res: any) => res.json({ success: true })),
+}));
+
+// Mock instructor mobile settings controller
+jest.unstable_mockModule("../../../../src/controllers/fahrschule/instructorMobileSettingsController.js", () => ({
+  __esModule: true,
+  getMobileSettings: jest.fn((req: any, res: any) => res.json({ success: true, data: {} })),
+  updateMobileSettings: jest.fn((req: any, res: any) => res.json({ success: true })),
+  revokeAllMobileSessions: jest.fn((req: any, res: any) => res.json({ success: true })),
+  revokeMobileSession: jest.fn((req: any, res: any) => res.json({ success: true })),
+  getMobileRestrictions: jest.fn((req: any, res: any) => res.json({ success: true, data: {} })),
+}));
+
 // Mock validators
 jest.unstable_mockModule("../../../../src/middleware/validators/fahrschule/instructorValidationMiddleware.js", () => ({
   __esModule: true,
@@ -183,6 +217,7 @@ jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js"
   __esModule: true,
   authenticateAccount: mockAuthenticateAccount,
   authorizeAccountPermissions: mockAuthorizePermissions,
+  requireEntityOwnerOrPermission: jest.fn(() => (req: any, res: any, next: any) => next()),
 }));
 
 describe("Instructor Routes Integration Tests", () => {

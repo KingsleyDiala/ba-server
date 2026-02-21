@@ -34,6 +34,7 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/bookingRequest.
   declineLessonOffer: jest.fn() as jest.Mock<any>,
   getStudentLessonOffers: jest.fn() as jest.Mock<any>,
   getStudentLessonOffersCount: jest.fn() as jest.Mock<any>,
+  getInstructorLessonOffers: jest.fn() as jest.Mock<any>,
   createRescheduleRequest: jest.fn() as jest.Mock<any>,
   approveRescheduleRequest: jest.fn() as jest.Mock<any>,
   rejectRescheduleRequest: jest.fn() as jest.Mock<any>,

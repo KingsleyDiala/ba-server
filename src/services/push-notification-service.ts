@@ -46,13 +46,19 @@ export interface PushNotificationResult {
 }
 
 /**
- * Validates if a token is a valid Expo push token
+ * Validates if a token is a valid push token (Expo or native device token)
+ * Accepts Expo push tokens (ExponentPushToken[...]) and native APNs/FCM tokens
  */
 export function isValidExpoPushToken(token: string | null | undefined): boolean {
   if (!token) {
     return false;
   }
-  return Expo.isExpoPushToken(token);
+  // Accept Expo push tokens
+  if (Expo.isExpoPushToken(token)) {
+    return true;
+  }
+  // Accept native device tokens (APNs hex strings, FCM alphanumeric strings)
+  return /^[a-zA-Z0-9:_-]{20,}$/.test(token);
 }
 
 /**
@@ -132,6 +138,7 @@ export async function sendPushNotification(
     }
 
     // Create messages for all valid tokens (multi-device)
+    // Always set channelId to "default" for Android so notifications use the app's channel
     const messages: ExpoPushMessage[] = validTokens.map(t => ({
       to: t.token,
       title: notification.title,
@@ -139,7 +146,7 @@ export async function sendPushNotification(
       data: notification.data,
       sound: notification.sound ?? "default",
       priority: notification.priority ?? "high",
-      channelId: notification.channelId,
+      channelId: notification.channelId ?? "default",
       badge: notification.badge,
     }));
 
@@ -290,7 +297,7 @@ export async function sendBulkPushNotifications(
           data: data.data,
           sound: data.sound ?? "default",
           priority: data.priority ?? "high",
-          channelId: data.channelId,
+          channelId: data.channelId ?? "default",
           badge: data.badge,
         });
         messageToAccount.push({ accountId, token: tokenInfo.token });
@@ -404,11 +411,12 @@ export async function getPushNotificationReceipts(
  */
 export const notificationTemplates = {
   bookingApproved: (_studentName: string, lessonDate: string, lessonTime: string) => ({
-    title: "Buchung bestätigt! ✅",
+    title: "Buchung bestätigt",
     body: `Deine Fahrstunde am ${lessonDate} um ${lessonTime} wurde bestätigt.`,
     data: {
       type: "booking_approved",
       entityType: "BookingRequest",
+      screen: "/(student)/requests-offers?tab=outgoing&status=approved",
     },
   }),
 
@@ -418,6 +426,7 @@ export const notificationTemplates = {
     data: {
       type: "booking_rejected",
       entityType: "BookingRequest",
+      screen: "/(student)/requests-offers?tab=outgoing&status=rejected",
     },
   }),
 
@@ -427,15 +436,17 @@ export const notificationTemplates = {
     data: {
       type: "booking_expired",
       entityType: "BookingRequest",
+      screen: "/(student)/requests-offers?tab=outgoing&status=expired",
     },
   }),
 
   newBookingRequest: (studentName: string, lessonDate: string, lessonTime: string) => ({
-    title: "Neue Buchungsanfrage 📅",
+    title: "Neue Buchungsanfrage",
     body: `${studentName} möchte am ${lessonDate} um ${lessonTime} eine Fahrstunde buchen.`,
     data: {
       type: "new_booking_request",
       entityType: "BookingRequest",
+      screen: "/(instructor)/requests-offers?tab=incoming&status=pending",
     },
   }),
 
@@ -444,7 +455,7 @@ export const notificationTemplates = {
     lessonTime: string,
     pickupLocation?: string
   ): PushNotificationData => ({
-    title: "Erinnerung: Fahrstunde morgen 🚗",
+    title: "Erinnerung: Fahrstunde morgen",
     body: pickupLocation
       ? `Morgen um ${lessonTime} – Abholort: ${pickupLocation}`
       : `Morgen um ${lessonTime}`,
@@ -469,26 +480,29 @@ export const notificationTemplates = {
     data: {
       type: "booking_cancelled",
       entityType: "BookingRequest",
+      screen: "/(instructor)/requests-offers?tab=incoming",
     },
   }),
 
   // Instructor-initiated lesson offer (sent to student)
   newLessonOffer: (instructorName: string, lessonDate: string, lessonTime: string) => ({
-    title: "Neues Fahrstundenangebot 🚗",
+    title: "Neues Fahrstundenangebot",
     body: `${instructorName} bietet dir eine Fahrstunde am ${lessonDate} um ${lessonTime} an.`,
     data: {
       type: "new_lesson_offer",
       entityType: "BookingRequest",
+      screen: "/(student)/requests-offers?tab=incoming&status=pending",
     },
   }),
 
   // Student accepted lesson offer (sent to instructor)
   lessonOfferAccepted: (studentName: string, lessonDate: string, lessonTime: string) => ({
-    title: "Angebot angenommen! ✅",
+    title: "Angebot angenommen",
     body: `${studentName} hat dein Fahrstundenangebot für ${lessonDate} um ${lessonTime} angenommen.`,
     data: {
       type: "lesson_offer_accepted",
       entityType: "BookingRequest",
+      screen: "/(instructor)/requests-offers?tab=outgoing&status=approved",
     },
   }),
 
@@ -499,6 +513,7 @@ export const notificationTemplates = {
     data: {
       type: "lesson_offer_declined",
       entityType: "BookingRequest",
+      screen: "/(instructor)/requests-offers?tab=outgoing&status=rejected",
     },
   }),
 
@@ -509,6 +524,7 @@ export const notificationTemplates = {
     data: {
       type: "lesson_offer_withdrawn",
       entityType: "BookingRequest",
+      screen: "/(student)/requests-offers?tab=incoming",
     },
   }),
 
@@ -520,21 +536,23 @@ export const notificationTemplates = {
     proposedDate: string,
     proposedTime: string
   ) => ({
-    title: "Verschiebungsanfrage 📅",
+    title: "Verschiebungsanfrage",
     body: `${instructorName} möchte deine Fahrstunde verschieben: ${originalDate} ${originalTime} → ${proposedDate} ${proposedTime}`,
     data: {
       type: "reschedule_request",
       entityType: "BookingRequest",
+      screen: "/(student)/requests-offers?tab=incoming&status=pending",
     },
   }),
 
   // Student approved reschedule (sent to instructor)
   rescheduleApproved: (studentName: string, proposedDate: string, proposedTime: string) => ({
-    title: "Verschiebung bestätigt! ✅",
+    title: "Verschiebung bestätigt",
     body: `${studentName} hat die Verschiebung auf ${proposedDate} um ${proposedTime} akzeptiert.`,
     data: {
       type: "reschedule_approved",
       entityType: "BookingRequest",
+      screen: "/(instructor)/requests-offers?tab=outgoing&status=approved",
     },
   }),
 
@@ -545,6 +563,7 @@ export const notificationTemplates = {
     data: {
       type: "reschedule_rejected",
       entityType: "BookingRequest",
+      screen: "/(instructor)/requests-offers?tab=outgoing&status=rejected",
     },
   }),
 
@@ -555,6 +574,7 @@ export const notificationTemplates = {
     data: {
       type: "reschedule_withdrawn",
       entityType: "BookingRequest",
+      screen: "/(student)/requests-offers?tab=incoming",
     },
   }),
 
@@ -565,6 +585,7 @@ export const notificationTemplates = {
     data: {
       type: "reschedule_expired",
       entityType: "BookingRequest",
+      screen: "/(instructor)/requests-offers?tab=outgoing&status=expired",
     },
   }),
 
@@ -614,11 +635,12 @@ export const notificationTemplates = {
     proposedDate: string,
     proposedTime: string
   ) => ({
-    title: "Verschiebungsanfrage 📅",
+    title: "Verschiebungsanfrage",
     body: `${studentName} möchte die Fahrstunde vom ${originalDate} ${originalTime} auf ${proposedDate} ${proposedTime} verschieben.`,
     data: {
       type: "student_reschedule_request",
       entityType: "BookingRequest",
+      screen: "/(instructor)/requests-offers?tab=incoming&status=pending",
     },
   }),
 
@@ -628,11 +650,12 @@ export const notificationTemplates = {
     proposedDate: string,
     proposedTime: string
   ) => ({
-    title: "Verschiebung genehmigt! ✅",
+    title: "Verschiebung genehmigt",
     body: `${instructorName} hat deine Verschiebungsanfrage genehmigt. Neuer Termin: ${proposedDate} um ${proposedTime}.`,
     data: {
       type: "student_reschedule_approved",
       entityType: "BookingRequest",
+      screen: "/(student)/requests-offers?tab=incoming&status=approved",
     },
   }),
 
@@ -647,6 +670,7 @@ export const notificationTemplates = {
     data: {
       type: "student_reschedule_rejected",
       entityType: "BookingRequest",
+      screen: "/(student)/requests-offers?tab=incoming&status=rejected",
     },
   }),
 
@@ -661,6 +685,7 @@ export const notificationTemplates = {
     data: {
       type: "student_reschedule_withdrawn",
       entityType: "BookingRequest",
+      screen: "/(instructor)/requests-offers?tab=incoming",
     },
   }),
 
@@ -670,7 +695,7 @@ export const notificationTemplates = {
 
   // Payment received - receipt generated (sent to student/benefactor)
   paymentReceived: (amount: string, newBalance: string): PushNotificationData => ({
-    title: "Zahlung erhalten! ✅",
+    title: "Zahlung erhalten",
     body: `${amount} € wurden deinem Konto gutgeschrieben. Neuer Kontostand: ${newBalance} €`,
     data: {
       type: "payment_received",

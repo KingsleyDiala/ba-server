@@ -1,4 +1,9 @@
-import { PrismaClient, VehicleStatus, TrainingHoursType, CreditRuleType } from "@prisma/client";
+import {
+  PrismaClient,
+  TrainingHoursType,
+  CreditRuleType,
+  EntityType,
+} from "@prisma/client";
 import {
   PERMISSIONS,
   PERMISSION_CATEGORIES,
@@ -6,8 +11,23 @@ import {
   ROLE_DEFINITIONS,
   getPermissionCategory,
 } from "../src/constants/rbac";
+import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
+
+// ============================================================================
+// SEED MODE CONFIGURATION
+// ============================================================================
+// SEED_MODE controls what gets seeded:
+//   "base"  = Only configuration/lookup data (safe for production)
+//   "demo"  = Base + demo entities + operational data (for staging/dev)
+//
+// SEED_ADMIN_EMAIL    = Admin account email (default: from env or fallback)
+// SEED_ADMIN_PASSWORD = Admin account password (default: "@nMeldung2022")
+// ============================================================================
+const SEED_MODE = process.env.SEED_MODE || "demo";
+const SEED_ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL || "dialakingsley2@gmail.com";
+const SEED_ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "@nMeldung2022";
 
 // ============================================================================
 // RBAC SEEDING (Roles & Permissions)
@@ -114,7 +134,7 @@ async function seedRolePermissions() {
       where: { role_id: role.id, deleted_at: null },
       select: { permission_id: true },
     });
-    const existingPermIds = new Set(existingMappings.map((m) => m.permission_id));
+    const existingPermIds = new Set(existingMappings.map(m => m.permission_id));
 
     // Add missing permissions
     for (const permName of roleDef.permissions) {
@@ -194,7 +214,7 @@ async function assignSuperAdminToAccount(email: string) {
   }
 
   const hasRole = account.account_roles.some(
-    (ar) => ar.role.name === "SUPER_ADMIN" && ar.deleted_at === null
+    ar => ar.role.name === "SUPER_ADMIN" && ar.deleted_at === null
   );
 
   if (hasRole) {
@@ -2219,7 +2239,7 @@ async function seedBranches() {
       name: "Artern Niederlassung",
       address: "Kachstedter Straße 4",
       city: "Artern",
-      postcode: "406556", // Note: This seems unusually long; typical German postcode is 5 digits (e.g., "06556")
+      postcode: "06556",
       country: "Deutschland",
       is_active: true,
     },
@@ -2279,208 +2299,6 @@ async function seedBranches() {
   }
 
   console.log("Branches seeded.");
-}
-
-async function seedVehicles() {
-  const vehiclesData = [
-    {
-      id: "88442",
-      name: "Anhänger",
-      license_plate: "BF II 4711",
-      chassis_no: "",
-      transmission: "Automatik",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "86218",
-      name: "Anhänger BE",
-      license_plate: "EF BA 45",
-      chassis_no: "",
-      transmission: "Schaltung",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "46460",
-      name: "Ford Focus (blau grau) 676",
-      license_plate: "EF BA 676",
-      chassis_no: "",
-      transmission: "Schaltung",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "76780",
-      name: "Ford Focus (blau-grau) 382",
-      license_plate: " EF BA 382",
-      chassis_no: "07",
-      transmission: "Schaltung",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "35923",
-      name: "Ford Focus (hellblau)",
-      license_plate: "EF BA 646",
-      chassis_no: "",
-      transmission: "Automatik",
-      status: VehicleStatus.IN_MAINTENANCE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "21544",
-      name: "Ford Focus 1",
-      license_plate: "EF BA 636",
-      chassis_no: "",
-      transmission: "Schaltung",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "70070",
-      name: "Ford Focus 626",
-      license_plate: "EF BA 626",
-      chassis_no: "",
-      transmission: "Schaltung",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "03480",
-      name: "Ford Focus Schalter 161",
-      license_plate: "EF BA 161",
-      chassis_no: "15",
-      transmission: "Schaltung",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "87126",
-      name: "Ford Focus Weiß",
-      license_plate: " EF BA 616",
-      chassis_no: "13",
-      transmission: "Automatik",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "79219",
-      name: "Ford Kuga",
-      license_plate: " EF BA 185",
-      chassis_no: "03",
-      transmission: "Automatik",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "42767",
-      name: "Ford Kuga Hybrid",
-      license_plate: "EF BA 242",
-      chassis_no: "",
-      transmission: "Automatik",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "43189",
-      name: "Honda",
-      license_plate: " EF CU 47",
-      chassis_no: "",
-      transmission: "Schaltung",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "54963",
-      name: "Honda A1",
-      license_plate: "EF CU 47",
-      chassis_no: "",
-      transmission: "Schaltung",
-      status: VehicleStatus.IN_MAINTENANCE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-    {
-      id: "19668",
-      name: "IVECO, 1A3C",
-      license_plate: "EF BA 923",
-      chassis_no: "16",
-      transmission: "Automatik",
-      status: VehicleStatus.ACTIVE,
-      created_at: new Date(),
-      deleted_at: null,
-      archived_at: null,
-      classes: [],
-    },
-  ];
-
-  // Upsert vehicles and their relationships
-  for (const vehicle of vehiclesData) {
-    await prisma.vehicle.upsert({
-      where: { id: vehicle.id },
-      update: {
-        name: vehicle.name,
-        license_plate: vehicle.license_plate,
-        chassis_no: vehicle.chassis_no,
-        transmission: vehicle.transmission,
-        status: vehicle.status,
-        created_at: vehicle.created_at,
-        deleted_at: vehicle.deleted_at,
-        archived_at: vehicle.archived_at,
-      },
-      create: {
-        id: vehicle.id,
-        name: vehicle.name,
-        license_plate: vehicle.license_plate,
-        chassis_no: vehicle.chassis_no,
-        transmission: vehicle.transmission,
-        status: vehicle.status,
-        created_at: vehicle.created_at,
-        deleted_at: vehicle.deleted_at,
-        archived_at: vehicle.archived_at,
-      },
-    });
-  }
-  console.log("Vehicles seeded successfully!");
 }
 
 // ============================================================================
@@ -2899,7 +2717,7 @@ async function seedLicensePrerequisites() {
         exam_min_age: prereq.examMinAge,
         min_months_held: prereq.minMonthsHeld > 0 ? prereq.minMonthsHeld : null,
         allows_bf17: prereq.allowsBf17,
-        description: prereq.notes,
+        notes: prereq.notes,
       },
     });
     created++;
@@ -3276,26 +3094,355 @@ async function seedDataRetentionConfigs() {
   console.log(`Data retention configs: ${created} created, ${updated} updated.`);
 }
 
+// ============================================================================
+// PHASE 2: ADMIN ACCOUNT CREATION
+// ============================================================================
+
+async function seedAdminAccount() {
+  console.log("\n=== Seeding Admin Account ===");
+
+  const adminEmail = SEED_ADMIN_EMAIL;
+  const adminPassword = SEED_ADMIN_PASSWORD;
+
+  // Check if account already exists
+  const existingAccount = await prisma.account.findUnique({
+    where: { email: adminEmail },
+  });
+
+  if (existingAccount) {
+    console.log(`Admin account ${adminEmail} already exists, skipping creation.`);
+    // Still ensure SUPER_ADMIN role is assigned
+    await assignSuperAdminToAccount(adminEmail);
+    return;
+  }
+
+  // Create User record
+  const user = await prisma.user.create({
+    data: {
+      first_name: "Admin",
+      last_name: "User",
+      email: adminEmail,
+      email_verified: new Date(),
+      status: "ACTIVE",
+    },
+  });
+
+  // Hash password
+  const hashedPassword = await bcrypt.hash(adminPassword, 12);
+
+  // Create Account record linked to the User
+  await prisma.account.create({
+    data: {
+      email: adminEmail,
+      password: hashedPassword,
+      is_active: true,
+      email_verified: true,
+      email_verified_at: new Date(),
+      entity_type: EntityType.USER,
+      entity_id: user.id,
+      userId: user.id,
+      provider: "local",
+    },
+  });
+
+  console.log(`Admin account created: ${adminEmail}`);
+
+  // Assign SUPER_ADMIN role
+  await assignSuperAdminToAccount(adminEmail);
+  console.log("=== Admin Account Seeding Complete ===\n");
+}
+
+// ============================================================================
+// PHASE 3: DEMO CONFIGURATION DATA (only in "demo" mode)
+// ============================================================================
+
+async function seedDemoPriceLists() {
+  console.log("\n=== Seeding Demo Price Lists ===");
+
+  // Check if a standard price list already exists
+  const existingPriceList = await prisma.priceList.findFirst({
+    where: { is_standard: true, deleted_at: null },
+  });
+  if (existingPriceList) {
+    console.log("Standard price list already exists, skipping.");
+    return;
+  }
+
+  // Find class B and its entry types
+  const classB = await prisma.class.findFirst({ where: { name: "B", deleted_at: null } });
+  const classA = await prisma.class.findFirst({ where: { name: "A", deleted_at: null } });
+  const classA2 = await prisma.class.findFirst({ where: { name: "A2", deleted_at: null } });
+  const classBE = await prisma.class.findFirst({ where: { name: "BE", deleted_at: null } });
+
+  if (!classB) {
+    console.log("Class B not found, skipping price lists.");
+    return;
+  }
+
+  // Find tax rates
+  const taxFree = await prisma.taxRate.findFirst({
+    where: { rate: 0, description: { contains: "§ 4" } },
+  });
+  const tax19 = await prisma.taxRate.findFirst({ where: { rate: 19 } });
+
+  if (!taxFree || !tax19) {
+    console.log("Tax rates not found, skipping price lists.");
+    return;
+  }
+
+  // Find entry types
+  const entryTypes = await prisma.priceListEntryType.findMany();
+  const typeMap = new Map(entryTypes.map(et => [et.name, et.id]));
+
+  // Create standard price list
+  const priceList = await prisma.priceList.create({
+    data: {
+      name: "Standard 2025",
+      is_standard: true,
+    },
+  });
+
+  // Realistic German driving school prices for Class B
+  const classBItems = [
+    { entryType: "Grundbetrag", mainPrice: 420.0, taxId: taxFree.id, desc: "Grundbetrag Klasse B" },
+    {
+      entryType: "Grundbetrag Erweiterung",
+      mainPrice: 280.0,
+      taxId: taxFree.id,
+      desc: "Grundbetrag Erweiterung",
+    },
+    {
+      entryType: "Lehrmaterial",
+      mainPrice: 89.0,
+      taxId: tax19.id,
+      desc: "Lehrmaterial (App + Buch)",
+    },
+    {
+      entryType: "PRACTICAL",
+      mainPrice: 62.0,
+      taxId: taxFree.id,
+      desc: "Übungsfahrstunde (45 Min.)",
+    },
+    {
+      entryType: "SPECIAL_RURAL",
+      mainPrice: 72.0,
+      taxId: taxFree.id,
+      desc: "Überlandfahrt (45 Min.)",
+    },
+    {
+      entryType: "SPECIAL_HIGHWAY",
+      mainPrice: 72.0,
+      taxId: taxFree.id,
+      desc: "Autobahnfahrt (45 Min.)",
+    },
+    {
+      entryType: "Nachtfahrt/Beleuchtungsfahrt",
+      mainPrice: 72.0,
+      taxId: taxFree.id,
+      desc: "Beleuchtungsfahrt (45 Min.)",
+    },
+    {
+      entryType: "Prüfungsfahrt",
+      mainPrice: 72.0,
+      taxId: taxFree.id,
+      desc: "Vorstellung zur praktischen Prüfung",
+    },
+    {
+      entryType: "Theoretische Prüfung",
+      mainPrice: 22.49,
+      taxId: tax19.id,
+      desc: "TÜV-Gebühr Theorieprüfung",
+    },
+    {
+      entryType: "Praktische Prüfung",
+      mainPrice: 116.93,
+      taxId: tax19.id,
+      desc: "TÜV-Gebühr praktische Prüfung",
+    },
+    {
+      entryType: "Sonstige/Fehlstunde",
+      mainPrice: 42.0,
+      taxId: taxFree.id,
+      desc: "Fehlstunde / verspäte Absage",
+    },
+    { entryType: "Schaltstunde", mainPrice: 62.0, taxId: taxFree.id, desc: "Schaltstunde" },
+  ];
+
+  for (const item of classBItems) {
+    const entryTypeId = typeMap.get(item.entryType);
+    if (!entryTypeId) continue;
+
+    await prisma.priceListItem.create({
+      data: {
+        description: item.desc,
+        main_class_price: item.mainPrice,
+        additional_class_price: 0,
+        upgrade_price: 0,
+        price_list_id: priceList.id,
+        tax_rate_id: item.taxId,
+        entry_type_id: entryTypeId,
+        class_id: classB.id,
+        auto_book_on_registration:
+          item.entryType === "Grundbetrag" || item.entryType === "Lehrmaterial",
+      },
+    });
+  }
+
+  // Class A2 prices (subset)
+  if (classA2) {
+    const classA2Items = [
+      {
+        entryType: "Grundbetrag",
+        mainPrice: 450.0,
+        taxId: taxFree.id,
+        desc: "Grundbetrag Klasse A2",
+      },
+      {
+        entryType: "PRACTICAL",
+        mainPrice: 68.0,
+        taxId: taxFree.id,
+        desc: "Übungsfahrstunde A2 (45 Min.)",
+      },
+      {
+        entryType: "SPECIAL_RURAL",
+        mainPrice: 78.0,
+        taxId: taxFree.id,
+        desc: "Überlandfahrt A2 (45 Min.)",
+      },
+      {
+        entryType: "SPECIAL_HIGHWAY",
+        mainPrice: 78.0,
+        taxId: taxFree.id,
+        desc: "Autobahnfahrt A2 (45 Min.)",
+      },
+      {
+        entryType: "Nachtfahrt/Beleuchtungsfahrt",
+        mainPrice: 78.0,
+        taxId: taxFree.id,
+        desc: "Beleuchtungsfahrt A2 (45 Min.)",
+      },
+    ];
+
+    for (const item of classA2Items) {
+      const entryTypeId = typeMap.get(item.entryType);
+      if (!entryTypeId) continue;
+
+      await prisma.priceListItem.create({
+        data: {
+          description: item.desc,
+          main_class_price: item.mainPrice,
+          additional_class_price: 0,
+          upgrade_price: 0,
+          price_list_id: priceList.id,
+          tax_rate_id: item.taxId,
+          entry_type_id: entryTypeId,
+          class_id: classA2.id,
+        },
+      });
+    }
+  }
+
+  // Class BE prices (subset)
+  if (classBE) {
+    const classBEItems = [
+      {
+        entryType: "Grundbetrag",
+        mainPrice: 320.0,
+        taxId: taxFree.id,
+        desc: "Grundbetrag Klasse BE",
+      },
+      {
+        entryType: "PRACTICAL",
+        mainPrice: 72.0,
+        taxId: taxFree.id,
+        desc: "Übungsfahrstunde BE (45 Min.)",
+      },
+      {
+        entryType: "SPECIAL_RURAL",
+        mainPrice: 82.0,
+        taxId: taxFree.id,
+        desc: "Überlandfahrt BE (45 Min.)",
+      },
+      {
+        entryType: "SPECIAL_HIGHWAY",
+        mainPrice: 82.0,
+        taxId: taxFree.id,
+        desc: "Autobahnfahrt BE (45 Min.)",
+      },
+      {
+        entryType: "Nachtfahrt/Beleuchtungsfahrt",
+        mainPrice: 82.0,
+        taxId: taxFree.id,
+        desc: "Beleuchtungsfahrt BE (45 Min.)",
+      },
+    ];
+
+    for (const item of classBEItems) {
+      const entryTypeId = typeMap.get(item.entryType);
+      if (!entryTypeId) continue;
+
+      await prisma.priceListItem.create({
+        data: {
+          description: item.desc,
+          main_class_price: item.mainPrice,
+          additional_class_price: 0,
+          upgrade_price: 0,
+          price_list_id: priceList.id,
+          tax_rate_id: item.taxId,
+          entry_type_id: entryTypeId,
+          class_id: classBE.id,
+        },
+      });
+    }
+  }
+
+  console.log(`Standard price list created with items for B, A2, BE.`);
+  console.log("=== Demo Price Lists Seeded ===\n");
+}
+
+// ============================================================================
+// MAIN EXECUTION
+// ============================================================================
+
 async function main() {
-  // RBAC must be seeded first (other seeds might depend on roles)
+  console.log(`\n🌱 Running seed in "${SEED_MODE}" mode...\n`);
+
+  // ── BASE SEEDS (always run, safe for production) ──
+  console.log("━━━ BASE SEEDS (production-safe) ━━━");
+
+  // RBAC must be seeded first (other seeds depend on roles)
   await seedRBAC();
 
-  // Assign SUPER_ADMIN to your admin account
-  await assignSuperAdminToAccount("dialakingsley2@gmail.com");
+  // Admin account (always needed - uses configurable email/password)
+  await seedAdminAccount();
 
-  // Original seeds
+  // Lookup/configuration data
   await taxRates();
   await PriceListTypes();
   await seedClasses();
   await seedPaymentMethods();
   await seedBranches();
-  await seedVehicles();
   await seedLicensePrerequisites();
   await seedLicenseCreditRules();
   await seedCompanySettings();
-
-  // Data retention configuration
   await seedDataRetentionConfigs();
+
+  console.log("\n✅ Base seeds completed.\n");
+
+  // ── DEMO SEEDS (only for dev/staging) ──
+  if (SEED_MODE === "demo") {
+    console.log("━━━ DEMO SEEDS (dev/staging only) ━━━");
+
+    // Demo configuration data
+    await seedDemoPriceLists(); // Depends on classes, tax rates, entry types
+    // Students, instructors, and vehicles are created manually by users through the app
+
+    console.log("\n✅ Demo seeds completed.\n");
+  } else {
+    console.log(
+      "ℹ️  Skipping demo seeds (SEED_MODE=base). Set SEED_MODE=demo for dev/staging data.\n"
+    );
+  }
 }
 
 main()

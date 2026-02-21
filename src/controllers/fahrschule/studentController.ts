@@ -1086,6 +1086,82 @@ const getStudentInvoicePdfController: RequestHandler = asyncHandler(async (req, 
   }
 });
 
+// =================================================================
+// TRANSFER TRAINING IMPORTS (Fahrschulwechsel)
+// =================================================================
+
+/**
+ * Get transfer training imports for a student
+ */
+const getTransferImportsController: RequestHandler = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const imports = await prisma.transferTrainingImport.findMany({
+    where: { student_id: id, deleted_at: null },
+    include: {
+      class: { select: { id: true, name: true } },
+      verifier: { select: { id: true, email: true } },
+    },
+    orderBy: { created_at: "asc" },
+  });
+
+  res.status(200).json({
+    success: true,
+    data: imports,
+  });
+});
+
+/**
+ * Verify or reject a transfer training import
+ */
+const verifyTransferImportController: RequestHandler = asyncHandler(async (req, res) => {
+  const { id, importId } = req.params;
+  const { verified } = req.body;
+  const { tSuccess, tError } = createTranslationHelpers(req);
+  const accountId = (req as any).account?.id;
+
+  const existing = await prisma.transferTrainingImport.findFirst({
+    where: { id: importId, student_id: id, deleted_at: null },
+  });
+
+  if (!existing) {
+    throw new BadRequestError(
+      tError("validation.record_not_found", { entity: "TransferTrainingImport" })
+    );
+  }
+
+  const updated = await prisma.transferTrainingImport.update({
+    where: { id: importId },
+    data: {
+      verified: verified === true,
+      verified_by: accountId || null,
+      verified_at: new Date(),
+    },
+    include: {
+      class: { select: { id: true, name: true } },
+    },
+  });
+
+  // If verified, update the student's training progress with the imported hours
+  if (verified === true) {
+    await prisma.trainingProgress.updateMany({
+      where: {
+        student_id: id,
+        class_id: existing.class_id,
+        type: existing.training_type,
+      },
+      data: {
+        completed_hours: Math.min(existing.hours_completed, 999),
+      },
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    message: verified ? tSuccess("transfer_import.verified") : tSuccess("transfer_import.rejected"),
+    data: updated,
+  });
+});
+
 export {
   registerStudent,
   updateStudent,
@@ -1108,4 +1184,6 @@ export {
   getStudentInvoicesController,
   getStudentInvoicePdfController,
   getStudentProgressController,
+  getTransferImportsController,
+  verifyTransferImportController,
 };

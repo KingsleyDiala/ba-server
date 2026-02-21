@@ -453,5 +453,9 @@
     "sync_completed_with_errors": "Email sync completed with errors",
     "imap_connection_test_success": "IMAP connection test successful",
     "imap_connection_test_failed": "IMAP connection test failed"
+  },
+  "transfer_import": {
+    "verified": "Transfer training import verified successfully",
+    "rejected": "Transfer training import rejected"
   }
 }

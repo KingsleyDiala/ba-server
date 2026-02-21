@@ -1554,7 +1554,7 @@ describe("Account Service Tests", () => {
       await expect(
         registerPushTokenService({
           accountId: "account-1",
-          token: "invalid-token-format",
+          token: "not-a-valid-token",
           platform: "ios",
         })
       ).rejects.toThrow(BadRequestError);

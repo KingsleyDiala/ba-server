@@ -70,6 +70,7 @@ import {
 import {
   authenticateAccount,
   authorizeAccountPermissions,
+  requireEntityOwnerOrPermission,
 } from "@/middleware/account-auth-middleware.js";
 import { hasAccountPermissions } from "@/services/db/auth/role-service.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
@@ -493,7 +494,7 @@ instructorRoutes
   .get(authenticateAccount, authorizeAccountPermissions("READ_INSTRUCTORS"), getInstructor)
   .patch(
     authenticateAccount,
-    authorizeAccountPermissions("UPDATE_INSTRUCTORS"),
+    requireEntityOwnerOrPermission("id", "UPDATE_INSTRUCTORS"),
     validateExactFields(allowedEditFieldsFields),
     updateInstructorValidatorMiddleware,
     auditLogMiddleware("DrivingInstructor"),

@@ -115,7 +115,19 @@
     "return_number_max": "Return number cannot exceed {{max}} characters",
     "test_center_max": "Test center cannot exceed {{max}} characters",
     "title_max": "Title cannot exceed {{max}} characters",
-    "country_max": "Country cannot exceed {{max}} characters"
+    "country_max": "Country cannot exceed {{max}} characters",
+    "issue_type_invalid": "Invalid registration type",
+    "reissuance_sub_type_required": "Reissuance sub-type is required for Neuerteilung",
+    "sperrfrist_not_expired": "The suspension period (Sperrfrist) has not expired yet (until {{date}})",
+    "mpu_required_not_completed": "MPU assessment is required but has not been completed",
+    "previous_school_required": "Previous school name is required for school transfer",
+    "upgrade_source_required": "Source class is required for class upgrade",
+    "upgrade_holding_since_required": "Holding since date is required for class upgrade",
+    "upgrade_source_not_motorcycle": "Source class must be a motorcycle class (A, A1, A2, AM) for class upgrade",
+    "key_number_type_required": "Key number type (B196/B96) is required",
+    "renewal_expiry_required": "Current license expiry date is required for renewal",
+    "prof_qual_type_required": "Professional qualification type is required",
+    "b196_age_requirement": "B196 requires a minimum age of 25 years and class B held for at least 5 years"
   },
   "class": {
     "at_least_one_required": "At least one class is required"

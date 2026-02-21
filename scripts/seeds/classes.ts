@@ -10,11 +10,11 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 16, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -73,11 +73,11 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 16, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Same as Class A (12 basic + 4 specific)
@@ -144,11 +144,11 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 16, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Same as Class A
@@ -212,8 +212,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 18, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 18, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -244,9 +244,9 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 14, mins_per_hour: 90 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -306,8 +306,8 @@ async function seedClasses() {
       category: "Seminar",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "Beobachtungsfahrt", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 },
+        { type: "OBSERVATION", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Einführung ASF", description: "Ziele des Seminars" },
@@ -322,12 +322,12 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Autobahnfahrt", mandatory_hours: 3, mins_per_hour: 0 },
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 0 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 0 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 0 },
-        { type: "Fehlstunde", mandatory_hours: 0, mins_per_hour: 0 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 0 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 3, mins_per_hour: 0 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 0 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 0 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 0 },
+        { type: "MISSED_LESSON", mandatory_hours: 0, mins_per_hour: 0 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 0 },
       ],
       chapters: [
         // Basic (12)
@@ -387,10 +387,10 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Autobahnfahrt", mandatory_hours: 3, mins_per_hour: 90 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 3, mins_per_hour: 90 },
-        { type: "Theorie", mandatory_hours: 4, mins_per_hour: 90 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 3, mins_per_hour: 90 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 90 },
+        { type: "PRACTICAL", mandatory_hours: 3, mins_per_hour: 90 },
+        { type: "THEORY", mandatory_hours: 4, mins_per_hour: 90 },
       ],
       chapters: [
         {
@@ -411,13 +411,13 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Schaltstunde", mandatory_hours: 10, mins_per_hour: 0 },
-        { type: "Fehlstunde", mandatory_hours: 0, mins_per_hour: 0 },
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 0 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 0 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 0 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 0 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 0 },
+        { type: "MANUAL_TRANSMISSION", mandatory_hours: 10, mins_per_hour: 0 },
+        { type: "MISSED_LESSON", mandatory_hours: 0, mins_per_hour: 0 },
+        { type: "THEORY", mandatory_hours: 14, mins_per_hour: 0 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 0 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 0 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 0 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 0 },
       ],
       chapters: [
         // Same as Class B
@@ -476,9 +476,9 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 7, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 7, mins_per_hour: 90 },
+        { type: "PRACTICAL", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -499,11 +499,11 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 14, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Same as Class B
@@ -565,11 +565,11 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 1, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -591,11 +591,11 @@ async function seedClasses() {
       category: "PKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 14, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Same as Class B
@@ -651,8 +651,8 @@ async function seedClasses() {
       category: "Seminar",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -676,9 +676,9 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -699,11 +699,11 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 20, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 20, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -766,11 +766,11 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 1, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 16, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -826,10 +826,10 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (8)
@@ -875,10 +875,10 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 16, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -937,11 +937,11 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 20, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 6, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 20, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 6, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -1010,8 +1010,8 @@ async function seedClasses() {
       category: "Drohne",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 4, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 4, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Luftfahrtrecht", description: "Drohnenvorschriften" },
@@ -1025,8 +1025,8 @@ async function seedClasses() {
       category: "Drohne",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 6, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 6, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Luftfahrtrecht A2", description: "Erweiterte Vorschriften" },
@@ -1041,11 +1041,11 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Nachtfahrt", mandatory_hours: 1, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 16, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "SPECIAL_NIGHT", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -1101,10 +1101,10 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (8)
@@ -1150,10 +1150,10 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 16, mins_per_hour: 90 },
-        { type: "Überlandfahrt", mandatory_hours: 5, mins_per_hour: 45 },
-        { type: "Autobahnfahrt", mandatory_hours: 4, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 16, mins_per_hour: 90 },
+        { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (10)
@@ -1212,8 +1212,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -1230,7 +1230,7 @@ async function seedClasses() {
       description: "Erste-Hilfe-Kurs",
       category: "Seminar",
       is_active: true,
-      training_details: [{ type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 }],
+      training_details: [{ type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 }],
       chapters: [
         {
           name: "Grundlagen Erste Hilfe",
@@ -1247,8 +1247,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 4, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -1266,8 +1266,8 @@ async function seedClasses() {
       category: "Seminar",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "Beobachtungsfahrt", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 },
+        { type: "OBSERVATION", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Einführung FES", description: "Ziele des Seminars" },
@@ -1282,8 +1282,8 @@ async function seedClasses() {
       category: "LKW",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 35, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 35, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 5, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Verkehrsrecht LKW", description: "Berufskraftfahrerrecht" },
@@ -1304,8 +1304,8 @@ async function seedClasses() {
       category: "Bus",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 35, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 35, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 5, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Verkehrsrecht Bus", description: "Berufskraftfahrerrecht" },
@@ -1329,8 +1329,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 4, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Hebebühnenbedienung", description: "Grundlagen, Steuerung" },
@@ -1345,9 +1345,9 @@ async function seedClasses() {
       category: "Traktor",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -1407,8 +1407,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 3, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Ladebedienung", description: "Grundlagen, Steuerung" },
@@ -1423,8 +1423,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 14, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Ladungssicherung", description: "Techniken, Vorschriften" },
@@ -1442,8 +1442,8 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Funkrecht", description: "Vorschriften für Funk" },
@@ -1458,9 +1458,9 @@ async function seedClasses() {
       category: "Motorrad",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -1520,8 +1520,8 @@ async function seedClasses() {
       category: "Seminar",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Beobachtungsfahrt", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
+        { type: "OBSERVATION", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Einführung MPU", description: "Ziele der Untersuchung" },
@@ -1536,8 +1536,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 35, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 35, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 5, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Fortgeschrittene Fahrtechniken", description: "Optimierung" },
@@ -1555,8 +1555,8 @@ async function seedClasses() {
       category: "Sonstiges",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 4, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 4, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Grundlagen Sonstiges", description: "Allgemeine Schulung" },
@@ -1569,9 +1569,9 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 1, mins_per_hour: 90 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 90 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         {
@@ -1592,9 +1592,9 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 2, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 0, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Schifffahrtsrecht See", description: "Regeln für See" },
@@ -1612,8 +1612,8 @@ async function seedClasses() {
       category: "Sonstiges",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 4, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 4, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Grundlagen Sonstiges", description: "Allgemeine Schulung" },
@@ -1626,8 +1626,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Funkrecht", description: "Vorschriften für Funk" },
@@ -1641,8 +1641,8 @@ async function seedClasses() {
       category: "Qualifikation",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 4, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Staplerbedienung", description: "Grundlagen, Steuerung" },
@@ -1657,9 +1657,9 @@ async function seedClasses() {
       category: "Traktor",
       is_active: true,
       training_details: [
-        { type: "Theorie", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "Übungsfahrt", mandatory_hours: 3, mins_per_hour: 45 },
-        { type: "Grundfahraufgabe", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 14, mins_per_hour: 90 },
+        { type: "PRACTICAL", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         // Basic (12)
@@ -1716,8 +1716,8 @@ async function seedClasses() {
       category: "Boot",
       is_active: false,
       training_details: [
-        { type: "Theorie", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "Praktische Übung", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 },
+        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
       ],
       chapters: [
         { name: "Funkrecht", description: "Vorschriften für UKW-Funk" },
