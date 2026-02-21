@@ -12,7 +12,7 @@ import {
   markNoShowController,
   cancelAppointmentByInstructorController,
 } from "@/controllers/fahrschule/appointmentController.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
   createTrainingAppointmentValidatorMiddleware as validateCreateBody,
   updateTrainingAppointmentValidatorMiddleware as validateUpdateBody,
@@ -48,16 +48,18 @@ trainingAppointmentsRoutes
   .route("/")
   .delete(
     authenticateAccount,
+    requirePermissions("MANAGE_SCHEDULE"),
     validateExactFields(["ids"]),
     auditLogMiddleware("TrainingAppointment"),
     deleteAppointmentController
   )
-  .get(authenticateAccount, getAppointments);
+  .get(authenticateAccount, requirePermissions("MANAGE_SCHEDULE"), getAppointments);
 
 // Create test appointment (Prüfung)
 trainingAppointmentsRoutes.post(
   "/tests",
   authenticateAccount,
+  requirePermissions("MANAGE_SCHEDULE"),
   validateExactFields(testFields),
   validateCreateBody,
   auditLogMiddleware("TrainingAppointment"),
@@ -68,6 +70,7 @@ trainingAppointmentsRoutes.post(
 trainingAppointmentsRoutes.post(
   "/practical",
   authenticateAccount,
+  requirePermissions("MANAGE_SCHEDULE"),
   validateCreateBody,
   auditLogMiddleware("TrainingAppointment"),
   createDriveAppointmentController
@@ -75,9 +78,10 @@ trainingAppointmentsRoutes.post(
 
 trainingAppointmentsRoutes
   .route("test/:id")
-  .get(authenticateAccount, getAppointment)
+  .get(authenticateAccount, requirePermissions("MANAGE_SCHEDULE"), getAppointment)
   .patch(
     authenticateAccount,
+    requirePermissions("MANAGE_SCHEDULE"),
     validateExactFields(testFields),
     validateUpdateBody,
     auditLogMiddleware("TrainingAppointment"),
@@ -87,6 +91,7 @@ trainingAppointmentsRoutes
 trainingAppointmentsRoutes.post(
   "/practical/:id",
   authenticateAccount,
+  requirePermissions("MANAGE_SCHEDULE"),
   validateUpdateBody,
   auditLogMiddleware("TrainingAppointment"),
   updateDriveAppointmentController
@@ -100,6 +105,7 @@ trainingAppointmentsRoutes.post(
 trainingAppointmentsRoutes.patch(
   "/:id/start",
   authenticateAccount,
+  requirePermissions("TEACH_LESSONS"),
   auditLogMiddleware("TrainingAppointment"),
   startLessonController
 );
@@ -108,6 +114,7 @@ trainingAppointmentsRoutes.patch(
 trainingAppointmentsRoutes.patch(
   "/:id/complete",
   authenticateAccount,
+  requirePermissions("TEACH_LESSONS"),
   auditLogMiddleware("TrainingAppointment"),
   completeLessonController
 );
@@ -116,6 +123,7 @@ trainingAppointmentsRoutes.patch(
 trainingAppointmentsRoutes.patch(
   "/:id/no-show",
   authenticateAccount,
+  requirePermissions("TEACH_LESSONS"),
   auditLogMiddleware("TrainingAppointment"),
   markNoShowController
 );
@@ -124,6 +132,7 @@ trainingAppointmentsRoutes.patch(
 trainingAppointmentsRoutes.delete(
   "/:id/cancel",
   authenticateAccount,
+  requirePermissions("CANCEL_LESSONS"),
   auditLogMiddleware("TrainingAppointment"),
   cancelAppointmentByInstructorController
 );

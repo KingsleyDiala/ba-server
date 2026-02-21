@@ -12,9 +12,10 @@ import {
   getOrCreateCustomerForStudent,
   getOrCreateCustomerForBenefactor,
 } from "./stripe-customer-service.js";
-import { AppError } from "../../middleware/appError.js";
+import { AppError, BadRequestError } from "../../middleware/appError.js";
 import { encrypt } from "../../utils/crypto-utils.js";
 import { logger } from "../../utils/logger.js";
+import { createServiceMessages } from "../../utils/service-translation-helper.js";
 
 // ============================================================
 // Types
@@ -58,6 +59,7 @@ interface TerminalPaymentIntentInput {
   invoiceIds?: string[];
   appointmentId?: string;
   description?: string;
+  language?: string;
 }
 
 interface CreateSetupIntentInput {
@@ -231,6 +233,42 @@ export async function createTerminalPaymentIntent(
 
   if (input.amount <= 0) {
     throw new AppError("Payment amount must be positive", 400);
+  }
+
+  // Validate training hours exist for the appointment's class + product BEFORE payment
+  // This prevents collecting payment for lessons that can't be properly completed
+  if (input.appointmentId) {
+    const appointment = await prisma.trainingAppointment.findUnique({
+      where: { id: input.appointmentId, deleted_at: null },
+      select: { class_id: true, product_id: true },
+    });
+
+    if (appointment?.class_id && appointment?.product_id) {
+      const trainingHour = await prisma.trainingHours.findFirst({
+        where: { class_id: appointment.class_id, product_id: appointment.product_id },
+      });
+
+      if (!trainingHour) {
+        const localizedSm = createServiceMessages(input.language || "de");
+
+        // Fetch names for a meaningful error message
+        const [classData, product] = await Promise.all([
+          prisma.class.findUnique({ where: { id: appointment.class_id }, select: { name: true } }),
+          prisma.priceListEntryType.findUnique({
+            where: { id: appointment.product_id },
+            select: { name: true },
+          }),
+        ]);
+
+        throw new BadRequestError(
+          localizedSm.custom("appointment.training_hours_not_configured", {
+            className: classData?.name || appointment.class_id,
+            productName: product?.name || appointment.product_id,
+            productId: appointment.product_id,
+          })
+        );
+      }
+    }
   }
 
   const amountInCents = Math.round(input.amount * 100);

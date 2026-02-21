@@ -1015,7 +1015,9 @@ async function updateDriveAppointment(
         }
       }
 
-      // Validate price list item and training hour for new values
+      // Validate price list item and training hour for the resolved class + product combination
+      // Runs whenever either class or product is being changed (newClassId/newProductId
+      // always resolve to a value via fallback to current appointment values)
       let priceListItem: PriceListItem,
         trainingHour: TrainingHours,
         classData: Class,

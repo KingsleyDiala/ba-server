@@ -6,7 +6,7 @@ import {
   getBenefactors,
   getBenefactor,
 } from "@/controllers/fahrschule/benefactorController.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createBenefactorValidatorMiddleware,
@@ -43,25 +43,28 @@ const updateFields = [
 
 benefactorRoutes.post(
   "/",
+  authenticateAccount,
+  requirePermissions("READ_STUDENTS"),
   validateExactFields(createFields),
   createBenefactorValidatorMiddleware,
-  authenticateAccount,
   auditLogMiddleware("Benefactor"),
   registerBenefactor
 );
-benefactorRoutes.get("/", authenticateAccount, getBenefactors);
+benefactorRoutes.get("/", authenticateAccount, requirePermissions("READ_STUDENTS"), getBenefactors);
 benefactorRoutes.delete(
   "/",
   authenticateAccount,
+  requirePermissions("DELETE_STUDENTS"),
   deleteBenefactorValidatorMiddleware,
   auditLogMiddleware("Benefactor"),
   deleteBenefactor
 );
 benefactorRoutes
   .route("/:id")
-  .get(authenticateAccount, getBenefactor)
+  .get(authenticateAccount, requirePermissions("READ_STUDENTS"), getBenefactor)
   .patch(
     authenticateAccount,
+    requirePermissions("UPDATE_STUDENTS"),
     validateExactFields(updateFields),
     updateBenefactorValidatorMiddleware,
     auditLogMiddleware("Benefactor"),

@@ -3426,13 +3426,23 @@ export async function getCriticalUnsignedDocuments(studentId: string) {
     }
 
     // No user signatures required (e.g., only drivingSchool placeholders)
-    if (requiredSignaturesCount === 0) return false;
+    if (requiredSignaturesCount === 0) {
+      return false;
+    }
 
     // Count completed signatures
-    if (doc.student_signature_file_id) completedSignaturesCount++;
-    if (doc.guardian1_signature_file_id) completedSignaturesCount++;
-    if (doc.guardian2_signature_file_id) completedSignaturesCount++;
-    if (!doc.student_signature_file_id && doc.signature_file_id) completedSignaturesCount++;
+    if (doc.student_signature_file_id) {
+      completedSignaturesCount++;
+    }
+    if (doc.guardian1_signature_file_id) {
+      completedSignaturesCount++;
+    }
+    if (doc.guardian2_signature_file_id) {
+      completedSignaturesCount++;
+    }
+    if (!doc.student_signature_file_id && doc.signature_file_id) {
+      completedSignaturesCount++;
+    }
 
     // Only include if signatures are still needed
     return completedSignaturesCount < requiredSignaturesCount;

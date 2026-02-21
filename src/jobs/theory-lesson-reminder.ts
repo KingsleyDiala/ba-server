@@ -57,7 +57,9 @@ function markAsSent(key: string): void {
     const iterator = sentNotifications.keys();
     for (let i = 0; i < entriesToDelete; i++) {
       const next = iterator.next();
-      if (next.done) break;
+      if (next.done) {
+        break;
+      }
       sentNotifications.delete(next.value);
     }
   }
@@ -70,7 +72,9 @@ function markAsSent(key: string): void {
 async function batchGetInstructorAccountIds(
   instructorEntityIds: string[]
 ): Promise<Map<string, string>> {
-  if (instructorEntityIds.length === 0) return new Map();
+  if (instructorEntityIds.length === 0) {
+    return new Map();
+  }
 
   const accounts = await prisma.account.findMany({
     where: {
@@ -113,7 +117,9 @@ async function sendPreLessonReminders(): Promise<number> {
 
   // Filter out already-sent notifications
   const pendingLessons = lessons.filter(l => !wasAlreadySent(`${l.id}:pre`));
-  if (pendingLessons.length === 0) return 0;
+  if (pendingLessons.length === 0) {
+    return 0;
+  }
 
   // Batch query: get all instructor accounts at once (avoids N+1)
   const instructorIds = [...new Set(pendingLessons.map(l => l.instructor_id))];
@@ -196,7 +202,9 @@ async function sendPostLessonUnsignedReminders(): Promise<number> {
   const pendingLessons = lessons.filter(
     l => l.attendances.length > 0 && !wasAlreadySent(`${l.id}:post`)
   );
-  if (pendingLessons.length === 0) return 0;
+  if (pendingLessons.length === 0) {
+    return 0;
+  }
 
   // Batch query: get all instructor accounts at once (avoids N+1)
   const instructorIds = [...new Set(pendingLessons.map(l => l.instructor_id))];

@@ -6,7 +6,7 @@ import {
   updateInvoiceLineItemController,
   deleteInvoiceLineItemController,
 } from "@/controllers/fahrschule/invoice-line-item-controller.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
   createLineItemValidatorMiddleware,
   updateLineItemValidatorMiddleware,
@@ -17,12 +17,18 @@ import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 const invoiceLineItemRoutes = Router({ mergeParams: true });
 
 // Get all line items for an invoice
-invoiceLineItemRoutes.get("/line-items", authenticateAccount, getInvoiceLineItemsController);
+invoiceLineItemRoutes.get(
+  "/line-items",
+  authenticateAccount,
+  requirePermissions("READ_INVOICES"),
+  getInvoiceLineItemsController
+);
 
 // Create a line item for an invoice
 invoiceLineItemRoutes.post(
   "/line-items",
   authenticateAccount,
+  requirePermissions("UPDATE_INVOICES"),
   createLineItemValidatorMiddleware,
   auditLogMiddleware("invoice_line_items"),
   createInvoiceLineItemController
@@ -32,12 +38,18 @@ invoiceLineItemRoutes.post(
 const lineItemRoutes = Router();
 
 // Get single line item
-lineItemRoutes.get("/:id", authenticateAccount, getInvoiceLineItemController);
+lineItemRoutes.get(
+  "/:id",
+  authenticateAccount,
+  requirePermissions("READ_INVOICES"),
+  getInvoiceLineItemController
+);
 
 // Update line item
 lineItemRoutes.put(
   "/:id",
   authenticateAccount,
+  requirePermissions("UPDATE_INVOICES"),
   updateLineItemValidatorMiddleware,
   auditLogMiddleware("invoice_line_items"),
   updateInvoiceLineItemController
@@ -47,6 +59,7 @@ lineItemRoutes.put(
 lineItemRoutes.delete(
   "/:id",
   authenticateAccount,
+  requirePermissions("DELETE_INVOICES"),
   auditLogMiddleware("invoice_line_items"),
   deleteInvoiceLineItemController
 );

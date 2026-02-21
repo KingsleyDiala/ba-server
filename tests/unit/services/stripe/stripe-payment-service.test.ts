@@ -35,6 +35,18 @@ const mockCompanySettings = {
 const mockStudent = {
   findUnique: jest.fn(),
 };
+const mockTrainingAppointment = {
+  findUnique: jest.fn(),
+};
+const mockTrainingHours = {
+  findFirst: jest.fn(),
+};
+const mockClass = {
+  findUnique: jest.fn(),
+};
+const mockPriceListEntryType = {
+  findUnique: jest.fn(),
+};
 
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,
@@ -45,6 +57,10 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     stripeSepaBankAccount: mockStripeSepaBankAccount,
     companySettings: mockCompanySettings,
     student: mockStudent,
+    trainingAppointment: mockTrainingAppointment,
+    trainingHours: mockTrainingHours,
+    class: mockClass,
+    priceListEntryType: mockPriceListEntryType,
   },
 }));
 
@@ -96,6 +112,26 @@ jest.unstable_mockModule("../../../../src/middleware/appError.js", () => ({
       this.name = "AppError";
     }
   },
+  BadRequestError: class BadRequestError extends Error {
+    public statusCode: number;
+    constructor(message: string) {
+      super(message);
+      this.name = "BadRequestError";
+      this.statusCode = 400;
+    }
+  },
+}));
+
+// Mock service translation helper
+const mockCustomTranslation = jest.fn((key: string, params?: Record<string, string>) => {
+  return `translated:${key}:${JSON.stringify(params)}`;
+});
+
+jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
+  __esModule: true,
+  createServiceMessages: jest.fn(() => ({
+    custom: mockCustomTranslation,
+  })),
 }));
 
 describe("Stripe Payment Service", () => {
@@ -367,6 +403,99 @@ describe("Stripe Payment Service", () => {
           amount: 0,
         })
       ).rejects.toThrow("Payment amount must be positive");
+    });
+
+    it("should throw error when training hours not configured for appointment", async () => {
+      // Appointment exists with class + product but no training hours configured
+      mockTrainingAppointment.findUnique.mockResolvedValueOnce({
+        class_id: "class-b",
+        product_id: "product-fahrstunde",
+      });
+      mockTrainingHours.findFirst.mockResolvedValueOnce(null);
+      mockClass.findUnique.mockResolvedValueOnce({ name: "Klasse B" });
+      mockPriceListEntryType.findUnique.mockResolvedValueOnce({ name: "Fahrstunde" });
+
+      await expect(
+        paymentService.createTerminalPaymentIntent({
+          amount: 50,
+          studentId: "student-1",
+          appointmentId: "appointment-1",
+        })
+      ).rejects.toThrow("training_hours_not_configured");
+    });
+
+    it("should proceed when training hours are configured for appointment", async () => {
+      // Appointment exists with class + product AND training hours configured
+      mockTrainingAppointment.findUnique.mockResolvedValueOnce({
+        class_id: "class-b",
+        product_id: "product-fahrstunde",
+      });
+      mockTrainingHours.findFirst.mockResolvedValueOnce({
+        id: "th-1",
+        class_id: "class-b",
+        product_id: "product-fahrstunde",
+        mins_per_hour: 45,
+      });
+
+      mockStripe.paymentIntents.create.mockResolvedValueOnce({
+        id: "pi_terminal_valid",
+        client_secret: "pi_terminal_secret",
+        status: "requires_payment_method",
+      });
+      mockStripePaymentIntent.create.mockResolvedValueOnce({ id: "local-term-valid" });
+
+      const result = await paymentService.createTerminalPaymentIntent({
+        amount: 50,
+        studentId: "student-1",
+        appointmentId: "appointment-1",
+      });
+
+      expect(result.stripePaymentIntentId).toBe("pi_terminal_valid");
+      expect(mockTrainingAppointment.findUnique).toHaveBeenCalledWith({
+        where: { id: "appointment-1", deleted_at: null },
+        select: { class_id: true, product_id: true },
+      });
+    });
+
+    it("should skip training hours validation when no appointmentId provided", async () => {
+      mockStripe.paymentIntents.create.mockResolvedValueOnce({
+        id: "pi_no_appt",
+        client_secret: "secret",
+        status: "requires_payment_method",
+      });
+      mockStripePaymentIntent.create.mockResolvedValueOnce({ id: "local-no-appt" });
+
+      const result = await paymentService.createTerminalPaymentIntent({
+        amount: 50,
+        studentId: "student-1",
+      });
+
+      expect(result.stripePaymentIntentId).toBe("pi_no_appt");
+      expect(mockTrainingAppointment.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("should skip training hours validation when appointment has no class or product", async () => {
+      // Appointment exists but without class_id or product_id
+      mockTrainingAppointment.findUnique.mockResolvedValueOnce({
+        class_id: null,
+        product_id: null,
+      });
+
+      mockStripe.paymentIntents.create.mockResolvedValueOnce({
+        id: "pi_no_class",
+        client_secret: "secret",
+        status: "requires_payment_method",
+      });
+      mockStripePaymentIntent.create.mockResolvedValueOnce({ id: "local-no-class" });
+
+      const result = await paymentService.createTerminalPaymentIntent({
+        amount: 50,
+        studentId: "student-1",
+        appointmentId: "appointment-no-class",
+      });
+
+      expect(result.stripePaymentIntentId).toBe("pi_no_class");
+      expect(mockTrainingHours.findFirst).not.toHaveBeenCalled();
     });
   });
 
