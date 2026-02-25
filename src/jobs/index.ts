@@ -28,6 +28,7 @@ import {
   startTheoryLessonReminderJob,
   stopTheoryLessonReminderJob,
 } from "./theory-lesson-reminder.js";
+import { startVehicleExpiryCheckJob, stopVehicleExpiryCheckJob } from "./vehicle-expiry-check.js";
 import { logger } from "../utils/logger.js";
 
 /**
@@ -119,6 +120,9 @@ export function startAllJobs(): void {
 
     // Start theory lesson attendance reminder job (every 5 minutes)
     startTheoryLessonReminderJob();
+
+    // Start vehicle expiry check job (daily at 7:00 AM)
+    startVehicleExpiryCheckJob();
   } catch (error) {
     logger.error("Failed to start cron jobs", error as Error);
     throw error;
@@ -180,6 +184,9 @@ export function stopAllJobs(): void {
 
     // Stop theory lesson attendance reminder job
     stopTheoryLessonReminderJob();
+
+    // Stop vehicle expiry check job
+    stopVehicleExpiryCheckJob();
   } catch (error) {
     logger.error("Failed to stop cron jobs", error as Error);
     throw error;
@@ -201,3 +208,4 @@ export * from "./cost-estimate-cleanup.js";
 export * from "./email-sync-job.js";
 export * from "./scheduled-email-job.js";
 export * from "./theory-lesson-reminder.js";
+export * from "./vehicle-expiry-check.js";

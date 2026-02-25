@@ -176,6 +176,12 @@ model Account {
   onboarding_checklist_dismissed_at DateTime? @db.Timestamp(6)
   onboarding_checklist_completed   Json?
 
+  // Vehicle management relations
+  vehicle_availability_exceptions  VehicleAvailabilityException[]
+  vehicle_maintenance_logs         VehicleMaintenanceLog[]
+  vehicle_issue_reports_created    VehicleIssueReport[]           @relation("VehicleIssueReporter")
+  vehicle_issue_reports_resolved   VehicleIssueReport[]           @relation("VehicleIssueResolver")
+
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
   @@map("accounts")
@@ -559,6 +565,7 @@ model TestPlanner {
   exams            StudentExam[]
   classes          Class[]               @relation("ClassToTestPlanner")
   students         Student[]             @relation("StudentToTestPlanner")
+  branches         Branch[]              @relation("BranchToTestPlanner")
 }
 
 model PriceList {
@@ -662,7 +669,14 @@ model Vehicle {
   appointments         TrainingAppointment[]
   booking_requests     BookingRequest[]
   classes              Class[]               @relation("ClassToVehicle")
-  driving_instructors  DrivingInstructor[]   @relation("DrivingInstructorToVehicle")
+  driving_instructors        DrivingInstructor[]              @relation("DrivingInstructorToVehicle")
+  availability_exceptions    VehicleAvailabilityException[]
+  maintenance_logs           VehicleMaintenanceLog[]
+  issue_reports              VehicleIssueReport[]
+  branches                   Branch[]              @relation("BranchToVehicle")
+
+  @@index([deleted_at])
+  @@index([status, deleted_at])
 }
 
 model Branch {
@@ -692,6 +706,8 @@ model Branch {
   contacts                      Contact[]
   contact_tags                  ContactTag[]
   document_sign_sessions        DocumentSignSession[] @relation("DocumentSignSessionBranch")
+  vehicles                      Vehicle[]           @relation("BranchToVehicle")
+  test_planners                 TestPlanner[]       @relation("BranchToTestPlanner")
 }
 
 model File {
@@ -828,6 +844,7 @@ model TrainingAppointment {
   // Analytics indexes
   @@index([start, status])
   @@index([instructor_id, start])
+  @@index([instructor_id, deleted_at])
   @@index([cancelled_at])
   @@index([vehicle_id, start])
 }
@@ -1432,6 +1449,15 @@ model CompanySettings {
   stripe_sepa_enabled       Boolean @default(true) // SEPA Direct Debit (~0.35% + €0.25, max €5)
   stripe_klarna_enabled     Boolean @default(true) // Klarna Pay Now (instant bank transfer, ~1.4% + €0.25)
   stripe_paypal_enabled     Boolean @default(true) // PayPal (~3.4% + €0.35 for EU)
+
+  // Scheduling Defaults (used as fallbacks when not configured per-instructor)
+  scheduling_slot_increment_minutes        Int     @default(15)
+  scheduling_lesson_duration_minutes       Int     @default(45)
+  scheduling_default_start_time            String  @default("08:00") @db.VarChar(5)
+  scheduling_default_end_time              String  @default("16:30") @db.VarChar(5)
+  scheduling_booking_request_expiry_hours  Int     @default(24)
+  scheduling_booking_window_days           Int     @default(14)
+  scheduling_minimum_notice_hours          Int     @default(0)
 
   // Security Settings
   // "OPTIONAL" = users can enable 2FA voluntarily (default)
@@ -2201,6 +2227,7 @@ model AvailabilityOverride {
   instructor    DrivingInstructor        @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
 
   @@index([instructor_id, date])
+  @@index([instructor_id, deleted_at])
   @@index([date, type])
   @@map("availability_overrides")
 }
@@ -2254,9 +2281,11 @@ model BookingRequest {
 
   @@index([student_id, status])
   @@index([instructor_id, status])
+  @@index([instructor_id, deleted_at])
   @@index([status, expires_at])
   @@index([created_at])
   @@index([original_appointment_id])
+  @@index([vehicle_id])
   @@map("booking_requests")
 }
 
@@ -3554,7 +3583,7 @@ model InstructorStudentNote {
   instructor DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
 
   @@index([student_id, created_at])
-  @@index([instructor_id])
+  @@index([instructor_id, deleted_at])
   @@map("instructor_student_notes")
 }
 
@@ -4626,4 +4655,76 @@ model EmailTemplate {
   @@index([category])
   @@index([is_active])
   @@map("email_templates")
+}
+
+// ========================
+// Vehicle Management Models
+// ========================
+
+model VehicleAvailabilityException {
+  id          String    @id @default(uuid()) @db.VarChar(50)
+  vehicle_id  String    @db.VarChar(50)
+  start       DateTime  @db.Timestamp(6)
+  end         DateTime  @db.Timestamp(6)
+  reason      String    @db.VarChar(255)
+  created_by  String    @db.VarChar(50)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime  @updatedAt
+  deleted_at  DateTime? @db.Timestamp(6)
+
+  vehicle Vehicle @relation(fields: [vehicle_id], references: [id])
+  creator Account @relation(fields: [created_by], references: [id])
+
+  @@index([vehicle_id, deleted_at])
+  @@index([start, end])
+  @@map("vehicle_availability_exceptions")
+}
+
+model VehicleMaintenanceLog {
+  id                 String    @id @default(uuid()) @db.VarChar(50)
+  vehicle_id         String    @db.VarChar(50)
+  type               String    @db.VarChar(50)
+  description        String    @db.VarChar(500)
+  date               DateTime  @db.Timestamp(6)
+  cost               Decimal?  @db.Decimal(10, 2)
+  mileage_at_service String?   @db.VarChar(10)
+  next_due_date      DateTime? @db.Timestamp(6)
+  next_due_mileage   String?   @db.VarChar(10)
+  performed_by       String?   @db.VarChar(100)
+  notes              String?   @db.Text
+  created_by         String    @db.VarChar(50)
+  created_at         DateTime  @default(now()) @db.Timestamp(6)
+  updated_at         DateTime  @updatedAt
+  deleted_at         DateTime? @db.Timestamp(6)
+
+  vehicle Vehicle @relation(fields: [vehicle_id], references: [id])
+  creator Account @relation(fields: [created_by], references: [id])
+
+  @@index([vehicle_id, deleted_at])
+  @@index([next_due_date])
+  @@map("vehicle_maintenance_logs")
+}
+
+model VehicleIssueReport {
+  id               String    @id @default(uuid()) @db.VarChar(50)
+  vehicle_id       String    @db.VarChar(50)
+  reporter_id      String    @db.VarChar(50)
+  category         String    @db.VarChar(50)
+  description      String    @db.VarChar(1000)
+  severity         String    @db.VarChar(20)
+  status           String    @default("open") @db.VarChar(20)
+  resolved_at      DateTime? @db.Timestamp(6)
+  resolved_by      String?   @db.VarChar(50)
+  resolution_notes String?   @db.VarChar(500)
+  created_at       DateTime  @default(now()) @db.Timestamp(6)
+  updated_at       DateTime  @updatedAt
+  deleted_at       DateTime? @db.Timestamp(6)
+
+  vehicle  Vehicle  @relation(fields: [vehicle_id], references: [id])
+  reporter Account  @relation("VehicleIssueReporter", fields: [reporter_id], references: [id])
+  resolver Account? @relation("VehicleIssueResolver", fields: [resolved_by], references: [id])
+
+  @@index([vehicle_id, deleted_at])
+  @@index([status])
+  @@map("vehicle_issue_reports")
 }

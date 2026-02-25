@@ -13,19 +13,23 @@ function getMessages(language?: string) {
 function sanitizeVehicleData(data: any): any {
   const sanitized = { ...data };
 
-  // Convert seats from string to integer if provided
+  // Convert seats from string to integer if provided, ensure positive value
   if (sanitized.seats !== undefined && sanitized.seats !== null) {
     if (typeof sanitized.seats === "string") {
       const seatsNum = parseInt(sanitized.seats, 10);
-      sanitized.seats = isNaN(seatsNum) ? null : seatsNum;
+      sanitized.seats = isNaN(seatsNum) || seatsNum < 1 ? null : seatsNum;
+    } else if (typeof sanitized.seats === "number" && sanitized.seats < 1) {
+      sanitized.seats = null;
     }
   }
 
-  // Convert purchase_price from string to decimal if provided
+  // Convert purchase_price from string to decimal if provided, ensure non-negative
   if (sanitized.purchase_price !== undefined && sanitized.purchase_price !== null) {
     if (typeof sanitized.purchase_price === "string") {
       const priceNum = parseFloat(sanitized.purchase_price);
-      sanitized.purchase_price = isNaN(priceNum) ? null : priceNum;
+      sanitized.purchase_price = isNaN(priceNum) || priceNum < 0 ? null : priceNum;
+    } else if (typeof sanitized.purchase_price === "number" && sanitized.purchase_price < 0) {
+      sanitized.purchase_price = null;
     }
   }
 
@@ -49,16 +53,21 @@ function sanitizeVehicleData(data: any): any {
   return sanitized;
 }
 
-// Return all vehicles
+// Return all vehicles (list view — excludes full appointment data for performance)
 async function getAllVehicles() {
   const record = await prisma.vehicle.findMany({
     where: { deleted_at: null },
     include: {
       classes: { where: { deleted_at: null } },
-      appointments: { where: { deleted_at: null } },
       driving_instructors: {
         where: { deleted_at: null },
         include: { image: true },
+      },
+      branches: { where: { deleted_at: null } },
+      _count: {
+        select: {
+          appointments: { where: { deleted_at: null, cancelled_at: null } },
+        },
       },
     },
     orderBy: { name: "asc" },
@@ -81,6 +90,7 @@ async function getVehicle({ id }: { id?: string }): Promise<Vehicle> {
         where: { deleted_at: null },
         include: { image: true },
       },
+      branches: { where: { deleted_at: null } },
     },
   });
 
@@ -113,8 +123,42 @@ async function updateVehicle({
     throw new Error(serviceMessages.validation.recordNotFound("Vehicle"));
   }
 
+  // Check if license plate is already in use by another vehicle
+  if (data.license_plate) {
+    const plateExists = await checkLicensePlateExists(data.license_plate, id);
+    if (plateExists) {
+      throw new BadRequestError(serviceMessages.validation.licensePlateAlreadyExists());
+    }
+  }
+
   // Sanitize data to convert string numbers to proper types
   const sanitizedData = sanitizeVehicleData(data);
+
+  // Validate status transitions — prevent moving to non-ACTIVE statuses if future appointments exist
+  if (sanitizedData.status && sanitizedData.status !== VehicleStatus.ACTIVE) {
+    const currentVehicle = await prisma.vehicle.findUnique({
+      where: { id },
+      select: { status: true },
+    });
+
+    // Only check if status is actually changing
+    if (currentVehicle && currentVehicle.status !== sanitizedData.status) {
+      const futureAppointmentsCount = await prisma.trainingAppointment.count({
+        where: {
+          vehicle_id: id,
+          start: { gt: new Date() },
+          deleted_at: null,
+          cancelled_at: null,
+        },
+      });
+
+      if (futureAppointmentsCount > 0) {
+        throw new BadRequestError(
+          `Cannot change vehicle status: ${futureAppointmentsCount} future appointment(s) exist. Cancel or reassign them first.`
+        );
+      }
+    }
+  }
 
   // Validate class ids
   if (sanitizedData?.classes?.length) {
@@ -165,23 +209,58 @@ async function updateVehicle({
     }
   }
 
+  // Validate branch ids
+  if (sanitizedData?.branches?.length) {
+    const branches = (
+      await prisma.branch.findMany({
+        where: { id: { in: sanitizedData.branches }, deleted_at: null },
+        select: { id: true },
+      })
+    ).map(x => x.id);
+    if (branches.length < sanitizedData.branches.length) {
+      const invalidIds = sanitizedData.branches.filter((bid: string) => !branches.includes(bid));
+      throw new NotFoundError(`Invalid branch ids: ${invalidIds}`);
+    }
+  }
+
+  // Build relation updates only for explicitly provided arrays
+  // This prevents silently removing existing relations when they're not in the payload
+  const relationUpdates: any = {};
+  if (sanitizedData.classes !== undefined) {
+    relationUpdates.classes = {
+      set: sanitizedData.classes.map((classId: string) => ({ id: classId })),
+    };
+  }
+  if (sanitizedData.driving_instructors !== undefined) {
+    relationUpdates.driving_instructors = {
+      set: sanitizedData.driving_instructors.map((instructorId: string) => ({ id: instructorId })),
+    };
+  }
+  if (sanitizedData.appointments !== undefined) {
+    relationUpdates.appointments = {
+      set: sanitizedData.appointments.map((appointmentId: string) => ({ id: appointmentId })),
+    };
+  }
+  if (sanitizedData.branches !== undefined) {
+    relationUpdates.branches = {
+      set: sanitizedData.branches.map((branchId: string) => ({ id: branchId })),
+    };
+  }
+
+  // Remove relation arrays from scalar data to avoid Prisma conflicts
+  const {
+    classes: _c,
+    driving_instructors: _di,
+    appointments: _a,
+    branches: _b,
+    ...scalarData
+  } = sanitizedData;
+
   const record = await prisma.vehicle.update({
     where: { id: id },
     data: {
-      ...sanitizedData,
-      classes: {
-        set: sanitizedData?.classes?.map((id: string) => ({ id: id })),
-      },
-      driving_instructors: {
-        set: sanitizedData?.driving_instructors?.map((id: string) => ({
-          id: id,
-        })),
-      },
-      appointments: {
-        set: sanitizedData?.appointments?.map((id: string) => ({
-          id: id,
-        })),
-      },
+      ...scalarData,
+      ...relationUpdates,
     },
     include: {
       classes: { where: { deleted_at: null } },
@@ -190,6 +269,7 @@ async function updateVehicle({
         where: { deleted_at: null },
         include: { image: true },
       },
+      branches: { where: { deleted_at: null } },
     },
   });
 
@@ -205,6 +285,14 @@ async function createVehicle(data: any) {
     throw new BadRequestError(serviceMessages.validation.alreadyExists("Vehicle"));
   }
 
+  // Check if license plate is already in use
+  if (data.license_plate) {
+    const plateExists = await checkLicensePlateExists(data.license_plate);
+    if (plateExists) {
+      throw new BadRequestError(serviceMessages.validation.licensePlateAlreadyExists());
+    }
+  }
+
   // Sanitize data to convert string numbers to proper types
   const sanitizedData = sanitizeVehicleData(data);
 
@@ -254,6 +342,20 @@ async function createVehicle(data: any) {
       throw new NotFoundError(
         serviceMessages.validation.invalidIds("appointment", invalidIds.join(", "))
       );
+    }
+  }
+
+  // Validate branch ids
+  if (sanitizedData?.branches?.length) {
+    const branches = (
+      await prisma.branch.findMany({
+        where: { id: { in: sanitizedData.branches }, deleted_at: null },
+        select: { id: true },
+      })
+    ).map(x => x.id);
+    if (branches.length < sanitizedData.branches.length) {
+      const invalidIds = sanitizedData.branches.filter((bid: string) => !branches.includes(bid));
+      throw new NotFoundError(`Invalid branch ids: ${invalidIds}`);
     }
   }
 
@@ -272,6 +374,7 @@ async function createVehicle(data: any) {
     classes?: string[];
     driving_instructors?: string[];
     appointments?: string[];
+    branches?: string[];
   } = {
     ...sanitizedData,
     id: vehicleID,
@@ -294,6 +397,11 @@ async function createVehicle(data: any) {
           id: id,
         })),
       },
+      branches: {
+        connect: vehicle?.branches?.map((branchId: string) => ({
+          id: branchId,
+        })),
+      },
     },
     include: {
       classes: { where: { deleted_at: null } },
@@ -302,6 +410,7 @@ async function createVehicle(data: any) {
         where: { deleted_at: null },
         include: { image: true },
       },
+      branches: { where: { deleted_at: null } },
     },
   });
 
@@ -377,18 +486,48 @@ async function deleteVehicles(ids: string[], language?: string): Promise<Prisma.
   return res;
 }
 
+// Check if a license plate is already in use by another (non-deleted) vehicle
+async function checkLicensePlateExists(
+  licensePlate: string,
+  excludeVehicleId?: string
+): Promise<boolean> {
+  if (!licensePlate) {
+    return false;
+  }
+
+  const record = await prisma.vehicle.findFirst({
+    where: {
+      license_plate: licensePlate,
+      deleted_at: null,
+      ...(excludeVehicleId ? { id: { not: excludeVehicleId } } : {}),
+    },
+    select: { id: true },
+  });
+
+  return record !== null;
+}
+
 // Check vehicle exist (excludes soft-deleted vehicles)
 async function checkVehicleExist({ name, id }: { name?: string; id?: string }): Promise<boolean> {
   try {
+    // Build OR conditions only for provided parameters
+    const conditions: Prisma.VehicleWhereInput[] = [];
+    if (name !== undefined) {
+      conditions.push({ name });
+    }
+    if (id !== undefined) {
+      conditions.push({ id });
+    }
+
+    // Nothing to check if no parameters provided
+    if (conditions.length === 0) {
+      return false;
+    }
+
     const record = await prisma.vehicle.findFirst({
       where: {
         deleted_at: null,
-        OR: [
-          {
-            name: name,
-            id: id,
-          },
-        ],
+        OR: conditions,
       },
     });
 
@@ -407,8 +546,22 @@ async function checkVehicleAvailabilityService(props: {
     throw new BadRequestError(messages.idIsRequired);
   }
 
-  if (!props.start_date && !props.end_date) {
+  if (!props.start_date || !props.end_date) {
     throw new BadRequestError(serviceMessages.validation.fieldsRequired("start_date, end_date"));
+  }
+
+  // Validate that dates are valid ISO strings
+  const startDate = new Date(props.start_date);
+  const endDate = new Date(props.end_date);
+
+  if (isNaN(startDate.getTime())) {
+    throw new BadRequestError("start_date is not a valid date");
+  }
+  if (isNaN(endDate.getTime())) {
+    throw new BadRequestError("end_date is not a valid date");
+  }
+  if (startDate >= endDate) {
+    throw new BadRequestError("start_date must be before end_date");
   }
 
   // First, check if the vehicle exists (non-deleted)
@@ -438,23 +591,42 @@ async function checkVehicleAvailabilityService(props: {
   // Check for conflicting appointments
   // An appointment conflicts if:
   // 1. It starts before the requested end AND ends after the requested start (overlap)
-  const conflictingAppointments = await prisma.trainingAppointment.findFirst({
+  const conflictingAppointment = await prisma.trainingAppointment.findFirst({
     where: {
       vehicle_id: props.vehicle_id,
       deleted_at: null,
       archived_at: null,
       // Check for any overlap between existing appointment and requested time slot
+      cancelled_at: null,
       start: {
-        lt: new Date(props.end_date),
+        lt: endDate,
       },
       end: {
-        gt: new Date(props.start_date),
+        gt: startDate,
       },
     },
   });
 
-  // Available if no conflicting appointments
-  return conflictingAppointments === null;
+  if (conflictingAppointment !== null) {
+    return false;
+  }
+
+  // Check for overlapping availability exceptions (blocked periods)
+  const conflictingException = await prisma.vehicleAvailabilityException.findFirst({
+    where: {
+      vehicle_id: props.vehicle_id,
+      deleted_at: null,
+      start: {
+        lt: endDate,
+      },
+      end: {
+        gt: startDate,
+      },
+    },
+  });
+
+  // Available if no conflicting appointments AND no conflicting exceptions
+  return conflictingException === null;
 }
 
 async function getVehicleAppointmentsService(
@@ -479,9 +651,11 @@ async function getVehicleAppointmentsService(
   }
 
   // Build dynamic where clause for appointments
+  // Exclude cancelled by default; include them when explicitly requested (e.g. calendar "show cancelled" toggle)
   const appointmentWhere: any = {
     deleted_at: null,
     archived_at: null,
+    ...(query?.include_cancelled !== "true" && { cancelled_at: null }),
   };
 
   if (query?.start) {
@@ -526,7 +700,7 @@ async function getVehicleAppointmentsService(
  * This endpoint requires only vehicle management permissions, not instructor/class read permissions.
  */
 async function getVehicleFormDependencies() {
-  const [instructors, classes] = await Promise.all([
+  const [instructors, classes, branches] = await Promise.all([
     prisma.drivingInstructor.findMany({
       where: { deleted_at: null },
       select: {
@@ -545,6 +719,11 @@ async function getVehicleFormDependencies() {
       },
       orderBy: { name: "asc" },
     }),
+    prisma.branch.findMany({
+      where: { deleted_at: null, is_active: true },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   return {
@@ -557,6 +736,107 @@ async function getVehicleFormDependencies() {
       name: c.name,
       category: c.category,
     })),
+    branches: branches.map(b => ({
+      id: b.id,
+      name: b.name,
+    })),
+  };
+}
+
+// Bulk update vehicles (status changes)
+async function bulkUpdateVehicles(
+  ids: string[],
+  updates: { status?: string },
+  language?: string
+): Promise<{ updated: number; failed: string[]; errors: string[] }> {
+  const localMessages = getMessages(language);
+
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new BadRequestError(localMessages.validation.idsRequired("vehicle"));
+  }
+
+  if (!updates.status) {
+    throw new BadRequestError(localMessages.validation.fieldsRequired("status"));
+  }
+
+  // Validate all IDs exist and are not deleted
+  const existingVehicles = await prisma.vehicle.findMany({
+    where: { id: { in: ids }, deleted_at: null },
+    select: { id: true, status: true, name: true },
+  });
+
+  const existingIds = existingVehicles.map(v => v.id);
+  const notFoundIds = ids.filter(id => !existingIds.includes(id));
+
+  if (notFoundIds.length === ids.length) {
+    throw new NotFoundError(
+      localMessages.validation.notFound(`vehicle (${notFoundIds.join(", ")})`)
+    );
+  }
+
+  const failed: string[] = [...notFoundIds];
+  const errors: string[] = notFoundIds.map(id => `Vehicle ${id} not found`);
+  const toUpdate: string[] = [];
+
+  // For non-ACTIVE status changes, check each vehicle for future appointments
+  if (updates.status !== VehicleStatus.ACTIVE) {
+    // Separate vehicles into those with changing status and those without
+    const unchangedStatusIds = existingVehicles
+      .filter(v => v.status === updates.status)
+      .map(v => v.id);
+    toUpdate.push(...unchangedStatusIds);
+
+    const changingVehicles = existingVehicles.filter(v => v.status !== updates.status);
+    const changingIds = changingVehicles.map(v => v.id);
+
+    if (changingIds.length > 0) {
+      // Single batch query for all vehicles with future appointments
+      const vehiclesWithAppointments = await prisma.trainingAppointment.groupBy({
+        by: ["vehicle_id"],
+        where: {
+          vehicle_id: { in: changingIds },
+          start: { gt: new Date() },
+          deleted_at: null,
+          cancelled_at: null,
+        },
+        _count: { id: true },
+      });
+
+      const blockedVehicleIds = new Set(
+        vehiclesWithAppointments.filter(v => v._count.id > 0).map(v => v.vehicle_id)
+      );
+
+      for (const vehicle of changingVehicles) {
+        if (blockedVehicleIds.has(vehicle.id)) {
+          failed.push(vehicle.id);
+          errors.push(
+            localMessages.custom("vehicleBulk.hasAppointments", {
+              vehicle: vehicle.name || vehicle.id,
+            })
+          );
+        } else {
+          toUpdate.push(vehicle.id);
+        }
+      }
+    }
+  } else {
+    toUpdate.push(...existingIds);
+  }
+
+  // Perform the bulk update for eligible vehicles
+  let updatedCount = 0;
+  if (toUpdate.length > 0) {
+    const result = await prisma.vehicle.updateMany({
+      where: { id: { in: toUpdate } },
+      data: { status: updates.status as VehicleStatus },
+    });
+    updatedCount = result.count;
+  }
+
+  return {
+    updated: updatedCount,
+    failed,
+    errors,
   };
 }
 
@@ -567,6 +847,8 @@ export {
   updateVehicle,
   deleteVehicles,
   checkVehicleExist,
+  checkLicensePlateExists,
+  bulkUpdateVehicles,
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
   getVehicleFormDependencies,

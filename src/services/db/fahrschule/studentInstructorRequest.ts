@@ -221,6 +221,7 @@ async function getAvailableStudentsForInstructor(
       // Note: telephone excluded for privacy - not needed in UI
       status: true,
       image: { select: { url: true } },
+      branch: { select: { id: true, name: true } },
       classes: {
         where: {
           name: { in: allClassNames },
@@ -262,6 +263,7 @@ async function getAvailableStudentsForInstructor(
       // Note: telephone excluded for privacy
       image: student.image,
       status: student.status,
+      branch: student.branch || null,
       classes: student.classes,
       current_instructor: student.driving_instructors[0] || null,
       has_own_pending_request: isOwnRequest,

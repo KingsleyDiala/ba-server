@@ -462,5 +462,25 @@
   "transfer_import": {
     "verified": "Übernommene Ausbildungsstunden erfolgreich verifiziert",
     "rejected": "Übernommene Ausbildungsstunden abgelehnt"
+  },
+  "vehicleAvailability": {
+    "created": "Verfügbarkeitsausnahme erfolgreich erstellt",
+    "updated": "Verfügbarkeitsausnahme erfolgreich aktualisiert",
+    "deleted": "Verfügbarkeitsausnahme erfolgreich gelöscht",
+    "retrieved": "Verfügbarkeitsausnahmen erfolgreich abgerufen"
+  },
+  "vehicleMaintenance": {
+    "created": "Wartungseintrag erfolgreich erstellt",
+    "updated": "Wartungseintrag erfolgreich aktualisiert",
+    "deleted": "Wartungseintrag erfolgreich gelöscht",
+    "retrieved": "Wartungseinträge erfolgreich abgerufen"
+  },
+  "vehicleIssue": {
+    "created": "Problemmeldung erfolgreich erstellt",
+    "created_auto_maintenance": "Problemmeldung erstellt. Fahrzeugstatus wurde aufgrund des hohen/kritischen Schweregrads automatisch auf 'In Wartung' geändert.",
+    "updated": "Problemmeldung erfolgreich aktualisiert",
+    "resolved": "Problem erfolgreich behoben",
+    "deleted": "Problemmeldung erfolgreich gelöscht",
+    "retrieved": "Problemmeldungen erfolgreich abgerufen"
   }
 }

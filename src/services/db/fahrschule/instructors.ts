@@ -23,6 +23,8 @@ import { generateUniqueNumericalID, getFormattedDate } from "../auxFunctions.js"
 import prisma from "../../../prismaClient.js";
 import { UploadedFile } from "express-fileupload";
 import { uploadFileService } from "./files-service.js";
+import { getSchedulingDefaults } from "./companySettings.js";
+import crypto from "crypto";
 
 // Return all instructors
 async function getAllInstructors() {
@@ -263,6 +265,9 @@ async function updateInstructorService(
     }
   }
 
+  // Extract branch_id before building data (Prisma field is branch_Id, frontend sends branch_id)
+  const branch_id = (payload as any).branch_id as string | undefined;
+
   const data = {
     ...payload,
     ...(payload.salutation && {
@@ -273,6 +278,9 @@ async function updateInstructorService(
       birthday: getFormattedDate(payload.birthday),
     }),
   };
+
+  // Remove branch_id from data to avoid Prisma unknown field error
+  delete (data as any).branch_id;
 
   // Handle new_image upload
   if (new_image) {
@@ -304,6 +312,7 @@ async function updateInstructorService(
           connect: data.vehicles.map((x: string) => ({ id: x })),
         },
       }),
+      ...(branch_id && { branch_Id: branch_id }),
       ...(data.availability && {
         availability: {
           updateMany: data.availability.map((availabilityUpdate: Availability) => ({
@@ -342,11 +351,13 @@ async function updateInstructorService(
 // Create new drivingInstructor
 async function createInstructor({
   new_image,
+  language,
   ...data
 }: DrivingInstructor & {
   classes: string[];
   vehicles: string[];
   new_image?: UploadedFile;
+  language?: string;
 }): Promise<DrivingInstructor & { classes: Class[]; vehicles: Vehicle[] }> {
   // check that user doesn't exist in database
   if (await checkInstructorExist({ email: data.email })) {
@@ -411,16 +422,22 @@ async function createInstructor({
     userExist = await checkInstructorExist({ id: userID });
   }
 
+  // Extract branch_id before building updatedData (Prisma field is branch_Id, frontend sends branch_id)
+  const branch_id = (data as any).branch_id as string | undefined;
+
   const updatedData: DrivingInstructor & {
     classes: string[];
     vehicles: string[];
   } = {
     ...data,
     id: userID,
-    gender: data.salutation === "Herr" || "Mr." ? "Männlich" : "Weiblich",
+    gender: data.salutation === "Herr" || data.salutation === "Mr." ? "Männlich" : "Weiblich",
     birthday: getFormattedDate(data.birthday),
     status: InstructorStatus.ACTIVE,
   };
+
+  // Remove lowercase branch_id from spread (Prisma expects branch_Id)
+  delete (updatedData as any).branch_id;
 
   // Handle new_image upload
   if (new_image) {
@@ -435,86 +452,145 @@ async function createInstructor({
     updatedData.image_id = fileRecord.id;
   }
 
-  const record = await prisma.drivingInstructor.create({
-    data: {
-      ...updatedData,
-      ...(updatedData.classes && {
-        classes: {
-          connect: updatedData.classes.map(x => ({ id: x })),
-        },
-        training_classes: classes.map(x => x.name),
-      }),
-      ...(updatedData.vehicles && {
-        vehicles: { connect: updatedData.vehicles.map(x => ({ id: x })) },
-      }),
-      availability: {
-        createMany: {
-          data: [
-            {
-              day: "MONDAY",
-              from_time: "08:00",
-              till_time: "16:30",
-            },
-            {
-              day: "TUESDAY",
-              from_time: "08:00",
-              till_time: "16:30",
-            },
-            {
-              day: "WEDNESDAY",
-              from_time: "08:00",
-              till_time: "16:30",
-            },
-            {
-              day: "THURSDAY",
-              from_time: "08:00",
-              till_time: "16:30",
-            },
-            {
-              day: "FRIDAY",
-              from_time: "08:00",
-              till_time: "16:30",
-            },
-            {
-              day: "SATURDAY",
-              from_time: "08:00",
-              till_time: "16:30",
-              is_available: false,
-            },
-            {
-              day: "SUNDAY",
-              from_time: "08:00",
-              till_time: "16:30",
-              is_available: false,
-            },
-          ],
+  // Fetch default availability times from company settings
+  const schedulingDefaults = await getSchedulingDefaults();
+  const defaultStart = schedulingDefaults.defaultStartTime;
+  const defaultEnd = schedulingDefaults.defaultEndTime;
+
+  // =================================================================
+  // TRANSACTIONAL: Create instructor + account atomically
+  // If account creation fails, the instructor is rolled back.
+  // =================================================================
+  const { record, verificationToken } = await prisma.$transaction(async tx => {
+    // 1. Create instructor record
+    const instructorRecord = await tx.drivingInstructor.create({
+      data: {
+        ...updatedData,
+        ...(updatedData.classes && {
+          classes: {
+            connect: updatedData.classes.map(x => ({ id: x })),
+          },
+          training_classes: classes.map(x => x.name),
+        }),
+        ...(updatedData.vehicles && {
+          vehicles: { connect: updatedData.vehicles.map(x => ({ id: x })) },
+        }),
+        ...(branch_id && { branch_Id: branch_id }),
+        availability: {
+          createMany: {
+            data: [
+              {
+                day: "MONDAY",
+                from_time: defaultStart,
+                till_time: defaultEnd,
+              },
+              {
+                day: "TUESDAY",
+                from_time: defaultStart,
+                till_time: defaultEnd,
+              },
+              {
+                day: "WEDNESDAY",
+                from_time: defaultStart,
+                till_time: defaultEnd,
+              },
+              {
+                day: "THURSDAY",
+                from_time: defaultStart,
+                till_time: defaultEnd,
+              },
+              {
+                day: "FRIDAY",
+                from_time: defaultStart,
+                till_time: defaultEnd,
+              },
+              {
+                day: "SATURDAY",
+                from_time: defaultStart,
+                till_time: defaultEnd,
+                is_available: false,
+              },
+              {
+                day: "SUNDAY",
+                from_time: defaultStart,
+                till_time: defaultEnd,
+                is_available: false,
+              },
+            ],
+          },
         },
       },
-    },
-    include: {
-      classes: { where: { deleted_at: null } },
-      vehicles: { where: { deleted_at: null } },
-      image: true,
-      availability: { where: { deleted_at: null } },
-      students: {
-        where: { deleted_at: null },
-        include: {
-          image: true,
-          classes: { where: { deleted_at: null } },
+      include: {
+        classes: { where: { deleted_at: null } },
+        vehicles: { where: { deleted_at: null } },
+        image: true,
+        availability: { where: { deleted_at: null } },
+        students: {
+          where: { deleted_at: null },
+          include: {
+            image: true,
+            classes: { where: { deleted_at: null } },
+          },
+        },
+        training_appointments: {
+          where: { deleted_at: null },
+          include: { class: true },
         },
       },
-      training_appointments: {
-        where: { deleted_at: null },
-        include: { class: true },
+    });
+
+    // 2. Create account WITHOUT password (passwordless onboarding)
+    // Using tx client so both operations are in the same transaction
+    const existingAccount = await tx.account.findFirst({
+      where: { email: data.email },
+    });
+    if (existingAccount) {
+      throw new ConflictError(serviceMessages.auth.accountAlreadyExists());
+    }
+
+    const token = crypto.randomBytes(32).toString("hex");
+    const tokenExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+
+    const account = await tx.account.create({
+      data: {
+        email: data.email,
+        password: null, // No password initially - instructor sets via email flow
+        entity_type: "INSTRUCTOR",
+        entity_id: instructorRecord.id,
+        provider: "local",
+        is_active: true,
+        email_verified: false,
+        email_verification_token: token,
+        email_verification_expires: tokenExpiry,
       },
-    },
+    });
+
+    // 3. Assign INSTRUCTOR role to the account
+    const instructorRole = await tx.role.findFirst({
+      where: { name: "INSTRUCTOR", deleted_at: null },
+    });
+    if (instructorRole) {
+      await tx.accountRole.create({
+        data: {
+          account_id: account.id,
+          role_id: instructorRole.id,
+        },
+      });
+    }
+
+    console.log(
+      `✅ Created instructor ${instructorRecord.id} with linked account and role (verification token generated)`
+    );
+
+    return { record: instructorRecord, verificationToken: token };
   });
 
   // =================================================================
-  // AUTO-CREATE CONTACT
-  // Creates a contact record linked to this instructor
-  // This runs asynchronously and won't block instructor creation
+  // NON-CRITICAL ASYNC OPERATIONS (outside transaction)
+  // These can fail without rolling back the instructor/account creation
   // =================================================================
+
+  // Auto-create contact record
   import("./contact-service.js")
     .then(async ({ autoCreateContactForEntity }) => {
       const { ContactEntityType } = await import("@prisma/client");
@@ -530,13 +606,35 @@ async function createInstructor({
         postal_code: record.postcode,
         country: record.country,
         birthday: record.birthday,
-        branch_id: null, // Instructors don't have branch_id field
+        branch_id: record.branch_Id || null,
       });
     })
     .catch(contactError => {
       console.error(
         `⚠️  Failed to auto-create contact for instructor ${record.id}:`,
         contactError instanceof Error ? contactError.message : contactError
+      );
+    });
+
+  // Send onboarding emails (async, non-blocking)
+  import("./studentEmailService.js")
+    .then(({ sendInstructorOnboardingEmails }) => {
+      sendInstructorOnboardingEmails({
+        email: data.email,
+        firstName: data.first_name,
+        verificationToken: verificationToken,
+        language: (language as "de" | "en") || "de",
+      }).catch(emailError => {
+        console.error(
+          `⚠️  Failed to send onboarding emails for instructor ${record.id}:`,
+          emailError instanceof Error ? emailError.message : String(emailError)
+        );
+      });
+    })
+    .catch(importError => {
+      console.error(
+        `⚠️  Failed to import email service for instructor ${record.id}:`,
+        importError instanceof Error ? importError.message : String(importError)
       );
     });
 
@@ -724,6 +822,12 @@ async function getAvailableVehiclesService(props: {
     throw new BadRequestError(serviceMessages.validation.invalidFormat("Date"));
   }
 
+  if (startDate >= endDate) {
+    throw new BadRequestError(
+      serviceMessages.validation.invalidFormat("Start date must be before end date")
+    );
+  }
+
   const recordExist = await checkInstructorExist({ id: props.instructor_id });
   if (!recordExist) {
     throw new NotFoundError(messages.notFound(props.instructor_id));
@@ -814,6 +918,11 @@ async function getAvailabilityService(props: { instructor_id: string; date: stri
     return [];
   }
 
+  // Fetch scheduling defaults for slot increment and lesson duration
+  const availSchedulingDefaults = await getSchedulingDefaults();
+  const slotIncrement = availSchedulingDefaults.slotIncrementMinutes;
+  const lessonDuration = availSchedulingDefaults.lessonDurationMinutes;
+
   const availableTimes = [];
 
   dayAvailability.forEach(slot => {
@@ -822,8 +931,8 @@ async function getAvailabilityService(props: { instructor_id: string; date: stri
     const endTime = parseISO(`${datePart}T${slot.till_time}`);
 
     while (isBefore(currentTime, endTime)) {
-      const nextTime = addMinutes(currentTime, 15);
-      const currentTimePlus45 = addMinutes(currentTime, 45);
+      const nextTime = addMinutes(currentTime, slotIncrement);
+      const currentTimePlusDuration = addMinutes(currentTime, lessonDuration);
 
       const isBooked = training_appointments.some(appointment => {
         const appointmentStart = new Date(appointment.start);
@@ -835,7 +944,7 @@ async function getAvailabilityService(props: { instructor_id: string; date: stri
         );
       });
 
-      if (!isBooked && !isAfter(currentTimePlus45, endTime)) {
+      if (!isBooked && !isAfter(currentTimePlusDuration, endTime)) {
         availableTimes.push(format(currentTime, "HH:mm"));
       }
 
@@ -1141,13 +1250,17 @@ async function assignVehiclesToInstructorService(
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Instructor"));
   }
 
-  // Validate all vehicles exist
-  const { checkVehicleExist } = await import("./vehicles.js");
-  for (const vehicleId of vehicleIds) {
-    const vehicleExists = await checkVehicleExist({ id: vehicleId });
-    if (!vehicleExists) {
-      throw new NotFoundError(serviceMessages.validation.recordNotFound(`Vehicle (${vehicleId})`));
-    }
+  // Validate all vehicles exist in a single batch query
+  const existingVehicles = await prisma.vehicle.findMany({
+    where: { id: { in: vehicleIds }, deleted_at: null },
+    select: { id: true },
+  });
+  const existingVehicleIds = new Set(existingVehicles.map(v => v.id));
+  const missingVehicleIds = vehicleIds.filter(id => !existingVehicleIds.has(id));
+  if (missingVehicleIds.length > 0) {
+    throw new NotFoundError(
+      serviceMessages.validation.recordNotFound(`Vehicle (${missingVehicleIds.join(", ")})`)
+    );
   }
 
   // Update instructor to connect the vehicles

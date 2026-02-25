@@ -7,9 +7,26 @@ import {
   getVehicles,
   getVehicle,
   checkVehicleAvailabilityController,
+  checkLicensePlateController,
+  bulkUpdateVehiclesController,
   getVehicleAppointmentsController,
   getVehicleFormDependenciesController,
 } from "@/controllers/fahrschule/vehicleController.js";
+import {
+  getAvailabilityExceptions,
+  createAvailabilityException,
+  updateAvailabilityException,
+  deleteAvailabilityException,
+  getMaintenanceLogs,
+  createMaintenanceLog,
+  updateMaintenanceLog,
+  deleteMaintenanceLog,
+  getIssueReports,
+  createIssueReport,
+  resolveIssueReport,
+  updateIssueReport,
+  deleteIssueReport,
+} from "@/controllers/fahrschule/vehicleSubController.js";
 import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import { hasAccountPermissions } from "@/services/db/auth/role-service.js";
 import { ForbiddenError, UnauthorizedError } from "@/middleware/appError.js";
@@ -92,6 +109,13 @@ vehicleRoutes.get(
   requireAnyVehiclePermission,
   getVehicleFormDependenciesController
 );
+// License plate duplicate check - must be before /:id to avoid param conflict
+vehicleRoutes.get(
+  "/check-plate",
+  authenticateAccount,
+  requireAnyVehiclePermission,
+  checkLicensePlateController
+);
 vehicleRoutes.get(
   "/availability/:id",
   authenticateAccount,
@@ -106,6 +130,99 @@ vehicleRoutes.post(
   auditLogMiddleware("Vehicle"),
   deleteVehicle
 );
+// Bulk update endpoint - must be before /:id to avoid param conflict
+vehicleRoutes.patch(
+  "/bulk",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  auditLogMiddleware("Vehicle"),
+  bulkUpdateVehiclesController
+);
+
+// ── Vehicle Availability Exceptions ──────────────────────────────
+vehicleRoutes.get(
+  "/:vehicleId/availability-exceptions",
+  authenticateAccount,
+  requirePermissions("READ_VEHICLES"),
+  getAvailabilityExceptions
+);
+vehicleRoutes.post(
+  "/:vehicleId/availability-exceptions",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  createAvailabilityException
+);
+vehicleRoutes.patch(
+  "/:vehicleId/availability-exceptions/:exceptionId",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  updateAvailabilityException
+);
+vehicleRoutes.delete(
+  "/:vehicleId/availability-exceptions/:exceptionId",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  deleteAvailabilityException
+);
+
+// ── Vehicle Maintenance Logs ─────────────────────────────────────
+vehicleRoutes.get(
+  "/:vehicleId/maintenance",
+  authenticateAccount,
+  requirePermissions("READ_VEHICLES"),
+  getMaintenanceLogs
+);
+vehicleRoutes.post(
+  "/:vehicleId/maintenance",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  createMaintenanceLog
+);
+vehicleRoutes.patch(
+  "/:vehicleId/maintenance/:logId",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  updateMaintenanceLog
+);
+vehicleRoutes.delete(
+  "/:vehicleId/maintenance/:logId",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  deleteMaintenanceLog
+);
+
+// ── Vehicle Issue Reports ────────────────────────────────────────
+vehicleRoutes.get(
+  "/:vehicleId/issues",
+  authenticateAccount,
+  requirePermissions("READ_VEHICLES"),
+  getIssueReports
+);
+vehicleRoutes.post(
+  "/:vehicleId/issues",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  createIssueReport
+);
+vehicleRoutes.patch(
+  "/:vehicleId/issues/:issueId",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  updateIssueReport
+);
+vehicleRoutes.post(
+  "/:vehicleId/issues/:issueId/resolve",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  resolveIssueReport
+);
+vehicleRoutes.delete(
+  "/:vehicleId/issues/:issueId",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  deleteIssueReport
+);
+
 // Calendar appointments - uses silent failure middleware for graceful degradation
 vehicleRoutes.get(
   "/:id/appointments",

@@ -17,6 +17,7 @@ async function getAllTestPlans() {
       students: true,
       appointment_info: true,
       classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
+      branches: { where: { deleted_at: null } },
     },
     orderBy: { date: "desc" },
   });
@@ -38,6 +39,7 @@ async function getTestPlan(id: string) {
       students: true,
       appointment_info: true,
       classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
+      branches: { where: { deleted_at: null } },
     },
   });
   return record;
@@ -55,6 +57,7 @@ export interface UpdateTestPlanBody {
   students?: string[];
   appointment_info?: string[];
   classes: string[];
+  branches?: string[];
 }
 // Update test plan
 async function updateTestPlan(
@@ -119,6 +122,20 @@ async function updateTestPlan(
     }
   }
 
+  // Validate branch ids
+  if (data.branches?.length) {
+    const branches = (
+      await prisma.branch.findMany({
+        where: { id: { in: data.branches }, deleted_at: null },
+        select: { id: true },
+      })
+    ).map(x => x.id);
+    if (branches.length < data.branches.length) {
+      const invalidIds = data.branches.filter(x => !branches.includes(x));
+      throw new NotFoundError(`Invalid branch ids: ${invalidIds.join(", ")}`);
+    }
+  }
+
   const record = await prisma.testPlanner.update({
     where: { id: id },
     data: {
@@ -139,12 +156,16 @@ async function updateTestPlan(
       ...(data.classes?.length && {
         classes: { set: data.classes.map(id => ({ id })) },
       }),
+      ...(data.branches !== undefined && {
+        branches: { set: data.branches?.map(id => ({ id })) ?? [] },
+      }),
     },
     include: {
       students: true,
       appointment_info: true,
       test_center: true,
       classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
+      branches: { where: { deleted_at: null } },
     },
   });
 
@@ -160,6 +181,7 @@ export interface createTestPlanBody {
   seats_booked?: number; // Optional
   notes?: string; // Optional
   status?: DrivingTestPlanStatus;
+  branches?: string[];
 }
 
 // Create new test plan
@@ -183,6 +205,20 @@ async function createTestPlan(data: createTestPlanBody): Promise<
     }
   }
 
+  // Validate branch ids
+  if (data.branches?.length) {
+    const branches = (
+      await prisma.branch.findMany({
+        where: { id: { in: data.branches }, deleted_at: null },
+        select: { id: true },
+      })
+    ).map(x => x.id);
+    if (branches.length < data.branches.length) {
+      const invalidIds = data.branches.filter(x => !branches.includes(x));
+      throw new NotFoundError(`Invalid branch ids: ${invalidIds.join(", ")}`);
+    }
+  }
+
   // generate new id
   let planId: string;
   let planExists: boolean = true;
@@ -203,12 +239,16 @@ async function createTestPlan(data: createTestPlanBody): Promise<
       ...(data.classes?.length && {
         classes: { connect: data.classes.map(id => ({ id })) },
       }),
+      ...(data.branches?.length && {
+        branches: { connect: data.branches.map(id => ({ id })) },
+      }),
     },
     include: {
       students: true,
       appointment_info: true,
       test_center: true,
       classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
+      branches: { where: { deleted_at: null } },
     },
   });
 

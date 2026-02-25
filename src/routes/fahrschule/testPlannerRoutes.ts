@@ -32,6 +32,7 @@ const allowedFields = [
   "archived_at",
   "status",
   "classes",
+  "branches",
 ];
 
 testPlannerRoutes

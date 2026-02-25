@@ -20,6 +20,7 @@ function createBranchValidationSchemas(language: string = "en") {
       .optional()
       .or(z.literal("")),
     phone: z.string().max(80, vm.general.maxLength(80)).optional().or(z.literal("")),
+    owner_name: z.string().max(200, vm.general.maxLength(200)).optional().or(z.literal("")),
     is_active: z.boolean(),
   });
 

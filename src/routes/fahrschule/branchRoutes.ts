@@ -25,6 +25,7 @@ const createFields = [
   "email",
   "is_active",
   "country",
+  "owner_name",
 ];
 
 const updateFields = [...createFields, "archived_at", "deleted_at"];

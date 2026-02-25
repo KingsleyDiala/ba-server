@@ -232,7 +232,10 @@ describe("Instructor Controller", () => {
 
       await controller.registerInstructor(req, res, next);
 
-      expect(instructorService.createInstructor).toHaveBeenCalledWith(req.body);
+      expect(instructorService.createInstructor).toHaveBeenCalledWith({
+        ...req.body,
+        language: "de",
+      });
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith(mockInstructor);
     });
@@ -259,6 +262,7 @@ describe("Instructor Controller", () => {
         first_name: "Hans",
         last_name: "Müller",
         new_image: mockFile,
+        language: "de",
       });
     });
 

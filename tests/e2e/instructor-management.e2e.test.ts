@@ -414,6 +414,12 @@ describeIfDb("E2E: Instructor Management (Real Database)", () => {
     await safeDelete(testPrisma.lesson);
     await safeDelete(testPrisma.trainingCourse);
 
+    // Delete instructor accounts (created during instructor creation flow)
+    // Keep the admin account intact
+    await testPrisma.account.deleteMany({
+      where: { entity_type: "INSTRUCTOR" },
+    });
+
     // Now safe to delete students and instructors
     await testPrisma.student.deleteMany({});
     await testPrisma.drivingInstructor.deleteMany({});
@@ -460,6 +466,88 @@ describeIfDb("E2E: Instructor Management (Real Database)", () => {
         expect(response.body.vehicles).toHaveLength(1);
         // Verify default availability was created
         expect(response.body.availability).toHaveLength(7);
+      });
+
+      it("should create a linked account when creating an instructor", async () => {
+        const instructorEmail = testDataGenerators.email();
+        const instructorData = {
+          first_name: "Account",
+          last_name: "Test",
+          email: instructorEmail,
+          telephone: "+49301234567",
+          birthday: "1985-06-20",
+          salutation: "Herr",
+          address: "Neue Straße 5",
+          city: "Berlin",
+          postcode: "10117",
+          country: "Germany",
+          classes: [testClassId],
+        };
+
+        const response = await authPost("/api/v1/fahrschule/instructors")
+          .send(instructorData);
+
+        expect(response.status).toBe(201);
+        const instructorId = response.body.id;
+
+        // Verify an account was created and linked to the instructor
+        const account = await testPrisma.account.findFirst({
+          where: {
+            entity_type: "INSTRUCTOR",
+            entity_id: instructorId,
+          },
+        });
+
+        expect(account).not.toBeNull();
+        expect(account!.email).toBe(instructorEmail);
+        expect(account!.entity_type).toBe("INSTRUCTOR");
+        expect(account!.entity_id).toBe(instructorId);
+        expect(account!.password).toBeNull(); // Passwordless onboarding
+        expect(account!.email_verified).toBe(false);
+        expect(account!.is_active).toBe(true);
+        expect(account!.email_verification_token).toBeTruthy();
+        expect(account!.email_verification_expires).not.toBeNull();
+      });
+
+      it("should rollback instructor if account creation fails (duplicate email)", async () => {
+        const sharedEmail = testDataGenerators.email();
+
+        // Pre-create an account with this email (simulating a conflict)
+        await testPrisma.account.create({
+          data: {
+            email: sharedEmail,
+            password: null,
+            entity_type: "USER",
+            entity_id: "dummy-entity",
+            is_active: true,
+          },
+        });
+
+        const instructorData = {
+          first_name: "Rollback",
+          last_name: "Test",
+          email: sharedEmail, // Same email as existing account
+          telephone: "+49301234567",
+          birthday: "1985-06-20",
+          salutation: "Herr",
+          address: "Neue Straße 5",
+          city: "Berlin",
+          postcode: "10117",
+          country: "Germany",
+          classes: [testClassId],
+        };
+
+        const response = await authPost("/api/v1/fahrschule/instructors")
+          .send(instructorData);
+
+        // Should fail because account creation will conflict
+        expect(response.status).toBeGreaterThanOrEqual(400);
+
+        // Verify the instructor was NOT created (transaction rollback)
+        const instructor = await testPrisma.drivingInstructor.findFirst({
+          where: { email: sharedEmail },
+        });
+        expect(instructor).toBeNull();
       });
 
       it("should reject creating instructor with duplicate email", async () => {

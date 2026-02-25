@@ -61,7 +61,11 @@ import {
 } from "./paymentService.js";
 import { translateError } from "@/utils/translate.js";
 import { Decimal } from "@prisma/client/runtime/library";
-import { getBillingTiming, getCancellationPolicy } from "./companySettings.js";
+import {
+  getBillingTiming,
+  getCancellationPolicy,
+  getSchedulingDefaults,
+} from "./companySettings.js";
 import {
   createAppointmentInvoiceWithTx,
   voidAppointmentInvoice,
@@ -312,8 +316,12 @@ async function createTestAppointment(
         }
       }
 
-      // Set default end time.
-      const endTime = addMinutes(new Date(payload.start), 45).toISOString();
+      // Set default end time from company scheduling defaults
+      const schedulingDefaults = await getSchedulingDefaults(prisma);
+      const endTime = addMinutes(
+        new Date(payload.start),
+        schedulingDefaults.lessonDurationMinutes
+      ).toISOString();
       payload = {
         ...payload,
         end: endTime,
@@ -1191,19 +1199,33 @@ async function updateDriveAppointment(
 
       // --- Handle completion logic ---
       if (payload.status && payload.status === TrainingAppointmentStatus.COMPLETED) {
+        const localizedSmCompletion = createServiceMessages(language);
+
         if (!signatureId) {
-          throw new BadRequestError(
-            "Unterschrift (PNG-Datei) ist erforderlich, um den Termin als abgeschlossen zu markieren."
-          );
+          throw new BadRequestError(localizedSmCompletion.custom("appointment.signature_required"));
         }
         if (!payload.vehicle_mileage) {
           throw new BadRequestError(
-            "Fahrzeugkilometerstand ist erforderlich, um den Termin als abgeschlossen zu markieren."
+            localizedSmCompletion.custom("appointment.vehicle_mileage_required")
           );
         }
-        // If appointment has a vehicle, update its mileage
+        // If appointment has a vehicle, validate and update its mileage
         const vehicleId = payload.vehicle ?? current.vehicle_id;
         if (vehicleId && payload.vehicle_mileage) {
+          const vehicle = await tx.vehicle.findUnique({
+            where: { id: vehicleId },
+            select: { current_millage: true },
+          });
+          const newMileage = parseInt(payload.vehicle_mileage, 10);
+          const currentMileage = parseInt(vehicle?.current_millage || "0", 10);
+          if (!isNaN(newMileage) && !isNaN(currentMileage) && newMileage < currentMileage) {
+            throw new BadRequestError(
+              localizedSmCompletion.custom("appointment.vehicle_mileage_must_be_greater", {
+                newMileage: payload.vehicle_mileage,
+                currentMileage: vehicle?.current_millage || "0",
+              })
+            );
+          }
           await tx.vehicle.update({
             where: { id: vehicleId },
             data: { current_millage: payload.vehicle_mileage },
@@ -1696,8 +1718,9 @@ async function completeLesson(
       const start = new Date(appointment.start);
       const end = new Date(appointment.end);
       const durationMinutes = differenceInMinutes(end, start);
-      // Default to 45 minutes per unit
-      const minsPerHour = 45;
+      // Use company scheduling defaults for minutes per unit
+      const completionSchedulingDefaults = await getSchedulingDefaults(tx);
+      const minsPerHour = completionSchedulingDefaults.lessonDurationMinutes;
       calculatedUnits = durationMinutes / minsPerHour;
 
       // Charge the student or benefactor

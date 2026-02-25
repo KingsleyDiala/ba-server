@@ -32,6 +32,10 @@ export interface StudentLesson {
     id: string;
     name: string;
     license_plate: string | null;
+    transmission: string | null;
+    color: string | null;
+    brand: string | null;
+    model: string | null;
   } | null;
   pickup_location: string | null;
   notes: string | null;
@@ -179,6 +183,10 @@ async function getStudentLessons(
             id: true,
             name: true,
             license_plate: true,
+            transmission: true,
+            color: true,
+            brand: true,
+            model: true,
           },
         },
         booking_request: {
@@ -305,6 +313,10 @@ async function getStudentLessonById(
           id: true,
           name: true,
           license_plate: true,
+          transmission: true,
+          color: true,
+          brand: true,
+          model: true,
         },
       },
       booking_request: {

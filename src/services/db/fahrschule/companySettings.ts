@@ -72,6 +72,14 @@ export type CompanySettingsData = {
   default_late_cancellation_fee_percent?: number;
   // Cost Estimate Settings
   cost_estimate_retention_days?: number | null;
+  // Scheduling Defaults
+  scheduling_slot_increment_minutes?: number;
+  scheduling_lesson_duration_minutes?: number;
+  scheduling_default_start_time?: string;
+  scheduling_default_end_time?: string;
+  scheduling_booking_request_expiry_hours?: number;
+  scheduling_booking_window_days?: number;
+  scheduling_minimum_notice_hours?: number;
   // Security Settings
   two_factor_enforcement?: "OPTIONAL" | "REQUIRED_ALL";
   // Opening Hours
@@ -190,6 +198,33 @@ async function getBillingTiming(
 async function getCostEstimateRetentionDays(tx?: Prisma.TransactionClient): Promise<number> {
   const settings = await getCompanySettings(tx);
   return settings.cost_estimate_retention_days ?? 30;
+}
+
+/**
+ * Scheduling defaults from company settings.
+ * Used as fallbacks when values are not configured per-instructor.
+ */
+export interface SchedulingDefaults {
+  slotIncrementMinutes: number;
+  lessonDurationMinutes: number;
+  defaultStartTime: string;
+  defaultEndTime: string;
+  bookingRequestExpiryHours: number;
+  bookingWindowDays: number;
+  minimumNoticeHours: number;
+}
+
+async function getSchedulingDefaults(tx?: Prisma.TransactionClient): Promise<SchedulingDefaults> {
+  const settings = await getCompanySettings(tx);
+  return {
+    slotIncrementMinutes: settings.scheduling_slot_increment_minutes ?? 15,
+    lessonDurationMinutes: settings.scheduling_lesson_duration_minutes ?? 45,
+    defaultStartTime: settings.scheduling_default_start_time ?? "08:00",
+    defaultEndTime: settings.scheduling_default_end_time ?? "16:30",
+    bookingRequestExpiryHours: settings.scheduling_booking_request_expiry_hours ?? 24,
+    bookingWindowDays: settings.scheduling_booking_window_days ?? 14,
+    minimumNoticeHours: settings.scheduling_minimum_notice_hours ?? 0,
+  };
 }
 
 // ============================================================================
@@ -403,6 +438,7 @@ export {
   updateFaviconFile,
   getBillingTiming,
   getCostEstimateRetentionDays,
+  getSchedulingDefaults,
   getCancellationPolicy,
   getCancellationPolicySettings,
   updateCancellationPolicySettings,

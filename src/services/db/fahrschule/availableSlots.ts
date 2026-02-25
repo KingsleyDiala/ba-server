@@ -21,6 +21,7 @@ import {
   isLessonTypeRestrictionReason,
 } from "./availabilityOverride.js";
 import { getOrCreateSettings } from "./instructorBookingSettings.js";
+import { getSchedulingDefaults } from "./companySettings.js";
 
 // Type for a time slot
 export interface TimeSlot {
@@ -192,7 +193,11 @@ async function getAvailableSlotsForDate(
     client
   );
 
-  // Generate 15-minute slots
+  // Fetch scheduling defaults for slot increment
+  const schedulingDefaults = await getSchedulingDefaults(client);
+  const slotIncrement = schedulingDefaults.slotIncrementMinutes;
+
+  // Generate time slots based on configured increment
   const slots: TimeSlot[] = [];
   const now = new Date();
 
@@ -201,7 +206,7 @@ async function getAvailableSlotsForDate(
     const endTime = parseISO(`${dateStr}T${range.till}`);
 
     while (isBefore(currentTime, endTime)) {
-      const nextTime = addMinutes(currentTime, 15);
+      const nextTime = addMinutes(currentTime, slotIncrement);
       const timeStr = format(currentTime, "HH:mm");
 
       // Check if slot is in the past
@@ -400,11 +405,14 @@ async function getAvailableSlotsForRange(
     }
   }
 
+  // Fetch scheduling defaults for lesson duration
+  const schedulingDefaults = await getSchedulingDefaults(client);
+
   // Return both days and settings
   return {
     days: result,
     settings: {
-      slot_duration_mins: 45, // Default slot duration (TODO: make configurable per instructor)
+      slot_duration_mins: schedulingDefaults.lessonDurationMinutes,
       booking_window_days: settings.booking_window_days,
       min_notice_hours: settings.min_notice_hours,
       auto_approve: settings.auto_approve,
