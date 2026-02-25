@@ -114,6 +114,15 @@ jest.unstable_mockModule(
       id: "company-settings-1",
       billing_timing: "IMMEDIATE",
     }),
+    getSchedulingDefaults: jest.fn().mockResolvedValue({
+      slotIncrementMinutes: 15,
+      lessonDurationMinutes: 45,
+      defaultStartTime: "08:00",
+      defaultEndTime: "16:30",
+      bookingRequestExpiryHours: 24,
+      bookingWindowDays: 14,
+      minimumNoticeHours: 0,
+    }),
     // Dynamic mock that returns policy based on hoursUntilStart
     getCancellationPolicy: jest.fn().mockImplementation(async (_tx: any, hoursUntilStart: number, branchFallback: any) => {
       // Simulate real policy: use branch fallback logic
