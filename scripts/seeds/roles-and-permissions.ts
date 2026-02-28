@@ -165,6 +165,7 @@ async function seedPermissions() {
     { name: "READ_VEHICLES", description: "Fahrzeugdaten lesen", category: "vehicle_management" },
     { name: "UPDATE_VEHICLES", description: "Fahrzeugdaten aktualisieren", category: "vehicle_management" },
     { name: "DELETE_VEHICLES", description: "Fahrzeuge löschen", category: "vehicle_management" },
+    { name: "MANAGE_VEHICLE_ISSUES", description: "Fahrzeugprobleme melden, Wartung und Verfügbarkeit verwalten", category: "vehicle_management" },
 
     // ============================================
     // REPORTS (Granular CRUD)
@@ -337,8 +338,8 @@ async function seedRolePermissions() {
         "READ_INVOICES",
         // Exams
         "SCHEDULE_EXAMS", "MANAGE_EXAM_RESULTS",
-        // Vehicles (read only)
-        "READ_VEHICLES",
+        // Vehicles (read + manage issues for issue reports, maintenance, availability)
+        "READ_VEHICLES", "MANAGE_VEHICLE_ISSUES",
         // Fahrschule (read only)
         "READ_FAHRSCHULE",
         // Analytics (own data only)

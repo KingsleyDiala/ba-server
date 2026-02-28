@@ -34,6 +34,9 @@ const mockPrisma = {
   tuv: {
     findUnique: jest.fn(),
   },
+  branch: {
+    findMany: jest.fn(),
+  },
 };
 
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
@@ -150,6 +153,7 @@ describe("TestPlannerService", () => {
           students: true,
           appointment_info: true,
           classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
+          branches: { where: { deleted_at: null } },
         },
         orderBy: { date: "desc" },
       });
@@ -234,6 +238,7 @@ describe("TestPlannerService", () => {
           students: true,
           appointment_info: true,
           classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
+          branches: { where: { deleted_at: null } },
         },
       });
     });
@@ -375,6 +380,7 @@ describe("TestPlannerService", () => {
             appointment_info: true,
             test_center: true,
             classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
+            branches: { where: { deleted_at: null } },
           },
         })
       );
@@ -625,6 +631,7 @@ describe("TestPlannerService", () => {
             appointment_info: true,
             test_center: true,
             classes: { where: { deleted_at: null }, orderBy: { name: "asc" } },
+            branches: { where: { deleted_at: null } },
           },
         })
       );

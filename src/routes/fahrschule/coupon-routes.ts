@@ -9,7 +9,7 @@ import {
   validateCouponController,
   redeemCouponController,
 } from "@/controllers/fahrschule/coupon-controller.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
   createCouponValidatorMiddleware,
   updateCouponValidatorMiddleware,
@@ -20,19 +20,22 @@ import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const couponRoutes = Router();
 
+// All coupon routes require MANAGE_PAYMENTS permission
+couponRoutes.use(authenticateAccount);
+couponRoutes.use(requirePermissions("MANAGE_PAYMENTS"));
+
 // Get all coupons
-couponRoutes.get("/", authenticateAccount, getCouponsController);
+couponRoutes.get("/", getCouponsController);
 
 // Get coupon by code (must be before :id route)
-couponRoutes.get("/code/:code", authenticateAccount, getCouponByCodeController);
+couponRoutes.get("/code/:code", getCouponByCodeController);
 
 // Get single coupon
-couponRoutes.get("/:id", authenticateAccount, getCouponController);
+couponRoutes.get("/:id", getCouponController);
 
 // Create coupon
 couponRoutes.post(
   "/",
-  authenticateAccount,
   createCouponValidatorMiddleware,
   auditLogMiddleware("coupons"),
   createCouponController
@@ -41,32 +44,20 @@ couponRoutes.post(
 // Update coupon
 couponRoutes.put(
   "/:id",
-  authenticateAccount,
   updateCouponValidatorMiddleware,
   auditLogMiddleware("coupons"),
   updateCouponController
 );
 
 // Delete coupon
-couponRoutes.delete(
-  "/:id",
-  authenticateAccount,
-  auditLogMiddleware("coupons"),
-  deleteCouponController
-);
+couponRoutes.delete("/:id", auditLogMiddleware("coupons"), deleteCouponController);
 
 // Validate coupon
-couponRoutes.post(
-  "/validate",
-  authenticateAccount,
-  validateCouponValidatorMiddleware,
-  validateCouponController
-);
+couponRoutes.post("/validate", validateCouponValidatorMiddleware, validateCouponController);
 
 // Redeem coupon
 couponRoutes.post(
   "/redeem",
-  authenticateAccount,
   redeemCouponValidatorMiddleware,
   auditLogMiddleware("coupon_redemptions"),
   redeemCouponController

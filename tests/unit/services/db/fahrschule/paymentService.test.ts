@@ -158,6 +158,8 @@ describe("PaymentService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPrisma.student.findUnique.mockResolvedValue(mockStudent);
+    // Restore $transaction implementation after clearAllMocks
+    mockPrisma.$transaction.mockImplementation((callback: any) => callback(mockPrisma));
   });
 
   describe("getStudentBalanceService", () => {

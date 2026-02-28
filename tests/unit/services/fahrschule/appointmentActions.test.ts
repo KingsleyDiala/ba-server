@@ -114,6 +114,15 @@ jest.unstable_mockModule(
       id: "company-settings-1",
       billing_timing: "IMMEDIATE",
     }),
+    getSchedulingDefaults: jest.fn().mockResolvedValue({
+      slotIncrementMinutes: 15,
+      lessonDurationMinutes: 45,
+      defaultStartTime: "08:00",
+      defaultEndTime: "16:30",
+      bookingRequestExpiryHours: 24,
+      bookingWindowDays: 14,
+      minimumNoticeHours: 0,
+    }),
     // Dynamic mock that returns policy based on hoursUntilStart
     getCancellationPolicy: jest.fn().mockImplementation(async (_tx: any, hoursUntilStart: number, branchFallback: any) => {
       // Simulate real policy: use branch fallback logic
@@ -552,7 +561,7 @@ describe("Appointment Action Functions", () => {
         id: mockAppointmentId,
         instructor_id: mockInstructorId,
         status: "PLANNED",
-        instructor: { branch: { no_show_fee_percent: 100 } },
+        instructor: { branches: [{ no_show_fee_percent: 100 }] },
         student: { benefactors: [] },
       };
 
@@ -577,7 +586,7 @@ describe("Appointment Action Functions", () => {
         instructor_id: mockInstructorId,
         status: "IN_PROGRESS",
         price: mockDecimal(50),
-        instructor: { branch: { no_show_fee_percent: 100 } },
+        instructor: { branches: [{ no_show_fee_percent: 100 }] },
         student: { benefactors: [] },
       };
 
@@ -613,7 +622,7 @@ describe("Appointment Action Functions", () => {
         instructor_id: mockInstructorId,
         status: "IN_PROGRESS",
         price: mockDecimal(100),
-        instructor: { branch: null }, // No branch config
+        instructor: { branches: [] }, // No branch config
         student: { benefactors: [] },
       };
 
@@ -645,7 +654,7 @@ describe("Appointment Action Functions", () => {
         instructor_id: mockInstructorId,
         status: "IN_PROGRESS",
         price: mockDecimal(0),
-        instructor: { branch: { no_show_fee_percent: 100 } },
+        instructor: { branches: [{ no_show_fee_percent: 100 }] },
         student: { benefactors: [] },
       };
 
@@ -698,7 +707,7 @@ describe("Appointment Action Functions", () => {
         id: mockAppointmentId,
         status: "COMPLETED",
         start: addHours(new Date(), 48),
-        instructor: { user: { id: mockUserId }, branch: {} },
+        instructor: { user: { id: mockUserId }, branches: [{}] },
         student: { user: { id: "student-user" }, benefactors: [] },
       };
 
@@ -722,7 +731,7 @@ describe("Appointment Action Functions", () => {
         id: mockAppointmentId,
         status: "PLANNED",
         start: subHours(new Date(), 2), // 2 hours ago
-        instructor: { user: { id: mockUserId }, branch: {} },
+        instructor: { user: { id: mockUserId }, branches: [{}] },
         student: { user: { id: "student-user" }, benefactors: [] },
       };
 
@@ -749,10 +758,10 @@ describe("Appointment Action Functions", () => {
         price: mockDecimal(100),
         instructor: {
           user: { id: mockUserId },
-          branch: {
+          branches: [{
             cancellation_window_hours: 24,
             late_cancellation_fee_percent: 100,
-          },
+          }],
         },
         student: { user: { id: "student-user" }, benefactors: [] },
       };
@@ -796,10 +805,10 @@ describe("Appointment Action Functions", () => {
         price: mockDecimal(100),
         instructor: {
           user: { id: mockUserId },
-          branch: {
+          branches: [{
             cancellation_window_hours: 24,
             late_cancellation_fee_percent: 100, // Full fee, no partial refund
-          },
+          }],
         },
         student: { user: { id: "student-user" }, benefactors: [] },
       };
@@ -840,10 +849,10 @@ describe("Appointment Action Functions", () => {
         price: mockDecimal(100),
         instructor: {
           user: { id: mockUserId },
-          branch: {
+          branches: [{
             cancellation_window_hours: 48, // Custom 48-hour window
             late_cancellation_fee_percent: 100,
-          },
+          }],
         },
         student: { user: { id: "student-user" }, benefactors: [] },
       };
@@ -883,10 +892,10 @@ describe("Appointment Action Functions", () => {
         price: mockDecimal(100),
         instructor: {
           user: { id: "instructor-user" },
-          branch: {
+          branches: [{
             cancellation_window_hours: 24,
             late_cancellation_fee_percent: 100,
-          },
+          }],
         },
         student: { user: { id: studentUserId }, benefactors: [] },
       };
@@ -925,10 +934,10 @@ describe("Appointment Action Functions", () => {
         price: mockDecimal(100),
         instructor: {
           user: { id: mockUserId },
-          branch: {
+          branches: [{
             cancellation_window_hours: 24,
             late_cancellation_fee_percent: 100,
-          },
+          }],
         },
         student: { user: { id: "student-user" }, benefactors: [] },
       };

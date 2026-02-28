@@ -14,6 +14,9 @@ import { jest, describe, it, expect, beforeEach } from "@jest/globals";
 // Mock Prisma client
 const mockFindMany = jest.fn();
 const mockFindFirst = jest.fn();
+const mockVehicleFindFirst = jest.fn();
+const mockAvailabilityExceptionFindFirst = jest.fn();
+const mockAvailabilityExceptionFindMany = jest.fn();
 
 const mockPrisma = {
   trainingAppointment: {
@@ -22,6 +25,11 @@ const mockPrisma = {
   },
   vehicle: {
     findMany: mockFindMany,
+    findFirst: mockVehicleFindFirst,
+  },
+  vehicleAvailabilityException: {
+    findFirst: mockAvailabilityExceptionFindFirst,
+    findMany: mockAvailabilityExceptionFindMany,
   },
   drivingInstructor: {
     findFirst: mockFindFirst,
@@ -33,11 +41,25 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   default: mockPrisma,
 }));
 
+// Mock companySettings (used by getVehicleBufferConfig)
+jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySettings.js", () => ({
+  getVehicleBufferConfig: jest.fn().mockResolvedValue({ enabled: false, minutes: 15 }),
+  getSchedulingDefaults: jest.fn().mockResolvedValue({
+    default_lesson_duration_minutes: 90,
+    buffer_minutes_between_lessons: 0,
+  }),
+}));
+
 describe("Appointment Conflict Service", () => {
   let appointmentConflictService: any;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    // Default: vehicle exists and is ACTIVE (for isVehicleAvailable tests)
+    mockVehicleFindFirst.mockResolvedValue({ status: "ACTIVE" });
+    // Default: no availability exceptions
+    mockAvailabilityExceptionFindFirst.mockResolvedValue(null);
+    mockAvailabilityExceptionFindMany.mockResolvedValue([]);
     // Reset and re-import module to get fresh mocks
     appointmentConflictService = await import(
       "../../../../../src/services/db/fahrschule/appointmentConflict.js"
@@ -385,7 +407,13 @@ describe("Appointment Conflict Service", () => {
 
     it("should use transaction client when provided", async () => {
       const mockTx = {
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue({ status: "ACTIVE" }),
+        },
         trainingAppointment: {
+          findFirst: jest.fn().mockResolvedValue(null),
+        },
+        vehicleAvailabilityException: {
           findFirst: jest.fn().mockResolvedValue(null),
         },
       };

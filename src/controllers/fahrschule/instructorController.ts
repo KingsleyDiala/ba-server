@@ -51,7 +51,8 @@ const getInstructor: RequestHandler = asyncHandler(async (req, res, next) => {
 const registerInstructor: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const new_image = req.files?.new_image as UploadedFile | undefined;
-    const payload = { ...req.body, ...(new_image && { new_image }) };
+    const language = getLanguageFromReq(req);
+    const payload = { ...req.body, ...(new_image && { new_image }), language };
     const instructor = await createInstructor(payload);
     res.status(201).json(instructor);
   } catch (error) {

@@ -48,6 +48,13 @@ jest.unstable_mockModule("../../../../src/utils/translate.js", () => ({
   }),
 }));
 
+// Mock role service
+const mockHasAccountPermissions = jest.fn();
+jest.unstable_mockModule("../../../../src/services/db/auth/role-service.js", () => ({
+  __esModule: true,
+  hasAccountPermissions: mockHasAccountPermissions,
+}));
+
 // Mock AppError
 jest.unstable_mockModule("../../../../src/middleware/appError.js", () => ({
   __esModule: true,
@@ -79,13 +86,13 @@ function createMockReqRes(
   overrides: {
     params?: Record<string, string>;
     body?: Record<string, any>;
-    account?: { entity_id: string; role: string };
+    account?: { id: string; entity_id: string; role: string };
   } = {}
 ) {
   const req = {
     params: overrides.params || {},
     body: overrides.body || {},
-    account: overrides.account || { entity_id: "student-1", role: "STUDENT" },
+    account: overrides.account || { id: "account-1", entity_id: "student-1", role: "STUDENT" },
     ip: "127.0.0.1",
     get: jest.fn().mockReturnValue("test-user-agent"),
     headers: { "accept-language": "de" },
@@ -196,26 +203,30 @@ describe("Lesson Rating Controller", () => {
       });
     });
 
-    it("should allow admin to access any student's data", async () => {
+    it("should allow user with READ_STUDENTS permission to access any student's data", async () => {
       const { req, res, next } = createMockReqRes({
         params: { studentId: "student-1" },
-        account: { entity_id: "admin-1", role: "ADMIN" },
+        account: { id: "account-admin", entity_id: "admin-1", role: "ADMIN" },
       });
 
+      mockHasAccountPermissions.mockResolvedValue(true);
       (lessonRatingService.getMostRecentUnratedLessonService as jest.Mock).mockResolvedValue(
         mockUnratedLesson
       );
 
       await controller.getUnratedLessonHandler(req, res, next);
 
+      expect(mockHasAccountPermissions).toHaveBeenCalledWith("account-admin", ["READ_STUDENTS"]);
       expect(lessonRatingService.getMostRecentUnratedLessonService).toHaveBeenCalledWith("student-1");
     });
 
-    it("should throw ForbiddenError when student accesses other student's data", async () => {
+    it("should throw ForbiddenError when user lacks READ_STUDENTS permission", async () => {
       const { req, res, next } = createMockReqRes({
         params: { studentId: "student-2" },
-        account: { entity_id: "student-1", role: "STUDENT" },
+        account: { id: "account-student", entity_id: "student-1", role: "STUDENT" },
       });
+
+      mockHasAccountPermissions.mockResolvedValue(false);
 
       try {
         await controller.getUnratedLessonHandler(req, res, next);

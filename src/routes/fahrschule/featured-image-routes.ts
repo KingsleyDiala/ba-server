@@ -6,7 +6,7 @@ import {
   updateFeaturedImageController,
   deleteFeaturedImageController,
 } from "@/controllers/fahrschule/featured-image-controller.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
   validateCreateFeaturedImage,
   validateFeaturedImageIdParam,
@@ -16,23 +16,20 @@ import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const featuredImageRouter = Router();
 
+// All featured image routes require MANAGE_FAHRSCHULE permission
+featuredImageRouter.use(authenticateAccount);
+featuredImageRouter.use(requirePermissions("MANAGE_FAHRSCHULE"));
+
 featuredImageRouter.post(
   "/",
-  authenticateAccount,
   validateCreateFeaturedImage,
   auditLogMiddleware("FeaturedImage"),
   createFeaturedImageController
 );
-featuredImageRouter.get("/", authenticateAccount, listFeaturedImagesController);
-featuredImageRouter.get(
-  "/:id",
-  authenticateAccount,
-  validateFeaturedImageIdParam,
-  getFeaturedImageController
-);
+featuredImageRouter.get("/", listFeaturedImagesController);
+featuredImageRouter.get("/:id", validateFeaturedImageIdParam, getFeaturedImageController);
 featuredImageRouter.patch(
   "/:id",
-  authenticateAccount,
   validateFeaturedImageIdParam,
   validateUpdateFeaturedImage,
   auditLogMiddleware("FeaturedImage"),
@@ -40,7 +37,6 @@ featuredImageRouter.patch(
 );
 featuredImageRouter.delete(
   "/:id",
-  authenticateAccount,
   validateFeaturedImageIdParam,
   auditLogMiddleware("FeaturedImage"),
   deleteFeaturedImageController

@@ -209,7 +209,7 @@ async function seedInstructorContacts(): Promise<ContactCreationResult[]> {
       postcode: true,
       country: true,
       birthday: true,
-      branch_Id: true, // Note: capital I
+      branches: { select: { id: true } },
     },
   });
 
@@ -239,7 +239,7 @@ async function seedInstructorContacts(): Promise<ContactCreationResult[]> {
           postal_code: instructor.postcode || null,
           country: instructor.country || null,
           birthday: parseBirthday(instructor.birthday),
-          branch_id: instructor.branch_Id || null, // Note: capital I from source
+          branch_id: instructor.branches?.[0]?.id || null,
           is_favorite: false,
           emails: instructor.email
             ? {

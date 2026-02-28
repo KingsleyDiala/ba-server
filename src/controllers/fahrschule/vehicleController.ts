@@ -6,6 +6,10 @@ import {
   createVehicle,
   updateVehicle as patchVehicle,
   deleteVehicles,
+  checkLicensePlateExists,
+  bulkUpdateVehicles,
+  bulkAssignClassesToVehicles,
+  bulkAssignInstructorsToVehicles,
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
   getVehicleFormDependencies,
@@ -137,9 +141,93 @@ const getVehicleFormDependenciesController: RequestHandler = asyncHandler(
   }
 );
 
+// @desc        Check if license plate is available
+// route        GET api/v1/vehicles/check-plate?plate=XX&excludeId=YY
+// @access      Private
+const checkLicensePlateController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const plate = req.query.plate as string;
+    const excludeId = req.query.excludeId as string | undefined;
+
+    if (!plate) {
+      res.status(400).json({ exists: false, available: true });
+      return;
+    }
+
+    const exists = await checkLicensePlateExists(plate, excludeId);
+    res.status(200).json({ exists, available: !exists });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// @desc        Bulk update vehicles
+// route        PATCH api/v1/vehicles/bulk
+// @access      Private
+const bulkUpdateVehiclesController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { ids, updates } = req.body;
+
+    const result = await bulkUpdateVehicles(ids, updates, language);
+
+    res.status(200).json({
+      ...result,
+      message: rm.general.operationCompleted(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// @desc        Bulk assign classes to vehicles
+// route        PATCH api/v1/vehicles/bulk/classes
+// @access      Private
+const bulkAssignClassesController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { ids, class_ids, mode } = req.body;
+
+    const result = await bulkAssignClassesToVehicles(ids, class_ids, mode, language);
+
+    res.status(200).json({
+      ...result,
+      message: rm.general.operationCompleted(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// @desc        Bulk assign instructors to vehicles
+// route        PATCH api/v1/vehicles/bulk/instructors
+// @access      Private
+const bulkAssignInstructorsController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { ids, instructor_ids, mode } = req.body;
+
+    const result = await bulkAssignInstructorsToVehicles(ids, instructor_ids, mode, language);
+
+    res.status(200).json({
+      ...result,
+      message: rm.general.operationCompleted(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   registerVehicle,
   checkVehicleAvailabilityController,
+  checkLicensePlateController,
+  bulkUpdateVehiclesController,
+  bulkAssignClassesController,
+  bulkAssignInstructorsController,
   updateVehicle,
   deleteVehicle,
   getVehicles,

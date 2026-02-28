@@ -1195,10 +1195,20 @@ const getAccountByEntity = expressAsyncHandler(async (req: Request, res: Respons
 
   const account = await getAccountByEntityService(entity_type as EntityType, entity_id);
 
+  // Strip sensitive fields before sending to client
+  const {
+    password,
+    email_verification_token,
+    email_verification_expires,
+    initial_setup_token,
+    initial_setup_expires,
+    ...safeAccount
+  } = account || {};
+
   res.status(200).json({
     success: true,
     message: rm.auth.accountRetrieved(),
-    data: account,
+    data: account ? { ...safeAccount, has_password: !!password } : null,
   });
 });
 

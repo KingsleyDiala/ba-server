@@ -5,6 +5,7 @@ import {
   createServiceMessages,
 } from "../../../utils/service-translation-helper.js";
 import { logger } from "@/utils/logger.js";
+import { hasAccountPermissions } from "@/services/db/auth/role-service.js";
 import {
   Prisma,
   Student,
@@ -650,11 +651,9 @@ async function createStudentService({
             },
           },
         });
-        const trustedRoles = ["admin", "manager", "owner", "super_admin"];
-        isCreatorTrusted =
-          creatorAccount?.account_roles.some(r =>
-            trustedRoles.includes(r.role.name.toLowerCase())
-          ) || false;
+        isCreatorTrusted = creatorAccount
+          ? await hasAccountPermissions(creatorAccount.id, ["UPDATE_STUDENTS"])
+          : false;
       }
 
       const licenseData = existing_licenses.map(license => ({

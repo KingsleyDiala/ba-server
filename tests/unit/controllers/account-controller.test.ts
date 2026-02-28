@@ -943,7 +943,7 @@ describe("Account Controller Tests", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
         message: "Account retrieved successfully",
-        data: mockAccount,
+        data: { ...mockAccount, has_password: false },
       });
     });
   });

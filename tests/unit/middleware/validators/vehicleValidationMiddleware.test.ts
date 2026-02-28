@@ -66,11 +66,9 @@ const vehicleSchema = z.object({
   appointments: z.array(z.string()).optional(),
 });
 
-// Update vehicle schema (all fields optional)
+// Update vehicle schema (all fields optional, soft-delete fields excluded)
 const updateVehicleSchema = vehicleSchema.partial().extend({
   id: z.string().min(1, "ID is required"),
-  deleted_at: z.string().datetime("Invalid date format").optional(),
-  archived_at: z.string().datetime("Invalid date format").optional(),
 });
 
 // Delete vehicle schema
@@ -467,14 +465,16 @@ describe("Vehicle Validation Middleware Schemas", () => {
         expect(() => updateVehicleSchema.parse(validData)).not.toThrow();
       });
 
-      it("should validate update with deleted_at for soft delete", () => {
-        const validData = { id: "vehicle-uuid-123", deleted_at: "2025-02-15T10:00:00.000Z" };
-        expect(() => updateVehicleSchema.parse(validData)).not.toThrow();
+      it("should strip deleted_at from update payload (soft-delete fields not in schema)", () => {
+        const data = { id: "vehicle-uuid-123", deleted_at: "2025-02-15T10:00:00.000Z" };
+        const result = updateVehicleSchema.parse(data);
+        expect(result).not.toHaveProperty("deleted_at");
       });
 
-      it("should validate update with archived_at", () => {
-        const validData = { id: "vehicle-uuid-123", archived_at: "2025-02-15T10:00:00.000Z" };
-        expect(() => updateVehicleSchema.parse(validData)).not.toThrow();
+      it("should strip archived_at from update payload (soft-delete fields not in schema)", () => {
+        const data = { id: "vehicle-uuid-123", archived_at: "2025-02-15T10:00:00.000Z" };
+        const result = updateVehicleSchema.parse(data);
+        expect(result).not.toHaveProperty("archived_at");
       });
 
       it("should validate update with new mileage", () => {
@@ -542,14 +542,16 @@ describe("Vehicle Validation Middleware Schemas", () => {
         expect(() => updateVehicleSchema.parse(invalidData)).toThrow();
       });
 
-      it("should reject invalid datetime for deleted_at", () => {
-        const invalidData = { id: "vehicle-uuid-123", deleted_at: "2025-02-15" };
-        expect(() => updateVehicleSchema.parse(invalidData)).toThrow();
+      it("should strip invalid deleted_at from update payload", () => {
+        const data = { id: "vehicle-uuid-123", deleted_at: "2025-02-15" };
+        const result = updateVehicleSchema.parse(data);
+        expect(result).not.toHaveProperty("deleted_at");
       });
 
-      it("should reject invalid datetime for archived_at", () => {
-        const invalidData = { id: "vehicle-uuid-123", archived_at: "not-a-date" };
-        expect(() => updateVehicleSchema.parse(invalidData)).toThrow();
+      it("should strip invalid archived_at from update payload", () => {
+        const data = { id: "vehicle-uuid-123", archived_at: "not-a-date" };
+        const result = updateVehicleSchema.parse(data);
+        expect(result).not.toHaveProperty("archived_at");
       });
 
       it("should reject name exceeding 50 characters in update", () => {

@@ -121,6 +121,7 @@
     "must_be_positive": "{{field}} muss positiv sein",
     "must_be_non_zero": "{{field}} darf nicht null sein",
     "already_exists": "{{entity}} existiert bereits",
+    "license_plate_already_exists": "Ein Fahrzeug mit diesem Kennzeichen existiert bereits",
     "not_found": "{{entity}} nicht gefunden",
     "conflict_exists": "{{message}}",
     "email_already_in_use": "Diese E-Mail-Adresse wird bereits verwendet",
@@ -338,7 +339,9 @@
     "student_no_classes": "Diesem Schüler sind keine Klassen zugeordnet",
     "class_not_assigned_to_student": "Die angegebene Klasse ist diesem Schüler nicht zugeordnet",
     "product_price_not_found": "Kein Preis für Produkt-ID \"{{productId}}\" in der Preisliste für Klasse {{className}} gefunden",
-    "lesson_type_price_not_found": "Kein Preis für \"{{lessonType}}\" in der Preisliste für Klasse {{className}} gefunden. Bitte überprüfen Sie, ob ein Eintrag für diese Fahrstundenart in der Preisliste vorhanden ist."
+    "lesson_type_price_not_found": "Kein Preis für \"{{lessonType}}\" in der Preisliste für Klasse {{className}} gefunden. Bitte überprüfen Sie, ob ein Eintrag für diese Fahrstundenart in der Preisliste vorhanden ist.",
+    "vehicle_mileage_required": "Fahrzeugkilometerstand ist erforderlich, um den Termin als abgeschlossen zu markieren.",
+    "vehicle_mileage_must_be_greater": "Der neue Kilometerstand ({{newMileage}} km) muss größer oder gleich dem aktuellen Stand ({{currentMileage}} km) sein."
   },
   "notification": {
     "document_generation_failed_title": "Dokumentengenerierung fehlgeschlagen",
@@ -681,5 +684,24 @@
     "smtp_connection_failed": "SMTP-Verbindung fehlgeschlagen: {{error}}",
     "invalid_credentials": "Ungültige E-Mail-Anmeldedaten",
     "account_not_found": "E-Mail-Konto nicht gefunden"
+  },
+  "vehicleAvailability": {
+    "not_found": "Verfügbarkeitsausnahme nicht gefunden",
+    "end_before_start": "Endzeit muss nach Startzeit liegen",
+    "vehicle_not_found": "Fahrzeug nicht gefunden",
+    "overlapping": "Überlappende Verfügbarkeitsausnahme existiert bereits für diesen Zeitraum"
+  },
+  "vehicleMaintenance": {
+    "not_found": "Wartungseintrag nicht gefunden",
+    "vehicle_not_found": "Fahrzeug nicht gefunden",
+    "invalid_type": "Ungültiger Wartungstyp",
+    "future_date": "Wartungsdatum darf nicht in der Zukunft liegen"
+  },
+  "vehicleIssue": {
+    "not_found": "Problemmeldung nicht gefunden",
+    "vehicle_not_found": "Fahrzeug nicht gefunden",
+    "already_resolved": "Dieses Problem wurde bereits behoben",
+    "invalid_category": "Ungültige Problemkategorie",
+    "invalid_severity": "Ungültige Schweregrad-Angabe"
   }
 }

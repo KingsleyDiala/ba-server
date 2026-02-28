@@ -38,8 +38,23 @@ afterAll(() => {
   console.info = originalInfo;
 });
 
+// Mock companySettings (must be before prisma mock since instructors.ts imports it)
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/companySettings.js", () => ({
+  __esModule: true,
+  getSchedulingDefaults: jest.fn().mockResolvedValue({
+    slotIncrementMinutes: 15,
+    lessonDurationMinutes: 45,
+    defaultStartTime: "08:00",
+    defaultEndTime: "16:30",
+    bookingRequestExpiryHours: 24,
+    bookingWindowDays: 14,
+    minimumNoticeHours: 0,
+  }),
+  getCompanySettings: jest.fn().mockResolvedValue({}),
+}));
+
 // Mock Prisma client
-const mockPrisma = {
+const mockPrisma: any = {
   drivingInstructor: {
     findMany: jest.fn(),
     findFirst: jest.fn(),
@@ -77,6 +92,17 @@ const mockPrisma = {
   stripePaymentIntent: {
     findMany: jest.fn(),
   },
+  account: {
+    findFirst: jest.fn(),
+    create: jest.fn(),
+  },
+  role: {
+    findFirst: jest.fn(),
+  },
+  accountRole: {
+    create: jest.fn(),
+  },
+  $transaction: jest.fn((cb: any) => cb(mockPrisma)),
 };
 
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
@@ -142,6 +168,9 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
       vehiclesAssigned: (count: number) => `instructor.vehicles_assigned:${count}`,
       vehicleUnassigned: () => "instructor.vehicle_unassigned",
     },
+    auth: {
+      accountAlreadyExists: () => "auth.account_already_exists",
+    },
   },
   createServiceMessages: () => ({
     validation: {
@@ -171,6 +200,9 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
       studentUnassigned: () => "instructor.student_unassigned",
       vehiclesAssigned: (count: number) => `instructor.vehicles_assigned:${count}`,
       vehicleUnassigned: () => "instructor.vehicle_unassigned",
+    },
+    auth: {
+      accountAlreadyExists: () => "auth.account_already_exists",
     },
   }),
 }));
@@ -449,6 +481,14 @@ describe("InstructorService", () => {
       classes: ["class-1"],
       vehicles: ["vehicle-1"],
     };
+
+    // Set up default mocks for account/role creation inside the transaction
+    beforeEach(() => {
+      mockPrisma.account.findFirst.mockResolvedValue(null); // No existing account
+      mockPrisma.account.create.mockResolvedValue({ id: "account-1", email: "anna@fahrschule.de" });
+      mockPrisma.role.findFirst.mockResolvedValue({ id: "role-1", name: "INSTRUCTOR" });
+      mockPrisma.accountRole.create.mockResolvedValue({ id: "account-role-1" });
+    });
 
     it("should create a new instructor successfully", async () => {
       mockPrisma.drivingInstructor.findMany.mockResolvedValue([]);
@@ -1379,6 +1419,7 @@ describe("InstructorService", () => {
   describe("assignVehiclesToInstructorService", () => {
     it("should assign vehicles to instructor successfully", async () => {
       mockPrisma.drivingInstructor.findMany.mockResolvedValue([mockInstructor]);
+      mockPrisma.vehicle.findMany.mockResolvedValue([{ id: "vehicle-1" }]);
       mockPrisma.drivingInstructor.update.mockResolvedValue({
         ...mockInstructor,
         vehicles: [{ id: "vehicle-1", name: "Mercedes" }],
@@ -1402,6 +1443,7 @@ describe("InstructorService", () => {
 
     it("should connect vehicles to instructor", async () => {
       mockPrisma.drivingInstructor.findMany.mockResolvedValue([mockInstructor]);
+      mockPrisma.vehicle.findMany.mockResolvedValue([{ id: "vehicle-1" }, { id: "vehicle-2" }]);
 
       let capturedData: any;
       mockPrisma.drivingInstructor.update.mockImplementation(({ data }) => {

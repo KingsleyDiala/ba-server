@@ -480,7 +480,9 @@ describe("PaymentService", () => {
             update: jest.fn(),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             findUnique: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "gs-1", invoice_number_formatted: "GS-2026-00001" }),
           },
         };
         return fn(tx);
@@ -566,7 +568,9 @@ describe("PaymentService", () => {
             update: jest.fn<any>().mockResolvedValue({}),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             findUnique: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "gs-1", invoice_number_formatted: "GS-2026-00001" }),
           },
         };
         return fn(tx);
@@ -613,7 +617,9 @@ describe("PaymentService", () => {
             update: jest.fn<any>().mockResolvedValue({}),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             findUnique: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "gs-1", invoice_number_formatted: "GS-2026-00001" }),
           },
         };
         return fn(tx);
@@ -658,7 +664,9 @@ describe("PaymentService", () => {
             update: jest.fn<any>().mockResolvedValue({}),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             findUnique: jest.fn<any>().mockResolvedValue(null),
+            create: jest.fn<any>().mockResolvedValue({ id: "gs-1", invoice_number_formatted: "GS-2026-00001" }),
           },
         };
         return fn(tx);

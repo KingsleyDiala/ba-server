@@ -83,6 +83,7 @@ const mockAuthenticateAccount = jest.fn((req: any, res: any, next: any) => {
 jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js", () => ({
   __esModule: true,
   authenticateAccount: mockAuthenticateAccount,
+  requirePermissions: jest.fn(() => (req: any, res: any, next: any) => next()),
 }));
 
 describe("Benefactor Routes Integration Tests", () => {

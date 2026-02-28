@@ -7,7 +7,7 @@ import {
   deleteStudentBenefactorConfigController,
   calculateBenefactorCoverageController,
 } from "@/controllers/fahrschule/benefactor-config-controller.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import {
   createBenefactorConfigValidatorMiddleware,
   updateBenefactorConfigValidatorMiddleware,
@@ -22,6 +22,7 @@ const studentBenefactorConfigRoutes = Router({ mergeParams: true });
 studentBenefactorConfigRoutes.get(
   "/benefactor-configs",
   authenticateAccount,
+  requirePermissions("READ_STUDENTS"),
   getStudentBenefactorConfigsController
 );
 
@@ -29,6 +30,7 @@ studentBenefactorConfigRoutes.get(
 studentBenefactorConfigRoutes.post(
   "/benefactor-configs",
   authenticateAccount,
+  requirePermissions("UPDATE_STUDENTS"),
   createBenefactorConfigValidatorMiddleware,
   auditLogMiddleware("student_benefactor_configs"),
   createStudentBenefactorConfigController
@@ -38,6 +40,7 @@ studentBenefactorConfigRoutes.post(
 studentBenefactorConfigRoutes.post(
   "/calculate-coverage",
   authenticateAccount,
+  requirePermissions("READ_STUDENTS"),
   calculateCoverageValidatorMiddleware,
   calculateBenefactorCoverageController
 );
@@ -46,12 +49,18 @@ studentBenefactorConfigRoutes.post(
 const benefactorConfigRoutes = Router();
 
 // Get single benefactor config
-benefactorConfigRoutes.get("/:id", authenticateAccount, getStudentBenefactorConfigController);
+benefactorConfigRoutes.get(
+  "/:id",
+  authenticateAccount,
+  requirePermissions("READ_STUDENTS"),
+  getStudentBenefactorConfigController
+);
 
 // Update benefactor config
 benefactorConfigRoutes.put(
   "/:id",
   authenticateAccount,
+  requirePermissions("UPDATE_STUDENTS"),
   updateBenefactorConfigValidatorMiddleware,
   auditLogMiddleware("student_benefactor_configs"),
   updateStudentBenefactorConfigController
@@ -61,6 +70,7 @@ benefactorConfigRoutes.put(
 benefactorConfigRoutes.delete(
   "/:id",
   authenticateAccount,
+  requirePermissions("DELETE_STUDENTS"),
   auditLogMiddleware("student_benefactor_configs"),
   deleteStudentBenefactorConfigController
 );

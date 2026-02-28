@@ -208,5 +208,11 @@ export function createValidationMessages(language: string = "en") {
       statusInvalid: (statuses: string) => t("attendance.status_invalid", { statuses }),
       atLeastOneUpdateRequired: () => t("attendance.at_least_one_update_required"),
     },
+
+    // Vehicle messages
+    vehicle: {
+      purchaseDateAfterRegistration: () => t("vehicle.purchase_date_after_registration"),
+      insuranceExpiredActive: () => t("vehicle.insurance_expired_active"),
+    },
   };
 }

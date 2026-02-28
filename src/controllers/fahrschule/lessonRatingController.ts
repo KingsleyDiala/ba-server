@@ -14,6 +14,7 @@ import {
 import { createTranslationHelpers } from "@/utils/translate.js";
 import { BadRequestError, NotFoundError, ForbiddenError } from "@/middleware/appError.js";
 import prisma from "@/prismaClient.js";
+import { hasAccountPermissions } from "@/services/db/auth/role-service.js";
 
 // =============================================================================
 // Types
@@ -43,8 +44,12 @@ export const getUnratedLessonHandler = expressAsyncHandler(async (req: Request, 
   const { tError } = createTranslationHelpers(req);
 
   // Verify the requesting account has access to this student's data
-  if (account.entity_id !== studentId && account.role !== "ADMIN") {
-    throw new ForbiddenError(tError("common.forbidden"));
+  // Allow if the user is the student themselves, or if they have READ_STUDENTS permission
+  if (account.entity_id !== studentId) {
+    const canReadStudents = await hasAccountPermissions(account.id, ["READ_STUDENTS"]);
+    if (!canReadStudents) {
+      throw new ForbiddenError(tError("common.forbidden"));
+    }
   }
 
   const lesson = await getMostRecentUnratedLessonService(studentId);

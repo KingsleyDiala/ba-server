@@ -84,33 +84,20 @@ import fileUpload from "express-fileupload";
 
 /**
  * Middleware for calendar appointments - returns empty array (silent failure) if no READ_INSTRUCTORS permission.
- * SUPER_ADMIN and ADMIN roles always have access.
  * This is used for calendar view where we want graceful degradation instead of 403 errors.
+ * Note: SUPER_ADMIN/ADMIN bypass is handled by hasAccountPermissions() which grants all permissions to SUPER_ADMIN.
  */
 const requireInstructorViewPermissionSilent = expressAsyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     const account = req.account as any;
 
     if (!account) {
-      // Return empty array to match controller response format
       res.json([]);
       return;
     }
 
-    // SUPER_ADMIN and ADMIN always have access
-    const isSuperAdminOrAdmin = account.roles?.some(
-      (r: any) => r.role?.name === "SUPER_ADMIN" || r.role?.name === "ADMIN"
-    );
-
-    if (isSuperAdminOrAdmin) {
-      next();
-      return;
-    }
-
-    // Check if user has READ_INSTRUCTORS permission
     const canRead = await hasAccountPermissions(account.id, ["READ_INSTRUCTORS"]);
     if (!canRead) {
-      // Silent failure - return empty array to match controller response format
       res.json([]);
       return;
     }

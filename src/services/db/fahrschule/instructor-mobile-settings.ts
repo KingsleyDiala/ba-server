@@ -60,15 +60,18 @@ export async function updateInstructorMobileSettings(
 }
 
 /**
- * Check if mobile access is enabled for an instructor
+ * Check if mobile access is enabled for an instructor.
+ * If no settings record exists, one is created via getInstructorMobileSettings
+ * (which validates the instructor exists). Defaults to disabled for safety.
  */
 export async function isInstructorMobileAccessEnabled(instructorId: string): Promise<boolean> {
-  const settings = await prisma.instructorMobileSettings.findUnique({
-    where: { instructor_id: instructorId },
-    select: { mobile_access_enabled: true },
-  });
-  // If no settings exist, default to enabled
-  return settings?.mobile_access_enabled ?? true;
+  try {
+    const settings = await getInstructorMobileSettings(instructorId);
+    return settings.mobile_access_enabled;
+  } catch {
+    // If instructor not found or any error, deny access
+    return false;
+  }
 }
 
 /**

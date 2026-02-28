@@ -457,5 +457,30 @@
   "transfer_import": {
     "verified": "Transfer training import verified successfully",
     "rejected": "Transfer training import rejected"
+  },
+  "vehicleAvailability": {
+    "created": "Availability exception created successfully",
+    "updated": "Availability exception updated successfully",
+    "deleted": "Availability exception deleted successfully",
+    "retrieved": "Availability exceptions retrieved successfully"
+  },
+  "vehicleMaintenance": {
+    "created": "Maintenance log created successfully",
+    "updated": "Maintenance log updated successfully",
+    "deleted": "Maintenance log deleted successfully",
+    "retrieved": "Maintenance logs retrieved successfully"
+  },
+  "vehicleIssue": {
+    "created": "Issue report created successfully",
+    "created_auto_maintenance": "Issue report created. Vehicle status automatically changed to In Maintenance due to high/critical severity.",
+    "updated": "Issue report updated successfully",
+    "resolved": "Issue resolved successfully",
+    "resolved_all_active": "All issues resolved. Vehicle status automatically changed to Active.",
+    "deleted": "Issue report deleted successfully",
+    "retrieved": "Issue reports retrieved successfully",
+    "all_resolved_title": "\u2705 {{vehicleName}} — Available again",
+    "all_resolved_message": "All issues resolved. Vehicle status automatically changed to Active.",
+    "all_resolved_push_title": "{{vehicleName}} — Available again",
+    "all_resolved_push_body": "All issues resolved. Status: Active"
   }
 }
