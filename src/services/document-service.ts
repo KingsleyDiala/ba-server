@@ -3535,17 +3535,16 @@ export async function generateDocumentTemplatePreview(
       throw new NotFoundError(sm.document.templateNotFound());
     }
 
-    // Use the latest version (active or not) for preview
+    // Use the latest version content, or fall back to template's own content
     const previewVersion = template.template_versions[0];
-    if (!previewVersion) {
+    const templateContent = previewVersion?.template_content ?? template.template_content;
+
+    if (!templateContent) {
       throw new BadRequestError(sm.document.templateNoActiveVersion());
     }
 
     // Generate sample data for preview (only using user-provided sample data, no stored template variables)
     const sampleData = generateSampleDataForTemplate({}, options.sample_data || {});
-
-    // Process template content - support both HTML templates and TipTap JSON
-    const templateContent = previewVersion.template_content;
 
     // Render HTML content
     let renderedContent: string;
