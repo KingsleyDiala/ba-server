@@ -9,6 +9,8 @@ import {
   checkVehicleAvailabilityController,
   checkLicensePlateController,
   bulkUpdateVehiclesController,
+  bulkAssignClassesController,
+  bulkAssignInstructorsController,
   getVehicleAppointmentsController,
   getVehicleFormDependenciesController,
 } from "@/controllers/fahrschule/vehicleController.js";
@@ -36,6 +38,8 @@ import {
   createVehicleValidatorMiddleware,
   updateVehicleValidatorMiddleware,
   deleteVehicleValidatorMiddleware,
+  bulkAssignClassesValidatorMiddleware,
+  bulkAssignInstructorsValidatorMiddleware,
 } from "@/middleware/validators/fahrschule/vehicleValidationMiddleware.js";
 
 /**
@@ -138,6 +142,22 @@ vehicleRoutes.patch(
   auditLogMiddleware("Vehicle"),
   bulkUpdateVehiclesController
 );
+vehicleRoutes.patch(
+  "/bulk/classes",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  bulkAssignClassesValidatorMiddleware,
+  auditLogMiddleware("Vehicle"),
+  bulkAssignClassesController
+);
+vehicleRoutes.patch(
+  "/bulk/instructors",
+  authenticateAccount,
+  requirePermissions("UPDATE_VEHICLES"),
+  bulkAssignInstructorsValidatorMiddleware,
+  auditLogMiddleware("Vehicle"),
+  bulkAssignInstructorsController
+);
 
 // ── Vehicle Availability Exceptions ──────────────────────────────
 vehicleRoutes.get(
@@ -149,19 +169,19 @@ vehicleRoutes.get(
 vehicleRoutes.post(
   "/:vehicleId/availability-exceptions",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   createAvailabilityException
 );
 vehicleRoutes.patch(
   "/:vehicleId/availability-exceptions/:exceptionId",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   updateAvailabilityException
 );
 vehicleRoutes.delete(
   "/:vehicleId/availability-exceptions/:exceptionId",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   deleteAvailabilityException
 );
 
@@ -175,19 +195,19 @@ vehicleRoutes.get(
 vehicleRoutes.post(
   "/:vehicleId/maintenance",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   createMaintenanceLog
 );
 vehicleRoutes.patch(
   "/:vehicleId/maintenance/:logId",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   updateMaintenanceLog
 );
 vehicleRoutes.delete(
   "/:vehicleId/maintenance/:logId",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   deleteMaintenanceLog
 );
 
@@ -201,25 +221,25 @@ vehicleRoutes.get(
 vehicleRoutes.post(
   "/:vehicleId/issues",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   createIssueReport
 );
 vehicleRoutes.patch(
   "/:vehicleId/issues/:issueId",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   updateIssueReport
 );
 vehicleRoutes.post(
   "/:vehicleId/issues/:issueId/resolve",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   resolveIssueReport
 );
 vehicleRoutes.delete(
   "/:vehicleId/issues/:issueId",
   authenticateAccount,
-  requirePermissions("UPDATE_VEHICLES"),
+  requirePermissions("UPDATE_VEHICLES", "MANAGE_VEHICLE_ISSUES"),
   deleteIssueReport
 );
 

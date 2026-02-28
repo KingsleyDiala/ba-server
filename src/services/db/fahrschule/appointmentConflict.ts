@@ -7,6 +7,7 @@
 
 import prisma from "../../../prismaClient.js";
 import { Prisma, Vehicle } from "@prisma/client";
+import { getVehicleBufferConfig } from "./companySettings.js";
 
 /**
  * Conflict type enumeration
@@ -300,10 +301,21 @@ export async function isVehicleAvailable(
     return false;
   }
 
+  // Apply configurable buffer time if enabled
+  const bufferConfig = await getVehicleBufferConfig(tx);
+  let effectiveStart = start;
+  let effectiveEnd = end;
+
+  if (bufferConfig.enabled && bufferConfig.minutes > 0) {
+    const bufferMs = bufferConfig.minutes * 60 * 1000;
+    effectiveStart = new Date(start.getTime() - bufferMs);
+    effectiveEnd = new Date(end.getTime() + bufferMs);
+  }
+
   const timeOverlapCondition = [
-    { start: { lte: start }, end: { gt: start } },
-    { start: { lt: end }, end: { gte: end } },
-    { start: { gte: start }, end: { lte: end } },
+    { start: { lte: effectiveStart }, end: { gt: effectiveStart } },
+    { start: { lt: effectiveEnd }, end: { gte: effectiveEnd } },
+    { start: { gte: effectiveStart }, end: { lte: effectiveEnd } },
   ];
 
   // Check for conflicting appointments

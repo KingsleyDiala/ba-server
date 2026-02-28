@@ -8,6 +8,8 @@ import {
   deleteVehicles,
   checkLicensePlateExists,
   bulkUpdateVehicles,
+  bulkAssignClassesToVehicles,
+  bulkAssignInstructorsToVehicles,
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
   getVehicleFormDependencies,
@@ -179,11 +181,53 @@ const bulkUpdateVehiclesController: RequestHandler = asyncHandler(async (req, re
   }
 });
 
+// @desc        Bulk assign classes to vehicles
+// route        PATCH api/v1/vehicles/bulk/classes
+// @access      Private
+const bulkAssignClassesController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { ids, class_ids, mode } = req.body;
+
+    const result = await bulkAssignClassesToVehicles(ids, class_ids, mode, language);
+
+    res.status(200).json({
+      ...result,
+      message: rm.general.operationCompleted(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// @desc        Bulk assign instructors to vehicles
+// route        PATCH api/v1/vehicles/bulk/instructors
+// @access      Private
+const bulkAssignInstructorsController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { ids, instructor_ids, mode } = req.body;
+
+    const result = await bulkAssignInstructorsToVehicles(ids, instructor_ids, mode, language);
+
+    res.status(200).json({
+      ...result,
+      message: rm.general.operationCompleted(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export {
   registerVehicle,
   checkVehicleAvailabilityController,
   checkLicensePlateController,
   bulkUpdateVehiclesController,
+  bulkAssignClassesController,
+  bulkAssignInstructorsController,
   updateVehicle,
   deleteVehicle,
   getVehicles,

@@ -109,6 +109,10 @@ const updateFields = [
   "sunday_is_open",
   "sunday_open_time",
   "sunday_close_time",
+
+  // Vehicle Buffer Settings
+  "vehicle_buffer_enabled",
+  "vehicle_buffer_minutes",
 ];
 
 // GET - Any authenticated user can view company settings

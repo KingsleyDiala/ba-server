@@ -1,8 +1,9 @@
 import prisma from "../../../prismaClient.js";
-import { NotificationType, NotificationPriority } from "@prisma/client";
+import { NotificationType, NotificationPriority, VehicleIssueReport } from "@prisma/client";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages, createServiceMessages } from "@/utils/service-translation-helper.js";
 import { createNotification } from "@/services/notification-service.js";
+import { sendPushNotification } from "../../push-notification-service.js";
 import { getAdminAccountIds } from "@/utils/admin-notification-helper.js";
 import { logger } from "@/utils/logger.js";
 
@@ -153,6 +154,37 @@ export async function createVehicleIssueReport(
 }
 
 /**
+ * Get account IDs of instructors assigned to a vehicle.
+ * Shared helper used by notification functions.
+ */
+async function _getVehicleInstructorAccountIds(vehicleId: string): Promise<string[]> {
+  const vehicleWithInstructors = await prisma.vehicle.findUnique({
+    where: { id: vehicleId },
+    select: {
+      driving_instructors: {
+        select: { id: true },
+        where: { deleted_at: null },
+      },
+    },
+  });
+
+  const instructorIds = vehicleWithInstructors?.driving_instructors.map(i => i.id) || [];
+  if (instructorIds.length === 0) return [];
+
+  const instructorAccounts = await prisma.account.findMany({
+    where: {
+      entity_type: "INSTRUCTOR",
+      entity_id: { in: instructorIds },
+      is_active: true,
+      deleted_at: null,
+    },
+    select: { id: true },
+  });
+
+  return instructorAccounts.map(a => a.id);
+}
+
+/**
  * Send in-app notifications to admins and assigned instructors about a new issue report.
  * Runs asynchronously — errors are logged but do not fail the main request.
  */
@@ -186,36 +218,14 @@ async function _notifyAboutIssueReport(params: {
         ? NotificationPriority.HIGH
         : NotificationPriority.NORMAL;
 
-  // Get admin accounts
-  const adminIds = await getAdminAccountIds();
-
-  // Get instructor accounts assigned to this vehicle
-  const vehicleWithInstructors = await prisma.vehicle.findUnique({
-    where: { id: vehicleId },
-    select: {
-      driving_instructors: {
-        select: { id: true },
-        where: { deleted_at: null },
-      },
-    },
-  });
-
-  const instructorIds = vehicleWithInstructors?.driving_instructors.map(i => i.id) || [];
-  const instructorAccounts =
-    instructorIds.length > 0
-      ? await prisma.account.findMany({
-          where: {
-            entity_type: "INSTRUCTOR",
-            entity_id: { in: instructorIds },
-            is_active: true,
-            deleted_at: null,
-          },
-          select: { id: true },
-        })
-      : [];
+  // Get admin accounts and instructor accounts assigned to this vehicle
+  const [adminIds, instructorAccountIds] = await Promise.all([
+    getAdminAccountIds(),
+    _getVehicleInstructorAccountIds(vehicleId),
+  ]);
 
   // Combine all recipient IDs, excluding the reporter (they already know)
-  const allRecipientIds = new Set([...adminIds, ...instructorAccounts.map(a => a.id)]);
+  const allRecipientIds = new Set([...adminIds, ...instructorAccountIds]);
   allRecipientIds.delete(reporterId);
 
   for (const accountId of allRecipientIds) {
@@ -242,6 +252,68 @@ async function _notifyAboutIssueReport(params: {
   }
 }
 
+/**
+ * Send push + in-app notifications when all vehicle issues have been resolved
+ * and the vehicle status was auto-changed back to ACTIVE.
+ * Notifies assigned instructors (excluding the resolver).
+ */
+async function _notifyAllIssuesResolved(params: {
+  vehicleId: string;
+  vehicleName: string;
+  resolverId: string;
+  language?: string;
+}) {
+  const { vehicleId, vehicleName, resolverId, language } = params;
+  const sm = language ? createServiceMessages(language) : serviceMessages;
+
+  const title = sm.customSuccess("vehicleIssue.all_resolved_title", { vehicleName });
+  const message = sm.customSuccess("vehicleIssue.all_resolved_message", { vehicleName });
+
+  // Get instructor accounts assigned to this vehicle, excluding the resolver (they already know)
+  const instructorAccountIds = await _getVehicleInstructorAccountIds(vehicleId);
+  const recipientIds = instructorAccountIds.filter(id => id !== resolverId);
+
+  for (const accountId of recipientIds) {
+    // In-app notification
+    try {
+      await createNotification({
+        account_id: accountId,
+        type: NotificationType.SUCCESS,
+        title,
+        message,
+        priority: NotificationPriority.NORMAL,
+        entity_type: "Vehicle",
+        entity_id: vehicleId,
+        action_url: `/fs-manager/vehicles/details/${vehicleId}`,
+        metadata: {
+          vehicleName,
+          autoStatusChange: true,
+        },
+      });
+    } catch (err) {
+      logger.warn(`[VehicleIssue] Failed to send in-app notification to ${accountId}`, err);
+    }
+
+    // Push notification with deep link to vehicle detail
+    try {
+      await sendPushNotification(accountId, {
+        title: sm.customSuccess("vehicleIssue.all_resolved_push_title", { vehicleName }),
+        body: sm.customSuccess("vehicleIssue.all_resolved_push_body", { vehicleName }),
+        data: {
+          type: "vehicle_all_issues_resolved",
+          entityType: "Vehicle",
+          entityId: vehicleId,
+          screen: `/(instructor)/vehicles/${vehicleId}`,
+        },
+        sound: "default",
+        priority: "default",
+      });
+    } catch (err) {
+      logger.warn(`[VehicleIssue] Failed to send push notification to ${accountId}`, err);
+    }
+  }
+}
+
 // ── Resolve ──────────────────────────────────────────────────────
 export async function resolveVehicleIssueReport(
   id: string,
@@ -250,7 +322,7 @@ export async function resolveVehicleIssueReport(
   },
   resolverId: string,
   language?: string
-) {
+): Promise<{ report: VehicleIssueReport; allResolved: boolean }> {
   const sm = getMessages(language);
 
   const existing = await prisma.vehicleIssueReport.findFirst({
@@ -264,15 +336,66 @@ export async function resolveVehicleIssueReport(
     throw new BadRequestError(sm.custom("vehicleIssue.already_resolved"));
   }
 
-  return prisma.vehicleIssueReport.update({
-    where: { id },
-    data: {
-      status: "resolved",
-      resolved_at: new Date(),
-      resolved_by: resolverId,
-      resolution_notes: data.resolution_notes,
-    },
+  // Wrap in a transaction to prevent concurrent resolve race conditions
+  const result = await prisma.$transaction(async tx => {
+    const report = await tx.vehicleIssueReport.update({
+      where: { id },
+      data: {
+        status: "resolved",
+        resolved_at: new Date(),
+        resolved_by: resolverId,
+        resolution_notes: data.resolution_notes,
+      },
+    });
+
+    // Check if ALL open issues for this vehicle are now resolved
+    const remainingOpenCount = await tx.vehicleIssueReport.count({
+      where: {
+        vehicle_id: existing.vehicle_id,
+        status: "open",
+        deleted_at: null,
+      },
+    });
+
+    let allResolved = false;
+    let vehicleName: string | null = null;
+
+    if (remainingOpenCount === 0) {
+      // Auto-reactivate vehicle if it's currently IN_MAINTENANCE
+      const vehicle = await tx.vehicle.findUnique({
+        where: { id: existing.vehicle_id, deleted_at: null },
+        select: { id: true, name: true, license_plate: true, status: true },
+      });
+
+      if (vehicle && vehicle.status === "IN_MAINTENANCE") {
+        await tx.vehicle.update({
+          where: { id: existing.vehicle_id },
+          data: { status: "ACTIVE" },
+        });
+        allResolved = true;
+        vehicleName = vehicle.name || vehicle.license_plate;
+        logger.info(
+          `[VehicleIssue] Auto-set vehicle ${vehicleName} to ACTIVE (all issues resolved)`
+        );
+      }
+    }
+
+    return { report, allResolved, vehicleName };
   });
+
+  // Send push notifications outside the transaction (non-blocking)
+  if (result.allResolved && result.vehicleName) {
+    _notifyAllIssuesResolved({
+      vehicleId: existing.vehicle_id,
+      vehicleName: result.vehicleName,
+      resolverId,
+      language,
+    }).catch(err => {
+      logger.error("[VehicleIssue] Failed to send all-resolved notifications", err);
+    });
+  }
+
+  return { report: result.report, allResolved: result.allResolved };
 }
 
 // ── Update status ────────────────────────────────────────────────

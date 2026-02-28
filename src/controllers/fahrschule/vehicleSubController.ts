@@ -204,10 +204,17 @@ export const resolveIssueReport: RequestHandler = asyncHandler(async (req, res, 
     const accountId = (req as any).account?.id;
     const { issueId } = req.params;
 
-    const record = await resolveVehicleIssueReport(issueId, req.body, accountId, language);
+    const { report, allResolved } = await resolveVehicleIssueReport(
+      issueId,
+      req.body,
+      accountId,
+      language
+    );
+    const messageKey = allResolved ? "vehicleIssue.resolved_all_active" : "vehicleIssue.resolved";
     res.status(200).json({
-      data: record,
-      message: t.success("vehicleIssue.resolved"),
+      data: report,
+      message: t.success(messageKey),
+      allResolved,
     });
   } catch (error) {
     next(error);

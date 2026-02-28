@@ -95,8 +95,20 @@ function createVehicleValidationSchemas(language: string = "en") {
       if (new Date(data.purchase_date as string) > new Date(data.registration_date as string)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Purchase date must be on or before registration date",
+          message: vm.vehicle.purchaseDateAfterRegistration(),
           path: ["purchase_date"],
+        });
+      }
+    }
+
+    // Warn if insurance is expired for active vehicles
+    if (data.insurance_expiry && data.status) {
+      const expiryDate = new Date(data.insurance_expiry as string);
+      if (expiryDate < new Date() && (data.status as string).toUpperCase() === "ACTIVE") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: vm.vehicle.insuranceExpiredActive(),
+          path: ["insurance_expiry"],
         });
       }
     }
@@ -186,3 +198,57 @@ export const deleteVehicleValidatorMiddleware = expressAsyncHandler(async (req, 
     next(error);
   }
 });
+
+// Bulk assign classes schema
+const bulkAssignClassesSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
+  class_ids: z.array(z.string().min(1)).min(1),
+  mode: z.enum(["add", "replace"]).default("add"),
+});
+
+export const bulkAssignClassesValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
+  const language = req.getLanguage?.() || "en";
+  const { vm } = createVehicleValidationSchemas(language);
+  try {
+    bulkAssignClassesSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || vm.general.validationFailed(),
+        errors: error.errors,
+      });
+      return;
+    }
+    next(error);
+  }
+});
+
+// Bulk assign instructors schema
+const bulkAssignInstructorsSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
+  instructor_ids: z.array(z.string().min(1)).min(1),
+  mode: z.enum(["add", "replace"]).default("add"),
+});
+
+export const bulkAssignInstructorsValidatorMiddleware = expressAsyncHandler(
+  async (req, res, next) => {
+    const language = req.getLanguage?.() || "en";
+    const { vm } = createVehicleValidationSchemas(language);
+    try {
+      bulkAssignInstructorsSchema.parse(req.body);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({
+          success: false,
+          message: error.errors[0]?.message || vm.general.validationFailed(),
+          errors: error.errors,
+        });
+        return;
+      }
+      next(error);
+    }
+  }
+);

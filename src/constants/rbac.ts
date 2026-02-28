@@ -88,6 +88,7 @@ export const PERMISSIONS = {
   READ_VEHICLES: "READ_VEHICLES",
   UPDATE_VEHICLES: "UPDATE_VEHICLES",
   DELETE_VEHICLES: "DELETE_VEHICLES",
+  MANAGE_VEHICLE_ISSUES: "MANAGE_VEHICLE_ISSUES",
 
   // Reports (Granular CRUD)
   CREATE_REPORTS: "CREATE_REPORTS",
@@ -207,6 +208,7 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.READ_VEHICLES,
     PERMISSIONS.UPDATE_VEHICLES,
     PERMISSIONS.DELETE_VEHICLES,
+    PERMISSIONS.MANAGE_VEHICLE_ISSUES,
   ],
   Reports: [
     PERMISSIONS.CREATE_REPORTS,
@@ -544,8 +546,9 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.READ_DOCUMENT_TEMPLATE,
       // Student Documents (read only)
       PERMISSIONS.READ_STUDENT_DOCUMENT,
-      // Vehicles (read only)
+      // Vehicles (read + manage issues for issue reports, maintenance, availability)
       PERMISSIONS.READ_VEHICLES,
+      PERMISSIONS.MANAGE_VEHICLE_ISSUES,
       // Fahrschule
       PERMISSIONS.READ_FAHRSCHULE,
       // Analytics (own data only)
@@ -654,6 +657,8 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [PERMISSIONS.READ_VEHICLES]: "Fahrzeuge anzeigen",
   [PERMISSIONS.UPDATE_VEHICLES]: "Bestehende Fahrzeuge bearbeiten",
   [PERMISSIONS.DELETE_VEHICLES]: "Fahrzeuge löschen",
+  [PERMISSIONS.MANAGE_VEHICLE_ISSUES]:
+    "Fahrzeugprobleme melden, Wartung und Verfügbarkeit verwalten",
 
   // Reports
   [PERMISSIONS.CREATE_REPORTS]: "Neue Berichte erstellen",

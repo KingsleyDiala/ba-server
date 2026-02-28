@@ -30,6 +30,8 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/vehicles.js", (
   checkVehicleExist: jest.fn() as jest.Mock<any>,
   checkLicensePlateExists: jest.fn() as jest.Mock<any>,
   bulkUpdateVehicles: jest.fn() as jest.Mock<any>,
+  bulkAssignClassesToVehicles: jest.fn() as jest.Mock<any>,
+  bulkAssignInstructorsToVehicles: jest.fn() as jest.Mock<any>,
   checkVehicleAvailabilityService: jest.fn() as jest.Mock<any>,
   getVehicleAppointmentsService: jest.fn() as jest.Mock<any>,
   getVehicleFormDependencies: jest.fn() as jest.Mock<any>,
@@ -42,6 +44,7 @@ jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js",
   createResponseMessages: jest.fn().mockReturnValue({
     general: {
       recordsDeleted: () => "Datensätze gelöscht",
+      operationCompleted: () => "Vorgang abgeschlossen",
     },
   }),
 }));
@@ -478,6 +481,259 @@ describe("Vehicle Controller", () => {
       (vehicleService.getVehicleFormDependencies as jest.Mock).mockRejectedValue(error);
 
       await controller.getVehicleFormDependenciesController(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+  });
+
+  // ==========================================================================
+  // PATCH /vehicles/bulk/classes
+  // ==========================================================================
+
+  describe("bulkAssignClassesController", () => {
+    it("should assign classes to multiple vehicles and return 200", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: {
+          ids: ["vehicle-1", "vehicle-2"],
+          class_ids: ["class-1", "class-2"],
+          mode: "add",
+        },
+      });
+
+      const mockResult = { updated: 2, failed: [], errors: [] };
+      (vehicleService.bulkAssignClassesToVehicles as jest.Mock).mockResolvedValue(mockResult);
+
+      await controller.bulkAssignClassesController(req, res, next);
+
+      expect(vehicleService.bulkAssignClassesToVehicles).toHaveBeenCalledWith(
+        ["vehicle-1", "vehicle-2"],
+        ["class-1", "class-2"],
+        "add",
+        "de"
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        ...mockResult,
+        message: "Vorgang abgeschlossen",
+      });
+    });
+
+    it("should handle replace mode correctly", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: {
+          ids: ["vehicle-1"],
+          class_ids: ["class-3"],
+          mode: "replace",
+        },
+      });
+
+      const mockResult = { updated: 1, failed: [], errors: [] };
+      (vehicleService.bulkAssignClassesToVehicles as jest.Mock).mockResolvedValue(mockResult);
+
+      await controller.bulkAssignClassesController(req, res, next);
+
+      expect(vehicleService.bulkAssignClassesToVehicles).toHaveBeenCalledWith(
+        ["vehicle-1"],
+        ["class-3"],
+        "replace",
+        "de"
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    it("should return partial success with errors array", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: {
+          ids: ["vehicle-1", "vehicle-invalid"],
+          class_ids: ["class-1"],
+          mode: "add",
+        },
+      });
+
+      const mockResult = {
+        updated: 1,
+        failed: ["vehicle-invalid"],
+        errors: ["vehicle vehicle-invalid not found"],
+      };
+      (vehicleService.bulkAssignClassesToVehicles as jest.Mock).mockResolvedValue(mockResult);
+
+      await controller.bulkAssignClassesController(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        ...mockResult,
+        message: "Vorgang abgeschlossen",
+      });
+    });
+
+    it("should call next with error when service throws BadRequestError (empty ids)", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: { ids: [], class_ids: ["class-1"], mode: "add" },
+      });
+      const error = new Error("vehicle IDs are required");
+
+      (vehicleService.bulkAssignClassesToVehicles as jest.Mock).mockRejectedValue(error);
+
+      await controller.bulkAssignClassesController(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+
+    it("should call next with error when service throws BadRequestError (empty class_ids)", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: { ids: ["vehicle-1"], class_ids: [], mode: "add" },
+      });
+      const error = new Error("Fields required: class_ids");
+
+      (vehicleService.bulkAssignClassesToVehicles as jest.Mock).mockRejectedValue(error);
+
+      await controller.bulkAssignClassesController(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+
+    it("should call next with error when all vehicle IDs are invalid (404)", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: { ids: ["bad-1", "bad-2"], class_ids: ["class-1"], mode: "add" },
+      });
+      const error = new Error("vehicle (bad-1, bad-2) not found");
+
+      (vehicleService.bulkAssignClassesToVehicles as jest.Mock).mockRejectedValue(error);
+
+      await controller.bulkAssignClassesController(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+
+    it("should call next with error when service throws unexpected error", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: { ids: ["vehicle-1"], class_ids: ["class-1"], mode: "add" },
+      });
+      const error = new Error("Database connection lost");
+
+      (vehicleService.bulkAssignClassesToVehicles as jest.Mock).mockRejectedValue(error);
+
+      await controller.bulkAssignClassesController(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+  });
+
+  // ==========================================================================
+  // PATCH /vehicles/bulk/instructors
+  // ==========================================================================
+
+  describe("bulkAssignInstructorsController", () => {
+    it("should assign instructors to multiple vehicles and return 200", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: {
+          ids: ["vehicle-1", "vehicle-2"],
+          instructor_ids: ["instructor-1", "instructor-2"],
+          mode: "add",
+        },
+      });
+
+      const mockResult = { updated: 2, failed: [], errors: [] };
+      (vehicleService.bulkAssignInstructorsToVehicles as jest.Mock).mockResolvedValue(mockResult);
+
+      await controller.bulkAssignInstructorsController(req, res, next);
+
+      expect(vehicleService.bulkAssignInstructorsToVehicles).toHaveBeenCalledWith(
+        ["vehicle-1", "vehicle-2"],
+        ["instructor-1", "instructor-2"],
+        "add",
+        "de"
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        ...mockResult,
+        message: "Vorgang abgeschlossen",
+      });
+    });
+
+    it("should handle replace mode correctly", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: {
+          ids: ["vehicle-1"],
+          instructor_ids: ["instructor-3"],
+          mode: "replace",
+        },
+      });
+
+      const mockResult = { updated: 1, failed: [], errors: [] };
+      (vehicleService.bulkAssignInstructorsToVehicles as jest.Mock).mockResolvedValue(mockResult);
+
+      await controller.bulkAssignInstructorsController(req, res, next);
+
+      expect(vehicleService.bulkAssignInstructorsToVehicles).toHaveBeenCalledWith(
+        ["vehicle-1"],
+        ["instructor-3"],
+        "replace",
+        "de"
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    it("should return partial success with errors array", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: {
+          ids: ["vehicle-1", "vehicle-invalid"],
+          instructor_ids: ["instructor-1"],
+          mode: "add",
+        },
+      });
+
+      const mockResult = {
+        updated: 1,
+        failed: ["vehicle-invalid"],
+        errors: ["vehicle vehicle-invalid not found"],
+      };
+      (vehicleService.bulkAssignInstructorsToVehicles as jest.Mock).mockResolvedValue(mockResult);
+
+      await controller.bulkAssignInstructorsController(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        ...mockResult,
+        message: "Vorgang abgeschlossen",
+      });
+    });
+
+    it("should call next with error when service throws BadRequestError (empty ids)", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: { ids: [], instructor_ids: ["instructor-1"], mode: "add" },
+      });
+      const error = new Error("vehicle IDs are required");
+
+      (vehicleService.bulkAssignInstructorsToVehicles as jest.Mock).mockRejectedValue(error);
+
+      await controller.bulkAssignInstructorsController(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+
+    it("should call next with error when all vehicle IDs are invalid (404)", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: { ids: ["bad-1", "bad-2"], instructor_ids: ["instructor-1"], mode: "add" },
+      });
+      const error = new Error("vehicle (bad-1, bad-2) not found");
+
+      (vehicleService.bulkAssignInstructorsToVehicles as jest.Mock).mockRejectedValue(error);
+
+      await controller.bulkAssignInstructorsController(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+
+    it("should call next with error when service throws unexpected error", async () => {
+      const { req, res, next } = createMockReqRes({
+        body: { ids: ["vehicle-1"], instructor_ids: ["instructor-1"], mode: "add" },
+      });
+      const error = new Error("Database connection lost");
+
+      (vehicleService.bulkAssignInstructorsToVehicles as jest.Mock).mockRejectedValue(error);
+
+      await controller.bulkAssignInstructorsController(req, res, next);
 
       expect(next).toHaveBeenCalledWith(error);
     });

@@ -1459,6 +1459,10 @@ model CompanySettings {
   scheduling_booking_window_days           Int     @default(14)
   scheduling_minimum_notice_hours          Int     @default(0)
 
+  // Vehicle Buffer Settings
+  vehicle_buffer_enabled                   Boolean @default(false)
+  vehicle_buffer_minutes                   Int     @default(15)
+
   // Security Settings
   // "OPTIONAL" = users can enable 2FA voluntarily (default)
   // "REQUIRED_ALL" = all users must set up 2FA on next login

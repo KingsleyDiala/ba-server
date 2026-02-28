@@ -480,7 +480,12 @@
     "created_auto_maintenance": "Problemmeldung erstellt. Fahrzeugstatus wurde aufgrund des hohen/kritischen Schweregrads automatisch auf 'In Wartung' geändert.",
     "updated": "Problemmeldung erfolgreich aktualisiert",
     "resolved": "Problem erfolgreich behoben",
+    "resolved_all_active": "Alle Probleme behoben. Fahrzeugstatus wurde automatisch auf 'Aktiv' geändert.",
     "deleted": "Problemmeldung erfolgreich gelöscht",
-    "retrieved": "Problemmeldungen erfolgreich abgerufen"
+    "retrieved": "Problemmeldungen erfolgreich abgerufen",
+    "all_resolved_title": "\u2705 {{vehicleName}} — Wieder verfügbar",
+    "all_resolved_message": "Alle Probleme behoben. Fahrzeugstatus wurde automatisch auf \u201eAktiv\u201c geändert.",
+    "all_resolved_push_title": "{{vehicleName}} — Wieder verfügbar",
+    "all_resolved_push_body": "Alle Probleme behoben. Status: Aktiv"
   }
 }

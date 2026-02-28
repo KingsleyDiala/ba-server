@@ -149,6 +149,9 @@ async function updateCompanySettings(
   data: Partial<CompanySettingsData>,
   tx?: Prisma.TransactionClient
 ) {
+  // Invalidate buffer config cache when settings are updated
+  _bufferConfigCache = null;
+
   const client = tx || prisma;
 
   // Get or create the settings record first
@@ -225,6 +228,37 @@ async function getSchedulingDefaults(tx?: Prisma.TransactionClient): Promise<Sch
     bookingWindowDays: settings.scheduling_booking_window_days ?? 14,
     minimumNoticeHours: settings.scheduling_minimum_notice_hours ?? 0,
   };
+}
+
+// ============================================================================
+// Vehicle Buffer Functions
+// ============================================================================
+
+export interface VehicleBufferConfig {
+  enabled: boolean;
+  minutes: number;
+}
+
+let _bufferConfigCache: { config: VehicleBufferConfig; expiresAt: number } | null = null;
+
+async function getVehicleBufferConfig(tx?: Prisma.TransactionClient): Promise<VehicleBufferConfig> {
+  // Skip cache when inside a transaction
+  if (!tx && _bufferConfigCache && Date.now() < _bufferConfigCache.expiresAt) {
+    return _bufferConfigCache.config;
+  }
+
+  const settings = await getCompanySettings(tx);
+  const config = {
+    enabled: settings.vehicle_buffer_enabled ?? false,
+    minutes: settings.vehicle_buffer_minutes ?? 15,
+  };
+
+  // Cache for 60 seconds (skip caching inside transactions)
+  if (!tx) {
+    _bufferConfigCache = { config, expiresAt: Date.now() + 60_000 };
+  }
+
+  return config;
 }
 
 // ============================================================================
@@ -442,4 +476,5 @@ export {
   getCancellationPolicy,
   getCancellationPolicySettings,
   updateCancellationPolicySettings,
+  getVehicleBufferConfig,
 };

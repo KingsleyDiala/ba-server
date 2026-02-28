@@ -475,7 +475,12 @@
     "created_auto_maintenance": "Issue report created. Vehicle status automatically changed to In Maintenance due to high/critical severity.",
     "updated": "Issue report updated successfully",
     "resolved": "Issue resolved successfully",
+    "resolved_all_active": "All issues resolved. Vehicle status automatically changed to Active.",
     "deleted": "Issue report deleted successfully",
-    "retrieved": "Issue reports retrieved successfully"
+    "retrieved": "Issue reports retrieved successfully",
+    "all_resolved_title": "\u2705 {{vehicleName}} — Available again",
+    "all_resolved_message": "All issues resolved. Vehicle status automatically changed to Active.",
+    "all_resolved_push_title": "{{vehicleName}} — Available again",
+    "all_resolved_push_body": "All issues resolved. Status: Active"
   }
 }

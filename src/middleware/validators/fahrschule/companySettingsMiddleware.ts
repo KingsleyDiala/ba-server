@@ -275,6 +275,10 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
       .optional()
       .nullable()
       .or(z.literal("")),
+
+    // Vehicle Buffer Settings
+    vehicle_buffer_enabled: z.boolean().optional().nullable(),
+    vehicle_buffer_minutes: z.number().int().min(1).max(120).optional(),
   });
 
   return {

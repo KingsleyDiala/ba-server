@@ -4,6 +4,7 @@ import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { messages } from "@/config/messages.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
 import { serviceMessages, createServiceMessages } from "@/utils/service-translation-helper.js";
+import { getVehicleBufferConfig } from "./companySettings.js";
 
 function getMessages(language?: string) {
   return language ? createServiceMessages(language) : serviceMessages;
@@ -85,7 +86,7 @@ async function getVehicle({ id }: { id?: string }): Promise<Vehicle> {
     where: { id: id, deleted_at: null },
     include: {
       classes: { where: { deleted_at: null } },
-      appointments: { where: { deleted_at: null } },
+      appointments: { where: { deleted_at: null, cancelled_at: null } },
       driving_instructors: {
         where: { deleted_at: null },
         include: { image: true },
@@ -264,7 +265,7 @@ async function updateVehicle({
     },
     include: {
       classes: { where: { deleted_at: null } },
-      appointments: { where: { deleted_at: null } },
+      appointments: { where: { deleted_at: null, cancelled_at: null } },
       driving_instructors: {
         where: { deleted_at: null },
         include: { image: true },
@@ -405,7 +406,7 @@ async function createVehicle(data: any) {
     },
     include: {
       classes: { where: { deleted_at: null } },
-      appointments: { where: { deleted_at: null } },
+      appointments: { where: { deleted_at: null, cancelled_at: null } },
       driving_instructors: {
         where: { deleted_at: null },
         include: { image: true },
@@ -588,21 +589,28 @@ async function checkVehicleAvailabilityService(props: {
     return false;
   }
 
-  // Check for conflicting appointments
-  // An appointment conflicts if:
-  // 1. It starts before the requested end AND ends after the requested start (overlap)
+  // Check for conflicting appointments with configurable buffer time
+  const bufferConfig = await getVehicleBufferConfig();
+  let queryStart = startDate;
+  let queryEnd = endDate;
+
+  if (bufferConfig.enabled && bufferConfig.minutes > 0) {
+    const bufferMs = bufferConfig.minutes * 60 * 1000;
+    queryStart = new Date(startDate.getTime() - bufferMs);
+    queryEnd = new Date(endDate.getTime() + bufferMs);
+  }
+
   const conflictingAppointment = await prisma.trainingAppointment.findFirst({
     where: {
       vehicle_id: props.vehicle_id,
       deleted_at: null,
       archived_at: null,
-      // Check for any overlap between existing appointment and requested time slot
       cancelled_at: null,
       start: {
-        lt: endDate,
+        lt: queryEnd,
       },
       end: {
-        gt: startDate,
+        gt: queryStart,
       },
     },
   });
@@ -612,15 +620,16 @@ async function checkVehicleAvailabilityService(props: {
   }
 
   // Check for overlapping availability exceptions (blocked periods)
+  // Use queryStart/queryEnd to apply the same buffer as appointments
   const conflictingException = await prisma.vehicleAvailabilityException.findFirst({
     where: {
       vehicle_id: props.vehicle_id,
       deleted_at: null,
       start: {
-        lt: endDate,
+        lt: queryEnd,
       },
       end: {
-        gt: startDate,
+        gt: queryStart,
       },
     },
   });
@@ -775,7 +784,9 @@ async function bulkUpdateVehicles(
   }
 
   const failed: string[] = [...notFoundIds];
-  const errors: string[] = notFoundIds.map(id => `Vehicle ${id} not found`);
+  const errors: string[] = notFoundIds.map(id =>
+    localMessages.validation.notFound(`vehicle ${id}`)
+  );
   const toUpdate: string[] = [];
 
   // For non-ACTIVE status changes, check each vehicle for future appointments
@@ -840,6 +851,157 @@ async function bulkUpdateVehicles(
   };
 }
 
+async function bulkAssignClassesToVehicles(
+  ids: string[],
+  classIds: string[],
+  mode: "add" | "replace",
+  language?: string
+): Promise<{ updated: number; failed: string[]; errors: string[] }> {
+  const localMessages = getMessages(language);
+
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new BadRequestError(localMessages.validation.idsRequired("vehicle"));
+  }
+  if (!classIds || !Array.isArray(classIds) || classIds.length === 0) {
+    throw new BadRequestError(localMessages.validation.fieldsRequired("class_ids"));
+  }
+
+  // Validate vehicles exist
+  const existingVehicles = await prisma.vehicle.findMany({
+    where: { id: { in: ids }, deleted_at: null },
+    select: { id: true, name: true },
+  });
+
+  const existingIds = existingVehicles.map(v => v.id);
+  const notFoundIds = ids.filter(id => !existingIds.includes(id));
+
+  if (notFoundIds.length === ids.length) {
+    throw new NotFoundError(
+      localMessages.validation.notFound(`vehicle (${notFoundIds.join(", ")})`)
+    );
+  }
+
+  // Validate classes exist
+  const existingClasses = await prisma.class.findMany({
+    where: { id: { in: classIds } },
+    select: { id: true },
+  });
+  const validClassIds = existingClasses.map(c => c.id);
+  const invalidClassIds = classIds.filter(id => !validClassIds.includes(id));
+
+  if (validClassIds.length === 0) {
+    throw new BadRequestError(
+      localMessages.validation.notFound(`class (${invalidClassIds.join(", ")})`)
+    );
+  }
+
+  const failed: string[] = [...notFoundIds];
+  const errors: string[] = notFoundIds.map(id =>
+    localMessages.validation.notFound(`vehicle ${id}`)
+  );
+
+  if (invalidClassIds.length > 0) {
+    errors.push(localMessages.validation.notFound(`class (${invalidClassIds.join(", ")})`));
+  }
+
+  // Use transaction to assign classes to each vehicle
+  const classConnect = validClassIds.map(id => ({ id }));
+
+  await prisma.$transaction(
+    existingIds.map(vehicleId =>
+      prisma.vehicle.update({
+        where: { id: vehicleId },
+        data: {
+          classes: mode === "replace" ? { set: classConnect } : { connect: classConnect },
+        },
+      })
+    )
+  );
+
+  return {
+    updated: existingIds.length,
+    failed,
+    errors,
+  };
+}
+
+async function bulkAssignInstructorsToVehicles(
+  ids: string[],
+  instructorIds: string[],
+  mode: "add" | "replace",
+  language?: string
+): Promise<{ updated: number; failed: string[]; errors: string[] }> {
+  const localMessages = getMessages(language);
+
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new BadRequestError(localMessages.validation.idsRequired("vehicle"));
+  }
+  if (!instructorIds || !Array.isArray(instructorIds) || instructorIds.length === 0) {
+    throw new BadRequestError(localMessages.validation.fieldsRequired("instructor_ids"));
+  }
+
+  // Validate vehicles exist
+  const existingVehicles = await prisma.vehicle.findMany({
+    where: { id: { in: ids }, deleted_at: null },
+    select: { id: true, name: true },
+  });
+
+  const existingIds = existingVehicles.map(v => v.id);
+  const notFoundIds = ids.filter(id => !existingIds.includes(id));
+
+  if (notFoundIds.length === ids.length) {
+    throw new NotFoundError(
+      localMessages.validation.notFound(`vehicle (${notFoundIds.join(", ")})`)
+    );
+  }
+
+  // Validate instructors exist
+  const existingInstructors = await prisma.drivingInstructor.findMany({
+    where: { id: { in: instructorIds }, deleted_at: null },
+    select: { id: true },
+  });
+  const validInstructorIds = existingInstructors.map(i => i.id);
+  const invalidInstructorIds = instructorIds.filter(id => !validInstructorIds.includes(id));
+
+  if (validInstructorIds.length === 0) {
+    throw new BadRequestError(
+      localMessages.validation.notFound(`instructor (${invalidInstructorIds.join(", ")})`)
+    );
+  }
+
+  const failed: string[] = [...notFoundIds];
+  const errors: string[] = notFoundIds.map(id =>
+    localMessages.validation.notFound(`vehicle ${id}`)
+  );
+
+  if (invalidInstructorIds.length > 0) {
+    errors.push(
+      localMessages.validation.notFound(`instructor (${invalidInstructorIds.join(", ")})`)
+    );
+  }
+
+  // Use transaction to assign instructors to each vehicle
+  const instructorConnect = validInstructorIds.map(id => ({ id }));
+
+  await prisma.$transaction(
+    existingIds.map(vehicleId =>
+      prisma.vehicle.update({
+        where: { id: vehicleId },
+        data: {
+          driving_instructors:
+            mode === "replace" ? { set: instructorConnect } : { connect: instructorConnect },
+        },
+      })
+    )
+  );
+
+  return {
+    updated: existingIds.length,
+    failed,
+    errors,
+  };
+}
+
 export {
   getAllVehicles,
   getVehicle,
@@ -849,6 +1011,8 @@ export {
   checkVehicleExist,
   checkLicensePlateExists,
   bulkUpdateVehicles,
+  bulkAssignClassesToVehicles,
+  bulkAssignInstructorsToVehicles,
   checkVehicleAvailabilityService,
   getVehicleAppointmentsService,
   getVehicleFormDependencies,
