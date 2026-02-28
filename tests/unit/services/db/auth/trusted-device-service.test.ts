@@ -135,10 +135,12 @@ describe("Trusted Device Service Tests", () => {
       const trustedUntil = createCall.data.trusted_until;
 
       // Should be approximately 30 days from now
+      // Use 2-hour tolerance to account for DST transitions (setDate adds calendar days, not exact ms)
       const expectedMs = 30 * 24 * 60 * 60 * 1000;
+      const toleranceMs = 2 * 60 * 60 * 1000;
       const diffMs = trustedUntil.getTime() - Date.now();
-      expect(diffMs).toBeGreaterThan(expectedMs - 60000); // Within 1 minute
-      expect(diffMs).toBeLessThan(expectedMs + 60000);
+      expect(diffMs).toBeGreaterThan(expectedMs - toleranceMs);
+      expect(diffMs).toBeLessThan(expectedMs + toleranceMs);
     });
 
     it("should update existing trusted device if already exists", async () => {
