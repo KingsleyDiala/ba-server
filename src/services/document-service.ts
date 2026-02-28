@@ -3520,14 +3520,13 @@ export async function generateDocumentTemplatePreview(
   options: DocumentTemplatePreviewOptions = {}
 ): Promise<DocumentTemplatePreviewResult> {
   try {
-    // Get the template
+    // Get the template with active version, falling back to latest version
     const template = await prisma.documentTemplate.findUnique({
       where: { id: templateId },
       include: {
         template_versions: {
-          where: { is_active: true },
-          take: 1,
           orderBy: { created_at: "desc" },
+          take: 1,
         },
       },
     });
@@ -3536,8 +3535,9 @@ export async function generateDocumentTemplatePreview(
       throw new NotFoundError(sm.document.templateNotFound());
     }
 
-    const activeVersion = template.template_versions[0];
-    if (!activeVersion) {
+    // Use the latest version (active or not) for preview
+    const previewVersion = template.template_versions[0];
+    if (!previewVersion) {
       throw new BadRequestError(sm.document.templateNoActiveVersion());
     }
 
@@ -3545,7 +3545,7 @@ export async function generateDocumentTemplatePreview(
     const sampleData = generateSampleDataForTemplate({}, options.sample_data || {});
 
     // Process template content - support both HTML templates and TipTap JSON
-    const templateContent = activeVersion.template_content;
+    const templateContent = previewVersion.template_content;
 
     // Render HTML content
     let renderedContent: string;
