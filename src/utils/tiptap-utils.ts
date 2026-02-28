@@ -176,6 +176,12 @@ function convertNodeToHTML(node: TipTapNode): string {
     case "horizontalRule":
       return "<hr>";
 
+    case "htmlBlock": {
+      // htmlBlock nodes store raw HTML in attrs.html
+      const rawHtml = node.attrs?.html || "";
+      return rawHtml;
+    }
+
     case "signaturePlaceholder": {
       // Render signature placeholder as a visual element
       const attrs = node.attrs || {};
