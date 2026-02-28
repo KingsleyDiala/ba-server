@@ -151,7 +151,27 @@ export async function seedDocumentTemplates() {
       });
 
       if (existing) {
-        console.log(`  ✓ Template exists: ${template.name} (v${existing.version})`);
+        // Backfill: ensure existing templates have at least one version
+        const versionCount = await prisma.documentTemplateVersion.count({
+          where: { template_id: existing.id },
+        });
+
+        if (versionCount === 0 && existing.template_content) {
+          await prisma.documentTemplateVersion.create({
+            data: {
+              template_id: existing.id,
+              version: existing.version || "1.0",
+              template_content: existing.template_content,
+              template_variables: {},
+              change_notes: "Backfilled initial version from template content",
+              is_active: true,
+            },
+          });
+          console.log(`  🔧 Backfilled version for: ${template.name}`);
+        } else {
+          console.log(`  ✓ Template exists: ${template.name} (v${existing.version})`);
+        }
+
         skipped++;
         continue;
       }
@@ -162,8 +182,8 @@ export async function seedDocumentTemplates() {
       // Convert to TipTap JSON format
       const tiptapContent = htmlToTipTapJson(htmlContent);
 
-      // Create template in database
-      await prisma.documentTemplate.create({
+      // Create template in database with initial active version
+      const createdTemplate = await prisma.documentTemplate.create({
         data: {
           document_type: template.type,
           name: template.name,
@@ -176,10 +196,19 @@ export async function seedDocumentTemplates() {
           legal_basis: template.legalBasis,
           priority: template.isRequired ? "HIGH" : "MEDIUM",
           applicable_classes: [], // Applies to all classes by default
+          template_versions: {
+            create: {
+              version: "1.0",
+              template_content: tiptapContent,
+              template_variables: {},
+              change_notes: "Initial template version",
+              is_active: true,
+            },
+          },
         },
       });
 
-      console.log(`  ✓ Created template: ${template.name}`);
+      console.log(`  ✓ Created template: ${template.name} (v${createdTemplate.version})`);
       created++;
     }
 
