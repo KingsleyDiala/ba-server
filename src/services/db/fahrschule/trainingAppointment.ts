@@ -1884,7 +1884,7 @@ async function markNoShow(
       include: {
         instructor: {
           include: {
-            branch: true,
+            branches: true,
           },
         },
         student: {
@@ -1912,7 +1912,7 @@ async function markNoShow(
     }
 
     // Get no-show fee configuration from branch
-    const noShowFeePercent = appointment.instructor?.branch?.no_show_fee_percent ?? 100;
+    const noShowFeePercent = appointment.instructor?.branches?.[0]?.no_show_fee_percent ?? 100;
 
     // Apply no-show fee if configured and appointment has a price
     let feeApplied = false;
@@ -1971,7 +1971,7 @@ async function cancelAppointment(
       include: {
         instructor: {
           include: {
-            branch: true,
+            branches: true,
             user: true,
           },
         },
@@ -2015,11 +2015,11 @@ async function cancelAppointment(
     const hoursUntilStart = differenceInMinutes(appointmentStart, now) / 60;
 
     // Get cancellation policy from company settings (with branch fallback)
-    const branchFallback = appointment.instructor?.branch
+    const instructorBranch = appointment.instructor?.branches?.[0];
+    const branchFallback = instructorBranch
       ? {
-          cancellation_window_hours: appointment.instructor.branch.cancellation_window_hours,
-          late_cancellation_fee_percent:
-            appointment.instructor.branch.late_cancellation_fee_percent,
+          cancellation_window_hours: instructorBranch.cancellation_window_hours,
+          late_cancellation_fee_percent: instructorBranch.late_cancellation_fee_percent,
         }
       : null;
 

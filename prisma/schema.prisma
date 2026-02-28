@@ -351,12 +351,11 @@ model DrivingInstructor {
   salutation                String?                    @db.VarChar(10)
   additional_info           String?                    @db.VarChar(500)
   image_id                  String?
-  branch_Id                 String?
   user_id                   String?                    @unique @db.VarChar(191)
   updated_at                DateTime?                  @updatedAt
   status                    InstructorStatus?          @default(ACTIVE)
   availability              Availability[]
-  branch                    Branch?                    @relation(fields: [branch_Id], references: [id])
+  branches                  Branch[]
   image                     File?                      @relation(fields: [image_id], references: [id], onUpdate: NoAction)
   user                      User?                      @relation("UserToInstructor", fields: [user_id], references: [id], onDelete: Cascade)
   lessons                   Lesson[]

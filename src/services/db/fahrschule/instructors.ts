@@ -33,6 +33,10 @@ async function getAllInstructors() {
     include: {
       classes: { where: { deleted_at: null } },
       vehicles: { where: { deleted_at: null } },
+      branches: {
+        where: { deleted_at: null },
+        select: { id: true, name: true, address: true, city: true, postcode: true },
+      },
       image: true,
       availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
       students: {
@@ -125,6 +129,10 @@ async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClie
     include: {
       classes: { where: { deleted_at: null } },
       vehicles: { where: { deleted_at: null } },
+      branches: {
+        where: { deleted_at: null },
+        select: { id: true, name: true, address: true, city: true, postcode: true },
+      },
       image: true,
       availability: { where: { deleted_at: null }, orderBy: { day: "asc" } },
       students: {
@@ -265,8 +273,8 @@ async function updateInstructorService(
     }
   }
 
-  // Extract branch_id before building data (Prisma field is branch_Id, frontend sends branch_id)
-  const branch_id = (payload as any).branch_id as string | undefined;
+  // Extract branch_ids before building data (many-to-many relation)
+  const branch_ids = (payload as any).branch_ids as string[] | undefined;
 
   const data = {
     ...payload,
@@ -279,8 +287,8 @@ async function updateInstructorService(
     }),
   };
 
-  // Remove branch_id from data to avoid Prisma unknown field error
-  delete (data as any).branch_id;
+  // Remove branch_ids from data to avoid Prisma unknown field error
+  delete (data as any).branch_ids;
 
   // Handle new_image upload
   if (new_image) {
@@ -312,7 +320,9 @@ async function updateInstructorService(
           connect: data.vehicles.map((x: string) => ({ id: x })),
         },
       }),
-      ...(branch_id && { branch_Id: branch_id }),
+      ...(branch_ids && {
+        branches: { set: branch_ids.map((id: string) => ({ id })) },
+      }),
       ...(data.availability && {
         availability: {
           updateMany: data.availability.map((availabilityUpdate: Availability) => ({
@@ -329,6 +339,10 @@ async function updateInstructorService(
     include: {
       classes: { where: { deleted_at: null } },
       vehicles: { where: { deleted_at: null } },
+      branches: {
+        where: { deleted_at: null },
+        select: { id: true, name: true, address: true, city: true, postcode: true },
+      },
       image: true,
       availability: { where: { deleted_at: null } },
       students: {
@@ -422,8 +436,8 @@ async function createInstructor({
     userExist = await checkInstructorExist({ id: userID });
   }
 
-  // Extract branch_id before building updatedData (Prisma field is branch_Id, frontend sends branch_id)
-  const branch_id = (data as any).branch_id as string | undefined;
+  // Extract branch_ids before building updatedData (many-to-many relation)
+  const branch_ids = (data as any).branch_ids as string[] | undefined;
 
   const updatedData: DrivingInstructor & {
     classes: string[];
@@ -436,8 +450,8 @@ async function createInstructor({
     status: InstructorStatus.ACTIVE,
   };
 
-  // Remove lowercase branch_id from spread (Prisma expects branch_Id)
-  delete (updatedData as any).branch_id;
+  // Remove branch_ids from spread to avoid Prisma unknown field error
+  delete (updatedData as any).branch_ids;
 
   // Handle new_image upload
   if (new_image) {
@@ -475,7 +489,10 @@ async function createInstructor({
         ...(updatedData.vehicles && {
           vehicles: { connect: updatedData.vehicles.map(x => ({ id: x })) },
         }),
-        ...(branch_id && { branch_Id: branch_id }),
+        ...(branch_ids &&
+          branch_ids.length > 0 && {
+            branches: { connect: branch_ids.map((id: string) => ({ id })) },
+          }),
         availability: {
           createMany: {
             data: [
@@ -523,6 +540,10 @@ async function createInstructor({
       include: {
         classes: { where: { deleted_at: null } },
         vehicles: { where: { deleted_at: null } },
+        branches: {
+          where: { deleted_at: null },
+          select: { id: true, name: true, address: true, city: true, postcode: true },
+        },
         image: true,
         availability: { where: { deleted_at: null } },
         students: {
@@ -606,7 +627,7 @@ async function createInstructor({
         postal_code: record.postcode,
         country: record.country,
         birthday: record.birthday,
-        branch_id: record.branch_Id || null,
+        branch_id: (record as any).branches?.[0]?.id || null,
       });
     })
     .catch(contactError => {
