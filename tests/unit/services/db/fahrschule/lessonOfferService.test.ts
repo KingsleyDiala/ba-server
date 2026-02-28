@@ -55,7 +55,7 @@ const mockInvoiceLineItems = { create: jest.fn(), findMany: jest.fn() };
 const mockInvoiceAuditLog = { create: jest.fn() };
 const mockCreditTransaction = { create: jest.fn() };
 const mockNotification = { create: jest.fn() };
-const mockClass = { findFirst: jest.fn() };
+const mockClass = { findFirst: jest.fn(), findUnique: jest.fn() };
 
 // Mock Prisma client with transaction support
 const mockPrisma = {
@@ -218,6 +218,7 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
     validation: {
       recordNotFound: (entity: string) => `${entity} nicht gefunden`,
     },
+    custom: (key: string, options?: any) => `${key}${options ? ` (${JSON.stringify(options)})` : ""}`,
   }),
 }));
 
@@ -316,6 +317,29 @@ describe("Lesson Offer Service", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Restore $transaction implementation after clearAllMocks
+    mockPrisma.$transaction.mockImplementation(async (callbackOrPromises: any) => {
+      if (typeof callbackOrPromises === "function") {
+        const txClient = {
+          student: mockStudentModel,
+          drivingInstructor: mockDrivingInstructor,
+          bookingRequest: mockBookingRequest,
+          trainingAppointment: mockTrainingAppointment,
+          priceListEntryType: mockPriceListEntryType,
+          trainingHours: mockTrainingHours,
+          vehicle: mockVehicle,
+          account: mockAccount,
+          trainingInvoice: mockTrainingInvoice,
+          invoice_line_items: mockInvoiceLineItems,
+          invoiceAuditLog: mockInvoiceAuditLog,
+          creditTransaction: mockCreditTransaction,
+          notification: mockNotification,
+          class: mockClass,
+        };
+        return callbackOrPromises(txClient);
+      }
+      return Promise.all(callbackOrPromises);
+    });
     // Reset default mock implementations
     mockCheckAppointmentConflicts.mockResolvedValue({
       hasConflict: false,
@@ -327,6 +351,7 @@ describe("Lesson Offer Service", () => {
     mockValidateStudentDocumentsForActivity.mockResolvedValue(undefined);
     mockPrisma.account.findFirst.mockResolvedValue({ id: "account-1" });
     mockPrisma.drivingInstructor.findUnique.mockResolvedValue(mockInstructor);
+    mockTrainingHours.findFirst.mockResolvedValue({ id: "th-1", class_id: "class-B", product_id: "product-1", mins_per_hour: 45 });
   });
 
   // ===========================================================================

@@ -40,6 +40,10 @@ const mockGetVehicle = jest.fn((req: any, res: any) => res.json({ success: true 
 const mockCheckVehicleAvailability = jest.fn((req: any, res: any) => res.json({ success: true, available: true }));
 const mockGetVehicleAppointments = jest.fn((req: any, res: any) => res.json([]));
 const mockGetVehicleFormDependencies = jest.fn((req: any, res: any) => res.json({ success: true, data: {} }));
+const mockCheckLicensePlate = jest.fn((req: any, res: any) => res.json({ success: true, exists: false }));
+const mockBulkUpdateVehicles = jest.fn((req: any, res: any) => res.json({ success: true }));
+const mockBulkAssignClasses = jest.fn((req: any, res: any) => res.json({ success: true }));
+const mockBulkAssignInstructors = jest.fn((req: any, res: any) => res.json({ success: true }));
 
 jest.unstable_mockModule("../../../../src/controllers/fahrschule/vehicleController.js", () => ({
   __esModule: true,
@@ -49,8 +53,30 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/vehicleControll
   getVehicles: mockGetVehicles,
   getVehicle: mockGetVehicle,
   checkVehicleAvailabilityController: mockCheckVehicleAvailability,
+  checkLicensePlateController: mockCheckLicensePlate,
+  bulkUpdateVehiclesController: mockBulkUpdateVehicles,
+  bulkAssignClassesController: mockBulkAssignClasses,
+  bulkAssignInstructorsController: mockBulkAssignInstructors,
   getVehicleAppointmentsController: mockGetVehicleAppointments,
   getVehicleFormDependenciesController: mockGetVehicleFormDependencies,
+}));
+
+// Mock vehicle sub-controllers (availability exceptions, maintenance logs, issue reports)
+jest.unstable_mockModule("../../../../src/controllers/fahrschule/vehicleSubController.js", () => ({
+  __esModule: true,
+  getAvailabilityExceptions: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
+  createAvailabilityException: jest.fn((req: any, res: any) => res.status(201).json({ success: true })),
+  updateAvailabilityException: jest.fn((req: any, res: any) => res.json({ success: true })),
+  deleteAvailabilityException: jest.fn((req: any, res: any) => res.json({ success: true })),
+  getMaintenanceLogs: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
+  createMaintenanceLog: jest.fn((req: any, res: any) => res.status(201).json({ success: true })),
+  updateMaintenanceLog: jest.fn((req: any, res: any) => res.json({ success: true })),
+  deleteMaintenanceLog: jest.fn((req: any, res: any) => res.json({ success: true })),
+  getIssueReports: jest.fn((req: any, res: any) => res.json({ success: true, data: [] })),
+  createIssueReport: jest.fn((req: any, res: any) => res.status(201).json({ success: true })),
+  resolveIssueReport: jest.fn((req: any, res: any) => res.json({ success: true })),
+  updateIssueReport: jest.fn((req: any, res: any) => res.json({ success: true })),
+  deleteIssueReport: jest.fn((req: any, res: any) => res.json({ success: true })),
 }));
 
 // Mock validators
@@ -61,6 +87,8 @@ jest.unstable_mockModule(
     createVehicleValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
     updateVehicleValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
     deleteVehicleValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
+    bulkAssignClassesValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
+    bulkAssignInstructorsValidatorMiddleware: jest.fn((req: any, res: any, next: any) => next()),
   })
 );
 
@@ -71,23 +99,31 @@ jest.unstable_mockModule("../../../../src/services/db/auth/role-service.js", () 
   hasAccountPermissions: mockHasAccountPermissions,
 }));
 
-// Mock app error
+// Mock app error - helper to create error classes
+function createMockErrorClass(name: string, statusCode: number) {
+  return class extends Error {
+    statusCode = statusCode;
+    constructor(message: string) {
+      super(message);
+      this.name = name;
+    }
+  };
+}
+
 jest.unstable_mockModule("../../../../src/middleware/appError.js", () => ({
   __esModule: true,
-  ForbiddenError: class ForbiddenError extends Error {
-    statusCode = 403;
-    constructor(message: string) {
-      super(message);
-      this.name = "ForbiddenError";
-    }
-  },
-  UnauthorizedError: class UnauthorizedError extends Error {
-    statusCode = 401;
-    constructor(message: string) {
-      super(message);
-      this.name = "UnauthorizedError";
-    }
-  },
+  AppError: createMockErrorClass("AppError", 500),
+  BadRequestError: createMockErrorClass("BadRequestError", 400),
+  UnauthorizedError: createMockErrorClass("UnauthorizedError", 401),
+  ForbiddenError: createMockErrorClass("ForbiddenError", 403),
+  NotFoundError: createMockErrorClass("NotFoundError", 404),
+  ConflictError: createMockErrorClass("ConflictError", 409),
+  InternalServerError: createMockErrorClass("InternalServerError", 500),
+  ValidationError: createMockErrorClass("ValidationError", 422),
+  RateLimitError: createMockErrorClass("RateLimitError", 429),
+  PaymentRequiredError: createMockErrorClass("PaymentRequiredError", 402),
+  ErrorFactory: { create: jest.fn() },
+  ErrorUtils: { isOperational: jest.fn(() => true) },
 }));
 
 // Mock response translation helper
@@ -100,6 +136,10 @@ jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js",
         accessDenied: () => "Access denied",
       },
     },
+  })),
+  createResponseTranslator: jest.fn(() => ({
+    success: (key: string) => key,
+    error: (key: string) => key,
   })),
 }));
 
@@ -124,6 +164,7 @@ const mockAuthenticateAccount = jest.fn((req: any, res: any, next: any) => {
 jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js", () => ({
   __esModule: true,
   authenticateAccount: mockAuthenticateAccount,
+  requirePermissions: jest.fn(() => (req: any, res: any, next: any) => next()),
 }));
 
 describe("Vehicle Routes Integration Tests", () => {

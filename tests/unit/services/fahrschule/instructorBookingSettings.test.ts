@@ -31,6 +31,17 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   },
 }));
 
+// Mock companySettings (getSchedulingDefaults is called by getOrCreateSettings)
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/companySettings.js", () => ({
+  getSchedulingDefaults: jest.fn().mockResolvedValue({
+    defaultLessonDurationMinutes: 90,
+    bufferMinutesBetweenLessons: 0,
+    bookingRequestExpiryHours: 24,
+    bookingWindowDays: 14,
+    minimumNoticeHours: 0,
+  }),
+}));
+
 describe("Instructor Booking Settings Service Tests", () => {
   let getOrCreateSettings: typeof import("../../../../src/services/db/fahrschule/instructorBookingSettings.js").getOrCreateSettings;
   let getSettings: typeof import("../../../../src/services/db/fahrschule/instructorBookingSettings.js").getSettings;

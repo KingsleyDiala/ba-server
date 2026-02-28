@@ -41,6 +41,15 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   default: mockPrisma,
 }));
 
+// Mock companySettings (used by getVehicleBufferConfig)
+jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySettings.js", () => ({
+  getVehicleBufferConfig: jest.fn().mockResolvedValue({ enabled: false, minutes: 15 }),
+  getSchedulingDefaults: jest.fn().mockResolvedValue({
+    default_lesson_duration_minutes: 90,
+    buffer_minutes_between_lessons: 0,
+  }),
+}));
+
 describe("Appointment Conflict Service", () => {
   let appointmentConflictService: any;
 
