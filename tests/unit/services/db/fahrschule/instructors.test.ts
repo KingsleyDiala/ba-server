@@ -111,6 +111,21 @@ jest.unstable_mockModule("../../../../../src/services/db/fahrschule/vehicles.js"
   checkVehicleExist: jest.fn().mockResolvedValue(true),
 }));
 
+// Mock company settings (for getSchedulingDefaults used by createInstructor)
+jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySettings.js", () => ({
+  __esModule: true,
+  getSchedulingDefaults: jest.fn().mockResolvedValue({
+    slotIncrementMinutes: 15,
+    lessonDurationMinutes: 45,
+    defaultStartTime: "08:00",
+    defaultEndTime: "16:30",
+    bookingRequestExpiryHours: 24,
+    bookingWindowDays: 14,
+    minimumNoticeHours: 0,
+  }),
+  getCompanySettings: jest.fn().mockResolvedValue({}),
+}));
+
 // Mock prisma
 const mockPrisma = {
   drivingInstructor: {
@@ -148,6 +163,17 @@ const mockPrisma = {
   studentInstructorRequest: {
     count: jest.fn(),
   },
+  account: {
+    findFirst: jest.fn(),
+    create: jest.fn(),
+  },
+  role: {
+    findFirst: jest.fn(),
+  },
+  accountRole: {
+    create: jest.fn(),
+  },
+  $transaction: jest.fn((cb: any) => cb(mockPrisma)),
 };
 
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
@@ -405,6 +431,11 @@ describe("Instructor Service", () => {
         id: "1234567890",
         email: "neue@fahrschule.de",
       });
+      // Account creation mocks (inside $transaction)
+      mockPrisma.account.findFirst.mockResolvedValue(null); // No existing account
+      mockPrisma.account.create.mockResolvedValue({ id: "account-1", email: "neue@fahrschule.de" });
+      mockPrisma.role.findFirst.mockResolvedValue({ id: "role-1", name: "INSTRUCTOR" });
+      mockPrisma.accountRole.create.mockResolvedValue({});
 
       const result = await createInstructor(createData as any);
 
@@ -440,6 +471,11 @@ describe("Instructor Service", () => {
       mockPrisma.class.findMany.mockResolvedValue([{ id: "class-B", name: "Klasse B" }]);
       mockPrisma.vehicle.findMany.mockResolvedValue([{ id: "vehicle-123" }]);
       mockPrisma.drivingInstructor.create.mockResolvedValue(mockInstructor);
+      // Account creation mocks (inside $transaction)
+      mockPrisma.account.findFirst.mockResolvedValue(null);
+      mockPrisma.account.create.mockResolvedValue({ id: "account-1", email: "hans@fahrschule.de" });
+      mockPrisma.role.findFirst.mockResolvedValue({ id: "role-1", name: "INSTRUCTOR" });
+      mockPrisma.accountRole.create.mockResolvedValue({});
 
       await createInstructor(createData as any);
 
@@ -799,6 +835,7 @@ describe("Instructor Service", () => {
     describe("assignVehiclesToInstructorService", () => {
       it("should assign vehicles to instructor", async () => {
         mockPrisma.drivingInstructor.findMany.mockResolvedValue([mockInstructor]);
+        mockPrisma.vehicle.findMany.mockResolvedValue([{ id: "vehicle-1" }, { id: "vehicle-2" }]);
         mockPrisma.drivingInstructor.update.mockResolvedValue({
           ...mockInstructor,
           vehicles: [{ id: "vehicle-1" }, { id: "vehicle-2" }],

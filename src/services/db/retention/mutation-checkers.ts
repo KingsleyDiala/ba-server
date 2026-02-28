@@ -340,10 +340,10 @@ export async function roleHasMutations(roleId: string): Promise<boolean> {
  * Check if a Branch has any mutations
  */
 export async function branchHasMutations(branchId: string): Promise<boolean> {
-  // Check for instructors (uses branch_Id with capital I)
+  // Check for instructors (many-to-many branches relation)
   const hasInstructors =
     (await prisma.drivingInstructor.count({
-      where: { branch_Id: branchId },
+      where: { branches: { some: { id: branchId } } },
       take: 1,
     })) > 0;
 

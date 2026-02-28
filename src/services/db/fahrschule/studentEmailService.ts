@@ -748,3 +748,107 @@ export async function sendStudentOnboardingEmails(params: {
 
   console.log(`📧 Onboarding email sequence initiated for ${email}`);
 }
+
+/**
+ * Send welcome email with verification link to a new instructor
+ *
+ * Reuses the student welcome email template (generic "verify your email" content).
+ * Can be replaced with a dedicated instructor template later if needed.
+ *
+ * @param params - Email parameters
+ * @returns Email send status
+ */
+export async function sendInstructorWelcomeEmailService(params: {
+  email: string;
+  firstName?: string;
+  verificationToken: string;
+  language?: "de" | "en";
+}): Promise<{ status: "sent" | "skipped" }> {
+  const { email, firstName, verificationToken, language = "de" } = params;
+
+  try {
+    // Get company branding
+    const companyData = await getEmailCompanyData();
+
+    // Build verification URL
+    const verificationUrl = buildVerificationUrl(verificationToken);
+
+    // Build email data (reuse student welcome template)
+    const emailData: StudentWelcomeEmailData = {
+      firstName,
+      verificationUrl,
+      expiryHours: 48,
+      language,
+    };
+
+    // Render templates
+    const html = studentWelcomeEmail(emailData, companyData);
+    const text = studentWelcomeEmailPlainText(emailData, companyData);
+
+    // Select subject based on language
+    const subject =
+      language === "en"
+        ? "Welcome! Please verify your email"
+        : "Willkommen! Bitte verifiziere deine E-Mail";
+
+    // Send email
+    const result = await sendEmail({ to: email, subject, html, text });
+
+    logger.info(`Instructor welcome email sent to ${email}`);
+    return { status: result.status };
+  } catch (err) {
+    logger.error("Failed to send instructor welcome email", err as Error);
+    return { status: "sent" };
+  }
+}
+
+/**
+ * Orchestrate all initial onboarding emails for a new instructor
+ *
+ * This function sends:
+ * 1. Welcome + Verification email
+ * 2. Datenschutz email
+ *
+ * Note: Set password email is sent AFTER email verification (not here).
+ *
+ * @param params - Onboarding parameters
+ */
+export async function sendInstructorOnboardingEmails(params: {
+  email: string;
+  firstName?: string;
+  verificationToken: string;
+  language?: "de" | "en";
+}): Promise<void> {
+  const { email, firstName, verificationToken, language = "de" } = params;
+
+  console.log(`📧 Starting instructor onboarding email sequence for ${email}`);
+
+  // Send welcome + verification email
+  await sendInstructorWelcomeEmailService({
+    email,
+    firstName,
+    verificationToken,
+    language,
+  });
+
+  // Send Datenschutz email (with a small delay to avoid rate limiting)
+  // Skip in test mode to avoid async operations interfering with test cleanup
+  if (process.env.NODE_ENV !== "test") {
+    setTimeout(async () => {
+      try {
+        await sendDatenschutzEmailService({
+          email,
+          firstName,
+          language,
+        });
+      } catch (err) {
+        console.error(
+          `⚠️  Failed to send Datenschutz email to instructor ${email}:`,
+          err instanceof Error ? err.message : String(err)
+        );
+      }
+    }, 2000);
+  }
+
+  console.log(`📧 Instructor onboarding email sequence initiated for ${email}`);
+}

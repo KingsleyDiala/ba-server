@@ -707,6 +707,7 @@ export const createTerminalPaymentIntentEndpoint = expressAsyncHandler(
       invoiceIds,
       appointmentId,
       description,
+      language,
     });
 
     res.status(201).json({

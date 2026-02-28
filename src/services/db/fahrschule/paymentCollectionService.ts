@@ -16,8 +16,7 @@ import { generateInvoiceNumber } from "./paymentService.js";
 import { getCompanySettings } from "./companySettings.js";
 import { PAYMENT_METHOD_LABELS } from "./receiptService.js";
 import { logger } from "@/utils/logger.js";
-import { validateCouponService } from "./couponService.js";
-import type { CouponValidationResult } from "./couponService.js";
+import { validateCouponService, type CouponValidationResult } from "./couponService.js";
 import {
   verifyBeforeTransaction,
   verifyInvoiceBeforePayment,

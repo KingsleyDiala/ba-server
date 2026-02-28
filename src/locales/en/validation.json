@@ -178,5 +178,9 @@
     "product_id_or_lesson_type_required": "product_id or lesson_type is required",
     "reschedule_fields": "appointment_id, proposed_start and proposed_end are required",
     "at_least_one_approver_required": "At least one approver must be selected (instructor or student)"
+  },
+  "vehicle": {
+    "purchase_date_after_registration": "Purchase date must be on or before registration date",
+    "insurance_expired_active": "Insurance has expired — vehicle should not be active with expired insurance"
   }
 }

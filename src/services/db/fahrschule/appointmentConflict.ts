@@ -7,6 +7,7 @@
 
 import prisma from "../../../prismaClient.js";
 import { Prisma, Vehicle } from "@prisma/client";
+import { getVehicleBufferConfig } from "./companySettings.js";
 
 /**
  * Conflict type enumeration
@@ -213,37 +214,42 @@ export async function getInstructorAvailableVehicles(
     return [];
   }
 
+  const vehicleIds = instructorVehicles.map(v => v.id);
+
+  const timeOverlapCondition = [
+    { start: { lte: params.start }, end: { gt: params.start } },
+    { start: { lt: params.end }, end: { gte: params.end } },
+    { start: { gte: params.start }, end: { lte: params.end } },
+  ];
+
   // Get vehicle IDs that are booked during the time slot
   const bookedAppointments = await client.trainingAppointment.findMany({
     where: {
-      vehicle_id: { in: instructorVehicles.map(v => v.id) },
+      vehicle_id: { in: vehicleIds },
       deleted_at: null,
       status: { not: "CANCELLED" },
-      OR: [
-        // Appointment starts during requested slot
-        {
-          start: { lte: params.start },
-          end: { gt: params.start },
-        },
-        // Appointment ends during requested slot
-        {
-          start: { lt: params.end },
-          end: { gte: params.end },
-        },
-        // Appointment is contained within requested slot
-        {
-          start: { gte: params.start },
-          end: { lte: params.end },
-        },
-      ],
+      OR: timeOverlapCondition,
     },
     select: { vehicle_id: true },
   });
 
-  const bookedVehicleIds = new Set(bookedAppointments.map(a => a.vehicle_id).filter(Boolean));
+  // Get vehicle IDs that have availability exceptions (blocked periods) during the time slot
+  const blockedExceptions = await client.vehicleAvailabilityException.findMany({
+    where: {
+      vehicle_id: { in: vehicleIds },
+      deleted_at: null,
+      OR: timeOverlapCondition,
+    },
+    select: { vehicle_id: true },
+  });
 
-  // Filter out booked vehicles
-  return instructorVehicles.filter(v => !bookedVehicleIds.has(v.id));
+  const unavailableVehicleIds = new Set([
+    ...bookedAppointments.map(a => a.vehicle_id).filter(Boolean),
+    ...blockedExceptions.map(e => e.vehicle_id),
+  ]);
+
+  // Filter out booked and blocked vehicles
+  return instructorVehicles.filter(v => !unavailableVehicleIds.has(v.id));
 }
 
 /**
@@ -270,6 +276,11 @@ export async function checkVehicleBelongsToInstructor(
 
 /**
  * Check if a vehicle is available during a time slot
+ *
+ * Validates:
+ * 1. Vehicle exists and status is ACTIVE
+ * 2. No conflicting appointments overlap the time slot
+ * 3. No availability exceptions (blocked periods) overlap the time slot
  */
 export async function isVehicleAvailable(
   vehicleId: string,
@@ -280,30 +291,58 @@ export async function isVehicleAvailable(
 ): Promise<boolean> {
   const client = tx || prisma;
 
+  // Check vehicle exists and is ACTIVE
+  const vehicle = await client.vehicle.findFirst({
+    where: { id: vehicleId, deleted_at: null },
+    select: { status: true },
+  });
+
+  if (!vehicle || vehicle.status !== "ACTIVE") {
+    return false;
+  }
+
+  // Apply configurable buffer time if enabled
+  const bufferConfig = await getVehicleBufferConfig(tx);
+  let effectiveStart = start;
+  let effectiveEnd = end;
+
+  if (bufferConfig.enabled && bufferConfig.minutes > 0) {
+    const bufferMs = bufferConfig.minutes * 60 * 1000;
+    effectiveStart = new Date(start.getTime() - bufferMs);
+    effectiveEnd = new Date(end.getTime() + bufferMs);
+  }
+
+  const timeOverlapCondition = [
+    { start: { lte: effectiveStart }, end: { gt: effectiveStart } },
+    { start: { lt: effectiveEnd }, end: { gte: effectiveEnd } },
+    { start: { gte: effectiveStart }, end: { lte: effectiveEnd } },
+  ];
+
+  // Check for conflicting appointments
   const conflictingAppointment = await client.trainingAppointment.findFirst({
     where: {
       vehicle_id: vehicleId,
       deleted_at: null,
       status: { not: "CANCELLED" },
       ...(excludeAppointmentId && { id: { not: excludeAppointmentId } }),
-      OR: [
-        {
-          start: { lte: start },
-          end: { gt: start },
-        },
-        {
-          start: { lt: end },
-          end: { gte: end },
-        },
-        {
-          start: { gte: start },
-          end: { lte: end },
-        },
-      ],
+      OR: timeOverlapCondition,
     },
   });
 
-  return conflictingAppointment === null;
+  if (conflictingAppointment) {
+    return false;
+  }
+
+  // Check for availability exceptions (blocked periods)
+  const blockingException = await client.vehicleAvailabilityException.findFirst({
+    where: {
+      vehicle_id: vehicleId,
+      deleted_at: null,
+      OR: timeOverlapCondition,
+    },
+  });
+
+  return blockingException === null;
 }
 
 /**

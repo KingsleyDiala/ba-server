@@ -59,7 +59,6 @@ import {
   validateEmailUpdate,
   validateRoleAssignment,
   validateBulkRoleAssignment,
-  validateEntityDeletion,
   validatePushToken,
 } from "../middleware/validators/account-validation.js";
 
@@ -159,12 +158,7 @@ router.post("/request-data-export", authenticate, dataExportLimiter, requestData
 
 // Entity-related routes
 router.post("/entity", authenticate, validateRoleAssignment, createAccountForEntity);
-router.get(
-  "/entity/:entity_type/:entity_id",
-  authenticate,
-  validateEntityDeletion,
-  getAccountByEntity
-);
+router.get("/entity/:entity_type/:entity_id", authenticate, getAccountByEntity);
 
 // Admin routes (requires ADMIN role)
 router.get("/admin/accounts", authenticate, requireAdmin, getAllAccounts);

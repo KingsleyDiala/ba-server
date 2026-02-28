@@ -210,6 +210,7 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
         tError("validation.cannot_delete_vehicle_with_pending_requests", { count }),
       cannotArchiveVehicleWithFutureAppointments: (count: number) =>
         tError("validation.cannot_archive_vehicle_with_future_appointments", { count }),
+      licensePlateAlreadyExists: () => tError("validation.license_plate_already_exists"),
 
       // Benefactor constraints
       cannotDeleteBenefactorWithUnpaidInvoices: (count: number) =>

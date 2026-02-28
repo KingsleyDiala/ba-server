@@ -1,9 +1,10 @@
 import prisma from "../../../prismaClient.js";
 import { Prisma, InstructorBookingSettings } from "@prisma/client";
+import { getSchedulingDefaults } from "./companySettings.js";
 
 /**
  * Get or create booking settings for an instructor.
- * If settings don't exist, creates them with default values.
+ * If settings don't exist, creates them with defaults from company settings.
  */
 async function getOrCreateSettings(
   instructorId: string,
@@ -16,15 +17,16 @@ async function getOrCreateSettings(
     where: { instructor_id: instructorId, deleted_at: null },
   });
 
-  // If no settings exist, create with defaults
+  // If no settings exist, create with defaults from company scheduling settings
   if (!settings) {
+    const schedulingDefaults = await getSchedulingDefaults(tx);
     settings = await client.instructorBookingSettings.create({
       data: {
         instructor_id: instructorId,
         auto_approve: false,
-        request_expiry_hours: 24,
-        booking_window_days: 14,
-        min_notice_hours: 0,
+        request_expiry_hours: schedulingDefaults.bookingRequestExpiryHours,
+        booking_window_days: schedulingDefaults.bookingWindowDays,
+        min_notice_hours: schedulingDefaults.minimumNoticeHours,
       },
     });
   }

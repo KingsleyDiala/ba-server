@@ -18,6 +18,7 @@ function createTestPlannerSchemas(language: string = "en") {
     seats_booked: z.number().int().nonnegative().optional(),
     classes: z.array(z.string()).min(1, vm.general.atLeastOneField()),
     notes: z.string().max(500, vm.general.maxLength(500)).optional(),
+    branches: z.array(z.string()).optional(),
   });
 
   const updateTestPlannerSchema = createTestPlannerSchema.partial().extend({

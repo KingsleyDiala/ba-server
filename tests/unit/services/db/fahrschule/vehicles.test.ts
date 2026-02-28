@@ -17,7 +17,7 @@ import { jest, describe, it, expect, beforeEach, beforeAll } from "@jest/globals
 import { VehicleStatus } from "@prisma/client";
 
 // Mock Prisma client
-const mockPrisma = {
+const mockPrisma: any = {
   vehicle: {
     findMany: jest.fn(),
     findFirst: jest.fn(),
@@ -36,10 +36,18 @@ const mockPrisma = {
     findMany: jest.fn(),
     findFirst: jest.fn(),
     count: jest.fn(),
+    groupBy: jest.fn(),
+  },
+  branch: {
+    findMany: jest.fn(),
+  },
+  vehicleAvailabilityException: {
+    findFirst: jest.fn(),
   },
   bookingRequest: {
     count: jest.fn(),
   },
+  $transaction: jest.fn(),
 };
 
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
@@ -56,6 +64,7 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       recordNotFound: (entity: string) => `${entity} not found`,
       notFound: (entity: string) => `${entity} not found`,
       alreadyExists: (entity: string) => `${entity} already exists`,
+      licensePlateAlreadyExists: () => "A vehicle with this license plate already exists",
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} ids: ${ids}`,
       fieldsRequired: (fields: string) => `Fields required: ${fields}`,
       cannotDeleteVehicleWithFutureAppointments: (count: number) =>
@@ -76,6 +85,7 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       recordNotFound: (entity: string) => `${entity} not found`,
       notFound: (entity: string) => `${entity} not found`,
       alreadyExists: (entity: string) => `${entity} already exists`,
+      licensePlateAlreadyExists: () => "A vehicle with this license plate already exists",
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} ids: ${ids}`,
       fieldsRequired: (fields: string) => `Fields required: ${fields}`,
       cannotDeleteVehicleWithFutureAppointments: (count: number) =>
@@ -102,6 +112,15 @@ jest.unstable_mockModule("../../../../../src/config/messages.js", () => ({
 // Mock aux functions
 jest.unstable_mockModule("../../../../../src/services/db/auxFunctions.js", () => ({
   generateUniqueNumericalID: jest.fn(() => "12345"),
+}));
+
+// Mock companySettings (used by checkVehicleAvailabilityService via getVehicleBufferConfig)
+jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySettings.js", () => ({
+  getVehicleBufferConfig: jest.fn().mockResolvedValue({ enabled: false, minutes: 15 }),
+  getSchedulingDefaults: jest.fn().mockResolvedValue({
+    default_lesson_duration_minutes: 90,
+    buffer_minutes_between_lessons: 0,
+  }),
 }));
 
 describe("VehicleService", () => {
@@ -149,6 +168,8 @@ describe("VehicleService", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default: no overlapping availability exceptions (for availability checks)
+    mockPrisma.vehicleAvailabilityException.findFirst.mockResolvedValue(null);
   });
 
   // ===========================================================================
@@ -166,8 +187,8 @@ describe("VehicleService", () => {
         where: { deleted_at: null },
         include: expect.objectContaining({
           classes: expect.any(Object),
-          appointments: expect.any(Object),
           driving_instructors: expect.any(Object),
+          _count: expect.any(Object),
         }),
         orderBy: { name: "asc" },
       });
@@ -194,15 +215,15 @@ describe("VehicleService", () => {
       );
     });
 
-    it("should include related classes, appointments, and instructors", async () => {
+    it("should include related classes, instructors, and appointment count", async () => {
       mockPrisma.vehicle.findMany.mockResolvedValue([mockVehicle]);
 
       await vehicleService.getAllVehicles();
 
       const callArgs = mockPrisma.vehicle.findMany.mock.calls[0][0];
       expect(callArgs.include.classes).toBeDefined();
-      expect(callArgs.include.appointments).toBeDefined();
       expect(callArgs.include.driving_instructors).toBeDefined();
+      expect(callArgs.include._count).toBeDefined();
     });
   });
 
@@ -778,7 +799,7 @@ describe("VehicleService", () => {
       expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledWith({
         where: {
           deleted_at: null,
-          OR: [{ name: "Mercedes A-Class", id: "vehicle-1" }],
+          OR: [{ name: "Mercedes A-Class" }, { id: "vehicle-1" }],
         },
       });
     });
@@ -1127,9 +1148,15 @@ describe("VehicleService", () => {
       { id: "class-A", name: "Klasse A" },
     ];
 
+    const mockBranches = [
+      { id: "branch-1", name: "Hauptstelle" },
+      { id: "branch-2", name: "Zweigstelle" },
+    ];
+
     it("should return instructors and classes for form dropdowns", async () => {
       mockPrisma.drivingInstructor.findMany.mockResolvedValue(mockInstructors);
       mockPrisma.class.findMany.mockResolvedValue(mockClasses);
+      mockPrisma.branch.findMany.mockResolvedValue(mockBranches);
 
       const result = await vehicleService.getVehicleFormDependencies();
 
@@ -1141,21 +1168,28 @@ describe("VehicleService", () => {
         { id: "class-B", name: "Klasse B" },
         { id: "class-A", name: "Klasse A" },
       ]);
+      expect(result.branches).toEqual([
+        { id: "branch-1", name: "Hauptstelle" },
+        { id: "branch-2", name: "Zweigstelle" },
+      ]);
     });
 
     it("should return empty arrays when no data exists", async () => {
       mockPrisma.drivingInstructor.findMany.mockResolvedValue([]);
       mockPrisma.class.findMany.mockResolvedValue([]);
+      mockPrisma.branch.findMany.mockResolvedValue([]);
 
       const result = await vehicleService.getVehicleFormDependencies();
 
       expect(result.instructors).toEqual([]);
       expect(result.classes).toEqual([]);
+      expect(result.branches).toEqual([]);
     });
 
     it("should only return non-deleted instructors", async () => {
       mockPrisma.drivingInstructor.findMany.mockResolvedValue(mockInstructors);
       mockPrisma.class.findMany.mockResolvedValue(mockClasses);
+      mockPrisma.branch.findMany.mockResolvedValue(mockBranches);
 
       await vehicleService.getVehicleFormDependencies();
 
@@ -1173,6 +1207,7 @@ describe("VehicleService", () => {
     it("should only return non-deleted classes", async () => {
       mockPrisma.drivingInstructor.findMany.mockResolvedValue(mockInstructors);
       mockPrisma.class.findMany.mockResolvedValue(mockClasses);
+      mockPrisma.branch.findMany.mockResolvedValue(mockBranches);
 
       await vehicleService.getVehicleFormDependencies();
 
@@ -1192,6 +1227,7 @@ describe("VehicleService", () => {
         { id: "instructor-1", first_name: "Max", last_name: "Mustermann" },
       ]);
       mockPrisma.class.findMany.mockResolvedValue([]);
+      mockPrisma.branch.findMany.mockResolvedValue([]);
 
       const result = await vehicleService.getVehicleFormDependencies();
 
@@ -1327,6 +1363,380 @@ describe("VehicleService", () => {
       });
 
       expect(capturedCreateData.registration_date).toBe(testDate);
+    });
+  });
+
+  // ===========================================================================
+  // checkLicensePlateExists Tests
+  // ===========================================================================
+  describe("checkLicensePlateExists", () => {
+    it("should return true when license plate exists", async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValue(mockVehicle);
+
+      const result = await vehicleService.checkLicensePlateExists("B-FA 1234");
+
+      expect(result).toBe(true);
+      expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledWith({
+        where: {
+          license_plate: "B-FA 1234",
+          deleted_at: null,
+        },
+        select: { id: true },
+      });
+    });
+
+    it("should return false when license plate does not exist", async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValue(null);
+
+      const result = await vehicleService.checkLicensePlateExists("X-YZ 9999");
+
+      expect(result).toBe(false);
+    });
+
+    it("should exclude a specific vehicle ID when provided", async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValue(null);
+
+      await vehicleService.checkLicensePlateExists("B-FA 1234", "vehicle-1");
+
+      expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledWith({
+        where: {
+          license_plate: "B-FA 1234",
+          deleted_at: null,
+          id: { not: "vehicle-1" },
+        },
+        select: { id: true },
+      });
+    });
+
+    it("should return false for empty license plate", async () => {
+      const result = await vehicleService.checkLicensePlateExists("");
+
+      expect(result).toBe(false);
+      expect(mockPrisma.vehicle.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  // ===========================================================================
+  // License Plate Duplicate Check in createVehicle
+  // ===========================================================================
+  describe("createVehicle - license plate duplicate check", () => {
+    it("should throw error when creating vehicle with duplicate license plate", async () => {
+      // Name check passes (no duplicate name)
+      mockPrisma.vehicle.findFirst
+        .mockResolvedValueOnce(null) // checkVehicleExist (name) → no match
+        .mockResolvedValueOnce({ id: "existing" }); // checkLicensePlateExists → found
+
+      await expect(
+        vehicleService.createVehicle({
+          name: "New Vehicle",
+          license_plate: "B-FA 1234",
+          classes: [],
+        })
+      ).rejects.toThrow("A vehicle with this license plate already exists");
+    });
+  });
+
+  // ===========================================================================
+  // License Plate Duplicate Check in updateVehicle
+  // ===========================================================================
+  describe("updateVehicle - license plate duplicate check", () => {
+    it("should throw error when updating to a license plate used by another vehicle", async () => {
+      // Vehicle exists check
+      mockPrisma.vehicle.findFirst
+        .mockResolvedValueOnce(mockVehicle) // checkVehicleExist → found
+        .mockResolvedValueOnce({ id: "other-vehicle" }); // checkLicensePlateExists → found (different vehicle)
+
+      await expect(
+        vehicleService.updateVehicle({
+          id: "vehicle-1",
+          data: { license_plate: "X-YZ 5678" },
+        })
+      ).rejects.toThrow("A vehicle with this license plate already exists");
+    });
+
+    it("should allow updating when keeping own license plate", async () => {
+      // Vehicle exists check
+      mockPrisma.vehicle.findFirst
+        .mockResolvedValueOnce(mockVehicle) // checkVehicleExist → found
+        .mockResolvedValueOnce(null); // checkLicensePlateExists (excluding own ID) → not found
+      mockPrisma.vehicle.update.mockResolvedValue(mockVehicle);
+
+      const result = await vehicleService.updateVehicle({
+        id: "vehicle-1",
+        data: { license_plate: "B-FA 1234" },
+      });
+
+      expect(result).toBeDefined();
+    });
+  });
+
+  // ===========================================================================
+  // bulkAssignClassesToVehicles Tests
+  // ===========================================================================
+  describe("bulkAssignClassesToVehicles", () => {
+    beforeEach(() => {
+      // Default: $transaction resolves the array of promises
+      mockPrisma.$transaction.mockImplementation(async (operations: any[]) => {
+        return Promise.all(operations);
+      });
+    });
+
+    it("should assign classes to multiple vehicles successfully (add mode)", async () => {
+      const ids = ["vehicle-1", "vehicle-2"];
+      const classIds = ["class-1", "class-2"];
+
+      // Vehicles exist
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([
+        { id: "vehicle-1", name: "Golf" },
+        { id: "vehicle-2", name: "A-Class" },
+      ]);
+      // Classes exist
+      mockPrisma.class.findMany.mockResolvedValueOnce([{ id: "class-1" }, { id: "class-2" }]);
+      // Transaction update calls
+      mockPrisma.vehicle.update.mockResolvedValue({});
+
+      const result = await vehicleService.bulkAssignClassesToVehicles(ids, classIds, "add", "de");
+
+      expect(result.updated).toBe(2);
+      expect(result.failed).toEqual([]);
+      expect(result.errors).toEqual([]);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it("should assign classes using replace mode", async () => {
+      const ids = ["vehicle-1"];
+      const classIds = ["class-1"];
+
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([{ id: "vehicle-1", name: "Golf" }]);
+      mockPrisma.class.findMany.mockResolvedValueOnce([{ id: "class-1" }]);
+      mockPrisma.vehicle.update.mockResolvedValue({});
+
+      const result = await vehicleService.bulkAssignClassesToVehicles(ids, classIds, "replace", "de");
+
+      expect(result.updated).toBe(1);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it("should throw BadRequestError when ids array is empty", async () => {
+      await expect(
+        vehicleService.bulkAssignClassesToVehicles([], ["class-1"], "add", "de")
+      ).rejects.toThrow("vehicle IDs are required");
+    });
+
+    it("should throw BadRequestError when ids is undefined", async () => {
+      await expect(
+        vehicleService.bulkAssignClassesToVehicles(undefined, ["class-1"], "add", "de")
+      ).rejects.toThrow("vehicle IDs are required");
+    });
+
+    it("should throw BadRequestError when class_ids array is empty", async () => {
+      await expect(
+        vehicleService.bulkAssignClassesToVehicles(["vehicle-1"], [], "add", "de")
+      ).rejects.toThrow("Fields required: class_ids");
+    });
+
+    it("should throw BadRequestError when class_ids is undefined", async () => {
+      await expect(
+        vehicleService.bulkAssignClassesToVehicles(["vehicle-1"], undefined, "add", "de")
+      ).rejects.toThrow("Fields required: class_ids");
+    });
+
+    it("should throw NotFoundError when ALL vehicle IDs are invalid", async () => {
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([]); // No vehicles found
+
+      await expect(
+        vehicleService.bulkAssignClassesToVehicles(["bad-1", "bad-2"], ["class-1"], "add", "de")
+      ).rejects.toThrow();
+    });
+
+    it("should handle partial vehicle failures gracefully", async () => {
+      const ids = ["vehicle-1", "vehicle-invalid"];
+      const classIds = ["class-1"];
+
+      // Only vehicle-1 found
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([{ id: "vehicle-1", name: "Golf" }]);
+      // Classes exist
+      mockPrisma.class.findMany.mockResolvedValueOnce([{ id: "class-1" }]);
+      mockPrisma.vehicle.update.mockResolvedValue({});
+
+      const result = await vehicleService.bulkAssignClassesToVehicles(ids, classIds, "add", "de");
+
+      expect(result.updated).toBe(1);
+      expect(result.failed).toContain("vehicle-invalid");
+      expect(result.errors.length).toBeGreaterThan(0);
+    });
+
+    it("should throw BadRequestError when ALL class IDs are invalid", async () => {
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([{ id: "vehicle-1", name: "Golf" }]);
+      mockPrisma.class.findMany.mockResolvedValueOnce([]); // No valid classes
+
+      await expect(
+        vehicleService.bulkAssignClassesToVehicles(["vehicle-1"], ["bad-class"], "add", "de")
+      ).rejects.toThrow();
+    });
+
+    it("should handle partial class failures with warning errors", async () => {
+      const ids = ["vehicle-1"];
+      const classIds = ["class-1", "class-invalid"];
+
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([{ id: "vehicle-1", name: "Golf" }]);
+      // Only class-1 is valid
+      mockPrisma.class.findMany.mockResolvedValueOnce([{ id: "class-1" }]);
+      mockPrisma.vehicle.update.mockResolvedValue({});
+
+      const result = await vehicleService.bulkAssignClassesToVehicles(ids, classIds, "add", "de");
+
+      expect(result.updated).toBe(1);
+      // Errors should note invalid class IDs
+      expect(result.errors.length).toBeGreaterThan(0);
+    });
+  });
+
+  // ===========================================================================
+  // bulkAssignInstructorsToVehicles Tests
+  // ===========================================================================
+  describe("bulkAssignInstructorsToVehicles", () => {
+    beforeEach(() => {
+      mockPrisma.$transaction.mockImplementation(async (operations: any[]) => {
+        return Promise.all(operations);
+      });
+    });
+
+    it("should assign instructors to multiple vehicles successfully (add mode)", async () => {
+      const ids = ["vehicle-1", "vehicle-2"];
+      const instructorIds = ["instructor-1", "instructor-2"];
+
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([
+        { id: "vehicle-1", name: "Golf" },
+        { id: "vehicle-2", name: "A-Class" },
+      ]);
+      mockPrisma.drivingInstructor.findMany.mockResolvedValueOnce([
+        { id: "instructor-1" },
+        { id: "instructor-2" },
+      ]);
+      mockPrisma.vehicle.update.mockResolvedValue({});
+
+      const result = await vehicleService.bulkAssignInstructorsToVehicles(
+        ids,
+        instructorIds,
+        "add",
+        "de"
+      );
+
+      expect(result.updated).toBe(2);
+      expect(result.failed).toEqual([]);
+      expect(result.errors).toEqual([]);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it("should assign instructors using replace mode", async () => {
+      const ids = ["vehicle-1"];
+      const instructorIds = ["instructor-1"];
+
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([{ id: "vehicle-1", name: "Golf" }]);
+      mockPrisma.drivingInstructor.findMany.mockResolvedValueOnce([{ id: "instructor-1" }]);
+      mockPrisma.vehicle.update.mockResolvedValue({});
+
+      const result = await vehicleService.bulkAssignInstructorsToVehicles(
+        ids,
+        instructorIds,
+        "replace",
+        "de"
+      );
+
+      expect(result.updated).toBe(1);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it("should throw BadRequestError when ids array is empty", async () => {
+      await expect(
+        vehicleService.bulkAssignInstructorsToVehicles([], ["instructor-1"], "add", "de")
+      ).rejects.toThrow("vehicle IDs are required");
+    });
+
+    it("should throw BadRequestError when ids is undefined", async () => {
+      await expect(
+        vehicleService.bulkAssignInstructorsToVehicles(undefined, ["instructor-1"], "add", "de")
+      ).rejects.toThrow("vehicle IDs are required");
+    });
+
+    it("should throw BadRequestError when instructor_ids array is empty", async () => {
+      await expect(
+        vehicleService.bulkAssignInstructorsToVehicles(["vehicle-1"], [], "add", "de")
+      ).rejects.toThrow("Fields required: instructor_ids");
+    });
+
+    it("should throw BadRequestError when instructor_ids is undefined", async () => {
+      await expect(
+        vehicleService.bulkAssignInstructorsToVehicles(["vehicle-1"], undefined, "add", "de")
+      ).rejects.toThrow("Fields required: instructor_ids");
+    });
+
+    it("should throw NotFoundError when ALL vehicle IDs are invalid", async () => {
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([]); // No vehicles found
+
+      await expect(
+        vehicleService.bulkAssignInstructorsToVehicles(
+          ["bad-1", "bad-2"],
+          ["instructor-1"],
+          "add",
+          "de"
+        )
+      ).rejects.toThrow();
+    });
+
+    it("should handle partial vehicle failures gracefully", async () => {
+      const ids = ["vehicle-1", "vehicle-invalid"];
+      const instructorIds = ["instructor-1"];
+
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([{ id: "vehicle-1", name: "Golf" }]);
+      mockPrisma.drivingInstructor.findMany.mockResolvedValueOnce([{ id: "instructor-1" }]);
+      mockPrisma.vehicle.update.mockResolvedValue({});
+
+      const result = await vehicleService.bulkAssignInstructorsToVehicles(
+        ids,
+        instructorIds,
+        "add",
+        "de"
+      );
+
+      expect(result.updated).toBe(1);
+      expect(result.failed).toContain("vehicle-invalid");
+      expect(result.errors.length).toBeGreaterThan(0);
+    });
+
+    it("should throw BadRequestError when ALL instructor IDs are invalid", async () => {
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([{ id: "vehicle-1", name: "Golf" }]);
+      mockPrisma.drivingInstructor.findMany.mockResolvedValueOnce([]); // No valid instructors
+
+      await expect(
+        vehicleService.bulkAssignInstructorsToVehicles(
+          ["vehicle-1"],
+          ["bad-instructor"],
+          "add",
+          "de"
+        )
+      ).rejects.toThrow();
+    });
+
+    it("should handle partial instructor failures with warning errors", async () => {
+      const ids = ["vehicle-1"];
+      const instructorIds = ["instructor-1", "instructor-invalid"];
+
+      mockPrisma.vehicle.findMany.mockResolvedValueOnce([{ id: "vehicle-1", name: "Golf" }]);
+      // Only instructor-1 is valid
+      mockPrisma.drivingInstructor.findMany.mockResolvedValueOnce([{ id: "instructor-1" }]);
+      mockPrisma.vehicle.update.mockResolvedValue({});
+
+      const result = await vehicleService.bulkAssignInstructorsToVehicles(
+        ids,
+        instructorIds,
+        "add",
+        "de"
+      );
+
+      expect(result.updated).toBe(1);
+      expect(result.errors.length).toBeGreaterThan(0);
     });
   });
 });

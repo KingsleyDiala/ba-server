@@ -54,7 +54,7 @@ const mockInvoiceAuditLog = { create: jest.fn() };
 const mockCreditTransaction = { create: jest.fn() };
 const mockNotification = { create: jest.fn() };
 const mockAccount = { findFirst: jest.fn(), findUnique: jest.fn() };
-const mockClass = { findFirst: jest.fn() };
+const mockClass = { findFirst: jest.fn(), findUnique: jest.fn() };
 
 // Mock Prisma client with $transaction support
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
@@ -312,8 +312,13 @@ describe("BookingRequest Service", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     getOrCreateSettings.mockResolvedValue(mockSettings);
-    // Default mock for trainingHours - returns null (will use fallback calculation)
-    prisma.trainingHours.findFirst.mockResolvedValue(null);
+    // Default mock for trainingHours - must return valid config (validation now rejects null)
+    prisma.trainingHours.findFirst.mockResolvedValue({
+      id: "th-1",
+      class_id: "class-1",
+      product_id: "product-1",
+      mins_per_hour: 45,
+    });
     // Default mock for document validation - passes validation
     validateStudentDocumentsForActivity.mockResolvedValue(undefined);
     // Default mock for appointment conflicts - no conflicts

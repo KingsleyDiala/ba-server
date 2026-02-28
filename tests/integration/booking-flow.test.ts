@@ -122,6 +122,10 @@ jest.unstable_mockModule("../../src/prismaClient.js", () => ({
     priceListEntryType: {
       findUnique: jest.fn(),
     },
+    class: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+    },
     $transaction: jest.fn(),
   },
 }));
@@ -338,7 +342,7 @@ describe("Student Booking Flow Integration Tests", () => {
     getBillingTiming.mockResolvedValue("IMMEDIATE");
 
     // Default Prisma mocks
-    prisma.trainingHours.findFirst.mockResolvedValue(null);
+    prisma.trainingHours.findFirst.mockResolvedValue({ id: "th-1", class_id: "class-b", product_id: "product-1", mins_per_hour: 45 });
     prisma.account.findFirst.mockResolvedValue({ id: "account-1" });
     prisma.drivingInstructor.findFirst.mockResolvedValue(mockInstructor);
     prisma.priceListEntryType.findUnique.mockResolvedValue(mockProduct);
@@ -360,6 +364,7 @@ describe("Student Booking Flow Integration Tests", () => {
           trainingHours: prisma.trainingHours,
           priceListEntryType: prisma.priceListEntryType,
           drivingInstructor: prisma.drivingInstructor,
+          class: prisma.class,
         };
         return callbackOrPromises(txClient);
       }

@@ -71,6 +71,23 @@ jest.unstable_mockModule("../../../../../src/utils/document-validation-helper.js
   },
 }));
 
+// Mock the companySettings module
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/companySettings.js",
+  () => ({
+    __esModule: true,
+    getSchedulingDefaults: jest.fn().mockResolvedValue({
+      slotIncrementMinutes: 15,
+      lessonDurationMinutes: 45,
+      defaultStartTime: "08:00",
+      defaultEndTime: "16:30",
+      bookingRequestExpiryHours: 24,
+      bookingWindowDays: 14,
+      minimumNoticeHours: 0,
+    }),
+  })
+);
+
 // Mock AppError
 jest.unstable_mockModule("../../../../../src/middleware/appError.js", () => ({
   NotFoundError: class NotFoundError extends Error {

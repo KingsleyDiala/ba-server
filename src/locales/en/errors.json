@@ -121,6 +121,7 @@
     "must_be_positive": "{{field}} must be positive",
     "must_be_non_zero": "{{field}} must be non-zero",
     "already_exists": "{{entity}} already exists",
+    "license_plate_already_exists": "A vehicle with this license plate already exists",
     "not_found": "{{entity}} not found",
     "conflict_exists": "{{message}}",
     "email_already_in_use": "This email address is already in use",
@@ -338,7 +339,9 @@
     "student_no_classes": "No classes assigned to this student",
     "class_not_assigned_to_student": "The specified class is not assigned to this student",
     "product_price_not_found": "No price found for product ID \"{{productId}}\" in price list for class {{className}}",
-    "lesson_type_price_not_found": "No price found for \"{{lessonType}}\" in price list for class {{className}}. Please ensure an entry for this lesson type exists in the price list."
+    "lesson_type_price_not_found": "No price found for \"{{lessonType}}\" in price list for class {{className}}. Please ensure an entry for this lesson type exists in the price list.",
+    "vehicle_mileage_required": "Vehicle mileage is required to mark the appointment as completed.",
+    "vehicle_mileage_must_be_greater": "The new mileage ({{newMileage}} km) must be greater than or equal to the current mileage ({{currentMileage}} km)."
   },
   "notification": {
     "document_generation_failed_title": "Document Generation Failed",
@@ -681,5 +684,24 @@
     "smtp_connection_failed": "SMTP connection failed: {{error}}",
     "invalid_credentials": "Invalid email credentials",
     "account_not_found": "Email account not found"
+  },
+  "vehicleAvailability": {
+    "not_found": "Availability exception not found",
+    "end_before_start": "End time must be after start time",
+    "vehicle_not_found": "Vehicle not found",
+    "overlapping": "An overlapping availability exception already exists for this period"
+  },
+  "vehicleMaintenance": {
+    "not_found": "Maintenance log not found",
+    "vehicle_not_found": "Vehicle not found",
+    "invalid_type": "Invalid maintenance type",
+    "future_date": "Maintenance date cannot be in the future"
+  },
+  "vehicleIssue": {
+    "not_found": "Issue report not found",
+    "vehicle_not_found": "Vehicle not found",
+    "already_resolved": "This issue has already been resolved",
+    "invalid_category": "Invalid issue category",
+    "invalid_severity": "Invalid severity level"
   }
 }

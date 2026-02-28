@@ -186,6 +186,15 @@ jest.unstable_mockModule(
       isLateCancellation: true,
       matchedTier: { hours_before: 24, fee_percent: 100 },
     }),
+    getSchedulingDefaults: jest.fn().mockResolvedValue({
+      slotIncrementMinutes: 15,
+      lessonDurationMinutes: 45,
+      defaultStartTime: "08:00",
+      defaultEndTime: "16:30",
+      bookingRequestExpiryHours: 24,
+      bookingWindowDays: 14,
+      minimumNoticeHours: 0,
+    }),
   })
 );
 

@@ -180,5 +180,9 @@
     "product_id_or_lesson_type_required": "product_id oder lesson_type muss angegeben werden",
     "reschedule_fields": "appointment_id, proposed_start und proposed_end sind erforderlich",
     "at_least_one_approver_required": "Mindestens ein Genehmiger muss ausgewählt werden (Fahrlehrer oder Fahrschüler)"
+  },
+  "vehicle": {
+    "purchase_date_after_registration": "Kaufdatum muss vor oder am Zulassungsdatum liegen",
+    "insurance_expired_active": "Versicherung ist abgelaufen — Fahrzeug sollte nicht aktiv sein mit abgelaufener Versicherung"
   }
 }

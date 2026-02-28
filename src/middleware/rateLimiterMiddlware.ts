@@ -79,12 +79,12 @@ export const globalLimiter = isDev
       skipFailedRequests: false,
     });
 
-// Stricter Rate Limiter for Authentication: 5 requests per 15 minutes
+// Stricter Rate Limiter for Authentication: 5 failed requests per 15 minutes
 export const authLimiter = isDev
   ? noop
   : rateLimit({
-      windowMs: 1 * 60 * 1000, // 1 minutes
-      max: 1, // Limit each IP to 1 requests per window
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: 5, // Limit each IP to 5 failed requests per window
       standardHeaders: true,
       legacyHeaders: false,
       message: (_: Request, res: Response) => {

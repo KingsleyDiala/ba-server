@@ -9,6 +9,7 @@ import { NotFoundError, BadRequestError } from "@/middleware/appError.js";
 import { createServiceMessages } from "@/utils/service-translation-helper.js";
 import { canStudentBookAppointments } from "@/services/document-service.js";
 import { translateDocumentTypes } from "@/utils/document-validation-helper.js";
+import { getSchedulingDefaults } from "./companySettings.js";
 
 // Categories that are valid for booking lessons (excludes FEE, MISSING, MATERIAL, OTHER)
 const BOOKABLE_CATEGORIES: PriceListEntryCategory[] = [
@@ -316,8 +317,9 @@ export async function calculateBookingPrice(params: CalculatePriceParams): Promi
     },
   });
 
-  // Default to 45 minutes per unit if not configured
-  const minsPerUnit = trainingHours?.mins_per_hour || 45;
+  // Use configured minutes per unit, falling back to company scheduling defaults
+  const schedulingDefaults = await getSchedulingDefaults();
+  const minsPerUnit = trainingHours?.mins_per_hour || schedulingDefaults.lessonDurationMinutes;
 
   // Calculate training units and total price
   const trainingUnits = duration_minutes / minsPerUnit;
