@@ -1198,10 +1198,10 @@ const getAccountByEntity = expressAsyncHandler(async (req: Request, res: Respons
   // Strip sensitive fields before sending to client
   const {
     password,
-    email_verification_token,
-    email_verification_expires,
-    initial_setup_token,
-    initial_setup_expires,
+    email_verification_token: _email_verification_token,
+    email_verification_expires: _email_verification_expires,
+    initial_setup_token: _initial_setup_token,
+    initial_setup_expires: _initial_setup_expires,
     ...safeAccount
   } = account || {};
 

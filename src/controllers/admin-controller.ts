@@ -9,6 +9,7 @@ import {
   triggerCourseStatusUpdate,
 } from "../jobs/course-status-update.js";
 import { getLoginLogCleanupJobStatus, triggerLoginLogCleanup } from "../jobs/login-log-cleanup.js";
+import { getTokenCleanupJobStatus } from "../jobs/token-cleanup.js";
 import { getJobsEnvironmentInfo } from "../jobs/index.js";
 import { getSessionStatsService } from "../services/db/auth/session-service.js";
 import {
@@ -24,6 +25,7 @@ const getCronJobsStatus = expressAsyncHandler(async (req: Request, res: Response
   const sessionCleanupStatus = getSessionCleanupJobStatus();
   const courseStatusUpdateStatus = getCourseStatusUpdateJobStatus();
   const loginLogCleanupStatus = getLoginLogCleanupJobStatus();
+  const tokenCleanupStatus = getTokenCleanupJobStatus();
   const environmentInfo = getJobsEnvironmentInfo();
 
   res.status(200).json({
@@ -34,6 +36,7 @@ const getCronJobsStatus = expressAsyncHandler(async (req: Request, res: Response
       sessionCleanup: sessionCleanupStatus,
       courseStatusUpdate: courseStatusUpdateStatus,
       loginLogCleanup: loginLogCleanupStatus,
+      tokenCleanup: tokenCleanupStatus,
     },
   });
 });

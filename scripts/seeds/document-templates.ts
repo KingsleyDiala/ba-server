@@ -1,4 +1,4 @@
-import { PrismaClient, DocumentType } from "@prisma/client";
+import { PrismaClient, DocumentType, DocumentPriority } from "@prisma/client";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -10,197 +10,136 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /**
- * Template definition for seeding
+ * Template data structure from exported production content
  */
-interface TemplateDefinition {
-  type: DocumentType;
+interface TemplateData {
+  document_type: string;
   name: string;
   description: string;
-  htmlFile: string;
-  isRequired: boolean;
-  requiresSignature: boolean;
-  legalBasis?: string;
+  version: string;
+  is_required: boolean;
+  requires_signature: boolean;
+  legal_basis: string;
+  priority: string;
+  template_content: any;
+  template_variables: any;
 }
 
 /**
- * Document templates to seed
- * Maps HTML files to DocumentType enum values with metadata
+ * Loads template content exported from the production (Render) database.
+ * This JSON file contains the correct, curated template content.
  */
-const DOCUMENT_TEMPLATES: TemplateDefinition[] = [
-  {
-    type: "TRAINING_CONTRACT",
-    name: "Ausbildungsvertrag",
-    description: "Ausbildungsvertrag zwischen Fahrschule und Fahrschüler",
-    htmlFile: "ausbildungsvertrag.html",
-    isRequired: true,
-    requiresSignature: true,
-    legalBasis: "§ 3 FahrschAusbO - Ausbildungsvertrag",
-  },
-  {
-    type: "TERMS_AND_CONDITIONS",
-    name: "Allgemeine Geschäftsbedingungen",
-    description: "AGB der Fahrschule",
-    htmlFile: "agb.html",
-    isRequired: true,
-    requiresSignature: true,
-    legalBasis: "§ 305 BGB - Einbeziehung Allgemeiner Geschäftsbedingungen",
-  },
-  {
-    type: "DATA_PROTECTION",
-    name: "Datenschutzerklärung",
-    description: "Datenschutz- und Einwilligungserklärung gemäß DSGVO",
-    htmlFile: "datenschutz.html",
-    isRequired: true,
-    requiresSignature: true,
-    legalBasis: "Art. 6, 7, 13, 14 DSGVO - Datenschutz-Grundverordnung",
-  },
-  {
-    type: "CONSENT_FORM",
-    name: "Einverständniserklärung",
-    description: "Einverständniserklärung für die Fahrausbildung",
-    htmlFile: "einverstaendniserklaerung.html",
-    isRequired: true,
-    requiresSignature: true,
-    legalBasis: "§ 2 FahrschAusbO - Einwilligung",
-  },
-  {
-    type: "TRAINING_CERTIFICATE",
-    name: "Ausbildungsnachweis",
-    description: "Nachweis über die durchgeführte Fahrausbildung",
-    htmlFile: "ausbildungsnachweis.html",
-    isRequired: false,
-    requiresSignature: false,
-    legalBasis: "§ 6 FahrschAusbO - Ausbildungsnachweis",
-  },
-  {
-    type: "EXAM_APPLICATION",
-    name: "Prüfungsantrag",
-    description: "Antrag auf Zulassung zur Fahrerlaubnisprüfung",
-    htmlFile: "pruefungsantrag.html",
-    isRequired: false,
-    requiresSignature: true,
-    legalBasis: "§ 22 FeV - Antrag auf Erteilung einer Fahrerlaubnis",
-  },
-  {
-    type: "COST_ESTIMATE",
-    name: "Kostenvoranschlag",
-    description: "Kostenvoranschlag für die Fahrausbildung",
-    htmlFile: "kostenvoranschlag.html",
-    isRequired: false,
-    requiresSignature: false,
-  },
-  {
-    type: "CERTIFICATE",
-    name: "Bescheinigung",
-    description: "Allgemeine Bescheinigung",
-    htmlFile: "bescheinigung.html",
-    isRequired: false,
-    requiresSignature: false,
-  },
-];
-
-/**
- * Convert HTML content to TipTap JSON format
- * This wraps the HTML in a TipTap document structure
- */
-function htmlToTipTapJson(htmlContent: string): object {
-  return {
-    type: "doc",
-    content: [
-      {
-        type: "htmlBlock",
-        attrs: {
-          html: htmlContent,
-        },
-      },
-    ],
-  };
+function loadTemplateContent(): TemplateData[] {
+  const contentPath = path.resolve(__dirname, "template-content.json");
+  if (!fs.existsSync(contentPath)) {
+    throw new Error(
+      `Template content file not found at ${contentPath}. ` +
+        `Run the export script to generate it from the production database.`
+    );
+  }
+  return JSON.parse(fs.readFileSync(contentPath, "utf-8"));
 }
 
 /**
  * Seeds document templates into the database
- * Idempotent: skips templates that already exist
+ * Uses production-exported content from template-content.json
+ * Idempotent: updates existing templates, creates missing ones
+ * Skips update if template content has not changed
  */
 export async function seedDocumentTemplates() {
   try {
     console.log("🔄 Seeding document templates...");
 
-    const templatesDir = path.resolve(__dirname, "../../src/templates/documents");
+    const templates = loadTemplateContent();
     let created = 0;
+    let updated = 0;
     let skipped = 0;
 
-    for (const template of DOCUMENT_TEMPLATES) {
-      const htmlPath = path.join(templatesDir, template.htmlFile);
-
-      // Check if template file exists
-      if (!fs.existsSync(htmlPath)) {
-        console.warn(`⚠️  Template file not found: ${template.htmlFile}, skipping...`);
-        skipped++;
-        continue;
-      }
-
+    for (const template of templates) {
       // Check if template already exists in database
       const existing = await prisma.documentTemplate.findFirst({
         where: {
-          document_type: template.type,
+          document_type: template.document_type as DocumentType,
           deleted_at: null,
         },
-        orderBy: {
-          version: "desc",
+        include: {
+          template_versions: {
+            orderBy: { created_at: "desc" },
+            take: 1,
+          },
         },
       });
 
       if (existing) {
-        // Backfill: ensure existing templates have at least one version
-        const versionCount = await prisma.documentTemplateVersion.count({
-          where: { template_id: existing.id },
-        });
+        // Skip if content has not changed (avoids unbounded version growth)
+        const latestVersion = existing.template_versions[0];
+        const contentChanged =
+          JSON.stringify(latestVersion?.template_content) !==
+          JSON.stringify(template.template_content);
 
-        if (versionCount === 0 && existing.template_content) {
-          await prisma.documentTemplateVersion.create({
+        if (!contentChanged && existing.version === template.version) {
+          console.log(`  ⏭ Skipped template (unchanged): ${template.name}`);
+          skipped++;
+          continue;
+        }
+
+        // Atomic update: template + deactivate old versions + create new version
+        await prisma.$transaction(async (tx) => {
+          await tx.documentTemplate.update({
+            where: { id: existing.id },
+            data: {
+              name: template.name,
+              description: template.description,
+              template_content: template.template_content,
+              version: template.version,
+              is_required: template.is_required,
+              requires_signature: template.requires_signature,
+              legal_basis: template.legal_basis || undefined,
+              priority: template.priority as DocumentPriority,
+            },
+          });
+
+          await tx.documentTemplateVersion.updateMany({
+            where: { template_id: existing.id },
+            data: { is_active: false },
+          });
+
+          await tx.documentTemplateVersion.create({
             data: {
               template_id: existing.id,
-              version: existing.version || "1.0",
-              template_content: existing.template_content,
-              template_variables: {},
-              change_notes: "Backfilled initial version from template content",
+              version: template.version,
+              template_content: template.template_content,
+              template_variables: template.template_variables || {},
+              change_notes: "Seeded from production content",
               is_active: true,
             },
           });
-          console.log(`  🔧 Backfilled version for: ${template.name}`);
-        } else {
-          console.log(`  ✓ Template exists: ${template.name} (v${existing.version})`);
-        }
+        });
 
-        skipped++;
+        console.log(`  🔄 Updated template: ${template.name} (v${template.version})`);
+        updated++;
         continue;
       }
 
-      // Read HTML file content
-      const htmlContent = fs.readFileSync(htmlPath, "utf-8");
-
-      // Convert to TipTap JSON format
-      const tiptapContent = htmlToTipTapJson(htmlContent);
-
-      // Create template in database with initial active version
+      // Create new template with initial active version
       const createdTemplate = await prisma.documentTemplate.create({
         data: {
-          document_type: template.type,
+          document_type: template.document_type as DocumentType,
           name: template.name,
           description: template.description,
-          template_content: tiptapContent,
-          version: "1.0",
+          template_content: template.template_content,
+          version: template.version,
           status: "ACTIVE",
-          is_required: template.isRequired,
-          requires_signature: template.requiresSignature,
-          legal_basis: template.legalBasis,
-          priority: template.isRequired ? "HIGH" : "MEDIUM",
-          applicable_classes: [], // Applies to all classes by default
+          is_required: template.is_required,
+          requires_signature: template.requires_signature,
+          legal_basis: template.legal_basis || undefined,
+          priority: (template.priority as DocumentPriority) || "MEDIUM",
+          applicable_classes: [],
           template_versions: {
             create: {
-              version: "1.0",
-              template_content: tiptapContent,
-              template_variables: {},
+              version: template.version,
+              template_content: template.template_content,
+              template_variables: template.template_variables || {},
               change_notes: "Initial template version",
               is_active: true,
             },
@@ -212,7 +151,9 @@ export async function seedDocumentTemplates() {
       created++;
     }
 
-    console.log(`✅ Document templates seeded: ${created} created, ${skipped} skipped`);
+    console.log(
+      `✅ Document templates seeded: ${created} created, ${updated} updated, ${skipped} skipped`
+    );
   } catch (error) {
     console.error("❌ Error seeding document templates:", error);
     throw error;
@@ -220,7 +161,7 @@ export async function seedDocumentTemplates() {
 }
 
 // Run directly if this file is executed
-if (import.meta.url.endsWith(process.argv[1])) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   seedDocumentTemplates()
     .catch(console.error)
     .finally(() => prisma.$disconnect());

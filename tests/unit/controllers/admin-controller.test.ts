@@ -44,12 +44,22 @@ jest.unstable_mockModule("../../../src/jobs/index.js", () => ({
   getJobsEnvironmentInfo: mockGetJobsEnvironmentInfo,
 }));
 
+// Mock token cleanup job
+const mockGetTokenCleanupJobStatus = jest.fn();
+
+jest.unstable_mockModule("../../../src/jobs/token-cleanup.js", () => ({
+  __esModule: true,
+  getTokenCleanupJobStatus: mockGetTokenCleanupJobStatus,
+}));
+
 // Mock session service
 const mockGetSessionStatsService = jest.fn();
 
 jest.unstable_mockModule("../../../src/services/db/auth/session-service.js", () => ({
   __esModule: true,
   getSessionStatsService: mockGetSessionStatsService,
+  createAuditLogService: jest.fn(),
+  deleteOldSessionsService: jest.fn(),
 }));
 
 // Mock Prisma client
@@ -137,6 +147,11 @@ describe("Admin Controller", () => {
       mockGetLoginLogCleanupJobStatus.mockReturnValueOnce({
         isRunning: false,
         lastRun: new Date().toISOString(),
+      });
+      mockGetTokenCleanupJobStatus.mockReturnValueOnce({
+        isScheduled: true,
+        schedule: "0 * * * *",
+        revokedRetentionHours: 1,
       });
       mockGetJobsEnvironmentInfo.mockReturnValueOnce({
         nodeEnv: "test",
