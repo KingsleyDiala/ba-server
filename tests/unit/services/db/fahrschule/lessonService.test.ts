@@ -104,6 +104,9 @@ const mockPrisma = {
     findUnique: jest.fn(),
     findMany: jest.fn(),
   },
+  drivingInstructor: {
+    findUnique: jest.fn(),
+  },
   $transaction: jest.fn((callback: any) => callback(mockPrisma)),
 };
 
@@ -170,6 +173,11 @@ describe("Lesson Service", () => {
     mockValidateStudentAvailability.mockResolvedValue(undefined);
     mockSyncLessonAttendances.mockResolvedValue({ created: 0, removed: 0 });
     mockCountSignedAttendances.mockResolvedValue(0);
+    // Default: instructor exists, is active, and has no expiry
+    mockPrisma.drivingInstructor.findUnique.mockResolvedValue({
+      status: "ACTIVE",
+      active_till: null,
+    });
   });
 
   describe("getAllLessonsService", () => {

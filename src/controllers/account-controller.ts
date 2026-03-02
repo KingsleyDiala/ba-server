@@ -350,6 +350,50 @@ const loginAccount = expressAsyncHandler(
         }
       }
 
+      // Step 5b: Check if instructor contract has expired
+      if (account.entity_type === "INSTRUCTOR" && account.entity_id) {
+        const instructorRecord = await prisma.drivingInstructor.findUnique({
+          where: { id: account.entity_id },
+          select: { active_till: true, status: true },
+        });
+
+        // Check active_till in real-time (in case cron hasn't run yet)
+        if (instructorRecord?.active_till && new Date(instructorRecord.active_till) < new Date()) {
+          // Auto-archive on login attempt if still ACTIVE
+          if (instructorRecord.status === "ACTIVE") {
+            await prisma.$transaction([
+              prisma.drivingInstructor.update({
+                where: { id: account.entity_id },
+                data: { status: "ARCHIVED" },
+              }),
+              prisma.account.update({
+                where: { id: account.id },
+                data: { is_active: false },
+              }),
+            ]);
+          }
+
+          logEvent("FAILED_CREDENTIALS", account.id, "Instructor contract expired");
+          res.status(403).json({
+            success: false,
+            error: "CONTRACT_EXPIRED",
+            message: rm.error.auth.contractExpired(),
+          });
+          return;
+        }
+
+        // Also block if instructor is already archived (e.g., by cron or admin)
+        if (instructorRecord?.status === "ARCHIVED") {
+          logEvent("FAILED_CREDENTIALS", account.id, "Instructor archived");
+          res.status(403).json({
+            success: false,
+            error: "CONTRACT_EXPIRED",
+            message: rm.error.auth.contractExpired(),
+          });
+          return;
+        }
+      }
+
       // Step 6: Clear failed login attempts on successful authentication
       await clearFailedLoginAttempts(account.id);
       const refreshTokenExpiry = getRefreshTokenExpiry(isMobile);
@@ -1198,10 +1242,10 @@ const getAccountByEntity = expressAsyncHandler(async (req: Request, res: Respons
   // Strip sensitive fields before sending to client
   const {
     password,
-    email_verification_token,
-    email_verification_expires,
-    initial_setup_token,
-    initial_setup_expires,
+    email_verification_token: _email_verification_token,
+    email_verification_expires: _email_verification_expires,
+    initial_setup_token: _initial_setup_token,
+    initial_setup_expires: _initial_setup_expires,
     ...safeAccount
   } = account || {};
 

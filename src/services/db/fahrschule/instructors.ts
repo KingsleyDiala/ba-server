@@ -208,6 +208,7 @@ async function getInstructor(props: { id?: string }, tx?: Prisma.TransactionClie
 interface IUpdateInstructorService extends Partial<DrivingInstructor> {
   classes?: string[];
   vehicles?: string[];
+  branch_ids?: string[];
   availability?: Partial<Availability>[];
 }
 
@@ -274,7 +275,7 @@ async function updateInstructorService(
   }
 
   // Extract branch_ids before building data (many-to-many relation)
-  const branch_ids = (payload as any).branch_ids as string[] | undefined;
+  const branch_ids = payload.branch_ids;
 
   const data = {
     ...payload,
@@ -288,7 +289,7 @@ async function updateInstructorService(
   };
 
   // Remove branch_ids from data to avoid Prisma unknown field error
-  delete (data as any).branch_ids;
+  delete data.branch_ids;
 
   // Handle new_image upload
   if (new_image) {
@@ -358,6 +359,30 @@ async function updateInstructorService(
       },
     },
   });
+
+  // Auto-reactivate if active_till is cleared or set to a future date
+  if (payload.active_till !== undefined && record.status === InstructorStatus.ARCHIVED) {
+    const newActiveTill = payload.active_till ? new Date(payload.active_till) : null;
+
+    if (!newActiveTill || newActiveTill > new Date()) {
+      await prisma.drivingInstructor.update({
+        where: { id },
+        data: { status: InstructorStatus.ACTIVE },
+      });
+      record.status = InstructorStatus.ACTIVE;
+
+      // Re-enable account
+      const instructorAccount = await prisma.account.findFirst({
+        where: { entity_type: "INSTRUCTOR", entity_id: id, deleted_at: null },
+      });
+      if (instructorAccount) {
+        await prisma.account.update({
+          where: { id: instructorAccount.id },
+          data: { is_active: true },
+        });
+      }
+    }
+  }
 
   return record;
 }

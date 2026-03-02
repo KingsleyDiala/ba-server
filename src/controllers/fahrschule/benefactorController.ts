@@ -76,13 +76,13 @@ const updateBenefactor: RequestHandler<
 // @desc        Delete benefactors/destroy token. Benefactor/s id must be sent in array
 // route        DELETE api/benefactors/benefactor
 // @access      Public
-const deleteBenefactor: RequestHandler<{}, {}, { id?: string[] }> = asyncHandler(
+const deleteBenefactor: RequestHandler<{}, {}, { ids?: string[] }> = asyncHandler(
   async (req, res, next) => {
     try {
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);
 
-      const idArray = req.body.id;
+      const idArray = req.body.ids;
 
       // Delete Record
       const deletedRecord = await deleteBenefactors(idArray, language);

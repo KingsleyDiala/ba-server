@@ -17,6 +17,9 @@ const mockStudentFindMany = jest.fn();
 const mockTrainingInvoiceCount = jest.fn();
 const mockStudentCount = jest.fn();
 
+const mockBranchFindMany = jest.fn();
+const mockStudentPaymentMethodFindMany = jest.fn();
+
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,
   default: {
@@ -34,6 +37,12 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     },
     trainingInvoice: {
       count: mockTrainingInvoiceCount,
+    },
+    branch: {
+      findMany: mockBranchFindMany,
+    },
+    studentPaymentMethod: {
+      findMany: mockStudentPaymentMethodFindMany,
     },
   },
 }));
@@ -79,7 +88,8 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/include-objects
   __esModule: true,
   benefactorInclude: {
     students: true,
-    branch: true,
+    branches: true,
+    payment_methods: true,
   },
 }));
 
@@ -139,12 +149,11 @@ describe("Benefactors Service", () => {
     telephone_office: "+49 123 456780",
     email: "test@company.de",
     info: "Test info",
-    branch_id: "branch-1",
-    payment_method_id: "pm-1",
     credit_limit: 5000,
     deleted_at: null,
     students: [],
-    branch: { id: "branch-1", name: "Main Branch" },
+    branches: [{ id: "branch-1", name: "Main Branch" }],
+    payment_methods: [{ id: "pm-1", name: "Bank Transfer" }],
   };
 
   const mockCreateData = {
@@ -157,8 +166,8 @@ describe("Benefactors Service", () => {
     telephone_office: "+49 89 123457",
     email: "new@company.de",
     info: "New company info",
-    branch_id: "branch-1",
-    payment_method_id: "pm-1",
+    branch_ids: ["branch-1"],
+    payment_method_ids: ["pm-1"],
   };
 
   beforeAll(async () => {
@@ -167,8 +176,23 @@ describe("Benefactors Service", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Reset mock implementations to clear any leftover mockResolvedValueOnce queue
+    mockBenefactorFindFirst.mockReset();
+    mockBenefactorCreate.mockReset();
+    mockBenefactorUpdate.mockReset();
+    mockBenefactorFindMany.mockReset();
+    mockBenefactorFindUnique.mockReset();
+    mockBenefactorUpdateMany.mockReset();
+    mockStudentFindMany.mockReset();
+    mockTrainingInvoiceCount.mockReset();
+    mockStudentCount.mockReset();
+    mockBranchFindMany.mockReset();
+    mockStudentPaymentMethodFindMany.mockReset();
     mockGetCompanySettings.mockResolvedValue({ default_benefactor_credit_limit: 5000 });
     mockCheckBranchExist.mockResolvedValue(true);
+    // Default: all branch IDs and payment method IDs are valid
+    mockBranchFindMany.mockResolvedValue([{ id: "branch-1" }]);
+    mockStudentPaymentMethodFindMany.mockResolvedValue([{ id: "pm-1" }]);
   });
 
   // ==========================================================================
@@ -273,8 +297,11 @@ describe("Benefactors Service", () => {
     });
 
     it("should throw NotFoundError when branch does not exist", async () => {
-      mockBenefactorFindFirst.mockResolvedValueOnce(null); // email check
-      mockCheckBranchExist.mockResolvedValueOnce(false);
+      mockBenefactorFindFirst
+        .mockResolvedValueOnce(null) // email check
+        .mockResolvedValueOnce(null); // id check
+      // Branch validation now uses batch query - return empty array to simulate missing branch
+      mockBranchFindMany.mockResolvedValue([]);
 
       await expect(benefactorsService.createBenefactor(mockCreateData)).rejects.toThrow(
         "Branch not found"
@@ -372,7 +399,8 @@ describe("Benefactors Service", () => {
 
     it("should throw NotFoundError when branch does not exist", async () => {
       mockBenefactorFindFirst.mockResolvedValueOnce(mockBenefactor);
-      mockCheckBranchExist.mockResolvedValueOnce(false);
+      // Branch validation now uses batch query - return empty array to simulate missing branch
+      mockBranchFindMany.mockResolvedValue([]);
 
       await expect(
         benefactorsService.updateBenefactor("benef-123", mockCreateData)
@@ -425,6 +453,8 @@ describe("Benefactors Service", () => {
       mockBenefactorFindMany
         .mockResolvedValueOnce([{ id: "benef-1" }, { id: "benef-2" }]) // existence check
         .mockResolvedValueOnce([]); // balance check - no outstanding balance
+      mockTrainingInvoiceCount.mockResolvedValueOnce(0);
+      mockStudentCount.mockResolvedValueOnce(0);
       mockBenefactorUpdateMany.mockResolvedValueOnce({ count: 2 });
 
       const result = await benefactorsService.deleteBenefactors(["benef-1", "benef-2"]);
@@ -493,6 +523,7 @@ describe("Benefactors Service", () => {
 
       expect(mockBenefactorFindFirst).toHaveBeenCalledWith({
         where: {
+          deleted_at: null,
           OR: [{ id: "test-id" }, { email: "test@email.de" }],
         },
       });

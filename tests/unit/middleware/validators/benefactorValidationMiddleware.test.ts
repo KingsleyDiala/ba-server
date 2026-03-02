@@ -91,8 +91,8 @@ describe("Benefactor Validation Middleware", () => {
       name: "Max Mustermann",
       email: "max@example.com",
       telephone: "+49 123 456789",
-      payment_method_id: "pm-1",
-      branch_id: "branch-1",
+      payment_method_ids: ["pm-1"],
+      branch_ids: ["branch-1"],
       address: "Musterstraße 1",
       city: "Berlin",
       postcode: "12345",
@@ -220,8 +220,8 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for missing payment_method_id", async () => {
-      const { payment_method_id, ...payloadWithoutPaymentMethod } = validPayload;
+    it("should return 400 for missing payment_method_ids", async () => {
+      const { payment_method_ids, ...payloadWithoutPaymentMethod } = validPayload;
       mockReq.body = payloadWithoutPaymentMethod;
 
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -230,8 +230,8 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for empty payment_method_id", async () => {
-      mockReq.body = { ...validPayload, payment_method_id: "" };
+    it("should return 400 for empty payment_method_ids array", async () => {
+      mockReq.body = { ...validPayload, payment_method_ids: [] };
 
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -239,9 +239,9 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for missing branch_id", async () => {
-      const { branch_id, ...payloadWithoutBranchId } = validPayload;
-      mockReq.body = payloadWithoutBranchId;
+    it("should return 400 for missing branch_ids", async () => {
+      const { branch_ids, ...payloadWithoutBranchIds } = validPayload;
+      mockReq.body = payloadWithoutBranchIds;
 
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -580,8 +580,8 @@ describe("Benefactor Validation Middleware", () => {
         name: "Test",
         email: "test@example.com",
         telephone: "123456",
-        payment_method_id: "pm-1",
-        branch_id: "branch-1",
+        payment_method_ids: ["pm-1"],
+        branch_ids: ["branch-1"],
         address: "Test Address",
         city: "Berlin",
         postcode: "12345",

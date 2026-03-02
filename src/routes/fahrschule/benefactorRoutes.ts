@@ -27,8 +27,8 @@ const createFields = [
   "telephone_office",
   "email",
   "info",
-  "branch_id",
-  "payment_method_id",
+  "branch_ids",
+  "payment_method_ids",
   "students",
 ];
 

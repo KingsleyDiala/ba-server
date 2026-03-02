@@ -34,6 +34,7 @@ import {
   validateTipTapJSON,
   processTipTapTemplate,
   jsonToTipTapDocument,
+  convertTipTapToHTML,
   isHTMLTemplate,
   processHTMLTemplate,
 } from "../utils/tiptap-utils.js";
@@ -3546,24 +3547,25 @@ export async function generateDocumentTemplatePreview(
     // Generate sample data for preview (only using user-provided sample data, no stored template variables)
     const sampleData = generateSampleDataForTemplate({}, options.sample_data || {});
 
-    // Render HTML content
+    // Render HTML content — for preview, fall back to raw HTML if Handlebars fails
+    // (templates may contain syntax like == that Handlebars doesn't support)
     let renderedContent: string;
-    try {
-      // Check if template is HTML format (e.g., Kostenvoranschlag)
-      if (isHTMLTemplate(templateContent)) {
-        // Process HTML template directly with Handlebars
+    if (isHTMLTemplate(templateContent)) {
+      try {
         renderedContent = processHTMLTemplate(templateContent as string, sampleData);
-      } else if (validateTipTapJSON(templateContent)) {
-        // Process TipTap JSON template
-        const tipTapDoc = jsonToTipTapDocument(templateContent);
-        renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
-      } else {
-        throw new Error("Invalid template format - must be HTML or TipTap JSON");
+      } catch {
+        renderedContent = templateContent as string;
       }
-    } catch (templateError) {
-      throw new BadRequestError(
-        `${sm.custom("document.template_processing_failed")}: ${templateError.message}`
-      );
+    } else if (validateTipTapJSON(templateContent)) {
+      const tipTapDoc = jsonToTipTapDocument(templateContent);
+      try {
+        renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
+      } catch {
+        // Handlebars failed — return raw HTML without variable substitution
+        renderedContent = convertTipTapToHTML(tipTapDoc);
+      }
+    } else {
+      throw new BadRequestError(sm.custom("document.template_processing_failed"));
     }
 
     // Get layout configuration for logo support

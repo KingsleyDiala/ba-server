@@ -112,6 +112,7 @@ export async function getAccountRolesService(accountId: string, language: string
 
 /**
  * Check if account has specific role(s)
+ * SUPER_ADMIN always passes any role check
  */
 export async function hasAccountRoles(
   accountId: string,
@@ -119,6 +120,11 @@ export async function hasAccountRoles(
 ): Promise<boolean> {
   const accountRoles = await getAccountRolesService(accountId);
   const accountRoleNames = accountRoles.roles.map(role => role.name);
+
+  // SUPER_ADMIN bypass - always satisfies any role requirement
+  if (accountRoleNames.includes(ROLES.SUPER_ADMIN)) {
+    return true;
+  }
 
   // Check if account has any of the required roles
   return requiredRoles.some(role => accountRoleNames.includes(role));

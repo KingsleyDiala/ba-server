@@ -169,7 +169,9 @@ async function _getVehicleInstructorAccountIds(vehicleId: string): Promise<strin
   });
 
   const instructorIds = vehicleWithInstructors?.driving_instructors.map(i => i.id) || [];
-  if (instructorIds.length === 0) return [];
+  if (instructorIds.length === 0) {
+    return [];
+  }
 
   const instructorAccounts = await prisma.account.findMany({
     where: {

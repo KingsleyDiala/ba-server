@@ -33,7 +33,7 @@ jest.unstable_mockModule("../../../../../src/config/env.js", () => ({
 }));
 
 // Mock Prisma client
-const mockPrisma = {
+const mockPrisma: Record<string, any> = {
   account: {
     findFirst: jest.fn(),
   },
@@ -48,6 +48,9 @@ const mockPrisma = {
     updateMany: jest.fn(),
   },
 };
+mockPrisma.$transaction = jest.fn().mockImplementation((cb: any) =>
+  typeof cb === "function" ? cb(mockPrisma) : Promise.resolve(cb)
+);
 
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   __esModule: true,
