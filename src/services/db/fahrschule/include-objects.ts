@@ -6,8 +6,8 @@ export const studentInclude: Prisma.StudentInclude = {
   benefactors: {
     where: { deleted_at: null },
     include: {
-      branch: true,
-      payment_method: true,
+      branches: true,
+      payment_methods: true,
       credit_transactions: true,
     },
   },
@@ -68,12 +68,12 @@ export const studentInclude: Prisma.StudentInclude = {
 };
 
 export const benefactorInclude: Prisma.BenefactorInclude = {
-  branch: true,
+  branches: true,
   students: {
     where: { deleted_at: null },
     include: studentInclude,
   },
-  payment_method: true,
+  payment_methods: true,
   credit_transactions: {
     where: { deleted_at: null },
     include: {

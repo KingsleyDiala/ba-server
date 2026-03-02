@@ -172,6 +172,24 @@ async function createLessonService({ payload, language = "en" }: CreateLessonInp
     throw new BadRequestError(serviceMessages.validation.fieldRequired("instructor_id"));
   }
 
+  // Validate instructor is active and not expired
+  const instructorRecord = await prisma.drivingInstructor.findUnique({
+    where: { id: payload.instructor_id },
+    select: { status: true, active_till: true },
+  });
+
+  if (!instructorRecord) {
+    throw new BadRequestError(serviceMessages.validation.fieldRequired("instructor_id"));
+  }
+
+  if (instructorRecord.status === "ARCHIVED") {
+    throw new BadRequestError(i18next.t("errors:instructor.archived", { lng: language }));
+  }
+
+  if (instructorRecord.active_till && new Date(instructorRecord.active_till) < new Date()) {
+    throw new BadRequestError(i18next.t("errors:instructor.contract_expired", { lng: language }));
+  }
+
   // Validate training course
   await validateTrainingCourse(payload.training_course_id);
 

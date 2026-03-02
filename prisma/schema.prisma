@@ -697,7 +697,7 @@ model Branch {
   late_cancellation_fee_percent Int                 @default(100)
   no_show_fee_percent           Int                 @default(100)
   owner_name                    String?             @db.VarChar(200)
-  benefactors                   Benefactor[]
+  benefactors                   Benefactor[]              @relation("BenefactorToBranch")
   instructors                   DrivingInstructor[]
   students                      Student[]
   courses                       TrainingCourse[]
@@ -1049,7 +1049,7 @@ model StudentPaymentMethod {
   archived_at         DateTime?           @db.Timestamp(6)
   is_active           Boolean             @default(true)
   updated_at          DateTime?           @updatedAt
-  benefactors         Benefactor[]
+  benefactors         Benefactor[]        @relation("BenefactorToPaymentMethod")
   credit_transactions CreditTransaction[]
   students            Student[]           @relation("StudentToStudentPaymentMethod")
 }
@@ -1067,9 +1067,7 @@ model Benefactor {
   archived_at                DateTime?                    @db.Timestamp(6)
   additional_address         String?                      @db.VarChar(80)
   balance                    Decimal                      @default(0.00) @db.Decimal(65, 2)
-  branch_id                  String
   name                       String                       @db.VarChar(50)
-  payment_method_id          String
   telephone_office           String?                      @db.VarChar(20)
   status                     String                       @default("Aktiv") @db.VarChar(20)
   paid                       Decimal?                     @default(0.00) @db.Decimal(65, 2)
@@ -1082,8 +1080,8 @@ model Benefactor {
   statement_email            String?                      @db.VarChar(100)
   vat_number                 String?                      @db.VarChar(30)
   credit_limit               Decimal?                     @default(2000.00) @db.Decimal(10, 2)
-  branch                     Branch                       @relation(fields: [branch_id], references: [id])
-  payment_method             StudentPaymentMethod         @relation(fields: [payment_method_id], references: [id])
+  branches                   Branch[]                     @relation("BenefactorToBranch")
+  payment_methods            StudentPaymentMethod[]       @relation("BenefactorToPaymentMethod")
   credit_transactions        CreditTransaction[]
   payer_appointments         TrainingAppointment[]        @relation("PayerBenefactor")
   invoice                    TrainingInvoice[]

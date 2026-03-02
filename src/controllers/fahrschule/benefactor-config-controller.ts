@@ -10,6 +10,7 @@ import {
 } from "@/services/db/fahrschule/studentBenefactorConfigService.js";
 import { getLanguageFromReq } from "@/utils/response-translation-helper.js";
 import { translateSuccess } from "@/utils/translate.js";
+import { Decimal } from "@prisma/client/runtime/library";
 
 /**
  * @desc    Get all benefactor configs for a student
@@ -138,7 +139,11 @@ export const calculateBenefactorCoverageController: RequestHandler = asyncHandle
       const { studentId } = req.params;
       const { line_item } = req.body;
 
-      const coverageBreakdown = await calculateBenefactorCoverage(studentId, line_item);
+      const coverageBreakdown = await calculateBenefactorCoverage(
+        studentId,
+        new Decimal(line_item.line_total),
+        line_item.category
+      );
 
       res.json({
         success: true,

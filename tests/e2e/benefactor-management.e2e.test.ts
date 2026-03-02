@@ -322,8 +322,12 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
         city: overrides.city || "Berlin",
         postcode: overrides.postcode || "10115",
         info: overrides.info,
-        branch_id: overrides.branch_id || testBranchId,
-        payment_method_id: overrides.payment_method_id || testPaymentMethodId,
+        branches: {
+          connect: (overrides.branch_ids || [testBranchId]).map((id: string) => ({ id })),
+        },
+        payment_methods: {
+          connect: (overrides.payment_method_ids || [testPaymentMethodId]).map((id: string) => ({ id })),
+        },
         credit_limit: overrides.credit_limit || new Decimal(2000),
         status: overrides.status || "Aktiv",
         ...(overrides.students && {
@@ -332,8 +336,8 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
       },
       include: {
         students: true,
-        branch: true,
-        payment_method: true,
+        branches: true,
+        payment_methods: true,
       },
     });
 
@@ -352,8 +356,8 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
       city: overrides.city || "Berlin",
       postcode: overrides.postcode || "10115",
       info: overrides.info || "Test sponsor info",
-      branch_id: overrides.branch_id || testBranchId,
-      payment_method_id: overrides.payment_method_id || testPaymentMethodId,
+      branch_ids: overrides.branch_ids || [testBranchId],
+      payment_method_ids: overrides.payment_method_ids || [testPaymentMethodId],
       students: overrides.students || [defaultStudentId],
     };
     // Only include additional_address if explicitly provided
@@ -465,12 +469,12 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
         // Verify in database
         const benefactor = await testPrisma.benefactor.findUnique({
           where: { id: response.body.id },
-          include: { students: true, branch: true, payment_method: true },
+          include: { students: true, branches: true, payment_methods: true },
         });
 
         expect(benefactor).not.toBeNull();
         expect(benefactor?.status).toBe("Aktiv");
-        expect(benefactor?.branch_id).toBe(testBranchId);
+        expect(benefactor?.branches?.map((b: any) => b.id)).toContain(testBranchId);
       });
 
       it("should create a benefactor with optional fields", async () => {
@@ -1061,9 +1065,9 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
         expect(response.status).toBe(400);
       });
 
-      it("should reject missing branch_id", async () => {
+      it("should reject missing branch_ids", async () => {
         const payload = getValidBenefactorPayload();
-        delete (payload as any).branch_id;
+        delete (payload as any).branch_ids;
 
         const response = await request(app)
           .post("/api/v1/fahrschule/benefactors")
@@ -1073,9 +1077,9 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
         expect(response.status).toBe(400);
       });
 
-      it("should reject missing payment_method_id", async () => {
+      it("should reject missing payment_method_ids", async () => {
         const payload = getValidBenefactorPayload();
-        delete (payload as any).payment_method_id;
+        delete (payload as any).payment_method_ids;
 
         const response = await request(app)
           .post("/api/v1/fahrschule/benefactors")
@@ -1276,9 +1280,9 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
   // ============================================================================
 
   describe("Reference Validation", () => {
-    it("should reject non-existent branch_id", async () => {
+    it("should reject non-existent branch_ids", async () => {
       const payload = getValidBenefactorPayload({
-        branch_id: "nonexistent-branch-id",
+        branch_ids: ["nonexistent-branch-id"],
       });
 
       const response = await request(app)
@@ -1303,14 +1307,14 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
       expect([400, 404]).toContain(response.status);
     });
 
-    it("should reject non-existent branch_id on update", async () => {
+    it("should reject non-existent branch_ids on update", async () => {
       const { id } = await createTestBenefactorDirect();
 
       const response = await request(app)
         .patch(`/api/v1/fahrschule/benefactors/${id}`)
         .set("Authorization", `Bearer ${adminAccessToken}`)
         .send({
-          branch_id: "nonexistent-branch-id",
+          branch_ids: ["nonexistent-branch-id"],
         });
 
       expect(response.status).toBe(404);

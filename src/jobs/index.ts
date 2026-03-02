@@ -30,6 +30,10 @@ import {
 } from "./theory-lesson-reminder.js";
 import { startVehicleExpiryCheckJob, stopVehicleExpiryCheckJob } from "./vehicle-expiry-check.js";
 import { startTokenCleanupJob, stopTokenCleanupJob } from "./token-cleanup.js";
+import {
+  startInstructorExpiryCheckJob,
+  stopInstructorExpiryCheckJob,
+} from "./instructor-expiry-check.js";
 import { logger } from "../utils/logger.js";
 
 /**
@@ -127,6 +131,9 @@ export function startAllJobs(): void {
 
     // Start token cleanup job (every hour)
     startTokenCleanupJob();
+
+    // Start instructor expiry check job (daily at 1:00 AM)
+    startInstructorExpiryCheckJob();
   } catch (error) {
     logger.error("Failed to start cron jobs", error as Error);
     throw error;
@@ -194,6 +201,9 @@ export function stopAllJobs(): void {
 
     // Stop token cleanup job
     stopTokenCleanupJob();
+
+    // Stop instructor expiry check job
+    stopInstructorExpiryCheckJob();
   } catch (error) {
     logger.error("Failed to stop cron jobs", error as Error);
     throw error;
@@ -217,3 +227,4 @@ export * from "./scheduled-email-job.js";
 export * from "./theory-lesson-reminder.js";
 export * from "./vehicle-expiry-check.js";
 export * from "./token-cleanup.js";
+export * from "./instructor-expiry-check.js";

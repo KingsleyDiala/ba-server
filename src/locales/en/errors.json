@@ -51,7 +51,8 @@
     "login_from_new_device": "Login detected from a new device",
     "trusted_device_not_found": "Trusted device not found or already revoked",
     "mobile_access_disabled": "Your mobile app access has been disabled by the administrator. Please contact your driving school.",
-    "mobile_feature_disabled": "This feature is not available in the mobile app for your account."
+    "mobile_feature_disabled": "This feature is not available in the mobile app for your account.",
+    "contract_expired": "Your instructor contract has expired. Please contact your driving school."
   },
   "security": {
     "new_device_login_title": "New Device Login",
@@ -299,6 +300,10 @@
       "HIGHWAY": "highway driving",
       "COUNTRY": "country road driving"
     }
+  },
+  "instructor": {
+    "archived": "This instructor is archived and cannot be assigned to lessons.",
+    "contract_expired": "This instructor's contract has expired."
   },
   "lesson": {
     "invalid_chapters_for_course": "The following chapters do not belong to any class in this course: {{chapterNames}}. Please select chapters that belong to the course classes."
