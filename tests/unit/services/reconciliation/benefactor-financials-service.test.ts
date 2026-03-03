@@ -134,7 +134,6 @@ describe("Benefactor Financials Service", () => {
       expect(mockPrisma.paymentRecord.aggregate).toHaveBeenCalledWith({
         where: {
           benefactor_id: "benefactor-abc",
-          deleted_at: null,
           status: "COMPLETED",
         },
         _sum: {
