@@ -178,7 +178,8 @@
     "cannot_delete_benefactor_with_active_students": "Cannot delete cost carrier - {{count}} active student(s) are linked",
     "cannot_delete_benefactor_with_outstanding_balance": "Cannot delete cost carrier - outstanding balance of {{amount}}",
     "cannot_archive_benefactor_with_unpaid_invoices": "Cannot archive cost carrier - {{count}} unpaid invoice(s) exist",
-    "cannot_archive_benefactor_with_outstanding_balance": "Cannot archive cost carrier - outstanding balance of {{amount}}"
+    "cannot_archive_benefactor_with_outstanding_balance": "Cannot archive cost carrier - outstanding balance of {{amount}}",
+    "benefactor_credit_limit_exceeded": "Credit limit exceeded for cost carrier {{name}} - limit: {{limit}}, current balance due: {{current}}, charge: {{charge}}"
   },
   "general": {
     "database_error": "Database operation failed",
@@ -708,5 +709,16 @@
     "already_resolved": "This issue has already been resolved",
     "invalid_category": "Invalid issue category",
     "invalid_severity": "Invalid severity level"
+  },
+  "leaveRequest": {
+    "fields_required": "Leave type, start date, and end date are required",
+    "end_before_start": "End date must be after start date",
+    "start_in_past": "Start date cannot be in the past",
+    "no_business_days": "The selected period contains no business days",
+    "quota_exceeded": "Insufficient vacation quota. Please check your remaining balance.",
+    "only_pending_cancel": "Only pending requests can be cancelled",
+    "not_pending": "This request is no longer pending",
+    "has_conflicts": "There are appointment conflicts in the requested period",
+    "overlapping_request": "You already have a leave request overlapping this period"
   }
 }

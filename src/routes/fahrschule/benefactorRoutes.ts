@@ -30,16 +30,14 @@ const createFields = [
   "branch_ids",
   "payment_method_ids",
   "students",
+  "company_registration",
+  "contact_person",
+  "vat_number",
+  "send_monthly_statements",
+  "statement_email",
 ];
 
-const updateFields = [
-  ...createFields,
-  "archived_at",
-  "deleted_at",
-  "students",
-  "status",
-  "credit_limit",
-];
+const updateFields = [...createFields, "archived_at", "status", "credit_limit"];
 
 benefactorRoutes.post(
   "/",
@@ -55,6 +53,7 @@ benefactorRoutes.delete(
   "/",
   authenticateAccount,
   requirePermissions("DELETE_STUDENTS"),
+  validateExactFields(["ids"]),
   deleteBenefactorValidatorMiddleware,
   auditLogMiddleware("Benefactor"),
   deleteBenefactor

@@ -91,6 +91,11 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/include-objects
     branches: true,
     payment_methods: true,
   },
+  benefactorListInclude: {
+    branches: { select: { id: true, name: true } },
+    students: { where: { deleted_at: null }, select: { id: true, first_name: true, last_name: true } },
+    payment_methods: { select: { id: true, name: true } },
+  },
 }));
 
 // Mock service translation helper
@@ -245,8 +250,10 @@ describe("Benefactors Service", () => {
 
   describe("getBenefactor", () => {
     it("should return a single benefactor by id", async () => {
-      mockBenefactorFindFirst.mockResolvedValueOnce(mockBenefactor);
-      mockBenefactorFindUnique.mockResolvedValueOnce(mockBenefactor);
+      // First findFirst: checkBenefactorExist, Second findFirst: actual lookup with deleted_at: null
+      mockBenefactorFindFirst
+        .mockResolvedValueOnce(mockBenefactor) // checkBenefactorExist
+        .mockResolvedValueOnce(mockBenefactor); // findFirst with deleted_at: null
 
       const result = await benefactorsService.getBenefactor({ id: "benef-123" });
 

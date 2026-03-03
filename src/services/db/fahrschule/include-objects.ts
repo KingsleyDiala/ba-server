@@ -84,6 +84,20 @@ export const benefactorInclude: Prisma.BenefactorInclude = {
   },
 };
 
+// Lightweight include for list views (no nested studentInclude or credit_transactions)
+export const benefactorListInclude: Prisma.BenefactorInclude = {
+  branches: {
+    select: { id: true, name: true },
+  },
+  students: {
+    where: { deleted_at: null },
+    select: { id: true, first_name: true, last_name: true },
+  },
+  payment_methods: {
+    select: { id: true, name: true },
+  },
+};
+
 export const trainingAppointmentInclude: Prisma.TrainingAppointmentInclude = {
   test_info: true,
   instructor: true,

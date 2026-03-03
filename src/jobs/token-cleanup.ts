@@ -24,6 +24,7 @@ const SCHEDULE = "0 * * * *"; // Every hour
 const REVOKED_RETENTION_HOURS = 1; // Keep revoked tokens for 1 hour (for race condition detection)
 const EXPIRED_RETENTION_HOURS = 0; // Delete expired tokens immediately
 const SYSTEM_ACCOUNT_ID = "system";
+const DELETE_BATCH_SIZE = 5000; // Max tokens to delete per batch to avoid long-running queries
 
 interface CleanupResult {
   revokedDeleted: number;
@@ -31,6 +32,36 @@ interface CleanupResult {
   orphanedDeleted: number;
   totalDeleted: number;
   durationMs: number;
+}
+
+/**
+ * Delete tokens in batches to avoid long-running queries that could lock the table.
+ * Uses findMany + deleteMany(ids) since Prisma deleteMany doesn't support LIMIT.
+ */
+async function batchDelete(
+  where: Parameters<typeof prisma.refreshToken.deleteMany>[0]["where"]
+): Promise<number> {
+  let totalDeleted = 0;
+
+  while (true) {
+    const batch = await prisma.refreshToken.findMany({
+      where,
+      select: { id: true },
+      take: DELETE_BATCH_SIZE,
+    });
+
+    if (batch.length === 0) break;
+
+    const result = await prisma.refreshToken.deleteMany({
+      where: { id: { in: batch.map(t => t.id) } },
+    });
+
+    totalDeleted += result.count;
+
+    if (batch.length < DELETE_BATCH_SIZE) break;
+  }
+
+  return totalDeleted;
 }
 
 /**
@@ -42,39 +73,33 @@ async function executeTokenCleanup(): Promise<CleanupResult> {
   // 1. Delete revoked tokens older than retention period
   // Keep recent revoked tokens so the race condition detector can still find them
   const revokedCutoff = new Date(Date.now() - REVOKED_RETENTION_HOURS * 60 * 60 * 1000);
-  const revokedResult = await prisma.refreshToken.deleteMany({
-    where: {
-      is_revoked: true,
-      updated_at: { lt: revokedCutoff },
-    },
+  const revokedDeleted = await batchDelete({
+    is_revoked: true,
+    updated_at: { lt: revokedCutoff },
   });
 
   // 2. Delete expired tokens (past their expires_at)
   const expiredCutoff = new Date(Date.now() - EXPIRED_RETENTION_HOURS * 60 * 60 * 1000);
-  const expiredResult = await prisma.refreshToken.deleteMany({
-    where: {
-      is_revoked: false,
-      expires_at: { lt: expiredCutoff },
-    },
+  const expiredDeleted = await batchDelete({
+    is_revoked: false,
+    expires_at: { lt: expiredCutoff },
   });
 
   // 3. Delete tokens whose sessions have been revoked (orphans)
-  const orphanedResult = await prisma.refreshToken.deleteMany({
-    where: {
-      is_revoked: false,
-      session: {
-        is_revoked: true,
-      },
+  const orphanedDeleted = await batchDelete({
+    is_revoked: false,
+    session: {
+      is_revoked: true,
     },
   });
 
   const durationMs = Date.now() - startTime;
 
   return {
-    revokedDeleted: revokedResult.count,
-    expiredDeleted: expiredResult.count,
-    orphanedDeleted: orphanedResult.count,
-    totalDeleted: revokedResult.count + expiredResult.count + orphanedResult.count,
+    revokedDeleted,
+    expiredDeleted,
+    orphanedDeleted,
+    totalDeleted: revokedDeleted + expiredDeleted + orphanedDeleted,
     durationMs,
   };
 }

@@ -42,6 +42,7 @@ export async function calculateBenefactorFinancials(
   const invoiceTotals = await db.trainingInvoice.aggregate({
     where: {
       benefactor_id: benefactorId,
+      deleted_at: null,
       status: { notIn: ["VOID", "DRAFT"] },
     },
     _sum: {
