@@ -29,6 +29,49 @@ jest.unstable_mockModule("date-fns/locale", () => ({
   de: { code: "de" },
 }));
 
+// Mock AppError classes
+class MockAppError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode: number = 500) {
+    super(message);
+    this.name = "AppError";
+    this.statusCode = statusCode;
+  }
+}
+class MockBadRequestError extends MockAppError {
+  constructor(message: string) { super(message, 400); this.name = "BadRequestError"; }
+}
+class MockNotFoundError extends MockAppError {
+  constructor(message: string) { super(message, 404); this.name = "NotFoundError"; }
+}
+
+jest.unstable_mockModule("../../../../../src/middleware/appError.js", () => ({
+  __esModule: true,
+  AppError: MockAppError,
+  BadRequestError: MockBadRequestError,
+  NotFoundError: MockNotFoundError,
+  ConflictError: class extends MockAppError { constructor(m: string) { super(m, 409); } },
+  UnauthorizedError: class extends MockAppError { constructor(m: string) { super(m, 401); } },
+  ForbiddenError: class extends MockAppError { constructor(m: string) { super(m, 403); } },
+  InternalServerError: class extends MockAppError { constructor(m: string) { super(m, 500); } },
+  ValidationError: class extends MockAppError { constructor(m: string) { super(m, 422); } },
+  RateLimitError: class extends MockAppError { constructor(m: string) { super(m, 429); } },
+  PaymentRequiredError: class extends MockAppError { constructor(m: string) { super(m, 402); } },
+  ErrorFactory: { create: jest.fn((msg: string, code: number) => new MockAppError(msg, code)) },
+  ErrorUtils: { isAppError: jest.fn((e: any) => e instanceof MockAppError) },
+}));
+
+// Mock service translation helper
+jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js", () => ({
+  __esModule: true,
+  serviceMessages: {
+    benefactor: {
+      creditLimitExceeded: (params: { name: string; limit: string; current: string; charge: string }) =>
+        `Credit limit exceeded for ${params.name}. Limit: ${params.limit}, Current: ${params.current}, Charge: ${params.charge}`,
+    },
+  },
+}));
+
 // Mock reconciliation services
 jest.unstable_mockModule(
   "../../../../../src/services/db/fahrschule/reconciliation/index.js",
@@ -404,6 +447,165 @@ describe("TrainingAppointmentUtils", () => {
 
       // Reconciliation handles the to_pay calculation internally
       expect(reconciliationMock.syncStudentFinancials).toHaveBeenCalledWith("student-1", mockTx);
+    });
+
+    // ========================================================================
+    // Credit Limit Enforcement
+    // ========================================================================
+
+    it("should throw BadRequestError when charge would exceed credit limit", async () => {
+      const benefactors = [{
+        id: "benefactor-1",
+        name: "Max Mustermann",
+        credit_limit: new Decimal(1000),
+        to_pay: new Decimal(900),
+        balance: new Decimal(-900),
+      }];
+
+      await expect(
+        trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
+          mockTx,
+          mockStudent,
+          benefactors,
+          new Decimal(200), // 900 + 200 = 1100 > 1000 limit
+          1
+        )
+      ).rejects.toThrow(/credit limit exceeded/i);
+
+      // syncBenefactorFinancials should NOT be called since it should throw before
+      expect(reconciliationMock.syncBenefactorFinancials).not.toHaveBeenCalled();
+    });
+
+    it("should allow charge when it stays within credit limit", async () => {
+      const benefactors = [{
+        id: "benefactor-1",
+        name: "Max Mustermann",
+        credit_limit: new Decimal(1000),
+        to_pay: new Decimal(800),
+        balance: new Decimal(-800),
+      }];
+
+      const result = await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
+        mockTx,
+        mockStudent,
+        benefactors,
+        new Decimal(100), // 800 + 100 = 900 < 1000 limit
+        1
+      );
+
+      expect(result.payer_benefactor_id).toBe("benefactor-1");
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalledWith("benefactor-1", mockTx);
+    });
+
+    it("should allow charge when it exactly hits credit limit", async () => {
+      const benefactors = [{
+        id: "benefactor-1",
+        name: "Max Mustermann",
+        credit_limit: new Decimal(1000),
+        to_pay: new Decimal(900),
+        balance: new Decimal(-900),
+      }];
+
+      const result = await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
+        mockTx,
+        mockStudent,
+        benefactors,
+        new Decimal(100), // 900 + 100 = 1000 = limit (should pass)
+        1
+      );
+
+      expect(result.payer_benefactor_id).toBe("benefactor-1");
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalledWith("benefactor-1", mockTx);
+    });
+
+    it("should skip credit limit check when credit_limit is null", async () => {
+      const benefactors = [{
+        id: "benefactor-1",
+        name: "Unlimited Corp",
+        credit_limit: null,
+        to_pay: new Decimal(50000),
+        balance: new Decimal(-50000),
+      }];
+
+      const result = await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
+        mockTx,
+        mockStudent,
+        benefactors,
+        new Decimal(10000),
+        1
+      );
+
+      // Should proceed without error — no credit limit
+      expect(result.payer_benefactor_id).toBe("benefactor-1");
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalled();
+    });
+
+    it("should skip credit limit check when credit_limit is undefined", async () => {
+      const benefactors = [{
+        id: "benefactor-1",
+        name: "No Limit Set",
+        to_pay: new Decimal(5000),
+        balance: new Decimal(-5000),
+      }];
+
+      const result = await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
+        mockTx,
+        mockStudent,
+        benefactors as any,
+        new Decimal(5000),
+        1
+      );
+
+      expect(result.payer_benefactor_id).toBe("benefactor-1");
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalled();
+    });
+
+    it("should include benefactor details in credit limit error message", async () => {
+      const benefactors = [{
+        id: "benefactor-1",
+        name: "Test Company GmbH",
+        credit_limit: new Decimal(500),
+        to_pay: new Decimal(400),
+        balance: new Decimal(-400),
+      }];
+
+      try {
+        await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
+          mockTx,
+          mockStudent,
+          benefactors,
+          new Decimal(200),
+          1
+        );
+        // Should not reach here
+        expect(true).toBe(false);
+      } catch (error: any) {
+        expect(error.message).toContain("Test Company GmbH");
+        expect(error.message).toContain("€500.00");
+        expect(error.message).toContain("€400.00");
+        expect(error.message).toContain("€200.00");
+      }
+    });
+
+    it("should handle zero to_pay with credit limit", async () => {
+      const benefactors = [{
+        id: "benefactor-1",
+        name: "Fresh Benefactor",
+        credit_limit: new Decimal(100),
+        to_pay: new Decimal(0),
+        balance: new Decimal(0),
+      }];
+
+      const result = await trainingAppointmentUtils.chargeStudentOrBenefactorOnCreate(
+        mockTx,
+        mockStudent,
+        benefactors,
+        new Decimal(50),
+        1
+      );
+
+      expect(result.payer_benefactor_id).toBe("benefactor-1");
+      expect(reconciliationMock.syncBenefactorFinancials).toHaveBeenCalled();
     });
   });
 

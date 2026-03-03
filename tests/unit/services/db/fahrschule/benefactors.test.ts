@@ -112,6 +112,11 @@ jest.unstable_mockModule("../../../../../src/services/db/fahrschule/include-obje
       orderBy: { created_at: "desc" },
     },
   },
+  benefactorListInclude: {
+    branches: { select: { id: true, name: true } },
+    students: { where: { deleted_at: null }, select: { id: true, first_name: true, last_name: true } },
+    payment_methods: { select: { id: true, name: true } },
+  },
 }));
 
 describe("BenefactorService", () => {
@@ -228,15 +233,18 @@ describe("BenefactorService", () => {
   // getBenefactor Tests
   // ===========================================================================
   describe("getBenefactor", () => {
-    it("should return a benefactor by ID", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
-      mockPrisma.benefactor.findUnique.mockResolvedValue(mockBenefactor);
+    it("should return a benefactor by ID using findFirst with deleted_at filter", async () => {
+      // checkBenefactorExist call
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // checkBenefactorExist
+        .mockResolvedValueOnce(mockBenefactor); // findFirst with deleted_at: null
 
       const result = await benefactorService.getBenefactor({ id: "benefactor-1" });
 
       expect(result).toEqual(mockBenefactor);
-      expect(mockPrisma.benefactor.findUnique).toHaveBeenCalledWith({
-        where: { id: "benefactor-1" },
+      // Second findFirst call should use deleted_at: null filter
+      expect(mockPrisma.benefactor.findFirst).toHaveBeenCalledWith({
+        where: { id: "benefactor-1", deleted_at: null },
         include: expect.any(Object),
       });
     });
@@ -257,13 +265,25 @@ describe("BenefactorService", () => {
       );
     });
 
+    it("should not return soft-deleted benefactors", async () => {
+      // checkBenefactorExist returns true (record exists but may be soft-deleted check is separate)
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // checkBenefactorExist finds it
+        .mockResolvedValueOnce(null); // findFirst with deleted_at: null returns nothing
+
+      // This should still return null (the record is soft-deleted)
+      const result = await benefactorService.getBenefactor({ id: "benefactor-1" });
+      expect(result).toBeNull();
+    });
+
     it("should include all related data in response", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
-      mockPrisma.benefactor.findUnique.mockResolvedValue(mockBenefactor);
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // checkBenefactorExist
+        .mockResolvedValueOnce(mockBenefactor); // findFirst
 
       await benefactorService.getBenefactor({ id: "benefactor-1" });
 
-      expect(mockPrisma.benefactor.findUnique).toHaveBeenCalledWith(
+      expect(mockPrisma.benefactor.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           include: expect.any(Object),
         })
@@ -392,6 +412,54 @@ describe("BenefactorService", () => {
 
       // With empty branch_ids, branch.findMany should not be called for validation
       expect(mockPrisma.branch.findMany).not.toHaveBeenCalled();
+    });
+
+    it("should pass new business fields to Prisma create", async () => {
+      mockPrisma.benefactor.findFirst.mockResolvedValue(null);
+
+      let capturedCreateData: any;
+      mockPrisma.benefactor.create.mockImplementation(args => {
+        capturedCreateData = args.data;
+        return mockBenefactor;
+      });
+
+      await benefactorService.createBenefactor({
+        ...createData,
+        company_registration: "HRB 12345",
+        contact_person: "Erika Musterfrau",
+        vat_number: "DE123456789",
+        send_monthly_statements: true,
+        statement_email: "statements@example.com",
+      });
+
+      expect(capturedCreateData.company_registration).toBe("HRB 12345");
+      expect(capturedCreateData.contact_person).toBe("Erika Musterfrau");
+      expect(capturedCreateData.vat_number).toBe("DE123456789");
+      expect(capturedCreateData.send_monthly_statements).toBe(true);
+      expect(capturedCreateData.statement_email).toBe("statements@example.com");
+    });
+
+    it("should handle null values for new business fields", async () => {
+      mockPrisma.benefactor.findFirst.mockResolvedValue(null);
+
+      let capturedCreateData: any;
+      mockPrisma.benefactor.create.mockImplementation(args => {
+        capturedCreateData = args.data;
+        return mockBenefactor;
+      });
+
+      await benefactorService.createBenefactor({
+        ...createData,
+        company_registration: null,
+        contact_person: null,
+        vat_number: null,
+        statement_email: null,
+      });
+
+      expect(capturedCreateData.company_registration).toBeNull();
+      expect(capturedCreateData.contact_person).toBeNull();
+      expect(capturedCreateData.vat_number).toBeNull();
+      expect(capturedCreateData.statement_email).toBeNull();
     });
   });
 
@@ -660,10 +728,11 @@ describe("BenefactorService", () => {
       const result = await benefactorService.checkBenefactorExist({ id: "benefactor-1" });
 
       expect(result).toBe(true);
+      // Should only include id condition (no undefined email)
       expect(mockPrisma.benefactor.findFirst).toHaveBeenCalledWith({
         where: {
           deleted_at: null,
-          OR: [{ id: "benefactor-1" }, { email: undefined }],
+          OR: [{ id: "benefactor-1" }],
         },
       });
     });
@@ -674,10 +743,11 @@ describe("BenefactorService", () => {
       const result = await benefactorService.checkBenefactorExist({ email: "max@example.com" });
 
       expect(result).toBe(true);
+      // Should only include email condition (no undefined id)
       expect(mockPrisma.benefactor.findFirst).toHaveBeenCalledWith({
         where: {
           deleted_at: null,
-          OR: [{ id: undefined }, { email: "max@example.com" }],
+          OR: [{ email: "max@example.com" }],
         },
       });
     });
@@ -706,12 +776,23 @@ describe("BenefactorService", () => {
       });
     });
 
-    it("should return false with empty search criteria", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(null);
-
+    it("should return false with empty search criteria without calling DB", async () => {
       const result = await benefactorService.checkBenefactorExist({});
 
       expect(result).toBe(false);
+      // Should NOT call findFirst when no conditions are provided
+      expect(mockPrisma.benefactor.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("should return false when both id and email are explicitly undefined", async () => {
+      const result = await benefactorService.checkBenefactorExist({
+        id: undefined,
+        email: undefined,
+      });
+
+      expect(result).toBe(false);
+      // Should NOT call findFirst — no valid conditions to build
+      expect(mockPrisma.benefactor.findFirst).not.toHaveBeenCalled();
     });
   });
 

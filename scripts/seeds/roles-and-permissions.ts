@@ -231,6 +231,11 @@ async function seedPermissions() {
     { name: "SEND_EMAIL", description: "E-Mails senden", category: "email" },
     { name: "MANAGE_EMAIL_ACCOUNTS", description: "E-Mail-Konten verwalten", category: "email_admin" },
     { name: "MANAGE_EMAIL_TEMPLATES", description: "E-Mail-Vorlagen verwalten", category: "email_templates" },
+
+    // ============================================
+    // LEAVE MANAGEMENT
+    // ============================================
+    { name: "APPROVE_LEAVE_REQUESTS", description: "Urlaubsanträge genehmigen oder ablehnen", category: "leave_management" },
   ];
 
   for (const permData of permissions) {
@@ -316,6 +321,8 @@ async function seedRolePermissions() {
         "READ_ANALYTICS", "READ_FINANCIAL_ANALYTICS",
         // Email Client
         "ACCESS_EMAIL", "SEND_EMAIL", "MANAGE_EMAIL_ACCOUNTS", "MANAGE_EMAIL_TEMPLATES",
+        // Leave Management
+        "APPROVE_LEAVE_REQUESTS",
       ],
     },
     {
@@ -399,6 +406,8 @@ async function seedRolePermissions() {
         "READ_ANALYTICS", "READ_FINANCIAL_ANALYTICS",
         // Email Client
         "ACCESS_EMAIL", "SEND_EMAIL", "MANAGE_EMAIL_ACCOUNTS", "MANAGE_EMAIL_TEMPLATES",
+        // Leave Management
+        "APPROVE_LEAVE_REQUESTS",
       ],
     },
     {

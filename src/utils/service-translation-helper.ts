@@ -536,6 +536,12 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
     // =========================================================================
     benefactor: {
       notFound: () => tError("benefactor.not_found"),
+      creditLimitExceeded: (params: {
+        name: string;
+        limit: string;
+        current: string;
+        charge: string;
+      }) => tError("validation.benefactor_credit_limit_exceeded", params),
     },
 
     // =========================================================================

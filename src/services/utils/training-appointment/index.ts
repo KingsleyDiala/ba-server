@@ -23,6 +23,8 @@ import {
   syncStudentFinancials,
   syncBenefactorFinancials,
 } from "@/services/db/fahrschule/reconciliation/index.js";
+import { BadRequestError } from "@/middleware/appError.js";
+import { serviceMessages } from "@/utils/service-translation-helper.js";
 
 // Calculate overlap in minutes between two intervals
 export function calculateOverlapMinutes(startA: Date, endA: Date, startB: Date, endB: Date) {
@@ -101,6 +103,26 @@ export async function chargeStudentOrBenefactorOnCreate(
   } else {
     payer_benefactor_id = benefactors[0].id;
     const benefactor = benefactors[0];
+
+    // Check credit limit before charging
+    if (benefactor.credit_limit !== null && benefactor.credit_limit !== undefined) {
+      const currentToPay = Number(benefactor.to_pay) || 0;
+      const chargeAmount = Number(_price) || 0;
+      const projectedToPay = currentToPay + chargeAmount;
+      const creditLimit = Number(benefactor.credit_limit);
+
+      if (projectedToPay > creditLimit) {
+        throw new BadRequestError(
+          serviceMessages.benefactor.creditLimitExceeded({
+            name: benefactor.name,
+            limit: `€${creditLimit.toFixed(2)}`,
+            current: `€${currentToPay.toFixed(2)}`,
+            charge: `€${chargeAmount.toFixed(2)}`,
+          })
+        );
+      }
+    }
+
     // Sync benefactor financials from first principles
     await syncBenefactorFinancials(benefactor.id, tx);
   }

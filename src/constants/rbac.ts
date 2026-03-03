@@ -138,6 +138,9 @@ export const PERMISSIONS = {
   READ_COST_ESTIMATE: "READ_COST_ESTIMATE",
   UPDATE_COST_ESTIMATE: "UPDATE_COST_ESTIMATE",
   DELETE_COST_ESTIMATE: "DELETE_COST_ESTIMATE",
+
+  // Leave Management
+  APPROVE_LEAVE_REQUESTS: "APPROVE_LEAVE_REQUESTS",
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -250,6 +253,7 @@ export const PERMISSION_CATEGORIES = {
     PERMISSIONS.UPDATE_COST_ESTIMATE,
     PERMISSIONS.DELETE_COST_ESTIMATE,
   ],
+  "Leave Management": [PERMISSIONS.APPROVE_LEAVE_REQUESTS],
 } as const;
 
 // ============================================================================
@@ -383,6 +387,8 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.READ_COST_ESTIMATE,
       PERMISSIONS.UPDATE_COST_ESTIMATE,
       PERMISSIONS.DELETE_COST_ESTIMATE,
+      // Leave Management
+      PERMISSIONS.APPROVE_LEAVE_REQUESTS,
     ],
   },
   {
@@ -469,6 +475,8 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       PERMISSIONS.READ_COST_ESTIMATE,
       PERMISSIONS.UPDATE_COST_ESTIMATE,
       PERMISSIONS.DELETE_COST_ESTIMATE,
+      // Leave Management
+      PERMISSIONS.APPROVE_LEAVE_REQUESTS,
     ],
   },
   {
@@ -708,6 +716,9 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
 
   // Instructor Mobile Access
   [PERMISSIONS.MANAGE_INSTRUCTOR_MOBILE_ACCESS]: "Mobile Einstellungen der Fahrlehrer verwalten",
+
+  // Leave Management
+  [PERMISSIONS.APPROVE_LEAVE_REQUESTS]: "Urlaubsanträge genehmigen oder ablehnen",
 };
 
 // ============================================================================

@@ -113,13 +113,19 @@ export async function getAccountRolesService(accountId: string, language: string
 /**
  * Check if account has specific role(s)
  * SUPER_ADMIN always passes any role check
+ *
+ * Uses a lightweight query that only fetches role names (no permissions tree).
  */
 export async function hasAccountRoles(
   accountId: string,
   requiredRoles: string[]
 ): Promise<boolean> {
-  const accountRoles = await getAccountRolesService(accountId);
-  const accountRoleNames = accountRoles.roles.map(role => role.name);
+  // Lightweight query — only fetch role names, skip permissions tree
+  const accountRoles = await prisma.accountRole.findMany({
+    where: { account_id: accountId, deleted_at: null },
+    select: { role: { select: { name: true } } },
+  });
+  const accountRoleNames = accountRoles.map(ar => ar.role.name);
 
   // SUPER_ADMIN bypass - always satisfies any role requirement
   if (accountRoleNames.includes(ROLES.SUPER_ADMIN)) {

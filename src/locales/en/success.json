@@ -482,5 +482,11 @@
     "all_resolved_message": "All issues resolved. Vehicle status automatically changed to Active.",
     "all_resolved_push_title": "{{vehicleName}} — Available again",
     "all_resolved_push_body": "All issues resolved. Status: Active"
+  },
+  "leaveRequest": {
+    "created": "Leave request created successfully",
+    "cancelled": "Leave request cancelled successfully",
+    "approved": "Leave request approved successfully",
+    "rejected": "Leave request rejected successfully"
   }
 }

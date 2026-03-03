@@ -487,5 +487,11 @@
     "all_resolved_message": "Alle Probleme behoben. Fahrzeugstatus wurde automatisch auf \u201eAktiv\u201c geändert.",
     "all_resolved_push_title": "{{vehicleName}} — Wieder verfügbar",
     "all_resolved_push_body": "Alle Probleme behoben. Status: Aktiv"
+  },
+  "leaveRequest": {
+    "created": "Urlaubsantrag erfolgreich erstellt",
+    "cancelled": "Urlaubsantrag erfolgreich storniert",
+    "approved": "Urlaubsantrag erfolgreich genehmigt",
+    "rejected": "Urlaubsantrag erfolgreich abgelehnt"
   }
 }

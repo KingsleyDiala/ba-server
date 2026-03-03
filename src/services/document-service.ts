@@ -53,6 +53,7 @@ import {
   getKostenvoranschlagVariables,
 } from "../utils/document-variables.js";
 import { getAllSignaturePlaceholders } from "./pdf-signature-service.js";
+import { logger } from "../utils/logger.js";
 
 // S3 client (reusing existing configuration pattern)
 const s3Client = new S3Client({
@@ -3553,15 +3554,26 @@ export async function generateDocumentTemplatePreview(
     if (isHTMLTemplate(templateContent)) {
       try {
         renderedContent = processHTMLTemplate(templateContent as string, sampleData);
-      } catch {
+      } catch (error) {
+        logger.warn(
+          "[DocumentPreview] Handlebars HTML processing failed, falling back to raw HTML",
+          {
+            error: error instanceof Error ? error.message : String(error),
+          }
+        );
         renderedContent = templateContent as string;
       }
     } else if (validateTipTapJSON(templateContent)) {
       const tipTapDoc = jsonToTipTapDocument(templateContent);
       try {
         renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
-      } catch {
-        // Handlebars failed — return raw HTML without variable substitution
+      } catch (error) {
+        logger.warn(
+          "[DocumentPreview] Handlebars TipTap processing failed, falling back to raw HTML",
+          {
+            error: error instanceof Error ? error.message : String(error),
+          }
+        );
         renderedContent = convertTipTapToHTML(tipTapDoc);
       }
     } else {

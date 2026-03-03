@@ -112,12 +112,13 @@ describe("Benefactor Financials Service", () => {
       expect(result.balance.equals(new Decimal(-200))).toBe(true);
     });
 
-    it("should exclude VOID and DRAFT invoices from calculation", async () => {
+    it("should exclude VOID and DRAFT invoices and soft-deleted records from calculation", async () => {
       await calculateBenefactorFinancials("benefactor-789");
 
       expect(mockPrisma.trainingInvoice.aggregate).toHaveBeenCalledWith({
         where: {
           benefactor_id: "benefactor-789",
+          deleted_at: null,
           status: { notIn: ["VOID", "DRAFT"] },
         },
         _sum: {
@@ -127,12 +128,13 @@ describe("Benefactor Financials Service", () => {
       });
     });
 
-    it("should only include COMPLETED payments", async () => {
+    it("should only include COMPLETED payments and exclude soft-deleted records", async () => {
       await calculateBenefactorFinancials("benefactor-abc");
 
       expect(mockPrisma.paymentRecord.aggregate).toHaveBeenCalledWith({
         where: {
           benefactor_id: "benefactor-abc",
+          deleted_at: null,
           status: "COMPLETED",
         },
         _sum: {

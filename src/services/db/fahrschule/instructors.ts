@@ -23,7 +23,7 @@ import { generateUniqueNumericalID, getFormattedDate } from "../auxFunctions.js"
 import prisma from "../../../prismaClient.js";
 import { UploadedFile } from "express-fileupload";
 import { uploadFileService } from "./files-service.js";
-import { getSchedulingDefaults } from "./companySettings.js";
+import { getCompanySettings, getSchedulingDefaults } from "./companySettings.js";
 import crypto from "crypto";
 
 // Return all instructors
@@ -277,6 +277,21 @@ async function updateInstructorService(
   // Extract branch_ids before building data (many-to-many relation)
   const branch_ids = payload.branch_ids;
 
+  // Normalize status to Prisma enum value
+  const statusMap: Record<string, InstructorStatus> = {
+    Archiviert: InstructorStatus.ARCHIVED,
+    Aktiv: InstructorStatus.ACTIVE,
+    ARCHIVED: InstructorStatus.ARCHIVED,
+    ACTIVE: InstructorStatus.ACTIVE,
+  };
+  if (payload.status) {
+    const mappedStatus = statusMap[payload.status];
+    if (!mappedStatus) {
+      throw new BadRequestError(`Invalid instructor status: ${payload.status}`);
+    }
+    payload.status = mappedStatus;
+  }
+
   const data = {
     ...payload,
     ...(payload.salutation && {
@@ -491,10 +506,62 @@ async function createInstructor({
     updatedData.image_id = fileRecord.id;
   }
 
-  // Fetch default availability times from company settings
-  const schedulingDefaults = await getSchedulingDefaults();
-  const defaultStart = schedulingDefaults.defaultStartTime;
-  const defaultEnd = schedulingDefaults.defaultEndTime;
+  // Derive default availability from company opening hours
+  const companySettings = await getCompanySettings();
+  const fallbackStart = companySettings.scheduling_default_start_time ?? "08:00";
+  const fallbackEnd = companySettings.scheduling_default_end_time ?? "16:30";
+
+  const dayMap = [
+    {
+      day: "MONDAY",
+      isOpen: companySettings.monday_is_open,
+      open: companySettings.monday_open_time,
+      close: companySettings.monday_close_time,
+    },
+    {
+      day: "TUESDAY",
+      isOpen: companySettings.tuesday_is_open,
+      open: companySettings.tuesday_open_time,
+      close: companySettings.tuesday_close_time,
+    },
+    {
+      day: "WEDNESDAY",
+      isOpen: companySettings.wednesday_is_open,
+      open: companySettings.wednesday_open_time,
+      close: companySettings.wednesday_close_time,
+    },
+    {
+      day: "THURSDAY",
+      isOpen: companySettings.thursday_is_open,
+      open: companySettings.thursday_open_time,
+      close: companySettings.thursday_close_time,
+    },
+    {
+      day: "FRIDAY",
+      isOpen: companySettings.friday_is_open,
+      open: companySettings.friday_open_time,
+      close: companySettings.friday_close_time,
+    },
+    {
+      day: "SATURDAY",
+      isOpen: companySettings.saturday_is_open,
+      open: companySettings.saturday_open_time,
+      close: companySettings.saturday_close_time,
+    },
+    {
+      day: "SUNDAY",
+      isOpen: companySettings.sunday_is_open,
+      open: companySettings.sunday_open_time,
+      close: companySettings.sunday_close_time,
+    },
+  ] as const;
+
+  const availabilityData = dayMap.map(({ day, isOpen, open, close }) => ({
+    day,
+    from_time: open ?? fallbackStart,
+    till_time: close ?? fallbackEnd,
+    is_available: isOpen ?? false,
+  }));
 
   // =================================================================
   // TRANSACTIONAL: Create instructor + account atomically
@@ -520,45 +587,7 @@ async function createInstructor({
           }),
         availability: {
           createMany: {
-            data: [
-              {
-                day: "MONDAY",
-                from_time: defaultStart,
-                till_time: defaultEnd,
-              },
-              {
-                day: "TUESDAY",
-                from_time: defaultStart,
-                till_time: defaultEnd,
-              },
-              {
-                day: "WEDNESDAY",
-                from_time: defaultStart,
-                till_time: defaultEnd,
-              },
-              {
-                day: "THURSDAY",
-                from_time: defaultStart,
-                till_time: defaultEnd,
-              },
-              {
-                day: "FRIDAY",
-                from_time: defaultStart,
-                till_time: defaultEnd,
-              },
-              {
-                day: "SATURDAY",
-                from_time: defaultStart,
-                till_time: defaultEnd,
-                is_available: false,
-              },
-              {
-                day: "SUNDAY",
-                from_time: defaultStart,
-                till_time: defaultEnd,
-                is_available: false,
-              },
-            ],
+            data: availabilityData,
           },
         },
       },

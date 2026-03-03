@@ -2,7 +2,7 @@ import { Benefactor, Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
-import { benefactorInclude } from "./include-objects.js";
+import { benefactorInclude, benefactorListInclude } from "./include-objects.js";
 import { serviceMessages, createServiceMessages } from "@/utils/service-translation-helper.js";
 
 function getMessages(language?: string) {
@@ -14,7 +14,7 @@ import { getCompanySettings } from "./companySettings.js";
 async function getAllBenefactors() {
   const record = await prisma.benefactor.findMany({
     where: { deleted_at: null },
-    include: benefactorInclude,
+    include: benefactorListInclude,
     orderBy: { name: "asc" },
   });
   return record;
@@ -30,8 +30,8 @@ async function getBenefactor({ id }: { id?: string }): Promise<Benefactor> {
   if (!benefactorExists) {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Benefactor"));
   }
-  const record = await prisma.benefactor.findUnique({
-    where: { id: id },
+  const record = await prisma.benefactor.findFirst({
+    where: { id: id, deleted_at: null },
     include: benefactorInclude,
   });
   return record;
@@ -49,6 +49,11 @@ export type CreateUpdateRequestBody = {
   info: string;
   branch_ids: string[];
   payment_method_ids: string[];
+  company_registration?: string | null;
+  contact_person?: string | null;
+  vat_number?: string | null;
+  send_monthly_statements?: boolean;
+  statement_email?: string | null;
 };
 
 // Create new benefactor
@@ -342,10 +347,15 @@ async function checkBenefactorExist({
   id?: string;
   email?: string;
 }): Promise<boolean> {
+  const conditions: Prisma.BenefactorWhereInput[] = [];
+  if (id !== undefined) conditions.push({ id });
+  if (email !== undefined) conditions.push({ email });
+  if (conditions.length === 0) return false;
+
   const record = await prisma.benefactor.findFirst({
     where: {
       deleted_at: null,
-      OR: [{ id: id }, { email: email }],
+      OR: conditions,
     },
   });
 

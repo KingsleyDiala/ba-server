@@ -111,7 +111,18 @@ jest.unstable_mockModule("../../../../../src/services/db/fahrschule/vehicles.js"
   checkVehicleExist: jest.fn().mockResolvedValue(true),
 }));
 
-// Mock company settings (for getSchedulingDefaults used by createInstructor)
+// Mock company settings (for getCompanySettings + getSchedulingDefaults)
+const mockCompanySettings = {
+  scheduling_default_start_time: "08:00",
+  scheduling_default_end_time: "16:30",
+  monday_is_open: true, monday_open_time: "09:00", monday_close_time: "18:00",
+  tuesday_is_open: true, tuesday_open_time: "09:00", tuesday_close_time: "18:00",
+  wednesday_is_open: true, wednesday_open_time: "09:00", wednesday_close_time: "18:00",
+  thursday_is_open: true, thursday_open_time: "09:00", thursday_close_time: "18:00",
+  friday_is_open: true, friday_open_time: "09:00", friday_close_time: "18:00",
+  saturday_is_open: false, saturday_open_time: null, saturday_close_time: null,
+  sunday_is_open: false, sunday_open_time: null, sunday_close_time: null,
+};
 jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySettings.js", () => ({
   __esModule: true,
   getSchedulingDefaults: jest.fn().mockResolvedValue({
@@ -123,7 +134,7 @@ jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySetti
     bookingWindowDays: 14,
     minimumNoticeHours: 0,
   }),
-  getCompanySettings: jest.fn().mockResolvedValue({}),
+  getCompanySettings: jest.fn().mockResolvedValue(mockCompanySettings),
 }));
 
 // Mock prisma
@@ -466,7 +477,7 @@ describe("Instructor Service", () => {
       await expect(createInstructor(createData as any)).rejects.toThrow(appErrorMock.BadRequestError);
     });
 
-    it("should create default availability for all days", async () => {
+    it("should create default availability derived from company opening hours", async () => {
       mockPrisma.drivingInstructor.findMany.mockResolvedValue([]);
       mockPrisma.class.findMany.mockResolvedValue([{ id: "class-B", name: "Klasse B" }]);
       mockPrisma.vehicle.findMany.mockResolvedValue([{ id: "vehicle-123" }]);
@@ -479,21 +490,25 @@ describe("Instructor Service", () => {
 
       await createInstructor(createData as any);
 
-      expect(mockPrisma.drivingInstructor.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            availability: expect.objectContaining({
-              createMany: expect.objectContaining({
-                data: expect.arrayContaining([
-                  expect.objectContaining({ day: "MONDAY" }),
-                  expect.objectContaining({ day: "SATURDAY", is_available: false }),
-                  expect.objectContaining({ day: "SUNDAY", is_available: false }),
-                ]),
-              }),
-            }),
-          }),
-        })
-      );
+      const createCall = mockPrisma.drivingInstructor.create.mock.calls[0][0];
+      const availData = createCall.data.availability.createMany.data;
+
+      // Should create 7 availability records
+      expect(availData).toHaveLength(7);
+
+      // Weekdays use company opening hours (09:00-18:00)
+      const monday = availData.find((d: any) => d.day === "MONDAY");
+      expect(monday).toEqual({ day: "MONDAY", from_time: "09:00", till_time: "18:00", is_available: true });
+
+      const friday = availData.find((d: any) => d.day === "FRIDAY");
+      expect(friday).toEqual({ day: "FRIDAY", from_time: "09:00", till_time: "18:00", is_available: true });
+
+      // Weekend days: is_available false, falls back to scheduling defaults for times (since open/close are null)
+      const saturday = availData.find((d: any) => d.day === "SATURDAY");
+      expect(saturday).toEqual({ day: "SATURDAY", from_time: "08:00", till_time: "16:30", is_available: false });
+
+      const sunday = availData.find((d: any) => d.day === "SUNDAY");
+      expect(sunday).toEqual({ day: "SUNDAY", from_time: "08:00", till_time: "16:30", is_available: false });
     });
   });
 
