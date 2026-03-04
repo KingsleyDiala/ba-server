@@ -619,8 +619,8 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
         expect(response.status).toBe(200);
         const benefactor = response.body.find((b: any) => b.name === "Benefactor With Relations");
         expect(benefactor).toBeDefined();
-        expect(benefactor.branch).toBeDefined();
-        expect(benefactor.payment_method).toBeDefined();
+        expect(benefactor.branches).toBeDefined();
+        expect(benefactor.payment_methods).toBeDefined();
         expect(benefactor.students).toHaveLength(1);
       });
 
@@ -659,8 +659,8 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
         expect(response.body.id).toBe(id);
         expect(response.body.name).toBe("Single Benefactor");
         expect(response.body.students).toHaveLength(1);
-        expect(response.body.branch).toBeDefined();
-        expect(response.body.payment_method).toBeDefined();
+        expect(response.body.branches).toBeDefined();
+        expect(response.body.payment_methods).toBeDefined();
       });
 
       it("should return 404 for non-existent benefactor", async () => {
@@ -798,11 +798,10 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
       it("should soft delete single benefactor", async () => {
         const { id } = await createTestBenefactorDirect();
 
-        // Controller reads req.body.id (singular), validation expects ids (plural)
         const response = await request(app)
           .delete("/api/v1/fahrschule/benefactors")
           .set("Authorization", `Bearer ${adminAccessToken}`)
-          .send({ id: [id], ids: [id] });
+          .send({ ids: [id] });
 
         expect(response.status).toBe(200);
 
@@ -821,7 +820,7 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
         const response = await request(app)
           .delete("/api/v1/fahrschule/benefactors")
           .set("Authorization", `Bearer ${adminAccessToken}`)
-          .send({ id: [benefactor1.id, benefactor2.id], ids: [benefactor1.id, benefactor2.id] });
+          .send({ ids: [benefactor1.id, benefactor2.id] });
 
         expect(response.status).toBe(200);
 
@@ -839,7 +838,7 @@ describeIfDb("E2E: Benefactor Management CRUD Operations (Real Database)", () =>
         const response = await request(app)
           .delete("/api/v1/fahrschule/benefactors")
           .set("Authorization", `Bearer ${adminAccessToken}`)
-          .send({ id: ["NONEXIST01"], ids: ["NONEXIST01"] });
+          .send({ ids: ["NONEXIST01"] });
 
         expect(response.status).toBe(404);
       });

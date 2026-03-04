@@ -218,10 +218,10 @@ describeIfDb("E2E: File Upload Functionality (Real Database)", () => {
       "READ_USERS",
       "MANAGE_FAHRSCHULE",
       "READ_FAHRSCHULE",
-      "CREATE_FILES",
-      "READ_FILES",
-      "UPDATE_FILES",
-      "DELETE_FILES",
+      "CREATE_DOCUMENTS",
+      "READ_DOCUMENTS",
+      "UPDATE_DOCUMENTS",
+      "DELETE_DOCUMENTS",
     ];
 
     const permissionIds = await createOrGetPermissions(permissionNames);
@@ -290,7 +290,7 @@ describeIfDb("E2E: File Upload Functionality (Real Database)", () => {
     });
 
     // Only read permission
-    const permissionIds = await createOrGetPermissions(["READ_FILES"]);
+    const permissionIds = await createOrGetPermissions(["READ_DOCUMENTS"]);
 
     for (const permissionId of permissionIds) {
       try {

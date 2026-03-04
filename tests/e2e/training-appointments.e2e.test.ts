@@ -1766,10 +1766,10 @@ describeIfDb("E2E: Training Appointments (Real Database)", () => {
           city: "Berlin",
           postcode: "10115",
           balance: new Decimal(1000),
-          branch_id: testBranch.id,
-          payment_method_id: testPaymentMethod.id,
+          branches: { connect: [{ id: testBranch.id }] },
+          payment_methods: { connect: [{ id: testPaymentMethod.id }] },
           students: {
-            connect: { id: student.id },
+            connect: [{ id: student.id }],
           },
         },
       });

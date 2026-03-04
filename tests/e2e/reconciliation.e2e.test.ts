@@ -319,8 +319,8 @@ describeIfDb("E2E: Payment Reconciliation (Real Database)", () => {
         contact_person: "John Contact",
         status: "ACTIVE",
         balance: options.balance !== undefined ? new Decimal(options.balance) : new Decimal(0),
-        branch_id: options.branchId || testBranch.id,
-        payment_method_id: testPaymentMethodId,
+        branches: { connect: [{ id: options.branchId || testBranch.id }] },
+        payment_methods: { connect: [{ id: testPaymentMethodId }] },
       },
     });
     return benefactor;
