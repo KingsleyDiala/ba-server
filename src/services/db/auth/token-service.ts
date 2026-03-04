@@ -6,7 +6,7 @@ import prisma from "../../../prismaClient.js";
 import { env } from "../../../config/env.js";
 import { UnauthorizedError, NotFoundError } from "../../../middleware/appError.js";
 import { serviceMessages } from "../../../utils/service-translation-helper.js";
-import { Account, Session } from "@prisma/client";
+import { Account, Session, Prisma } from "@prisma/client";
 
 // Utility function to generate consistent device ID
 export function generateDeviceId(req: Request): string {
@@ -113,16 +113,21 @@ interface GenerateTokenOptions {
 /**
  * Generate access and refresh token pair
  * Mobile clients get 30-day refresh tokens, web clients get 6-hour tokens
+ *
+ * @param txClient - Optional Prisma transaction client for atomic operations.
+ *                   When provided, all DB queries run within the transaction.
  */
 export async function generateTokenPair(
   account_id: string,
   session_id: string,
-  options: GenerateTokenOptions = {}
+  options: GenerateTokenOptions = {},
+  txClient?: Prisma.TransactionClient
 ): Promise<TokenPair> {
+  const db = txClient || prisma;
   const { isMobile = false, tokenFamily } = options;
 
   // Get account details
-  const account = await prisma.account.findFirst({
+  const account = await db.account.findFirst({
     where: { id: account_id, deleted_at: null, is_active: true },
   });
 
@@ -178,7 +183,7 @@ export async function generateTokenPair(
   const refreshTokenExpiresAt = new Date(now.getTime() + refreshTokenExpiryMs);
 
   // Store refresh token in database with jti for revocation
-  await prisma.refreshToken.create({
+  await db.refreshToken.create({
     data: {
       token: refreshToken,
       account_id,
@@ -357,23 +362,29 @@ export async function refreshTokens(
       : REFRESH_TOKEN_EXPIRY_MS_WEB;
     const newSessionExpiry = new Date(Date.now() + refreshTokenExpiryMs);
 
-    // Revoke current refresh token (rotation) and extend session expiry
-    await Promise.all([
-      prisma.refreshToken.update({
+    // ATOMIC: Revoke old token, extend session, and create new token pair
+    // in a single transaction to prevent race conditions where a concurrent
+    // request sees "no active token" between revocation and creation.
+    return await prisma.$transaction(async tx => {
+      // Revoke current refresh token (rotation)
+      await tx.refreshToken.update({
         where: { id: refreshTokenRecord.id },
         data: { is_revoked: true },
-      }),
-      // Extend session expiry on each refresh (sliding window)
-      prisma.session.update({
+      });
+
+      // Extend session expiry (sliding window)
+      await tx.session.update({
         where: { id: session.id },
         data: { expires_at: newSessionExpiry },
-      }),
-    ]);
+      });
 
-    // Generate new token pair with same token family
-    return await generateTokenPair(payload.account_id, payload.session_id, {
-      tokenFamily: payload.token_family,
-      isMobile,
+      // Generate new token pair within the same transaction
+      return await generateTokenPair(
+        payload.account_id,
+        payload.session_id,
+        { isMobile, tokenFamily: payload.token_family },
+        tx
+      );
     });
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {

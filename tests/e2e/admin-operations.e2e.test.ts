@@ -87,6 +87,8 @@ describeIfDb("E2E: Admin Operations (Real Database)", () => {
     // Documents
     "READ_DOCUMENTS",
     "CREATE_DOCUMENTS",
+    // Schedule
+    "MANAGE_SCHEDULE",
     // Company Settings (handled by role, not permission)
     "MANAGE_COMPANY_SETTINGS",
   ];

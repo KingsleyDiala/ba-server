@@ -21,6 +21,9 @@ const mockPrisma = {
   student: {
     findUnique: jest.fn() as jest.Mock<any>,
   },
+  drivingInstructor: {
+    findUnique: jest.fn() as jest.Mock<any>,
+  },
   trainingProgress: {
     findFirst: jest.fn() as jest.Mock<any>,
     update: jest.fn() as jest.Mock<any>,
@@ -115,6 +118,11 @@ describe("Lesson Service - Chapter Validation", () => {
     jest.clearAllMocks();
     // Mock countSignedAttendances to return 0 by default (no signed attendances)
     (lessonAttendanceService.countSignedAttendances as jest.Mock<any>).mockResolvedValue(0);
+    // Default: instructor exists, is active, and has no expiry
+    (prisma.drivingInstructor.findUnique as jest.Mock<any>).mockResolvedValue({
+      status: "ACTIVE",
+      active_till: null,
+    });
   });
 
   describe("validateChaptersForCourse", () => {

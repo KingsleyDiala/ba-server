@@ -181,6 +181,7 @@ model Account {
   vehicle_maintenance_logs         VehicleMaintenanceLog[]
   vehicle_issue_reports_created    VehicleIssueReport[]           @relation("VehicleIssueReporter")
   vehicle_issue_reports_resolved   VehicleIssueReport[]           @relation("VehicleIssueResolver")
+  reviewed_leave_requests          LeaveRequest[]                 @relation("LeaveRequestReviewer")
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -373,6 +374,8 @@ model DrivingInstructor {
   exams                     StudentExam[]              @relation("InstructorExams")
   lesson_ratings            LessonRating[]
   student_notes             InstructorStudentNote[]
+  annual_vacation_days      Int                        @default(30)
+  leave_requests            LeaveRequest[]
 }
 
 model Student {
@@ -697,7 +700,7 @@ model Branch {
   late_cancellation_fee_percent Int                 @default(100)
   no_show_fee_percent           Int                 @default(100)
   owner_name                    String?             @db.VarChar(200)
-  benefactors                   Benefactor[]
+  benefactors                   Benefactor[]              @relation("BenefactorToBranch")
   instructors                   DrivingInstructor[]
   students                      Student[]
   courses                       TrainingCourse[]
@@ -1049,7 +1052,7 @@ model StudentPaymentMethod {
   archived_at         DateTime?           @db.Timestamp(6)
   is_active           Boolean             @default(true)
   updated_at          DateTime?           @updatedAt
-  benefactors         Benefactor[]
+  benefactors         Benefactor[]        @relation("BenefactorToPaymentMethod")
   credit_transactions CreditTransaction[]
   students            Student[]           @relation("StudentToStudentPaymentMethod")
 }
@@ -1067,9 +1070,7 @@ model Benefactor {
   archived_at                DateTime?                    @db.Timestamp(6)
   additional_address         String?                      @db.VarChar(80)
   balance                    Decimal                      @default(0.00) @db.Decimal(65, 2)
-  branch_id                  String
   name                       String                       @db.VarChar(50)
-  payment_method_id          String
   telephone_office           String?                      @db.VarChar(20)
   status                     String                       @default("Aktiv") @db.VarChar(20)
   paid                       Decimal?                     @default(0.00) @db.Decimal(65, 2)
@@ -1082,8 +1083,8 @@ model Benefactor {
   statement_email            String?                      @db.VarChar(100)
   vat_number                 String?                      @db.VarChar(30)
   credit_limit               Decimal?                     @default(2000.00) @db.Decimal(10, 2)
-  branch                     Branch                       @relation(fields: [branch_id], references: [id])
-  payment_method             StudentPaymentMethod         @relation(fields: [payment_method_id], references: [id])
+  branches                   Branch[]                     @relation("BenefactorToBranch")
+  payment_methods            StudentPaymentMethod[]       @relation("BenefactorToPaymentMethod")
   credit_transactions        CreditTransaction[]
   payer_appointments         TrainingAppointment[]        @relation("PayerBenefactor")
   invoice                    TrainingInvoice[]
@@ -1498,6 +1499,9 @@ model CompanySettings {
   sunday_is_open    Boolean @default(false)
   sunday_open_time  String? @db.VarChar(5)
   sunday_close_time String? @db.VarChar(5)
+
+  // Leave Request Settings
+  leave_types_requiring_approval String @default("[\"VACATION\",\"PERSONAL_DAY\"]") @db.VarChar(500)
 
   // Timestamps
   created_at DateTime  @default(now()) @db.Timestamp(6)
@@ -2292,6 +2296,31 @@ model BookingRequest {
   @@map("booking_requests")
 }
 
+model LeaveRequest {
+  id             String             @id @default(uuid()) @db.VarChar(36)
+  instructor_id  String
+  leave_type     BlockReason
+  start_date     DateTime           @db.Date
+  end_date       DateTime           @db.Date
+  total_days     Int
+  notes          String?            @db.VarChar(500)
+  status         LeaveRequestStatus @default(PENDING)
+  reviewer_id    String?
+  reviewer_notes String?            @db.VarChar(500)
+  responded_at   DateTime?          @db.Timestamp(6)
+  created_at     DateTime           @default(now()) @db.Timestamp(6)
+  updated_at     DateTime           @updatedAt @db.Timestamp(6)
+  deleted_at     DateTime?          @db.Timestamp(6)
+
+  instructor DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+  reviewer   Account?          @relation("LeaveRequestReviewer", fields: [reviewer_id], references: [id])
+
+  @@index([instructor_id, status])
+  @@index([instructor_id, start_date, end_date])
+  @@index([status, created_at])
+  @@map("leave_requests")
+}
+
 model CancellationRequest {
   id                  String                    @id @default(uuid()) @db.VarChar(36)
   appointment_id      String
@@ -2858,6 +2887,13 @@ enum BlockReason {
   EARLY_FINISH
   VEHICLE_UNAVAILABLE
   THEORY_ONLY
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
 }
 
 enum RejectionReason {

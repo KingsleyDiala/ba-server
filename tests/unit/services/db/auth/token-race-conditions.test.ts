@@ -33,24 +33,29 @@ jest.unstable_mockModule("../../../../../src/config/env.js", () => ({
 }));
 
 // Mock Prisma client
+const mockPrismaClient: Record<string, any> = {
+  account: {
+    findFirst: jest.fn(),
+  },
+  session: {
+    update: jest.fn(),
+    findFirst: jest.fn(),
+  },
+  refreshToken: {
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn(),
+    count: jest.fn().mockResolvedValue(0),
+  },
+};
+mockPrismaClient.$transaction = jest.fn().mockImplementation((cb: any) =>
+  typeof cb === "function" ? cb(mockPrismaClient) : Promise.resolve(cb)
+);
+
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   __esModule: true,
-  default: {
-    account: {
-      findFirst: jest.fn(),
-    },
-    session: {
-      update: jest.fn(),
-      findFirst: jest.fn(),
-    },
-    refreshToken: {
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
-      count: jest.fn().mockResolvedValue(0),
-    },
-  },
+  default: mockPrismaClient,
 }));
 
 // Import modules after mocking

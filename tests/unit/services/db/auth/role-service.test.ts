@@ -20,6 +20,7 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
     },
     accountRole: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
     },
@@ -189,32 +190,9 @@ describe("Role Service Tests", () => {
 
   describe("hasAccountRoles", () => {
     it("should return true if account has any of the required roles", async () => {
-      const mockRolesResponse = {
-        accountId: "account-1",
-        roles: [
-          { id: "role-1", name: "admin", permissions: [] },
-          { id: "role-2", name: "user", permissions: [] },
-        ],
-      };
-
-      prisma.account.findFirst.mockResolvedValue({
-        id: "account-1",
-        account_roles: [],
-      });
-
-      // Mock getAccountRolesService by mocking the account response
-      prisma.account.findFirst.mockResolvedValue({
-        id: "account-1",
-        account_roles: [
-          {
-            role: {
-              id: "role-1",
-              name: "admin",
-              permissions: [],
-            },
-          },
-        ],
-      });
+      prisma.accountRole.findMany.mockResolvedValue([
+        { role: { name: "admin" } },
+      ]);
 
       const result = await hasAccountRoles("account-1", ["admin", "moderator"]);
 
@@ -222,18 +200,9 @@ describe("Role Service Tests", () => {
     });
 
     it("should return false if account has none of the required roles", async () => {
-      prisma.account.findFirst.mockResolvedValue({
-        id: "account-1",
-        account_roles: [
-          {
-            role: {
-              id: "role-1",
-              name: "user",
-              permissions: [],
-            },
-          },
-        ],
-      });
+      prisma.accountRole.findMany.mockResolvedValue([
+        { role: { name: "user" } },
+      ]);
 
       const result = await hasAccountRoles("account-1", ["admin", "moderator"]);
 

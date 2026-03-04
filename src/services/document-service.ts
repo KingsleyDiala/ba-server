@@ -34,6 +34,7 @@ import {
   validateTipTapJSON,
   processTipTapTemplate,
   jsonToTipTapDocument,
+  convertTipTapToHTML,
   isHTMLTemplate,
   processHTMLTemplate,
 } from "../utils/tiptap-utils.js";
@@ -52,6 +53,7 @@ import {
   getKostenvoranschlagVariables,
 } from "../utils/document-variables.js";
 import { getAllSignaturePlaceholders } from "./pdf-signature-service.js";
+import { logger } from "../utils/logger.js";
 
 // S3 client (reusing existing configuration pattern)
 const s3Client = new S3Client({
@@ -3546,24 +3548,36 @@ export async function generateDocumentTemplatePreview(
     // Generate sample data for preview (only using user-provided sample data, no stored template variables)
     const sampleData = generateSampleDataForTemplate({}, options.sample_data || {});
 
-    // Render HTML content
+    // Render HTML content — for preview, fall back to raw HTML if Handlebars fails
+    // (templates may contain syntax like == that Handlebars doesn't support)
     let renderedContent: string;
-    try {
-      // Check if template is HTML format (e.g., Kostenvoranschlag)
-      if (isHTMLTemplate(templateContent)) {
-        // Process HTML template directly with Handlebars
+    if (isHTMLTemplate(templateContent)) {
+      try {
         renderedContent = processHTMLTemplate(templateContent as string, sampleData);
-      } else if (validateTipTapJSON(templateContent)) {
-        // Process TipTap JSON template
-        const tipTapDoc = jsonToTipTapDocument(templateContent);
-        renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
-      } else {
-        throw new Error("Invalid template format - must be HTML or TipTap JSON");
+      } catch (error) {
+        logger.warn(
+          "[DocumentPreview] Handlebars HTML processing failed, falling back to raw HTML",
+          {
+            error: error instanceof Error ? error.message : String(error),
+          }
+        );
+        renderedContent = templateContent as string;
       }
-    } catch (templateError) {
-      throw new BadRequestError(
-        `${sm.custom("document.template_processing_failed")}: ${templateError.message}`
-      );
+    } else if (validateTipTapJSON(templateContent)) {
+      const tipTapDoc = jsonToTipTapDocument(templateContent);
+      try {
+        renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
+      } catch (error) {
+        logger.warn(
+          "[DocumentPreview] Handlebars TipTap processing failed, falling back to raw HTML",
+          {
+            error: error instanceof Error ? error.message : String(error),
+          }
+        );
+        renderedContent = convertTipTapToHTML(tipTapDoc);
+      }
+    } else {
+      throw new BadRequestError(sm.custom("document.template_processing_failed"));
     }
 
     // Get layout configuration for logo support

@@ -189,6 +189,7 @@ jest.unstable_mockModule("../../../src/utils/tiptap-utils.js", () => ({
     `<html><body><div class="signature-placeholder" data-type="student" data-width="150" data-height="75"><div class="signature-label">Student Signature</div></div></body></html>`
   ),
   jsonToTipTapDocument: jest.fn().mockReturnValue({}),
+  convertTipTapToHTML: jest.fn().mockReturnValue("<html><body>Preview</body></html>"),
   isHTMLTemplate: jest.fn().mockReturnValue(false),
   processHTMLTemplate: jest.fn().mockReturnValue(
     `<html><body><div class="signature-placeholder" data-type="student" data-width="150" data-height="75"><div class="signature-label">Student Signature</div></div></body></html>`
@@ -1345,10 +1346,11 @@ describe("DocumentService", () => {
       ).rejects.toThrow(/not found/i);
     });
 
-    it("should throw BadRequestError when no active version", async () => {
+    it("should throw BadRequestError when no active version and no template content", async () => {
       mockPrisma.documentTemplate.findUnique.mockResolvedValue({
         ...mockTemplate,
         template_versions: [],
+        template_content: null,
       });
 
       await expect(

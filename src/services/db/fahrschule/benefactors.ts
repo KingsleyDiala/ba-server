@@ -2,8 +2,7 @@ import { Benefactor, Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { generateUniqueNumericalID } from "../auxFunctions.js";
-import { checkBranchExist } from "./branches.js";
-import { benefactorInclude } from "./include-objects.js";
+import { benefactorInclude, benefactorListInclude } from "./include-objects.js";
 import { serviceMessages, createServiceMessages } from "@/utils/service-translation-helper.js";
 
 function getMessages(language?: string) {
@@ -15,7 +14,7 @@ import { getCompanySettings } from "./companySettings.js";
 async function getAllBenefactors() {
   const record = await prisma.benefactor.findMany({
     where: { deleted_at: null },
-    include: benefactorInclude,
+    include: benefactorListInclude,
     orderBy: { name: "asc" },
   });
   return record;
@@ -31,8 +30,8 @@ async function getBenefactor({ id }: { id?: string }): Promise<Benefactor> {
   if (!benefactorExists) {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Benefactor"));
   }
-  const record = await prisma.benefactor.findUnique({
-    where: { id: id },
+  const record = await prisma.benefactor.findFirst({
+    where: { id: id, deleted_at: null },
     include: benefactorInclude,
   });
   return record;
@@ -48,8 +47,13 @@ export type CreateUpdateRequestBody = {
   telephone_office: string;
   email: string;
   info: string;
-  branch_id: string;
-  payment_method_id: string;
+  branch_ids: string[];
+  payment_method_ids: string[];
+  company_registration?: string | null;
+  contact_person?: string | null;
+  vat_number?: string | null;
+  send_monthly_statements?: boolean;
+  statement_email?: string | null;
 };
 
 // Create new benefactor
@@ -61,10 +65,25 @@ async function createBenefactor(data: CreateUpdateRequestBody & { students?: str
     throw new ConflictError(serviceMessages.validation.alreadyExists("Benefactor with this email"));
   }
 
-  if (data.branch_id) {
-    const branchExists = await checkBranchExist(data.branch_id);
-    if (!branchExists) {
+  // Validate all branch IDs exist (batched query)
+  if (data.branch_ids?.length) {
+    const existingBranches = await prisma.branch.findMany({
+      where: { id: { in: data.branch_ids }, deleted_at: null },
+      select: { id: true },
+    });
+    if (existingBranches.length !== data.branch_ids.length) {
       throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
+    }
+  }
+
+  // Validate all payment method IDs exist
+  if (data.payment_method_ids?.length) {
+    const existingMethods = await prisma.studentPaymentMethod.findMany({
+      where: { id: { in: data.payment_method_ids } },
+      select: { id: true },
+    });
+    if (existingMethods.length !== data.payment_method_ids.length) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Payment Method"));
     }
   }
 
@@ -82,20 +101,23 @@ async function createBenefactor(data: CreateUpdateRequestBody & { students?: str
   const companySettings = await getCompanySettings();
   const defaultCreditLimit = companySettings.default_benefactor_credit_limit;
 
-  // Create new benefactor object to be saved in database
-  const benefactor = {
-    ...data,
-    id: benefactorID,
-    credit_limit: defaultCreditLimit,
-  };
+  // Extract relation arrays before spreading scalar data
+  const { branch_ids, payment_method_ids, students, ...scalarData } = data;
+
   // Save to database
   const record = await prisma.benefactor.create({
     data: {
-      ...benefactor,
+      ...scalarData,
+      id: benefactorID,
+      credit_limit: defaultCreditLimit,
+      branches: {
+        connect: branch_ids.map((id: string) => ({ id })),
+      },
+      payment_methods: {
+        connect: payment_method_ids.map((id: string) => ({ id })),
+      },
       students: {
-        connect: data?.students?.map((studentId: string) => ({
-          id: studentId,
-        })),
+        connect: students?.map((studentId: string) => ({ id: studentId })),
       },
     },
     include: benefactorInclude,
@@ -125,7 +147,7 @@ async function createBenefactor(data: CreateUpdateRequestBody & { students?: str
         postal_code: record.postcode,
         country: null,
         birthday: null,
-        branch_id: record.branch_id,
+        branch_id: record.branches?.[0]?.id || null,
         company: record.name, // Use the full name as company for benefactors
       });
     })
@@ -144,17 +166,31 @@ async function updateBenefactor(
   id: string,
   data: CreateUpdateRequestBody & { students?: string[] }
 ) {
-  const recordExist = await checkBenefactorExist({ id: id });
+  const existingRecord = await prisma.benefactor.findFirst({
+    where: { id, deleted_at: null },
+  });
 
   // Throw error if benefactor doesn't exist
-  if (!recordExist) {
+  if (!existingRecord) {
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Benefactor"));
+  }
+
+  // Check email uniqueness if email is being changed
+  if (data.email && data.email !== existingRecord.email) {
+    const emailTaken = await prisma.benefactor.findFirst({
+      where: { email: data.email, deleted_at: null, id: { not: id } },
+    });
+    if (emailTaken) {
+      throw new ConflictError(
+        serviceMessages.validation.alreadyExists("Benefactor with this email")
+      );
+    }
   }
 
   if (data.students && data.students.length) {
     const students = (
       await prisma.student.findMany({
-        where: { id: { in: data.students } },
+        where: { id: { in: data.students }, deleted_at: null },
         select: { id: true },
       })
     ).map(x => x.id);
@@ -170,19 +206,43 @@ async function updateBenefactor(
     }
   }
 
-  if (data.branch_id) {
-    const branchExists = await checkBranchExist(data.branch_id);
-    if (!branchExists) {
+  // Validate all branch IDs exist (batched query)
+  if (data.branch_ids?.length) {
+    const existingBranches = await prisma.branch.findMany({
+      where: { id: { in: data.branch_ids }, deleted_at: null },
+      select: { id: true },
+    });
+    if (existingBranches.length !== data.branch_ids.length) {
       throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
     }
   }
 
+  // Validate all payment method IDs exist
+  if (data.payment_method_ids?.length) {
+    const existingMethods = await prisma.studentPaymentMethod.findMany({
+      where: { id: { in: data.payment_method_ids } },
+      select: { id: true },
+    });
+    if (existingMethods.length !== data.payment_method_ids.length) {
+      throw new NotFoundError(serviceMessages.validation.recordNotFound("Payment Method"));
+    }
+  }
+
+  // Extract relation arrays before spreading scalar data
+  const { branch_ids, payment_method_ids, students, ...safeData } = data;
+
   const record = await prisma.benefactor.update({
     where: { id: id },
     data: {
-      ...data,
+      ...safeData,
+      ...(branch_ids !== undefined && {
+        branches: { set: branch_ids.map((id: string) => ({ id })) },
+      }),
+      ...(payment_method_ids !== undefined && {
+        payment_methods: { set: payment_method_ids.map((id: string) => ({ id })) },
+      }),
       students: {
-        set: data?.students?.map((classId: string) => ({ id: classId })),
+        set: data?.students?.map((studentId: string) => ({ id: studentId })),
       },
     },
     include: benefactorInclude,
@@ -287,9 +347,15 @@ async function checkBenefactorExist({
   id?: string;
   email?: string;
 }): Promise<boolean> {
+  const conditions: Prisma.BenefactorWhereInput[] = [];
+  if (id !== undefined) conditions.push({ id });
+  if (email !== undefined) conditions.push({ email });
+  if (conditions.length === 0) return false;
+
   const record = await prisma.benefactor.findFirst({
     where: {
-      OR: [{ id: id }, { email: email }],
+      deleted_at: null,
+      OR: conditions,
     },
   });
 

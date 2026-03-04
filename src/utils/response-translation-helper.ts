@@ -504,6 +504,7 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
         accessDenied: () => tError("auth.access_denied"),
         mobileAccessDisabled: () => tError("auth.mobile_access_disabled"),
         mobileFeatureDisabled: () => tError("auth.mobile_feature_disabled"),
+        contractExpired: () => tError("auth.contract_expired"),
         roleMismatch: (expected: string, actual: string) =>
           tError("auth.role_mismatch", { expected, actual }),
         noPassword: () => tError("auth.no_password"),

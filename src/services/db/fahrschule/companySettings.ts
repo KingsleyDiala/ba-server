@@ -82,6 +82,8 @@ export type CompanySettingsData = {
   scheduling_minimum_notice_hours?: number;
   // Security Settings
   two_factor_enforcement?: "OPTIONAL" | "REQUIRED_ALL";
+  // Leave Management
+  leave_types_requiring_approval?: string | null;
   // Opening Hours
   monday_is_open?: boolean;
   monday_open_time?: string | null;

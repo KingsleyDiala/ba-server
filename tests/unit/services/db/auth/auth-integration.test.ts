@@ -76,42 +76,46 @@ jest.unstable_mockModule("../../../../../src/services/db/auth/security-logging-s
 }));
 
 // Mock Prisma
+const prismaObj: Record<string, any> = {
+  account: {
+    findFirst: jest.fn(),
+    findUnique: jest.fn(),
+    update: jest.fn(),
+  },
+  session: {
+    create: jest.fn(),
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn(),
+  },
+  refreshToken: {
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn(),
+    deleteMany: jest.fn(),
+  },
+  deviceSession: {
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+  },
+  loginLog: {
+    create: jest.fn(),
+    count: jest.fn(),
+  },
+  twoFactorSecret: {
+    findUnique: jest.fn(),
+  },
+};
+prismaObj.$transaction = jest.fn().mockImplementation((cb: any) =>
+  typeof cb === "function" ? cb(prismaObj) : Promise.resolve(cb)
+);
+
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   __esModule: true,
-  default: {
-    account: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-    session: {
-      create: jest.fn(),
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
-    },
-    refreshToken: {
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
-      deleteMany: jest.fn(),
-    },
-    deviceSession: {
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-    },
-    loginLog: {
-      create: jest.fn(),
-      count: jest.fn(),
-    },
-    twoFactorSecret: {
-      findUnique: jest.fn(),
-    },
-    $transaction: jest.fn().mockImplementation((ops: any[]) => Promise.resolve(ops)),
-  },
+  default: prismaObj,
 }));
 
 // Import modules after mocking

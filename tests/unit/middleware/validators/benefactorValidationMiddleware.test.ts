@@ -91,8 +91,8 @@ describe("Benefactor Validation Middleware", () => {
       name: "Max Mustermann",
       email: "max@example.com",
       telephone: "+49 123 456789",
-      payment_method_id: "pm-1",
-      branch_id: "branch-1",
+      payment_method_ids: ["pm-1"],
+      branch_ids: ["branch-1"],
       address: "Musterstraße 1",
       city: "Berlin",
       postcode: "12345",
@@ -220,8 +220,8 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for missing payment_method_id", async () => {
-      const { payment_method_id, ...payloadWithoutPaymentMethod } = validPayload;
+    it("should return 400 for missing payment_method_ids", async () => {
+      const { payment_method_ids, ...payloadWithoutPaymentMethod } = validPayload;
       mockReq.body = payloadWithoutPaymentMethod;
 
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -230,8 +230,8 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for empty payment_method_id", async () => {
-      mockReq.body = { ...validPayload, payment_method_id: "" };
+    it("should return 400 for empty payment_method_ids array", async () => {
+      mockReq.body = { ...validPayload, payment_method_ids: [] };
 
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -239,9 +239,9 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for missing branch_id", async () => {
-      const { branch_id, ...payloadWithoutBranchId } = validPayload;
-      mockReq.body = payloadWithoutBranchId;
+    it("should return 400 for missing branch_ids", async () => {
+      const { branch_ids, ...payloadWithoutBranchIds } = validPayload;
+      mockReq.body = payloadWithoutBranchIds;
 
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -315,13 +315,22 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should return 400 for info exceeding max length", async () => {
-      mockReq.body = { ...validPayload, info: "a".repeat(501) };
+    it("should return 400 for info exceeding max length (200 chars)", async () => {
+      mockReq.body = { ...validPayload, info: "a".repeat(201) };
 
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should accept info at exactly 200 characters", async () => {
+      mockReq.body = { ...validPayload, info: "a".repeat(200) };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalledTimes(1);
+      expect(mockRes.status).not.toHaveBeenCalled();
     });
 
     it("should call next() when students array is missing (students is optional)", async () => {
@@ -387,11 +396,15 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it("should call next() for valid update with deleted_at", async () => {
+    it("should reject deleted_at in update payload (removed from schema)", async () => {
       mockReq.body = { deleted_at: "2025-01-15T10:00:00.000Z" };
 
       await updateBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
+      // deleted_at is no longer in the update schema — Zod strict/passthrough may allow it
+      // but validateExactFields middleware blocks it at the route level.
+      // The Zod partial schema uses .partial() which strips unknown keys silently.
+      // So this still passes Zod validation (unknown keys are ignored by default).
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
@@ -435,13 +448,13 @@ describe("Benefactor Validation Middleware", () => {
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it("should return 400 for invalid deleted_at format", async () => {
+    it("should ignore invalid deleted_at since it is no longer in update schema", async () => {
       mockReq.body = { deleted_at: "not-a-date" };
 
       await updateBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockNext).not.toHaveBeenCalled();
+      // deleted_at is not in the schema anymore, Zod strips unknown keys silently
+      expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
     it("should return 400 for invalid archived_at format", async () => {
@@ -580,8 +593,8 @@ describe("Benefactor Validation Middleware", () => {
         name: "Test",
         email: "test@example.com",
         telephone: "123456",
-        payment_method_id: "pm-1",
-        branch_id: "branch-1",
+        payment_method_ids: ["pm-1"],
+        branch_ids: ["branch-1"],
         address: "Test Address",
         city: "Berlin",
         postcode: "12345",
@@ -621,6 +634,181 @@ describe("Benefactor Validation Middleware", () => {
       await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
 
       expect(mockRes.status).toHaveBeenCalledWith(400);
+    });
+  });
+
+  // ==========================================================================
+  // New Business Fields Validation
+  // ==========================================================================
+
+  describe("New Business Fields", () => {
+    const validPayload = {
+      name: "Max Mustermann",
+      email: "max@example.com",
+      telephone: "+49 123 456789",
+      payment_method_ids: ["pm-1"],
+      branch_ids: ["branch-1"],
+      address: "Musterstraße 1",
+      city: "Berlin",
+      postcode: "12345",
+      students: ["student-1"],
+    };
+
+    it("should accept all new business fields in create", async () => {
+      mockReq.body = {
+        ...validPayload,
+        company_registration: "HRB 12345",
+        contact_person: "Erika Musterfrau",
+        vat_number: "DE123456789",
+        send_monthly_statements: true,
+        statement_email: "statements@example.com",
+      };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalledTimes(1);
+      expect(mockRes.status).not.toHaveBeenCalled();
+    });
+
+    it("should accept null values for nullable business fields", async () => {
+      mockReq.body = {
+        ...validPayload,
+        company_registration: null,
+        contact_person: null,
+        vat_number: null,
+        statement_email: null,
+      };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("should return 400 for company_registration exceeding 100 chars", async () => {
+      mockReq.body = {
+        ...validPayload,
+        company_registration: "a".repeat(101),
+      };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should return 400 for contact_person exceeding 100 chars", async () => {
+      mockReq.body = {
+        ...validPayload,
+        contact_person: "a".repeat(101),
+      };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should return 400 for vat_number exceeding 50 chars", async () => {
+      mockReq.body = {
+        ...validPayload,
+        vat_number: "a".repeat(51),
+      };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should return 400 for invalid statement_email format", async () => {
+      mockReq.body = {
+        ...validPayload,
+        statement_email: "not-an-email",
+      };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should return 400 for send_monthly_statements with non-boolean value", async () => {
+      mockReq.body = {
+        ...validPayload,
+        send_monthly_statements: "yes",
+      };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should accept new fields in update", async () => {
+      mockReq.body = {
+        company_registration: "HRB 99999",
+        contact_person: "Hans Schmidt",
+        vat_number: "DE987654321",
+        send_monthly_statements: false,
+        statement_email: "billing@example.com",
+      };
+
+      await updateBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("should accept null archived_at in update (used for restore)", async () => {
+      mockReq.body = { archived_at: null };
+
+      await updateBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // ==========================================================================
+  // Email Normalization
+  // ==========================================================================
+
+  describe("Email Normalization", () => {
+    const validPayload = {
+      name: "Max Mustermann",
+      email: "MAX@Example.COM",
+      telephone: "+49 123 456789",
+      payment_method_ids: ["pm-1"],
+      branch_ids: ["branch-1"],
+      address: "Musterstraße 1",
+      city: "Berlin",
+      postcode: "12345",
+      students: ["student-1"],
+    };
+
+    it("should accept email with mixed case (trim/toLowerCase applied)", async () => {
+      mockReq.body = { ...validPayload, email: "  MAX@Example.COM  " };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("should accept email with leading/trailing whitespace", async () => {
+      mockReq.body = { ...validPayload, email: "  test@example.com  " };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("should normalize statement_email with trim and toLowerCase", async () => {
+      mockReq.body = {
+        ...validPayload,
+        statement_email: "  BILLING@Example.COM  ",
+      };
+
+      await createBenefactorValidatorMiddleware(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -218,7 +218,7 @@ describe("Benefactor Config Controller Tests", () => {
       mockReq.params = { studentId: "student-1" };
       mockReq.body = {
         line_item: {
-          amount: 100,
+          line_total: 100,
           category: "THEORY",
         },
       };
@@ -238,7 +238,8 @@ describe("Benefactor Config Controller Tests", () => {
 
       expect(benefactorService.calculateBenefactorCoverage).toHaveBeenCalledWith(
         "student-1",
-        mockReq.body.line_item
+        new Decimal(100),
+        "THEORY"
       );
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
@@ -248,7 +249,7 @@ describe("Benefactor Config Controller Tests", () => {
 
     it("should calculate when no benefactor coverage", async () => {
       mockReq.params = { studentId: "student-1" };
-      mockReq.body = { line_item: { amount: 100 } };
+      mockReq.body = { line_item: { line_total: 100, category: undefined } };
 
       benefactorService.calculateBenefactorCoverage.mockResolvedValue([]);
 

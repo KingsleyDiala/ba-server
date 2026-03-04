@@ -303,7 +303,7 @@ describe("Benefactor Controller", () => {
   describe("deleteBenefactor", () => {
     it("should delete benefactors and return success message", async () => {
       const { req, res, next } = createMockReqRes({
-        body: { id: ["benefactor-1", "benefactor-2"] },
+        body: { ids: ["benefactor-1", "benefactor-2"] },
       });
 
       (benefactorService.deleteBenefactors as jest.Mock).mockResolvedValue({ count: 2 });
@@ -324,7 +324,7 @@ describe("Benefactor Controller", () => {
 
     it("should delete single benefactor", async () => {
       const { req, res, next } = createMockReqRes({
-        body: { id: ["benefactor-1"] },
+        body: { ids: ["benefactor-1"] },
       });
 
       (benefactorService.deleteBenefactors as jest.Mock).mockResolvedValue({ count: 1 });
@@ -337,7 +337,7 @@ describe("Benefactor Controller", () => {
 
     it("should call next with error when service throws", async () => {
       const { req, res, next } = createMockReqRes({
-        body: { id: ["benefactor-1"] },
+        body: { ids: ["benefactor-1"] },
       });
       const error = new Error("Database error");
 

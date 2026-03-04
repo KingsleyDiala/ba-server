@@ -31,10 +31,10 @@ describe("include-objects", () => {
 
     it("should include benefactors with nested includes", () => {
       const benefactorsInclude = studentInclude.benefactors as {
-        include: { branch: boolean; payment_method: boolean; credit_transactions: boolean };
+        include: { branches: boolean; payment_methods: boolean; credit_transactions: boolean };
       };
-      expect(benefactorsInclude.include.branch).toBe(true);
-      expect(benefactorsInclude.include.payment_method).toBe(true);
+      expect(benefactorsInclude.include.branches).toBe(true);
+      expect(benefactorsInclude.include.payment_methods).toBe(true);
       expect(benefactorsInclude.include.credit_transactions).toBe(true);
     });
 
@@ -151,8 +151,8 @@ describe("include-objects", () => {
   // benefactorInclude tests
   // ==========================================================================
   describe("benefactorInclude", () => {
-    it("should include branch", () => {
-      expect(benefactorInclude.branch).toBe(true);
+    it("should include branches", () => {
+      expect(benefactorInclude.branches).toBe(true);
     });
 
     it("should include students with studentInclude", () => {
@@ -165,8 +165,8 @@ describe("include-objects", () => {
       expect(studentsInclude.include).toBe(studentInclude);
     });
 
-    it("should include payment_method", () => {
-      expect(benefactorInclude.payment_method).toBe(true);
+    it("should include payment_methods", () => {
+      expect(benefactorInclude.payment_methods).toBe(true);
     });
 
     it("should include credit_transactions with invoice and student", () => {

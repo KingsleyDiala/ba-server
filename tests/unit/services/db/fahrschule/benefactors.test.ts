@@ -32,6 +32,10 @@ const mockPrisma = {
   },
   branch: {
     findUnique: jest.fn(),
+    findMany: jest.fn(),
+  },
+  studentPaymentMethod: {
+    findMany: jest.fn(),
   },
   companySettings: {
     findFirst: jest.fn(),
@@ -98,15 +102,20 @@ jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySetti
 // Mock include objects
 jest.unstable_mockModule("../../../../../src/services/db/fahrschule/include-objects.js", () => ({
   benefactorInclude: {
-    branch: true,
+    branches: true,
     students: {
       where: { deleted_at: null },
     },
-    payment_method: true,
+    payment_methods: true,
     credit_transactions: {
       where: { deleted_at: null },
       orderBy: { created_at: "desc" },
     },
+  },
+  benefactorListInclude: {
+    branches: { select: { id: true, name: true } },
+    students: { where: { deleted_at: null }, select: { id: true, first_name: true, last_name: true } },
+    payment_methods: { select: { id: true, name: true } },
   },
 }));
 
@@ -124,13 +133,11 @@ describe("BenefactorService", () => {
     telephone_office: "+49987654321",
     email: "max@example.com",
     info: "Test benefactor",
-    branch_id: "branch-1",
-    payment_method_id: "payment-1",
     credit_limit: new Decimal(2000),
     deleted_at: null,
-    branch: { id: "branch-1", name: "Main Branch" },
+    branches: [{ id: "branch-1", name: "Main Branch" }],
     students: [],
-    payment_method: { id: "payment-1", name: "Bank Transfer" },
+    payment_methods: [{ id: "payment-1", name: "Bank Transfer" }],
     credit_transactions: [],
   };
 
@@ -148,8 +155,24 @@ describe("BenefactorService", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Reset mock implementations to clear any leftover mockResolvedValueOnce queue
+    mockPrisma.benefactor.findMany.mockReset();
+    mockPrisma.benefactor.findFirst.mockReset();
+    mockPrisma.benefactor.findUnique.mockReset();
+    mockPrisma.benefactor.create.mockReset();
+    mockPrisma.benefactor.update.mockReset();
+    mockPrisma.benefactor.updateMany.mockReset();
+    mockPrisma.student.findMany.mockReset();
+    mockPrisma.student.count.mockReset();
+    mockPrisma.trainingInvoice.count.mockReset();
+    mockPrisma.branch.findUnique.mockReset();
+    mockPrisma.branch.findMany.mockReset();
+    mockPrisma.studentPaymentMethod.findMany.mockReset();
     mockGetCompanySettings.mockResolvedValue(mockCompanySettings);
     mockCheckBranchExist.mockResolvedValue(true);
+    // Default: all branch IDs and payment method IDs are valid
+    mockPrisma.branch.findMany.mockResolvedValue([{ id: "branch-1" }]);
+    mockPrisma.studentPaymentMethod.findMany.mockResolvedValue([{ id: "payment-1" }]);
   });
 
   // ===========================================================================
@@ -210,15 +233,18 @@ describe("BenefactorService", () => {
   // getBenefactor Tests
   // ===========================================================================
   describe("getBenefactor", () => {
-    it("should return a benefactor by ID", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
-      mockPrisma.benefactor.findUnique.mockResolvedValue(mockBenefactor);
+    it("should return a benefactor by ID using findFirst with deleted_at filter", async () => {
+      // checkBenefactorExist call
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // checkBenefactorExist
+        .mockResolvedValueOnce(mockBenefactor); // findFirst with deleted_at: null
 
       const result = await benefactorService.getBenefactor({ id: "benefactor-1" });
 
       expect(result).toEqual(mockBenefactor);
-      expect(mockPrisma.benefactor.findUnique).toHaveBeenCalledWith({
-        where: { id: "benefactor-1" },
+      // Second findFirst call should use deleted_at: null filter
+      expect(mockPrisma.benefactor.findFirst).toHaveBeenCalledWith({
+        where: { id: "benefactor-1", deleted_at: null },
         include: expect.any(Object),
       });
     });
@@ -239,13 +265,25 @@ describe("BenefactorService", () => {
       );
     });
 
+    it("should not return soft-deleted benefactors", async () => {
+      // checkBenefactorExist returns true (record exists but may be soft-deleted check is separate)
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // checkBenefactorExist finds it
+        .mockResolvedValueOnce(null); // findFirst with deleted_at: null returns nothing
+
+      // This should still return null (the record is soft-deleted)
+      const result = await benefactorService.getBenefactor({ id: "benefactor-1" });
+      expect(result).toBeNull();
+    });
+
     it("should include all related data in response", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
-      mockPrisma.benefactor.findUnique.mockResolvedValue(mockBenefactor);
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // checkBenefactorExist
+        .mockResolvedValueOnce(mockBenefactor); // findFirst
 
       await benefactorService.getBenefactor({ id: "benefactor-1" });
 
-      expect(mockPrisma.benefactor.findUnique).toHaveBeenCalledWith(
+      expect(mockPrisma.benefactor.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           include: expect.any(Object),
         })
@@ -267,8 +305,8 @@ describe("BenefactorService", () => {
       telephone_office: "+49444555666",
       email: "new@example.com",
       info: "New benefactor info",
-      branch_id: "branch-1",
-      payment_method_id: "payment-1",
+      branch_ids: ["branch-1"],
+      payment_method_ids: ["payment-1"],
     };
 
     it("should create a new benefactor successfully", async () => {
@@ -294,9 +332,10 @@ describe("BenefactorService", () => {
 
     it("should throw NotFoundError when branch does not exist", async () => {
       mockPrisma.benefactor.findFirst.mockResolvedValue(null);
-      mockCheckBranchExist.mockRejectedValue(new Error("Branch not found"));
+      // Branch validation now uses batch query - return empty array to simulate missing branch
+      mockPrisma.branch.findMany.mockResolvedValue([]);
 
-      await expect(benefactorService.createBenefactor(createData)).rejects.toThrow();
+      await expect(benefactorService.createBenefactor(createData)).rejects.toThrow(/not found/i);
     });
 
     it("should generate unique ID for new benefactor", async () => {
@@ -364,14 +403,63 @@ describe("BenefactorService", () => {
       expect(capturedCreateData.students.connect).toEqual([]);
     });
 
-    it("should create benefactor without branch_id", async () => {
+    it("should create benefactor without branch_ids", async () => {
       mockPrisma.benefactor.findFirst.mockResolvedValue(null);
       mockPrisma.benefactor.create.mockResolvedValue(mockBenefactor);
 
-      const dataWithoutBranch = { ...createData, branch_id: "" };
+      const dataWithoutBranch = { ...createData, branch_ids: [] };
       await benefactorService.createBenefactor(dataWithoutBranch);
 
-      expect(mockCheckBranchExist).not.toHaveBeenCalled();
+      // With empty branch_ids, branch.findMany should not be called for validation
+      expect(mockPrisma.branch.findMany).not.toHaveBeenCalled();
+    });
+
+    it("should pass new business fields to Prisma create", async () => {
+      mockPrisma.benefactor.findFirst.mockResolvedValue(null);
+
+      let capturedCreateData: any;
+      mockPrisma.benefactor.create.mockImplementation(args => {
+        capturedCreateData = args.data;
+        return mockBenefactor;
+      });
+
+      await benefactorService.createBenefactor({
+        ...createData,
+        company_registration: "HRB 12345",
+        contact_person: "Erika Musterfrau",
+        vat_number: "DE123456789",
+        send_monthly_statements: true,
+        statement_email: "statements@example.com",
+      });
+
+      expect(capturedCreateData.company_registration).toBe("HRB 12345");
+      expect(capturedCreateData.contact_person).toBe("Erika Musterfrau");
+      expect(capturedCreateData.vat_number).toBe("DE123456789");
+      expect(capturedCreateData.send_monthly_statements).toBe(true);
+      expect(capturedCreateData.statement_email).toBe("statements@example.com");
+    });
+
+    it("should handle null values for new business fields", async () => {
+      mockPrisma.benefactor.findFirst.mockResolvedValue(null);
+
+      let capturedCreateData: any;
+      mockPrisma.benefactor.create.mockImplementation(args => {
+        capturedCreateData = args.data;
+        return mockBenefactor;
+      });
+
+      await benefactorService.createBenefactor({
+        ...createData,
+        company_registration: null,
+        contact_person: null,
+        vat_number: null,
+        statement_email: null,
+      });
+
+      expect(capturedCreateData.company_registration).toBeNull();
+      expect(capturedCreateData.contact_person).toBeNull();
+      expect(capturedCreateData.vat_number).toBeNull();
+      expect(capturedCreateData.statement_email).toBeNull();
     });
   });
 
@@ -389,12 +477,14 @@ describe("BenefactorService", () => {
       telephone_office: "+49111222333",
       email: "updated@example.com",
       info: "Updated info",
-      branch_id: "branch-1",
-      payment_method_id: "payment-1",
+      branch_ids: ["branch-1"],
+      payment_method_ids: ["payment-1"],
     };
 
     it("should update benefactor successfully", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // existence check
+        .mockResolvedValueOnce(null); // email uniqueness check - no conflict
       mockPrisma.benefactor.update.mockResolvedValue({
         ...mockBenefactor,
         ...updateData,
@@ -419,7 +509,9 @@ describe("BenefactorService", () => {
     });
 
     it("should validate and update students when provided", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // existence check
+        .mockResolvedValueOnce(null); // email uniqueness check - no conflict
       mockPrisma.student.findMany.mockResolvedValue([
         { id: "student-1" },
         { id: "student-2" },
@@ -432,13 +524,15 @@ describe("BenefactorService", () => {
       });
 
       expect(mockPrisma.student.findMany).toHaveBeenCalledWith({
-        where: { id: { in: ["student-1", "student-2"] } },
+        where: { id: { in: ["student-1", "student-2"] }, deleted_at: null },
         select: { id: true },
       });
     });
 
     it("should throw NotFoundError when student IDs are invalid", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // existence check
+        .mockResolvedValueOnce(null); // email uniqueness check - no conflict
       mockPrisma.student.findMany.mockResolvedValue([{ id: "student-1" }]);
 
       await expect(
@@ -450,16 +544,21 @@ describe("BenefactorService", () => {
     });
 
     it("should throw NotFoundError when branch does not exist", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
-      mockCheckBranchExist.mockRejectedValue(new Error("Branch not found"));
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // existence check
+        .mockResolvedValueOnce(null); // email uniqueness check - no conflict
+      // Branch validation now uses batch query - return empty array to simulate missing branch
+      mockPrisma.branch.findMany.mockResolvedValue([]);
 
       await expect(
         benefactorService.updateBenefactor("benefactor-1", updateData)
-      ).rejects.toThrow();
+      ).rejects.toThrow(/not found/i);
     });
 
     it("should set students using set operation", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // existence check
+        .mockResolvedValueOnce(null); // email uniqueness check - no conflict
       mockPrisma.student.findMany.mockResolvedValue([{ id: "student-1" }]);
 
       let capturedUpdateData: any;
@@ -477,7 +576,9 @@ describe("BenefactorService", () => {
     });
 
     it("should handle empty students array", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // existence check
+        .mockResolvedValueOnce(null); // email uniqueness check - no conflict
       mockPrisma.benefactor.update.mockResolvedValue(mockBenefactor);
 
       await benefactorService.updateBenefactor("benefactor-1", {
@@ -488,16 +589,19 @@ describe("BenefactorService", () => {
       expect(mockPrisma.student.findMany).not.toHaveBeenCalled();
     });
 
-    it("should update without branch validation when branch_id is empty", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(mockBenefactor);
+    it("should update without branch validation when branch_ids is empty", async () => {
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(mockBenefactor) // existence check
+        .mockResolvedValueOnce(null); // email uniqueness check - no conflict
       mockPrisma.benefactor.update.mockResolvedValue(mockBenefactor);
 
       await benefactorService.updateBenefactor("benefactor-1", {
         ...updateData,
-        branch_id: "",
+        branch_ids: [],
       });
 
-      expect(mockCheckBranchExist).not.toHaveBeenCalled();
+      // With empty branch_ids, branch.findMany should not be called for validation
+      expect(mockPrisma.branch.findMany).not.toHaveBeenCalled();
     });
   });
 
@@ -624,9 +728,11 @@ describe("BenefactorService", () => {
       const result = await benefactorService.checkBenefactorExist({ id: "benefactor-1" });
 
       expect(result).toBe(true);
+      // Should only include id condition (no undefined email)
       expect(mockPrisma.benefactor.findFirst).toHaveBeenCalledWith({
         where: {
-          OR: [{ id: "benefactor-1" }, { email: undefined }],
+          deleted_at: null,
+          OR: [{ id: "benefactor-1" }],
         },
       });
     });
@@ -637,9 +743,11 @@ describe("BenefactorService", () => {
       const result = await benefactorService.checkBenefactorExist({ email: "max@example.com" });
 
       expect(result).toBe(true);
+      // Should only include email condition (no undefined id)
       expect(mockPrisma.benefactor.findFirst).toHaveBeenCalledWith({
         where: {
-          OR: [{ id: undefined }, { email: "max@example.com" }],
+          deleted_at: null,
+          OR: [{ email: "max@example.com" }],
         },
       });
     });
@@ -662,17 +770,29 @@ describe("BenefactorService", () => {
 
       expect(mockPrisma.benefactor.findFirst).toHaveBeenCalledWith({
         where: {
+          deleted_at: null,
           OR: [{ id: "benefactor-1" }, { email: "max@example.com" }],
         },
       });
     });
 
-    it("should return false with empty search criteria", async () => {
-      mockPrisma.benefactor.findFirst.mockResolvedValue(null);
-
+    it("should return false with empty search criteria without calling DB", async () => {
       const result = await benefactorService.checkBenefactorExist({});
 
       expect(result).toBe(false);
+      // Should NOT call findFirst when no conditions are provided
+      expect(mockPrisma.benefactor.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("should return false when both id and email are explicitly undefined", async () => {
+      const result = await benefactorService.checkBenefactorExist({
+        id: undefined,
+        email: undefined,
+      });
+
+      expect(result).toBe(false);
+      // Should NOT call findFirst — no valid conditions to build
+      expect(mockPrisma.benefactor.findFirst).not.toHaveBeenCalled();
     });
   });
 
@@ -698,15 +818,19 @@ describe("BenefactorService", () => {
         telephone_office: "+49987654321",
         email: "test@example.com",
         info: "Test info",
-        branch_id: "branch-1",
-        payment_method_id: "payment-1",
+        branch_ids: ["branch-1"],
+        payment_method_ids: ["payment-1"],
       };
 
       const created = await benefactorService.createBenefactor(createData);
       expect(created.id).toBeDefined();
 
+      // Reset findFirst mock before update phase
+      mockPrisma.benefactor.findFirst.mockReset();
       // Update with students
-      mockPrisma.benefactor.findFirst.mockResolvedValue(created);
+      mockPrisma.benefactor.findFirst
+        .mockResolvedValueOnce(created) // existence check
+        .mockResolvedValueOnce(null); // email uniqueness check - no conflict
       mockPrisma.student.findMany.mockResolvedValue([{ id: "student-1" }]);
       mockPrisma.benefactor.update.mockResolvedValue({
         ...created,
@@ -738,8 +862,8 @@ describe("BenefactorService", () => {
         telephone_office: "+49987654321",
         email: "unique@example.com",
         info: "Info",
-        branch_id: "branch-1",
-        payment_method_id: "payment-1",
+        branch_ids: ["branch-1"],
+        payment_method_ids: ["payment-1"],
       });
 
       expect(result.additional_address).toBeNull();
@@ -764,8 +888,8 @@ describe("BenefactorService", () => {
         telephone_office: "+49987654321",
         email: "unique@example.com",
         info: "Info",
-        branch_id: "branch-1",
-        payment_method_id: "payment-1",
+        branch_ids: ["branch-1"],
+        payment_method_ids: ["payment-1"],
       });
 
       // Should have called findFirst at least 3 times

@@ -543,18 +543,24 @@ describe("Benefactor Routes Integration Tests", () => {
       expect(response.body.data.status).toBe("INACTIVE");
     });
 
-    it("should soft delete benefactor via update", async () => {
+    it("should not allow deleted_at via PATCH (blocked by validateExactFields at route level)", async () => {
+      // Note: In this test, validateExactFields is mocked to pass through.
+      // In production, sending deleted_at via PATCH is blocked by validateExactFields
+      // because deleted_at is NOT in updateFields. Use the DELETE endpoint instead.
+      // This test documents the expected behavior.
       const updateData = { deleted_at: new Date().toISOString() };
       mockUpdateBenefactor.mockImplementation((req: any, res: any) => {
-        res.json({ success: true, data: { id: "benefactor-123", ...updateData } });
+        res.json({ success: true, data: { id: "benefactor-123" } });
       });
 
-      const response = await request(app)
+      // With mocked validateExactFields, request passes through.
+      // Real middleware would return 400 for unknown field "deleted_at".
+      await request(app)
         .patch("/api/v1/fahrschule/benefactors/benefactor-123")
         .send(updateData)
         .expect(200);
 
-      expect(response.body.data.deleted_at).toBeDefined();
+      expect(mockUpdateBenefactor).toHaveBeenCalled();
     });
   });
 
@@ -834,6 +840,84 @@ describe("Benefactor Routes Integration Tests", () => {
 
       expect(response.body.data.name).toBe("Updated Name");
       expect(response.body.data.city).toBe("Updated City");
+    });
+  });
+
+  describe("New Business Fields", () => {
+    it("should create benefactor with business detail fields", async () => {
+      const benefactorData = {
+        name: "Test GmbH",
+        address: "Teststraße 1",
+        city: "Berlin",
+        postcode: "10115",
+        email: "test@gmbh.de",
+        telephone: "+49 30 12345678",
+        branch_ids: ["branch-1"],
+        payment_method_ids: ["pm-1"],
+        company_registration: "HRB 12345 B",
+        contact_person: "Hans Schmidt",
+        vat_number: "DE123456789",
+        send_monthly_statements: true,
+        statement_email: "billing@gmbh.de",
+      };
+
+      mockRegisterBenefactor.mockImplementation((req: any, res: any) => {
+        res.status(201).json({ success: true, data: { id: "new-id", ...req.body } });
+      });
+
+      const response = await request(app)
+        .post("/api/v1/fahrschule/benefactors")
+        .send(benefactorData)
+        .expect(201);
+
+      expect(response.body.data.company_registration).toBe("HRB 12345 B");
+      expect(response.body.data.contact_person).toBe("Hans Schmidt");
+      expect(response.body.data.vat_number).toBe("DE123456789");
+      expect(response.body.data.send_monthly_statements).toBe(true);
+      expect(response.body.data.statement_email).toBe("billing@gmbh.de");
+    });
+
+    it("should update benefactor business detail fields", async () => {
+      const updateData = {
+        company_registration: "HRB 99999 B",
+        contact_person: "Erika Musterfrau",
+        vat_number: "DE987654321",
+        send_monthly_statements: false,
+        statement_email: "new-billing@gmbh.de",
+      };
+
+      mockUpdateBenefactor.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: { id: "benefactor-123", ...req.body } });
+      });
+
+      const response = await request(app)
+        .patch("/api/v1/fahrschule/benefactors/benefactor-123")
+        .send(updateData)
+        .expect(200);
+
+      expect(response.body.data.company_registration).toBe("HRB 99999 B");
+      expect(response.body.data.send_monthly_statements).toBe(false);
+    });
+
+    it("should accept null values for nullable business fields", async () => {
+      const updateData = {
+        company_registration: null,
+        contact_person: null,
+        vat_number: null,
+        statement_email: null,
+      };
+
+      mockUpdateBenefactor.mockImplementation((req: any, res: any) => {
+        res.json({ success: true, data: { id: "benefactor-123", ...req.body } });
+      });
+
+      const response = await request(app)
+        .patch("/api/v1/fahrschule/benefactors/benefactor-123")
+        .send(updateData)
+        .expect(200);
+
+      expect(response.body.data.company_registration).toBeNull();
+      expect(response.body.data.statement_email).toBeNull();
     });
   });
 

@@ -51,7 +51,8 @@
     "rate_limited": "Zu viele Anmeldeversuche. Bitte versuchen Sie es später erneut.",
     "login_from_new_device": "Anmeldung von einem neuen Gerät erkannt",
     "mobile_access_disabled": "Ihr mobiler App-Zugriff wurde vom Administrator deaktiviert. Bitte wenden Sie sich an Ihre Fahrschule.",
-    "mobile_feature_disabled": "Diese Funktion ist in der mobilen App für Ihr Konto nicht verfügbar."
+    "mobile_feature_disabled": "Diese Funktion ist in der mobilen App für Ihr Konto nicht verfügbar.",
+    "contract_expired": "Ihr Fahrlehrer-Vertrag ist abgelaufen. Bitte wenden Sie sich an Ihre Fahrschule."
   },
   "security": {
     "new_device_login_title": "Neue Geräteanmeldung",
@@ -177,7 +178,8 @@
     "cannot_delete_benefactor_with_active_students": "Kostenträger kann nicht gelöscht werden - {{count}} aktive(r) Schüler sind verknüpft",
     "cannot_delete_benefactor_with_outstanding_balance": "Kostenträger kann nicht gelöscht werden - offener Saldo von {{amount}}",
     "cannot_archive_benefactor_with_unpaid_invoices": "Kostenträger kann nicht archiviert werden - {{count}} unbezahlte Rechnung(en) vorhanden",
-    "cannot_archive_benefactor_with_outstanding_balance": "Kostenträger kann nicht archiviert werden - offener Saldo von {{amount}}"
+    "cannot_archive_benefactor_with_outstanding_balance": "Kostenträger kann nicht archiviert werden - offener Saldo von {{amount}}",
+    "benefactor_credit_limit_exceeded": "Kreditlimit überschritten für Kostenträger {{name}} - Limit: {{limit}}, aktueller Saldo: {{current}}, Belastung: {{charge}}"
   },
   "general": {
     "database_error": "Datenbankoperation fehlgeschlagen",
@@ -299,6 +301,10 @@
       "HIGHWAY": "Autobahnfahrten",
       "COUNTRY": "Überlandfahrten"
     }
+  },
+  "instructor": {
+    "archived": "Dieser Fahrlehrer ist archiviert und kann keinen Unterrichtsstunden zugewiesen werden.",
+    "contract_expired": "Der Vertrag dieses Fahrlehrers ist abgelaufen."
   },
   "lesson": {
     "invalid_chapters_for_course": "Die folgenden Kapitel gehören zu keiner Klasse in diesem Kurs: {{chapterNames}}. Bitte wählen Sie Kapitel aus, die zu den Kursklassen gehören."
@@ -703,5 +709,16 @@
     "already_resolved": "Dieses Problem wurde bereits behoben",
     "invalid_category": "Ungültige Problemkategorie",
     "invalid_severity": "Ungültige Schweregrad-Angabe"
+  },
+  "leaveRequest": {
+    "fields_required": "Urlaubstyp, Start- und Enddatum sind erforderlich",
+    "end_before_start": "Das Enddatum muss nach dem Startdatum liegen",
+    "start_in_past": "Das Startdatum darf nicht in der Vergangenheit liegen",
+    "no_business_days": "Der gewählte Zeitraum enthält keine Arbeitstage",
+    "quota_exceeded": "Das Urlaubskontingent reicht nicht aus. Bitte prüfe dein Restguthaben.",
+    "only_pending_cancel": "Nur ausstehende Anträge können storniert werden",
+    "not_pending": "Dieser Antrag ist nicht mehr ausstehend",
+    "has_conflicts": "Es gibt Terminüberschneidungen im beantragten Zeitraum",
+    "overlapping_request": "Es gibt bereits einen Abwesenheitsantrag in diesem Zeitraum"
   }
 }

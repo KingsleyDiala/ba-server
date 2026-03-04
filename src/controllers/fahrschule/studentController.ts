@@ -154,13 +154,20 @@ const deleteStudent: RequestHandler = asyncHandler(async (req, res, next) => {
     const language = getLanguageFromReq(req);
 
     let idsArray: string[];
-    try {
-      idsArray = JSON.parse(req.body.ids);
-    } catch {
-      throw new BadRequestError("Invalid ids format - must be a valid JSON array");
-    }
+    const rawIds = req.body.ids;
 
-    if (!Array.isArray(idsArray)) {
+    if (Array.isArray(rawIds)) {
+      idsArray = rawIds.map(String);
+    } else if (typeof rawIds === "string") {
+      try {
+        idsArray = JSON.parse(rawIds);
+      } catch {
+        throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+      }
+      if (!Array.isArray(idsArray)) {
+        throw new BadRequestError("Invalid ids format - must be a valid JSON array");
+      }
+    } else {
       throw new BadRequestError("Invalid ids format - must be a valid JSON array");
     }
 

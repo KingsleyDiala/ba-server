@@ -549,8 +549,8 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
           benefactors: {
             where: { deleted_at: null },
             include: {
-              branch: true,
-              payment_method: true,
+              branches: true,
+              payment_methods: true,
               credit_transactions: true,
             },
           },

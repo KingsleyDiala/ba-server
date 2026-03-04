@@ -121,10 +121,13 @@ const allowedCreateFields = [
   "additional_info",
   "country",
   "image_id",
-  "branch_id",
+  "branch_ids",
   "classes",
   "middle_name",
   "vehicles",
+  "active_since",
+  "active_till",
+  "also_active_at",
 ];
 
 const allowedEditFieldsFields = [

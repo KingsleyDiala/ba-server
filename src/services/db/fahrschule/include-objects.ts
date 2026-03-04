@@ -6,8 +6,8 @@ export const studentInclude: Prisma.StudentInclude = {
   benefactors: {
     where: { deleted_at: null },
     include: {
-      branch: true,
-      payment_method: true,
+      branches: true,
+      payment_methods: true,
       credit_transactions: true,
     },
   },
@@ -68,12 +68,12 @@ export const studentInclude: Prisma.StudentInclude = {
 };
 
 export const benefactorInclude: Prisma.BenefactorInclude = {
-  branch: true,
+  branches: true,
   students: {
     where: { deleted_at: null },
     include: studentInclude,
   },
-  payment_method: true,
+  payment_methods: true,
   credit_transactions: {
     where: { deleted_at: null },
     include: {
@@ -81,6 +81,20 @@ export const benefactorInclude: Prisma.BenefactorInclude = {
       student: true,
     },
     orderBy: { created_at: "desc" },
+  },
+};
+
+// Lightweight include for list views (no nested studentInclude or credit_transactions)
+export const benefactorListInclude: Prisma.BenefactorInclude = {
+  branches: {
+    select: { id: true, name: true },
+  },
+  students: {
+    where: { deleted_at: null },
+    select: { id: true, first_name: true, last_name: true },
+  },
+  payment_methods: {
+    select: { id: true, name: true },
   },
 };
 

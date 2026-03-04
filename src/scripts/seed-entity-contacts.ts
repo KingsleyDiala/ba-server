@@ -308,7 +308,7 @@ async function seedBenefactorContacts(): Promise<ContactCreationResult[]> {
       address: true,
       city: true,
       postcode: true,
-      branch_id: true,
+      branches: { select: { id: true } },
     },
   });
 
@@ -367,7 +367,7 @@ async function seedBenefactorContacts(): Promise<ContactCreationResult[]> {
           street: benefactor.address || null,
           city: benefactor.city || null,
           postal_code: benefactor.postcode || null,
-          branch_id: benefactor.branch_id || null,
+          branch_id: benefactor.branches?.[0]?.id || null,
           is_favorite: false,
           emails: benefactor.email
             ? {

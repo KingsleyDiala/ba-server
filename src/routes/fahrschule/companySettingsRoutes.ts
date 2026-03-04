@@ -113,6 +113,9 @@ const updateFields = [
   // Vehicle Buffer Settings
   "vehicle_buffer_enabled",
   "vehicle_buffer_minutes",
+
+  // Leave Management
+  "leave_types_requiring_approval",
 ];
 
 // GET - Any authenticated user can view company settings

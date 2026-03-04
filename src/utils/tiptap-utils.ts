@@ -108,9 +108,11 @@ export function processTipTapTemplate(
 }
 
 /**
- * Converts TipTap document to HTML
+ * Converts a TipTap JSON document to raw HTML.
+ * Does NOT perform Handlebars variable substitution — use
+ * `convertTipTapToHTMLWithVariables` for that.
  */
-function convertTipTapToHTML(document: TipTapDocument): string {
+export function convertTipTapToHTML(document: TipTapDocument): string {
   return convertNodesToHTML(document.content);
 }
 
