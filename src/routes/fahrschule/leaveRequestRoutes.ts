@@ -1,7 +1,9 @@
 import express from "express";
 import {
   createLeaveRequestHandler,
+  updateLeaveRequestHandler,
   cancelLeaveRequestHandler,
+  deleteLeaveRequestHandler,
   getMyLeaveRequestsHandler,
   getMyLeaveBalanceHandler,
   getLeaveRequestsHandler,
@@ -10,7 +12,11 @@ import {
   approveLeaveRequestHandler,
   rejectLeaveRequestHandler,
 } from "@/controllers/fahrschule/leaveRequestController.js";
-import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
+import {
+  authenticateAccount,
+  requirePermissions,
+  requireInstructor,
+} from "@/middleware/account-auth-middleware.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 
 const leaveRequestRoutes = express.Router();
@@ -29,13 +35,35 @@ leaveRequestRoutes.get("/my", getMyLeaveRequestsHandler);
 leaveRequestRoutes.get("/my/balance", getMyLeaveBalanceHandler);
 
 // Create a new leave request
-leaveRequestRoutes.post("/", auditLogMiddleware("LeaveRequest"), createLeaveRequestHandler);
+leaveRequestRoutes.post(
+  "/",
+  requireInstructor,
+  auditLogMiddleware("LeaveRequest"),
+  createLeaveRequestHandler
+);
+
+// Update a pending leave request
+leaveRequestRoutes.patch(
+  "/:id/update",
+  requireInstructor,
+  auditLogMiddleware("LeaveRequest"),
+  updateLeaveRequestHandler
+);
 
 // Cancel a pending leave request
 leaveRequestRoutes.patch(
   "/:id/cancel",
+  requireInstructor,
   auditLogMiddleware("LeaveRequest"),
   cancelLeaveRequestHandler
+);
+
+// Delete a cancelled leave request (soft delete)
+leaveRequestRoutes.delete(
+  "/:id",
+  requireInstructor,
+  auditLogMiddleware("LeaveRequest"),
+  deleteLeaveRequestHandler
 );
 
 // ============================================================================

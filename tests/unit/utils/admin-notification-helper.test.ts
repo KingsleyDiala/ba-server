@@ -695,7 +695,7 @@ describe("AdminNotificationHelper", () => {
 
       expect(mockCreateNotification).toHaveBeenCalledWith(
         expect.objectContaining({
-          action_url: "/fs-manager/terminplaner",
+          action_url: "/fs-manager/calendar?date=15.01.2024&appointmentId=apt-1",
         })
       );
     });
@@ -787,7 +787,7 @@ describe("AdminNotificationHelper", () => {
 
       expect(mockCreateNotification).toHaveBeenCalledWith(
         expect.objectContaining({
-          action_url: "/fs-manager/theorie",
+          action_url: "/fs-manager/course-planner",
         })
       );
     });
@@ -850,7 +850,7 @@ describe("AdminNotificationHelper", () => {
 
       expect(mockCreateNotification).toHaveBeenCalledWith(
         expect.objectContaining({
-          action_url: "/fs-manager/konten",
+          action_url: "/fs-manager/finsuite/invoices",
         })
       );
     });
@@ -913,7 +913,7 @@ describe("AdminNotificationHelper", () => {
 
       expect(mockCreateNotification).toHaveBeenCalledWith(
         expect.objectContaining({
-          action_url: "/fs-manager/fahrschueler/student-123",
+          action_url: "/fs-manager/students/student-123",
         })
       );
     });
@@ -963,7 +963,7 @@ describe("AdminNotificationHelper", () => {
 
       expect(mockCreateNotification).toHaveBeenCalledWith(
         expect.objectContaining({
-          action_url: "/fs-manager/theorie",
+          action_url: "/fs-manager/course-planner",
         })
       );
     });

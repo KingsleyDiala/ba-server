@@ -70,7 +70,7 @@ async function executeVehicleExpiryCheck(): Promise<void> {
                   : NotificationPriority.NORMAL,
             entity_type: "Vehicle",
             entity_id: vehicle.id,
-            action_url: `/fs-manager/vehicles/details/${vehicle.id}`,
+            action_url: `/fs-manager/vehicles/${vehicle.id}`,
             metadata: {
               maintenanceType: log.type,
               dueDate: log.next_due_date?.toISOString(),

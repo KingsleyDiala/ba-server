@@ -240,7 +240,7 @@ async function _notifyAboutIssueReport(params: {
         priority,
         entity_type: "Vehicle",
         entity_id: vehicleId,
-        action_url: `/fs-manager/vehicles/details/${vehicleId}`,
+        action_url: `/fs-manager/vehicles/${vehicleId}`,
         metadata: {
           category,
           severity,
@@ -286,7 +286,7 @@ async function _notifyAllIssuesResolved(params: {
         priority: NotificationPriority.NORMAL,
         entity_type: "Vehicle",
         entity_id: vehicleId,
-        action_url: `/fs-manager/vehicles/details/${vehicleId}`,
+        action_url: `/fs-manager/vehicles/${vehicleId}`,
         metadata: {
           vehicleName,
           autoStatusChange: true,

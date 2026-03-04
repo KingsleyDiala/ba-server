@@ -34,7 +34,8 @@ function getLeaveTypeLabel(leaveType: BlockReason): string {
 
 const ACTION_URLS = {
   instructorVacation: "/(instructor)/vacation-requests",
-  adminLeaveRequests: "/leave-requests",
+  adminLeaveRequests: (requestId: string) =>
+    `/fs-manager/requests/leave-requests?requestId=${requestId}`,
 } as const;
 
 // ============================================================================
@@ -66,7 +67,7 @@ export async function createNewLeaveRequestNotifications(
           priority: NotificationPriority.NORMAL,
           entity_type: "leave_request",
           entity_id: leaveRequestId,
-          action_url: ACTION_URLS.adminLeaveRequests,
+          action_url: ACTION_URLS.adminLeaveRequests(leaveRequestId),
           metadata: { instructorName, leaveType, dateRange, totalDays },
         });
       }
@@ -79,7 +80,7 @@ export async function createNewLeaveRequestNotifications(
           type: "new_leave_request",
           entityType: "LeaveRequest",
           entityId: leaveRequestId,
-          screen: ACTION_URLS.adminLeaveRequests,
+          screen: ACTION_URLS.adminLeaveRequests(leaveRequestId),
         },
         priority: "high",
       });
@@ -215,7 +216,7 @@ export async function createLeaveCancelledNotifications(
           priority: NotificationPriority.LOW,
           entity_type: "leave_request",
           entity_id: leaveRequestId,
-          action_url: ACTION_URLS.adminLeaveRequests,
+          action_url: ACTION_URLS.adminLeaveRequests(leaveRequestId),
           metadata: { instructorName, leaveType, dateRange },
         });
       }
@@ -227,7 +228,7 @@ export async function createLeaveCancelledNotifications(
           type: "leave_request_cancelled",
           entityType: "LeaveRequest",
           entityId: leaveRequestId,
-          screen: ACTION_URLS.adminLeaveRequests,
+          screen: ACTION_URLS.adminLeaveRequests(leaveRequestId),
         },
       });
     } catch (error) {

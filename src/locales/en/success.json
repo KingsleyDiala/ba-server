@@ -485,8 +485,10 @@
   },
   "leaveRequest": {
     "created": "Leave request created successfully",
+    "updated": "Leave request updated successfully",
     "cancelled": "Leave request cancelled successfully",
     "approved": "Leave request approved successfully",
-    "rejected": "Leave request rejected successfully"
+    "rejected": "Leave request rejected successfully",
+    "deleted": "Leave request deleted"
   }
 }

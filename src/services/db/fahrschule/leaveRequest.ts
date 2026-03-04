@@ -295,11 +295,13 @@ export async function createLeaveRequest(data: CreateLeaveRequestData): Promise<
   }
 
   return prisma.$transaction(async tx => {
-    // Check for any overlapping leave request (PENDING or APPROVED), regardless of type
+    // Check for overlapping APPROVED leave requests only.
+    // Multiple overlapping PENDING requests are allowed so the instructor
+    // can offer the approver several date-range options.
     const overlapping = await tx.leaveRequest.findFirst({
       where: {
         instructor_id: data.instructor_id,
-        status: { in: ["PENDING", "APPROVED"] },
+        status: "APPROVED",
         deleted_at: null,
         start_date: { lte: data.end_date },
         end_date: { gte: data.start_date },
@@ -387,6 +389,105 @@ export async function createLeaveRequest(data: CreateLeaveRequestData): Promise<
 }
 
 /**
+ * Update a pending leave request (instructor only)
+ * Only PENDING requests can be edited — approved/rejected/cancelled cannot be modified
+ */
+export async function updateLeaveRequest(
+  requestId: string,
+  instructorId: string,
+  data: {
+    leave_type?: BlockReason;
+    start_date?: Date;
+    end_date?: Date;
+    notes?: string | null;
+  },
+  language?: string
+): Promise<LeaveRequest> {
+  const sm = createServiceMessages(language || "de");
+
+  return prisma.$transaction(async tx => {
+    const request = await tx.leaveRequest.findFirst({
+      where: {
+        id: requestId,
+        instructor_id: instructorId,
+        deleted_at: null,
+      },
+    });
+
+    if (!request) {
+      throw new Error(sm.validation.notFound("LeaveRequest"));
+    }
+
+    if (request.status !== "PENDING") {
+      throw new Error(sm.custom("leaveRequest.only_pending_edit"));
+    }
+
+    // Determine the effective values (use new values if provided, otherwise keep existing)
+    const effectiveStartDate = data.start_date ?? request.start_date;
+    const effectiveEndDate = data.end_date ?? request.end_date;
+    const effectiveLeaveType = data.leave_type ?? request.leave_type;
+
+    // Validate date range
+    if (isBefore(startOfDay(effectiveEndDate), startOfDay(effectiveStartDate))) {
+      throw new Error(sm.custom("leaveRequest.end_before_start"));
+    }
+
+    const today = startOfDay(new Date());
+    if (isBefore(startOfDay(effectiveStartDate), today)) {
+      throw new Error(sm.custom("leaveRequest.start_in_past"));
+    }
+
+    const totalDays = calculateBusinessDays(effectiveStartDate, effectiveEndDate);
+    if (totalDays === 0) {
+      throw new Error(sm.custom("leaveRequest.no_business_days"));
+    }
+
+    // Check for overlapping APPROVED leave requests only (exclude self).
+    // Multiple overlapping PENDING requests are allowed.
+    const overlapping = await tx.leaveRequest.findFirst({
+      where: {
+        instructor_id: instructorId,
+        id: { not: requestId },
+        status: "APPROVED",
+        deleted_at: null,
+        start_date: { lte: effectiveEndDate },
+        end_date: { gte: effectiveStartDate },
+      },
+    });
+
+    if (overlapping) {
+      throw new Error(sm.custom("leaveRequest.overlapping_request"));
+    }
+
+    // Check vacation quota if applicable
+    if (VACATION_QUOTA_TYPES.includes(effectiveLeaveType)) {
+      const year = effectiveStartDate.getFullYear();
+      const balance = await calculateLeaveBalance(instructorId, year, tx);
+
+      // Add back the current request's days since they're already counted in the balance
+      const availableDays = balance.remaining_days + request.total_days;
+      if (totalDays > availableDays) {
+        throw new Error(sm.custom("leaveRequest.quota_exceeded"));
+      }
+    }
+
+    // Update the request
+    const updated = await tx.leaveRequest.update({
+      where: { id: requestId },
+      data: {
+        leave_type: effectiveLeaveType,
+        start_date: effectiveStartDate,
+        end_date: effectiveEndDate,
+        total_days: totalDays,
+        ...(data.notes !== undefined && { notes: data.notes || null }),
+      },
+    });
+
+    return updated;
+  });
+}
+
+/**
  * Cancel a pending leave request (instructor only)
  */
 export async function cancelLeaveRequest(
@@ -444,6 +545,40 @@ export async function cancelLeaveRequest(
 }
 
 /**
+ * Delete a cancelled leave request (instructor only, soft delete)
+ */
+export async function deleteLeaveRequest(
+  requestId: string,
+  instructorId: string,
+  language?: string
+): Promise<void> {
+  const sm = createServiceMessages(language || "de");
+
+  await prisma.$transaction(async tx => {
+    const request = await tx.leaveRequest.findFirst({
+      where: {
+        id: requestId,
+        instructor_id: instructorId,
+        deleted_at: null,
+      },
+    });
+
+    if (!request) {
+      throw new Error(sm.validation.notFound("LeaveRequest"));
+    }
+
+    if (request.status !== "CANCELLED") {
+      throw new Error(sm.custom("leaveRequest.only_cancelled_delete"));
+    }
+
+    await tx.leaveRequest.update({
+      where: { id: requestId },
+      data: { deleted_at: new Date() },
+    });
+  });
+}
+
+/**
  * Get leave requests for the current instructor
  */
 export async function getMyLeaveRequests(
@@ -466,6 +601,14 @@ export async function getMyLeaveRequests(
       orderBy: { created_at: "desc" },
       skip,
       take: limit,
+      include: {
+        reviewer: {
+          select: {
+            id: true,
+            User: { select: { first_name: true, last_name: true } },
+          },
+        },
+      },
     }),
     prisma.leaveRequest.count({ where }),
   ]);
@@ -564,7 +707,15 @@ export async function getLeaveRequests(
             id: true,
             first_name: true,
             last_name: true,
+            email: true,
             annual_vacation_days: true,
+            image: { select: { url: true } },
+          },
+        },
+        reviewer: {
+          select: {
+            id: true,
+            User: { select: { first_name: true, last_name: true } },
           },
         },
       },
@@ -587,7 +738,15 @@ export async function getLeaveRequestById(requestId: string) {
           id: true,
           first_name: true,
           last_name: true,
+          email: true,
           annual_vacation_days: true,
+          image: { select: { url: true } },
+        },
+      },
+      reviewer: {
+        select: {
+          id: true,
+          User: { select: { first_name: true, last_name: true } },
         },
       },
     },
@@ -626,6 +785,22 @@ export async function approveLeaveRequest(
 
     if (request.status !== "PENDING") {
       throw new Error(sm.custom("leaveRequest.not_pending"));
+    }
+
+    // Check for overlapping APPROVED leave requests (another request may have been approved since this one was created)
+    const overlapping = await tx.leaveRequest.findFirst({
+      where: {
+        instructor_id: request.instructor_id,
+        id: { not: requestId },
+        status: "APPROVED",
+        deleted_at: null,
+        start_date: { lte: request.end_date },
+        end_date: { gte: request.start_date },
+      },
+    });
+
+    if (overlapping) {
+      throw new Error(sm.custom("leaveRequest.overlapping_approved"));
     }
 
     // Check for appointment conflicts
@@ -680,9 +855,9 @@ export async function approveLeaveRequest(
     // Notify instructor
     const reviewerName = await getAccountDisplayName(reviewerId, tx);
     const instructorAccountId = await getInstructorAccountId(request.instructor_id, tx);
+    const dateRange = `${format(request.start_date, "dd.MM.yyyy")} - ${format(request.end_date, "dd.MM.yyyy")}`;
 
     if (instructorAccountId) {
-      const dateRange = `${format(request.start_date, "dd.MM.yyyy")} - ${format(request.end_date, "dd.MM.yyyy")}`;
       createLeaveApprovedNotification(
         instructorAccountId,
         requestId,
@@ -733,9 +908,9 @@ export async function rejectLeaveRequest(
     // Notify instructor
     const reviewerName = await getAccountDisplayName(reviewerId, tx);
     const instructorAccountId = await getInstructorAccountId(request.instructor_id, tx);
+    const dateRange = `${format(request.start_date, "dd.MM.yyyy")} - ${format(request.end_date, "dd.MM.yyyy")}`;
 
     if (instructorAccountId) {
-      const dateRange = `${format(request.start_date, "dd.MM.yyyy")} - ${format(request.end_date, "dd.MM.yyyy")}`;
       createLeaveRejectedNotification(
         instructorAccountId,
         requestId,

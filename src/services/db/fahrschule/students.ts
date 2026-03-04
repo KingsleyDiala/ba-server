@@ -866,7 +866,7 @@ async function createStudentService({
             studentName: `${record.first_name} ${record.last_name}`,
             documentCount: result.generatedDocuments.length,
             entity_id: record.id,
-            action_url: `/fs-manager/fahrschueler/${record.id}/documents`,
+            action_url: `/fs-manager/students/${record.id}`,
           });
           await createNotification(notificationData);
         } catch (notifError) {
@@ -891,7 +891,7 @@ async function createStudentService({
               templateName: failed.templateName,
               errorMessage: failed.error,
               entity_id: record.id,
-              action_url: `/fs-manager/fahrschueler/${record.id}/documents`,
+              action_url: `/fs-manager/students/${record.id}`,
             });
 
             await createNotification(notificationData);
