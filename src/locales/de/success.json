@@ -490,10 +490,8 @@
   },
   "leaveRequest": {
     "created": "Urlaubsantrag erfolgreich erstellt",
-    "updated": "Urlaubsantrag erfolgreich aktualisiert",
     "cancelled": "Urlaubsantrag erfolgreich storniert",
     "approved": "Urlaubsantrag erfolgreich genehmigt",
-    "rejected": "Urlaubsantrag erfolgreich abgelehnt",
-    "deleted": "Urlaubsantrag gelöscht"
+    "rejected": "Urlaubsantrag erfolgreich abgelehnt"
   }
 }

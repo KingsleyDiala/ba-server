@@ -717,11 +717,8 @@
     "no_business_days": "The selected period contains no business days",
     "quota_exceeded": "Insufficient vacation quota. Please check your remaining balance.",
     "only_pending_cancel": "Only pending requests can be cancelled",
-    "only_pending_edit": "Only pending requests can be edited",
     "not_pending": "This request is no longer pending",
     "has_conflicts": "There are appointment conflicts in the requested period",
-    "overlapping_request": "You already have a leave request overlapping this period",
-    "overlapping_approved": "There is already an approved leave request overlapping this period",
-    "only_cancelled_delete": "Only cancelled requests can be deleted"
+    "overlapping_request": "You already have a leave request overlapping this period"
   }
 }

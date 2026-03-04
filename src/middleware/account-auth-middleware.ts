@@ -125,19 +125,6 @@ export const requireSuperAdmin = requireRoles(["SUPER_ADMIN"]);
 // Check if user can manage fahrschule
 export const requireFahrschuleAccess = requirePermissions(["MANAGE_FAHRSCHULE", "READ_FAHRSCHULE"]);
 
-// Check if user is an instructor (has entity_type INSTRUCTOR with an entity_id)
-export const requireInstructor = expressAsyncHandler(
-  async (req: Request, _res: Response, next: NextFunction) => {
-    const language = getLanguageFromReq(req);
-    const rm = createResponseMessages(language);
-    const account = (req as any).account;
-    if (!account || account.entity_type !== "INSTRUCTOR" || !account.entity_id) {
-      throw new ForbiddenError(rm.error.auth.accessDenied());
-    }
-    next();
-  }
-);
-
 // Helper middleware to add device ID to request if not present
 export const ensureDeviceId = expressAsyncHandler(
   async (req: Request, _res: Response, next: NextFunction) => {

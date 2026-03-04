@@ -3127,7 +3127,7 @@ export async function generateSpecificDocumentsForStudent(
                 studentName: `${student.first_name} ${student.last_name}`,
                 documentCount: results.generatedDocuments.length,
                 entity_id: studentId,
-                action_url: `/fs-manager/students/${studentId}`,
+                action_url: `/fs-manager/fahrschueler/${studentId}/documents`,
               });
               await createNotification(notificationData);
             } catch (notifError) {
@@ -3145,7 +3145,7 @@ export async function generateSpecificDocumentsForStudent(
                   templateName: error.templateName,
                   errorMessage: error.error,
                   entity_id: studentId,
-                  action_url: `/fs-manager/students/${studentId}`,
+                  action_url: `/fs-manager/fahrschueler/${studentId}/documents`,
                 });
                 await createNotification(notificationData);
               } catch (notifError) {

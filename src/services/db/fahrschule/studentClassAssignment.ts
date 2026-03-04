@@ -1049,7 +1049,7 @@ async function sendClassAssignmentNotification(
       message: `${studentName} wurde die Klasse(n) ${classNames} zugewiesen.${documentsGenerated > 0 ? ` ${documentsGenerated} Dokument(e) wurden generiert.` : ""}`,
       entity_type: "Student",
       entity_id: studentId,
-      action_url: `/fs-manager/students/${studentId}`,
+      action_url: `/fs-manager/fahrschueler/${studentId}`,
     });
   } catch (error) {
     console.error("Failed to send class assignment notification:", error);
@@ -1073,7 +1073,7 @@ async function sendClassRemovalNotification(
       message: `Die Klasse ${className} wurde von ${studentName} entfernt.${reason ? ` Grund: ${reason}` : ""}`,
       entity_type: "Student",
       entity_id: studentId,
-      action_url: `/fs-manager/students/${studentId}`,
+      action_url: `/fs-manager/fahrschueler/${studentId}`,
     });
   } catch (error) {
     console.error("Failed to send class removal notification:", error);

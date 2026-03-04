@@ -717,11 +717,8 @@
     "no_business_days": "Der gewählte Zeitraum enthält keine Arbeitstage",
     "quota_exceeded": "Das Urlaubskontingent reicht nicht aus. Bitte prüfe dein Restguthaben.",
     "only_pending_cancel": "Nur ausstehende Anträge können storniert werden",
-    "only_pending_edit": "Nur ausstehende Anträge können bearbeitet werden",
     "not_pending": "Dieser Antrag ist nicht mehr ausstehend",
     "has_conflicts": "Es gibt Terminüberschneidungen im beantragten Zeitraum",
-    "overlapping_request": "Es gibt bereits einen Abwesenheitsantrag in diesem Zeitraum",
-    "overlapping_approved": "Es gibt bereits einen genehmigten Abwesenheitsantrag in diesem Zeitraum",
-    "only_cancelled_delete": "Nur stornierte Anträge können gelöscht werden"
+    "overlapping_request": "Es gibt bereits einen Abwesenheitsantrag in diesem Zeitraum"
   }
 }

@@ -101,7 +101,7 @@ export function createStudentRegistrationNotification(
     priority: NotificationPriority.NORMAL,
     entity_type: "student",
     entity_id: params.studentId,
-    action_url: params.action_url || `/fs-manager/students/${params.studentId}`,
+    action_url: params.action_url || `/fs-manager/fahrschueler/${params.studentId}`,
     metadata: {
       studentName: params.studentName,
     },

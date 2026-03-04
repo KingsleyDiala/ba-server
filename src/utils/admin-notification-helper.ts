@@ -264,7 +264,7 @@ export async function notifyAppointmentBooked(params: {
       priority: NotificationPriority.NORMAL,
       entity_type: "appointment",
       entity_id: params.appointmentId,
-      action_url: `/fs-manager/calendar?date=${encodeURIComponent(params.appointmentDate)}&appointmentId=${params.appointmentId}`,
+      action_url: `/fs-manager/terminplaner`,
       metadata: {
         studentName: params.studentName,
         appointmentType: params.appointmentType,
@@ -311,7 +311,7 @@ export async function notifyAppointmentCancelled(params: {
       priority: NotificationPriority.HIGH,
       entity_type: "appointment",
       entity_id: params.appointmentId,
-      action_url: `/fs-manager/calendar?date=${encodeURIComponent(params.appointmentDate)}&appointmentId=${params.appointmentId}`,
+      action_url: `/fs-manager/terminplaner`,
       metadata: {
         studentName: params.studentName,
         appointmentType: params.appointmentType,
@@ -355,7 +355,7 @@ export async function notifyAppointmentCompleted(params: {
       priority: NotificationPriority.NORMAL,
       entity_type: "appointment",
       entity_id: params.appointmentId,
-      action_url: `/fs-manager/calendar?date=${encodeURIComponent(params.appointmentDate)}&appointmentId=${params.appointmentId}`,
+      action_url: `/fs-manager/terminplaner`,
       metadata: {
         studentName: params.studentName,
         appointmentType: params.appointmentType,
@@ -400,7 +400,7 @@ export async function notifyLessonScheduled(params: {
       priority: NotificationPriority.NORMAL,
       entity_type: "lesson",
       entity_id: params.lessonId,
-      action_url: `/fs-manager/course-planner`,
+      action_url: `/fs-manager/theorie`,
       metadata: {
         lessonDescription: params.lessonDescription,
         lessonDate: params.lessonDate,
@@ -441,7 +441,7 @@ export async function notifyLessonCompleted(params: {
       priority: NotificationPriority.NORMAL,
       entity_type: "lesson",
       entity_id: params.lessonId,
-      action_url: `/fs-manager/course-planner`,
+      action_url: `/fs-manager/theorie`,
       metadata: {
         lessonDescription: params.lessonDescription,
         lessonDate: params.lessonDate,
@@ -497,7 +497,7 @@ export async function notifyCreditTransaction(params: {
       priority: NotificationPriority.NORMAL,
       entity_type: "credit_transaction",
       entity_id: params.transactionId,
-      action_url: `/fs-manager/finsuite/invoices`,
+      action_url: `/fs-manager/konten`,
       metadata: {
         studentName: params.studentName,
         amount: params.amount,
@@ -545,7 +545,7 @@ export async function notifyProgressUpdate(params: {
       priority: NotificationPriority.LOW,
       entity_type: "student",
       entity_id: params.studentId,
-      action_url: `/fs-manager/students/${params.studentId}`,
+      action_url: `/fs-manager/fahrschueler/${params.studentId}`,
       metadata: {
         studentName: params.studentName,
         progressType: params.progressType,
@@ -590,7 +590,7 @@ export async function notifyAttendanceSigned(params: {
       priority: NotificationPriority.NORMAL,
       entity_type: "attendance",
       entity_id: params.attendanceId,
-      action_url: `/fs-manager/course-planner`,
+      action_url: `/fs-manager/theorie`,
       metadata: {
         studentName: params.studentName,
         lessonDescription: params.lessonDescription,

@@ -119,7 +119,7 @@ async function executeInstructorExpiryCheck(): Promise<void> {
               priority: NotificationPriority.HIGH,
               entity_type: "DrivingInstructor",
               entity_id: instructor.id,
-              action_url: `/fs-manager/instructors/${instructor.id}`,
+              action_url: `/fs-manager/instructors/details/${instructor.id}`,
               metadata: {
                 reason: "contract_expired",
                 active_till: instructor.active_till?.toISOString(),

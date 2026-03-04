@@ -186,8 +186,8 @@ describeIfDb("E2E: Stripe Payment Integration (Real Database)", () => {
         postcode: "80333",
         contact_person: "Max Mustermann",
         balance: 0,
-        branch_id: branchId,
-        payment_method_id: paymentMethodId,
+        branches: { connect: [{ id: branchId }] },
+        payment_methods: { connect: [{ id: paymentMethodId }] },
       },
     });
 

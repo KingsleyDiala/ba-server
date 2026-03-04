@@ -211,7 +211,7 @@ export async function requestAccountDeletion(
         priority: NotificationPriority.HIGH,
         entity_type: "account",
         entity_id: accountId,
-        action_url: "/fs-manager/requests/deletion-requests",
+        action_url: "/fs-manager/deletion-requests",
         metadata: {
           userName: userDetails.userName,
           userEmail: userDetails.userEmail,
@@ -360,7 +360,7 @@ export async function cancelDeletionRequest(accountId: string): Promise<void> {
         priority: NotificationPriority.NORMAL,
         entity_type: "account",
         entity_id: accountId,
-        action_url: "/fs-manager/requests/deletion-requests",
+        action_url: "/fs-manager/deletion-requests",
         metadata: {
           userName: userDetails.userName,
           userEmail: userDetails.userEmail,

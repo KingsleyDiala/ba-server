@@ -103,7 +103,7 @@ describe("Notification Templates", () => {
       expect(result.type).toBe(NotificationType.STUDENT);
       expect(result.entity_type).toBe("student");
       expect(result.entity_id).toBe("student-456");
-      expect(result.action_url).toBe("/fs-manager/students/student-456");
+      expect(result.action_url).toBe("/fs-manager/fahrschueler/student-456");
     });
 
     it("should use custom action URL when provided", () => {
