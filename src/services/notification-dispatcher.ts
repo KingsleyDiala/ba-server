@@ -158,11 +158,21 @@ async function handlePushChannel(
     const webSuccess = webResult.status === "fulfilled" && webResult.value.success;
 
     const errors: string[] = [];
-    if (!mobileSuccess && mobileResult.status === "fulfilled" && mobileResult.value.error) {
-      errors.push(`mobile: ${mobileResult.value.error}`);
+    if (!mobileSuccess) {
+      if (mobileResult.status === "rejected") {
+        const reason = mobileResult.reason;
+        errors.push(`mobile: ${reason instanceof Error ? reason.message : "Unknown error"}`);
+      } else if (mobileResult.value.error) {
+        errors.push(`mobile: ${mobileResult.value.error}`);
+      }
     }
-    if (!webSuccess && webResult.status === "fulfilled" && webResult.value.error) {
-      errors.push(`web: ${webResult.value.error}`);
+    if (!webSuccess) {
+      if (webResult.status === "rejected") {
+        const reason = webResult.reason;
+        errors.push(`web: ${reason instanceof Error ? reason.message : "Unknown error"}`);
+      } else if (webResult.value.error) {
+        errors.push(`web: ${webResult.value.error}`);
+      }
     }
 
     return {
