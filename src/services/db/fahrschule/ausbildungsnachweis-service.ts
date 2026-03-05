@@ -381,6 +381,11 @@ export async function getStudentTrainingData(
     throw new BadRequestError("License class not found");
   }
 
+  // Validate student is enrolled in this class
+  if (!student.classes || student.classes.length === 0) {
+    throw new BadRequestError("Student is not enrolled in this license class");
+  }
+
   // Fetch training progress for this student and class
   const trainingProgress = await prisma.trainingProgress.findMany({
     where: {
@@ -434,12 +439,19 @@ export async function getStudentTrainingData(
   );
   const night = getProgress(TrainingHoursType.SPECIAL_NIGHT, DEFAULT_REQUIREMENTS.SPECIAL_NIGHT);
 
-  // Fetch theory lesson attendance
+  // Fetch theory lesson attendance — filtered by class through TrainingCourse
   const theoryAttendance = await prisma.lessonAttendance.findMany({
     where: {
       student_id: studentId,
       status: AttendanceStatus.PRESENT,
       deleted_at: null,
+      lesson: {
+        training_course: {
+          classes: {
+            some: { id: classId },
+          },
+        },
+      },
     },
     include: {
       lesson: {
@@ -475,10 +487,11 @@ export async function getStudentTrainingData(
     };
   });
 
-  // Fetch practical training appointments
+  // Fetch practical training appointments — filtered by class
   const practicalAppointments = await prisma.trainingAppointment.findMany({
     where: {
       student_id: studentId,
+      class_id: classId,
       deleted_at: null,
       status: {
         in: ["COMPLETED", "PASSED"],

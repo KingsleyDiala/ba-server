@@ -84,7 +84,7 @@ export async function seedDocumentTemplates() {
         }
 
         // Atomic update: template + deactivate old versions + create new version
-        await prisma.$transaction(async (tx) => {
+        await prisma.$transaction(async tx => {
           await tx.documentTemplate.update({
             where: { id: existing.id },
             data: {

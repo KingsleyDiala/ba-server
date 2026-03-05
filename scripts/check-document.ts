@@ -18,9 +18,9 @@ async function checkDocument() {
           version: true,
           is_active: true,
           template_content: true,
-        }
-      }
-    }
+        },
+      },
+    },
   });
 
   if (!template) {
@@ -34,19 +34,22 @@ async function checkDocument() {
   console.log("Template status:", template.status);
   console.log("Has template_content:", !!template.template_content);
   console.log("Content length:", template.template_content?.length || 0);
-  console.log("Active versions:", template.template_versions.map(v => ({
-    id: v.id,
-    version: v.version,
-    is_active: v.is_active,
-    content_length: v.template_content?.length || 0
-  })));
+  console.log(
+    "Active versions:",
+    template.template_versions.map(v => ({
+      id: v.id,
+      version: v.version,
+      is_active: v.is_active,
+      content_length: v.template_content?.length || 0,
+    }))
+  );
 
   // Find Thomas Müller's latest COST_ESTIMATE document
   const student = await prisma.student.findFirst({
     where: {
       first_name: "Thomas",
-      last_name: "Müller"
-    }
+      last_name: "Müller",
+    },
   });
 
   if (!student) {
@@ -62,12 +65,12 @@ async function checkDocument() {
   const doc = await prisma.studentDocument.findFirst({
     where: {
       student_id: student.id,
-      document_type: "COST_ESTIMATE"
+      document_type: "COST_ESTIMATE",
     },
     include: {
       pdf_file: true,
     },
-    orderBy: { created_at: "desc" }
+    orderBy: { created_at: "desc" },
   });
 
   if (!doc) {

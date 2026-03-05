@@ -1,0 +1,1334 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 1,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Ausbildungsvertrag",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "nach § 6 des Fahrlehrergesetzes (FahrlG)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Fahrschule (Ausbildungsstätte):",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{branch.name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.name"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{branch.address}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.address"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{branch.postcode}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.postcode"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{branch.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.city"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{branch.country}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.country"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Fahrschüler/in:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{student.salutation}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.salutation"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": "{{student.first_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.first_name"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": "{{student.last_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.last_name"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{student.address}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.address"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{student.postcode}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.postcode"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.city"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Geboren am: ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.birth_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.birth_date"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Telefon: ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.phone}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.phone"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "E-Mail: ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.email}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.email"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Vertragsabschluss:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{document.generated_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "document.generated_date"
+              }
+            }
+          ]
+        },
+        {
+          "text": " in ",
+          "type": "text"
+        },
+        {
+          "text": "{{branch.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.city"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 1 Vertragsgegenstand und Ausbildungsziel",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Die Fahrschule verpflichtet sich, dem/der Fahrschüler/in eine ordnungsgemäße Ausbildung zum Erwerb der Fahrerlaubnis der Klasse ",
+          "type": "text"
+        },
+        {
+          "text": "{{contract.license_class}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "contract.license_class"
+              }
+            }
+          ]
+        },
+        {
+          "text": " zu erteilen.",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(2) Die Ausbildung erfolgt nach den geltenden gesetzlichen Bestimmungen, insbesondere nach der Fahrschülerausbildungsordnung (FahrschAusbO) und umfasst theoretischen und praktischen Unterricht.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 2 Ausbildungsumfang",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) ",
+          "type": "text"
+        },
+        {
+          "text": "Theoretischer Unterricht:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "content": [
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Grundstoff: ",
+                  "type": "text"
+                },
+                {
+                  "text": "{{training.theory_basic_hours}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "training.theory_basic_hours"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": " Doppelstunden à 90 Minuten",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Zusatzstoff: ",
+                  "type": "text"
+                },
+                {
+                  "text": "{{training.theory_additional_hours}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "training.theory_additional_hours"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": " Doppelstunden à 90 Minuten",
+                  "type": "text"
+                },
+                {
+                  "type": "hardBreak"
+                },
+                {
+                  "text": "(2) ",
+                  "type": "text"
+                },
+                {
+                  "text": "Praktischer Unterricht:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Grundausbildung: nach Bedarf",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Sonderfahrten: ",
+                  "type": "text"
+                },
+                {
+                  "text": "{{training.special_drives_hours}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "training.special_drives_hours"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": " Fahrstunden à 45 Minuten",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "bulletList",
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "textAlign": null
+                      },
+                      "content": [
+                        {
+                          "text": "Überlandfahrten: ",
+                          "type": "text"
+                        },
+                        {
+                          "text": "{{training.overland_hours}}",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "placeholder",
+                              "attrs": {
+                                "name": "training.overland_hours"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "text": " Stunden",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "textAlign": null
+                      },
+                      "content": [
+                        {
+                          "text": "Autobahnfahrten: ",
+                          "type": "text"
+                        },
+                        {
+                          "text": "{{training.highway_hours}}",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "placeholder",
+                              "attrs": {
+                                "name": "training.highway_hours"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "text": " Stunden",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "textAlign": null
+                      },
+                      "content": [
+                        {
+                          "text": "Nachtfahrten: ",
+                          "type": "text"
+                        },
+                        {
+                          "text": "{{training.night_hours}}",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "placeholder",
+                              "attrs": {
+                                "name": "training.night_hours"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "text": " Stunden",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 3 Entgelt und Zahlungsbedingungen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Das Entgelt für die Fahrschulausbildung beträgt:",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "content": [
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Grundbetrag:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "text": " ",
+                  "type": "text"
+                },
+                {
+                  "text": "{{pricing.basic_fee}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "pricing.basic_fee"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": " EUR",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Fahrstunde (45 Min.):",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "text": " ",
+                  "type": "text"
+                },
+                {
+                  "text": "{{pricing.driving_lesson_price}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "pricing.driving_lesson_price"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": " EUR",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Theoriestunde (90 Min.):",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "text": " ",
+                  "type": "text"
+                },
+                {
+                  "text": "{{pricing.theory_lesson_price}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "pricing.theory_lesson_price"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": " EUR",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Vorstellung zur Prüfung:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "bulletList",
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "textAlign": null
+                      },
+                      "content": [
+                        {
+                          "text": "Theorieprüfung: ",
+                          "type": "text"
+                        },
+                        {
+                          "text": "{{pricing.theory_exam_fee}}",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "placeholder",
+                              "attrs": {
+                                "name": "pricing.theory_exam_fee"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "text": " EUR",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "textAlign": null
+                      },
+                      "content": [
+                        {
+                          "text": "Praktische Prüfung: ",
+                          "type": "text"
+                        },
+                        {
+                          "text": "{{pricing.practical_exam_fee}}",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "placeholder",
+                              "attrs": {
+                                "name": "pricing.practical_exam_fee"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "text": " EUR",
+                          "type": "text"
+                        },
+                        {
+                          "type": "hardBreak"
+                        },
+                        {
+                          "text": "(2) Alle Preise verstehen sich inkl. der gesetzlichen Mehrwertsteuer.",
+                          "type": "text"
+                        },
+                        {
+                          "type": "hardBreak"
+                        },
+                        {
+                          "text": "(3) Die Zahlung erfolgt ",
+                          "type": "text"
+                        },
+                        {
+                          "text": "{{payment.terms}}",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "placeholder",
+                              "attrs": {
+                                "name": "payment.terms"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "text": ". Bei Ratenzahlung sind die vereinbarten Raten pünktlich zu zahlen.",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 4 Prüfungen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Die Fahrschule meldet den/die Fahrschüler/in zur theoretischen und praktischen Prüfung an, wenn die gesetzlichen Voraussetzungen erfüllt sind.",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(2) Bei nicht bestandener Prüfung fallen erneut die entsprechenden Gebühren an.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 5 Pflichten des Fahrschülers/der Fahrschülerin",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Der/Die Fahrschüler/in ist verpflichtet, regelmäßig und pünktlich am Unterricht teilzunehmen.",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(2) Terminabsagen müssen mindestens 24 Stunden vor dem vereinbarten Termin erfolgen.",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(3) Bei späteren Absagen oder Nichterscheinen wird die volle Unterrichtsgebühr berechnet.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 6 Vertragsdauer und Kündigung",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Der Vertrag kann von beiden Seiten mit einer Frist von 2 Wochen zum Monatsende gekündigt werden.",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(2) Bei wichtigem Grund kann der Vertrag fristlos gekündigt werden.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 7 Datenschutz",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Die Fahrschule verarbeitet personenbezogene Daten gemäß der EU-Datenschutz-Grundverordnung (DSGVO).",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(2) Der/Die Fahrschüler/in wurde über die Datenschutzbestimmungen informiert und stimmt der Datenverarbeitung zu.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 8 Schlussbestimmungen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Änderungen und Ergänzungen dieses Vertrages bedürfen der Schriftform.",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(2) Sollten einzelne Bestimmungen unwirksam sein, bleibt die Wirksamkeit des Vertrages im Übrigen unberührt.",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(3) Es gilt deutsches Recht. Gerichtsstand ist ",
+          "type": "text"
+        },
+        {
+          "text": "{{branch.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.city"
+              }
+            }
+          ]
+        },
+        {
+          "text": ".",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Unterschrift Fahrschule:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "drivingSchool",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(Datum, Unterschrift)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Unterschrift Fahrschüler/in:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "student",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(Datum, Unterschrift)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Rechtliche Hinweise:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Widerrufsrecht: Der/Die Verbraucher/in hat das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses. Detaillierte Informationen zum Widerrufsrecht finden Sie in unseren AGB.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Vertragsausfertigung erstellt am:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{document.generated_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "document.generated_date"
+              }
+            }
+          ]
+        },
+        {
+          "text": " um ",
+          "type": "text"
+        },
+        {
+          "text": "{{document.generated_time}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "document.generated_time"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Vertrags-ID:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{contract.id}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "contract.id"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

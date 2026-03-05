@@ -67,9 +67,11 @@ async function main() {
     if (nodeStr.includes("{{/if}}") && nodeStr.includes("branch.owner_name")) {
       closingIfNodeIndex = i;
     }
-    if (node.type === "paragraph" &&
-        node.content?.length === 1 &&
-        node.content[0]?.text === "Fahrschule:") {
+    if (
+      node.type === "paragraph" &&
+      node.content?.length === 1 &&
+      node.content[0]?.text === "Fahrschule:"
+    ) {
       duplicateFahrschuleIndex = i;
     }
   }
@@ -101,10 +103,12 @@ async function main() {
     const node = newContent[i];
     const nodeStr = JSON.stringify(node);
     // Look for node with {{student.first_name}} and {{student.last_name}} that comes after {{else}}
-    if (i > elseNodeIndex &&
-        nodeStr.includes("student.first_name") &&
-        nodeStr.includes("student.last_name") &&
-        !nodeStr.includes("{{#if")) {
+    if (
+      i > elseNodeIndex &&
+      nodeStr.includes("student.first_name") &&
+      nodeStr.includes("student.last_name") &&
+      !nodeStr.includes("{{#if")
+    ) {
       adultStudentNameIndex = i;
       break;
     }
@@ -119,8 +123,7 @@ async function main() {
     if (node26.content) {
       // Remove the {{/if}} text element
       node26.content = node26.content.filter((item: any) => {
-        return !(item.text === "{{/if}}" ||
-                 (item.marks?.some((m: any) => m.attrs?.name === "/if")));
+        return !(item.text === "{{/if}}" || item.marks?.some((m: any) => m.attrs?.name === "/if"));
       });
       // Also remove trailing space if any
       if (node26.content.length > 0) {
@@ -153,12 +156,12 @@ async function main() {
               {
                 type: "placeholder",
                 attrs: {
-                  name: "/if"
-                }
-              }
-            ]
-          }
-        ]
+                  name: "/if",
+                },
+              },
+            ],
+          },
+        ],
       };
 
       // Insert after adult student name

@@ -120,7 +120,7 @@ describe("pdf-generator", () => {
       await generateDocumentPDF(html);
 
       expect(mockPage.setContent).toHaveBeenCalledWith(
-        expect.stringContaining("font-family: Arial, sans-serif"),
+        expect.stringContaining("font-family: 'Inter'"),
         expect.any(Object)
       );
     });
@@ -186,10 +186,10 @@ describe("pdf-generator", () => {
       expect(mockPage.pdf).toHaveBeenCalledWith(
         expect.objectContaining({
           margin: expect.objectContaining({
-            top: "72px",
-            right: "72px",
-            bottom: "72px",
-            left: "72px",
+            top: "100px",
+            right: "40px",
+            bottom: "60px",
+            left: "40px",
           }),
         })
       );

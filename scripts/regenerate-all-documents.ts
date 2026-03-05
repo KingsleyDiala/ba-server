@@ -22,7 +22,7 @@ interface RegenerationResults {
 
 async function main() {
   console.log("🚀 Starting complete document PDF regeneration...\n");
-  console.log("=" .repeat(60));
+  console.log("=".repeat(60));
 
   const allResults: {
     invoices: RegenerationResults;
@@ -67,9 +67,12 @@ async function main() {
     console.log("✨ COMPLETE REGENERATION SUMMARY");
     console.log("=".repeat(60));
 
-    const totalDocuments = allResults.invoices.total + allResults.receipts.total + allResults.creditNotes.total;
-    const totalSuccess = allResults.invoices.success + allResults.receipts.success + allResults.creditNotes.success;
-    const totalFailed = allResults.invoices.failed + allResults.receipts.failed + allResults.creditNotes.failed;
+    const totalDocuments =
+      allResults.invoices.total + allResults.receipts.total + allResults.creditNotes.total;
+    const totalSuccess =
+      allResults.invoices.success + allResults.receipts.success + allResults.creditNotes.success;
+    const totalFailed =
+      allResults.invoices.failed + allResults.receipts.failed + allResults.creditNotes.failed;
 
     console.log(`\n📊 Overall Statistics:`);
     console.log(`   Total documents: ${totalDocuments}`);
@@ -77,13 +80,19 @@ async function main() {
     console.log(`   ❌ Failed: ${totalFailed}`);
 
     console.log(`\n📄 Invoices:`);
-    console.log(`   Total: ${allResults.invoices.total} | Success: ${allResults.invoices.success} | Failed: ${allResults.invoices.failed}`);
+    console.log(
+      `   Total: ${allResults.invoices.total} | Success: ${allResults.invoices.success} | Failed: ${allResults.invoices.failed}`
+    );
 
     console.log(`\n🧾 Receipts:`);
-    console.log(`   Total: ${allResults.receipts.total} | Success: ${allResults.receipts.success} | Failed: ${allResults.receipts.failed}`);
+    console.log(
+      `   Total: ${allResults.receipts.total} | Success: ${allResults.receipts.success} | Failed: ${allResults.receipts.failed}`
+    );
 
     console.log(`\n💳 Credit Notes:`);
-    console.log(`   Total: ${allResults.creditNotes.total} | Success: ${allResults.creditNotes.success} | Failed: ${allResults.creditNotes.failed}`);
+    console.log(
+      `   Total: ${allResults.creditNotes.total} | Success: ${allResults.creditNotes.success} | Failed: ${allResults.creditNotes.failed}`
+    );
 
     // List all errors
     const allErrors = [

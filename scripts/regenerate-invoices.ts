@@ -11,7 +11,9 @@ import { regenerateAllInvoicePDFs } from "../src/services/db/fahrschule/invoiceS
 
 async function main() {
   console.log("🚀 Starting invoice PDF regeneration...\n");
-  console.log("ℹ️  This will regenerate PDFs for: SERVICE, REGISTRATION, ADVANCE_PAYMENT, STATEMENT\n");
+  console.log(
+    "ℹ️  This will regenerate PDFs for: SERVICE, REGISTRATION, ADVANCE_PAYMENT, STATEMENT\n"
+  );
 
   try {
     const results = await regenerateAllInvoicePDFs();
