@@ -174,6 +174,30 @@ export const pushTokenLimiter = isDev
       },
     });
 
+// Rate limiter for web push subscribe/unsubscribe: 10 requests per 15 minutes per account
+export const webPushLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: 10,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
+          "Too many web push requests, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+      keyGenerator: req => {
+        const accountId = (req as any).account?.id || req.ip;
+        return `web_push_${accountId}`;
+      },
+    });
+
 // Rate limiter for 2FA verification attempts: 5 attempts per 15 minutes per account
 export const twoFactorVerifyLimiter = isDev
   ? noop

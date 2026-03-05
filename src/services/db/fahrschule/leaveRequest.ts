@@ -58,6 +58,25 @@ export interface LeaveBalance {
   year: number;
 }
 
+/** Transformed reviewer shape — frontend-safe, no full Account exposed */
+export interface LeaveRequestReviewer {
+  id: string;
+  name: string;
+}
+
+/** Leave request with transformed reviewer (id+name only) for frontend consumption */
+export type LeaveRequestWithReviewer = Omit<LeaveRequest, "reviewer"> & {
+  reviewer: LeaveRequestReviewer | null;
+  instructor: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    annual_vacation_days: number | null;
+    image: { url: string } | null;
+  };
+};
+
 export interface LeaveRequestFilters {
   status?: LeaveRequestStatus;
   instructor_id?: string;
@@ -677,7 +696,7 @@ export async function calculateLeaveBalance(
  */
 export async function getLeaveRequests(
   filters?: LeaveRequestFilters
-): Promise<{ data: LeaveRequest[]; total: number }> {
+): Promise<{ data: LeaveRequestWithReviewer[]; total: number }> {
   const page = filters?.page || 1;
   const limit = filters?.limit || 20;
   const skip = (page - 1) * limit;
@@ -691,7 +710,7 @@ export async function getLeaveRequests(
     ...(filters?.end_date && { end_date: { lte: filters.end_date } }),
   };
 
-  const [data, total] = await Promise.all([
+  const [rawData, total] = await Promise.all([
     prisma.leaveRequest.findMany({
       where,
       orderBy: { created_at: "desc" },
@@ -703,13 +722,38 @@ export async function getLeaveRequests(
             id: true,
             first_name: true,
             last_name: true,
+            email: true,
             annual_vacation_days: true,
+            image: { select: { url: true } },
+          },
+        },
+        reviewer: {
+          select: {
+            id: true,
+            email: true,
+            User: { select: { first_name: true, last_name: true } },
           },
         },
       },
     }),
     prisma.leaveRequest.count({ where }),
   ]);
+
+  // Transform reviewer Account into { id, name } for frontend
+  const data = rawData.map(r => {
+    const { reviewer, ...rest } = r;
+    return {
+      ...rest,
+      reviewer: reviewer
+        ? {
+            id: reviewer.id,
+            name: reviewer.User
+              ? `${reviewer.User.first_name} ${reviewer.User.last_name}`
+              : reviewer.email,
+          }
+        : null,
+    };
+  });
 
   return { data, total };
 }
@@ -718,7 +762,7 @@ export async function getLeaveRequests(
  * Get a single leave request by ID (admin view)
  */
 export async function getLeaveRequestById(requestId: string) {
-  return prisma.leaveRequest.findFirst({
+  const r = await prisma.leaveRequest.findFirst({
     where: { id: requestId, deleted_at: null },
     include: {
       instructor: {
@@ -726,11 +770,35 @@ export async function getLeaveRequestById(requestId: string) {
           id: true,
           first_name: true,
           last_name: true,
+          email: true,
           annual_vacation_days: true,
+          image: { select: { url: true } },
+        },
+      },
+      reviewer: {
+        select: {
+          id: true,
+          email: true,
+          User: { select: { first_name: true, last_name: true } },
         },
       },
     },
   });
+
+  if (!r) return null;
+
+  const { reviewer, ...rest } = r;
+  return {
+    ...rest,
+    reviewer: reviewer
+      ? {
+          id: reviewer.id,
+          name: reviewer.User
+            ? `${reviewer.User.first_name} ${reviewer.User.last_name}`
+            : reviewer.email,
+        }
+      : null,
+  };
 }
 
 /**

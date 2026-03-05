@@ -74,6 +74,7 @@ import { handleWebhook } from "@/controllers/stripe-controller.js";
 import standaloneRoutes from "@/routes/standalone/index.js";
 import emailRoutes from "@/routes/email-routes.js";
 import qrAttendanceRoutes from "@/routes/fahrschule/qrAttendanceRoutes.js";
+import webPushRoutes from "@/routes/web-push-routes.js";
 
 export function createServer() {
   // Environment variables are loaded by @/config/env.ts (imported at top of file)
@@ -160,6 +161,7 @@ export function createServer() {
   app.use("/api/v1/document-sign-sessions", customLimiter, documentSignSessionRoutes);
   app.use("/api/v1/audit", customLimiter, auditRoutes);
   app.use("/api/v1/notifications", customLimiter, notificationRoutes);
+  app.use("/api/v1/web-push", customLimiter, webPushRoutes);
 
   // Fahrschule Routes
   app.use("/api/v1/fahrschule/students", customLimiter, studentRoutes);

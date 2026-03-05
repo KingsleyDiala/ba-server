@@ -52,6 +52,11 @@ const envSchema = z.object({
   JIRA_PROJECT_KEY: z.string().default("BABM"),
   // Email encryption key for IMAP/SMTP passwords (optional - has development fallback)
   EMAIL_ENCRYPTION_KEY: z.string().optional(),
+  // Web Push (VAPID) keys for browser push notifications (optional - feature disabled if not set)
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  // VAPID subject is a mailto: URI or URL (not a bare email), so no email validation
+  VAPID_SUBJECT: z.string().optional(),
 });
 
 // Parse environment variables with better error handling for tests

@@ -8,9 +8,10 @@
  */
 
 import { NotificationType, NotificationPriority } from "@prisma/client";
-import { createNotification } from "./notification-service.js";
+import { createNotification, fireWebPushIfEnabled } from "./notification-service.js";
 import { isInappNotificationEnabled } from "./notification-preference-service.js";
 import { logger } from "@/utils/logger.js";
+import { mapScreenToWebUrl } from "@/utils/web-push-url-mapper.js";
 
 // ============================================================================
 // Types
@@ -38,6 +39,8 @@ interface NotificationConfig {
   priority: NotificationPriority;
   actionUrl: string;
   metadata: Record<string, unknown>;
+  /** Stable web push type identifier for the frontend. Falls back to operationName-derived string if omitted. */
+  webPushType?: string;
 }
 
 // ============================================================================
@@ -85,26 +88,36 @@ async function createBookingNotificationSafe(
   preferenceType: NotificationPreferenceType
 ): Promise<void> {
   try {
-    // Check if in-app notification is enabled for this user
+    // In-app notification (gated by in-app preference)
     const isEnabled = await isInappNotificationEnabled(data.accountId, preferenceType);
-    if (!isEnabled) {
+    if (isEnabled) {
+      await createNotification({
+        account_id: data.accountId,
+        type: config.type,
+        title: config.title,
+        message: config.message,
+        priority: config.priority,
+        entity_type: "booking_request",
+        entity_id: data.bookingRequestId,
+        action_url: config.actionUrl,
+        metadata: config.metadata,
+      });
+    } else {
       logger.debug(`Skipping ${operationName} in-app notification - disabled by user preference`, {
         accountId: data.accountId,
         preferenceType,
       });
-      return;
     }
 
-    await createNotification({
-      account_id: data.accountId,
-      type: config.type,
+    // Web push (independent of in-app preference — checks push preference separately)
+    const webUrl = mapScreenToWebUrl(config.actionUrl) || "/notifications";
+    await fireWebPushIfEnabled(data.accountId, preferenceType, {
       title: config.title,
-      message: config.message,
-      priority: config.priority,
-      entity_type: "booking_request",
-      entity_id: data.bookingRequestId,
-      action_url: config.actionUrl,
-      metadata: config.metadata,
+      body: config.message,
+      type: config.webPushType ?? operationName.replace(/\s+/g, "_"),
+      entityType: "BookingRequest",
+      entityId: data.bookingRequestId,
+      url: webUrl,
     });
   } catch (error) {
     logger.error(`Failed to create ${operationName} notification`, {

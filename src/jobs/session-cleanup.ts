@@ -3,6 +3,7 @@ import {
   deleteOldSessionsService,
   createAuditLogService,
 } from "../services/db/auth/session-service.js";
+import { deactivateOrphanedWebPushSubscriptions } from "../services/db/auth/web-push-subscription-service.js";
 import { logger } from "../utils/logger.js";
 
 /**
@@ -28,10 +29,19 @@ async function executeSessionCleanup(): Promise<void> {
     // Delete old sessions
     const deletedCount = await deleteOldSessionsService(CLEANUP_DAYS);
 
+    // Deactivate web push subscriptions for accounts with no active sessions
+    let orphanedWebPushCount = 0;
+    try {
+      orphanedWebPushCount = await deactivateOrphanedWebPushSubscriptions();
+    } catch (webPushError) {
+      logger.error("Orphaned web push subscription cleanup failed", webPushError as Error);
+    }
+
     const duration = Date.now() - startTime;
 
     logger.debug("[SessionCleanup] Job completed", {
       deletedCount,
+      orphanedWebPushCount,
       cleanup_days: CLEANUP_DAYS,
       duration_ms: duration,
     });
@@ -45,6 +55,7 @@ async function executeSessionCleanup(): Promise<void> {
         entity_id: "bulk",
         new_values: {
           deleted_sessions: deletedCount,
+          orphaned_web_push_deactivated: orphanedWebPushCount,
           cleanup_days: CLEANUP_DAYS,
           duration_ms: duration,
         },

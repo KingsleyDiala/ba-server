@@ -50,7 +50,9 @@ async function batchDelete(
       take: DELETE_BATCH_SIZE,
     });
 
-    if (batch.length === 0) break;
+    if (batch.length === 0) {
+      break;
+    }
 
     const result = await prisma.refreshToken.deleteMany({
       where: { id: { in: batch.map(t => t.id) } },
@@ -58,7 +60,9 @@ async function batchDelete(
 
     totalDeleted += result.count;
 
-    if (batch.length < DELETE_BATCH_SIZE) break;
+    if (batch.length < DELETE_BATCH_SIZE) {
+      break;
+    }
   }
 
   return totalDeleted;

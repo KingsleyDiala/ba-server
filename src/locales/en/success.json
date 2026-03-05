@@ -22,6 +22,8 @@
     "accounts_deleted": "Accounts deleted successfully",
     "push_token_registered": "Push notification token registered successfully",
     "push_token_removed": "Push notification token removed successfully",
+    "web_push_subscribed": "Browser push notifications enabled successfully",
+    "web_push_unsubscribed": "Browser push notifications disabled successfully",
     "two_factor_required": "Two-factor authentication required",
     "two_factor_setup_initiated": "Two-factor setup initiated",
     "two_factor_enabled": "Two-factor authentication enabled successfully",

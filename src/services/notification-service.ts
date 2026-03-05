@@ -3,6 +3,8 @@ import { Notification, NotificationType, NotificationPriority, Prisma } from "@p
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import { logger } from "@/utils/logger.js";
+import { sendWebPushNotification } from "./web-push-service.js";
+import { isNotificationEnabledForChannel } from "./notification-preference-service.js";
 
 // Types
 export interface CreateNotificationData {
@@ -58,6 +60,9 @@ export async function createNotification(data: CreateNotificationData): Promise<
         expires_at: expiresAt,
       },
     });
+
+    // Web push is handled independently by notification helpers via fireWebPushIfEnabled().
+    // This avoids duplicate pushes when both createNotification() and fireWebPushIfEnabled() are called.
 
     return notification;
   } catch (error) {
@@ -307,4 +312,46 @@ export async function getNotificationStats(accountId: string) {
       {} as Record<string, number>
     ),
   };
+}
+
+/**
+ * Fire a web push notification if the user has push enabled for the given event type.
+ * Standalone function — can be called independently of createNotification().
+ * Best-effort: never throws.
+ *
+ * @param accountId - Target account
+ * @param preferenceEvent - The event key for preference lookup (e.g. "lesson_cancelled" → schedule_changes)
+ * @param payload - Notification content
+ */
+export async function fireWebPushIfEnabled(
+  accountId: string,
+  preferenceEvent: string,
+  payload: {
+    title: string;
+    body: string;
+    type: string;
+    entityType?: string;
+    entityId?: string;
+    url?: string;
+  }
+): Promise<void> {
+  try {
+    const enabled = await isNotificationEnabledForChannel(accountId, preferenceEvent, "push");
+    if (!enabled) return;
+
+    await sendWebPushNotification(accountId, {
+      title: payload.title,
+      body: payload.body,
+      icon: "/android-chrome-192x192.png",
+      tag: `${payload.type}-${payload.entityId || "general"}`,
+      data: {
+        type: payload.type,
+        entityType: payload.entityType,
+        entityId: payload.entityId,
+        url: payload.url,
+      },
+    });
+  } catch (err) {
+    logger.error("Web push fire failed", err instanceof Error ? err : { err });
+  }
 }
