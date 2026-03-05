@@ -73,6 +73,8 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
       onlyDraftCanBeEdited: () => "Nur Entwürfe können bearbeitet werden",
     },
   }),
+
+  serviceMessages: {} as any,
 }));
 
 // Mock logger

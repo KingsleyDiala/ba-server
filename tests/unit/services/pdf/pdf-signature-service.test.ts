@@ -101,6 +101,12 @@ jest.unstable_mockModule("../../../../src/config/env.js", () => ({
 // Mock tiptap utils
 jest.unstable_mockModule("../../../../src/utils/tiptap-utils.js", () => ({
   __esModule: true,
+  validateTipTapJSON: jest.fn().mockReturnValue(true),
+  isHTMLTemplate: jest.fn().mockReturnValue(false),
+  processHTMLTemplate: jest.fn().mockReturnValue("<html></html>"),
+  processTipTapTemplate: jest.fn(),
+  jsonToTipTapDocument: jest.fn(),
+  convertTipTapToHTML: jest.fn().mockReturnValue("<html></html>"),
 }));
 
 describe("PDF Signature Service", () => {

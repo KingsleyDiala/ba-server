@@ -70,6 +70,8 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       onlyDraftCanBeEdited: () => "Only draft cost estimates can be edited",
     },
   }),
+
+  serviceMessages: {} as any,
 }));
 
 // Mock companySettings for retention days
