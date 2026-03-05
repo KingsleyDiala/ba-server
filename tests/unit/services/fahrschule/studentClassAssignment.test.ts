@@ -68,6 +68,7 @@ jest.unstable_mockModule("../../../../src/services/document-service.js", () => (
 // Mock the notification service
 jest.unstable_mockModule("../../../../src/services/notification-service.js", () => ({
   createNotification: jest.fn(),
+  fireWebPushIfEnabled: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Create a mock transaction client that mirrors the main prisma mock

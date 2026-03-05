@@ -42,6 +42,7 @@ const mockCreateNotification = jest.fn();
 jest.unstable_mockModule("../../../src/services/notification-service.js", () => ({
   createNotification: mockCreateNotification,
   CreateNotificationData: {},
+  fireWebPushIfEnabled: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Mock notification templates
