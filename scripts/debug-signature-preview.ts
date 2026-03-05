@@ -67,7 +67,10 @@ async function main() {
   let renderedContent = processTipTapTemplate(tipTapDoc, sampleData);
 
   console.log("\n=== Rendered HTML Check ===");
-  console.log('Contains data-type="drivingSchool":', renderedContent.includes('data-type="drivingSchool"'));
+  console.log(
+    'Contains data-type="drivingSchool":',
+    renderedContent.includes('data-type="drivingSchool"')
+  );
 
   // 4. Test the regex replacement (same as document-service.ts)
   if (
@@ -90,7 +93,9 @@ async function main() {
       console.log("First match:", matches[0].substring(0, 150) + "...");
     } else {
       // Check what the actual drivingSchool placeholder looks like
-      const dsMatch = renderedContent.match(/<div[^>]*data-type="drivingSchool"[^>]*>[\s\S]*?<\/div>\s*<\/div>/);
+      const dsMatch = renderedContent.match(
+        /<div[^>]*data-type="drivingSchool"[^>]*>[\s\S]*?<\/div>\s*<\/div>/
+      );
       if (dsMatch) {
         console.log("\nActual drivingSchool placeholder:");
         console.log(dsMatch[0]);

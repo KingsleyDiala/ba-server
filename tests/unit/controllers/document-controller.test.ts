@@ -42,10 +42,12 @@ const mockGetTemplateCreationDependencies = jest.fn();
 const mockGenerateDocumentTemplatePreview = jest.fn();
 const mockBulkUpdateTemplateStatus = jest.fn();
 const mockBulkAssignBranchesToTemplates = jest.fn();
+const mockGetDocumentTemplateById = jest.fn();
 
 jest.unstable_mockModule("../../../src/services/document-service.js", () => ({
   __esModule: true,
   createDocumentTemplate: mockCreateDocumentTemplate,
+  getDocumentTemplateById: mockGetDocumentTemplateById,
   updateDocumentTemplate: mockUpdateDocumentTemplate,
   getDocumentTemplates: mockGetDocumentTemplates,
   deleteDocumentTemplate: mockDeleteDocumentTemplate,

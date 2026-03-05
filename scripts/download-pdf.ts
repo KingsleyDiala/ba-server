@@ -20,8 +20,8 @@ async function downloadPdf() {
   const student = await prisma.student.findFirst({
     where: {
       first_name: "Thomas",
-      last_name: "Müller"
-    }
+      last_name: "Müller",
+    },
   });
 
   if (!student) {
@@ -32,12 +32,12 @@ async function downloadPdf() {
   const doc = await prisma.studentDocument.findFirst({
     where: {
       student_id: student.id,
-      document_type: "COST_ESTIMATE"
+      document_type: "COST_ESTIMATE",
     },
     include: {
       pdf_file: true,
     },
-    orderBy: { created_at: "desc" }
+    orderBy: { created_at: "desc" },
   });
 
   if (!doc?.pdf_file) {

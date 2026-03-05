@@ -42,6 +42,7 @@ jest.unstable_mockModule("express-fileupload", () => ({
 const mockCreateTemplate = jest.fn((req: any, res: any) => res.status(201).json({ success: true }));
 const mockUpdateTemplate = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockGetTemplates = jest.fn((req: any, res: any) => res.json({ success: true, data: [] }));
+const mockGetTemplateById = jest.fn((req: any, res: any) => res.json({ success: true, data: {} }));
 const mockDeleteTemplate = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockDisableTemplate = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockReactivateTemplate = jest.fn((req: any, res: any) => res.json({ success: true }));
@@ -62,6 +63,7 @@ jest.unstable_mockModule("../../../src/controllers/document-controller.js", () =
   createTemplateController: mockCreateTemplate,
   updateTemplateController: mockUpdateTemplate,
   getTemplatesController: mockGetTemplates,
+  getTemplateByIdController: mockGetTemplateById,
   deleteTemplateController: mockDeleteTemplate,
   disableTemplateController: mockDisableTemplate,
   reactivateTemplateController: mockReactivateTemplate,

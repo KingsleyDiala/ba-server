@@ -88,11 +88,11 @@ async function main() {
   // Check if drivingSchool placeholder is in the result
   console.log("\n\n=== ANALYSIS ===");
   console.log(
-    'Minor result contains drivingSchool:',
+    "Minor result contains drivingSchool:",
     resultMinor.includes('data-type="drivingSchool"')
   );
   console.log(
-    'Adult result contains drivingSchool:',
+    "Adult result contains drivingSchool:",
     resultAdult.includes('data-type="drivingSchool"')
   );
 

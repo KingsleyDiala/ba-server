@@ -17,6 +17,7 @@ const port = env.PORT || 8000;
 if (process.env.NODE_ENV !== "test") {
   const server = app.listen(port, async () => {
     logger.info(`Server running and listening on port ${port}`);
+    logger.info(`API Docs: http://localhost:${port}/api-docs`);
 
     // Initialize system data first (non-blocking)
     initializeSystemData()

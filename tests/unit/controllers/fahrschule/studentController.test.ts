@@ -60,6 +60,8 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
       operationFailed: () => "Operation failed",
     },
   }),
+
+  serviceMessages: {} as any,
 }));
 
 // Mock the student service

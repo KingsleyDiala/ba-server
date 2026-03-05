@@ -200,6 +200,7 @@ jest.unstable_mockModule("../../../src/utils/tiptap-utils.js", () => ({
 jest.unstable_mockModule("../../../src/utils/pdf-generator.js", () => ({
   generateDocumentPDF: jest.fn().mockResolvedValue(Buffer.from("PDF content")),
   generatePreviewPDF: jest.fn().mockResolvedValue(Buffer.from("Preview PDF")),
+  generatePreviewHTML: jest.fn().mockResolvedValue("<html><body>Preview</body></html>"),
 }));
 
 // Mock format date

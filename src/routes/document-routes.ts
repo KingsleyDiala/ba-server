@@ -17,6 +17,7 @@ import {
   getTemplateDependenciesController,
   bulkUpdateStatusController,
   bulkAssignBranchesController,
+  getTemplateByIdController,
 } from "../controllers/document-controller.js";
 import {
   updateDocumentLayoutConfig,
@@ -141,6 +142,15 @@ documentRoutes.post(
   authorizeAccountPermissions(["UPDATE_STUDENT_DOCUMENT"]),
   auditAction("BulkRegenerationJob", "CANCEL"),
   cancelBulkRegenerationController
+);
+
+// Get single document template
+documentRoutes.get(
+  "/templates/:id",
+  authenticateAccount,
+  authorizeAccountPermissions(["READ_DOCUMENT_TEMPLATE"]),
+  validateDocumentId,
+  getTemplateByIdController
 );
 
 // Update document template

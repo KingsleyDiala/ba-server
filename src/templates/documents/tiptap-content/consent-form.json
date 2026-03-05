@@ -1,0 +1,1451 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 1,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Einverständniserklärung",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "für die Teilnahme an der Fahrausbildung",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{branch.name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.name"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{branch.address}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.address"
+              }
+            }
+          ]
+        },
+        {
+          "text": ", ",
+          "type": "text"
+        },
+        {
+          "text": "{{branch.postcode}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.postcode"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{branch.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.city"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Tel: ",
+          "type": "text"
+        },
+        {
+          "text": "{{branch.phone}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.phone"
+              }
+            }
+          ]
+        },
+        {
+          "text": " | E-Mail: ",
+          "type": "text"
+        },
+        {
+          "text": "{{branch.email}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.email"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Stand:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{document.generated_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "document.generated_date"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Fahrschüler/in:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{student.first_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.first_name"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": "{{student.last_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.last_name"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Geboren am: ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.birth_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.birth_date"
+              }
+            }
+          ]
+        },
+        {
+          "text": " in ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.birth_place}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.birth_place"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Wohnhaft: ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.address}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.address"
+              }
+            }
+          ]
+        },
+        {
+          "text": ", ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.postcode}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.postcode"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.city"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Telefon: ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.phone}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.phone"
+              }
+            }
+          ]
+        },
+        {
+          "text": " | E-Mail: ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.email}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.email"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{#if student.is_minor}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "#if student.is_minor"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "Hinweis für minderjährige Fahrschüler:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Da der/die Fahrschüler/in zum Zeitpunkt der Anmeldung minderjährig ist, ist die Einverständniserklärung der Erziehungsberechtigten erforderlich. ",
+          "type": "text"
+        },
+        {
+          "text": "{{/if}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "/if"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Einverständniserklärungen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Ich erkläre mich mit folgenden Punkten einverstanden:",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "content": [
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Teilnahme an der Fahrausbildung:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "hardBreak"
+                },
+                {
+                  "text": "Ich bin mit der Teilnahme an der theoretischen und praktischen Fahrausbildung einschließlich der Sonderfahrten einverstanden.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Datenverarbeitung:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "hardBreak"
+                },
+                {
+                  "text": "Ich stimme der Verarbeitung meiner personenbezogenen Daten gemäß der Datenschutzerklärung zu. Dies umfasst die Weitergabe an Behörden und Prüforganisationen.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Fotografische/filmische Aufnahmen:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "hardBreak"
+                },
+                {
+                  "text": "Ich bin damit einverstanden, dass während der Ausbildung zu Dokumentationszwecken Fotos oder Videos erstellt werden können (nur für interne Zwecke).",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Gesundheitliche Einschränkungen:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "hardBreak"
+                },
+                {
+                  "text": "Ich verpflichte mich, gesundheitliche Einschränkungen, die die Fahrtauglichkeit beeinträchtigen könnten, unverzüglich mitzuteilen.",
+                  "type": "text"
+                },
+                {
+                  "text": "{{#if consent.medical_disclosure}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "#if consent.medical_disclosure"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": " [X]",
+                  "type": "text"
+                },
+                {
+                  "text": "{{/if}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "/if"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Medikamenteneinnahme:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "hardBreak"
+                },
+                {
+                  "text": "Ich erkläre, dass ich vor und während der Fahrstunden keine Medikamente einnehme, die die Fahrtüchtigkeit beeinträchtigen könnten.",
+                  "type": "text"
+                },
+                {
+                  "text": "{{#if consent.medication_disclosure}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "#if consent.medication_disclosure"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": " [X]",
+                  "type": "text"
+                },
+                {
+                  "text": "{{/if}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "/if"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Hausordnung und AGB:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "hardBreak"
+                },
+                {
+                  "text": "Ich habe die Hausordnung der Fahrschule und die Allgemeinen Geschäftsbedingungen zur Kenntnis genommen und erkenne diese an.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Newsletter und Informationen (freiwillig):",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "hardBreak"
+                },
+                {
+                  "text": "Ich möchte über Neuigkeiten, Angebote und Termine per E-Mail informiert werden. Diese Einwilligung kann jederzeit widerrufen werden.",
+                  "type": "text"
+                },
+                {
+                  "text": "{{#if consent.newsletter}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "#if consent.newsletter"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": " [X]",
+                  "type": "text"
+                },
+                {
+                  "text": "{{/if}}",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "placeholder",
+                      "attrs": {
+                        "name": "/if"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Notfallkontakt:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Name: ",
+          "type": "text"
+        },
+        {
+          "text": "{{emergency.contact_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "emergency.contact_name"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Telefon: ",
+          "type": "text"
+        },
+        {
+          "text": "{{emergency.contact_phone}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "emergency.contact_phone"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Verhältnis zum Fahrschüler: ",
+          "type": "text"
+        },
+        {
+          "text": "{{emergency.relationship}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "emergency.relationship"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Wichtige Hinweise:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "content": [
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Alle Einverständniserklärungen können jederzeit schriftlich widerrufen werden",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Bei Minderjährigen ist die Zustimmung der Erziehungsberechtigten erforderlich",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Änderungen persönlicher Daten sind unverzüglich mitzuteilen",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "textAlign": null
+              },
+              "content": [
+                {
+                  "text": "Die Fahrausbildung erfolgt auf eigene Gefahr (Versicherungsschutz besteht)",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Besondere Vereinbarungen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{consent.special_agreements}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "consent.special_agreements"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Rechtliche Hinweise:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Diese Einverständniserklärung entspricht den Anforderungen der EU-Datenschutz-Grundverordnung (DSGVO) und den gesetzlichen Bestimmungen für Fahrschulen. Sie haben das Recht, Ihre Einwilligung jederzeit zu widerrufen, ohne dass die Rechtmäßigkeit der aufgrund der Einwilligung bis zum Widerruf erfolgten Verarbeitung berührt wird.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{#if student.is_minor}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "#if student.is_minor"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "Unterschrift Fahrschüler/in:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{student.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.city"
+              }
+            }
+          ]
+        },
+        {
+          "text": ", den ",
+          "type": "text"
+        },
+        {
+          "text": "{{document.generated_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "document.generated_date"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "student",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{student.first_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.first_name"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.last_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.last_name"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Unterschrift Erziehungsberechtigte/r:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{student.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.city"
+              }
+            }
+          ]
+        },
+        {
+          "text": ", den ",
+          "type": "text"
+        },
+        {
+          "text": "{{document.generated_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "document.generated_date"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "guardian",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{student.guardian_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.guardian_name"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{#if student.has_second_guardian}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "#if student.has_second_guardian"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "Unterschrift zweiter Erziehungsberechtigte/r:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{student.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.city"
+              }
+            }
+          ]
+        },
+        {
+          "text": ", den ",
+          "type": "text"
+        },
+        {
+          "text": "{{document.generated_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "document.generated_date"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "guardian",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{student.second_guardian_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.second_guardian_name"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{/if}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "/if"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{else}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "else"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "Unterschrift Fahrschüler/in:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{student.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.city"
+              }
+            }
+          ]
+        },
+        {
+          "text": ", den ",
+          "type": "text"
+        },
+        {
+          "text": "{{document.generated_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "document.generated_date"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "student",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{student.first_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.first_name"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "{{student.last_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "student.last_name"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{/if}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "/if"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Unterschrift Fahrschule:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{branch.city}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.city"
+              }
+            }
+          ]
+        },
+        {
+          "text": ", den ",
+          "type": "text"
+        },
+        {
+          "text": "{{document.generated_date}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "document.generated_date"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{branch.owner_name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "placeholder",
+              "attrs": {
+                "name": "branch.owner_name"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "drivingSchool",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Aufbewahrung:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Diese Einverständniserklärung wird gemäß den gesetzlichen Bestimmungen aufbewahrt und nach Ablauf der Aufbewahrungsfrist ordnungsgemäß vernichtet.",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}

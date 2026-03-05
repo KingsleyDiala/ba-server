@@ -38,9 +38,13 @@ import {
   isHTMLTemplate,
   processHTMLTemplate,
 } from "../utils/tiptap-utils.js";
-import { generateDocumentPDF, generatePreviewPDF } from "../utils/pdf-generator.js";
+import {
+  generateDocumentPDF,
+  generatePreviewPDF,
+  generatePreviewHTML,
+} from "../utils/pdf-generator.js";
 import { getDocumentLayoutConfigService } from "./db/fahrschule/document-layout-service.js";
-import { getPreviewText } from "../utils/document-translations.js";
+
 import {
   generateNextVersion,
   generateSampleDataForTemplate,
@@ -1078,6 +1082,28 @@ export async function updateDocumentTemplate(id: string, data: UpdateDocumentTem
     }
     throw new BadRequestError(sm.document.templateUpdateFailed());
   }
+}
+
+export async function getDocumentTemplateById(id: string) {
+  const template = await prisma.documentTemplate.findUnique({
+    where: { id, deleted_at: null },
+    include: {
+      branches: true,
+      template_versions: {
+        where: { is_active: true },
+        take: 1,
+      },
+      _count: {
+        select: { student_documents: true },
+      },
+    },
+  });
+
+  if (!template) {
+    throw new NotFoundError(sm.document.templateNotFound());
+  }
+
+  return template;
 }
 
 export async function getDocumentTemplates(filters?: {
@@ -3537,16 +3563,19 @@ export async function generateDocumentTemplatePreview(
       throw new NotFoundError(sm.document.templateNotFound());
     }
 
-    // Use the latest version content, or fall back to template's own content
+    // Use live content from editor if provided, otherwise fall back to DB content
     const previewVersion = template.template_versions[0];
-    const templateContent = previewVersion?.template_content ?? template.template_content;
+    const templateContent =
+      options.template_content ?? previewVersion?.template_content ?? template.template_content;
 
     if (!templateContent) {
       throw new BadRequestError(sm.document.templateNoActiveVersion());
     }
 
-    // Generate sample data for preview (only using user-provided sample data, no stored template variables)
-    const sampleData = generateSampleDataForTemplate({}, options.sample_data || {});
+    // Generate sample data for preview using live template variables (if provided) or stored ones
+    const storedVariables =
+      options.template_variables ?? (template.template_variables as Record<string, any>) ?? {};
+    const sampleData = generateSampleDataForTemplate(storedVariables, options.sample_data || {});
 
     // Render HTML content — for preview, fall back to raw HTML if Handlebars fails
     // (templates may contain syntax like == that Handlebars doesn't support)
@@ -3686,51 +3715,14 @@ export async function generateDocumentTemplatePreview(
     const language = options.language || "en";
 
     if (format === "html") {
-      // Get localized preview text
-      const previewText = getPreviewText(language);
-
-      // Use layout config margins or defaults
-      const margins = layoutConfig?.page_margins || { top: 72, right: 72, bottom: 72, left: 72 };
-
-      // Return HTML content as base64
-      const htmlContent = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="UTF-8">
-          <title>Document Preview</title>
-          <style>
-            @page { 
-              size: ${pageSize} ${orientation}; 
-              margin: ${margins.top}pt ${margins.right}pt ${margins.bottom}pt ${margins.left}pt; 
-            }
-            body { 
-              font-family: Arial, sans-serif; 
-              line-height: 1.6; 
-              color: #333; 
-              position: relative;
-            }
-            .preview-watermark {
-              position: fixed;
-              top: 50%;
-              left: 50%;
-              transform: translate(-50%, -50%) rotate(-45deg);
-              font-size: 84px;
-              font-weight: 900;
-              color: rgba(255, 0, 0, 0.25);
-              z-index: -1;
-              pointer-events: none;
-              user-select: none;
-              text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
-            }
-          </style>
-        </head>
-        <body>
-          <div class="preview-watermark">${previewText}</div>
-          ${renderedContent}
-        </body>
-        </html>
-      `;
+      // Generate styled HTML matching PDF structure (logo, margins, enhanced CSS)
+      const htmlContent = await generatePreviewHTML(renderedContent, {
+        pageSize,
+        orientation,
+        language,
+        layoutConfig,
+        includePageNumbers,
+      });
 
       return {
         preview_data: Buffer.from(htmlContent).toString("base64"),

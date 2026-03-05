@@ -23,6 +23,8 @@ jest.unstable_mockModule("@/utils/service-translation-helper.js", () => ({
     },
     custom: (key: string) => key,
   })),
+
+  serviceMessages: {} as any,
 }));
 
 // Mock notification helpers (no-ops)

@@ -1,0 +1,1134 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 1,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Allgemeine Geschäftsbedingungen (AGB)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "für Fahrschuldienstleistungen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "{{branch.name}}",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{branch.address}}, {{branch.postcode}} {{branch.city}}",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Stand: {{document.generated_date}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Vertragspartner (Fahrschüler/in)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Name: {{student.first_name}} {{student.last_name}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Geburtsdatum: {{student.birth_date}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Anschrift: {{student.address}}, {{student.postcode}} {{student.city}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Kontakt: {{student.email}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": " {{#if student.is_minor}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Hinweis: Minderjähriger Fahrschüler",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": " Der/die Fahrschüler/in ist minderjährig. Die Zustimmung der gesetzlichen Vertreter ist für den Vertragsschluss erforderlich. Die nachstehenden AGB wurden dem/der Erziehungsberechtigten zur Kenntnis gebracht und von diesem/dieser genehmigt. {{#if student.guardian_name}} ",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Erziehungsberechtigte/r:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": " {{student.guardian_name}} ({{student.guardian_relationship}}) {{#if student.has_second_guardian}} ",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "2. Erziehungsberechtigte/r:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": " {{student.second_guardian_name}} ({{student.second_guardian_relationship}}) {{/if}} {{/if}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": " {{/if}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 1 Geltungsbereich",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Diese Allgemeinen Geschäftsbedingungen gelten für alle Verträge über Fahrschuldienstleistungen zwischen der {{branch.name}} (nachfolgend \"Fahrschule\") und dem Fahrschüler.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Abweichende Bedingungen des Fahrschülers werden nicht anerkannt, es sei denn, die Fahrschule stimmt ihrer Geltung ausdrücklich schriftlich zu.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 2 Vertragsschluss",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Der Ausbildungsvertrag kommt durch schriftliche Anmeldung und Annahme durch die Fahrschule zustande.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Bei minderjährigen Fahrschülern ist die Zustimmung der gesetzlichen Vertreter erforderlich.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 3 Leistungen der Fahrschule",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Die Fahrschule erbringt die Ausbildungsleistungen entsprechend den gesetzlichen Bestimmungen, insbesondere:",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": " a) Theoretischer Unterricht nach der Fahrschüler-Ausbildungsordnung",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "b) Praktische Fahrstunden einschließlich Sonderfahrten",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "c) Anmeldung zu den Prüfungen bei der zuständigen Behörde",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Die Mindestanzahl der Unterrichtsstunden ergibt sich aus den gesetzlichen Vorschriften.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 4 Pflichten des Fahrschülers",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Der Fahrschüler ist verpflichtet:",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "a) Regelmäßig und pünktlich am Unterricht teilzunehmen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "b) Die erforderlichen Unterlagen vollständig beizubringen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "c) Die vereinbarten Entgelte termingerecht zu zahlen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "d) Termine mindestens 24 Stunden vorher abzusagen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Bei verspäteter Absage oder Nichterscheinen wird die volle Unterrichtsgebühr berechnet.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 5 Entgelte und Zahlungsbedingungen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Die Entgelte richten sich nach der jeweils gültigen Preisliste der Fahrschule.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Alle Preise verstehen sich einschließlich der gesetzlichen Mehrwertsteuer.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(3) Fahrstunden sind grundsätzlich sofort nach dem Unterricht zu bezahlen. Andere Entgelte sind spätestens 14 Tage nach Rechnungstellung fällig.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(4) Bei Zahlungsverzug werden Verzugszinsen in Höhe von 9 Prozentpunkten über dem Basiszinssatz berechnet.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 6 Prüfungen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Die Anmeldung zur Prüfung erfolgt erst nach Erfüllung aller gesetzlichen Voraussetzungen und nach Begleichung aller offenen Rechnungen.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Prüfungsgebühren sind vor der Anmeldung zu bezahlen.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(3) Bei nicht bestandener Prüfung entstehen erneut die entsprechenden Gebühren.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 7 Kündigung",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Der Vertrag kann von beiden Seiten mit einer Frist von 2 Wochen zum Monatsende gekündigt werden.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Das Recht zur außerordentlichen Kündigung bleibt unberührt.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(3) Bei Kündigung durch den Fahrschüler besteht kein Anspruch auf Rückerstattung bereits gezahlter Grundgebühren.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Wichtiger Hinweis zum Widerrufsrecht:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Verbrauchern steht ein gesetzliches Widerrufsrecht zu. Die Widerrufsfrist beträgt 14 Tage ab Vertragsschluss. Das Widerrufsrecht erlischt bei vollständiger Erfüllung des Vertrags durch beide Seiten auf ausdrücklichen Wunsch des Verbrauchers.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 8 Datenschutz",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Die Fahrschule verarbeitet personenbezogene Daten entsprechend der EU-Datenschutz-Grundverordnung (DSGVO).",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Der Fahrschüler wurde über die Datenschutzbestimmungen informiert und kann seine Einwilligung jederzeit widerrufen.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 9 Haftung",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Die Fahrschule haftet nur für Vorsatz und grobe Fahrlässigkeit.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Die Haftung für leichte Fahrlässigkeit ist ausgeschlossen, soweit nicht Leben, Körper oder Gesundheit betroffen sind.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(3) Während der praktischen Ausbildung ist das Fahrzeug versichert.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 10 Unterrichtsausfall",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Bei Ausfall des Unterrichts durch die Fahrschule wird ein Ersatztermin angeboten.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Kann kein Ersatztermin angeboten werden, entfällt die Zahlungspflicht für diese Stunde.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 11 Beschwerden",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Beschwerden sind umgehend schriftlich bei der Fahrschulleitung einzureichen.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Bei ungelösten Konflikten kann die zuständige Überwachungsbehörde eingeschaltet werden.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "§ 12 Schlussbestimmungen",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(1) Änderungen und Ergänzungen dieser AGB bedürfen der Schriftform.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(2) Sollten einzelne Bestimmungen unwirksam sein, bleibt die Wirksamkeit der übrigen Bestimmungen unberührt.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "(3) Es gilt deutsches Recht. Erfüllungsort und Gerichtsstand ist {{branch.city}}.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Annahme der Allgemeinen Geschäftsbedingungen:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Mit meiner Unterschrift bestätige ich, dass ich die vorstehenden Allgemeinen Geschäftsbedingungen zur Kenntnis genommen habe und diese als verbindlich anerkenne.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{#if student.is_minor}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{student.city}}, den {{document.generated_date}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "student",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{student.first_name}} {{student.last_name}}",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(Fahrschüler/in)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{student.city}}, den {{document.generated_date}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "guardian",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{student.guardian_name}}",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(Erziehungsberechtigte/r)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{#if student.has_second_guardian}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "guardian",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{student.second_guardian_name}}",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(Erziehungsberechtigte/r)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{/if}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{else}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{branch.city}}, den {{document.generated_date}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "student",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{student.first_name}} {{student.last_name}}",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(Fahrschüler/in)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{/if}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{branch.city}}, den {{document.generated_date}}",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "signaturePlaceholder",
+      "attrs": {
+        "type": "drivingSchool",
+        "label": null,
+        "width": 150,
+        "height": 75
+      }
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "{{branch.owner_name}}",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "(Fahrschule)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "textAlign": null
+      },
+      "content": [
+        {
+          "text": "Kontaktdaten für Beschwerden:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{branch.name}}",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "{{branch.address}}, {{branch.postcode}} {{branch.city}}",
+          "type": "text"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Online-Streitbeilegung:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS) bereit: ",
+          "type": "text"
+        },
+        {
+          "text": "https://ec.europa.eu/consumers/odr/",
+          "type": "text",
+          "marks": [
+            {
+              "type": "link",
+              "attrs": {
+                "rel": "noopener noreferrer nofollow",
+                "href": "https://ec.europa.eu/consumers/odr/",
+                "class": null,
+                "target": "_blank"
+              }
+            }
+          ]
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "text": "Diese AGB wurden erstellt am:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "text": " {{document.generated_date}}",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}

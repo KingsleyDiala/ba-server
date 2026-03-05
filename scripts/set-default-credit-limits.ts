@@ -30,7 +30,9 @@ async function setDefaultCreditLimits() {
       credit_limit: DEFAULT_STUDENT_CREDIT_LIMIT,
     },
   });
-  console.log(`   ✅ Updated ${studentResult.count} students to credit limit of €${DEFAULT_STUDENT_CREDIT_LIMIT}`);
+  console.log(
+    `   ✅ Updated ${studentResult.count} students to credit limit of €${DEFAULT_STUDENT_CREDIT_LIMIT}`
+  );
 
   // Update benefactors without a credit limit
   console.log("\n📋 Updating benefactors...");

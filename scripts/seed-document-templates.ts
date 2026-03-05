@@ -6,211 +6,454 @@ import prisma from "../src/prismaClient.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const TEMPLATE_DIR = path.join(__dirname, "../src/templates/documents");
+const TIPTAP_CONTENT_DIR = path.join(__dirname, "../src/templates/documents/tiptap-content");
 
 /**
- * Document template data with German driving school specific templates
+ * Document template seed data — mirrors current Render DB state.
+ * TipTap JSON content is loaded from tiptap-content/*.json files.
  */
 const documentTemplates = [
   {
-    name: "Ausbildungsvertrag Standard",
-    description: "Standardvertrag für die Fahrschulausbildung nach FahrlG",
+    name: "Ausbildungsvertrag",
+    description:
+      "Below are two artifacts: one for the formatted text of the Ausbildungsvertrag document, designed to be copied directly into the TipTap rich text editor's visual interface, and another for a random JSON variables object to serve as a preview for dynamic substitution.",
     document_type: "TRAINING_CONTRACT",
-    template_file: "ausbildungsvertrag.html",
-    version: "1.0",
+    content_file: "training-contract.json",
+    version: "1.0-updated",
     is_required: true,
-    legal_basis: "§ 6 Fahrlehrergesetz (FahrlG), Fahrschüler-Ausbildungsordnung (FahrschAusbO)",
-    retention_period_days: 3650, // 10 years
+    legal_basis: "",
+    retention_period_days: 3650,
     auto_generate: true,
     requires_signature: true,
     priority: "HIGH",
     template_variables: {
-      contract: {
-        license_class: "B",
-        id: "auto-generated",
-      },
-      training: {
-        theory_basic_hours: 12,
-        theory_additional_hours: 2,
-        special_drives_hours: 12,
-        overland_hours: 5,
-        highway_hours: 4,
-        night_hours: 3,
-      },
-      pricing: {
-        basic_fee: 450.0,
-        driving_lesson_price: 65.0,
-        theory_lesson_price: 25.0,
-        theory_exam_fee: 80.0,
-        practical_exam_fee: 200.0,
+      branch: {
+        city: "Stuttgart",
+        name: "BA Fahrschule GmbH",
+        email: "info@ba-fahrschule.de",
+        phone: "+49 711 123456",
+        address: "Musterstraße 12",
+        country: "Deutschland",
+        postcode: "70173",
+        owner_name: "Max Mustermann",
       },
       payment: {
-        terms: "nach Vereinbarung",
+        terms: "innerhalb von 14 Tagen nach Rechnungstellung",
+      },
+      pricing: {
+        basic_fee: 350,
+        theory_exam_fee: 120,
+        practical_exam_fee: 180,
+        theory_lesson_price: 30,
+        driving_lesson_price: 65,
+      },
+      student: {
+        city: "Stuttgart",
+        email: "anna.schmidt@email.de",
+        phone: "+49 176 98765432",
+        address: "Berliner Straße 45",
+        is_minor: false,
+        postcode: "70178",
+        last_name: "Schmidt",
+        birth_date: "15.03.2000",
+        first_name: "Anna",
+        salutation: "Frau",
+        birth_place: "München",
+        guardian_name: "",
+        guardian_email: "",
+        guardian_phone: "",
+        has_second_guardian: false,
+        second_guardian_name: "",
+        guardian_relationship: "",
+        second_guardian_phone: "",
+        second_guardian_relationship: "",
+      },
+      contract: {
+        id: "AV-2026-PREVIEW",
+        license_class: "B",
+      },
+      document: {
+        generated_date: "05.03.2026",
+        generated_time: "14:30",
+      },
+      training: {
+        night_hours: 3,
+        highway_hours: 4,
+        overland_hours: 5,
+        theory_basic_hours: 12,
+        special_drives_hours: 5,
+        theory_additional_hours: 2,
       },
     },
   },
   {
-    name: "Allgemeine Geschäftsbedingungen",
-    description: "AGB für Fahrschuldienstleistungen gemäß BGB",
+    name: "AGB",
+    description:
+      "Below are two artifacts: one for the formatted text of the Allgemeine Geschäftsbedingungen (AGB) document, designed to be copied directly into the TipTap rich text editor's visual interface, and another for a random JSON variables object to serve as a preview for dynamic substitution.",
     document_type: "TERMS_AND_CONDITIONS",
-    template_file: "agb.html",
-    version: "2.0",
+    content_file: "terms-and-conditions.json",
+    version: "1.5-updated",
     is_required: true,
-    legal_basis: "§§ 305 ff. BGB (Allgemeine Geschäftsbedingungen)",
-    retention_period_days: 1095, // 3 years
+    legal_basis: "",
+    retention_period_days: 3650,
     auto_generate: true,
-    requires_signature: true, // Now requires signature (student + guardians for minors)
+    requires_signature: true,
     priority: "HIGH",
-    template_variables: {},
+    template_variables: {
+      branch: {
+        city: "Stuttgart",
+        name: "BA Fahrschule GmbH",
+        email: "info@ba-fahrschule.de",
+        phone: "+49 711 123456",
+        address: "Musterstraße 12",
+        postcode: "70173",
+        owner_name: "Max Mustermann",
+      },
+      student: {
+        city: "Stuttgart",
+        email: "anna.schmidt@email.de",
+        phone: "+49 176 98765432",
+        address: "Berliner Straße 45",
+        is_minor: false,
+        postcode: "70178",
+        last_name: "Schmidt",
+        birth_date: "15.03.2000",
+        first_name: "Anna",
+        guardian_name: "",
+        guardian_email: "",
+        guardian_phone: "",
+        has_second_guardian: false,
+        second_guardian_name: "",
+        guardian_relationship: "",
+        second_guardian_phone: "",
+        second_guardian_relationship: "",
+      },
+      document: {
+        id: "AGB-2026-PREVIEW",
+        generated_date: "05.03.2026",
+      },
+    },
   },
   {
-    name: "Ausbildungsnachweis Klasse B",
-    description: "Nachweis über den Ausbildungsverlauf für Führerscheinklasse B",
+    name: "Ausbildungsnachweis",
+    description:
+      "Below are two artifacts: one for the formatted text of the Ausbildungsnachweis document, designed to be copied directly into the TipTap rich text editor's visual interface, and another for a random JSON variables object to serve as a preview for dynamic substitution.",
     document_type: "TRAINING_CERTIFICATE",
-    template_file: "ausbildungsnachweis.html",
-    version: "1.0",
-    is_required: true,
-    legal_basis: "§ 6 Fahrschüler-Ausbildungsordnung (FahrschAusbO)",
-    retention_period_days: 1825, // 5 years
+    content_file: "training-certificate.json",
+    version: "2.0",
+    is_required: false,
+    legal_basis: "",
+    retention_period_days: 3650,
     auto_generate: false,
     requires_signature: true,
     priority: "MEDIUM",
     template_variables: {
-      progress: {
-        theory_basic_required: 12,
-        theory_additional_required: 2,
-        overland_required: 5,
-        highway_required: 4,
-        night_required: 3,
+      exams: [
+        {
+          date: "2025-03-10",
+          type: "Theorieprüfung",
+          notes: "Keine Fehler",
+          result: "Bestanden",
+          examiner: "Herr Schulz",
+          result_status: "completed",
+        },
+        {
+          date: "2025-04-01",
+          type: "Praktische Prüfung",
+          notes: "Probleme beim Einparken",
+          result: "Nicht bestanden",
+          examiner: "Frau Wagner",
+          result_status: "not-started",
+        },
+      ],
+      notes: {
+        general:
+          "Fahrschüler zeigt gute Fortschritte, aber mehr Übung bei Nachtfahrten erforderlich.",
       },
+      branch: {
+        city: "Berlin",
+        name: "Fahrschule Müller",
+        address: "Hauptstraße 123",
+        postcode: "10115",
+      },
+      student: {
+        birthday: "2000-03-15",
+        last_name: "Schmidt",
+        first_name: "Anna",
+        license_class: "B",
+        registration_date: "2025-01-10",
+      },
+      document: {
+        id: "AUS-98765-ABC",
+        generated_date: "2025-10-05",
+        generated_time: "18:57",
+      },
+      progress: {
+        night_status: "not-started",
+        highway_status: "in-progress",
+        night_required: 3,
+        night_completed: 0,
+        night_remaining: 3,
+        overland_status: "in-progress",
+        highway_required: 4,
+        highway_completed: 2,
+        highway_remaining: 2,
+        night_status_text: "Nicht begonnen",
+        overland_required: 5,
+        overland_completed: 3,
+        overland_remaining: 2,
+        highway_status_text: "In Bearbeitung",
+        theory_basic_status: "in-progress",
+        basic_driving_status: "in-progress",
+        overland_status_text: "In Bearbeitung",
+        theory_basic_required: 12,
+        theory_basic_completed: 10,
+        theory_basic_remaining: 2,
+        basic_driving_completed: 15,
+        theory_additional_status: "completed",
+        theory_basic_status_text: "In Bearbeitung",
+        basic_driving_status_text: "In Bearbeitung",
+        theory_additional_required: 2,
+        theory_additional_completed: 2,
+        theory_additional_remaining: 0,
+        theory_additional_status_text: "Abgeschlossen",
+      },
+      theory_lessons: [
+        {
+          date: "2025-01-15",
+          notes: "Gute Teilnahme",
+          topic: "Verkehrszeichen",
+          duration: 90,
+          instructor: "Herr Braun",
+          lesson_number: "1",
+        },
+        {
+          date: "2025-01-22",
+          notes: "Fragen zu Kreisverkehr geklärt",
+          topic: "Vorfahrtsregeln",
+          duration: 90,
+          instructor: "Frau Meier",
+          lesson_number: "2",
+        },
+      ],
+      practical_lessons: [
+        {
+          date: "2025-02-01",
+          type: "Grundausbildung",
+          route: "Übungsplatz",
+          duration: 45,
+          signature: "Braun",
+          instructor: "Herr Braun",
+          objectives: "Anfahren und Bremsen",
+        },
+        {
+          date: "2025-02-05",
+          type: "Überlandfahrt",
+          route: "Landstraße 123",
+          duration: 60,
+          signature: "Meier",
+          instructor: "Frau Meier",
+          objectives: "Spurhalten auf Landstraße",
+        },
+      ],
     },
   },
   {
-    name: "Datenschutzerklärung DSGVO",
-    description: "Datenschutzerklärung gemäß EU-DSGVO für Fahrschüler",
-    document_type: "DATA_PROTECTION",
-    template_file: "datenschutz.html",
-    version: "1.0",
-    is_required: true,
-    legal_basis: "Art. 13, 14 EU-Datenschutz-Grundverordnung (DSGVO)",
-    retention_period_days: 1095, // 3 years
-    auto_generate: true,
-    requires_signature: false,
-    priority: "HIGH",
-    template_variables: {},
-  },
-  {
-    name: "Einverständniserklärung Minderjährige",
-    description: "Einverständniserklärung der Erziehungsberechtigten für minderjährige Fahrschüler",
-    document_type: "CONSENT_FORM",
-    template_file: "einverstaendniserklaerung.html",
-    version: "1.0",
-    is_required: false,
-    legal_basis: "§§ 106 ff. BGB (Geschäftsfähigkeit Minderjähriger)",
-    retention_period_days: 2555, // 7 years (until majority + 5 years)
-    auto_generate: false,
-    requires_signature: true,
-    priority: "HIGH",
-    template_variables: {},
-  },
-  {
-    name: "Prüfungsantrag TÜV/DEKRA",
-    description: "Antrag zur Anmeldung zur theoretischen und praktischen Fahrprüfung",
+    name: "Prüfungsantrag",
+    description:
+      "Below are two artifacts: one for the formatted text of the Antrag auf Zulassung zur Führerscheinprüfung document, designed to be copied directly into the TipTap rich text editor's visual interface, and another for a random JSON variables object to serve as a preview for dynamic substitution.",
     document_type: "EXAM_APPLICATION",
-    template_file: "pruefungsantrag.html",
-    version: "1.0",
+    content_file: "exam-application.json",
+    version: "2.0",
     is_required: false,
-    legal_basis: "§ 18 Fahrerlaubnis-Verordnung (FeV)",
-    retention_period_days: 1095, // 3 years
+    legal_basis: "",
+    retention_period_days: 1825,
     auto_generate: false,
     requires_signature: true,
-    priority: "MEDIUM",
-    template_variables: {},
-  },
-  {
-    name: "Kostenvoranschlag",
-    description: "Kostenvoranschlag für die komplette Fahrschulausbildung - Dynamisch aus Preisliste",
-    document_type: "COST_ESTIMATE",
-    template_file: "kostenvoranschlag.html",
-    version: "1.0",
-    is_required: false,
-    legal_basis: "§ 650 BGB (Kostenvoranschlag bei Werkverträgen)",
-    retention_period_days: 1095, // 3 years
-    auto_generate: false,
-    requires_signature: false,
     priority: "LOW",
     template_variables: {},
   },
   {
-    name: "Bescheinigung Ausbildung",
-    description: "Bescheinigung über die erfolgreiche Teilnahme an der Fahrschulausbildung",
-    document_type: "CERTIFICATE",
-    template_file: "bescheinigung.html",
-    version: "1.0",
-    is_required: false,
-    legal_basis: "Fahrschüler-Ausbildungsordnung (FahrschAusbO)",
-    retention_period_days: 1825, // 5 years
-    auto_generate: false,
+    name: "Datenschutz",
+    description:
+      "Below are two artifacts: one for the formatted text of the Datenschutzerklärung document, designed to be copied directly into the TipTap rich text editor's visual interface, and another for a random JSON variables object to serve as a preview for dynamic substitution. The text artifact uses markdown-inspired syntax (e.g., #, ##, *, **) to ensure TipTap interprets the formatting correctly (headings, lists, bold text, etc.), mimicking the professional structure and hierarchy of the original HTML.",
+    document_type: "DATA_PROTECTION",
+    content_file: "data-protection.json",
+    version: "1.0-updated",
+    is_required: true,
+    legal_basis: "",
+    retention_period_days: 3650,
+    auto_generate: true,
     requires_signature: true,
-    priority: "MEDIUM",
+    priority: "LOW",
+    template_variables: {
+      branch: {
+        city: "Stuttgart",
+        name: "BA Fahrschule GmbH",
+        email: "info@ba-fahrschule.de",
+        phone: "+49 711 123456",
+        address: "Musterstraße 12",
+        postcode: "70173",
+        owner_name: "Max Mustermann",
+        privacy_email: "datenschutz@ba-fahrschule.de",
+        data_protection_officer: "Max Mustermann",
+      },
+      company: {
+        city: "Stuttgart",
+        name: "BA Fahrschule GmbH",
+        email: "info@ba-fahrschule.de",
+        phone: "+49 711 123456",
+        address: "Musterstraße 12",
+        country: "Deutschland",
+        postcode: "70173",
+        is_active: true,
+      },
+      privacy: {
+        authority_city: "Stuttgart",
+        authority_address: "Lautenschlagerstraße 20",
+        authority_website: "https://www.baden-wuerttemberg.datenschutz.de",
+        authority_postcode: "70173",
+        supervisory_authority:
+          "Landesbeauftragte für Datenschutz und Informationsfreiheit Stuttgart",
+      },
+      student: {
+        city: "Stuttgart",
+        email: "anna.schmidt@email.de",
+        phone: "+49 176 98765432",
+        address: "Berliner Straße 45",
+        is_minor: false,
+        postcode: "70178",
+        last_name: "Schmidt",
+        birth_date: "15.03.2000",
+        first_name: "Anna",
+        birth_place: "München",
+        guardian_name: "",
+        guardian_email: "",
+        guardian_phone: "",
+        has_second_guardian: false,
+        second_guardian_name: "",
+        guardian_relationship: "",
+        second_guardian_phone: "",
+        second_guardian_relationship: "",
+      },
+      document: {
+        id: "DP-2026-PREVIEW",
+        valid_until: "05.03.2027",
+        generated_date: "05.03.2026",
+      },
+    },
+  },
+  {
+    name: "Einverständniserklärung",
+    description:
+      "Below are two artifacts: one for the formatted text of the Einverständniserklärung document, designed to be copied directly into the TipTap rich text editor's visual interface, and another for a random JSON variables object to serve as a preview for dynamic substitution.",
+    document_type: "CONSENT_FORM",
+    content_file: "consent-form.json",
+    version: "1.1",
+    is_required: true,
+    legal_basis: "",
+    retention_period_days: 1825,
+    auto_generate: true,
+    requires_signature: true,
+    priority: "HIGH",
+    template_variables: {
+      branch: {
+        city: "Stuttgart",
+        name: "BA Fahrschule GmbH",
+        email: "info@ba-fahrschule.de",
+        phone: "+49 711 123456",
+        address: "Musterstraße 12",
+        postcode: "70173",
+        owner_name: "Max Mustermann",
+      },
+      consent: {
+        newsletter: false,
+        valid_until: "05.03.2027",
+        medical_disclosure: true,
+        special_agreements: "Keine besonderen Vereinbarungen.",
+        medication_disclosure: true,
+      },
+      student: {
+        city: "Stuttgart",
+        email: "anna.schmidt@email.de",
+        phone: "+49 176 98765432",
+        address: "Berliner Straße 45",
+        is_minor: false,
+        postcode: "70178",
+        last_name: "Schmidt",
+        birth_date: "15.03.2000",
+        first_name: "Anna",
+        birth_place: "München",
+        guardian_name: "",
+        guardian_email: "",
+        guardian_phone: "",
+        has_second_guardian: false,
+        second_guardian_name: "",
+        guardian_relationship: "",
+        second_guardian_phone: "",
+        second_guardian_relationship: "",
+      },
+      document: {
+        id: "CF-2026-PREVIEW",
+        generated_date: "05.03.2026",
+      },
+      emergency: {
+        contact_name: "Maria Schmidt",
+        relationship: "Mutter",
+        contact_phone: "+49 176 11223344",
+      },
+    },
+  },
+  {
+    name: "Kostenvoranschlag",
+    description:
+      "Kostenvoranschlag für die komplette Fahrschulausbildung - Dynamisch aus Preisliste",
+    document_type: "COST_ESTIMATE",
+    content_file: "cost-estimate.json",
+    version: "2.0",
+    is_required: false,
+    legal_basis: "",
+    retention_period_days: 1825,
+    auto_generate: false,
+    requires_signature: false,
+    priority: "LOW",
     template_variables: {},
   },
   {
     name: "Entschuldigungsschreiben",
     description: "Entschuldigungsschreiben für Fahrschüler bei Terminen (Schule, Arbeitgeber)",
     document_type: "EXCUSE_LETTER",
-    template_file: "entschuldigungsschreiben.html",
-    version: "1.0",
+    content_file: "excuse-letter.json",
+    version: "2.1-updated",
     is_required: false,
     legal_basis: "",
-    retention_period_days: 365, // 1 year
+    retention_period_days: 365,
     auto_generate: false,
     requires_signature: true,
     priority: "LOW",
-    template_variables: {
-      branch: {
-        name: "Muster Fahrschule",
-        address: "Musterstraße 1",
-        postcode: "12345",
-        city: "Musterstadt",
-        phone: "0123 456789",
-        email: "info@muster-fahrschule.de",
-        owner_name: "Max Mustermann",
-      },
-      student: {
-        first_name: "Max",
-        last_name: "Mustermann",
-        birth_date: "01.01.2000",
-        address: "Schülerweg 5",
-        postcode: "12345",
-        city: "Musterstadt",
-      },
-      appointment: {
-        type: "Fahrstunde",
-        date: "01.01.2026",
-        start_time: "10:00",
-        end_time: "11:30",
-        duration: "1 Stunde 30 Minuten",
-        is_future: true,
-      },
-      recipient: "Musterschule",
-      document: {
-        generated_date: "01.01.2026",
-      },
-    },
+    template_variables: {},
   },
 ];
 
 /**
- * Load template content from file
+ * Load TipTap JSON content from file
  */
-async function loadTemplateContent(templateFile: string): Promise<string> {
-  const filePath = path.join(TEMPLATE_DIR, templateFile);
+function loadTiptapContent(contentFile: string): object {
+  const filePath = path.join(TIPTAP_CONTENT_DIR, contentFile);
   try {
-    return await fs.promises.readFile(filePath, "utf-8");
+    const raw = fs.readFileSync(filePath, "utf-8");
+    return JSON.parse(raw);
   } catch (error) {
-    console.warn(`Warning: Template file ${templateFile} not found. Using placeholder content.`);
-    return `<html><body><h1>{{document.name}} Template</h1><p>Template content will be added here.</p><p>Student: {{student.first_name}} {{student.last_name}}</p><p>Branch: {{branch.name}}</p></body></html>`;
+    console.warn(`Warning: Content file ${contentFile} not found or invalid. Using placeholder.`);
+    return {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Template content placeholder" }],
+        },
+      ],
+    };
   }
 }
 
@@ -218,41 +461,38 @@ async function loadTemplateContent(templateFile: string): Promise<string> {
  * Seed document templates
  */
 async function seedDocumentTemplates() {
-  console.log("🌱 Starting document template seeding...");
+  console.log("Starting document template seeding...");
 
   try {
-    // Check if document templates table exists
     const tableExists = await prisma.$queryRaw<[{ exists: boolean }]>`
       SELECT EXISTS (
-        SELECT FROM information_schema.tables 
-        WHERE table_schema = 'public' 
+        SELECT FROM information_schema.tables
+        WHERE table_schema = 'public'
         AND table_name = 'DocumentTemplate'
       );
     `;
 
     if (!tableExists[0]?.exists) {
-      console.log("❌ DocumentTemplate table does not exist. Please run migrations first.");
+      console.log("DocumentTemplate table does not exist. Please run migrations first.");
       return;
     }
 
-    // Clear existing templates (for development)
-    console.log("🧹 Clearing existing document templates...");
-    await prisma.documentTemplate.deleteMany({});
+    console.log("Clearing existing document templates...");
     await prisma.documentTemplateVersion.deleteMany({});
+    await prisma.documentTemplate.deleteMany({});
 
-    // Create templates
     for (const template of documentTemplates) {
-      console.log(`📄 Creating template: ${template.name}`);
+      console.log(`Creating template: ${template.name}`);
 
-      const templateContent = await loadTemplateContent(template.template_file);
+      const templateContent = loadTiptapContent(template.content_file);
 
       const createdTemplate = await prisma.documentTemplate.create({
         data: {
           name: template.name,
           description: template.description,
           document_type: template.document_type as any,
-          template_content: templateContent,
-          template_variables: template.template_variables,
+          template_content: templateContent as any,
+          template_variables: template.template_variables as any,
           version: template.version,
           status: "ACTIVE",
           is_required: template.is_required,
@@ -261,32 +501,30 @@ async function seedDocumentTemplates() {
           auto_generate: template.auto_generate,
           requires_signature: template.requires_signature,
           priority: template.priority as any,
-          applicable_classes: [], // Will be filled based on requirements
+          applicable_classes: [],
         },
       });
 
-      // Create initial version
       await prisma.documentTemplateVersion.create({
         data: {
           template_id: createdTemplate.id,
           version: template.version,
-          template_content: templateContent,
-          template_variables: template.template_variables,
+          template_content: templateContent as any,
+          template_variables: template.template_variables as any,
           change_notes: "Initial template version",
           is_active: true,
         },
       });
 
-      console.log(`✅ Created template: ${template.name} (ID: ${createdTemplate.id})`);
+      console.log(`Created template: ${template.name} (ID: ${createdTemplate.id})`);
     }
 
-    console.log(`🎉 Successfully seeded ${documentTemplates.length} document templates!`);
+    console.log(`Successfully seeded ${documentTemplates.length} document templates!`);
 
-    // Print summary
     const templateCount = await prisma.documentTemplate.count();
     const versionCount = await prisma.documentTemplateVersion.count();
 
-    console.log("\n📊 Summary:");
+    console.log("\nSummary:");
     console.log(`   Templates created: ${templateCount}`);
     console.log(`   Template versions: ${versionCount}`);
     console.log(
@@ -294,7 +532,7 @@ async function seedDocumentTemplates() {
     );
     console.log(`   Required templates: ${documentTemplates.filter(t => t.is_required).length}`);
   } catch (error) {
-    console.error("❌ Error seeding document templates:", error);
+    console.error("Error seeding document templates:", error);
     throw error;
   }
 }

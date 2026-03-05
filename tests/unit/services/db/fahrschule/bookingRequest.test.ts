@@ -271,6 +271,8 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       originalAppointmentNotFound: () => "Original appointment not found",
     },
   }),
+
+  serviceMessages: {} as any,
 }));
 
 // Mock document validation helper
