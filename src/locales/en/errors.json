@@ -720,5 +720,10 @@
     "not_pending": "This request is no longer pending",
     "has_conflicts": "There are appointment conflicts in the requested period",
     "overlapping_request": "You already have a leave request overlapping this period"
+  },
+  "web_push": {
+    "vapid_not_configured": "Browser push notifications are not configured on this server",
+    "invalid_subscription_data": "Invalid push subscription data. Please check endpoint and keys",
+    "missing_endpoint": "Endpoint is required"
   }
 }

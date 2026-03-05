@@ -720,5 +720,10 @@
     "not_pending": "Dieser Antrag ist nicht mehr ausstehend",
     "has_conflicts": "Es gibt Terminüberschneidungen im beantragten Zeitraum",
     "overlapping_request": "Es gibt bereits einen Abwesenheitsantrag in diesem Zeitraum"
+  },
+  "web_push": {
+    "vapid_not_configured": "Browser-Push-Benachrichtigungen sind auf diesem Server nicht konfiguriert",
+    "invalid_subscription_data": "Ungültige Push-Abonnementdaten. Bitte überprüfen Sie Endpunkt und Schlüssel",
+    "missing_endpoint": "Endpunkt ist erforderlich"
   }
 }

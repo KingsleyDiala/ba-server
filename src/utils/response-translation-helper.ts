@@ -124,6 +124,8 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
       accountsDeleted: () => tSuccess("auth.accounts_deleted"),
       pushTokenRegistered: () => tSuccess("auth.push_token_registered"),
       pushTokenRemoved: () => tSuccess("auth.push_token_removed"),
+      webPushSubscribed: () => tSuccess("auth.web_push_subscribed"),
+      webPushUnsubscribed: () => tSuccess("auth.web_push_unsubscribed"),
       // Two-Factor Authentication
       twoFactorRequired: () => tSuccess("auth.two_factor_required"),
       twoFactorSetupInitiated: () => tSuccess("auth.two_factor_setup_initiated"),
