@@ -49,11 +49,14 @@ export async function getPuppeteerBrowser(): Promise<Browser> {
     _puppeteerBrowser = null;
   }
 
-  const isProduction = process.env.NODE_ENV === "production";
-  const launchOptions = isProduction
+  // --no-sandbox is required in any containerized environment (Render, Railway, Docker)
+  // where the process runs as root. Apply whenever not in local development.
+  const isContainerized =
+    process.env.NODE_ENV !== "development" || !!process.env.RAILWAY_ENVIRONMENT;
+  const launchOptions = isContainerized
     ? {
         headless: true,
-        args: ["--no-sandbox", "--disable-setuid-sandbox", "--single-process", "--no-zygote"], // Required for Render.com
+        args: ["--no-sandbox", "--disable-setuid-sandbox", "--single-process", "--no-zygote"],
       }
     : {
         headless: true,
