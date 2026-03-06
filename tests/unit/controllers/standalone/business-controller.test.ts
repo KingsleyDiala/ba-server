@@ -10,6 +10,7 @@ jest.unstable_mockModule("express-async-handler", () => ({
 jest.unstable_mockModule("../../../../src/services/db/standalone/businessService.js", () => ({
   __esModule: true,
   getAllBusinessesService: jest.fn(),
+  getCurrentBusinessService: jest.fn(),
   getBusinessService: jest.fn(),
   createBusinessService: jest.fn(),
   updateBusinessService: jest.fn(),
@@ -38,6 +39,7 @@ const businessService = (await import(
 // Import controller functions after mocks
 const {
   getBusinessesController,
+  getCurrentBusinessController,
   getBusinessController,
   createBusinessController,
   updateBusinessController,

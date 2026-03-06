@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { getBusinessId } from "@/middleware/resolve-business-middleware.js";
 import {
   getAllProductsService,
   getProductService,
@@ -25,15 +26,8 @@ import { ProductStatus } from "@prisma/client";
 export const getProductsController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
-    const { business_id, search, status, category_id, limit, offset, page } = req.query;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
+    const businessId = getBusinessId(req);
+    const { search, status, category_id, limit, offset, page } = req.query;
 
     const parsedLimit = limit ? parseInt(limit as string, 10) : 50;
     const parsedPage = page ? parseInt(page as string, 10) : 1;
@@ -41,7 +35,7 @@ export const getProductsController: RequestHandler = asyncHandler(async (req, re
 
     const result = await getAllProductsService(
       {
-        business_id: business_id as string,
+        business_id: businessId,
         search: search as string | undefined,
         status: status as ProductStatus | undefined,
         category_id: category_id as string | undefined,
@@ -72,17 +66,9 @@ export const getProductController: RequestHandler = asyncHandler(async (req, res
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-    const { business_id } = req.query;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const product = await getProductService(id, business_id as string, language);
+    const product = await getProductService(id, businessId, language);
 
     res.status(200).json({
       success: true,
@@ -99,8 +85,9 @@ export const getProductController: RequestHandler = asyncHandler(async (req, res
 export const createProductController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
+    const businessId = getBusinessId(req);
 
-    const product = await createProductService(req.body, language);
+    const product = await createProductService({ ...req.body, business_id: businessId }, language);
 
     res.status(201).json({
       success: true,
@@ -118,17 +105,10 @@ export const updateProductController: RequestHandler = asyncHandler(async (req, 
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-    const { business_id, ...updateData } = req.body;
+    const businessId = getBusinessId(req);
+    const { business_id: _ignored, ...updateData } = req.body;
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const product = await updateProductService(id, business_id, updateData, language);
+    const product = await updateProductService(id, businessId, updateData, language);
 
     res.status(200).json({
       success: true,
@@ -145,17 +125,10 @@ export const updateProductController: RequestHandler = asyncHandler(async (req, 
 export const deleteProductsController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
-    const { ids, business_id } = req.body;
+    const businessId = getBusinessId(req);
+    const { ids } = req.body;
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const result = await deleteProductsService(ids, business_id, language);
+    const result = await deleteProductsService(ids, businessId, language);
 
     res.status(200).json({
       success: true,
@@ -176,19 +149,12 @@ export const deleteProductsController: RequestHandler = asyncHandler(async (req,
 export const getCategoriesController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
-    const { business_id, parent_id } = req.query;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
+    const businessId = getBusinessId(req);
+    const { parent_id } = req.query;
 
     const categories = await getAllCategoriesService(
       {
-        business_id: business_id as string,
+        business_id: businessId,
         parent_id: parent_id as string | undefined,
       },
       language
@@ -213,17 +179,9 @@ export const getCategoryController: RequestHandler = asyncHandler(async (req, re
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-    const { business_id } = req.query;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const category = await getCategoryService(id, business_id as string, language);
+    const category = await getCategoryService(id, businessId, language);
 
     res.status(200).json({
       success: true,
@@ -240,8 +198,12 @@ export const getCategoryController: RequestHandler = asyncHandler(async (req, re
 export const createCategoryController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
+    const businessId = getBusinessId(req);
 
-    const category = await createCategoryService(req.body, language);
+    const category = await createCategoryService(
+      { ...req.body, business_id: businessId },
+      language
+    );
 
     res.status(201).json({
       success: true,
@@ -259,17 +221,10 @@ export const updateCategoryController: RequestHandler = asyncHandler(async (req,
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-    const { business_id, ...updateData } = req.body;
+    const businessId = getBusinessId(req);
+    const { business_id: _ignored, ...updateData } = req.body;
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const category = await updateCategoryService(id, business_id, updateData, language);
+    const category = await updateCategoryService(id, businessId, updateData, language);
 
     res.status(200).json({
       success: true,
@@ -287,17 +242,9 @@ export const deleteCategoryController: RequestHandler = asyncHandler(async (req,
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-    const { business_id } = req.query;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    await deleteCategoryService(id, business_id as string, language);
+    await deleteCategoryService(id, businessId, language);
 
     res.status(200).json({
       success: true,

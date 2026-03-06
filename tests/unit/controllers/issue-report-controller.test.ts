@@ -664,7 +664,7 @@ describe("Issue Report Controller Tests", () => {
 
     it("should accept valid webhook secret", async () => {
       process.env.JIRA_WEBHOOK_SECRET = "test-secret";
-      mockReq.headers["x-jira-webhook-secret"] = "test-secret";
+      mockReq.query = { secret: "test-secret" };
       mockReq.body = {
         webhookEvent: "jira:issue_updated",
         issue: {

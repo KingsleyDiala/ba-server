@@ -3,6 +3,7 @@ import asyncHandler from "express-async-handler";
 import {
   getAllBusinessesService,
   getBusinessService,
+  getCurrentBusinessService,
   createBusinessService,
   updateBusinessService,
   deleteBusinessesService,
@@ -36,6 +37,23 @@ export const getBusinessesController: RequestHandler = asyncHandler(async (req, 
       success: true,
       data: result.data,
       total: result.total,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get the current (first active) business — single-tenant shortcut
+ */
+export const getCurrentBusinessController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const business = await getCurrentBusinessService(language);
+
+    res.status(200).json({
+      success: true,
+      data: business,
     });
   } catch (error) {
     next(error);
@@ -82,6 +100,28 @@ export const createBusinessController: RequestHandler<{}, {}, CreateBusinessInpu
     }
   }
 );
+
+/**
+ * Update the current (single-tenant) business
+ */
+export const updateCurrentBusinessController: RequestHandler<{}, {}, UpdateBusinessInput> =
+  asyncHandler(async (req, res, next) => {
+    try {
+      const language = getLanguageFromReq(req);
+      const rm = createResponseMessages(language);
+      const business = await getCurrentBusinessService(language);
+
+      const updated = await updateBusinessService(business.id, req.body, language);
+
+      res.status(200).json({
+        success: true,
+        message: rm.general.dataSaved(),
+        data: updated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
 
 /**
  * Update a business

@@ -44,6 +44,7 @@ function createMockReqRes() {
     query: {},
     account: { id: "account-123" },
     headers: {},
+    businessId: "business-123",
   } as unknown as Request;
 
   const res = {
@@ -70,7 +71,7 @@ describe("Recurring Invoice Controller", () => {
   describe("getRecurringSchedulesController", () => {
     it("should return 200 with all schedules for a business", async () => {
       const { req, res } = createMockReqRes();
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const mockSchedules = [
         {
@@ -105,23 +106,9 @@ describe("Recurring Invoice Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res } = createMockReqRes();
-      req.query = {};
-
-      await controller.getRecurringSchedulesController(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-        })
-      );
-    });
-
     it("should support pagination parameters", async () => {
       const { req, res } = createMockReqRes();
-      req.query = { business_id: "business-123", limit: "10", page: "2" };
+      req.query = { limit: "10", page: "2" };
 
       (service.getAllRecurringSchedulesService as jest.Mock<any>).mockResolvedValue({
         data: [],
@@ -140,7 +127,7 @@ describe("Recurring Invoice Controller", () => {
 
     it("should support offset parameter", async () => {
       const { req, res } = createMockReqRes();
-      req.query = { business_id: "business-123", limit: "10", offset: "20" };
+      req.query = { limit: "10", offset: "20" };
 
       (service.getAllRecurringSchedulesService as jest.Mock<any>).mockResolvedValue({
         data: [],
@@ -158,7 +145,7 @@ describe("Recurring Invoice Controller", () => {
 
     it("should support status filtering", async () => {
       const { req, res } = createMockReqRes();
-      req.query = { business_id: "business-123", status: "ACTIVE" };
+      req.query = { status: "ACTIVE" };
 
       (service.getAllRecurringSchedulesService as jest.Mock<any>).mockResolvedValue({
         data: [],
@@ -176,7 +163,7 @@ describe("Recurring Invoice Controller", () => {
 
     it("should support customer_id filtering", async () => {
       const { req, res } = createMockReqRes();
-      req.query = { business_id: "business-123", customer_id: "customer-123" };
+      req.query = { customer_id: "customer-123" };
 
       (service.getAllRecurringSchedulesService as jest.Mock<any>).mockResolvedValue({
         data: [],
@@ -197,7 +184,6 @@ describe("Recurring Invoice Controller", () => {
     it("should return 200 when schedule is found", async () => {
       const { req, res } = createMockReqRes();
       req.params = { id: "schedule-123" };
-      req.query = { business_id: "business-123" };
 
       const mockSchedule = {
         id: "schedule-123",
@@ -220,22 +206,12 @@ describe("Recurring Invoice Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res } = createMockReqRes();
-      req.params = { id: "schedule-123" };
-      req.query = {};
-
-      await controller.getRecurringScheduleController(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
   });
 
   describe("createRecurringScheduleController", () => {
     it("should return 201 on successful creation", async () => {
       const { req, res } = createMockReqRes();
       req.body = {
-        business_id: "business-123",
         customer_id: "customer-123",
         name: "New Monthly Service",
         frequency: "MONTHLY",
@@ -269,7 +245,6 @@ describe("Recurring Invoice Controller", () => {
       const { req, res } = createMockReqRes();
       req.params = { id: "schedule-123" };
       req.body = {
-        business_id: "business-123",
         name: "Updated Schedule Name",
         notes: "Updated notes",
       };
@@ -288,22 +263,13 @@ describe("Recurring Invoice Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res } = createMockReqRes();
-      req.params = { id: "schedule-123" };
-      req.body = { name: "Updated" };
-
-      await controller.updateRecurringScheduleController(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
   });
 
   describe("pauseRecurringScheduleController", () => {
     it("should return 200 on successful pause", async () => {
       const { req, res } = createMockReqRes();
       req.params = { id: "schedule-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const mockPaused = {
         id: "schedule-123",
@@ -323,22 +289,13 @@ describe("Recurring Invoice Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res } = createMockReqRes();
-      req.params = { id: "schedule-123" };
-      req.body = {};
-
-      await controller.pauseRecurringScheduleController(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
   });
 
   describe("resumeRecurringScheduleController", () => {
     it("should return 200 on successful resume", async () => {
       const { req, res } = createMockReqRes();
       req.params = { id: "schedule-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const mockResumed = {
         id: "schedule-123",
@@ -358,22 +315,13 @@ describe("Recurring Invoice Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res } = createMockReqRes();
-      req.params = { id: "schedule-123" };
-      req.body = {};
-
-      await controller.resumeRecurringScheduleController(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
   });
 
   describe("cancelRecurringScheduleController", () => {
     it("should return 200 on successful cancel", async () => {
       const { req, res } = createMockReqRes();
       req.params = { id: "schedule-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const mockCancelled = {
         id: "schedule-123",
@@ -393,22 +341,13 @@ describe("Recurring Invoice Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res } = createMockReqRes();
-      req.params = { id: "schedule-123" };
-      req.body = {};
-
-      await controller.cancelRecurringScheduleController(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
   });
 
   describe("generateInvoiceController", () => {
     it("should return 201 on successful invoice generation", async () => {
       const { req, res } = createMockReqRes();
       req.params = { id: "schedule-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const mockSchedule = {
         id: "schedule-123",
@@ -440,20 +379,10 @@ describe("Recurring Invoice Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res } = createMockReqRes();
-      req.params = { id: "schedule-123" };
-      req.body = {};
-
-      await controller.generateInvoiceController(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should verify schedule belongs to business before generating", async () => {
       const { req, res } = createMockReqRes();
       req.params = { id: "schedule-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       (service.getRecurringScheduleService as jest.Mock<any>).mockResolvedValue({
         id: "schedule-123",

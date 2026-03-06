@@ -44,6 +44,7 @@ const mockGetBusinessStats = jest.fn((req: any, res: any) => res.json({ success:
 jest.unstable_mockModule("../../../../src/controllers/standalone/business-controller.js", () => ({
   __esModule: true,
   getBusinessesController: mockGetBusinesses,
+  getCurrentBusinessController: jest.fn((req: any, res: any) => res.json({ success: true })),
   getBusinessController: mockGetBusiness,
   createBusinessController: mockCreateBusiness,
   updateBusinessController: mockUpdateBusiness,

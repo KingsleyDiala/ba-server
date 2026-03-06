@@ -76,6 +76,7 @@ describe("Invoice Sender Preset Controller Tests", () => {
       body: {},
       params: {},
       query: {},
+      businessId: "business-123",
     };
 
     mockRes = {
@@ -109,7 +110,7 @@ describe("Invoice Sender Preset Controller Tests", () => {
     ];
 
     it("should get all sender presets for a business", async () => {
-      mockReq.query = { business_id: "business-123" };
+      mockReq.query = {};
       mockGetSenderPresetsService.mockResolvedValue(mockPresets);
 
       await getSenderPresetsController(mockReq, mockRes, mockNext);
@@ -125,21 +126,8 @@ describe("Invoice Sender Preset Controller Tests", () => {
       });
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockReq.query = {};
-
-      await getSenderPresetsController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-      expect(mockGetSenderPresetsService).not.toHaveBeenCalled();
-    });
-
     it("should forward service errors to next middleware", async () => {
-      mockReq.query = { business_id: "business-123" };
+      mockReq.query = {};
       const error = new Error("Service error");
       mockGetSenderPresetsService.mockRejectedValue(error);
 
@@ -166,7 +154,7 @@ describe("Invoice Sender Preset Controller Tests", () => {
     ];
 
     it("should get all sender options for dropdown", async () => {
-      mockReq.query = { business_id: "business-123" };
+      mockReq.query = {};
       mockGetAllSenderOptionsService.mockResolvedValue(mockOptions);
 
       await getSenderOptionsController(mockReq, mockRes, mockNext);
@@ -179,17 +167,6 @@ describe("Invoice Sender Preset Controller Tests", () => {
       });
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockReq.query = {};
-
-      await getSenderOptionsController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
   });
 
   describe("getSenderPresetController", () => {
@@ -205,7 +182,6 @@ describe("Invoice Sender Preset Controller Tests", () => {
 
     it("should get a single sender preset by ID", async () => {
       mockReq.params = { id: "preset-123" };
-      mockReq.query = { business_id: "business-123" };
       mockGetSenderPresetService.mockResolvedValue(mockPreset);
 
       await getSenderPresetController(mockReq, mockRes, mockNext);
@@ -222,18 +198,6 @@ describe("Invoice Sender Preset Controller Tests", () => {
       });
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockReq.params = { id: "preset-123" };
-      mockReq.query = {};
-
-      await getSenderPresetController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
   });
 
   describe("createSenderPresetController", () => {
@@ -249,7 +213,6 @@ describe("Invoice Sender Preset Controller Tests", () => {
 
     it("should create a new sender preset", async () => {
       mockReq.body = {
-        business_id: "business-123",
         name: "New Office",
         sender_name: "New Company GmbH",
         phone: "+49 111 222333",
@@ -259,7 +222,10 @@ describe("Invoice Sender Preset Controller Tests", () => {
 
       await createSenderPresetController(mockReq, mockRes, mockNext);
 
-      expect(mockCreateSenderPresetService).toHaveBeenCalledWith(mockReq.body, "de");
+      expect(mockCreateSenderPresetService).toHaveBeenCalledWith(
+        { ...mockReq.body, business_id: "business-123" },
+        "de"
+      );
       expect(mockRes.status).toHaveBeenCalledWith(201);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
@@ -268,7 +234,7 @@ describe("Invoice Sender Preset Controller Tests", () => {
     });
 
     it("should forward service errors to next middleware", async () => {
-      mockReq.body = { business_id: "business-123", name: "Test" };
+      mockReq.body = { name: "Test" };
       const error = new Error("Validation failed");
       mockCreateSenderPresetService.mockRejectedValue(error);
 
@@ -292,7 +258,6 @@ describe("Invoice Sender Preset Controller Tests", () => {
     it("should update a sender preset", async () => {
       mockReq.params = { id: "preset-123" };
       mockReq.body = {
-        business_id: "business-123",
         name: "Updated Office",
         sender_name: "Updated Company GmbH",
         phone: "+49 999 888777",
@@ -320,24 +285,11 @@ describe("Invoice Sender Preset Controller Tests", () => {
       });
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockReq.params = { id: "preset-123" };
-      mockReq.body = { name: "Updated Office" };
-
-      await updateSenderPresetController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
   });
 
   describe("deleteSenderPresetController", () => {
     it("should delete a sender preset", async () => {
       mockReq.params = { id: "preset-123" };
-      mockReq.query = { business_id: "business-123" };
       mockDeleteSenderPresetService.mockResolvedValue(undefined);
 
       await deleteSenderPresetController(mockReq, mockRes, mockNext);
@@ -353,18 +305,6 @@ describe("Invoice Sender Preset Controller Tests", () => {
       });
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockReq.params = { id: "preset-123" };
-      mockReq.query = {};
-
-      await deleteSenderPresetController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
   });
 
   describe("setDefaultSenderPresetController", () => {
@@ -377,7 +317,7 @@ describe("Invoice Sender Preset Controller Tests", () => {
 
     it("should set a preset as default", async () => {
       mockReq.params = { id: "preset-123" };
-      mockReq.body = { business_id: "business-123" };
+      mockReq.body = {};
       mockSetDefaultSenderPresetService.mockResolvedValue(mockDefaultPreset);
 
       await setDefaultSenderPresetController(mockReq, mockRes, mockNext);
@@ -394,17 +334,5 @@ describe("Invoice Sender Preset Controller Tests", () => {
       });
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockReq.params = { id: "preset-123" };
-      mockReq.body = {};
-
-      await setDefaultSenderPresetController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
   });
 });

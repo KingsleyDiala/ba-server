@@ -96,6 +96,20 @@ jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js"
   authenticateAccount: mockAuthenticateAccount,
 }));
 
+// Mock resolve business middleware
+const mockResolveBusinessId = jest.fn((req: any, res: any, next: any) => {
+  if (!shouldAuthenticate) {
+    return res.status(401).json({ success: false, message: "Business not found" });
+  }
+  req.businessId = "business-123";
+  next();
+});
+
+jest.unstable_mockModule("../../../../src/middleware/resolve-business-middleware.js", () => ({
+  __esModule: true,
+  resolveBusinessId: mockResolveBusinessId,
+}));
+
 describe("Sender Preset Routes Integration Tests", () => {
   let app: express.Express;
   let senderPresetRoutes: any;
@@ -110,6 +124,8 @@ describe("Sender Preset Routes Integration Tests", () => {
     // Set up Express app
     app = express();
     app.use(express.json());
+    app.use(mockAuthenticateAccount);
+    app.use(mockResolveBusinessId);
     app.use("/api/v1/standalone/sender-presets", senderPresetRoutes);
   });
 
@@ -163,7 +179,7 @@ describe("Sender Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/sender-presets?business_id=business-123")
+        .get("/api/v1/standalone/sender-presets")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -171,29 +187,6 @@ describe("Sender Preset Routes Integration Tests", () => {
       expect(mockGetSenderPresets).toHaveBeenCalled();
     });
 
-    it("should pass query parameters correctly", async () => {
-      mockGetSenderPresets.mockImplementation((req: any, res: any) => {
-        res.json({ success: true, data: [], query: req.query });
-      });
-
-      const response = await request(app)
-        .get("/api/v1/standalone/sender-presets?business_id=business-123")
-        .expect(200);
-
-      expect(response.body.query.business_id).toBe("business-123");
-    });
-
-    it("should return 400 when business_id is missing", async () => {
-      mockGetSenderPresets.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .get("/api/v1/standalone/sender-presets")
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("GET /sender-presets/options", () => {
@@ -223,7 +216,7 @@ describe("Sender Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/sender-presets/options?business_id=business-123")
+        .get("/api/v1/standalone/sender-presets/options")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -252,7 +245,7 @@ describe("Sender Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/sender-presets/preset-123?business_id=business-123")
+        .get("/api/v1/standalone/sender-presets/preset-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -267,7 +260,7 @@ describe("Sender Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/sender-presets/non-existent?business_id=business-123")
+        .get("/api/v1/standalone/sender-presets/non-existent")
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -277,7 +270,6 @@ describe("Sender Preset Routes Integration Tests", () => {
   describe("POST /sender-presets", () => {
     it("should create a new sender preset", async () => {
       const presetData = {
-        business_id: "business-123",
         name: "New Branch",
         sender_name: "Test Company - Munich",
         phone: "+49 89 11111111",
@@ -303,7 +295,6 @@ describe("Sender Preset Routes Integration Tests", () => {
 
     it("should create preset as default", async () => {
       const presetData = {
-        business_id: "business-123",
         name: "Main Office",
         sender_name: "Test Company GmbH",
         phone: "+49 30 12345678",
@@ -325,19 +316,6 @@ describe("Sender Preset Routes Integration Tests", () => {
       expect(response.body.data.is_default).toBe(true);
     });
 
-    it("should return 400 when required fields are missing", async () => {
-      mockCreateSenderPreset.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .post("/api/v1/standalone/sender-presets")
-        .send({ name: "Test" })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
-
     it("should return 409 when preset name already exists", async () => {
       mockCreateSenderPreset.mockImplementation((req: any, res: any) => {
         res
@@ -348,7 +326,6 @@ describe("Sender Preset Routes Integration Tests", () => {
       const response = await request(app)
         .post("/api/v1/standalone/sender-presets")
         .send({
-          business_id: "business-123",
           name: "Existing Name",
           sender_name: "Test",
           phone: "+49 30 12345678",
@@ -363,7 +340,6 @@ describe("Sender Preset Routes Integration Tests", () => {
   describe("PATCH /sender-presets/:id", () => {
     it("should update a sender preset", async () => {
       const updateData = {
-        business_id: "business-123",
         name: "Updated Office Name",
         phone: "+49 30 99999999",
       };
@@ -383,7 +359,6 @@ describe("Sender Preset Routes Integration Tests", () => {
 
     it("should update sender address", async () => {
       const updateData = {
-        business_id: "business-123",
         address: "Neue Strasse 100, 10115 Berlin",
       };
       mockUpdateSenderPreset.mockImplementation((req: any, res: any) => {
@@ -400,7 +375,6 @@ describe("Sender Preset Routes Integration Tests", () => {
 
     it("should set preset as default", async () => {
       const updateData = {
-        business_id: "business-123",
         is_default: true,
       };
       mockUpdateSenderPreset.mockImplementation((req: any, res: any) => {
@@ -422,24 +396,12 @@ describe("Sender Preset Routes Integration Tests", () => {
 
       const response = await request(app)
         .patch("/api/v1/standalone/sender-presets/non-existent")
-        .send({ business_id: "business-123", name: "Updated" })
+        .send({ name: "Updated" })
         .expect(404);
 
       expect(response.body.success).toBe(false);
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockUpdateSenderPreset.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .patch("/api/v1/standalone/sender-presets/preset-123")
-        .send({ name: "Updated" })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("DELETE /sender-presets/:id", () => {
@@ -449,7 +411,7 @@ describe("Sender Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .delete("/api/v1/standalone/sender-presets/preset-123?business_id=business-123")
+        .delete("/api/v1/standalone/sender-presets/preset-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -462,23 +424,12 @@ describe("Sender Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .delete("/api/v1/standalone/sender-presets/non-existent?business_id=business-123")
+        .delete("/api/v1/standalone/sender-presets/non-existent")
         .expect(404);
 
       expect(response.body.success).toBe(false);
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockDeleteSenderPreset.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .delete("/api/v1/standalone/sender-presets/preset-123")
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("POST /sender-presets/:id/default", () => {
@@ -494,7 +445,7 @@ describe("Sender Preset Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/sender-presets/preset-123/default")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -513,23 +464,10 @@ describe("Sender Preset Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/sender-presets/preset-123/default")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(200);
 
       expect(response.body.success).toBe(true);
-    });
-
-    it("should return 400 when business_id is missing", async () => {
-      mockSetDefaultSenderPreset.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .post("/api/v1/standalone/sender-presets/preset-123/default")
-        .send({})
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
     });
 
     it("should return 404 when preset not found", async () => {
@@ -539,7 +477,7 @@ describe("Sender Preset Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/sender-presets/non-existent/default")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -553,7 +491,7 @@ describe("Sender Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/sender-presets/test-preset-id?business_id=business-123")
+        .get("/api/v1/standalone/sender-presets/test-preset-id")
         .expect(200);
 
       expect(response.body.params.id).toBe("test-preset-id");
@@ -570,7 +508,7 @@ describe("Sender Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/sender-presets?business_id=business-123")
+        .get("/api/v1/standalone/sender-presets")
         .expect(200);
 
       expect(response.body).toHaveProperty("success");

@@ -19,8 +19,12 @@ import {
 } from "../../../middleware/appError.js";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { serviceMessages } from "../../../utils/service-translation-helper.js";
+import {
+  serviceMessages,
+  createServiceMessages,
+} from "../../../utils/service-translation-helper.js";
 import { logExistingSoftDeletionMany } from "../retention/deletion-service.js";
+import { ROLES } from "../../../constants/rbac.js";
 
 // Extended Account type with relations
 type AccountWithRelations = Account & {
@@ -211,14 +215,44 @@ async function updateAccountService(
   }) as Promise<AccountWithRelations>;
 }
 
-// Delete accounts (soft delete)
-async function deleteAccountsService(ids: string[], deletedBy?: string): Promise<boolean> {
+// Delete accounts (soft delete) with safety guards
+async function deleteAccountsService(
+  ids: string[],
+  performerAccountId: string,
+  language: string = "de"
+): Promise<boolean> {
+  const sm = createServiceMessages(language);
+
+  // Safety: prevent self-deletion
+  if (ids.includes(performerAccountId)) {
+    throw new BadRequestError(sm.role.cannotDeleteOwnAccount());
+  }
+
+  // Validate all accounts exist
   for (const id of ids) {
     const recordExist = await checkAccountExist({ id });
-
     if (!recordExist) {
       throw new NotFoundError(`Account not found! Cannot delete account with ID ${id}.`);
     }
+  }
+
+  // Safety: prevent deletion of SUPER_ADMIN accounts
+  const superAdminAccounts = await prisma.account.findMany({
+    where: {
+      id: { in: ids },
+      deleted_at: null,
+      account_roles: {
+        some: {
+          deleted_at: null,
+          role: { name: ROLES.SUPER_ADMIN, deleted_at: null },
+        },
+      },
+    },
+    select: { id: true },
+  });
+
+  if (superAdminAccounts.length > 0) {
+    throw new BadRequestError(sm.role.cannotDeleteSuperAdmin());
   }
 
   await prisma.account.updateMany({
@@ -230,18 +264,16 @@ async function deleteAccountsService(ids: string[], deletedBy?: string): Promise
   });
 
   // Log to retention system for automated cleanup tracking
-  if (deletedBy) {
-    try {
-      await logExistingSoftDeletionMany(
-        "Account",
-        ids,
-        deletedBy,
-        "Deleted via account management"
-      );
-    } catch (error) {
-      // Don't fail the deletion if logging fails
-      console.error("Failed to log account deletion to retention system:", error);
-    }
+  try {
+    await logExistingSoftDeletionMany(
+      "Account",
+      ids,
+      performerAccountId,
+      "Deleted via account management"
+    );
+  } catch (error) {
+    // Don't fail the deletion if logging fails
+    console.error("Failed to log account deletion to retention system:", error);
   }
 
   return true;

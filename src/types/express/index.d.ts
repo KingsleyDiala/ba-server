@@ -33,6 +33,7 @@ declare global {
         | Account;
       session?: any;
       token?: string;
+      businessId?: string;
     }
   }
 }

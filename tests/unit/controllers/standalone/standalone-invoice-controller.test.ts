@@ -74,6 +74,7 @@ describe("Standalone Invoice Controller Tests", () => {
       params: {},
       query: {},
       headers: {},
+      businessId: "biz-1",
     };
 
     mockRes = {
@@ -89,7 +90,7 @@ describe("Standalone Invoice Controller Tests", () => {
   // ================================================================
   describe("getInvoicesController", () => {
     it("should return invoices successfully", async () => {
-      mockReq.query = { business_id: "biz-1", limit: "10", offset: "0" };
+      mockReq.query = { limit: "10", offset: "0" };
 
       const mockResult = {
         data: [mockInvoice],
@@ -117,21 +118,8 @@ describe("Standalone Invoice Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.query = {};
-
-      await getInvoicesController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "error.validation.field_required",
-      });
-    });
-
     it("should handle filters", async () => {
       mockReq.query = {
-        business_id: "biz-1",
         search: "INV-2025",
         status: "SENT",
         customer_id: "cust-1",
@@ -157,7 +145,7 @@ describe("Standalone Invoice Controller Tests", () => {
     });
 
     it("should call next on error", async () => {
-      mockReq.query = { business_id: "biz-1" };
+      mockReq.query = {};
       const error = new Error("Database error");
       invoiceService.getAllInvoicesService.mockRejectedValue(error);
 
@@ -173,7 +161,6 @@ describe("Standalone Invoice Controller Tests", () => {
   describe("getInvoiceController", () => {
     it("should return a single invoice by ID", async () => {
       mockReq.params = { id: "inv-1" };
-      mockReq.query = { business_id: "biz-1" };
 
       invoiceService.getInvoiceService.mockResolvedValue(mockInvoice);
 
@@ -187,22 +174,8 @@ describe("Standalone Invoice Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "inv-1" };
-      mockReq.query = {};
-
-      await getInvoiceController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "error.validation.field_required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "non-existent" };
-      mockReq.query = { business_id: "biz-1" };
       const error = new Error("Not found");
       invoiceService.getInvoiceService.mockRejectedValue(error);
 
@@ -218,7 +191,6 @@ describe("Standalone Invoice Controller Tests", () => {
   describe("createInvoiceController", () => {
     it("should create an invoice successfully", async () => {
       mockReq.body = {
-        business_id: "biz-1",
         customer_id: "cust-1",
         line_items: [{ description: "Service 1", quantity: 1, unit_price: 100 }],
       };
@@ -228,7 +200,10 @@ describe("Standalone Invoice Controller Tests", () => {
 
       await createInvoiceController(mockReq, mockRes, mockNext);
 
-      expect(invoiceService.createInvoiceService).toHaveBeenCalledWith(mockReq.body, "en");
+      expect(invoiceService.createInvoiceService).toHaveBeenCalledWith(
+        { ...mockReq.body, business_id: "biz-1" },
+        "en"
+      );
       expect(mockRes.status).toHaveBeenCalledWith(201);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
@@ -238,7 +213,6 @@ describe("Standalone Invoice Controller Tests", () => {
 
     it("should call next on error", async () => {
       mockReq.body = {
-        business_id: "biz-1",
         customer_id: "non-existent",
         line_items: [],
       };
@@ -257,7 +231,7 @@ describe("Standalone Invoice Controller Tests", () => {
   describe("updateInvoiceController", () => {
     it("should update an invoice successfully", async () => {
       mockReq.params = { id: "inv-1" };
-      mockReq.body = { business_id: "biz-1", notes: "Updated notes" };
+      mockReq.body = { notes: "Updated notes" };
 
       const updatedInvoice = { ...mockInvoice, notes: "Updated notes" };
       invoiceService.updateInvoiceService.mockResolvedValue(updatedInvoice);
@@ -277,22 +251,9 @@ describe("Standalone Invoice Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "inv-1" };
-      mockReq.body = { notes: "Updated notes" };
-
-      await updateInvoiceController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "error.validation.field_required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "non-existent" };
-      mockReq.body = { business_id: "biz-1", notes: "Updated" };
+      mockReq.body = { notes: "Updated" };
       const error = new Error("Not found");
       invoiceService.updateInvoiceService.mockRejectedValue(error);
 
@@ -308,7 +269,7 @@ describe("Standalone Invoice Controller Tests", () => {
   describe("sendInvoiceController", () => {
     it("should send an invoice successfully", async () => {
       mockReq.params = { id: "inv-1" };
-      mockReq.body = { business_id: "biz-1" };
+      mockReq.body = {};
 
       const sentInvoice = { ...mockInvoice, status: "SENT", sent_at: new Date() };
       invoiceService.sendInvoiceService.mockResolvedValue(sentInvoice);
@@ -326,7 +287,7 @@ describe("Standalone Invoice Controller Tests", () => {
 
     it("should send an invoice to custom email successfully", async () => {
       mockReq.params = { id: "inv-1" };
-      mockReq.body = { business_id: "biz-1", email: "custom@example.com" };
+      mockReq.body = { email: "custom@example.com" };
 
       const sentInvoice = { ...mockInvoice, status: "SENT", sent_at: new Date() };
       invoiceService.sendInvoiceService.mockResolvedValue(sentInvoice);
@@ -342,22 +303,9 @@ describe("Standalone Invoice Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "inv-1" };
-      mockReq.body = {};
-
-      await sendInvoiceController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "error.validation.field_required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "inv-1" };
-      mockReq.body = { business_id: "biz-1" };
+      mockReq.body = {};
       const error = new Error("Only draft invoices can be sent");
       invoiceService.sendInvoiceService.mockRejectedValue(error);
 
@@ -374,7 +322,6 @@ describe("Standalone Invoice Controller Tests", () => {
     it("should mark invoice as paid successfully", async () => {
       mockReq.params = { id: "inv-1" };
       mockReq.body = {
-        business_id: "biz-1",
         payment_method: "bank_transfer",
         payment_reference: "TXN123",
       };
@@ -400,7 +347,6 @@ describe("Standalone Invoice Controller Tests", () => {
     it("should mark invoice as partially paid", async () => {
       mockReq.params = { id: "inv-1" };
       mockReq.body = {
-        business_id: "biz-1",
         amount: 500,
       };
 
@@ -417,22 +363,9 @@ describe("Standalone Invoice Controller Tests", () => {
       );
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "inv-1" };
-      mockReq.body = {};
-
-      await markInvoicePaidController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "error.validation.field_required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "inv-1" };
-      mockReq.body = { business_id: "biz-1" };
+      mockReq.body = {};
       const error = new Error("Invoice cannot be marked as paid");
       invoiceService.markInvoicePaidService.mockRejectedValue(error);
 
@@ -448,7 +381,7 @@ describe("Standalone Invoice Controller Tests", () => {
   describe("voidInvoiceController", () => {
     it("should void an invoice successfully", async () => {
       mockReq.params = { id: "inv-1" };
-      mockReq.body = { business_id: "biz-1", reason: "Customer cancelled" };
+      mockReq.body = { reason: "Customer cancelled" };
 
       const voidedInvoice = { ...mockInvoice, status: "VOID", voided_at: new Date() };
       invoiceService.voidInvoiceService.mockResolvedValue(voidedInvoice);
@@ -468,22 +401,9 @@ describe("Standalone Invoice Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "inv-1" };
-      mockReq.body = { reason: "Customer cancelled" };
-
-      await voidInvoiceController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "error.validation.field_required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "inv-1" };
-      mockReq.body = { business_id: "biz-1" };
+      mockReq.body = {};
       const error = new Error("Paid invoices cannot be voided");
       invoiceService.voidInvoiceService.mockRejectedValue(error);
 
@@ -498,7 +418,7 @@ describe("Standalone Invoice Controller Tests", () => {
   // ================================================================
   describe("deleteInvoicesController", () => {
     it("should delete invoices successfully", async () => {
-      mockReq.body = { ids: ["inv-1", "inv-2"], business_id: "biz-1" };
+      mockReq.body = { ids: ["inv-1", "inv-2"] };
 
       invoiceService.deleteInvoicesService.mockResolvedValue({ count: 2 });
 
@@ -516,20 +436,8 @@ describe("Standalone Invoice Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.body = { ids: ["inv-1"] };
-
-      await deleteInvoicesController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "error.validation.field_required",
-      });
-    });
-
     it("should call next on error", async () => {
-      mockReq.body = { ids: [], business_id: "biz-1" };
+      mockReq.body = { ids: [] };
       const error = new Error("IDs required");
       invoiceService.deleteInvoicesService.mockRejectedValue(error);
 
@@ -544,7 +452,7 @@ describe("Standalone Invoice Controller Tests", () => {
   // ================================================================
   describe("getInvoiceStatsController", () => {
     it("should return invoice statistics successfully", async () => {
-      mockReq.query = { business_id: "biz-1" };
+      mockReq.query = {};
 
       const mockStats = {
         totalInvoices: 35,
@@ -568,20 +476,8 @@ describe("Standalone Invoice Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.query = {};
-
-      await getInvoiceStatsController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "error.validation.field_required",
-      });
-    });
-
     it("should call next on error", async () => {
-      mockReq.query = { business_id: "biz-1" };
+      mockReq.query = {};
       const error = new Error("Database error");
       invoiceService.getInvoiceStatsService.mockRejectedValue(error);
 

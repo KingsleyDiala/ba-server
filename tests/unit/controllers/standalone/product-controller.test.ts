@@ -77,6 +77,7 @@ describe("Product Controller Tests", () => {
       params: {},
       query: {},
       headers: {},
+      businessId: "biz-1",
     };
 
     mockRes = {
@@ -92,7 +93,7 @@ describe("Product Controller Tests", () => {
   // ================================================================
   describe("getProductsController", () => {
     it("should return products successfully", async () => {
-      mockReq.query = { business_id: "biz-1", limit: "10", offset: "0" };
+      mockReq.query = { limit: "10", offset: "0" };
 
       const mockResult = {
         data: [mockProduct],
@@ -124,21 +125,8 @@ describe("Product Controller Tests", () => {
       );
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.query = { limit: "10" };
-
-      await getProductsController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
-
     it("should handle filters", async () => {
       mockReq.query = {
-        business_id: "biz-1",
         search: "widget",
         status: "ACTIVE",
         category_id: "cat-1",
@@ -159,7 +147,7 @@ describe("Product Controller Tests", () => {
     });
 
     it("should call next on error", async () => {
-      mockReq.query = { business_id: "biz-1" };
+      mockReq.query = {};
       const error = new Error("Database error");
       productService.getAllProductsService.mockRejectedValue(error);
 
@@ -172,7 +160,6 @@ describe("Product Controller Tests", () => {
   describe("getProductController", () => {
     it("should return a single product by ID", async () => {
       mockReq.params = { id: "prod-1" };
-      mockReq.query = { business_id: "biz-1" };
 
       productService.getProductService.mockResolvedValue(mockProduct);
 
@@ -186,22 +173,8 @@ describe("Product Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "prod-1" };
-      mockReq.query = {};
-
-      await getProductController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "prod-1" };
-      mockReq.query = { business_id: "biz-1" };
       const error = new Error("Not found");
       productService.getProductService.mockRejectedValue(error);
 
@@ -214,7 +187,6 @@ describe("Product Controller Tests", () => {
   describe("createProductController", () => {
     it("should create a product successfully", async () => {
       mockReq.body = {
-        business_id: "biz-1",
         name: "New Product",
         unit_price: 49.99,
       };
@@ -224,7 +196,10 @@ describe("Product Controller Tests", () => {
 
       await createProductController(mockReq, mockRes, mockNext);
 
-      expect(productService.createProductService).toHaveBeenCalledWith(mockReq.body, "en");
+      expect(productService.createProductService).toHaveBeenCalledWith(
+        { ...mockReq.body, business_id: "biz-1" },
+        "en"
+      );
       expect(mockRes.status).toHaveBeenCalledWith(201);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
@@ -233,7 +208,7 @@ describe("Product Controller Tests", () => {
     });
 
     it("should call next on error", async () => {
-      mockReq.body = { business_id: "biz-1", name: "New Product" };
+      mockReq.body = { name: "New Product" };
       const error = new Error("Validation error");
       productService.createProductService.mockRejectedValue(error);
 
@@ -246,7 +221,7 @@ describe("Product Controller Tests", () => {
   describe("updateProductController", () => {
     it("should update a product successfully", async () => {
       mockReq.params = { id: "prod-1" };
-      mockReq.body = { business_id: "biz-1", name: "Updated Name" };
+      mockReq.body = { name: "Updated Name" };
 
       const updatedProduct = { ...mockProduct, name: "Updated Name" };
       productService.updateProductService.mockResolvedValue(updatedProduct);
@@ -266,22 +241,9 @@ describe("Product Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "prod-1" };
-      mockReq.body = { name: "Updated Name" };
-
-      await updateProductController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "non-existent" };
-      mockReq.body = { business_id: "biz-1", name: "Updated Name" };
+      mockReq.body = { name: "Updated Name" };
       const error = new Error("Not found");
       productService.updateProductService.mockRejectedValue(error);
 
@@ -293,7 +255,7 @@ describe("Product Controller Tests", () => {
 
   describe("deleteProductsController", () => {
     it("should delete products successfully", async () => {
-      mockReq.body = { ids: ["prod-1", "prod-2"], business_id: "biz-1" };
+      mockReq.body = { ids: ["prod-1", "prod-2"] };
 
       productService.deleteProductsService.mockResolvedValue({ count: 2 });
 
@@ -311,20 +273,8 @@ describe("Product Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.body = { ids: ["prod-1", "prod-2"] };
-
-      await deleteProductsController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
-
     it("should call next on error", async () => {
-      mockReq.body = { ids: [], business_id: "biz-1" };
+      mockReq.body = { ids: [] };
       const error = new Error("IDs required");
       productService.deleteProductsService.mockRejectedValue(error);
 
@@ -339,7 +289,7 @@ describe("Product Controller Tests", () => {
   // ================================================================
   describe("getCategoriesController", () => {
     it("should return categories successfully", async () => {
-      mockReq.query = { business_id: "biz-1" };
+      mockReq.query = {};
 
       const mockCategories = [mockCategory];
       productService.getAllCategoriesService.mockResolvedValue(mockCategories);
@@ -361,7 +311,7 @@ describe("Product Controller Tests", () => {
     });
 
     it("should filter by parent_id", async () => {
-      mockReq.query = { business_id: "biz-1", parent_id: "cat-parent" };
+      mockReq.query = { parent_id: "cat-parent" };
 
       productService.getAllCategoriesService.mockResolvedValue([]);
 
@@ -373,20 +323,8 @@ describe("Product Controller Tests", () => {
       );
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.query = {};
-
-      await getCategoriesController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
-
     it("should call next on error", async () => {
-      mockReq.query = { business_id: "biz-1" };
+      mockReq.query = {};
       const error = new Error("Database error");
       productService.getAllCategoriesService.mockRejectedValue(error);
 
@@ -399,7 +337,6 @@ describe("Product Controller Tests", () => {
   describe("getCategoryController", () => {
     it("should return a single category by ID", async () => {
       mockReq.params = { id: "cat-1" };
-      mockReq.query = { business_id: "biz-1" };
 
       productService.getCategoryService.mockResolvedValue(mockCategory);
 
@@ -413,22 +350,8 @@ describe("Product Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "cat-1" };
-      mockReq.query = {};
-
-      await getCategoryController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "cat-1" };
-      mockReq.query = { business_id: "biz-1" };
       const error = new Error("Not found");
       productService.getCategoryService.mockRejectedValue(error);
 
@@ -441,7 +364,6 @@ describe("Product Controller Tests", () => {
   describe("createCategoryController", () => {
     it("should create a category successfully", async () => {
       mockReq.body = {
-        business_id: "biz-1",
         name: "New Category",
       };
 
@@ -450,7 +372,10 @@ describe("Product Controller Tests", () => {
 
       await createCategoryController(mockReq, mockRes, mockNext);
 
-      expect(productService.createCategoryService).toHaveBeenCalledWith(mockReq.body, "en");
+      expect(productService.createCategoryService).toHaveBeenCalledWith(
+        { ...mockReq.body, business_id: "biz-1" },
+        "en"
+      );
       expect(mockRes.status).toHaveBeenCalledWith(201);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: true,
@@ -459,7 +384,7 @@ describe("Product Controller Tests", () => {
     });
 
     it("should call next on error", async () => {
-      mockReq.body = { business_id: "biz-1", name: "Duplicate" };
+      mockReq.body = { name: "Duplicate" };
       const error = new Error("Category exists");
       productService.createCategoryService.mockRejectedValue(error);
 
@@ -472,7 +397,7 @@ describe("Product Controller Tests", () => {
   describe("updateCategoryController", () => {
     it("should update a category successfully", async () => {
       mockReq.params = { id: "cat-1" };
-      mockReq.body = { business_id: "biz-1", name: "Updated Category" };
+      mockReq.body = { name: "Updated Category" };
 
       const updatedCategory = { ...mockCategory, name: "Updated Category" };
       productService.updateCategoryService.mockResolvedValue(updatedCategory);
@@ -492,22 +417,9 @@ describe("Product Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "cat-1" };
-      mockReq.body = { name: "Updated Category" };
-
-      await updateCategoryController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "non-existent" };
-      mockReq.body = { business_id: "biz-1", name: "Updated" };
+      mockReq.body = { name: "Updated" };
       const error = new Error("Not found");
       productService.updateCategoryService.mockRejectedValue(error);
 
@@ -520,7 +432,6 @@ describe("Product Controller Tests", () => {
   describe("deleteCategoryController", () => {
     it("should delete a category successfully", async () => {
       mockReq.params = { id: "cat-1" };
-      mockReq.query = { business_id: "biz-1" };
 
       productService.deleteCategoryService.mockResolvedValue(undefined);
 
@@ -533,22 +444,8 @@ describe("Product Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.params = { id: "cat-1" };
-      mockReq.query = {};
-
-      await deleteCategoryController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
-
     it("should call next on error", async () => {
       mockReq.params = { id: "cat-1" };
-      mockReq.query = { business_id: "biz-1" };
       const error = new Error("Category has products");
       productService.deleteCategoryService.mockRejectedValue(error);
 

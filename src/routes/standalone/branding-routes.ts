@@ -7,10 +7,17 @@ import {
   removeLogoController,
   getPaymentSettingsController,
   updatePaymentSettingsController,
+  testStripeConnectionController,
+  testPayPalConnectionController,
 } from "@/controllers/standalone/branding-controller.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import { paymentTestLimiter } from "@/middleware/rateLimiterMiddlware.js";
+import {
+  testStripeValidatorMiddleware,
+  testPayPalValidatorMiddleware,
+} from "@/middleware/validators/standalone/payment-test-validation.js";
 
 const brandingRoutes = express.Router();
 
@@ -19,7 +26,6 @@ brandingRoutes.use(fileUpload());
 
 // Fields allowed for branding update
 const brandingFields = [
-  "business_id",
   "primary_color",
   "secondary_color",
   "accent_color",
@@ -31,11 +37,10 @@ const brandingFields = [
 ];
 
 // Fields for logo operations
-const logoFields = ["business_id"];
+const logoFields: string[] = [];
 
 // Fields for payment settings update
 const paymentSettingsFields = [
-  "business_id",
   "stripe_enabled",
   "stripe_publishable_key",
   "stripe_secret_key",
@@ -52,12 +57,12 @@ const paymentSettingsFields = [
 // ============================================================
 
 // GET /branding - Get branding for a business
-brandingRoutes.get("/", authenticateAccount, getBrandingController);
+brandingRoutes.get("/", getBrandingController);
 
 // PUT /branding - Update branding for a business
 brandingRoutes.put(
   "/",
-  authenticateAccount,
+
   validateExactFields(brandingFields),
   auditLogMiddleware("BusinessBranding"),
   updateBrandingController
@@ -66,7 +71,7 @@ brandingRoutes.put(
 // POST /branding/logo - Upload logo
 brandingRoutes.post(
   "/logo",
-  authenticateAccount,
+
   auditLogMiddleware("BusinessBranding"),
   uploadLogoController
 );
@@ -74,7 +79,7 @@ brandingRoutes.post(
 // DELETE /branding/logo - Remove logo
 brandingRoutes.delete(
   "/logo",
-  authenticateAccount,
+
   validateExactFields(logoFields),
   auditLogMiddleware("BusinessBranding"),
   removeLogoController
@@ -85,15 +90,31 @@ brandingRoutes.delete(
 // ============================================================
 
 // GET /branding/payment-settings - Get payment settings
-brandingRoutes.get("/payment-settings", authenticateAccount, getPaymentSettingsController);
+brandingRoutes.get("/payment-settings", getPaymentSettingsController);
 
 // PUT /branding/payment-settings - Update payment settings
 brandingRoutes.put(
   "/payment-settings",
-  authenticateAccount,
+
   validateExactFields(paymentSettingsFields),
   auditLogMiddleware("BusinessPaymentSettings"),
   updatePaymentSettingsController
+);
+
+// POST /branding/payment-settings/test-stripe - Test Stripe connection
+brandingRoutes.post(
+  "/payment-settings/test-stripe",
+  paymentTestLimiter,
+  testStripeValidatorMiddleware,
+  testStripeConnectionController
+);
+
+// POST /branding/payment-settings/test-paypal - Test PayPal connection
+brandingRoutes.post(
+  "/payment-settings/test-paypal",
+  paymentTestLimiter,
+  testPayPalValidatorMiddleware,
+  testPayPalConnectionController
 );
 
 export default brandingRoutes;

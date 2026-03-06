@@ -110,7 +110,14 @@
     "name_exists": "Eine Rolle mit diesem Namen existiert bereits",
     "has_users": "Rolle kann nicht gelöscht werden, da sie Benutzern zugewiesen ist",
     "system_roles_cannot_be_deleted": "Systemrollen können nicht gelöscht werden",
-    "some_permissions_not_found": "Einige Berechtigungen wurden nicht gefunden"
+    "some_permissions_not_found": "Einige Berechtigungen wurden nicht gefunden",
+    "cannot_delete_own_account": "Sie können Ihr eigenes Konto nicht löschen",
+    "cannot_delete_super_admin": "Super-Admin-Konten können nicht gelöscht werden. Entfernen Sie zuerst die Super-Admin-Rolle.",
+    "cannot_assign_super_admin": "Nur ein Super-Admin kann die Super-Admin-Rolle zuweisen",
+    "cannot_remove_own_role": "Sie können keine Rolle von Ihrem eigenen Konto entfernen",
+    "cannot_remove_super_admin_role": "Nur ein Super-Admin kann die Super-Admin-Rolle von einem anderen Konto entfernen",
+    "last_super_admin": "Der letzte Super-Admin kann nicht entfernt werden. Mindestens ein Super-Admin muss vorhanden sein.",
+    "cannot_modify_higher_role": "Sie können keine Konten mit einer höheren Rolle als Ihrer ändern"
   },
   "validation": {
     "id_required": "{{entity}}-ID ist erforderlich",

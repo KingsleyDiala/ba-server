@@ -295,6 +295,30 @@ export const generateSignSessionRateLimiter = isDev
       },
     });
 
+// Rate limiter for payment connection tests: 5 requests per 15 minutes per account
+export const paymentTestLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: 5, // Limit each account to 5 connection tests per window
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
+          "Too many payment connection test requests, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+      keyGenerator: req => {
+        const accountId = (req as any).account?.id || req.ip;
+        return `payment_test_${accountId}`;
+      },
+    });
+
 // Rate limiter for data export requests: 5 requests per 24 hours per account
 export const dataExportLimiter = isDev
   ? noop
