@@ -42,6 +42,50 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   },
 }));
 
+// Mock service translation helper
+jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js", () => {
+  const messages = {
+    validation: {
+      recordNotFound: (entity: string) => `${entity} not found`,
+      notFound: (entity: string) => `${entity} not found`,
+      idRequired: (entity: string) => `${entity} ID is required`,
+      fieldsRequired: (fields: string) => `${fields} are required`,
+      alreadyExists: (entity: string) => `${entity} already exists`,
+    },
+    auth: {
+      accountNotFound: () => "Account not found",
+      accountDeactivated: () => "Account deactivated",
+      noPasswordSet: () => "Account does not have a password set.",
+      invalidCredentials: () => "Invalid email or password",
+      tokenInvalid: () => "Invalid or expired reset token.",
+      accountAlreadyExists: () => "Account already exists",
+      invalidVerificationToken: () => "Invalid verification token",
+      emailAlreadyVerified: () => "Email already verified",
+      invalidSetupToken: () => "Invalid setup token",
+      passwordAlreadySet: () => "Password already set",
+      currentPasswordIncorrect: () => "Current password incorrect",
+      passwordMustBeDifferent: () => "Password must be different",
+    },
+    role: {
+      cannotDeleteOwnAccount: () => "Cannot delete own account",
+      cannotDeleteSuperAdmin: () => "Cannot delete SUPER_ADMIN accounts",
+    },
+  };
+  return { __esModule: true, serviceMessages: messages, createServiceMessages: () => messages };
+});
+
+// Mock deletion service
+jest.unstable_mockModule("../../../../../src/services/db/retention/deletion-service.js", () => ({
+  __esModule: true,
+  logExistingSoftDeletionMany: jest.fn().mockResolvedValue(undefined),
+}));
+
+// Mock RBAC constants
+jest.unstable_mockModule("../../../../../src/constants/rbac.js", () => ({
+  __esModule: true,
+  ROLES: { SUPER_ADMIN: "SUPER_ADMIN", ADMIN: "ADMIN" },
+}));
+
 // Import modules after mocking
 const bcrypt = (await import("bcryptjs")).default as any;
 const crypto = (await import("crypto")).default as any;
@@ -63,9 +107,8 @@ const {
   validateEntity,
 } = await import("../../../../../src/services/db/auth/account-service.js");
 
-const { BadRequestError, NotFoundError, ConflictError, UnauthorizedError } = await import(
-  "../../../../../src/middleware/appError.js"
-);
+const { BadRequestError, NotFoundError, ConflictError, UnauthorizedError } =
+  await import("../../../../../src/middleware/appError.js");
 
 describe("Account Service Tests", () => {
   beforeEach(() => {
@@ -403,6 +446,7 @@ describe("Account Service Tests", () => {
   describe("deleteAccountsService", () => {
     beforeEach(() => {
       prisma.account.findFirst.mockResolvedValue({ id: "account-1" }); // Account exists
+      prisma.account.findMany.mockResolvedValue([]); // No SUPER_ADMIN accounts
       prisma.account.updateMany.mockResolvedValue({ count: 2 });
     });
 
@@ -411,13 +455,13 @@ describe("Account Service Tests", () => {
         .mockResolvedValueOnce({ id: "account-1" }) // First account exists
         .mockResolvedValueOnce(null); // Second account doesn't exist
 
-      await expect(deleteAccountsService(["account-1", "nonexistent"])).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(
+        deleteAccountsService(["account-1", "nonexistent"], "admin-account", "en")
+      ).rejects.toThrow(NotFoundError);
     });
 
     it("should soft delete all provided accounts", async () => {
-      const result = await deleteAccountsService(["account-1", "account-2"]);
+      const result = await deleteAccountsService(["account-1", "account-2"], "admin-account", "en");
 
       expect(prisma.account.updateMany).toHaveBeenCalledWith({
         where: { id: { in: ["account-1", "account-2"] }, deleted_at: null },
@@ -826,9 +870,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if email is missing", async () => {
-      const { createStudentAccountService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { createStudentAccountService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         createStudentAccountService({ email: "", entityId: "student-1" })
@@ -836,9 +879,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if entityId is missing", async () => {
-      const { createStudentAccountService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { createStudentAccountService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         createStudentAccountService({ email: "student@example.com", entityId: "" })
@@ -848,9 +890,8 @@ describe("Account Service Tests", () => {
     it("should throw ConflictError if account with email already exists", async () => {
       prisma.account.findFirst.mockResolvedValueOnce({ id: "existing-account" });
 
-      const { createStudentAccountService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { createStudentAccountService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         createStudentAccountService({
@@ -865,9 +906,8 @@ describe("Account Service Tests", () => {
         .mockResolvedValueOnce(null) // Email check passes
         .mockResolvedValueOnce({ id: "existing-entity-account" }); // Entity check fails
 
-      const { createStudentAccountService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { createStudentAccountService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         createStudentAccountService({
@@ -878,9 +918,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should create student account without password and with verification token", async () => {
-      const { createStudentAccountService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { createStudentAccountService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await createStudentAccountService({
         email: "student@example.com",
@@ -935,9 +974,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if token is missing", async () => {
-      const { verifyEmailWithTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { verifyEmailWithTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(verifyEmailWithTokenService("")).rejects.toThrow(BadRequestError);
     });
@@ -945,13 +983,10 @@ describe("Account Service Tests", () => {
     it("should throw UnauthorizedError if token is invalid or expired", async () => {
       prisma.account.findFirst.mockResolvedValue(null);
 
-      const { verifyEmailWithTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { verifyEmailWithTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
-      await expect(verifyEmailWithTokenService("invalid_token")).rejects.toThrow(
-        UnauthorizedError
-      );
+      await expect(verifyEmailWithTokenService("invalid_token")).rejects.toThrow(UnauthorizedError);
     });
 
     it("should throw BadRequestError if email is already verified", async () => {
@@ -960,19 +995,15 @@ describe("Account Service Tests", () => {
         email_verified: true,
       });
 
-      const { verifyEmailWithTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { verifyEmailWithTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
-      await expect(verifyEmailWithTokenService("valid_token")).rejects.toThrow(
-        BadRequestError
-      );
+      await expect(verifyEmailWithTokenService("valid_token")).rejects.toThrow(BadRequestError);
     });
 
     it("should verify email and generate setup token", async () => {
-      const { verifyEmailWithTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { verifyEmailWithTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await verifyEmailWithTokenService("valid_token");
 
@@ -1016,9 +1047,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if token is missing", async () => {
-      const { setInitialPasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { setInitialPasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         setInitialPasswordService({ token: "", password: "newpassword" })
@@ -1026,9 +1056,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if password is missing", async () => {
-      const { setInitialPasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { setInitialPasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         setInitialPasswordService({ token: "valid_token", password: "" })
@@ -1038,9 +1067,8 @@ describe("Account Service Tests", () => {
     it("should throw UnauthorizedError if token is invalid or expired", async () => {
       prisma.account.findFirst.mockResolvedValue(null);
 
-      const { setInitialPasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { setInitialPasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         setInitialPasswordService({ token: "invalid_token", password: "newpassword" })
@@ -1053,9 +1081,8 @@ describe("Account Service Tests", () => {
         password: "existing_password", // Password already set
       });
 
-      const { setInitialPasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { setInitialPasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         setInitialPasswordService({ token: "valid_token", password: "newpassword" })
@@ -1063,9 +1090,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should set initial password and clear setup token", async () => {
-      const { setInitialPasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { setInitialPasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await setInitialPasswordService({
         token: "valid_setup_token",
@@ -1102,9 +1128,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should return null if email is not provided (prevent enumeration)", async () => {
-      const { resendVerificationTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { resendVerificationTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await resendVerificationTokenService("");
       expect(result).toBeNull();
@@ -1113,9 +1138,8 @@ describe("Account Service Tests", () => {
     it("should return null if account not found (prevent enumeration)", async () => {
       prisma.account.findFirst.mockResolvedValue(null);
 
-      const { resendVerificationTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { resendVerificationTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await resendVerificationTokenService("nonexistent@example.com");
       expect(result).toBeNull();
@@ -1127,18 +1151,16 @@ describe("Account Service Tests", () => {
         email_verified: true,
       });
 
-      const { resendVerificationTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { resendVerificationTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await resendVerificationTokenService("student@example.com");
       expect(result).toBeNull();
     });
 
     it("should generate new verification token for valid account", async () => {
-      const { resendVerificationTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { resendVerificationTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await resendVerificationTokenService("student@example.com");
 
@@ -1182,9 +1204,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if accountId is missing", async () => {
-      const { changePasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { changePasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         changePasswordService({
@@ -1196,9 +1217,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if currentPassword is missing", async () => {
-      const { changePasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { changePasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         changePasswordService({
@@ -1210,9 +1230,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if newPassword is missing", async () => {
-      const { changePasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { changePasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         changePasswordService({
@@ -1226,9 +1245,8 @@ describe("Account Service Tests", () => {
     it("should throw NotFoundError if account does not exist", async () => {
       prisma.account.findUnique.mockResolvedValue(null);
 
-      const { changePasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { changePasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         changePasswordService({
@@ -1245,9 +1263,8 @@ describe("Account Service Tests", () => {
         is_active: false,
       });
 
-      const { changePasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { changePasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         changePasswordService({
@@ -1264,9 +1281,8 @@ describe("Account Service Tests", () => {
         password: null,
       });
 
-      const { changePasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { changePasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         changePasswordService({
@@ -1280,9 +1296,8 @@ describe("Account Service Tests", () => {
     it("should throw UnauthorizedError if current password is incorrect", async () => {
       bcrypt.compare.mockResolvedValue(false);
 
-      const { changePasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { changePasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         changePasswordService({
@@ -1298,9 +1313,8 @@ describe("Account Service Tests", () => {
         .mockResolvedValueOnce(true) // currentPassword verification passes
         .mockResolvedValueOnce(true); // newPassword is same as current
 
-      const { changePasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { changePasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         changePasswordService({
@@ -1316,9 +1330,8 @@ describe("Account Service Tests", () => {
         .mockResolvedValueOnce(true) // currentPassword verification passes
         .mockResolvedValueOnce(false); // newPassword is different
 
-      const { changePasswordService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { changePasswordService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await changePasswordService({
         accountId: "account-1",
@@ -1352,9 +1365,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if accountId is missing", async () => {
-      const { updatePushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { updatePushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         updatePushTokenService({
@@ -1368,9 +1380,8 @@ describe("Account Service Tests", () => {
     it("should throw NotFoundError if account does not exist", async () => {
       prisma.account.findFirst.mockResolvedValue(null);
 
-      const { updatePushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { updatePushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         updatePushTokenService({
@@ -1382,9 +1393,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should update push token successfully", async () => {
-      const { updatePushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { updatePushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await updatePushTokenService({
         accountId: "account-1",
@@ -1417,9 +1427,8 @@ describe("Account Service Tests", () => {
         push_token_updated_at: new Date(),
       });
 
-      const { updatePushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { updatePushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await updatePushTokenService({
         accountId: "account-1",
@@ -1450,9 +1459,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should return empty array if no accountIds provided", async () => {
-      const { getAccountsWithPushTokensService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountsWithPushTokensService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await getAccountsWithPushTokensService([]);
       expect(result).toEqual([]);
@@ -1473,9 +1481,8 @@ describe("Account Service Tests", () => {
         },
       ]);
 
-      const { getAccountsWithPushTokensService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountsWithPushTokensService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await getAccountsWithPushTokensService([
         "account-1",
@@ -1519,9 +1526,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if accountId is missing", async () => {
-      const { registerPushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { registerPushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         registerPushTokenService({
@@ -1533,9 +1539,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if token is missing", async () => {
-      const { registerPushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { registerPushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         registerPushTokenService({
@@ -1547,9 +1552,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError for invalid token format", async () => {
-      const { registerPushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { registerPushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         registerPushTokenService({
@@ -1563,9 +1567,8 @@ describe("Account Service Tests", () => {
     it("should throw BadRequestError if token exceeds max length", async () => {
       const longToken = "ExponentPushToken[" + "a".repeat(250) + "]";
 
-      const { registerPushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { registerPushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         registerPushTokenService({
@@ -1579,9 +1582,8 @@ describe("Account Service Tests", () => {
     it("should throw NotFoundError if account does not exist", async () => {
       prisma.account.findFirst.mockResolvedValue(null);
 
-      const { registerPushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { registerPushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         registerPushTokenService({
@@ -1593,9 +1595,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should register push token successfully", async () => {
-      const { registerPushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { registerPushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await registerPushTokenService({
         accountId: "account-1",
@@ -1610,9 +1611,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should remove existing token for device when deviceId provided", async () => {
-      const { registerPushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { registerPushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await registerPushTokenService({
         accountId: "account-1",
@@ -1643,9 +1643,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if accountId is missing", async () => {
-      const { removePushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { removePushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(
         removePushTokenService({
@@ -1655,9 +1654,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should remove all push tokens for account when no token or deviceId specified", async () => {
-      const { removePushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { removePushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await removePushTokenService({
         accountId: "account-1",
@@ -1671,9 +1669,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should remove specific token when token specified", async () => {
-      const { removePushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { removePushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await removePushTokenService({
         accountId: "account-1",
@@ -1689,9 +1686,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should remove tokens for specific device when deviceId specified", async () => {
-      const { removePushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { removePushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await removePushTokenService({
         accountId: "account-1",
@@ -1724,17 +1720,15 @@ describe("Account Service Tests", () => {
     });
 
     it("should throw BadRequestError if accountId is missing", async () => {
-      const { getAccountPushTokensService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountPushTokensService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await expect(getAccountPushTokensService("")).rejects.toThrow(BadRequestError);
     });
 
     it("should return active push tokens for account", async () => {
-      const { getAccountPushTokensService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountPushTokensService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await getAccountPushTokensService("account-1");
 
@@ -1761,9 +1755,8 @@ describe("Account Service Tests", () => {
     });
 
     it("should deactivate token in both push_tokens table and legacy field", async () => {
-      const { deactivatePushTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { deactivatePushTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       await deactivatePushTokenService("token-to-deactivate");
 
@@ -1787,9 +1780,8 @@ describe("Account Service Tests", () => {
 
   describe("getAccountByVerificationTokenService", () => {
     it("should return null if no token provided", async () => {
-      const { getAccountByVerificationTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountByVerificationTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await getAccountByVerificationTokenService("");
       expect(result).toBeNull();
@@ -1804,9 +1796,8 @@ describe("Account Service Tests", () => {
       };
       prisma.account.findFirst.mockResolvedValue(mockAccount);
 
-      const { getAccountByVerificationTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountByVerificationTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await getAccountByVerificationTokenService("valid-token");
 
@@ -1825,9 +1816,8 @@ describe("Account Service Tests", () => {
     it("should return null if token is expired or not found", async () => {
       prisma.account.findFirst.mockResolvedValue(null);
 
-      const { getAccountByVerificationTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountByVerificationTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await getAccountByVerificationTokenService("invalid-token");
       expect(result).toBeNull();
@@ -1836,9 +1826,8 @@ describe("Account Service Tests", () => {
 
   describe("getAccountBySetupTokenService", () => {
     it("should return null if no token provided", async () => {
-      const { getAccountBySetupTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountBySetupTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await getAccountBySetupTokenService("");
       expect(result).toBeNull();
@@ -1853,9 +1842,8 @@ describe("Account Service Tests", () => {
       };
       prisma.account.findFirst.mockResolvedValue(mockAccount);
 
-      const { getAccountBySetupTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountBySetupTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await getAccountBySetupTokenService("valid-setup-token");
 
@@ -1874,9 +1862,8 @@ describe("Account Service Tests", () => {
     it("should return null if setup token is expired or not found", async () => {
       prisma.account.findFirst.mockResolvedValue(null);
 
-      const { getAccountBySetupTokenService } = await import(
-        "../../../../../src/services/db/auth/account-service.js"
-      );
+      const { getAccountBySetupTokenService } =
+        await import("../../../../../src/services/db/auth/account-service.js");
 
       const result = await getAccountBySetupTokenService("invalid-token");
       expect(result).toBeNull();

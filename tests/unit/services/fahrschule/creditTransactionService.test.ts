@@ -24,17 +24,20 @@ function toDecimal(value: number): Decimal {
 }
 
 // Mock benefactor financials service
-jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js", () => ({
-  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
-  syncAllBenefactorFinancials: jest.fn().mockResolvedValue({ updated: 0, errors: [] }),
-  calculateBenefactorFinancials: jest.fn().mockResolvedValue({
-    totalInvoiced: 0,
-    totalPaid: 0,
-    totalCredits: 0,
-    totalDebits: 0,
-    currentBalance: 0,
-  }),
-}));
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js",
+  () => ({
+    syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+    syncAllBenefactorFinancials: jest.fn().mockResolvedValue({ updated: 0, errors: [] }),
+    calculateBenefactorFinancials: jest.fn().mockResolvedValue({
+      totalInvoiced: 0,
+      totalPaid: 0,
+      totalCredits: 0,
+      totalDebits: 0,
+      currentBalance: 0,
+    }),
+  })
+);
 
 // Mock reconciliation index (for createLedgerEntry, syncStudentFinancials, etc.)
 jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/index.js", () => ({
@@ -93,7 +96,7 @@ const mockPrisma = {
     create: jest.fn(),
     deleteMany: jest.fn(),
   },
-  $transaction: jest.fn((callback) => callback(mockPrisma)),
+  $transaction: jest.fn(callback => callback(mockPrisma)),
 };
 
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
@@ -108,13 +111,10 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/students.js", (
 }));
 
 // Mock training appointment service for validation
-jest.unstable_mockModule(
-  "../../../../src/services/db/fahrschule/trainingAppointment.js",
-  () => ({
-    __esModule: true,
-    validateTrainingAppointmentExist: jest.fn().mockResolvedValue(undefined),
-  })
-);
+jest.unstable_mockModule("../../../../src/services/db/fahrschule/trainingAppointment.js", () => ({
+  __esModule: true,
+  validateTrainingAppointmentExist: jest.fn().mockResolvedValue(undefined),
+}));
 
 // Mock invoice service for validation and PDF generation
 jest.unstable_mockModule("../../../../src/services/db/fahrschule/invoiceService.js", () => ({
@@ -166,9 +166,8 @@ jest.unstable_mockModule("../../../../src/config/env.js", () => ({
 }));
 
 // Mock service translation helper
-jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
-  __esModule: true,
-  serviceMessages: {
+jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => {
+  const messages = {
     validation: {
       fieldRequired: (field: string) => `${field} is required`,
       fieldsRequired: (fields: string) => `${fields} is required`,
@@ -177,8 +176,9 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
       invalidValue: (field: string) => `Invalid ${field}`,
       invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
     },
-  },
-}));
+  };
+  return { __esModule: true, serviceMessages: messages, createServiceMessages: () => messages };
+});
 
 // Import modules after mocking
 let getAllCreditTransactionsService: any;
@@ -205,9 +205,8 @@ beforeAll(async () => {
   const studentsModule = await import("../../../../src/services/db/fahrschule/students.js");
   validateStudents = studentsModule.validateStudents as jest.Mock<any>;
 
-  const appointmentModule = await import(
-    "../../../../src/services/db/fahrschule/trainingAppointment.js"
-  );
+  const appointmentModule =
+    await import("../../../../src/services/db/fahrschule/trainingAppointment.js");
   validateTrainingAppointmentExist =
     appointmentModule.validateTrainingAppointmentExist as jest.Mock<any>;
 

@@ -53,7 +53,7 @@ const mockPrisma = {
     create: jest.fn(),
     deleteMany: jest.fn(),
   },
-  $transaction: jest.fn((callback) => callback(mockPrisma)),
+  $transaction: jest.fn(callback => callback(mockPrisma)),
 };
 
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
@@ -62,13 +62,14 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
 }));
 
 // Mock service translation helper
-jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js", () => ({
-  serviceMessages: {
+jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js", () => {
+  const messages = {
     validation: {
       recordNotFound: (entity: string) => `${entity} not found`,
     },
-  },
-}));
+  };
+  return { serviceMessages: messages, createServiceMessages: () => messages };
+});
 
 // Mock translate utility
 jest.unstable_mockModule("../../../../../src/utils/translate.js", () => ({
@@ -103,38 +104,44 @@ jest.unstable_mockModule("uuid", () => ({
 }));
 
 // Mock benefactor financials service
-jest.unstable_mockModule("../../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js", () => ({
-  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
-  syncAllBenefactorFinancials: jest.fn().mockResolvedValue({ updated: 0, errors: [] }),
-  calculateBenefactorFinancials: jest.fn().mockResolvedValue({
-    totalInvoiced: 0,
-    totalPaid: 0,
-    totalCredits: 0,
-    totalDebits: 0,
-    currentBalance: 0,
-  }),
-}));
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js",
+  () => ({
+    syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+    syncAllBenefactorFinancials: jest.fn().mockResolvedValue({ updated: 0, errors: [] }),
+    calculateBenefactorFinancials: jest.fn().mockResolvedValue({
+      totalInvoiced: 0,
+      totalPaid: 0,
+      totalCredits: 0,
+      totalDebits: 0,
+      currentBalance: 0,
+    }),
+  })
+);
 
 // Mock reconciliation index (for createLedgerEntry, syncStudentFinancials, etc.)
-jest.unstable_mockModule("../../../../../src/services/db/fahrschule/reconciliation/index.js", () => ({
-  createLedgerEntry: jest.fn().mockResolvedValue({ id: "ledger-entry-1" }),
-  syncStudentFinancials: jest.fn().mockResolvedValue(undefined),
-  syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
-  LedgerEntryType: {
-    INVOICE_ISSUED: "INVOICE_ISSUED",
-    PAYMENT_RECEIVED: "PAYMENT_RECEIVED",
-    CREDIT_TOP_UP: "CREDIT_TOP_UP",
-    CREDIT_DEDUCTION: "CREDIT_DEDUCTION",
-    ADJUSTMENT_CREDIT: "ADJUSTMENT_CREDIT",
-    ADJUSTMENT_DEBIT: "ADJUSTMENT_DEBIT",
-    CREDIT_NOTE_APPLIED: "CREDIT_NOTE_APPLIED",
-  },
-  LedgerReferenceType: {
-    INVOICE: "INVOICE",
-    PAYMENT_RECORD: "PAYMENT_RECORD",
-    CREDIT_TRANSACTION: "CREDIT_TRANSACTION",
-  },
-}));
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/reconciliation/index.js",
+  () => ({
+    createLedgerEntry: jest.fn().mockResolvedValue({ id: "ledger-entry-1" }),
+    syncStudentFinancials: jest.fn().mockResolvedValue(undefined),
+    syncBenefactorFinancials: jest.fn().mockResolvedValue(undefined),
+    LedgerEntryType: {
+      INVOICE_ISSUED: "INVOICE_ISSUED",
+      PAYMENT_RECEIVED: "PAYMENT_RECEIVED",
+      CREDIT_TOP_UP: "CREDIT_TOP_UP",
+      CREDIT_DEDUCTION: "CREDIT_DEDUCTION",
+      ADJUSTMENT_CREDIT: "ADJUSTMENT_CREDIT",
+      ADJUSTMENT_DEBIT: "ADJUSTMENT_DEBIT",
+      CREDIT_NOTE_APPLIED: "CREDIT_NOTE_APPLIED",
+    },
+    LedgerReferenceType: {
+      INVOICE: "INVOICE",
+      PAYMENT_RECORD: "PAYMENT_RECORD",
+      CREDIT_TRANSACTION: "CREDIT_TRANSACTION",
+    },
+  })
+);
 
 describe("PaymentService", () => {
   let paymentService: any;
@@ -150,9 +157,7 @@ describe("PaymentService", () => {
   };
 
   beforeAll(async () => {
-    paymentService = await import(
-      "../../../../../src/services/db/fahrschule/paymentService.js"
-    );
+    paymentService = await import("../../../../../src/services/db/fahrschule/paymentService.js");
   });
 
   beforeEach(() => {
@@ -537,9 +542,8 @@ describe("PaymentService", () => {
     describe("Benefactor Coverage Sync", () => {
       it("should sync benefactor financials when benefactors cover part of the charge", async () => {
         // Mock calculateBenefactorCoverage to return benefactor coverage
-        const benefactorConfigMock = await import(
-          "../../../../../src/services/db/fahrschule/studentBenefactorConfigService.js"
-        );
+        const benefactorConfigMock =
+          await import("../../../../../src/services/db/fahrschule/studentBenefactorConfigService.js");
         (benefactorConfigMock.calculateBenefactorCoverage as jest.Mock).mockResolvedValue([
           { benefactorId: "benefactor-1", benefactorName: "Hans Schmidt", amount: new Decimal(50) },
         ]);
@@ -594,9 +598,8 @@ describe("PaymentService", () => {
       });
 
       it("should sync financials for multiple benefactors when they cover the charge", async () => {
-        const benefactorConfigMock = await import(
-          "../../../../../src/services/db/fahrschule/studentBenefactorConfigService.js"
-        );
+        const benefactorConfigMock =
+          await import("../../../../../src/services/db/fahrschule/studentBenefactorConfigService.js");
         (benefactorConfigMock.calculateBenefactorCoverage as jest.Mock).mockResolvedValue([
           { benefactorId: "benefactor-1", benefactorName: "Hans Schmidt", amount: new Decimal(30) },
           { benefactorId: "benefactor-2", benefactorName: "Maria Müller", amount: new Decimal(20) },
@@ -637,9 +640,8 @@ describe("PaymentService", () => {
       });
 
       it("should not sync benefactor financials when no benefactor coverage", async () => {
-        const benefactorConfigMock = await import(
-          "../../../../../src/services/db/fahrschule/studentBenefactorConfigService.js"
-        );
+        const benefactorConfigMock =
+          await import("../../../../../src/services/db/fahrschule/studentBenefactorConfigService.js");
         (benefactorConfigMock.calculateBenefactorCoverage as jest.Mock).mockResolvedValue([]);
 
         let benefactorUpdated = false;
@@ -810,9 +812,7 @@ describe("PaymentService", () => {
     it("should refund remaining amount when no amount specified", async () => {
       const mockPartiallyRefundedTransaction = {
         ...mockOriginalTransaction,
-        other_CreditTransaction: [
-          { id: "refund-1", amount: new Decimal(40) },
-        ],
+        other_CreditTransaction: [{ id: "refund-1", amount: new Decimal(40) }],
       };
 
       mockPrisma.creditTransaction.findUnique.mockResolvedValue(mockPartiallyRefundedTransaction);
@@ -1263,9 +1263,8 @@ describe("PaymentService", () => {
 
         mockPrisma.$transaction.mockImplementation(async (fn: any) => {
           // Get the reconciliation mock to verify it was called
-          const reconciliationMock = await import(
-            "../../../../../src/services/db/fahrschule/reconciliation/index.js"
-          );
+          const reconciliationMock =
+            await import("../../../../../src/services/db/fahrschule/reconciliation/index.js");
 
           const tx = {
             creditTransaction: {
@@ -1362,9 +1361,8 @@ describe("PaymentService", () => {
         });
 
         // clearBookingRestrictionService should not be called for benefactor invoices
-        const paymentReminderMock = await import(
-          "../../../../../src/services/db/fahrschule/paymentReminderService.js"
-        );
+        const paymentReminderMock =
+          await import("../../../../../src/services/db/fahrschule/paymentReminderService.js");
         expect(paymentReminderMock.clearBookingRestrictionService).not.toHaveBeenCalled();
       });
     });
@@ -1565,9 +1563,9 @@ describe("PaymentService", () => {
         status: "VOID",
       });
 
-      await expect(
-        paymentService.voidInvoiceService("invoice-1", "Error")
-      ).rejects.toThrow(/already voided/i);
+      await expect(paymentService.voidInvoiceService("invoice-1", "Error")).rejects.toThrow(
+        /already voided/i
+      );
     });
 
     it("should not create adjustment if no amount paid", async () => {
@@ -1677,9 +1675,7 @@ describe("PaymentService", () => {
             create: jest.fn().mockResolvedValue({}),
           },
           student: {
-            findUnique: jest
-              .fn()
-              .mockResolvedValue({ id: "student-1", balance: new Decimal(0) }),
+            findUnique: jest.fn().mockResolvedValue({ id: "student-1", balance: new Decimal(0) }),
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           creditTransaction: {
@@ -1748,9 +1744,7 @@ describe("PaymentService", () => {
             }),
           },
           student: {
-            findUnique: jest
-              .fn()
-              .mockResolvedValue({ id: "student-1", balance: new Decimal(0) }),
+            findUnique: jest.fn().mockResolvedValue({ id: "student-1", balance: new Decimal(0) }),
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           creditTransaction: {
@@ -1769,9 +1763,7 @@ describe("PaymentService", () => {
 
       await paymentService.createCreditNoteService("invoice-1", {
         reason: "Partial refund",
-        line_items: [
-          { description: "Partial refund item", quantity: 1, unit_price: 25 },
-        ],
+        line_items: [{ description: "Partial refund item", quantity: 1, unit_price: 25 }],
       });
 
       expect(lineItemCreatedCount).toBe(1);
