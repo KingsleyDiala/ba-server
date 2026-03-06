@@ -18,9 +18,8 @@ function createInvoiceValidationSchemas(language: string = "en") {
     discount_percent: z.number().min(0).max(100).optional(),
   });
 
-  // Create invoice schema
+  // Create invoice schema (business_id comes from middleware, not request body)
   const createInvoiceSchema = z.object({
-    business_id: z.string().min(1, vm.id.required()),
     customer_id: z.string().min(1, vm.id.required()),
     invoice_type: z.enum(["STANDARD", "PROFORMA", "CREDIT_NOTE"]).optional(),
     due_date: z.string().optional(),
@@ -30,9 +29,8 @@ function createInvoiceValidationSchemas(language: string = "en") {
     line_items: z.array(lineItemSchema).min(1, "At least one line item is required"),
   });
 
-  // Update invoice schema
+  // Update invoice schema (business_id comes from middleware, not request body)
   const updateInvoiceSchema = z.object({
-    business_id: z.string().min(1, vm.id.required()),
     customer_id: z.string().optional(),
     due_date: z.string().optional(),
     notes: z.string().max(2000, vm.general.maxLength(2000)).optional().nullable(),
@@ -41,30 +39,26 @@ function createInvoiceValidationSchemas(language: string = "en") {
     line_items: z.array(lineItemSchema).min(1, "At least one line item is required").optional(),
   });
 
-  // Send invoice schema
+  // Send invoice schema (business_id comes from middleware, not request body)
   const sendInvoiceSchema = z.object({
-    business_id: z.string().min(1, vm.id.required()),
     email: z.string().email("Invalid email address").optional(),
   });
 
-  // Mark paid schema
+  // Mark paid schema (business_id comes from middleware, not request body)
   const markPaidSchema = z.object({
-    business_id: z.string().min(1, vm.id.required()),
     payment_method: z.string().max(50).optional(),
     payment_reference: z.string().max(100).optional(),
     amount: z.number().min(0.01).optional(),
   });
 
-  // Void invoice schema
+  // Void invoice schema (business_id comes from middleware, not request body)
   const voidInvoiceSchema = z.object({
-    business_id: z.string().min(1, vm.id.required()),
     reason: z.string().max(500, vm.general.maxLength(500)).optional(),
   });
 
-  // Delete invoices schema
+  // Delete invoices schema (business_id comes from middleware, not request body)
   const deleteInvoicesSchema = z.object({
     ids: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
-    business_id: z.string().min(1, vm.id.required()),
   });
 
   return {

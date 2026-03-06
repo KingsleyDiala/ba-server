@@ -61,7 +61,6 @@ describe("Customer Validation Middleware Tests", () => {
 
   describe("createCustomerValidatorMiddleware", () => {
     const validCustomerData = {
-      business_id: "business-uuid-123",
       name: "Max Mustermann",
       email: "max.mustermann@example.de",
     };
@@ -177,32 +176,8 @@ describe("Customer Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = {
-          name: "Test Customer",
-          email: "test@example.com",
-        };
-
-        await createCustomerValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = {
-          business_id: "",
-          name: "Test Customer",
-          email: "test@example.com",
-        };
-
-        await createCustomerValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject missing name", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           email: "test@example.com",
         };
 
@@ -213,7 +188,6 @@ describe("Customer Validation Middleware Tests", () => {
 
       it("should reject empty name", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "",
           email: "test@example.com",
         };
@@ -225,7 +199,6 @@ describe("Customer Validation Middleware Tests", () => {
 
       it("should reject missing email", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "Test Customer",
         };
 
@@ -502,7 +475,6 @@ describe("Customer Validation Middleware Tests", () => {
     describe("Valid Input", () => {
       it("should pass validation with FS_MANAGER_STUDENT source", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           source: "FS_MANAGER_STUDENT",
           source_entity_id: "student-uuid-456",
         };
@@ -514,7 +486,6 @@ describe("Customer Validation Middleware Tests", () => {
 
       it("should pass validation with FS_MANAGER_BENEFACTOR source", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           source: "FS_MANAGER_BENEFACTOR",
           source_entity_id: "benefactor-uuid-789",
         };
@@ -526,32 +497,8 @@ describe("Customer Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = {
-          source: "FS_MANAGER_STUDENT",
-          source_entity_id: "entity-uuid",
-        };
-
-        await importCustomerValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = {
-          business_id: "",
-          source: "FS_MANAGER_STUDENT",
-          source_entity_id: "entity-uuid",
-        };
-
-        await importCustomerValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject missing source", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           source_entity_id: "entity-uuid",
         };
 
@@ -562,7 +509,6 @@ describe("Customer Validation Middleware Tests", () => {
 
       it("should reject invalid source enum", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           source: "EXTERNAL_CRM",
           source_entity_id: "entity-uuid",
         };
@@ -574,7 +520,6 @@ describe("Customer Validation Middleware Tests", () => {
 
       it("should reject missing source_entity_id", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           source: "FS_MANAGER_STUDENT",
         };
 
@@ -585,7 +530,6 @@ describe("Customer Validation Middleware Tests", () => {
 
       it("should reject empty source_entity_id", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           source: "FS_MANAGER_STUDENT",
           source_entity_id: "",
         };
@@ -617,7 +561,6 @@ describe("Customer Validation Middleware Tests", () => {
 
   describe("German-specific Validation Scenarios", () => {
     const validCustomerData = {
-      business_id: "business-uuid-123",
       name: "Hans Muller",
       email: "hans.mueller@example.de",
     };

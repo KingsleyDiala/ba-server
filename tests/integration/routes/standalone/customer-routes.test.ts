@@ -105,6 +105,20 @@ jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js"
   authenticateAccount: mockAuthenticateAccount,
 }));
 
+// Mock resolve business middleware
+const mockResolveBusinessId = jest.fn((req: any, res: any, next: any) => {
+  if (!shouldAuthenticate) {
+    return res.status(401).json({ success: false, message: "Business not found" });
+  }
+  req.businessId = "business-123";
+  next();
+});
+
+jest.unstable_mockModule("../../../../src/middleware/resolve-business-middleware.js", () => ({
+  __esModule: true,
+  resolveBusinessId: mockResolveBusinessId,
+}));
+
 describe("Customer Routes Integration Tests", () => {
   let app: express.Express;
   let customerRoutes: any;
@@ -117,6 +131,8 @@ describe("Customer Routes Integration Tests", () => {
     // Set up Express app
     app = express();
     app.use(express.json());
+    app.use(mockAuthenticateAccount);
+    app.use(mockResolveBusinessId);
     app.use("/api/v1/standalone/customers", customerRoutes);
   });
 
@@ -138,7 +154,7 @@ describe("Customer Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/customers?business_id=business-123")
+        .get("/api/v1/standalone/customers")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -161,7 +177,7 @@ describe("Customer Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/customers?business_id=business-123")
+        .get("/api/v1/standalone/customers")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -170,27 +186,13 @@ describe("Customer Routes Integration Tests", () => {
       expect(mockGetCustomers).toHaveBeenCalled();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockGetCustomers.mockImplementation((req: any, res: any) => {
-        if (!req.query.business_id) {
-          return res.status(400).json({ success: false, message: "business_id is required" });
-        }
-        res.json({ success: true, data: { customers: [], total: 0 } });
-      });
-
-      const response = await request(app).get("/api/v1/standalone/customers").expect(400);
-
-      expect(response.body.success).toBe(false);
-      expect(response.body.message).toBe("business_id is required");
-    });
-
     it("should support search query parameter", async () => {
       mockGetCustomers.mockImplementation((req: any, res: any) => {
         res.json({ success: true, data: { customers: [] }, query: req.query });
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/customers?business_id=business-123&search=Mustermann")
+        .get("/api/v1/standalone/customers?search=Mustermann")
         .expect(200);
 
       expect(response.body.query.search).toBe("Mustermann");
@@ -202,7 +204,7 @@ describe("Customer Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/customers?business_id=business-123&status=ACTIVE")
+        .get("/api/v1/standalone/customers?status=ACTIVE")
         .expect(200);
 
       expect(response.body.query.status).toBe("ACTIVE");
@@ -214,7 +216,7 @@ describe("Customer Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/customers?business_id=business-123&customer_type=BUSINESS")
+        .get("/api/v1/standalone/customers?customer_type=BUSINESS")
         .expect(200);
 
       expect(response.body.query.customer_type).toBe("BUSINESS");
@@ -230,7 +232,7 @@ describe("Customer Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/customers?business_id=business-123&page=2&limit=10")
+        .get("/api/v1/standalone/customers?page=2&limit=10")
         .expect(200);
 
       expect(response.body.query.page).toBe("2");
@@ -250,30 +252,13 @@ describe("Customer Routes Integration Tests", () => {
 
       const response = await request(app)
         .get(
-          "/api/v1/standalone/customers/import-sources?business_id=business-123&source=STUDENT"
+          "/api/v1/standalone/customers/import-sources?source=STUDENT"
         )
         .expect(200);
 
       expect(response.body.success).toBe(true);
       expect(response.body.data).toHaveLength(2);
       expect(mockGetImportSources).toHaveBeenCalled();
-    });
-
-    it("should return 400 when business_id is missing", async () => {
-      mockGetImportSources.mockImplementation((req: any, res: any) => {
-        if (!req.query.business_id) {
-          return res
-            .status(400)
-            .json({ success: false, message: "business_id and source are required" });
-        }
-        res.json({ success: true, data: [] });
-      });
-
-      const response = await request(app)
-        .get("/api/v1/standalone/customers/import-sources")
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
     });
 
     it("should support search filter for import sources", async () => {
@@ -283,7 +268,7 @@ describe("Customer Routes Integration Tests", () => {
 
       const response = await request(app)
         .get(
-          "/api/v1/standalone/customers/import-sources?business_id=business-123&source=STUDENT&search=Max"
+          "/api/v1/standalone/customers/import-sources?source=STUDENT&search=Max"
         )
         .expect(200);
 
@@ -336,7 +321,6 @@ describe("Customer Routes Integration Tests", () => {
   describe("POST /customers", () => {
     it("should create a new customer", async () => {
       const customerData = {
-        business_id: "business-123",
         name: "Neuer Kunde",
         email: "kunde@example.de",
         phone: "+49 40 12345678",
@@ -364,7 +348,6 @@ describe("Customer Routes Integration Tests", () => {
 
     it("should create business customer", async () => {
       const customerData = {
-        business_id: "business-123",
         name: "Firma GmbH",
         email: "info@firma.de",
         customer_type: "BUSINESS",
@@ -387,7 +370,6 @@ describe("Customer Routes Integration Tests", () => {
 
     it("should create customer with optional fields", async () => {
       const customerData = {
-        business_id: "business-123",
         name: "Full Customer",
         email: "full@example.de",
         customer_type: "INDIVIDUAL",
@@ -413,7 +395,6 @@ describe("Customer Routes Integration Tests", () => {
   describe("POST /customers/import", () => {
     it("should import customer from student", async () => {
       const importData = {
-        business_id: "business-123",
         source: "STUDENT",
         source_entity_id: "student-123",
       };
@@ -443,7 +424,6 @@ describe("Customer Routes Integration Tests", () => {
 
     it("should import customer from benefactor", async () => {
       const importData = {
-        business_id: "business-123",
         source: "BENEFACTOR",
         source_entity_id: "benefactor-123",
       };
@@ -663,7 +643,7 @@ describe("Customer Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/customers?business_id=business-123")
+        .get("/api/v1/standalone/customers")
         .expect(200);
 
       expect(response.body).toHaveProperty("success");

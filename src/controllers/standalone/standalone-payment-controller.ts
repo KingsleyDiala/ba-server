@@ -5,6 +5,7 @@
 
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { getBusinessId } from "@/middleware/resolve-business-middleware.js";
 import {
   createStripePaymentLink,
   recordPaymentService,
@@ -25,19 +26,12 @@ export const createStripePaymentLinkController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { business_id, success_url, cancel_url } = req.body;
-
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
+      const businessId = getBusinessId(req);
+      const { success_url, cancel_url } = req.body;
 
       const result = await createStripePaymentLink({
         invoiceId: id,
-        businessId: business_id,
+        businessId: businessId,
         successUrl: success_url || `${env.CLIENT_URL}/invoice/pay/success`,
         cancelUrl: cancel_url || `${env.CLIENT_URL}/invoice/pay/cancel`,
       });
@@ -58,19 +52,12 @@ export const createStripePaymentLinkController: RequestHandler = asyncHandler(
 export const createPayPalOrderController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { business_id, return_url, cancel_url } = req.body;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
+    const businessId = getBusinessId(req);
+    const { return_url, cancel_url } = req.body;
 
     const result = await createPayPalOrder({
       invoiceId: id,
-      businessId: business_id,
+      businessId: businessId,
       returnUrl: return_url || `${env.CLIENT_URL}/invoice/pay/paypal/success`,
       cancelUrl: cancel_url || `${env.CLIENT_URL}/invoice/pay/paypal/cancel`,
     });
@@ -90,17 +77,9 @@ export const createPayPalOrderController: RequestHandler = asyncHandler(async (r
 export const capturePayPalOrderController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { orderId } = req.params;
-    const { business_id } = req.body;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const result = await capturePayPalOrder(orderId, business_id);
+    const result = await capturePayPalOrder(orderId, businessId);
 
     res.status(200).json({
       success: true,
@@ -118,17 +97,9 @@ export const getPayPalOrderStatusController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
       const { orderId } = req.params;
-      const { business_id } = req.query;
+      const businessId = getBusinessId(req);
 
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
-
-      const result = await getPayPalOrderStatus(orderId, business_id as string);
+      const result = await getPayPalOrderStatus(orderId, businessId);
 
       res.status(200).json({
         success: true,
@@ -146,19 +117,12 @@ export const getPayPalOrderStatusController: RequestHandler = asyncHandler(
 export const recordPaymentController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { business_id, amount, payment_method, payment_reference } = req.body;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
+    const businessId = getBusinessId(req);
+    const { amount, payment_method, payment_reference } = req.body;
 
     const result = await recordPaymentService({
       invoiceId: id,
-      businessId: business_id,
+      businessId: businessId,
       amount,
       paymentMethod: payment_method || "manual",
       paymentReference: payment_reference,
@@ -180,17 +144,9 @@ export const recordPaymentController: RequestHandler = asyncHandler(async (req, 
 export const getPaymentStatusController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { business_id } = req.query;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const result = await getPaymentStatusService(id, business_id as string);
+    const result = await getPaymentStatusService(id, businessId);
 
     res.status(200).json({
       success: true,
@@ -207,17 +163,9 @@ export const getPaymentStatusController: RequestHandler = asyncHandler(async (re
 export const getPaymentLinkController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { business_id } = req.query;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const result = await getPaymentLinkService(id, business_id as string);
+    const result = await getPaymentLinkService(id, businessId);
 
     res.status(200).json({
       success: true,

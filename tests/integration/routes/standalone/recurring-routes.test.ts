@@ -108,6 +108,20 @@ jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js"
   authenticateAccount: mockAuthenticateAccount,
 }));
 
+// Mock resolve business middleware
+const mockResolveBusinessId = jest.fn((req: any, res: any, next: any) => {
+  if (!shouldAuthenticate) {
+    return res.status(401).json({ success: false, message: "Business not found" });
+  }
+  req.businessId = "business-123";
+  next();
+});
+
+jest.unstable_mockModule("../../../../src/middleware/resolve-business-middleware.js", () => ({
+  __esModule: true,
+  resolveBusinessId: mockResolveBusinessId,
+}));
+
 describe("Recurring Invoice Routes Integration Tests", () => {
   let app: express.Express;
   let recurringRoutes: any;
@@ -120,6 +134,8 @@ describe("Recurring Invoice Routes Integration Tests", () => {
     // Set up Express app
     app = express();
     app.use(express.json());
+    app.use(mockAuthenticateAccount);
+    app.use(mockResolveBusinessId);
     app.use("/api/v1/standalone/recurring", recurringRoutes);
   });
 
@@ -178,7 +194,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/recurring?business_id=business-123")
+        .get("/api/v1/standalone/recurring")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -196,7 +212,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/recurring?business_id=business-123&status=PAUSED")
+        .get("/api/v1/standalone/recurring?status=PAUSED")
         .expect(200);
 
       expect(response.body.data.query.status).toBe("PAUSED");
@@ -211,7 +227,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/recurring?business_id=business-123&customer_id=customer-123")
+        .get("/api/v1/standalone/recurring?customer_id=customer-123")
         .expect(200);
 
       expect(response.body.data.query.customer_id).toBe("customer-123");
@@ -226,22 +242,13 @@ describe("Recurring Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/recurring?business_id=business-123&page=2&limit=10")
+        .get("/api/v1/standalone/recurring?page=2&limit=10")
         .expect(200);
 
       expect(response.body.data.page).toBe(2);
       expect(response.body.data.limit).toBe(10);
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockGetRecurringSchedules.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app).get("/api/v1/standalone/recurring").expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("GET /recurring/:id", () => {
@@ -274,7 +281,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/recurring/schedule-123?business_id=business-123")
+        .get("/api/v1/standalone/recurring/schedule-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -290,7 +297,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/recurring/non-existent?business_id=business-123")
+        .get("/api/v1/standalone/recurring/non-existent")
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -300,7 +307,6 @@ describe("Recurring Invoice Routes Integration Tests", () => {
   describe("POST /recurring", () => {
     it("should create a new recurring schedule", async () => {
       const scheduleData = {
-        business_id: "business-123",
         customer_id: "customer-123",
         name: "Weekly Maintenance",
         frequency: "WEEKLY",
@@ -336,7 +342,6 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
     it("should create schedule with max_occurrences", async () => {
       const scheduleData = {
-        business_id: "business-123",
         customer_id: "customer-123",
         name: "Limited Subscription",
         frequency: "MONTHLY",
@@ -363,7 +368,6 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
     it("should create schedule with end_date", async () => {
       const scheduleData = {
-        business_id: "business-123",
         customer_id: "customer-123",
         name: "Year-End Subscription",
         frequency: "MONTHLY",
@@ -390,7 +394,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
     it("should return 400 when required fields are missing", async () => {
       mockCreateRecurringSchedule.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
+        res.status(400).json({ success: false, message: "customer_id is required" });
       });
 
       const response = await request(app)
@@ -405,7 +409,6 @@ describe("Recurring Invoice Routes Integration Tests", () => {
   describe("PATCH /recurring/:id", () => {
     it("should update a recurring schedule", async () => {
       const updateData = {
-        business_id: "business-123",
         name: "Updated Schedule Name",
         notes: "Updated notes",
         payment_terms_days: 30,
@@ -426,7 +429,6 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
     it("should update line items", async () => {
       const updateData = {
-        business_id: "business-123",
         line_items: [
           { description: "New Service", quantity: 2, unit_price: 75.0 },
         ],
@@ -450,24 +452,12 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .patch("/api/v1/standalone/recurring/non-existent")
-        .send({ business_id: "business-123", name: "Updated" })
+        .send({ name: "Updated" })
         .expect(404);
 
       expect(response.body.success).toBe(false);
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockUpdateRecurringSchedule.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .patch("/api/v1/standalone/recurring/schedule-123")
-        .send({ name: "Updated" })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("POST /recurring/:id/pause", () => {
@@ -484,7 +474,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/pause")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -499,7 +489,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/pause")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -512,7 +502,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/pause")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -533,7 +523,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/resume")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -548,7 +538,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/resume")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -569,7 +559,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/cancel")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -584,7 +574,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/cancel")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -612,7 +602,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/generate")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(201);
 
       expect(response.body.success).toBe(true);
@@ -630,7 +620,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/generate")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -645,7 +635,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/generate")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -658,7 +648,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/recurring/schedule-123/generate")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -672,7 +662,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/recurring/test-schedule-id?business_id=business-123")
+        .get("/api/v1/standalone/recurring/test-schedule-id")
         .expect(200);
 
       expect(response.body.params.id).toBe("test-schedule-id");
@@ -689,7 +679,7 @@ describe("Recurring Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/recurring?business_id=business-123")
+        .get("/api/v1/standalone/recurring")
         .expect(200);
 
       expect(response.body).toHaveProperty("success");
@@ -709,7 +699,6 @@ describe("Recurring Invoice Routes Integration Tests", () => {
   describe("Frequency Options", () => {
     it("should accept WEEKLY frequency", async () => {
       const scheduleData = {
-        business_id: "business-123",
         customer_id: "customer-123",
         name: "Weekly Service",
         frequency: "WEEKLY",
@@ -732,7 +721,6 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
     it("should accept MONTHLY frequency", async () => {
       const scheduleData = {
-        business_id: "business-123",
         customer_id: "customer-123",
         name: "Monthly Service",
         frequency: "MONTHLY",
@@ -755,7 +743,6 @@ describe("Recurring Invoice Routes Integration Tests", () => {
 
     it("should accept YEARLY frequency", async () => {
       const scheduleData = {
-        business_id: "business-123",
         customer_id: "customer-123",
         name: "Annual Subscription",
         frequency: "YEARLY",

@@ -1,5 +1,39 @@
 import { jest } from "@jest/globals";
 
+// Mock service translation helper
+jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js", () => {
+  const messages = {
+    validation: {
+      recordNotFound: (entity: string) => `${entity} not found`,
+    },
+    auth: {
+      accountNotFound: () => "Account not found",
+    },
+    role: {
+      cannotRemoveOwnRole: () => "Cannot remove own role",
+      cannotRemoveSuperAdminRole: () => "Cannot remove SUPER_ADMIN role",
+      cannotAssignSuperAdmin: () => "Cannot assign SUPER_ADMIN role",
+      lastSuperAdmin: () => "Cannot remove last SUPER_ADMIN",
+      userNotFound: () => "User not found",
+      notFound: () => "Role not found",
+      userNoEmail: () => "User has no email address",
+      accountBelongsToAnotherUser: () => "This account already belongs to another user",
+      nameExists: () => "A role with this name already exists",
+      somePermissionsNotFound: () => "Some permissions not found",
+      onlySuperAdminCanEditSystemRoles: () => "Only super administrators can edit system roles",
+      systemRolesCannotBeDeleted: () => "System roles cannot be deleted",
+      hasUsers: () => "Role cannot be deleted because it is assigned to users",
+    },
+  };
+  return { __esModule: true, serviceMessages: messages, createServiceMessages: () => messages };
+});
+
+// Mock RBAC constants
+jest.unstable_mockModule("../../../../../src/constants/rbac.js", () => ({
+  __esModule: true,
+  ROLES: { SUPER_ADMIN: "SUPER_ADMIN", ADMIN: "ADMIN" },
+}));
+
 // Mock Prisma client
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   __esModule: true,
@@ -32,12 +66,14 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
     permission: {
       findMany: jest.fn(),
     },
-    $transaction: jest.fn((callback: any) => callback({
-      user: { findFirst: jest.fn() },
-      role: { findFirst: jest.fn() },
-      account: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
-      accountRole: { findFirst: jest.fn(), create: jest.fn() },
-    })),
+    $transaction: jest.fn((callback: any) =>
+      callback({
+        user: { findFirst: jest.fn() },
+        role: { findFirst: jest.fn() },
+        account: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+        accountRole: { findFirst: jest.fn(), create: jest.fn() },
+      })
+    ),
   },
 }));
 
@@ -62,9 +98,8 @@ const {
   getAllPermissionsFlat,
 } = await import("../../../../../src/services/db/auth/role-service.js");
 
-const { NotFoundError, BadRequestError } = await import(
-  "../../../../../src/middleware/appError.js"
-);
+const { NotFoundError, BadRequestError } =
+  await import("../../../../../src/middleware/appError.js");
 
 describe("Role Service Tests", () => {
   beforeEach(() => {
@@ -190,9 +225,7 @@ describe("Role Service Tests", () => {
 
   describe("hasAccountRoles", () => {
     it("should return true if account has any of the required roles", async () => {
-      prisma.accountRole.findMany.mockResolvedValue([
-        { role: { name: "admin" } },
-      ]);
+      prisma.accountRole.findMany.mockResolvedValue([{ role: { name: "admin" } }]);
 
       const result = await hasAccountRoles("account-1", ["admin", "moderator"]);
 
@@ -200,9 +233,7 @@ describe("Role Service Tests", () => {
     });
 
     it("should return false if account has none of the required roles", async () => {
-      prisma.accountRole.findMany.mockResolvedValue([
-        { role: { name: "user" } },
-      ]);
+      prisma.accountRole.findMany.mockResolvedValue([{ role: { name: "user" } }]);
 
       const result = await hasAccountRoles("account-1", ["admin", "moderator"]);
 
@@ -391,7 +422,9 @@ describe("Role Service Tests", () => {
       prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
 
       await expect(assignRoleToUser("nonexistent", "role-1", "en")).rejects.toThrow(NotFoundError);
-      await expect(assignRoleToUser("nonexistent", "role-1", "en")).rejects.toThrow("User not found");
+      await expect(assignRoleToUser("nonexistent", "role-1", "en")).rejects.toThrow(
+        "User not found"
+      );
     });
 
     it("should throw NotFoundError if role not found", async () => {
@@ -404,7 +437,9 @@ describe("Role Service Tests", () => {
       prisma.$transaction.mockImplementation((callback: any) => callback(mockTx));
 
       await expect(assignRoleToUser("user-1", "nonexistent", "en")).rejects.toThrow(NotFoundError);
-      await expect(assignRoleToUser("user-1", "nonexistent", "en")).rejects.toThrow("Role not found");
+      await expect(assignRoleToUser("user-1", "nonexistent", "en")).rejects.toThrow(
+        "Role not found"
+      );
     });
 
     it("should throw BadRequestError if user has no email", async () => {
@@ -568,6 +603,7 @@ describe("Role Service Tests", () => {
       account_id: "account-1",
       role_id: "role-1",
       deleted_at: null,
+      role: { name: "ADMIN" },
     };
 
     beforeEach(() => {
@@ -592,6 +628,9 @@ describe("Role Service Tests", () => {
           account_id: "account-1",
           role_id: "role-1",
           deleted_at: null,
+        },
+        include: {
+          role: { select: { name: true } },
         },
       });
 
@@ -916,7 +955,12 @@ describe("Role Service Tests", () => {
       prisma.role.findFirst.mockResolvedValue(null); // No existing role with same name
       prisma.role.create.mockResolvedValue(mockCreatedRole);
       prisma.permission.findMany.mockResolvedValue([
-        { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+        {
+          id: "perm-1",
+          name: "READ_USERS",
+          description: "View users",
+          category: "user_management",
+        },
       ]);
       prisma.rolePermission.createMany.mockResolvedValue({ count: 1 });
     });
@@ -980,9 +1024,7 @@ describe("Role Service Tests", () => {
 
     it("should throw BadRequestError if some permissions are not found", async () => {
       prisma.role.findFirst.mockResolvedValue(null);
-      prisma.permission.findMany.mockResolvedValue([
-        { id: "perm-1", name: "READ_USERS" },
-      ]); // Only returns 1 permission, but we're asking for 2
+      prisma.permission.findMany.mockResolvedValue([{ id: "perm-1", name: "READ_USERS" }]); // Only returns 1 permission, but we're asking for 2
 
       await expect(
         createRoleWithPermissions(
@@ -1052,7 +1094,12 @@ describe("Role Service Tests", () => {
     beforeEach(() => {
       prisma.role.update.mockResolvedValue(mockUpdatedRole);
       prisma.permission.findMany.mockResolvedValue([
-        { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
+        {
+          id: "perm-1",
+          name: "READ_USERS",
+          description: "View users",
+          category: "user_management",
+        },
       ]);
       prisma.rolePermission.updateMany.mockResolvedValue({ count: 0 });
       prisma.rolePermission.createMany.mockResolvedValue({ count: 1 });
@@ -1127,12 +1174,7 @@ describe("Role Service Tests", () => {
         account_roles: [{ role: { id: "role-super", name: "SUPER_ADMIN", permissions: [] } }],
       });
 
-      const result = await updateRoleService(
-        "role-1",
-        { name: "UPDATED_ROLE" },
-        "account-1",
-        "en"
-      );
+      const result = await updateRoleService("role-1", { name: "UPDATED_ROLE" }, "account-1", "en");
 
       expect(prisma.role.update).toHaveBeenCalled();
       expect(result.name).toBe("UPDATED_ROLE");
@@ -1198,9 +1240,9 @@ describe("Role Service Tests", () => {
       prisma.role.findFirst.mockResolvedValue(null);
 
       // In test environment, fallback returns English; in production, i18n returns German
-      await expect(updateRoleService("nonexistent", { name: "NEW_NAME" }, "account-1", "de")).rejects.toThrow(
-        "Role not found"
-      );
+      await expect(
+        updateRoleService("nonexistent", { name: "NEW_NAME" }, "account-1", "de")
+      ).rejects.toThrow("Role not found");
     });
   });
 
@@ -1282,8 +1324,18 @@ describe("Role Service Tests", () => {
   describe("getAllPermissionsGrouped", () => {
     const mockPermissions = [
       { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
-      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
-      { id: "perm-3", name: "READ_STUDENTS", description: "View students", category: "student_management" },
+      {
+        id: "perm-2",
+        name: "UPDATE_USERS",
+        description: "Edit users",
+        category: "user_management",
+      },
+      {
+        id: "perm-3",
+        name: "READ_STUDENTS",
+        description: "View students",
+        category: "student_management",
+      },
       { id: "perm-4", name: "MANAGE_SYSTEM", description: "Manage system", category: null },
     ];
 
@@ -1337,8 +1389,18 @@ describe("Role Service Tests", () => {
   describe("getAllPermissionsFlat", () => {
     const mockPermissions = [
       { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
-      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
-      { id: "perm-3", name: "READ_STUDENTS", description: "View students", category: "student_management" },
+      {
+        id: "perm-2",
+        name: "UPDATE_USERS",
+        description: "Edit users",
+        category: "user_management",
+      },
+      {
+        id: "perm-3",
+        name: "READ_STUDENTS",
+        description: "View students",
+        category: "student_management",
+      },
     ];
 
     it("should return flat list of permissions", async () => {
@@ -1371,17 +1433,31 @@ describe("Role Service Tests", () => {
 });
 
 // Import getAccountPermissions for testing
-const { getAccountPermissions } = await import(
-  "../../../../../src/services/db/auth/role-service.js"
-);
+const { getAccountPermissions } =
+  await import("../../../../../src/services/db/auth/role-service.js");
 
 describe("getAccountPermissions", () => {
   it("should return all permissions for SUPER_ADMIN regardless of assigned permissions", async () => {
     const allPermissions = [
       { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
-      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
-      { id: "perm-3", name: "DELETE_USERS", description: "Delete users", category: "user_management" },
-      { id: "perm-4", name: "READ_STUDENTS", description: "View students", category: "student_management" },
+      {
+        id: "perm-2",
+        name: "UPDATE_USERS",
+        description: "Edit users",
+        category: "user_management",
+      },
+      {
+        id: "perm-3",
+        name: "DELETE_USERS",
+        description: "Delete users",
+        category: "user_management",
+      },
+      {
+        id: "perm-4",
+        name: "READ_STUDENTS",
+        description: "View students",
+        category: "student_management",
+      },
     ];
 
     // Account with SUPER_ADMIN role but only one permission assigned
@@ -1496,7 +1572,10 @@ describe("hasAccountPermissions - SUPER_ADMIN bypass", () => {
       ],
     });
 
-    const result = await hasAccountPermissions("account-1", ["DELETE_ENTIRE_DATABASE", "SOME_SPECIAL_PERMISSION"]);
+    const result = await hasAccountPermissions("account-1", [
+      "DELETE_ENTIRE_DATABASE",
+      "SOME_SPECIAL_PERMISSION",
+    ]);
 
     // SUPER_ADMIN should always return true
     expect(result).toBe(true);
@@ -1507,7 +1586,12 @@ describe("getAllRolesWithPermissions - SUPER_ADMIN optimization", () => {
   it("should fetch all permissions when SUPER_ADMIN role is present", async () => {
     const allPermissions = [
       { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
-      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
+      {
+        id: "perm-2",
+        name: "UPDATE_USERS",
+        description: "Edit users",
+        category: "user_management",
+      },
     ];
 
     const rolesWithSuperAdmin = [
@@ -1594,8 +1678,18 @@ describe("getRoleById - SUPER_ADMIN permissions", () => {
   it("should return all permissions for SUPER_ADMIN role", async () => {
     const allPermissions = [
       { id: "perm-1", name: "READ_USERS", description: "View users", category: "user_management" },
-      { id: "perm-2", name: "UPDATE_USERS", description: "Edit users", category: "user_management" },
-      { id: "perm-3", name: "DELETE_USERS", description: "Delete users", category: "user_management" },
+      {
+        id: "perm-2",
+        name: "UPDATE_USERS",
+        description: "Edit users",
+        category: "user_management",
+      },
+      {
+        id: "perm-3",
+        name: "DELETE_USERS",
+        description: "Delete users",
+        category: "user_management",
+      },
     ];
 
     const superAdminRole = {
@@ -1703,12 +1797,7 @@ describe("updateRoleService - additional permission validation", () => {
 
     // In test environment, fallback returns English; in production, i18n returns German
     await expect(
-      updateRoleService(
-        "role-1",
-        { permission_ids: ["perm-1"] },
-        "account-1",
-        "de"
-      )
+      updateRoleService("role-1", { permission_ids: ["perm-1"] }, "account-1", "de")
     ).rejects.toThrow("Some permissions not found");
   });
 });

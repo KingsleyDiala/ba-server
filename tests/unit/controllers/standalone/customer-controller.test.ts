@@ -77,6 +77,7 @@ describe("Customer Controller Tests", () => {
       params: {},
       query: {},
       headers: {},
+      businessId: "biz-1",
     };
 
     mockRes = {
@@ -92,7 +93,7 @@ describe("Customer Controller Tests", () => {
   // ================================================================
   describe("getCustomersController", () => {
     it("should return customers successfully", async () => {
-      mockReq.query = { business_id: "biz-1", page: "1", limit: "10" };
+      mockReq.query = { page: "1", limit: "10" };
 
       const mockResult = {
         data: [mockCustomer],
@@ -124,21 +125,8 @@ describe("Customer Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.query = { page: "1", limit: "10" };
-
-      await getCustomersController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id is required",
-      });
-    });
-
     it("should handle search and filters", async () => {
       mockReq.query = {
-        business_id: "biz-1",
         search: "john",
         status: "ACTIVE",
         customer_type: "INDIVIDUAL",
@@ -160,7 +148,7 @@ describe("Customer Controller Tests", () => {
     });
 
     it("should call next on error", async () => {
-      mockReq.query = { business_id: "biz-1" };
+      mockReq.query = {};
       const error = new Error("Database error");
       customerService.getAllCustomersService.mockRejectedValue(error);
 
@@ -206,7 +194,6 @@ describe("Customer Controller Tests", () => {
   describe("createCustomerController", () => {
     it("should create a customer successfully", async () => {
       mockReq.body = {
-        business_id: "biz-1",
         name: "New Customer",
         email: "new@example.com",
       };
@@ -217,7 +204,7 @@ describe("Customer Controller Tests", () => {
       await createCustomerController(mockReq, mockRes, mockNext);
 
       expect(customerService.createCustomerService).toHaveBeenCalledWith(
-        mockReq.body,
+        { ...mockReq.body, business_id: "biz-1" },
         "en"
       );
       expect(mockRes.status).toHaveBeenCalledWith(201);
@@ -230,7 +217,6 @@ describe("Customer Controller Tests", () => {
 
     it("should call next on error", async () => {
       mockReq.body = {
-        business_id: "biz-1",
         name: "New Customer",
         email: "existing@example.com",
       };
@@ -322,7 +308,6 @@ describe("Customer Controller Tests", () => {
   describe("importCustomerController", () => {
     it("should import customer from student successfully", async () => {
       mockReq.body = {
-        business_id: "biz-1",
         source: "FS_MANAGER_STUDENT",
         source_entity_id: "student-1",
       };
@@ -338,7 +323,7 @@ describe("Customer Controller Tests", () => {
       await importCustomerController(mockReq, mockRes, mockNext);
 
       expect(customerService.importCustomerFromFSManagerService).toHaveBeenCalledWith(
-        mockReq.body,
+        { ...mockReq.body, business_id: "biz-1" },
         "en"
       );
       expect(mockRes.status).toHaveBeenCalledWith(201);
@@ -351,7 +336,6 @@ describe("Customer Controller Tests", () => {
 
     it("should import customer from benefactor successfully", async () => {
       mockReq.body = {
-        business_id: "biz-1",
         source: "FS_MANAGER_BENEFACTOR",
         source_entity_id: "benefactor-1",
       };
@@ -371,7 +355,6 @@ describe("Customer Controller Tests", () => {
 
     it("should call next on error", async () => {
       mockReq.body = {
-        business_id: "biz-1",
         source: "FS_MANAGER_STUDENT",
         source_entity_id: "non-existent",
       };
@@ -390,7 +373,6 @@ describe("Customer Controller Tests", () => {
   describe("getAvailableImportSourcesController", () => {
     it("should return available students for import", async () => {
       mockReq.query = {
-        business_id: "biz-1",
         source: "FS_MANAGER_STUDENT",
       };
 
@@ -414,33 +396,20 @@ describe("Customer Controller Tests", () => {
       });
     });
 
-    it("should return 400 if business_id is missing", async () => {
-      mockReq.query = { source: "FS_MANAGER_STUDENT" };
-
-      await getAvailableImportSourcesController(mockReq, mockRes, mockNext);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        message: "business_id and source are required",
-      });
-    });
-
     it("should return 400 if source is missing", async () => {
-      mockReq.query = { business_id: "biz-1" };
+      mockReq.query = {};
 
       await getAvailableImportSourcesController(mockReq, mockRes, mockNext);
 
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({
         success: false,
-        message: "business_id and source are required",
+        message: "source is required",
       });
     });
 
     it("should support search parameter", async () => {
       mockReq.query = {
-        business_id: "biz-1",
         source: "FS_MANAGER_STUDENT",
         search: "john",
       };

@@ -7,11 +7,16 @@ import recurringRoutes from "./recurring-routes.js";
 import brandingRoutes from "./branding-routes.js";
 import senderPresetRoutes from "./sender-preset-routes.js";
 import bankAccountPresetRoutes from "./bank-account-preset-routes.js";
+import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+import { resolveBusinessId } from "@/middleware/resolve-business-middleware.js";
 
 const standaloneRoutes = express.Router();
 
-// Mount business routes
+// Business routes handle their own auth (some don't need businessId resolution)
 standaloneRoutes.use("/businesses", businessRoutes);
+
+// All other standalone routes: authenticate + resolve businessId automatically
+standaloneRoutes.use(authenticateAccount, resolveBusinessId);
 
 // Mount customer routes
 standaloneRoutes.use("/customers", customerRoutes);

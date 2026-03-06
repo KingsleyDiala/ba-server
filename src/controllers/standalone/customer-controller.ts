@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { getBusinessId } from "@/middleware/resolve-business-middleware.js";
 import {
   getAllCustomersService,
   getCustomerService,
@@ -24,15 +25,8 @@ import { CustomerStatus, CustomerType, CustomerImportSource } from "@prisma/clie
 export const getCustomersController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
-    const { business_id, search, status, customer_type, limit, page } = req.query;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
+    const businessId = getBusinessId(req);
+    const { search, status, customer_type, limit, page } = req.query;
 
     const parsedLimit = limit ? parseInt(limit as string, 10) : 10;
     const parsedPage = page ? parseInt(page as string, 10) : 1;
@@ -61,7 +55,7 @@ export const getCustomersController: RequestHandler = asyncHandler(async (req, r
     }
 
     const params: CustomerListParams = {
-      business_id: business_id as string,
+      business_id: businessId,
       search: search as string | undefined,
       status: parsedStatus,
       customer_type: parsedCustomerType,
@@ -112,8 +106,12 @@ export const createCustomerController: RequestHandler<{}, {}, CreateCustomerInpu
     try {
       const language = getLanguageFromReq(req);
       const rm = createResponseMessages(language);
+      const businessId = getBusinessId(req);
 
-      const customer = await createCustomerService(req.body, language);
+      const customer = await createCustomerService(
+        { ...req.body, business_id: businessId },
+        language
+      );
 
       res.status(201).json({
         success: true,
@@ -178,13 +176,17 @@ export const deleteCustomersController: RequestHandler<{}, {}, { ids: string[] }
 export const importCustomerController: RequestHandler<
   {},
   {},
-  { business_id: string; source: CustomerImportSource; source_entity_id: string }
+  { source: CustomerImportSource; source_entity_id: string }
 > = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const businessId = getBusinessId(req);
 
-    const customer = await importCustomerFromFSManagerService(req.body, language);
+    const customer = await importCustomerFromFSManagerService(
+      { ...req.body, business_id: businessId },
+      language
+    );
 
     res.status(201).json({
       success: true,
@@ -202,18 +204,19 @@ export const importCustomerController: RequestHandler<
 export const getAvailableImportSourcesController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
-      const { business_id, source, search } = req.query;
+      const businessId = getBusinessId(req);
+      const { source, search } = req.query;
 
-      if (!business_id || !source) {
+      if (!source) {
         res.status(400).json({
           success: false,
-          message: "business_id and source are required",
+          message: "source is required",
         });
         return;
       }
 
       const sources = await getAvailableImportSourcesService(
-        business_id as string,
+        businessId,
         source as CustomerImportSource,
         search as string | undefined
       );

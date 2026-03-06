@@ -140,6 +140,20 @@ jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js"
   authenticateAccount: mockAuthenticateAccount,
 }));
 
+// Mock resolve business middleware
+const mockResolveBusinessId = jest.fn((req: any, res: any, next: any) => {
+  if (!shouldAuthenticate) {
+    return res.status(401).json({ success: false, message: "Business not found" });
+  }
+  req.businessId = "business-123";
+  next();
+});
+
+jest.unstable_mockModule("../../../../src/middleware/resolve-business-middleware.js", () => ({
+  __esModule: true,
+  resolveBusinessId: mockResolveBusinessId,
+}));
+
 describe("Invoice Routes Integration Tests", () => {
   let app: express.Express;
   let invoiceRoutes: any;
@@ -152,6 +166,8 @@ describe("Invoice Routes Integration Tests", () => {
     // Set up Express app
     app = express();
     app.use(express.json());
+    app.use(mockAuthenticateAccount);
+    app.use(mockResolveBusinessId);
     app.use("/api/v1/standalone/invoices", invoiceRoutes);
   });
 
@@ -201,7 +217,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices?business_id=business-123")
+        .get("/api/v1/standalone/invoices")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -216,7 +232,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices?business_id=business-123&status=PAID")
+        .get("/api/v1/standalone/invoices?status=PAID")
         .expect(200);
 
       expect(response.body.query.status).toBe("PAID");
@@ -228,7 +244,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices?business_id=business-123&customer_id=customer-123")
+        .get("/api/v1/standalone/invoices?customer_id=customer-123")
         .expect(200);
 
       expect(response.body.query.customer_id).toBe("customer-123");
@@ -240,7 +256,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices?business_id=business-123&search=test")
+        .get("/api/v1/standalone/invoices?search=test")
         .expect(200);
 
       expect(response.body.query.search).toBe("test");
@@ -253,7 +269,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .get(
-          "/api/v1/standalone/invoices?business_id=business-123&from_date=2024-01-01&to_date=2024-12-31"
+          "/api/v1/standalone/invoices?from_date=2024-01-01&to_date=2024-12-31"
         )
         .expect(200);
 
@@ -267,7 +283,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices?business_id=business-123&limit=10&offset=20")
+        .get("/api/v1/standalone/invoices?limit=10&offset=20")
         .expect(200);
 
       expect(response.body.query.limit).toBe("10");
@@ -295,7 +311,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices/stats?business_id=business-123")
+        .get("/api/v1/standalone/invoices/stats")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -329,7 +345,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices/invoice-123?business_id=business-123")
+        .get("/api/v1/standalone/invoices/invoice-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -344,7 +360,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices/non-existent?business_id=business-123")
+        .get("/api/v1/standalone/invoices/non-existent")
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -361,7 +377,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices/invoice-123/pdf?business_id=business-123")
+        .get("/api/v1/standalone/invoices/invoice-123/pdf")
         .expect(200);
 
       expect(response.header["content-type"]).toBe("application/pdf");
@@ -374,7 +390,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       await request(app)
-        .get("/api/v1/standalone/invoices/non-existent/pdf?business_id=business-123")
+        .get("/api/v1/standalone/invoices/non-existent/pdf")
         .expect(404);
     });
   });
@@ -382,7 +398,6 @@ describe("Invoice Routes Integration Tests", () => {
   describe("POST /invoices", () => {
     it("should create a new invoice", async () => {
       const invoiceData = {
-        business_id: "business-123",
         customer_id: "customer-123",
         invoice_type: "INVOICE",
         issue_date: "2024-01-15",
@@ -417,7 +432,7 @@ describe("Invoice Routes Integration Tests", () => {
 
     it("should return 400 when required fields are missing", async () => {
       mockCreateInvoice.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
+        res.status(400).json({ success: false, message: "customer_id is required" });
       });
 
       const response = await request(app)
@@ -432,7 +447,6 @@ describe("Invoice Routes Integration Tests", () => {
   describe("PATCH /invoices/:id", () => {
     it("should update an invoice", async () => {
       const updateData = {
-        business_id: "business-123",
         due_date: "2024-03-15",
         notes: "Updated notes",
       };
@@ -457,7 +471,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .patch("/api/v1/standalone/invoices/invoice-123")
-        .send({ business_id: "business-123", notes: "Updated" })
+        .send({ notes: "Updated" })
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -477,7 +491,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/invoices/invoice-123/send")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -492,7 +506,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/invoices/invoice-123/send")
-        .send({ business_id: "business-123", email: "custom@example.com" })
+        .send({ email: "custom@example.com" })
         .expect(200);
 
       expect(response.body.body.email).toBe("custom@example.com");
@@ -505,7 +519,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/invoices/invoice-123/send")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -528,7 +542,6 @@ describe("Invoice Routes Integration Tests", () => {
       const response = await request(app)
         .post("/api/v1/standalone/invoices/invoice-123/mark-paid")
         .send({
-          business_id: "business-123",
           payment_method: "bank_transfer",
           payment_reference: "REF-123456",
           amount: 119.0,
@@ -547,7 +560,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/invoices/invoice-123/mark-paid")
-        .send({ business_id: "business-123", amount: 100 })
+        .send({ amount: 100 })
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -568,7 +581,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/invoices/invoice-123/void")
-        .send({ business_id: "business-123", reason: "Customer cancelled" })
+        .send({ reason: "Customer cancelled" })
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -583,7 +596,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/invoices/invoice-123/void")
-        .send({ business_id: "business-123", reason: "Test" })
+        .send({ reason: "Test" })
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -598,7 +611,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .delete("/api/v1/standalone/invoices")
-        .send({ business_id: "business-123", ids: ["invoice-1", "invoice-2"] })
+        .send({ ids: ["invoice-1", "invoice-2"] })
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -613,7 +626,7 @@ describe("Invoice Routes Integration Tests", () => {
 
       const response = await request(app)
         .delete("/api/v1/standalone/invoices")
-        .send({ business_id: "business-123", ids: ["invoice-1"] })
+        .send({ ids: ["invoice-1"] })
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -634,7 +647,7 @@ describe("Invoice Routes Integration Tests", () => {
         });
 
         const response = await request(app)
-          .get("/api/v1/standalone/invoices/invoice-123/payment-status?business_id=business-123")
+          .get("/api/v1/standalone/invoices/invoice-123/payment-status")
           .expect(200);
 
         expect(response.body.success).toBe(true);
@@ -655,7 +668,7 @@ describe("Invoice Routes Integration Tests", () => {
         });
 
         const response = await request(app)
-          .get("/api/v1/standalone/invoices/invoice-123/payment-link?business_id=business-123")
+          .get("/api/v1/standalone/invoices/invoice-123/payment-link")
           .expect(200);
 
         expect(response.body.success).toBe(true);
@@ -669,7 +682,7 @@ describe("Invoice Routes Integration Tests", () => {
         });
 
         const response = await request(app)
-          .get("/api/v1/standalone/invoices/invoice-123/payment-link?business_id=business-123")
+          .get("/api/v1/standalone/invoices/invoice-123/payment-link")
           .expect(200);
 
         expect(response.body.data).toBeNull();
@@ -689,7 +702,6 @@ describe("Invoice Routes Integration Tests", () => {
         const response = await request(app)
           .post("/api/v1/standalone/invoices/invoice-123/stripe/create-link")
           .send({
-            business_id: "business-123",
             success_url: "https://example.com/success",
             cancel_url: "https://example.com/cancel",
           })
@@ -707,7 +719,7 @@ describe("Invoice Routes Integration Tests", () => {
 
         const response = await request(app)
           .post("/api/v1/standalone/invoices/invoice-123/stripe/create-link")
-          .send({ business_id: "business-123" })
+          .send({})
           .expect(400);
 
         expect(response.body.success).toBe(false);
@@ -727,7 +739,6 @@ describe("Invoice Routes Integration Tests", () => {
         const response = await request(app)
           .post("/api/v1/standalone/invoices/invoice-123/paypal/create-order")
           .send({
-            business_id: "business-123",
             return_url: "https://example.com/success",
             cancel_url: "https://example.com/cancel",
           })
@@ -751,7 +762,7 @@ describe("Invoice Routes Integration Tests", () => {
 
         const response = await request(app)
           .post("/api/v1/standalone/invoices/paypal/capture/paypal-order-123")
-          .send({ business_id: "business-123" })
+          .send({})
           .expect(200);
 
         expect(response.body.success).toBe(true);
@@ -772,7 +783,7 @@ describe("Invoice Routes Integration Tests", () => {
 
         const response = await request(app)
           .get(
-            "/api/v1/standalone/invoices/paypal/status/paypal-order-123?business_id=business-123"
+            "/api/v1/standalone/invoices/paypal/status/paypal-order-123"
           )
           .expect(200);
 
@@ -798,7 +809,6 @@ describe("Invoice Routes Integration Tests", () => {
         const response = await request(app)
           .post("/api/v1/standalone/invoices/invoice-123/record-payment")
           .send({
-            business_id: "business-123",
             amount: 119.0,
             payment_method: "bank_transfer",
             payment_reference: "REF-123456",
@@ -823,7 +833,7 @@ describe("Invoice Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/invoices?business_id=business-123")
+        .get("/api/v1/standalone/invoices")
         .expect(200);
 
       expect(response.body).toHaveProperty("success");

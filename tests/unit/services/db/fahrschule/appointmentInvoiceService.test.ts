@@ -100,13 +100,17 @@ jest.unstable_mockModule("../../../../../src/services/db/fahrschule/reconciliati
 }));
 
 // Mock service translation helper
-jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js", () => ({
-  serviceMessages: {
+jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js", () => {
+  const messages = {
     validation: {
       recordNotFound: (entity: string) => `${entity} not found`,
     },
-  },
-}));
+  };
+  return {
+    serviceMessages: messages,
+    createServiceMessages: () => messages,
+  };
+});
 
 // Mock uuid
 jest.unstable_mockModule("uuid", () => ({

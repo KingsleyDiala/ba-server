@@ -8,9 +8,8 @@ import { createValidationMessages } from "@/utils/validation-translation-helper.
 function createCustomerValidationSchemas(language: string = "en") {
   const vm = createValidationMessages(language);
 
-  // Create schema
+  // Create schema (business_id comes from middleware, not request body)
   const createCustomerSchema = z.object({
-    business_id: z.string().min(1, vm.id.required()),
     customer_type: z.enum(["INDIVIDUAL", "COMPANY"]).optional(),
     name: z.string().min(1, vm.general.requiredField()).max(200, vm.general.maxLength(200)),
     email: z.string().email(vm.email.invalid()),
@@ -25,22 +24,18 @@ function createCustomerValidationSchemas(language: string = "en") {
     credit_limit: z.number().min(0).optional().nullable(),
   });
 
-  // Update schema - all fields optional except business_id is not allowed
-  const updateCustomerSchema = createCustomerSchema
-    .omit({ business_id: true })
-    .partial()
-    .extend({
-      status: z.enum(["ACTIVE", "INACTIVE", "BLOCKED"]).optional(),
-    });
+  // Update schema - all fields optional
+  const updateCustomerSchema = createCustomerSchema.partial().extend({
+    status: z.enum(["ACTIVE", "INACTIVE", "BLOCKED"]).optional(),
+  });
 
   // Delete schema
   const deleteCustomerSchema = z.object({
     ids: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
   });
 
-  // Import schema
+  // Import schema (business_id comes from middleware, not request body)
   const importCustomerSchema = z.object({
-    business_id: z.string().min(1, vm.id.required()),
     source: z.enum(["FS_MANAGER_STUDENT", "FS_MANAGER_BENEFACTOR"]),
     source_entity_id: z.string().min(1, vm.id.required()),
   });

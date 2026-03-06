@@ -2,6 +2,8 @@ import express from "express";
 import {
   getBusinessesController,
   getBusinessController,
+  getCurrentBusinessController,
+  updateCurrentBusinessController,
   createBusinessController,
   updateBusinessController,
   deleteBusinessesController,
@@ -48,6 +50,19 @@ const createFields = [
 
 // Fields allowed for update
 const updateFields = [...createFields, "status"];
+
+// GET /businesses/current - Get the current (single-tenant) business
+businessRoutes.get("/current", authenticateAccount, getCurrentBusinessController);
+
+// PATCH /businesses/current - Update the current (single-tenant) business
+businessRoutes.patch(
+  "/current",
+  authenticateAccount,
+  validateExactFields(updateFields),
+  updateBusinessValidatorMiddleware,
+  auditLogMiddleware("Business"),
+  updateCurrentBusinessController
+);
 
 // GET /businesses - List all businesses
 businessRoutes.get("/", authenticateAccount, getBusinessesController);

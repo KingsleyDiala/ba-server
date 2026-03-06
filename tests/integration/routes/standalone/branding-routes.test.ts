@@ -54,6 +54,8 @@ jest.unstable_mockModule("../../../../src/controllers/standalone/branding-contro
   removeLogoController: mockRemoveLogo,
   getPaymentSettingsController: mockGetPaymentSettings,
   updatePaymentSettingsController: mockUpdatePaymentSettings,
+  testPayPalConnectionController: jest.fn((req: any, res: any) => res.json({ success: true })),
+  testStripeConnectionController: jest.fn((req: any, res: any) => res.json({ success: true })),
 }));
 
 // Mock validators
@@ -86,6 +88,20 @@ jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js"
   authenticateAccount: mockAuthenticateAccount,
 }));
 
+// Mock resolve business middleware
+const mockResolveBusinessId = jest.fn((req: any, res: any, next: any) => {
+  if (!shouldAuthenticate) {
+    return res.status(401).json({ success: false, message: "Business not found" });
+  }
+  req.businessId = "business-123";
+  next();
+});
+
+jest.unstable_mockModule("../../../../src/middleware/resolve-business-middleware.js", () => ({
+  __esModule: true,
+  resolveBusinessId: mockResolveBusinessId,
+}));
+
 describe("Branding Routes Integration Tests", () => {
   let app: express.Express;
   let brandingRoutes: any;
@@ -98,6 +114,8 @@ describe("Branding Routes Integration Tests", () => {
     // Set up Express app
     app = express();
     app.use(express.json());
+    app.use(mockAuthenticateAccount);
+    app.use(mockResolveBusinessId);
     app.use("/api/v1/standalone/branding", brandingRoutes);
   });
 
@@ -144,7 +162,7 @@ describe("Branding Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/branding?business_id=business-123")
+        .get("/api/v1/standalone/branding")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -153,23 +171,13 @@ describe("Branding Routes Integration Tests", () => {
       expect(mockGetBranding).toHaveBeenCalled();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockGetBranding.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app).get("/api/v1/standalone/branding").expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
-
     it("should return null data for business without branding", async () => {
       mockGetBranding.mockImplementation((req: any, res: any) => {
         res.json({ success: true, data: null });
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/branding?business_id=business-new")
+        .get("/api/v1/standalone/branding")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -180,7 +188,6 @@ describe("Branding Routes Integration Tests", () => {
   describe("PUT /branding", () => {
     it("should update branding for a business", async () => {
       const brandingData = {
-        business_id: "business-123",
         primary_color: "#ff5722",
         secondary_color: "#ff7043",
         accent_color: "#ffab91",
@@ -205,7 +212,6 @@ describe("Branding Routes Integration Tests", () => {
 
     it("should create branding if it does not exist (upsert)", async () => {
       const brandingData = {
-        business_id: "business-new",
         primary_color: "#1a73e8",
         invoice_header_text: "Welcome!",
       };
@@ -224,18 +230,6 @@ describe("Branding Routes Integration Tests", () => {
       expect(response.body.data.id).toBe("branding-new");
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockUpdateBranding.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .put("/api/v1/standalone/branding")
-        .send({ primary_color: "#ff5722" })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("POST /branding/logo", () => {
@@ -251,22 +245,12 @@ describe("Branding Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/branding/logo")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(200);
 
       expect(response.body.success).toBe(true);
       expect(response.body.data.logo_url).toBeDefined();
       expect(mockUploadLogo).toHaveBeenCalled();
-    });
-
-    it("should return 400 when business_id is missing", async () => {
-      mockUploadLogo.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app).post("/api/v1/standalone/branding/logo").expect(400);
-
-      expect(response.body.success).toBe(false);
     });
 
     it("should return 400 when no file is uploaded", async () => {
@@ -276,7 +260,7 @@ describe("Branding Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/branding/logo")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -293,7 +277,7 @@ describe("Branding Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/branding/logo")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(400);
 
       expect(response.body.success).toBe(false);
@@ -313,7 +297,7 @@ describe("Branding Routes Integration Tests", () => {
 
       const response = await request(app)
         .delete("/api/v1/standalone/branding/logo")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -321,15 +305,6 @@ describe("Branding Routes Integration Tests", () => {
       expect(mockRemoveLogo).toHaveBeenCalled();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockRemoveLogo.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app).delete("/api/v1/standalone/branding/logo").expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("GET /branding/payment-settings", () => {
@@ -351,7 +326,7 @@ describe("Branding Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/branding/payment-settings?business_id=business-123")
+        .get("/api/v1/standalone/branding/payment-settings")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -360,23 +335,11 @@ describe("Branding Routes Integration Tests", () => {
       expect(mockGetPaymentSettings).toHaveBeenCalled();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockGetPaymentSettings.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .get("/api/v1/standalone/branding/payment-settings")
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("PUT /branding/payment-settings", () => {
     it("should update payment settings", async () => {
       const settingsData = {
-        business_id: "business-123",
         stripe_enabled: true,
         stripe_publishable_key: "pk_test_new",
         stripe_secret_key: "sk_test_new",
@@ -414,7 +377,6 @@ describe("Branding Routes Integration Tests", () => {
 
     it("should enable PayPal payments", async () => {
       const settingsData = {
-        business_id: "business-123",
         paypal_enabled: true,
         paypal_client_id: "AYxxxxxxxx",
         paypal_secret: "EGxxxxxxxx",
@@ -442,18 +404,6 @@ describe("Branding Routes Integration Tests", () => {
       expect(response.body.data.has_paypal_secret).toBe(true);
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockUpdatePaymentSettings.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .put("/api/v1/standalone/branding/payment-settings")
-        .send({ stripe_enabled: true })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("Response Format", () => {
@@ -466,7 +416,7 @@ describe("Branding Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/branding?business_id=business-123")
+        .get("/api/v1/standalone/branding")
         .expect(200);
 
       expect(response.body).toHaveProperty("success");
@@ -483,17 +433,4 @@ describe("Branding Routes Integration Tests", () => {
     });
   });
 
-  describe("Query Parameters", () => {
-    it("should pass business_id correctly to controller", async () => {
-      mockGetBranding.mockImplementation((req: any, res: any) => {
-        res.json({ success: true, query: req.query });
-      });
-
-      const response = await request(app)
-        .get("/api/v1/standalone/branding?business_id=test-business-id")
-        .expect(200);
-
-      expect(response.body.query.business_id).toBe("test-business-id");
-    });
-  });
 });

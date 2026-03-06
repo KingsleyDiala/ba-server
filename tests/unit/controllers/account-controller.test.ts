@@ -987,7 +987,11 @@ describe("Account Controller Tests", () => {
 
       await deleteAccounts(mockReq, mockRes, mockNext);
 
-      expect(accountService.deleteAccountsService).toHaveBeenCalledWith(["account-1", "account-2"]);
+      expect(accountService.deleteAccountsService).toHaveBeenCalledWith(
+        ["account-1", "account-2"],
+        "admin-account",
+        "en"
+      );
 
       expect(sessionService.createAuditLogService).toHaveBeenCalledWith({
         account_id: "admin-account",

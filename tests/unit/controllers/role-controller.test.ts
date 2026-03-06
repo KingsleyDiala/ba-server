@@ -181,7 +181,7 @@ describe("Role Controller Tests", () => {
 
       await assignRole(mockReq, mockRes, mockNext);
 
-      expect(roleService.assignRoleToAccount).toHaveBeenCalledWith("account-1", "role-1");
+      expect(roleService.assignRoleToAccount).toHaveBeenCalledWith("account-1", "role-1", "user-1", "en");
 
       expect(sessionService.createAuditLogService).toHaveBeenCalledWith({
         account_id: "user-1",
@@ -238,7 +238,7 @@ describe("Role Controller Tests", () => {
 
       await assignRole(mockReq, mockRes, mockNext);
 
-      expect(roleService.assignRoleToAccount).toHaveBeenCalledWith("account-1", "role-1");
+      expect(roleService.assignRoleToAccount).toHaveBeenCalledWith("account-1", "role-1", undefined, "en");
       expect(sessionService.createAuditLogService).not.toHaveBeenCalled();
 
       expect(mockRes.status).toHaveBeenCalledWith(200);
@@ -264,7 +264,7 @@ describe("Role Controller Tests", () => {
 
       await removeRole(mockReq, mockRes, mockNext);
 
-      expect(roleService.removeRoleFromAccount).toHaveBeenCalledWith("account-1", "role-1");
+      expect(roleService.removeRoleFromAccount).toHaveBeenCalledWith("account-1", "role-1", "user-1", "en");
 
       expect(sessionService.createAuditLogService).toHaveBeenCalledWith({
         account_id: "user-1",
@@ -319,7 +319,7 @@ describe("Role Controller Tests", () => {
 
       await removeRole(mockReq, mockRes, mockNext);
 
-      expect(roleService.removeRoleFromAccount).toHaveBeenCalledWith("account-1", "role-1");
+      expect(roleService.removeRoleFromAccount).toHaveBeenCalledWith("account-1", "role-1", undefined, "en");
       expect(sessionService.createAuditLogService).not.toHaveBeenCalled();
 
       expect(mockRes.status).toHaveBeenCalledWith(200);

@@ -5,6 +5,7 @@
 
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { getBusinessId } from "@/middleware/resolve-business-middleware.js";
 import {
   getBrandingService,
   upsertBrandingService,
@@ -12,6 +13,8 @@ import {
   removeLogoService,
   getPaymentSettingsService,
   updatePaymentSettingsService,
+  testStripeConnectionService,
+  testPayPalConnectionService,
 } from "@/services/db/standalone/brandingService.js";
 import { uploadFileService } from "@/services/db/fahrschule/files-service.js";
 
@@ -20,17 +23,8 @@ import { uploadFileService } from "@/services/db/fahrschule/files-service.js";
  */
 export const getBrandingController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const { business_id } = req.query;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const branding = await getBrandingService(business_id as string);
+    const businessId = getBusinessId(req);
+    const branding = await getBrandingService(businessId);
 
     res.status(200).json({
       success: true,
@@ -46,17 +40,9 @@ export const getBrandingController: RequestHandler = asyncHandler(async (req, re
  */
 export const updateBrandingController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const { business_id, ...brandingData } = req.body;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const branding = await upsertBrandingService(business_id, brandingData);
+    const businessId = getBusinessId(req);
+    const { business_id: _ignored, ...brandingData } = req.body;
+    const branding = await upsertBrandingService(businessId, brandingData);
 
     res.status(200).json({
       success: true,
@@ -72,15 +58,7 @@ export const updateBrandingController: RequestHandler = asyncHandler(async (req,
  */
 export const uploadLogoController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const { business_id } = req.body;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
+    const businessId = getBusinessId(req);
 
     // Check if file was uploaded
     const file = (req as any).files?.logo;
@@ -106,7 +84,7 @@ export const uploadLogoController: RequestHandler = asyncHandler(async (req, res
     const uploadResult = await uploadFileService({ file });
 
     // Update branding with new logo
-    const branding = await updateLogoService(business_id, uploadResult.fileRecord.id);
+    const branding = await updateLogoService(businessId, uploadResult.fileRecord.id);
 
     res.status(200).json({
       success: true,
@@ -122,17 +100,8 @@ export const uploadLogoController: RequestHandler = asyncHandler(async (req, res
  */
 export const removeLogoController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const { business_id } = req.body;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const branding = await removeLogoService(business_id);
+    const businessId = getBusinessId(req);
+    const branding = await removeLogoService(businessId);
 
     res.status(200).json({
       success: true,
@@ -148,17 +117,8 @@ export const removeLogoController: RequestHandler = asyncHandler(async (req, res
  */
 export const getPaymentSettingsController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    const { business_id } = req.query;
-
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const settings = await getPaymentSettingsService(business_id as string);
+    const businessId = getBusinessId(req);
+    const settings = await getPaymentSettingsService(businessId);
 
     res.status(200).json({
       success: true,
@@ -175,17 +135,10 @@ export const getPaymentSettingsController: RequestHandler = asyncHandler(async (
 export const updatePaymentSettingsController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
-      const { business_id, ...settingsData } = req.body;
+      const businessId = getBusinessId(req);
+      const { business_id: _ignored, ...settingsData } = req.body;
 
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
-
-      const settings = await updatePaymentSettingsService(business_id, settingsData);
+      const settings = await updatePaymentSettingsService(businessId, settingsData);
 
       // Return sanitized settings (without secrets)
       res.status(200).json({
@@ -202,6 +155,51 @@ export const updatePaymentSettingsController: RequestHandler = asyncHandler(
           bank_transfer_enabled: settings.bank_transfer_enabled,
           payment_link_expiry_hours: settings.payment_link_expiry_hours,
         },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * Test Stripe connection
+ */
+export const testStripeConnectionController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const businessId = getBusinessId(req);
+      const { stripe_secret_key } = req.body;
+      const result = await testStripeConnectionService(businessId, stripe_secret_key);
+
+      res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * Test PayPal connection
+ */
+export const testPayPalConnectionController: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const businessId = getBusinessId(req);
+      const { paypal_client_id, paypal_secret, paypal_mode } = req.body;
+      const result = await testPayPalConnectionService(
+        businessId,
+        paypal_client_id,
+        paypal_secret,
+        paypal_mode
+      );
+
+      res.status(200).json({
+        success: true,
+        data: result,
       });
     } catch (error) {
       next(error);

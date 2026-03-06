@@ -8,9 +8,8 @@ import { createValidationMessages } from "@/utils/validation-translation-helper.
 function createProductValidationSchemas(language: string = "en") {
   const vm = createValidationMessages(language);
 
-  // Create product schema
+  // Create product schema (business_id comes from middleware, not request body)
   const createProductSchema = z.object({
-    business_id: z.string().min(1, vm.id.required()),
     name: z.string().min(1, vm.general.requiredField()).max(200, vm.general.maxLength(200)),
     description: z.string().max(2000, vm.general.maxLength(2000)).optional().nullable(),
     unit_price: z.number().min(0, vm.general.positiveNumber()),
@@ -28,18 +27,13 @@ function createProductValidationSchemas(language: string = "en") {
   });
 
   // Update product schema
-  const updateProductSchema = createProductSchema
-    .omit({ business_id: true })
-    .partial()
-    .extend({
-      business_id: z.string().min(1, vm.id.required()),
-      status: z.enum(["ACTIVE", "INACTIVE", "ARCHIVED"]).optional(),
-    });
+  const updateProductSchema = createProductSchema.partial().extend({
+    status: z.enum(["ACTIVE", "INACTIVE", "ARCHIVED"]).optional(),
+  });
 
-  // Delete products schema
+  // Delete products schema (business_id comes from middleware, not request body)
   const deleteProductsSchema = z.object({
     ids: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
-    business_id: z.string().min(1, vm.id.required()),
   });
 
   return {
@@ -56,21 +50,15 @@ function createProductValidationSchemas(language: string = "en") {
 function createCategoryValidationSchemas(language: string = "en") {
   const vm = createValidationMessages(language);
 
-  // Create category schema
+  // Create category schema (business_id comes from middleware, not request body)
   const createCategorySchema = z.object({
-    business_id: z.string().min(1, vm.id.required()),
     name: z.string().min(1, vm.general.requiredField()).max(100, vm.general.maxLength(100)),
     description: z.string().max(500, vm.general.maxLength(500)).optional().nullable(),
     parent_id: z.string().optional().nullable(),
   });
 
   // Update category schema
-  const updateCategorySchema = createCategorySchema
-    .omit({ business_id: true })
-    .partial()
-    .extend({
-      business_id: z.string().min(1, vm.id.required()),
-    });
+  const updateCategorySchema = createCategorySchema.partial();
 
   return {
     createCategorySchema,

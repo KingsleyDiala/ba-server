@@ -66,7 +66,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
     };
 
     const validInvoiceData = {
-      business_id: "business-uuid-123",
       customer_id: "customer-uuid-456",
       line_items: [validLineItem],
     };
@@ -208,31 +207,8 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = {
-          customer_id: "customer-uuid-456",
-          line_items: [validLineItem],
-        };
-
-        await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = {
-          ...validInvoiceData,
-          business_id: "",
-        };
-
-        await createInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject missing customer_id", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           line_items: [validLineItem],
         };
 
@@ -254,7 +230,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should reject missing line_items", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           customer_id: "customer-uuid-456",
         };
 
@@ -426,8 +401,8 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
   describe("updateInvoiceValidatorMiddleware", () => {
     describe("Valid Input", () => {
-      it("should pass validation with minimum required fields", async () => {
-        mockReq.body = { business_id: "business-uuid-123" };
+      it("should pass validation with empty body (all fields optional)", async () => {
+        mockReq.body = {};
 
         await updateInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -436,7 +411,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should pass validation with single field update", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           notes: "Updated notes",
         };
 
@@ -447,7 +421,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should pass validation with updated line items", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           line_items: [{ quantity: 3, unit_price: 50.0 }],
         };
 
@@ -458,7 +431,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should pass validation with customer_id update", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           customer_id: "new-customer-uuid",
         };
 
@@ -469,25 +441,8 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = { notes: "Updated notes" };
-
-        await updateInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = { business_id: "", notes: "Updated notes" };
-
-        await updateInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject empty line_items array if provided", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           line_items: [],
         };
 
@@ -498,7 +453,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should reject notes exceeding max length", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           notes: "a".repeat(2001),
         };
 
@@ -511,8 +465,8 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
   describe("sendInvoiceValidatorMiddleware", () => {
     describe("Valid Input", () => {
-      it("should pass validation with minimum required fields", async () => {
-        mockReq.body = { business_id: "business-uuid-123" };
+      it("should pass validation with empty body", async () => {
+        mockReq.body = {};
 
         await sendInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -521,7 +475,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should pass validation with email override", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           email: "override@example.com",
         };
 
@@ -532,25 +485,8 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = { email: "test@example.com" };
-
-        await sendInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = { business_id: "" };
-
-        await sendInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject invalid email format", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           email: "not-an-email",
         };
 
@@ -563,8 +499,8 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
   describe("markPaidValidatorMiddleware", () => {
     describe("Valid Input", () => {
-      it("should pass validation with minimum required fields", async () => {
-        mockReq.body = { business_id: "business-uuid-123" };
+      it("should pass validation with empty body", async () => {
+        mockReq.body = {};
 
         await markPaidValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -573,7 +509,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should pass validation with all optional fields", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           payment_method: "BANK_TRANSFER",
           payment_reference: "TXN-2025-001",
           amount: 450.0,
@@ -586,7 +521,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should accept partial payment amount", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           amount: 100.0,
         };
 
@@ -597,25 +531,8 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = { payment_method: "CASH" };
-
-        await markPaidValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = { business_id: "" };
-
-        await markPaidValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject payment_method exceeding 50 characters", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           payment_method: "a".repeat(51),
         };
 
@@ -626,7 +543,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should reject payment_reference exceeding 100 characters", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           payment_reference: "a".repeat(101),
         };
 
@@ -637,7 +553,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should reject amount below 0.01", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           amount: 0,
         };
 
@@ -648,7 +563,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should reject negative amount", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           amount: -50,
         };
 
@@ -661,8 +575,8 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
   describe("voidInvoiceValidatorMiddleware", () => {
     describe("Valid Input", () => {
-      it("should pass validation with minimum required fields", async () => {
-        mockReq.body = { business_id: "business-uuid-123" };
+      it("should pass validation with empty body", async () => {
+        mockReq.body = {};
 
         await voidInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -671,7 +585,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       it("should pass validation with reason", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           reason: "Customer requested cancellation",
         };
 
@@ -682,25 +595,8 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = { reason: "Cancelled" };
-
-        await voidInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = { business_id: "" };
-
-        await voidInvoiceValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject reason exceeding 500 characters", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           reason: "a".repeat(501),
         };
 
@@ -716,7 +612,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
       it("should pass validation with valid data", async () => {
         mockReq.body = {
           ids: ["invoice-uuid-123"],
-          business_id: "business-uuid-456",
         };
 
         await deleteInvoicesValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -727,7 +622,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
       it("should pass validation with multiple ids", async () => {
         mockReq.body = {
           ids: ["invoice-uuid-1", "invoice-uuid-2", "invoice-uuid-3"],
-          business_id: "business-uuid-456",
         };
 
         await deleteInvoicesValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -738,15 +632,7 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
     describe("Invalid Input", () => {
       it("should reject missing ids field", async () => {
-        mockReq.body = { business_id: "business-uuid-456" };
-
-        await deleteInvoicesValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject missing business_id", async () => {
-        mockReq.body = { ids: ["invoice-uuid-123"] };
+        mockReq.body = {};
 
         await deleteInvoicesValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -756,7 +642,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
       it("should reject empty ids array", async () => {
         mockReq.body = {
           ids: [],
-          business_id: "business-uuid-456",
         };
 
         await deleteInvoicesValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -767,7 +652,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
       it("should reject ids as non-array", async () => {
         mockReq.body = {
           ids: "invoice-uuid-123",
-          business_id: "business-uuid-456",
         };
 
         await deleteInvoicesValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -778,18 +662,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
       it("should reject empty string in ids array", async () => {
         mockReq.body = {
           ids: ["valid-id", ""],
-          business_id: "business-uuid-456",
-        };
-
-        await deleteInvoicesValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = {
-          ids: ["invoice-uuid-123"],
-          business_id: "",
         };
 
         await deleteInvoicesValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -801,7 +673,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
   describe("German-specific Invoice Scenarios", () => {
     const validInvoiceData = {
-      business_id: "business-uuid-123",
       customer_id: "customer-uuid-456",
       line_items: [{ quantity: 1, unit_price: 45 }],
     };
@@ -840,7 +711,6 @@ describe("Standalone Invoice Validation Middleware Tests", () => {
 
       for (const payment_method of methods) {
         mockReq.body = {
-          business_id: "business-uuid-123",
           payment_method,
         };
         await markPaidValidatorMiddleware(mockReq, mockRes, mockNext);

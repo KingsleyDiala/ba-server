@@ -1292,7 +1292,7 @@ const deleteAccounts = expressAsyncHandler(
     const { account_ids } = req.body;
     const adminAccount = req.account;
 
-    await deleteAccountsService(account_ids);
+    await deleteAccountsService(account_ids, adminAccount.id, language);
 
     // Log account deletion
     await createAuditLogService({

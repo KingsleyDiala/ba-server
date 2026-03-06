@@ -57,6 +57,7 @@ function createMockReqRes() {
     query: {},
     account: { id: "account-123" },
     headers: {},
+    businessId: "business-123",
   } as unknown as Request;
 
   const res = {
@@ -91,7 +92,6 @@ describe("Standalone Payment Controller", () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
       req.body = {
-        business_id: "business-123",
         success_url: "https://example.com/success",
         cancel_url: "https://example.com/cancel",
       };
@@ -114,25 +114,10 @@ describe("Standalone Payment Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { id: "invoice-123" };
-      req.body = {};
-
-      await controller.createStripePaymentLinkController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-        })
-      );
-    });
-
     it("should use default URLs when not provided", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       (paymentService.createStripePaymentLink as jest.Mock<any>).mockResolvedValue({
         url: "https://checkout.stripe.com/pay/xxx",
@@ -151,7 +136,7 @@ describe("Standalone Payment Controller", () => {
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const error = new Error("Stripe not enabled");
       (paymentService.createStripePaymentLink as jest.Mock<any>).mockRejectedValue(error);
@@ -167,7 +152,6 @@ describe("Standalone Payment Controller", () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
       req.body = {
-        business_id: "business-123",
         return_url: "https://example.com/success",
         cancel_url: "https://example.com/cancel",
       };
@@ -189,20 +173,10 @@ describe("Standalone Payment Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { id: "invoice-123" };
-      req.body = {};
-
-      await controller.createPayPalOrderController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should use default URLs when not provided", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       (paypalService.createPayPalOrder as jest.Mock<any>).mockResolvedValue({
         id: "paypal-order-123",
@@ -221,7 +195,7 @@ describe("Standalone Payment Controller", () => {
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const error = new Error("PayPal not enabled");
       (paypalService.createPayPalOrder as jest.Mock<any>).mockRejectedValue(error);
@@ -236,7 +210,7 @@ describe("Standalone Payment Controller", () => {
     it("should return 200 on successful capture", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { orderId: "paypal-order-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const mockResult = {
         status: "COMPLETED",
@@ -256,20 +230,10 @@ describe("Standalone Payment Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { orderId: "paypal-order-123" };
-      req.body = {};
-
-      await controller.capturePayPalOrderController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next on capture failure", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { orderId: "paypal-order-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const error = new Error("Capture failed");
       (paypalService.capturePayPalOrder as jest.Mock<any>).mockRejectedValue(error);
@@ -284,7 +248,7 @@ describe("Standalone Payment Controller", () => {
     it("should return 200 with order status", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { orderId: "paypal-order-123" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const mockResult = {
         order_id: "paypal-order-123",
@@ -304,20 +268,10 @@ describe("Standalone Payment Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { orderId: "paypal-order-123" };
-      req.query = {};
-
-      await controller.getPayPalOrderStatusController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { orderId: "paypal-order-123" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const error = new Error("Order not found");
       (paypalService.getPayPalOrderStatus as jest.Mock<any>).mockRejectedValue(error);
@@ -333,7 +287,6 @@ describe("Standalone Payment Controller", () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
       req.body = {
-        business_id: "business-123",
         amount: 119.0,
         payment_method: "bank_transfer",
         payment_reference: "REF-123456",
@@ -360,21 +313,10 @@ describe("Standalone Payment Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { id: "invoice-123" };
-      req.body = { amount: 100 };
-
-      await controller.recordPaymentController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should use manual as default payment method", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
       req.body = {
-        business_id: "business-123",
         amount: 119.0,
       };
 
@@ -394,7 +336,7 @@ describe("Standalone Payment Controller", () => {
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.body = { business_id: "business-123", amount: 100 };
+      req.body = { amount: 100 };
 
       const error = new Error("Invoice not found");
       (paymentService.recordPaymentService as jest.Mock<any>).mockRejectedValue(error);
@@ -409,7 +351,7 @@ describe("Standalone Payment Controller", () => {
     it("should return 200 with payment status", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const mockResult = {
         invoice_id: "invoice-123",
@@ -431,20 +373,10 @@ describe("Standalone Payment Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { id: "invoice-123" };
-      req.query = {};
-
-      await controller.getPaymentStatusController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const error = new Error("Invoice not found");
       (paymentService.getPaymentStatusService as jest.Mock<any>).mockRejectedValue(error);
@@ -459,7 +391,7 @@ describe("Standalone Payment Controller", () => {
     it("should return 200 with active payment link", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const mockResult = {
         url: "https://checkout.stripe.com/pay/xxx",
@@ -483,7 +415,7 @@ describe("Standalone Payment Controller", () => {
     it("should return 200 with null when no active link exists", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       (paymentService.getPaymentLinkService as jest.Mock<any>).mockResolvedValue(null);
 
@@ -498,20 +430,10 @@ describe("Standalone Payment Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { id: "invoice-123" };
-      req.query = {};
-
-      await controller.getPaymentLinkController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "invoice-123" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const error = new Error("Invoice not found");
       (paymentService.getPaymentLinkService as jest.Mock<any>).mockRejectedValue(error);
