@@ -5,6 +5,7 @@
 
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { getBusinessId } from "@/middleware/resolve-business-middleware.js";
 import {
   getAllRecurringSchedulesService,
   getRecurringScheduleService,
@@ -21,22 +22,15 @@ import { RecurringScheduleStatus } from "@prisma/client";
  * Get all recurring schedules for a business
  */
 export const getRecurringSchedulesController: RequestHandler = asyncHandler(async (req, res) => {
-  const { business_id, status, customer_id, limit, offset, page } = req.query;
-
-  if (!business_id) {
-    res.status(400).json({
-      success: false,
-      message: "business_id is required",
-    });
-    return;
-  }
+  const businessId = getBusinessId(req);
+  const { status, customer_id, limit, offset, page } = req.query;
 
   const limitNum = limit ? parseInt(limit as string, 10) : 10;
   const pageNum = page ? parseInt(page as string, 10) : 1;
   const offsetNum = offset ? parseInt(offset as string, 10) : (pageNum - 1) * limitNum;
 
   const result = await getAllRecurringSchedulesService({
-    business_id: business_id as string,
+    business_id: businessId,
     status: status as RecurringScheduleStatus | undefined,
     customer_id: customer_id as string | undefined,
     limit: limitNum,
@@ -59,17 +53,9 @@ export const getRecurringSchedulesController: RequestHandler = asyncHandler(asyn
  */
 export const getRecurringScheduleController: RequestHandler = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { business_id } = req.query;
+  const businessId = getBusinessId(req);
 
-  if (!business_id) {
-    res.status(400).json({
-      success: false,
-      message: "business_id is required",
-    });
-    return;
-  }
-
-  const schedule = await getRecurringScheduleService(id, business_id as string);
+  const schedule = await getRecurringScheduleService(id, businessId);
 
   res.status(200).json({
     success: true,
@@ -81,7 +67,9 @@ export const getRecurringScheduleController: RequestHandler = asyncHandler(async
  * Create a new recurring schedule
  */
 export const createRecurringScheduleController: RequestHandler = asyncHandler(async (req, res) => {
-  const schedule = await createRecurringScheduleService(req.body);
+  const businessId = getBusinessId(req);
+
+  const schedule = await createRecurringScheduleService({ ...req.body, business_id: businessId });
 
   res.status(201).json({
     success: true,
@@ -94,17 +82,10 @@ export const createRecurringScheduleController: RequestHandler = asyncHandler(as
  */
 export const updateRecurringScheduleController: RequestHandler = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { business_id, ...updateData } = req.body;
+  const businessId = getBusinessId(req);
+  const { business_id: _ignored, ...updateData } = req.body;
 
-  if (!business_id) {
-    res.status(400).json({
-      success: false,
-      message: "business_id is required",
-    });
-    return;
-  }
-
-  const schedule = await updateRecurringScheduleService(id, business_id, updateData);
+  const schedule = await updateRecurringScheduleService(id, businessId, updateData);
 
   res.status(200).json({
     success: true,
@@ -117,17 +98,9 @@ export const updateRecurringScheduleController: RequestHandler = asyncHandler(as
  */
 export const pauseRecurringScheduleController: RequestHandler = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { business_id } = req.body;
+  const businessId = getBusinessId(req);
 
-  if (!business_id) {
-    res.status(400).json({
-      success: false,
-      message: "business_id is required",
-    });
-    return;
-  }
-
-  const schedule = await pauseRecurringScheduleService(id, business_id);
+  const schedule = await pauseRecurringScheduleService(id, businessId);
 
   res.status(200).json({
     success: true,
@@ -140,17 +113,9 @@ export const pauseRecurringScheduleController: RequestHandler = asyncHandler(asy
  */
 export const resumeRecurringScheduleController: RequestHandler = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { business_id } = req.body;
+  const businessId = getBusinessId(req);
 
-  if (!business_id) {
-    res.status(400).json({
-      success: false,
-      message: "business_id is required",
-    });
-    return;
-  }
-
-  const schedule = await resumeRecurringScheduleService(id, business_id);
+  const schedule = await resumeRecurringScheduleService(id, businessId);
 
   res.status(200).json({
     success: true,
@@ -163,17 +128,9 @@ export const resumeRecurringScheduleController: RequestHandler = asyncHandler(as
  */
 export const cancelRecurringScheduleController: RequestHandler = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { business_id } = req.body;
+  const businessId = getBusinessId(req);
 
-  if (!business_id) {
-    res.status(400).json({
-      success: false,
-      message: "business_id is required",
-    });
-    return;
-  }
-
-  const schedule = await cancelRecurringScheduleService(id, business_id);
+  const schedule = await cancelRecurringScheduleService(id, businessId);
 
   res.status(200).json({
     success: true,
@@ -186,18 +143,10 @@ export const cancelRecurringScheduleController: RequestHandler = asyncHandler(as
  */
 export const generateInvoiceController: RequestHandler = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { business_id } = req.body;
-
-  if (!business_id) {
-    res.status(400).json({
-      success: false,
-      message: "business_id is required",
-    });
-    return;
-  }
+  const businessId = getBusinessId(req);
 
   // Verify schedule belongs to business
-  await getRecurringScheduleService(id, business_id);
+  await getRecurringScheduleService(id, businessId);
 
   const result = await generateInvoiceFromScheduleService(id);
 

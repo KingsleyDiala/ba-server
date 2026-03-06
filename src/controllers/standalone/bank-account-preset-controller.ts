@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { getBusinessId } from "@/middleware/resolve-business-middleware.js";
 import {
   getBankAccountPresetsService,
   getBankAccountPresetService,
@@ -22,22 +23,9 @@ export const getBankAccountPresetsController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
       const language = getLanguageFromReq(req);
-      const { business_id } = req.query;
+      const businessId = getBusinessId(req);
 
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
-
-      const presets = await getBankAccountPresetsService(
-        {
-          business_id: business_id as string,
-        },
-        language
-      );
+      const presets = await getBankAccountPresetsService({ business_id: businessId }, language);
 
       res.status(200).json({
         success: true,
@@ -56,17 +44,9 @@ export const getBankAccountOptionsController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
       const language = getLanguageFromReq(req);
-      const { business_id } = req.query;
+      const businessId = getBusinessId(req);
 
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
-
-      const options = await getAllBankAccountOptionsService(business_id as string, language);
+      const options = await getAllBankAccountOptionsService(businessId, language);
 
       res.status(200).json({
         success: true,
@@ -86,17 +66,9 @@ export const getBankAccountPresetController: RequestHandler = asyncHandler(
     try {
       const language = getLanguageFromReq(req);
       const { id } = req.params;
-      const { business_id } = req.query;
+      const businessId = getBusinessId(req);
 
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
-
-      const preset = await getBankAccountPresetService(id, business_id as string, language);
+      const preset = await getBankAccountPresetService(id, businessId, language);
 
       res.status(200).json({
         success: true,
@@ -115,8 +87,12 @@ export const createBankAccountPresetController: RequestHandler = asyncHandler(
   async (req, res, next) => {
     try {
       const language = getLanguageFromReq(req);
+      const businessId = getBusinessId(req);
 
-      const preset = await createBankAccountPresetService(req.body, language);
+      const preset = await createBankAccountPresetService(
+        { ...req.body, business_id: businessId },
+        language
+      );
 
       res.status(201).json({
         success: true,
@@ -136,17 +112,10 @@ export const updateBankAccountPresetController: RequestHandler = asyncHandler(
     try {
       const language = getLanguageFromReq(req);
       const { id } = req.params;
-      const { business_id, ...updateData } = req.body;
+      const businessId = getBusinessId(req);
+      const { business_id: _ignored, ...updateData } = req.body;
 
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
-
-      const preset = await updateBankAccountPresetService(id, business_id, updateData, language);
+      const preset = await updateBankAccountPresetService(id, businessId, updateData, language);
 
       res.status(200).json({
         success: true,
@@ -166,17 +135,9 @@ export const deleteBankAccountPresetController: RequestHandler = asyncHandler(
     try {
       const language = getLanguageFromReq(req);
       const { id } = req.params;
-      const { business_id } = req.query;
+      const businessId = getBusinessId(req);
 
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
-
-      await deleteBankAccountPresetService(id, business_id as string, language);
+      await deleteBankAccountPresetService(id, businessId, language);
 
       res.status(200).json({
         success: true,
@@ -195,17 +156,9 @@ export const setDefaultBankAccountPresetController: RequestHandler = asyncHandle
     try {
       const language = getLanguageFromReq(req);
       const { id } = req.params;
-      const { business_id } = req.body;
+      const businessId = getBusinessId(req);
 
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
-
-      const preset = await setDefaultBankAccountPresetService(id, business_id, language);
+      const preset = await setDefaultBankAccountPresetService(id, businessId, language);
 
       res.status(200).json({
         success: true,

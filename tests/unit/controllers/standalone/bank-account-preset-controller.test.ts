@@ -42,6 +42,7 @@ function createMockReqRes() {
     query: {},
     account: { id: "account-123" },
     headers: {},
+    businessId: "business-123",
   } as unknown as Request;
 
   const res = {
@@ -68,7 +69,7 @@ describe("Bank Account Preset Controller", () => {
   describe("getBankAccountPresetsController", () => {
     it("should return 200 with all presets for a business", async () => {
       const { req, res, next } = createMockReqRes();
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const mockPresets = [
         {
@@ -103,23 +104,9 @@ describe("Bank Account Preset Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.query = {};
-
-      await controller.getBankAccountPresetsController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-        })
-      );
-    });
-
     it("should pass error to next middleware on service failure", async () => {
       const { req, res, next } = createMockReqRes();
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const error = new Error("Database error");
       (service.getBankAccountPresetsService as jest.Mock<any>).mockRejectedValue(error);
@@ -134,7 +121,7 @@ describe("Bank Account Preset Controller", () => {
     it("should return 200 when preset is found", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "preset-123" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const mockPreset = {
         id: "preset-123",
@@ -156,25 +143,10 @@ describe("Bank Account Preset Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { id: "preset-123" };
-      req.query = {};
-
-      await controller.getBankAccountPresetController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-        })
-      );
-    });
-
     it("should pass error to next when preset not found", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "non-existent" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const error = new Error("Preset not found");
       (service.getBankAccountPresetService as jest.Mock<any>).mockRejectedValue(error);
@@ -188,7 +160,7 @@ describe("Bank Account Preset Controller", () => {
   describe("getBankAccountOptionsController", () => {
     it("should return 200 with all bank account options", async () => {
       const { req, res, next } = createMockReqRes();
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const mockOptions = [
         {
@@ -221,21 +193,12 @@ describe("Bank Account Preset Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.query = {};
-
-      await controller.getBankAccountOptionsController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
   });
 
   describe("createBankAccountPresetController", () => {
     it("should return 201 on successful creation", async () => {
       const { req, res, next } = createMockReqRes();
       req.body = {
-        business_id: "business-123",
         name: "New Account",
         bank_name: "Sparkasse",
         iban: "DE12500105170648489890",
@@ -261,7 +224,6 @@ describe("Bank Account Preset Controller", () => {
     it("should pass error to next on validation failure", async () => {
       const { req, res, next } = createMockReqRes();
       req.body = {
-        business_id: "business-123",
         name: "Test",
       };
 
@@ -276,7 +238,6 @@ describe("Bank Account Preset Controller", () => {
     it("should pass conflict error on duplicate name", async () => {
       const { req, res, next } = createMockReqRes();
       req.body = {
-        business_id: "business-123",
         name: "Existing Name",
         bank_name: "Test Bank",
         iban: "DE89370400440532013000",
@@ -297,7 +258,6 @@ describe("Bank Account Preset Controller", () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "preset-123" };
       req.body = {
-        business_id: "business-123",
         name: "Updated Name",
         bank_name: "Updated Bank",
       };
@@ -316,20 +276,10 @@ describe("Bank Account Preset Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { id: "preset-123" };
-      req.body = { name: "Updated" };
-
-      await controller.updateBankAccountPresetController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next when preset not found", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "non-existent" };
-      req.body = { business_id: "business-123", name: "Updated" };
+      req.body = { name: "Updated" };
 
       const error = new Error("Preset not found");
       (service.updateBankAccountPresetService as jest.Mock<any>).mockRejectedValue(error);
@@ -344,7 +294,7 @@ describe("Bank Account Preset Controller", () => {
     it("should return 200 on successful deletion", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "preset-123" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       (service.deleteBankAccountPresetService as jest.Mock<any>).mockResolvedValue(undefined);
 
@@ -358,20 +308,10 @@ describe("Bank Account Preset Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { id: "preset-123" };
-      req.query = {};
-
-      await controller.deleteBankAccountPresetController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next when preset not found", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "non-existent" };
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const error = new Error("Preset not found");
       (service.deleteBankAccountPresetService as jest.Mock<any>).mockRejectedValue(error);
@@ -386,7 +326,7 @@ describe("Bank Account Preset Controller", () => {
     it("should return 200 on successful default set", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "preset-123" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const mockPreset = {
         id: "preset-123",
@@ -406,20 +346,10 @@ describe("Bank Account Preset Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.params = { id: "preset-123" };
-      req.body = {};
-
-      await controller.setDefaultBankAccountPresetController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next when preset not found", async () => {
       const { req, res, next } = createMockReqRes();
       req.params = { id: "non-existent" };
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const error = new Error("Preset not found");
       (service.setDefaultBankAccountPresetService as jest.Mock<any>).mockRejectedValue(error);

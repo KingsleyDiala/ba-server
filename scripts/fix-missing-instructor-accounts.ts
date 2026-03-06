@@ -87,9 +87,7 @@ async function fixMissingInstructorAccounts(): Promise<FixResult[]> {
     },
   });
 
-  const accountByEntityId = new Map(
-    existingAccounts.map(acc => [acc.entity_id, acc.email])
-  );
+  const accountByEntityId = new Map(existingAccounts.map(acc => [acc.entity_id, acc.email]));
 
   // 3. Find all existing account emails (to detect conflicts)
   const allAccountEmails = await prisma.account.findMany({
@@ -99,18 +97,14 @@ async function fixMissingInstructorAccounts(): Promise<FixResult[]> {
   const existingEmails = new Set(allAccountEmails.map(acc => acc.email));
 
   // 4. Identify instructors missing accounts
-  const missingAccounts = instructors.filter(
-    inst => !accountByEntityId.has(inst.id)
-  );
+  const missingAccounts = instructors.filter(inst => !accountByEntityId.has(inst.id));
 
   if (missingAccounts.length === 0) {
     console.log("   All instructors already have linked accounts.\n");
     return results;
   }
 
-  console.log(
-    `   ${missingAccounts.length} instructor(s) missing accounts:\n`
-  );
+  console.log(`   ${missingAccounts.length} instructor(s) missing accounts:\n`);
 
   for (const instructor of missingAccounts) {
     const name = `${instructor.first_name} ${instructor.last_name}`;
@@ -130,9 +124,7 @@ async function fixMissingInstructorAccounts(): Promise<FixResult[]> {
     }
 
     if (!applyFixes) {
-      console.log(
-        `   🔍 WOULD FIX: ${name} (${instructor.email}) [ID: ${instructor.id}]`
-      );
+      console.log(`   🔍 WOULD FIX: ${name} (${instructor.email}) [ID: ${instructor.id}]`);
       results.push({
         instructorId: instructor.id,
         name,
@@ -145,9 +137,7 @@ async function fixMissingInstructorAccounts(): Promise<FixResult[]> {
     // Apply the fix
     try {
       const verificationToken = crypto.randomBytes(32).toString("hex");
-      const verificationExpiry = new Date(
-        Date.now() + 48 * 60 * 60 * 1000
-      ); // 48 hours
+      const verificationExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
 
       const account = await prisma.account.create({
         data: {
@@ -176,31 +166,24 @@ async function fixMissingInstructorAccounts(): Promise<FixResult[]> {
       // Track the email so subsequent iterations detect conflicts
       existingEmails.add(instructor.email);
 
-      console.log(
-        `   ✅ CREATED: ${name} (${instructor.email}) [ID: ${instructor.id}]`
-      );
+      console.log(`   ✅ CREATED: ${name} (${instructor.email}) [ID: ${instructor.id}]`);
 
       // Send onboarding emails if requested
       if (sendEmails) {
         try {
-          const { sendInstructorOnboardingEmails } = await import(
-            "../src/services/db/fahrschule/studentEmailService.js"
-          );
+          const { sendInstructorOnboardingEmails } =
+            await import("../src/services/db/fahrschule/studentEmailService.js");
           await sendInstructorOnboardingEmails({
             email: instructor.email,
             firstName: instructor.first_name,
             verificationToken,
             language: "de",
           });
-          console.log(
-            `      📧 Onboarding emails sent to ${instructor.email}`
-          );
+          console.log(`      📧 Onboarding emails sent to ${instructor.email}`);
         } catch (emailError) {
           console.error(
             `      ⚠️  Failed to send emails to ${instructor.email}:`,
-            emailError instanceof Error
-              ? emailError.message
-              : String(emailError)
+            emailError instanceof Error ? emailError.message : String(emailError)
           );
         }
       }
@@ -212,11 +195,8 @@ async function fixMissingInstructorAccounts(): Promise<FixResult[]> {
         status: "created",
       });
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      console.error(
-        `   ❌ FAILED: ${name} (${instructor.email}) — ${errorMessage}`
-      );
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error(`   ❌ FAILED: ${name} (${instructor.email}) — ${errorMessage}`);
       results.push({
         instructorId: instructor.id,
         name,
@@ -258,18 +238,14 @@ async function fixMissingInstructorRoles(): Promise<RoleFixResult[]> {
     },
   });
 
-  const missingRole = instructorAccounts.filter(
-    acc => acc.account_roles.length === 0
-  );
+  const missingRole = instructorAccounts.filter(acc => acc.account_roles.length === 0);
 
   if (missingRole.length === 0) {
     console.log("   All instructor accounts already have the INSTRUCTOR role.\n");
     return results;
   }
 
-  console.log(
-    `   ${missingRole.length} account(s) missing INSTRUCTOR role:\n`
-  );
+  console.log(`   ${missingRole.length} account(s) missing INSTRUCTOR role:\n`);
 
   for (const acc of missingRole) {
     if (!applyFixes) {
@@ -296,8 +272,7 @@ async function fixMissingInstructorRoles(): Promise<RoleFixResult[]> {
         status: "assigned",
       });
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
+      const errorMessage = error instanceof Error ? error.message : String(error);
       console.error(`   ❌ FAILED: ${acc.email} — ${errorMessage}`);
       results.push({
         accountId: acc.id,
@@ -349,30 +324,22 @@ async function main() {
     console.log("\n" + "=".repeat(60));
     console.log("  SUMMARY");
     console.log("=".repeat(60));
-    console.log(
-      `   ${applyFixes ? "Accounts created" : "Would create"}:     ${accountsCreated}`
-    );
+    console.log(`   ${applyFixes ? "Accounts created" : "Would create"}:     ${accountsCreated}`);
     if (accountConflicts > 0) {
       console.log(`   Skipped (email conflict):         ${accountConflicts}`);
     }
     if (accountsFailed > 0) {
       console.log(`   Account creation failed:          ${accountsFailed}`);
     }
-    console.log(
-      `   ${applyFixes ? "Roles assigned" : "Would assign roles"}: ${rolesAssigned}`
-    );
+    console.log(`   ${applyFixes ? "Roles assigned" : "Would assign roles"}: ${rolesAssigned}`);
     if (rolesFailed > 0) {
       console.log(`   Role assignment failed:           ${rolesFailed}`);
     }
     console.log("=".repeat(60));
 
     if (!applyFixes && (accountsCreated > 0 || rolesAssigned > 0)) {
-      console.log(
-        "\n   Run with --apply to fix the issues."
-      );
-      console.log(
-        "   Run with --apply --send-emails to also send onboarding emails.\n"
-      );
+      console.log("\n   Run with --apply to fix the issues.");
+      console.log("   Run with --apply --send-emails to also send onboarding emails.\n");
     }
   } catch (error) {
     console.error("\n❌ Script failed:", error);

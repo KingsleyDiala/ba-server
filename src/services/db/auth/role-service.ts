@@ -42,6 +42,42 @@ export interface PermissionGrouped {
   }[];
 }
 
+// =============================================================================
+// Safety Helpers — prevent catastrophic account management actions
+// =============================================================================
+
+/**
+ * Get the role names for an account (lightweight query for safety checks)
+ */
+async function getAccountRoleNames(accountId: string): Promise<string[]> {
+  const accountRoles = await prisma.accountRole.findMany({
+    where: { account_id: accountId, deleted_at: null },
+    include: { role: { select: { name: true } } },
+  });
+  return accountRoles.map(ar => ar.role.name);
+}
+
+/**
+ * Check if an account holds a specific role
+ */
+async function accountHasRole(accountId: string, roleName: string): Promise<boolean> {
+  const roles = await getAccountRoleNames(accountId);
+  return roles.includes(roleName);
+}
+
+/**
+ * Count how many active accounts hold a given role name
+ */
+async function countAccountsWithRole(roleName: string): Promise<number> {
+  return prisma.accountRole.count({
+    where: {
+      deleted_at: null,
+      role: { name: roleName, deleted_at: null },
+      account: { deleted_at: null, is_active: true },
+    },
+  });
+}
+
 /**
  * Helper function to get all permissions from database
  * Used to ensure SUPER_ADMIN always has all permissions
@@ -184,9 +220,16 @@ export async function getAccountPermissions(accountId: string): Promise<string[]
 }
 
 /**
- * Assign role to account
+ * Assign role to account — with safety guards
  */
-export async function assignRoleToAccount(accountId: string, roleId: string) {
+export async function assignRoleToAccount(
+  accountId: string,
+  roleId: string,
+  performerAccountId?: string,
+  language: string = "de"
+) {
+  const sm = createServiceMessages(language);
+
   // Check if account exists
   const account = await prisma.account.findFirst({
     where: { id: accountId, deleted_at: null },
@@ -203,6 +246,14 @@ export async function assignRoleToAccount(accountId: string, roleId: string) {
 
   if (!role) {
     throw new NotFoundError("Role not found");
+  }
+
+  // Safety: only SUPER_ADMIN can assign the SUPER_ADMIN role
+  if (role.name === ROLES.SUPER_ADMIN && performerAccountId) {
+    const performerIsSuperAdmin = await accountHasRole(performerAccountId, ROLES.SUPER_ADMIN);
+    if (!performerIsSuperAdmin) {
+      throw new BadRequestError(sm.role.cannotAssignSuperAdmin());
+    }
   }
 
   // Check if role already assigned
@@ -245,9 +296,23 @@ export interface AssignRoleToUserResult {
 export async function assignRoleToUser(
   userId: string,
   roleId: string,
-  language: string = "de"
+  language: string = "de",
+  performerAccountId?: string
 ): Promise<AssignRoleToUserResult> {
   const sm = createServiceMessages(language);
+
+  // Safety: only SUPER_ADMIN can assign the SUPER_ADMIN role
+  const role = await prisma.role.findFirst({
+    where: { id: roleId, deleted_at: null },
+    select: { name: true },
+  });
+
+  if (role?.name === ROLES.SUPER_ADMIN && performerAccountId) {
+    const performerIsSuperAdmin = await accountHasRole(performerAccountId, ROLES.SUPER_ADMIN);
+    if (!performerIsSuperAdmin) {
+      throw new BadRequestError(sm.role.cannotAssignSuperAdmin());
+    }
+  }
 
   // Perform all operations in a transaction for atomicity
   return await prisma.$transaction(async tx => {
@@ -343,19 +408,50 @@ export async function assignRoleToUser(
 }
 
 /**
- * Remove role from account (soft delete)
+ * Remove role from account (soft delete) — with safety guards
  */
-export async function removeRoleFromAccount(accountId: string, roleId: string) {
+export async function removeRoleFromAccount(
+  accountId: string,
+  roleId: string,
+  performerAccountId?: string,
+  language: string = "de"
+) {
+  const sm = createServiceMessages(language);
+
+  // Safety: prevent removing a role from your own account
+  if (performerAccountId && accountId === performerAccountId) {
+    throw new BadRequestError(sm.role.cannotRemoveOwnRole());
+  }
+
   const assignment = await prisma.accountRole.findFirst({
     where: {
       account_id: accountId,
       role_id: roleId,
       deleted_at: null,
     },
+    include: {
+      role: { select: { name: true } },
+    },
   });
 
   if (!assignment) {
     throw new NotFoundError("Role assignment not found");
+  }
+
+  // Safety: only SUPER_ADMIN can remove the SUPER_ADMIN role from someone
+  if (assignment.role.name === ROLES.SUPER_ADMIN) {
+    if (performerAccountId) {
+      const performerIsSuperAdmin = await accountHasRole(performerAccountId, ROLES.SUPER_ADMIN);
+      if (!performerIsSuperAdmin) {
+        throw new BadRequestError(sm.role.cannotRemoveSuperAdminRole());
+      }
+    }
+
+    // Safety: prevent removing the last SUPER_ADMIN
+    const superAdminCount = await countAccountsWithRole(ROLES.SUPER_ADMIN);
+    if (superAdminCount <= 1) {
+      throw new BadRequestError(sm.role.lastSuperAdmin());
+    }
   }
 
   return await prisma.accountRole.update({

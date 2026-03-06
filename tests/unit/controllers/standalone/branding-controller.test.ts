@@ -32,6 +32,8 @@ jest.unstable_mockModule("../../../../src/services/db/standalone/brandingService
   removeLogoService: jest.fn() as jest.Mock<any>,
   getPaymentSettingsService: jest.fn() as jest.Mock<any>,
   updatePaymentSettingsService: jest.fn() as jest.Mock<any>,
+  testStripeConnectionService: jest.fn() as jest.Mock<any>,
+  testPayPalConnectionService: jest.fn() as jest.Mock<any>,
 }));
 
 // Mock the file upload service
@@ -49,6 +51,7 @@ function createMockReqRes() {
     account: { id: "account-123" },
     headers: {},
     files: null,
+    businessId: "business-123",
   } as unknown as Request;
 
   const res = {
@@ -77,7 +80,7 @@ describe("Branding Controller", () => {
   describe("getBrandingController", () => {
     it("should return 200 with branding data", async () => {
       const { req, res, next } = createMockReqRes();
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const mockBranding = {
         id: "branding-123",
@@ -104,7 +107,7 @@ describe("Branding Controller", () => {
 
     it("should return 200 with null when no branding exists", async () => {
       const { req, res, next } = createMockReqRes();
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       (brandingService.getBrandingService as jest.Mock<any>).mockResolvedValue(null);
 
@@ -119,23 +122,9 @@ describe("Branding Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.query = {};
-
-      await controller.getBrandingController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-        })
-      );
-    });
-
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const error = new Error("Database error");
       (brandingService.getBrandingService as jest.Mock<any>).mockRejectedValue(error);
@@ -150,7 +139,6 @@ describe("Branding Controller", () => {
     it("should return 200 on successful update", async () => {
       const { req, res, next } = createMockReqRes();
       req.body = {
-        business_id: "business-123",
         primary_color: "#ff5722",
         secondary_color: "#ff7043",
         invoice_header_text: "Updated Header",
@@ -170,18 +158,9 @@ describe("Branding Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.body = { primary_color: "#ff5722" };
-
-      await controller.updateBrandingController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123", primary_color: "#ff5722" };
+      req.body = { primary_color: "#ff5722" };
 
       const error = new Error("Update failed");
       (brandingService.upsertBrandingService as jest.Mock<any>).mockRejectedValue(error);
@@ -195,7 +174,7 @@ describe("Branding Controller", () => {
   describe("uploadLogoController", () => {
     it("should return 200 on successful logo upload", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123" };
+      req.body = {};
       (req as any).files = {
         logo: {
           name: "logo.png",
@@ -227,24 +206,9 @@ describe("Branding Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.body = {};
-
-      await controller.uploadLogoController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          message: "business_id is required",
-        })
-      );
-    });
-
     it("should return 400 when no file is uploaded", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123" };
+      req.body = {};
       (req as any).files = null;
 
       await controller.uploadLogoController(req, res, next);
@@ -260,7 +224,7 @@ describe("Branding Controller", () => {
 
     it("should return 400 for invalid file type", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123" };
+      req.body = {};
       (req as any).files = {
         logo: {
           name: "document.pdf",
@@ -283,7 +247,7 @@ describe("Branding Controller", () => {
 
     it("should accept JPEG files", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123" };
+      req.body = {};
       (req as any).files = {
         logo: {
           name: "logo.jpg",
@@ -308,7 +272,7 @@ describe("Branding Controller", () => {
 
     it("should accept SVG files", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123" };
+      req.body = {};
       (req as any).files = {
         logo: {
           name: "logo.svg",
@@ -333,7 +297,7 @@ describe("Branding Controller", () => {
 
     it("should accept WebP files", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123" };
+      req.body = {};
       (req as any).files = {
         logo: {
           name: "logo.webp",
@@ -360,7 +324,7 @@ describe("Branding Controller", () => {
   describe("removeLogoController", () => {
     it("should return 200 on successful logo removal", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const mockBranding = {
         id: "branding-123",
@@ -379,18 +343,9 @@ describe("Branding Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.body = {};
-
-      await controller.removeLogoController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123" };
+      req.body = {};
 
       const error = new Error("Remove failed");
       (brandingService.removeLogoService as jest.Mock<any>).mockRejectedValue(error);
@@ -404,7 +359,7 @@ describe("Branding Controller", () => {
   describe("getPaymentSettingsController", () => {
     it("should return 200 with payment settings", async () => {
       const { req, res, next } = createMockReqRes();
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const mockSettings = {
         id: "settings-123",
@@ -428,18 +383,9 @@ describe("Branding Controller", () => {
       );
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.query = {};
-
-      await controller.getPaymentSettingsController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
-      req.query = { business_id: "business-123" };
+      req.query = {};
 
       const error = new Error("Database error");
       (brandingService.getPaymentSettingsService as jest.Mock<any>).mockRejectedValue(error);
@@ -454,7 +400,6 @@ describe("Branding Controller", () => {
     it("should return 200 on successful update with sanitized response", async () => {
       const { req, res, next } = createMockReqRes();
       req.body = {
-        business_id: "business-123",
         stripe_enabled: true,
         stripe_publishable_key: "pk_test_new",
         stripe_secret_key: "sk_test_new",
@@ -496,18 +441,9 @@ describe("Branding Controller", () => {
       expect(responseCall.data.paypal_secret_encrypted).toBeUndefined();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      const { req, res, next } = createMockReqRes();
-      req.body = { stripe_enabled: true };
-
-      await controller.updatePaymentSettingsController(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
     it("should pass error to next on service failure", async () => {
       const { req, res, next } = createMockReqRes();
-      req.body = { business_id: "business-123", stripe_enabled: true };
+      req.body = { stripe_enabled: true };
 
       const error = new Error("Update failed");
       (brandingService.updatePaymentSettingsService as jest.Mock<any>).mockRejectedValue(error);

@@ -291,6 +291,13 @@ export function createServiceMessages(language: string = DEFAULT_LANGUAGE) {
       somePermissionsNotFound: () => tError("role.some_permissions_not_found"),
       onlySuperAdminCanEditSystemRoles: () => tError("role.only_super_admin_can_edit_system_roles"),
       systemRolesCannotBeDeleted: () => tError("role.system_roles_cannot_be_deleted"),
+      cannotDeleteOwnAccount: () => tError("role.cannot_delete_own_account"),
+      cannotDeleteSuperAdmin: () => tError("role.cannot_delete_super_admin"),
+      cannotAssignSuperAdmin: () => tError("role.cannot_assign_super_admin"),
+      cannotRemoveOwnRole: () => tError("role.cannot_remove_own_role"),
+      cannotRemoveSuperAdminRole: () => tError("role.cannot_remove_super_admin_role"),
+      lastSuperAdmin: () => tError("role.last_super_admin"),
+      cannotModifyHigherRole: () => tError("role.cannot_modify_higher_role"),
     },
 
     // =========================================================================

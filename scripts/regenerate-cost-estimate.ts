@@ -5,7 +5,7 @@ async function main() {
   // Find Thomas Müller
   const student = await prisma.student.findFirst({
     where: { first_name: "Thomas", last_name: "Müller" },
-    include: { branch: true, price_list: true }
+    include: { branch: true, price_list: true },
   });
 
   if (!student) {
@@ -22,8 +22,8 @@ async function main() {
     where: {
       document_type: "COST_ESTIMATE",
       status: "ACTIVE",
-      deleted_at: null
-    }
+      deleted_at: null,
+    },
   });
 
   if (!template) {
@@ -41,14 +41,14 @@ async function main() {
     const priceList = await prisma.priceList.findFirst({
       where: {
         deleted_at: null,
-        is_standard: true
-      }
+        is_standard: true,
+      },
     });
 
     if (!priceList) {
       // Just get any price list
       const anyPriceList = await prisma.priceList.findFirst({
-        where: { deleted_at: null }
+        where: { deleted_at: null },
       });
 
       if (!anyPriceList) {
@@ -72,8 +72,8 @@ async function main() {
     student_id: student.id,
     template_id: template.id,
     variables_data: {
-      price_list_id: priceListId
-    }
+      price_list_id: priceListId,
+    },
   });
 
   console.log("\n✅ Cost estimate generated successfully!");

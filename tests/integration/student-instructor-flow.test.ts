@@ -68,6 +68,7 @@ jest.unstable_mockModule("../../src/services/push-notification-service.js", () =
     getBookingRequestCancelledTemplate: jest.fn().mockReturnValue({ title: "Cancelled", body: "Cancelled" }),
     getNewInstructorAssignedTemplate: jest.fn().mockReturnValue({ title: "New Instructor", body: "Assigned" }),
   },
+  fireWebPushIfEnabled: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.unstable_mockModule("../../src/services/notification-service.js", () => ({

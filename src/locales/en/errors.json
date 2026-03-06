@@ -110,7 +110,14 @@
     "name_exists": "A role with this name already exists",
     "has_users": "Role cannot be deleted because it is assigned to users",
     "system_roles_cannot_be_deleted": "System roles cannot be deleted",
-    "some_permissions_not_found": "Some permissions not found"
+    "some_permissions_not_found": "Some permissions not found",
+    "cannot_delete_own_account": "You cannot delete your own account",
+    "cannot_delete_super_admin": "Super admin accounts cannot be deleted. Remove the super admin role first.",
+    "cannot_assign_super_admin": "Only a super admin can assign the super admin role",
+    "cannot_remove_own_role": "You cannot remove a role from your own account",
+    "cannot_remove_super_admin_role": "Only a super admin can remove the super admin role from another account",
+    "last_super_admin": "Cannot remove the last super admin. At least one super admin must exist.",
+    "cannot_modify_higher_role": "You cannot modify accounts with a higher role than yours"
   },
   "validation": {
     "id_required": "{{entity}} ID is required",
@@ -720,5 +727,10 @@
     "not_pending": "This request is no longer pending",
     "has_conflicts": "There are appointment conflicts in the requested period",
     "overlapping_request": "You already have a leave request overlapping this period"
+  },
+  "web_push": {
+    "vapid_not_configured": "Browser push notifications are not configured on this server",
+    "invalid_subscription_data": "Invalid push subscription data. Please check endpoint and keys",
+    "missing_endpoint": "Endpoint is required"
   }
 }

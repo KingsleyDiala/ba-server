@@ -22,6 +22,8 @@
     "accounts_deleted": "Konten erfolgreich gelöscht",
     "push_token_registered": "Push-Benachrichtigungs-Token erfolgreich registriert",
     "push_token_removed": "Push-Benachrichtigungs-Token erfolgreich entfernt",
+    "web_push_subscribed": "Browser-Push-Benachrichtigungen erfolgreich aktiviert",
+    "web_push_unsubscribed": "Browser-Push-Benachrichtigungen erfolgreich deaktiviert",
     "two_factor_required": "Zwei-Faktor-Authentifizierung erforderlich",
     "two_factor_setup_initiated": "Zwei-Faktor-Setup gestartet",
     "two_factor_enabled": "Zwei-Faktor-Authentifizierung erfolgreich aktiviert",

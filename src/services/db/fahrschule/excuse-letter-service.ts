@@ -14,12 +14,15 @@ import { Resend } from "resend";
 import { getRecipientEmail } from "@/utils/email-utils.js";
 import { logger } from "@/utils/logger.js";
 import { LESSON_TYPE_CONFIG, LessonType } from "@/config/lesson-types.js";
-import { DocumentType, DocumentTemplateStatus } from "@prisma/client";
+import { DocumentType, DocumentTemplateStatus, Prisma } from "@prisma/client";
 import {
   isHTMLTemplate,
+  validateTipTapJSON,
   processTipTapTemplate,
   jsonToTipTapDocument,
 } from "@/utils/tiptap-utils.js";
+import { generateDocumentPDF, imageUrlToBase64 } from "@/utils/pdf-generator.js";
+import { getDocumentLayoutConfigService } from "@/services/db/fahrschule/document-layout-service.js";
 
 // S3 client for fetching files directly
 const s3Client = new S3Client({
@@ -249,9 +252,13 @@ function isEmailConfigured(): boolean {
  * Get the excuse letter template from the database
  * Falls back to the hardcoded HTML file if no template exists or template is not active
  */
-async function getExcuseLetterTemplate(): Promise<{ content: string; isFromDatabase: boolean }> {
+async function getExcuseLetterTemplate(): Promise<{
+  content: string | Prisma.JsonValue;
+  format: "html" | "tiptap";
+  isFromDatabase: boolean;
+  requiresSignature: boolean;
+}> {
   try {
-    // Check for an active EXCUSE_LETTER template in the database
     const template = await prisma.documentTemplate.findFirst({
       where: {
         document_type: DocumentType.EXCUSE_LETTER,
@@ -270,82 +277,46 @@ async function getExcuseLetterTemplate(): Promise<{ content: string; isFromDatab
       const activeVersion = template.template_versions[0];
       const templateContent = activeVersion.template_content;
 
-      // Check if template is HTML format (stored as string)
       if (isHTMLTemplate(templateContent)) {
         logger.info("Using EXCUSE_LETTER template from database (HTML format)");
-        return { content: templateContent as string, isFromDatabase: true };
+        return {
+          content: templateContent as string,
+          format: "html",
+          isFromDatabase: true,
+          requiresSignature: template.requires_signature,
+        };
       }
 
-      // If it's TipTap JSON, convert to HTML
-      try {
-        const tipTapDoc = jsonToTipTapDocument(templateContent);
-        const html = processTipTapTemplate(tipTapDoc, {});
-        // Wrap in basic HTML structure for PDF rendering
-        const fullHtml = wrapInHtmlStructure(html);
+      if (validateTipTapJSON(templateContent)) {
         logger.info("Using EXCUSE_LETTER template from database (TipTap JSON format)");
-        return { content: fullHtml, isFromDatabase: true };
-      } catch (error) {
-        logger.warn("Failed to process TipTap JSON template, falling back to default:", error);
+        return {
+          content: templateContent,
+          format: "tiptap",
+          isFromDatabase: true,
+          requiresSignature: template.requires_signature,
+        };
       }
     }
 
     // Fall back to hardcoded HTML template file
     logger.info("Using default EXCUSE_LETTER template from file");
     const templateHtml = fs.readFileSync(TEMPLATE_PATH, "utf-8");
-    return { content: templateHtml, isFromDatabase: false };
+    return {
+      content: templateHtml,
+      format: "html",
+      isFromDatabase: false,
+      requiresSignature: false,
+    };
   } catch (error) {
-    // If any error occurs, fall back to the hardcoded template
     logger.warn("Error fetching excuse letter template from database, using default:", error);
     const templateHtml = fs.readFileSync(TEMPLATE_PATH, "utf-8");
-    return { content: templateHtml, isFromDatabase: false };
+    return {
+      content: templateHtml,
+      format: "html",
+      isFromDatabase: false,
+      requiresSignature: false,
+    };
   }
-}
-
-/**
- * Wraps TipTap-generated HTML content in a full HTML document structure
- * This is needed for proper PDF rendering with styles
- */
-function wrapInHtmlStructure(content: string): string {
-  return `<!doctype html>
-<html lang="de">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Entschuldigungsschreiben</title>
-    <style>
-      @page {
-        margin: 15mm;
-        size: A4;
-      }
-      body {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-        font-size: 13px;
-        line-height: 1.5;
-        color: #111827;
-        background: white;
-      }
-      h1, h2, h3, h4, h5, h6 {
-        margin-top: 1em;
-        margin-bottom: 0.5em;
-      }
-      p {
-        margin: 0.5em 0;
-      }
-      strong {
-        font-weight: 600;
-      }
-      @media print {
-        body {
-          -webkit-print-color-adjust: exact;
-          print-color-adjust: exact;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    ${content}
-  </body>
-</html>`;
 }
 
 // =============================================================================
@@ -519,44 +490,97 @@ export async function generateExcuseLetterPDF(
   };
 
   // Load template from database (if available) or fallback to hardcoded file
-  const { content: templateHtml, isFromDatabase } = await getExcuseLetterTemplate();
-  const template = Handlebars.compile(templateHtml);
-  const renderedHtml = template(templateData);
+  const {
+    content: templateContent,
+    format: templateFormat,
+    isFromDatabase,
+    requiresSignature,
+  } = await getExcuseLetterTemplate();
+
+  let pdfBuffer: Buffer;
+
+  if (templateFormat === "tiptap") {
+    // TipTap JSON template: use the standard document generation pipeline
+    const tipTapDoc = jsonToTipTapDocument(templateContent);
+    let renderedContent = processTipTapTemplate(tipTapDoc, templateData);
+
+    // Fetch layout config for logo, margins, and signature
+    const layoutConfig = await getDocumentLayoutConfigService();
+
+    // Inject driving school signature if template has a drivingSchool placeholder
+    if (requiresSignature && renderedContent.includes('data-type="drivingSchool"')) {
+      if (layoutConfig?.signature_file?.url) {
+        try {
+          const signatureBase64 = await imageUrlToBase64(layoutConfig.signature_file.url);
+          if (signatureBase64) {
+            const placeholderRegex =
+              /<div[^>]*class="signature-placeholder"[^>]*data-type="drivingSchool"[^>]*>.*?<div class="signature-label"[^>]*>.*?<\/div>\s*<\/div>/gis;
+
+            renderedContent = renderedContent.replace(placeholderRegex, match => {
+              const widthMatch = match.match(/data-width="(\d+)"/);
+              const heightMatch = match.match(/data-height="(\d+)"/);
+              const width = widthMatch ? widthMatch[1] : "150";
+              const height = heightMatch ? heightMatch[1] : "75";
+              const labelMatch = match.match(/<div class="signature-label"[^>]*>(.*?)<\/div>/);
+              const label = labelMatch ? labelMatch[1] : "";
+
+              return `
+                <div style="width: ${width}px; margin: 20px 0; text-align: center; page-break-inside: avoid;">
+                  ${label ? `<div style="font-weight: bold; color: #1e40af; margin-bottom: 10px;">${label}</div>` : ""}
+                  <img src="${signatureBase64}" alt="School Signature" style="width: ${width}px; height: auto; max-height: ${height}px; display: block; margin: 0 auto; line-height: 0;" />
+                  <div style="color: #94a3b8; font-family: monospace; font-size: 18px; letter-spacing: 2px; margin: -5px 0 0 0; padding: 0; line-height: 1;">________________________</div>
+                </div>
+              `.trim();
+            });
+          }
+        } catch (error) {
+          logger.error("Failed to inject school signature in excuse letter:", error);
+        }
+      }
+    }
+
+    // Use the standard PDF generator for consistent styling
+    pdfBuffer = await generateDocumentPDF(renderedContent, "de", layoutConfig);
+  } else {
+    // HTML template: use Handlebars + custom Puppeteer rendering (legacy path)
+    const compiledTemplate = Handlebars.compile(templateContent);
+    const renderedHtml = compiledTemplate(templateData);
+
+    const browser = await getPuppeteerBrowser();
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(renderedHtml, { waitUntil: "networkidle0" });
+
+      const pdfUint8Array = await page.pdf({
+        format: "A4",
+        printBackground: true,
+        margin: {
+          top: "0",
+          right: "0",
+          bottom: "0",
+          left: "0",
+        },
+      });
+
+      pdfBuffer = Buffer.from(pdfUint8Array);
+    } finally {
+      await page.close();
+    }
+  }
 
   if (isFromDatabase) {
     logger.debug("Generated excuse letter using database template");
   }
 
-  // Generate PDF with Puppeteer
-  const browser = await getPuppeteerBrowser();
-  const page = await browser.newPage();
+  // Generate filename
+  const dateStr = format(new Date(), "yyyy-MM-dd");
+  const filename = `Entschuldigungsschreiben_${student.last_name}_${student.first_name}_${dateStr}.pdf`;
 
-  try {
-    await page.setContent(renderedHtml, { waitUntil: "networkidle0" });
-
-    const pdfUint8Array = await page.pdf({
-      format: "A4",
-      printBackground: true,
-      margin: {
-        top: "0",
-        right: "0",
-        bottom: "0",
-        left: "0",
-      },
-    });
-
-    // Generate filename
-    const dateStr = format(new Date(), "yyyy-MM-dd");
-    const filename = `Entschuldigungsschreiben_${student.last_name}_${student.first_name}_${dateStr}.pdf`;
-
-    return {
-      buffer: Buffer.from(pdfUint8Array),
-      filename,
-    };
-  } finally {
-    await page.close();
-    // Do NOT close browser - managed by singleton
-  }
+  return {
+    buffer: pdfBuffer,
+    filename,
+  };
 }
 
 /**

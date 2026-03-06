@@ -64,6 +64,8 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       invalidAppointmentType: () => "Invalid appointment type",
     },
   }),
+
+  serviceMessages: {} as any,
 }));
 
 // Mock logger
@@ -103,6 +105,8 @@ jest.unstable_mockModule("@aws-sdk/client-s3", () => ({
     });
   },
   GetObjectCommand: class MockGetObjectCommand {},
+  PutObjectCommand: class MockPutObjectCommand {},
+  DeleteObjectCommand: class MockDeleteObjectCommand {},
 }));
 
 // Mock Resend
@@ -148,9 +152,12 @@ jest.unstable_mockModule("../../../../../src/utils/email-utils.js", () => ({
 // Mock tiptap utils
 jest.unstable_mockModule("../../../../../src/utils/tiptap-utils.js", () => ({
   __esModule: true,
+  validateTipTapJSON: jest.fn().mockReturnValue(true),
   isHTMLTemplate: jest.fn().mockReturnValue(true),
+  processHTMLTemplate: jest.fn().mockReturnValue("<html></html>"),
   processTipTapTemplate: jest.fn(),
   jsonToTipTapDocument: jest.fn(),
+  convertTipTapToHTML: jest.fn().mockReturnValue("<html></html>"),
 }));
 
 // Mock fs (for template loading)

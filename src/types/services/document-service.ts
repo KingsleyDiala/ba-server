@@ -19,6 +19,10 @@ export interface DocumentTemplatePreviewOptions {
   format?: PreviewFormat;
   /** Language code for translations (default: 'en') */
   language?: string;
+  /** Live template content from editor (bypasses DB content when provided) — TipTap JSON object or HTML string */
+  template_content?: any; // eslint-disable-line @typescript-eslint/no-explicit-any -- Prisma JsonValue at runtime
+  /** Live template variables from config panel (bypasses DB when provided) */
+  template_variables?: Record<string, any>;
   /** Page configuration options */
   options?: {
     page_size?: PageSize;

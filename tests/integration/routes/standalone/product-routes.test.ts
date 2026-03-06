@@ -105,6 +105,20 @@ jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js"
   authenticateAccount: mockAuthenticateAccount,
 }));
 
+// Mock resolve business middleware
+const mockResolveBusinessId = jest.fn((req: any, res: any, next: any) => {
+  if (!shouldAuthenticate) {
+    return res.status(401).json({ success: false, message: "Business not found" });
+  }
+  req.businessId = "business-123";
+  next();
+});
+
+jest.unstable_mockModule("../../../../src/middleware/resolve-business-middleware.js", () => ({
+  __esModule: true,
+  resolveBusinessId: mockResolveBusinessId,
+}));
+
 describe("Product Routes Integration Tests", () => {
   let app: express.Express;
   let productRoutes: any;
@@ -117,6 +131,8 @@ describe("Product Routes Integration Tests", () => {
     // Set up Express app
     app = express();
     app.use(express.json());
+    app.use(mockAuthenticateAccount);
+    app.use(mockResolveBusinessId);
     app.use("/api/v1/standalone/products", productRoutes);
   });
 
@@ -138,7 +154,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products?business_id=business-123")
+        .get("/api/v1/standalone/products")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -175,7 +191,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products?business_id=business-123")
+        .get("/api/v1/standalone/products")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -184,27 +200,13 @@ describe("Product Routes Integration Tests", () => {
       expect(mockGetProducts).toHaveBeenCalled();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockGetProducts.mockImplementation((req: any, res: any) => {
-        if (!req.query.business_id) {
-          return res.status(400).json({ success: false, message: "business_id is required" });
-        }
-        res.json({ success: true, data: { products: [], total: 0 } });
-      });
-
-      const response = await request(app).get("/api/v1/standalone/products").expect(400);
-
-      expect(response.body.success).toBe(false);
-      expect(response.body.message).toBe("business_id is required");
-    });
-
     it("should support search query parameter", async () => {
       mockGetProducts.mockImplementation((req: any, res: any) => {
         res.json({ success: true, data: { products: [] }, query: req.query });
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products?business_id=business-123&search=Fahrstunde")
+        .get("/api/v1/standalone/products?search=Fahrstunde")
         .expect(200);
 
       expect(response.body.query.search).toBe("Fahrstunde");
@@ -216,7 +218,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products?business_id=business-123&status=ACTIVE")
+        .get("/api/v1/standalone/products?status=ACTIVE")
         .expect(200);
 
       expect(response.body.query.status).toBe("ACTIVE");
@@ -228,7 +230,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products?business_id=business-123&category_id=category-123")
+        .get("/api/v1/standalone/products?category_id=category-123")
         .expect(200);
 
       expect(response.body.query.category_id).toBe("category-123");
@@ -244,7 +246,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products?business_id=business-123&page=2&limit=10")
+        .get("/api/v1/standalone/products?page=2&limit=10")
         .expect(200);
 
       expect(response.body.query.page).toBe("2");
@@ -272,7 +274,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products/product-123?business_id=business-123")
+        .get("/api/v1/standalone/products/product-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -281,28 +283,13 @@ describe("Product Routes Integration Tests", () => {
       expect(mockGetProduct).toHaveBeenCalled();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockGetProduct.mockImplementation((req: any, res: any) => {
-        if (!req.query.business_id) {
-          return res.status(400).json({ success: false, message: "business_id is required" });
-        }
-        res.json({ success: true, data: {} });
-      });
-
-      const response = await request(app)
-        .get("/api/v1/standalone/products/product-123")
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
-
     it("should return 404 for non-existent product", async () => {
       mockGetProduct.mockImplementation((req: any, res: any) => {
         res.status(404).json({ success: false, message: "Product not found" });
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products/non-existent?business_id=business-123")
+        .get("/api/v1/standalone/products/non-existent")
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -312,7 +299,6 @@ describe("Product Routes Integration Tests", () => {
   describe("POST /products", () => {
     it("should create a new product", async () => {
       const productData = {
-        business_id: "business-123",
         name: "Neue Fahrstunde",
         description: "60 Minuten Fahrstunde",
         unit_price: 6500,
@@ -338,7 +324,6 @@ describe("Product Routes Integration Tests", () => {
 
     it("should create recurring product", async () => {
       const productData = {
-        business_id: "business-123",
         name: "Monatliches Abo",
         unit_price: 9900,
         product_type: "SERVICE",
@@ -361,7 +346,6 @@ describe("Product Routes Integration Tests", () => {
 
     it("should create product with all optional fields", async () => {
       const productData = {
-        business_id: "business-123",
         name: "Complete Product",
         description: "A fully configured product",
         unit_price: 12500,
@@ -390,7 +374,7 @@ describe("Product Routes Integration Tests", () => {
 
   describe("PATCH /products/:id", () => {
     it("should update a product", async () => {
-      const updateData = { business_id: "business-123", name: "Updated Product", unit_price: 7000 };
+      const updateData = { name: "Updated Product", unit_price: 7000 };
       mockUpdateProduct.mockImplementation((req: any, res: any) => {
         res.json({ success: true, data: { id: "product-123", ...updateData } });
       });
@@ -406,7 +390,7 @@ describe("Product Routes Integration Tests", () => {
     });
 
     it("should update product status", async () => {
-      const updateData = { business_id: "business-123", status: "INACTIVE" };
+      const updateData = { status: "INACTIVE" };
       mockUpdateProduct.mockImplementation((req: any, res: any) => {
         res.json({ success: true, data: { id: "product-123", status: "INACTIVE" } });
       });
@@ -419,21 +403,6 @@ describe("Product Routes Integration Tests", () => {
       expect(response.body.data.status).toBe("INACTIVE");
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockUpdateProduct.mockImplementation((req: any, res: any) => {
-        if (!req.body.business_id) {
-          return res.status(400).json({ success: false, message: "business_id is required" });
-        }
-        res.json({ success: true, data: {} });
-      });
-
-      const response = await request(app)
-        .patch("/api/v1/standalone/products/product-123")
-        .send({ name: "Test" })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("DELETE /products", () => {
@@ -444,7 +413,7 @@ describe("Product Routes Integration Tests", () => {
 
       const response = await request(app)
         .delete("/api/v1/standalone/products")
-        .send({ ids: ["product-1", "product-2"], business_id: "business-123" })
+        .send({ ids: ["product-1", "product-2"] })
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -452,21 +421,6 @@ describe("Product Routes Integration Tests", () => {
       expect(mockDeleteProducts).toHaveBeenCalled();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockDeleteProducts.mockImplementation((req: any, res: any) => {
-        if (!req.body.business_id) {
-          return res.status(400).json({ success: false, message: "business_id is required" });
-        }
-        res.json({ success: true, data: { count: 0 } });
-      });
-
-      const response = await request(app)
-        .delete("/api/v1/standalone/products")
-        .send({ ids: ["product-1"] })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   // ============================================================
@@ -487,27 +441,12 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products/categories?business_id=business-123")
+        .get("/api/v1/standalone/products/categories")
         .expect(200);
 
       expect(response.body.success).toBe(true);
       expect(response.body.data.categories).toHaveLength(2);
       expect(mockGetCategories).toHaveBeenCalled();
-    });
-
-    it("should return 400 when business_id is missing", async () => {
-      mockGetCategories.mockImplementation((req: any, res: any) => {
-        if (!req.query.business_id) {
-          return res.status(400).json({ success: false, message: "business_id is required" });
-        }
-        res.json({ success: true, data: { categories: [], total: 0 } });
-      });
-
-      const response = await request(app)
-        .get("/api/v1/standalone/products/categories")
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
     });
 
     it("should support parent_id filter for subcategories", async () => {
@@ -517,7 +456,7 @@ describe("Product Routes Integration Tests", () => {
 
       const response = await request(app)
         .get(
-          "/api/v1/standalone/products/categories?business_id=business-123&parent_id=category-parent"
+          "/api/v1/standalone/products/categories?parent_id=category-parent"
         )
         .expect(200);
 
@@ -539,7 +478,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products/categories/category-123?business_id=business-123")
+        .get("/api/v1/standalone/products/categories/category-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -548,28 +487,13 @@ describe("Product Routes Integration Tests", () => {
       expect(mockGetCategory).toHaveBeenCalled();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockGetCategory.mockImplementation((req: any, res: any) => {
-        if (!req.query.business_id) {
-          return res.status(400).json({ success: false, message: "business_id is required" });
-        }
-        res.json({ success: true, data: {} });
-      });
-
-      const response = await request(app)
-        .get("/api/v1/standalone/products/categories/category-123")
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
-
     it("should return 404 for non-existent category", async () => {
       mockGetCategory.mockImplementation((req: any, res: any) => {
         res.status(404).json({ success: false, message: "Category not found" });
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products/categories/non-existent?business_id=business-123")
+        .get("/api/v1/standalone/products/categories/non-existent")
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -579,7 +503,6 @@ describe("Product Routes Integration Tests", () => {
   describe("POST /products/categories", () => {
     it("should create a new category", async () => {
       const categoryData = {
-        business_id: "business-123",
         name: "Neue Kategorie",
         description: "Eine neue Produktkategorie",
       };
@@ -601,7 +524,6 @@ describe("Product Routes Integration Tests", () => {
 
     it("should create subcategory with parent_id", async () => {
       const categoryData = {
-        business_id: "business-123",
         name: "Unterkategorie",
         description: "Eine Unterkategorie",
         parent_id: "category-parent",
@@ -623,7 +545,6 @@ describe("Product Routes Integration Tests", () => {
   describe("PATCH /products/categories/:id", () => {
     it("should update a category", async () => {
       const updateData = {
-        business_id: "business-123",
         name: "Updated Category",
         description: "Updated description",
       };
@@ -641,21 +562,6 @@ describe("Product Routes Integration Tests", () => {
       expect(mockUpdateCategory).toHaveBeenCalled();
     });
 
-    it("should return 400 when business_id is missing", async () => {
-      mockUpdateCategory.mockImplementation((req: any, res: any) => {
-        if (!req.body.business_id) {
-          return res.status(400).json({ success: false, message: "business_id is required" });
-        }
-        res.json({ success: true, data: {} });
-      });
-
-      const response = await request(app)
-        .patch("/api/v1/standalone/products/categories/category-123")
-        .send({ name: "Test" })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
   });
 
   describe("DELETE /products/categories/:id", () => {
@@ -665,26 +571,11 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .delete("/api/v1/standalone/products/categories/category-123?business_id=business-123")
+        .delete("/api/v1/standalone/products/categories/category-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
       expect(mockDeleteCategory).toHaveBeenCalled();
-    });
-
-    it("should return 400 when business_id is missing", async () => {
-      mockDeleteCategory.mockImplementation((req: any, res: any) => {
-        if (!req.query.business_id) {
-          return res.status(400).json({ success: false, message: "business_id is required" });
-        }
-        res.json({ success: true });
-      });
-
-      const response = await request(app)
-        .delete("/api/v1/standalone/products/categories/category-123")
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
     });
 
     it("should return 404 for non-existent category", async () => {
@@ -693,7 +584,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .delete("/api/v1/standalone/products/categories/non-existent?business_id=business-123")
+        .delete("/api/v1/standalone/products/categories/non-existent")
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -707,7 +598,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products/test-product-id?business_id=business-123")
+        .get("/api/v1/standalone/products/test-product-id")
         .expect(200);
 
       expect(response.body.params.id).toBe("test-product-id");
@@ -719,7 +610,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products/categories/test-category-id?business_id=business-123")
+        .get("/api/v1/standalone/products/categories/test-category-id")
         .expect(200);
 
       expect(response.body.params.id).toBe("test-category-id");
@@ -736,7 +627,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products?business_id=business-123")
+        .get("/api/v1/standalone/products")
         .expect(200);
 
       expect(response.body).toHaveProperty("success");
@@ -752,7 +643,7 @@ describe("Product Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/products/categories?business_id=business-123")
+        .get("/api/v1/standalone/products/categories")
         .expect(200);
 
       expect(response.body).toHaveProperty("success");

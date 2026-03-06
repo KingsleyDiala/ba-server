@@ -11,11 +11,7 @@
  */
 
 import prisma from "../src/prismaClient.js";
-import {
-  DocumentType,
-  StudentDocumentStatus,
-  DocumentTemplateStatus,
-} from "@prisma/client";
+import { DocumentType, StudentDocumentStatus, DocumentTemplateStatus } from "@prisma/client";
 import { deleteFileService } from "../src/services/db/fahrschule/files-service.js";
 import { generateStudentDocument } from "../src/services/document-service.js";
 
@@ -69,7 +65,7 @@ async function updateBranchOwnerNames(): Promise<number> {
   // Update branches with default owner name
   const result = await prisma.branch.updateMany({
     where: {
-      id: { in: branchesWithoutOwner.map((b) => b.id) },
+      id: { in: branchesWithoutOwner.map(b => b.id) },
     },
     data: {
       owner_name: DEFAULT_OWNER_NAME,
@@ -177,10 +173,7 @@ async function deleteDocumentAndFiles(
   });
 }
 
-async function regenerateConsentDocument(
-  studentId: string,
-  templateId: string
-): Promise<void> {
+async function regenerateConsentDocument(studentId: string, templateId: string): Promise<void> {
   await generateStudentDocument({
     student_id: studentId,
     template_id: templateId,

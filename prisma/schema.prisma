@@ -128,6 +128,7 @@ model Account {
   notification_preference    NotificationPreference?
   notifications              Notification[]
   push_tokens                PushToken[]
+  web_push_subscriptions     WebPushSubscription[]
   refresh_tokens             RefreshToken[]
   sessions                   Session[]
   two_factor_secret          TwoFactorSecret?
@@ -2356,6 +2357,24 @@ model PushToken {
   @@index([account_id, is_active])
   @@index([token])
   @@map("push_tokens")
+}
+
+/// Stores Web Push API subscriptions for browser notifications
+model WebPushSubscription {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  account_id String
+  endpoint   String   @db.VarChar(500)
+  p256dh     String   @db.VarChar(200)
+  auth       String   @db.VarChar(100)
+  user_agent String?  @db.VarChar(300)
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+  account    Account  @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@unique([account_id, endpoint])
+  @@index([account_id, is_active])
+  @@map("web_push_subscriptions")
 }
 
 /// Stores user notification preferences for push, email, and SMS channels

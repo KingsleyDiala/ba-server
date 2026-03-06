@@ -318,7 +318,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         due_date: testDataGenerators.futureDate(14),
         notes: "Test invoice notes",
@@ -367,7 +366,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         line_items: [
           {
@@ -398,7 +396,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         line_items: [{ description: "Test", quantity: 1, unit_price: 100 }],
       };
@@ -435,7 +432,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           customer_id: customer.id,
           line_items: [],
         });
@@ -452,7 +448,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           customer_id: "non-existent-id",
           line_items: [{ description: "Test", quantity: 1, unit_price: 100 }],
         });
@@ -468,29 +463,11 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const response = await request(app)
         .post(BASE_URL)
         .send({
-          business_id: business.id,
           customer_id: customer.id,
           line_items: [{ description: "Test", quantity: 1, unit_price: 100 }],
         });
 
       expect(response.status).toBe(401);
-    });
-
-    it("should fail to create invoice with missing business_id", async () => {
-      const accessToken = testAccessToken;
-      const business = await createTestBusiness();
-      const customer = await createTestCustomer(business.id);
-
-      const response = await request(app)
-        .post(BASE_URL)
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({
-          customer_id: customer.id,
-          line_items: [{ description: "Test", quantity: 1, unit_price: 100 }],
-        });
-
-      expect(response.status).toBe(400);
-      expect(response.body.success).toBe(false);
     });
   });
 
@@ -510,7 +487,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(BASE_URL)
-        .query({ business_id: business.id })
+        .query({})
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(200);
@@ -530,7 +507,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(BASE_URL)
-        .query({ business_id: business.id, status: "DRAFT" })
+        .query({ status: "DRAFT" })
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(200);
@@ -549,7 +526,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(BASE_URL)
-        .query({ business_id: business.id, customer_id: customer1.id })
+        .query({ customer_id: customer1.id })
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(200);
@@ -572,7 +549,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       // Query with date range that includes today
       const response = await request(app)
         .get(BASE_URL)
-        .query({ business_id: business.id, from_date: yesterday, to_date: tomorrow })
+        .query({ from_date: yesterday, to_date: tomorrow })
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(200);
@@ -588,7 +565,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(BASE_URL)
-        .query({ business_id: business.id, search: invoice.invoice_number_formatted })
+        .query({ search: invoice.invoice_number_formatted })
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(200);
@@ -609,7 +586,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       // Get first page with limit 2
       const response1 = await request(app)
         .get(BASE_URL)
-        .query({ business_id: business.id, limit: 2, offset: 0 })
+        .query({ limit: 2, offset: 0 })
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response1.status).toBe(200);
@@ -619,7 +596,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       // Get second page
       const response2 = await request(app)
         .get(BASE_URL)
-        .query({ business_id: business.id, limit: 2, offset: 2 })
+        .query({ limit: 2, offset: 2 })
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response2.status).toBe(200);
@@ -629,14 +606,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       expect(response1.body.data[0].id).not.toBe(response2.body.data[0].id);
     });
 
-    it("should require business_id to list invoices", async () => {
-      const accessToken = testAccessToken;
-
-      const response = await request(app).get(BASE_URL).set("Authorization", `Bearer ${accessToken}`);
-
-      expect(response.status).toBe(400);
-      expect(response.body.success).toBe(false);
-    });
   });
 
   // ============================================================
@@ -651,7 +620,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(`${BASE_URL}/${invoice.id}`)
-        .query({ business_id: business.id })
+        .query({})
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(200);
@@ -668,7 +637,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(`${BASE_URL}/non-existent-id`)
-        .query({ business_id: business.id })
+        .query({})
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(404);
@@ -689,7 +658,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(`${BASE_URL}/${invoice.id}`)
-        .query({ business_id: business.id })
+        .query({})
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(404);
@@ -707,7 +676,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const invoice = await createTestInvoice(business.id, customer.id);
 
       const updateData = {
-        business_id: business.id,
         notes: "Updated notes",
         internal_notes: "Internal note",
       };
@@ -729,7 +697,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const invoice = await createTestInvoice(business.id, customer.id);
 
       const updateData = {
-        business_id: business.id,
         line_items: [
           {
             description: "Updated Service",
@@ -763,7 +730,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .patch(`${BASE_URL}/${invoice.id}`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           line_items: [{ description: "New Item", quantity: 1, unit_price: 100 }],
         });
 
@@ -798,7 +764,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .patch(`${BASE_URL}/${invoice.id}`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           notes: "Should not work",
         });
 
@@ -815,7 +780,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .patch(`${BASE_URL}/${invoice.id}`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           notes: "Should not work",
         });
 
@@ -833,7 +797,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .patch(`${BASE_URL}/${invoice.id}`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           customer_id: customer2.id,
         });
 
@@ -852,7 +815,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .patch(`${BASE_URL}/${invoice.id}`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           customer_id: customer2.id,
         });
 
@@ -874,7 +836,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .delete(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           ids: [invoice.id],
         });
 
@@ -899,7 +860,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .delete(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           ids: [invoice.id],
         });
 
@@ -917,7 +877,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .delete(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           ids: [invoice.id],
         });
 
@@ -934,7 +893,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .delete(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           ids: [invoice.id],
         });
 
@@ -953,7 +911,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .delete(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           ids: [invoice1.id, invoice2.id],
         });
 
@@ -969,7 +926,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .delete(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           ids: [],
         });
 
@@ -984,7 +940,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .delete(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           ids: ["non-existent-id"],
         });
 
@@ -1067,9 +1022,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const response = await request(app)
         .post(`${BASE_URL}/${invoice.id}/send`)
         .set("Authorization", `Bearer ${accessToken}`)
-        .send({
-          business_id: business.id,
-        });
+        .send({});
 
       expect(response.status).toBe(400);
     });
@@ -1083,9 +1036,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const response = await request(app)
         .post(`${BASE_URL}/${invoice.id}/send`)
         .set("Authorization", `Bearer ${accessToken}`)
-        .send({
-          business_id: business.id,
-        });
+        .send({});
 
       expect(response.status).toBe(400);
     });
@@ -1108,7 +1059,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(`${BASE_URL}/${invoice.id}/mark-paid`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           payment_method: "bank_transfer",
           payment_reference: "REF123",
         });
@@ -1133,7 +1083,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(`${BASE_URL}/${invoice.id}/mark-paid`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           amount: 50,
           payment_method: "cash",
         });
@@ -1176,7 +1125,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(`${BASE_URL}/${invoice.id}/mark-paid`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           amount: 69,
         });
 
@@ -1194,9 +1142,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const response = await request(app)
         .post(`${BASE_URL}/${invoice.id}/mark-paid`)
         .set("Authorization", `Bearer ${accessToken}`)
-        .send({
-          business_id: business.id,
-        });
+        .send({});
 
       // The service should allow marking DRAFT as paid
       // but might require it to be SENT first - check service implementation
@@ -1213,9 +1159,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const response = await request(app)
         .post(`${BASE_URL}/${invoice.id}/mark-paid`)
         .set("Authorization", `Bearer ${accessToken}`)
-        .send({
-          business_id: business.id,
-        });
+        .send({});
 
       expect(response.status).toBe(400);
     });
@@ -1229,9 +1173,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const response = await request(app)
         .post(`${BASE_URL}/${invoice.id}/mark-paid`)
         .set("Authorization", `Bearer ${accessToken}`)
-        .send({
-          business_id: business.id,
-        });
+        .send({});
 
       expect(response.status).toBe(400);
     });
@@ -1251,7 +1193,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(`${BASE_URL}/${invoice.id}/void`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           reason: "Customer cancelled order",
         });
 
@@ -1271,7 +1212,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(`${BASE_URL}/${invoice.id}/void`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           reason: "Incorrect invoice",
         });
 
@@ -1289,7 +1229,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(`${BASE_URL}/${invoice.id}/void`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           reason: "Should not work",
         });
 
@@ -1306,7 +1245,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(`${BASE_URL}/${invoice.id}/void`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           reason: "Double void",
         });
 
@@ -1351,7 +1289,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(`${BASE_URL}/non-existent-id/pdf`)
-        .query({ business_id: business.id })
+        .query({})
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(404);
@@ -1391,7 +1329,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(`${BASE_URL}/stats`)
-        .query({ business_id: business.id })
+        .query({})
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(200);
@@ -1408,7 +1346,7 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       const response = await request(app)
         .get(`${BASE_URL}/stats`)
-        .query({ business_id: business.id })
+        .query({})
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(200);
@@ -1428,7 +1366,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         line_items: [
           {
@@ -1457,7 +1394,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         line_items: [
           {
@@ -1486,7 +1422,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         line_items: [
           {
@@ -1524,7 +1459,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         line_items: [
           {
@@ -1558,7 +1492,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         line_items: [{ description: "Test", quantity: 1, unit_price: 100 }],
       };
@@ -1586,7 +1519,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customDueDate = testDataGenerators.futureDate(30);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         due_date: customDueDate,
         line_items: [{ description: "Test", quantity: 1, unit_price: 100 }],
@@ -1613,8 +1545,8 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       // Test various endpoints without auth
       const endpoints = [
-        { method: "get", url: `${BASE_URL}?business_id=${business.id}` },
-        { method: "get", url: `${BASE_URL}/${invoice.id}?business_id=${business.id}` },
+        { method: "get", url: BASE_URL },
+        { method: "get", url: `${BASE_URL}/${invoice.id}` },
         { method: "post", url: BASE_URL },
         { method: "patch", url: `${BASE_URL}/${invoice.id}` },
         { method: "delete", url: BASE_URL },
@@ -1625,7 +1557,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
 
       for (const endpoint of endpoints) {
         const response = await (request(app) as any)[endpoint.method](endpoint.url).send({
-          business_id: business.id,
           customer_id: customer.id,
           line_items: [{ description: "Test", quantity: 1, unit_price: 100 }],
           ids: [invoice.id],
@@ -1649,7 +1580,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           customer_id: customer.id,
           line_items: [{ description: "Test", quantity: 0, unit_price: 100 }],
         });
@@ -1666,7 +1596,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           customer_id: customer.id,
           line_items: [{ description: "Test", quantity: 1, unit_price: -100 }],
         });
@@ -1684,7 +1613,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(`${BASE_URL}/${invoice.id}/send`)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           email: "not-an-email",
         });
 
@@ -1702,7 +1630,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           customer_id: customer.id,
           notes: longNotes,
           line_items: [{ description: "Test", quantity: 1, unit_price: 100 }],
@@ -1722,7 +1649,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         line_items: [
           {
@@ -1749,7 +1675,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       const customer = await createTestCustomer(business.id);
 
       const invoiceData = {
-        business_id: business.id,
         customer_id: customer.id,
         line_items: [
           {
@@ -1781,7 +1706,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           customer_id: customer1.id,
           line_items: [{ description: "For Customer 1", quantity: 1, unit_price: 100 }],
         });
@@ -1790,7 +1714,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
         .post(BASE_URL)
         .set("Authorization", `Bearer ${accessToken}`)
         .send({
-          business_id: business.id,
           customer_id: customer2.id,
           line_items: [{ description: "For Customer 2", quantity: 1, unit_price: 200 }],
         });
@@ -1815,7 +1738,6 @@ describeIfDb("E2E: Standalone Invoices (Real Database)", () => {
       // Query for business1's invoices only
       const response = await request(app)
         .get(BASE_URL)
-        .query({ business_id: business1.id })
         .set("Authorization", `Bearer ${accessToken}`);
 
       expect(response.status).toBe(200);

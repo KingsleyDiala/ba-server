@@ -40,9 +40,10 @@ async function main() {
   console.log("\n🔍 Checking for signature placeholder patterns...\n");
 
   // Check for drivingSchool signature placeholder
-  const hasDrivingSchoolPlaceholder = contentString.includes('data-type=\\"drivingSchool\\"') ||
-                                       contentString.includes("data-type=\"drivingSchool\"") ||
-                                       contentString.includes('data-type="drivingSchool"');
+  const hasDrivingSchoolPlaceholder =
+    contentString.includes('data-type=\\"drivingSchool\\"') ||
+    contentString.includes('data-type="drivingSchool"') ||
+    contentString.includes('data-type="drivingSchool"');
   console.log("Has drivingSchool placeholder:", hasDrivingSchoolPlaceholder);
 
   // Check for signature-placeholder class

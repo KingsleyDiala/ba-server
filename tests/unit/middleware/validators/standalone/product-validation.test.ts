@@ -60,7 +60,6 @@ describe("Product Validation Middleware Tests", () => {
 
   describe("createProductValidatorMiddleware", () => {
     const validProductData = {
-      business_id: "business-uuid-123",
       name: "Driving Lesson - 45 min",
       unit_price: 45.0,
     };
@@ -202,32 +201,8 @@ describe("Product Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = {
-          name: "Test Product",
-          unit_price: 50,
-        };
-
-        await createProductValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = {
-          business_id: "",
-          name: "Test Product",
-          unit_price: 50,
-        };
-
-        await createProductValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject missing name", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           unit_price: 50,
         };
 
@@ -238,7 +213,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should reject empty name", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "",
           unit_price: 50,
         };
@@ -250,7 +224,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should reject missing unit_price", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "Test Product",
         };
 
@@ -411,8 +384,8 @@ describe("Product Validation Middleware Tests", () => {
 
   describe("updateProductValidatorMiddleware", () => {
     describe("Valid Input", () => {
-      it("should pass validation with minimum required fields", async () => {
-        mockReq.body = { business_id: "business-uuid-123" };
+      it("should pass validation with empty body (all fields optional)", async () => {
+        mockReq.body = {};
 
         await updateProductValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -421,7 +394,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should pass validation with single field update", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "Updated Product Name",
         };
 
@@ -434,7 +406,7 @@ describe("Product Validation Middleware Tests", () => {
         const statuses = ["ACTIVE", "INACTIVE", "ARCHIVED"];
 
         for (const status of statuses) {
-          mockReq.body = { business_id: "business-uuid-123", status };
+          mockReq.body = { status };
           await updateProductValidatorMiddleware(mockReq, mockRes, mockNext);
           expect(mockNext).toHaveBeenCalled();
           mockNext.mockClear();
@@ -443,7 +415,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should pass validation with multiple fields", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "Updated Name",
           unit_price: 55.0,
           tax_rate: 0.07,
@@ -457,24 +428,8 @@ describe("Product Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = { name: "Updated Name" };
-
-        await updateProductValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = { business_id: "", name: "Updated Name" };
-
-        await updateProductValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject invalid status enum", async () => {
-        mockReq.body = { business_id: "business-uuid-123", status: "DELETED" };
+        mockReq.body = { status: "DELETED" };
 
         await updateProductValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -483,7 +438,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should reject name exceeding max length", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "a".repeat(201),
         };
 
@@ -494,7 +448,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should reject negative unit_price", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           unit_price: -5,
         };
 
@@ -510,7 +463,6 @@ describe("Product Validation Middleware Tests", () => {
       it("should pass validation with valid data", async () => {
         mockReq.body = {
           ids: ["product-uuid-123"],
-          business_id: "business-uuid-456",
         };
 
         await deleteProductsValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -521,7 +473,6 @@ describe("Product Validation Middleware Tests", () => {
       it("should pass validation with multiple ids", async () => {
         mockReq.body = {
           ids: ["product-uuid-1", "product-uuid-2", "product-uuid-3"],
-          business_id: "business-uuid-456",
         };
 
         await deleteProductsValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -532,15 +483,7 @@ describe("Product Validation Middleware Tests", () => {
 
     describe("Invalid Input", () => {
       it("should reject missing ids field", async () => {
-        mockReq.body = { business_id: "business-uuid-456" };
-
-        await deleteProductsValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject missing business_id", async () => {
-        mockReq.body = { ids: ["product-uuid-123"] };
+        mockReq.body = {};
 
         await deleteProductsValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -550,7 +493,6 @@ describe("Product Validation Middleware Tests", () => {
       it("should reject empty ids array", async () => {
         mockReq.body = {
           ids: [],
-          business_id: "business-uuid-456",
         };
 
         await deleteProductsValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -561,7 +503,6 @@ describe("Product Validation Middleware Tests", () => {
       it("should reject ids as non-array", async () => {
         mockReq.body = {
           ids: "product-uuid-123",
-          business_id: "business-uuid-456",
         };
 
         await deleteProductsValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -572,18 +513,6 @@ describe("Product Validation Middleware Tests", () => {
       it("should reject empty string in ids array", async () => {
         mockReq.body = {
           ids: ["valid-id", ""],
-          business_id: "business-uuid-456",
-        };
-
-        await deleteProductsValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
-      it("should reject empty business_id", async () => {
-        mockReq.body = {
-          ids: ["product-uuid-123"],
-          business_id: "",
         };
 
         await deleteProductsValidatorMiddleware(mockReq, mockRes, mockNext);
@@ -595,7 +524,6 @@ describe("Product Validation Middleware Tests", () => {
 
   describe("createCategoryValidatorMiddleware", () => {
     const validCategoryData = {
-      business_id: "business-uuid-123",
       name: "Driving Lessons",
     };
 
@@ -634,16 +562,8 @@ describe("Product Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = { name: "Test Category" };
-
-        await createCategoryValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject missing name", async () => {
-        mockReq.body = { business_id: "business-uuid-123" };
+        mockReq.body = {};
 
         await createCategoryValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -652,7 +572,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should reject empty name", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "",
         };
 
@@ -687,8 +606,8 @@ describe("Product Validation Middleware Tests", () => {
 
   describe("updateCategoryValidatorMiddleware", () => {
     describe("Valid Input", () => {
-      it("should pass validation with minimum required fields", async () => {
-        mockReq.body = { business_id: "business-uuid-123" };
+      it("should pass validation with empty body (all fields optional)", async () => {
+        mockReq.body = {};
 
         await updateCategoryValidatorMiddleware(mockReq, mockRes, mockNext);
 
@@ -697,7 +616,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should pass validation with single field update", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "Updated Category Name",
         };
 
@@ -708,7 +626,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should pass validation with multiple fields", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "Updated Name",
           description: "Updated description",
           parent_id: "new-parent-uuid",
@@ -721,17 +638,8 @@ describe("Product Validation Middleware Tests", () => {
     });
 
     describe("Invalid Input", () => {
-      it("should reject missing business_id", async () => {
-        mockReq.body = { name: "Updated Name" };
-
-        await updateCategoryValidatorMiddleware(mockReq, mockRes, mockNext);
-
-        expect(mockRes.status).toHaveBeenCalledWith(400);
-      });
-
       it("should reject name exceeding max length", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           name: "a".repeat(101),
         };
 
@@ -742,7 +650,6 @@ describe("Product Validation Middleware Tests", () => {
 
       it("should reject description exceeding max length", async () => {
         mockReq.body = {
-          business_id: "business-uuid-123",
           description: "a".repeat(501),
         };
 
@@ -755,7 +662,6 @@ describe("Product Validation Middleware Tests", () => {
 
   describe("German-specific Validation Scenarios", () => {
     const validProductData = {
-      business_id: "business-uuid-123",
       name: "Fahrstunde",
       unit_price: 45.0,
     };

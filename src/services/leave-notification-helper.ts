@@ -7,9 +7,10 @@
  */
 
 import { NotificationType, NotificationPriority, BlockReason } from "@prisma/client";
-import { createNotification } from "./notification-service.js";
+import { createNotification, fireWebPushIfEnabled } from "./notification-service.js";
 import { sendPushNotification } from "./push-notification-service.js";
 import { isInappNotificationEnabled } from "./notification-preference-service.js";
+import { mapScreenToWebUrl } from "@/utils/web-push-url-mapper.js";
 import { logger } from "@/utils/logger.js";
 
 // ============================================================================
@@ -54,6 +55,12 @@ export async function createNewLeaveRequestNotifications(
 ): Promise<void> {
   const label = getLeaveTypeLabel(leaveType);
 
+  const title = "Neuer Urlaubsantrag";
+  const body = `${instructorName} hat ${label} beantragt: ${dateRange} (${totalDays} Tage)`;
+  const basePath =
+    mapScreenToWebUrl(ACTION_URLS.adminLeaveRequests) || "/fs-manager/requests/leave-requests";
+  const webUrl = `${basePath}?requestId=${leaveRequestId}`;
+
   for (const accountId of approverAccountIds) {
     try {
       const isEnabled = await isInappNotificationEnabled(accountId, "schedule_changes");
@@ -61,8 +68,8 @@ export async function createNewLeaveRequestNotifications(
         await createNotification({
           account_id: accountId,
           type: NotificationType.INSTRUCTOR,
-          title: "Neuer Urlaubsantrag",
-          message: `${instructorName} hat ${label} beantragt: ${dateRange} (${totalDays} Tage)`,
+          title,
+          message: body,
           priority: NotificationPriority.NORMAL,
           entity_type: "leave_request",
           entity_id: leaveRequestId,
@@ -71,10 +78,20 @@ export async function createNewLeaveRequestNotifications(
         });
       }
 
-      // Push notification
+      // Web push (independent of in-app preference)
+      await fireWebPushIfEnabled(accountId, "leave_request", {
+        title,
+        body,
+        type: "new_leave_request",
+        entityType: "LeaveRequest",
+        entityId: leaveRequestId,
+        url: webUrl,
+      });
+
+      // Mobile push (Expo)
       await sendPushNotification(accountId, {
-        title: "Neuer Urlaubsantrag",
-        body: `${instructorName} hat ${label} beantragt: ${dateRange} (${totalDays} Tage)`,
+        title,
+        body,
         data: {
           type: "new_leave_request",
           entityType: "LeaveRequest",
@@ -104,6 +121,11 @@ export async function createLeaveApprovedNotification(
   reviewerName: string
 ): Promise<void> {
   const label = getLeaveTypeLabel(leaveType);
+  const title = "Urlaubsantrag genehmigt";
+  const body = `Dein ${label} (${dateRange}) wurde von ${reviewerName} genehmigt.`;
+  const basePath =
+    mapScreenToWebUrl(ACTION_URLS.instructorVacation) || "/fs-manager/requests/leave-requests";
+  const webUrl = `${basePath}?requestId=${leaveRequestId}`;
 
   try {
     const isEnabled = await isInappNotificationEnabled(instructorAccountId, "schedule_changes");
@@ -111,8 +133,8 @@ export async function createLeaveApprovedNotification(
       await createNotification({
         account_id: instructorAccountId,
         type: NotificationType.INSTRUCTOR,
-        title: "Urlaubsantrag genehmigt",
-        message: `Dein ${label} (${dateRange}) wurde von ${reviewerName} genehmigt.`,
+        title,
+        message: body,
         priority: NotificationPriority.HIGH,
         entity_type: "leave_request",
         entity_id: leaveRequestId,
@@ -121,8 +143,19 @@ export async function createLeaveApprovedNotification(
       });
     }
 
+    // Web push (independent of in-app preference)
+    await fireWebPushIfEnabled(instructorAccountId, "leave_request", {
+      title,
+      body,
+      type: "leave_request_approved",
+      entityType: "LeaveRequest",
+      entityId: leaveRequestId,
+      url: webUrl,
+    });
+
+    // Mobile push (Expo)
     await sendPushNotification(instructorAccountId, {
-      title: "Urlaubsantrag genehmigt",
+      title,
       body: `Dein ${label} (${dateRange}) wurde genehmigt.`,
       data: {
         type: "leave_request_approved",
@@ -154,6 +187,11 @@ export async function createLeaveRejectedNotification(
 ): Promise<void> {
   const label = getLeaveTypeLabel(leaveType);
   const reasonSuffix = reason ? ` Grund: ${reason}` : "";
+  const title = "Urlaubsantrag abgelehnt";
+  const body = `Dein ${label} (${dateRange}) wurde von ${reviewerName} abgelehnt.${reasonSuffix}`;
+  const basePath =
+    mapScreenToWebUrl(ACTION_URLS.instructorVacation) || "/fs-manager/requests/leave-requests";
+  const webUrl = `${basePath}?requestId=${leaveRequestId}`;
 
   try {
     const isEnabled = await isInappNotificationEnabled(instructorAccountId, "schedule_changes");
@@ -161,8 +199,8 @@ export async function createLeaveRejectedNotification(
       await createNotification({
         account_id: instructorAccountId,
         type: NotificationType.INSTRUCTOR,
-        title: "Urlaubsantrag abgelehnt",
-        message: `Dein ${label} (${dateRange}) wurde von ${reviewerName} abgelehnt.${reasonSuffix}`,
+        title,
+        message: body,
         priority: NotificationPriority.HIGH,
         entity_type: "leave_request",
         entity_id: leaveRequestId,
@@ -171,8 +209,19 @@ export async function createLeaveRejectedNotification(
       });
     }
 
+    // Web push (independent of in-app preference)
+    await fireWebPushIfEnabled(instructorAccountId, "leave_request", {
+      title,
+      body,
+      type: "leave_request_rejected",
+      entityType: "LeaveRequest",
+      entityId: leaveRequestId,
+      url: webUrl,
+    });
+
+    // Mobile push (Expo)
     await sendPushNotification(instructorAccountId, {
-      title: "Urlaubsantrag abgelehnt",
+      title,
       body: `Dein ${label} (${dateRange}) wurde abgelehnt.${reasonSuffix}`,
       data: {
         type: "leave_request_rejected",
@@ -202,6 +251,11 @@ export async function createLeaveCancelledNotifications(
   dateRange: string
 ): Promise<void> {
   const label = getLeaveTypeLabel(leaveType);
+  const title = "Urlaubsantrag zurückgezogen";
+  const body = `${instructorName} hat den ${label} (${dateRange}) zurückgezogen.`;
+  const basePath =
+    mapScreenToWebUrl(ACTION_URLS.adminLeaveRequests) || "/fs-manager/requests/leave-requests";
+  const webUrl = `${basePath}?requestId=${leaveRequestId}`;
 
   for (const accountId of approverAccountIds) {
     try {
@@ -210,8 +264,8 @@ export async function createLeaveCancelledNotifications(
         await createNotification({
           account_id: accountId,
           type: NotificationType.INSTRUCTOR,
-          title: "Urlaubsantrag zurückgezogen",
-          message: `${instructorName} hat den ${label} (${dateRange}) zurückgezogen.`,
+          title,
+          message: body,
           priority: NotificationPriority.LOW,
           entity_type: "leave_request",
           entity_id: leaveRequestId,
@@ -220,9 +274,20 @@ export async function createLeaveCancelledNotifications(
         });
       }
 
+      // Web push (independent of in-app preference)
+      await fireWebPushIfEnabled(accountId, "leave_request", {
+        title,
+        body,
+        type: "leave_request_cancelled",
+        entityType: "LeaveRequest",
+        entityId: leaveRequestId,
+        url: webUrl,
+      });
+
+      // Mobile push (Expo)
       await sendPushNotification(accountId, {
-        title: "Urlaubsantrag zurückgezogen",
-        body: `${instructorName} hat den ${label} (${dateRange}) zurückgezogen.`,
+        title,
+        body,
         data: {
           type: "leave_request_cancelled",
           entityType: "LeaveRequest",

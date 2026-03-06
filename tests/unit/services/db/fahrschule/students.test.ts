@@ -214,6 +214,7 @@ jest.unstable_mockModule("../../../../../src/services/db/fahrschule/contact-serv
 jest.unstable_mockModule("@/services/notification-service.js", () => ({
   __esModule: true,
   createNotification: jest.fn().mockResolvedValue({}),
+  fireWebPushIfEnabled: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.unstable_mockModule("@/utils/notification-templates.js", () => ({

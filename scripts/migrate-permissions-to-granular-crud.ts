@@ -40,37 +40,69 @@ const NEW_PERMISSIONS = [
 
   // Student Management
   { name: "CREATE_STUDENTS", description: "Fahrschüler erstellen", category: "student_management" },
-  { name: "UPDATE_STUDENTS", description: "Fahrschülerdaten aktualisieren", category: "student_management" },
+  {
+    name: "UPDATE_STUDENTS",
+    description: "Fahrschülerdaten aktualisieren",
+    category: "student_management",
+  },
 
   // Instructor Management
-  { name: "CREATE_INSTRUCTORS", description: "Fahrlehrer erstellen", category: "instructor_management" },
-  { name: "UPDATE_INSTRUCTORS", description: "Fahrlehrerdaten aktualisieren", category: "instructor_management" },
+  {
+    name: "CREATE_INSTRUCTORS",
+    description: "Fahrlehrer erstellen",
+    category: "instructor_management",
+  },
+  {
+    name: "UPDATE_INSTRUCTORS",
+    description: "Fahrlehrerdaten aktualisieren",
+    category: "instructor_management",
+  },
 
   // Vehicles
   { name: "CREATE_VEHICLES", description: "Fahrzeuge erstellen", category: "vehicle_management" },
-  { name: "UPDATE_VEHICLES", description: "Fahrzeugdaten aktualisieren", category: "vehicle_management" },
+  {
+    name: "UPDATE_VEHICLES",
+    description: "Fahrzeugdaten aktualisieren",
+    category: "vehicle_management",
+  },
   { name: "DELETE_VEHICLES", description: "Fahrzeuge löschen", category: "vehicle_management" },
 
   // Documents
-  { name: "UPDATE_DOCUMENTS", description: "Dokumente aktualisieren", category: "document_management" },
+  {
+    name: "UPDATE_DOCUMENTS",
+    description: "Dokumente aktualisieren",
+    category: "document_management",
+  },
   { name: "DELETE_DOCUMENTS", description: "Dokumente löschen", category: "document_management" },
 
   // Student Documents
-  { name: "DELETE_STUDENT_DOCUMENT", description: "Schülerdokumente löschen", category: "student_documents" },
+  {
+    name: "DELETE_STUDENT_DOCUMENT",
+    description: "Schülerdokumente löschen",
+    category: "student_documents",
+  },
 
   // Invoices
   { name: "UPDATE_INVOICES", description: "Rechnungen aktualisieren", category: "invoices" },
   { name: "DELETE_INVOICES", description: "Rechnungen löschen", category: "invoices" },
 
   // Financial Reports (renamed from VIEW_)
-  { name: "READ_FINANCIAL_REPORTS", description: "Finanzberichte anzeigen", category: "financial_reports" },
+  {
+    name: "READ_FINANCIAL_REPORTS",
+    description: "Finanzberichte anzeigen",
+    category: "financial_reports",
+  },
 
   // Reports
   { name: "UPDATE_REPORTS", description: "Berichte aktualisieren", category: "reports" },
   { name: "DELETE_REPORTS", description: "Berichte löschen", category: "reports" },
 
   // Fahrschule (renamed from VIEW_)
-  { name: "READ_FAHRSCHULE", description: "Fahrschuldaten anzeigen", category: "system_administration" },
+  {
+    name: "READ_FAHRSCHULE",
+    description: "Fahrschuldaten anzeigen",
+    category: "system_administration",
+  },
 ];
 
 async function createNewPermissions() {

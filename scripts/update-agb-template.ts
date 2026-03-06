@@ -34,7 +34,9 @@ async function updateAGBTemplate() {
       return;
     }
 
-    console.log(`📄 Found existing AGB template: ${existingTemplate.name} (ID: ${existingTemplate.id})`);
+    console.log(
+      `📄 Found existing AGB template: ${existingTemplate.name} (ID: ${existingTemplate.id})`
+    );
     console.log(`   Current version: ${existingTemplate.version}`);
 
     // Generate new version number

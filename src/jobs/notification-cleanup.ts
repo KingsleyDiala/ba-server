@@ -1,5 +1,6 @@
 import cron from "node-cron";
 import { cleanupExpiredNotifications } from "@/services/notification-service.js";
+import { cleanupStaleWebPushSubscriptions } from "@/services/db/auth/web-push-subscription-service.js";
 import { createAuditLogService } from "@/services/db/auth/session-service.js";
 import { logger } from "@/utils/logger.js";
 
@@ -26,10 +27,19 @@ async function executeNotificationCleanup(): Promise<void> {
     const result = await cleanupExpiredNotifications();
     const deletedCount = result.count;
 
+    // Clean up stale web push subscriptions (inactive for 30+ days)
+    let webPushCleanedCount = 0;
+    try {
+      webPushCleanedCount = await cleanupStaleWebPushSubscriptions(30);
+    } catch (webPushError) {
+      logger.error("Web push subscription cleanup failed", webPushError as Error);
+    }
+
     const duration = Date.now() - startTime;
 
     logger.debug("[NotificationCleanup] Job completed", {
       deletedCount,
+      webPushCleanedCount,
       duration_ms: duration,
     });
 
@@ -42,6 +52,7 @@ async function executeNotificationCleanup(): Promise<void> {
         entity_id: "bulk",
         new_values: {
           deleted_notifications: deletedCount,
+          web_push_cleaned: webPushCleanedCount,
           duration_ms: duration,
         },
       });

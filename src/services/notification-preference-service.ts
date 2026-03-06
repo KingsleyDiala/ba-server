@@ -99,6 +99,12 @@ const DEFAULT_PREFERENCES: Omit<
  * Used to check if user wants this type of notification
  */
 export const NOTIFICATION_TYPE_TO_PREFERENCE: Record<string, NotificationType> = {
+  // Identity mappings (preference types can be passed directly)
+  upcoming_lessons: "upcoming_lessons",
+  lesson_confirmations: "lesson_confirmations",
+  schedule_changes: "schedule_changes",
+  platform_updates: "platform_updates",
+
   // Lesson reminders
   lesson_reminder: "upcoming_lessons",
 
@@ -112,6 +118,7 @@ export const NOTIFICATION_TYPE_TO_PREFERENCE: Record<string, NotificationType> =
   // Schedule changes
   lesson_cancelled: "schedule_changes",
   lesson_rescheduled: "schedule_changes",
+  leave_request: "schedule_changes",
 
   // Lesson offers (instructor-initiated)
   lesson_offer: "lesson_confirmations",

@@ -113,6 +113,8 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
       generated: () => "Excuse letter generated successfully",
     },
   }),
+
+  serviceMessages: {} as any,
 }));
 
 // =============================================================================
@@ -199,9 +201,12 @@ jest.unstable_mockModule("../../../../src/config/lesson-types.js", () => ({
 // Mock tiptap utils
 jest.unstable_mockModule("../../../../src/utils/tiptap-utils.js", () => ({
   __esModule: true,
+  validateTipTapJSON: jest.fn().mockReturnValue(true),
   isHTMLTemplate: jest.fn((content: unknown) => typeof content === "string"),
+  processHTMLTemplate: jest.fn().mockReturnValue("<html></html>"),
   processTipTapTemplate: jest.fn((doc: any, _vars: any) => "<p>Processed template</p>"),
   jsonToTipTapDocument: jest.fn((content: unknown) => content),
+  convertTipTapToHTML: jest.fn().mockReturnValue("<html></html>"),
 }));
 
 // Mock fs for template reading

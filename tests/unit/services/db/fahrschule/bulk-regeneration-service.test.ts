@@ -57,6 +57,8 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       invalidDocumentFilters: () => "At least one document filter must be enabled",
     },
   })),
+
+  serviceMessages: {} as any,
 }));
 
 // Mock logger

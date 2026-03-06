@@ -18,6 +18,7 @@ import {
   generateDocumentTemplatePreview,
   bulkUpdateTemplateStatus,
   bulkAssignBranchesToTemplates,
+  getDocumentTemplateById,
 } from "../services/document-service.js";
 import { BadRequestError } from "../middleware/appError.js";
 import { serviceMessages } from "../utils/service-translation-helper.js";
@@ -114,6 +115,25 @@ export const getTemplatesController: RequestHandler = asyncHandler(async (req, r
     next(error);
   }
 });
+
+// @desc        Get single document template
+// route        GET /api/documents/templates/:id
+// @access      Private
+export const getTemplateByIdController: RequestHandler = asyncHandler(
+  async (req: Request, res, next) => {
+    try {
+      const { id } = req.params;
+      const template = await getDocumentTemplateById(id);
+
+      res.status(200).json({
+        success: true,
+        data: template,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 // @desc        Disable document template
 // route        PATCH /api/documents/templates/:id/disable

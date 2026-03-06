@@ -39,6 +39,7 @@ jest.unstable_mockModule("@/services/notification-service.js", () => ({
   deleteAllNotifications: mockDeleteAllNotifications,
   getUnreadCount: mockGetUnreadCount,
   getNotificationStats: mockGetNotificationStats,
+  fireWebPushIfEnabled: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Mock app error

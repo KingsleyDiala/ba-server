@@ -56,14 +56,17 @@ async function updateKostenvoranschlagTemplate() {
       return;
     }
 
-    console.log(`✅ Found existing template: ${existingTemplate.name} (ID: ${existingTemplate.id})`);
+    console.log(
+      `✅ Found existing template: ${existingTemplate.name} (ID: ${existingTemplate.id})`
+    );
 
     // Update the main template content
     await prisma.documentTemplate.update({
       where: { id: existingTemplate.id },
       data: {
         template_content: newTemplateContent,
-        description: "Kostenvoranschlag für die komplette Fahrschulausbildung - Dynamisch aus Preisliste",
+        description:
+          "Kostenvoranschlag für die komplette Fahrschulausbildung - Dynamisch aus Preisliste",
       },
     });
 
@@ -110,7 +113,6 @@ async function updateKostenvoranschlagTemplate() {
     console.log("   - Training hours from TrainingHours configuration");
     console.log("   - Categories: Fees, Theory, Practice, Special Trips, Exams, Materials");
     console.log("   - Automatic VAT calculation");
-
   } catch (error) {
     console.error("❌ Error updating Kostenvoranschlag template:", error);
     throw error;

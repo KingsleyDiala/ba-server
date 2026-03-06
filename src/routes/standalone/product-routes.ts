@@ -11,7 +11,7 @@ import {
   updateCategoryController,
   deleteCategoryController,
 } from "@/controllers/standalone/product-controller.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createProductValidatorMiddleware,
@@ -26,7 +26,6 @@ const productRoutes = express.Router();
 
 // Fields allowed for product create
 const createProductFields = [
-  "business_id",
   "name",
   "description",
   "unit_price",
@@ -42,7 +41,6 @@ const createProductFields = [
 
 // Fields allowed for product update (business_id required for validation)
 const updateProductFields = [
-  "business_id",
   "name",
   "description",
   "unit_price",
@@ -58,25 +56,25 @@ const updateProductFields = [
 ];
 
 // Fields for delete
-const deleteProductFields = ["ids", "business_id"];
+const deleteProductFields = ["ids"];
 
 // Fields allowed for category create
-const createCategoryFields = ["business_id", "name", "description", "parent_id"];
+const createCategoryFields = ["name", "description", "parent_id"];
 
 // Fields allowed for category update
-const updateCategoryFields = ["business_id", "name", "description", "parent_id"];
+const updateCategoryFields = ["name", "description", "parent_id"];
 
 // ============================================================
 // Category Routes (must be before :id routes)
 // ============================================================
 
 // GET /products/categories - List all categories
-productRoutes.get("/categories", authenticateAccount, getCategoriesController);
+productRoutes.get("/categories", getCategoriesController);
 
 // POST /products/categories - Create a new category
 productRoutes.post(
   "/categories",
-  authenticateAccount,
+
   validateExactFields(createCategoryFields),
   createCategoryValidatorMiddleware,
   auditLogMiddleware("ProductCategory"),
@@ -84,12 +82,12 @@ productRoutes.post(
 );
 
 // GET /products/categories/:id - Get a single category
-productRoutes.get("/categories/:id", authenticateAccount, getCategoryController);
+productRoutes.get("/categories/:id", getCategoryController);
 
 // PATCH /products/categories/:id - Update a category
 productRoutes.patch(
   "/categories/:id",
-  authenticateAccount,
+
   validateExactFields(updateCategoryFields),
   updateCategoryValidatorMiddleware,
   auditLogMiddleware("ProductCategory"),
@@ -99,7 +97,7 @@ productRoutes.patch(
 // DELETE /products/categories/:id - Delete a category
 productRoutes.delete(
   "/categories/:id",
-  authenticateAccount,
+
   auditLogMiddleware("ProductCategory"),
   deleteCategoryController
 );
@@ -109,12 +107,12 @@ productRoutes.delete(
 // ============================================================
 
 // GET /products - List all products for a business
-productRoutes.get("/", authenticateAccount, getProductsController);
+productRoutes.get("/", getProductsController);
 
 // POST /products - Create a new product
 productRoutes.post(
   "/",
-  authenticateAccount,
+
   validateExactFields(createProductFields),
   createProductValidatorMiddleware,
   auditLogMiddleware("Product"),
@@ -124,7 +122,7 @@ productRoutes.post(
 // DELETE /products - Soft delete multiple products
 productRoutes.delete(
   "/",
-  authenticateAccount,
+
   validateExactFields(deleteProductFields),
   deleteProductsValidatorMiddleware,
   auditLogMiddleware("Product"),
@@ -132,12 +130,12 @@ productRoutes.delete(
 );
 
 // GET /products/:id - Get a single product
-productRoutes.get("/:id", authenticateAccount, getProductController);
+productRoutes.get("/:id", getProductController);
 
 // PATCH /products/:id - Update a product
 productRoutes.patch(
   "/:id",
-  authenticateAccount,
+
   validateExactFields(updateProductFields),
   updateProductValidatorMiddleware,
   auditLogMiddleware("Product"),

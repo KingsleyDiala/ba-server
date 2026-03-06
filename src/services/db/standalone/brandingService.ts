@@ -303,6 +303,103 @@ export async function updatePaymentSettingsService(
   return settings;
 }
 
+/**
+ * Test Stripe connection using provided keys or stored credentials
+ */
+export async function testStripeConnectionService(
+  businessId: string,
+  providedSecretKey?: string
+): Promise<{ connected: boolean; error?: string }> {
+  let secretKey = providedSecretKey;
+
+  // Fall back to stored key if not provided
+  if (!secretKey) {
+    const settings = await prisma.businessPaymentSettings.findUnique({
+      where: { business_id: businessId },
+    });
+
+    if (!settings?.stripe_secret_key_encrypted) {
+      return { connected: false, error: "No Stripe secret key configured" };
+    }
+
+    const { decrypt } = await import("../../../utils/crypto-utils.js");
+    secretKey = decrypt(settings.stripe_secret_key_encrypted);
+  }
+
+  try {
+    const Stripe = (await import("stripe")).default;
+    const stripe = new Stripe(secretKey);
+
+    await stripe.balance.retrieve();
+
+    return { connected: true };
+  } catch (error: any) {
+    logger.warn(`Stripe connection test failed for business ${businessId}: ${error.message}`);
+    return { connected: false, error: error.message };
+  }
+}
+
+/**
+ * Test PayPal connection using provided keys or stored credentials
+ */
+export async function testPayPalConnectionService(
+  businessId: string,
+  providedClientId?: string,
+  providedSecret?: string,
+  providedMode?: string
+): Promise<{ connected: boolean; error?: string }> {
+  let clientId = providedClientId;
+  let clientSecret = providedSecret;
+  let mode = providedMode;
+
+  // Fall back to stored credentials if not provided
+  if (!clientId || !clientSecret) {
+    const settings = await prisma.businessPaymentSettings.findUnique({
+      where: { business_id: businessId },
+    });
+
+    if (!clientId) clientId = settings?.paypal_client_id || undefined;
+    if (!clientSecret && settings?.paypal_secret_encrypted) {
+      const { decrypt } = await import("../../../utils/crypto-utils.js");
+      clientSecret = decrypt(settings.paypal_secret_encrypted);
+    }
+    if (!mode) mode = settings?.paypal_mode || "sandbox";
+  }
+
+  if (!clientId || !clientSecret) {
+    return { connected: false, error: "No PayPal credentials configured" };
+  }
+
+  mode = mode || "sandbox";
+
+  try {
+    const baseUrl =
+      mode === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+
+    const authResponse = await fetch(`${baseUrl}/v1/oauth2/token`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
+      },
+      body: "grant_type=client_credentials",
+    });
+
+    if (authResponse.ok) {
+      return { connected: true };
+    }
+
+    const errorData = await authResponse.json().catch(() => ({}));
+    return {
+      connected: false,
+      error: (errorData as any).error_description || "Authentication failed",
+    };
+  } catch (error: any) {
+    logger.warn(`PayPal connection test failed for business ${businessId}: ${error.message}`);
+    return { connected: false, error: error.message };
+  }
+}
+
 export default {
   getBrandingService,
   upsertBrandingService,
@@ -310,4 +407,6 @@ export default {
   removeLogoService,
   getPaymentSettingsService,
   updatePaymentSettingsService,
+  testStripeConnectionService,
+  testPayPalConnectionService,
 };

@@ -2,6 +2,7 @@ import { Prisma, Business, BusinessStatus } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, ConflictError, NotFoundError } from "@/middleware/appError.js";
 import { createServiceMessages, serviceMessages } from "@/utils/service-translation-helper.js";
+import { logger } from "@/utils/logger.js";
 
 // ============================================================
 // Types
@@ -118,6 +119,37 @@ export async function getAllBusinessesService(
   ]);
 
   return { data, total };
+}
+
+/**
+ * Get the current (first active) business.
+ * This system is single-tenant so there is only one business.
+ * Auto-creates a default business if none exists.
+ */
+export async function getCurrentBusinessService(_language?: string): Promise<Business> {
+  let business = await prisma.business.findFirst({
+    where: {
+      deleted_at: null,
+      status: "ACTIVE",
+    },
+    include: businessInclude,
+    orderBy: { created_at: "asc" },
+  });
+
+  if (!business) {
+    // Auto-create a default business for single-tenant setup
+    business = await prisma.business.create({
+      data: {
+        name: "Mein Unternehmen",
+        email: "info@example.de",
+        status: "ACTIVE",
+      },
+      include: businessInclude,
+    });
+    logger.info(`[Business] Auto-created default business: ${business.id}`);
+  }
+
+  return business;
 }
 
 /**

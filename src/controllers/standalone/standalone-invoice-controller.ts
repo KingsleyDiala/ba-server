@@ -1,5 +1,6 @@
-import { RequestHandler, Request, Response } from "express";
+import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { getBusinessId } from "@/middleware/resolve-business-middleware.js";
 import {
   getAllInvoicesService,
   getInvoiceService,
@@ -18,64 +19,18 @@ import {
 } from "@/utils/response-translation-helper.js";
 import { StandaloneInvoiceStatus } from "@prisma/client";
 
-// ============================================================
-// Helper Functions
-// ============================================================
-
-/**
- * Validate and extract business_id from query parameters
- * Throws BadRequestError if business_id is missing
- */
-function validateBusinessIdFromQuery(req: Request, res: Response, language: string): string | null {
-  const { business_id } = req.query;
-  const { tError } = createTranslationHelpers(language);
-
-  if (!business_id) {
-    res.status(400).json({
-      success: false,
-      message: tError("validation.field_required", { field: "business_id" }),
-    });
-    return null;
-  }
-
-  return business_id as string;
-}
-
-/**
- * Validate and extract business_id from request body
- * Throws BadRequestError if business_id is missing
- */
-function validateBusinessIdFromBody(req: Request, res: Response, language: string): string | null {
-  const { business_id } = req.body;
-  const { tError } = createTranslationHelpers(language);
-
-  if (!business_id) {
-    res.status(400).json({
-      success: false,
-      message: tError("validation.field_required", { field: "business_id" }),
-    });
-    return null;
-  }
-
-  return business_id as string;
-}
-
 /**
  * Get all invoices for a business
  */
 export const getInvoicesController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
+    const businessId = getBusinessId(req);
     const { search, status, customer_id, from_date, to_date, limit, offset } = req.query;
-
-    const business_id = validateBusinessIdFromQuery(req, res, language);
-    if (!business_id) {
-      return;
-    }
 
     const result = await getAllInvoicesService(
       {
-        business_id,
+        business_id: businessId,
         search: search as string | undefined,
         status: status as StandaloneInvoiceStatus | undefined,
         customer_id: customer_id as string | undefined,
@@ -104,13 +59,9 @@ export const getInvoiceController: RequestHandler = asyncHandler(async (req, res
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
+    const businessId = getBusinessId(req);
 
-    const business_id = validateBusinessIdFromQuery(req, res, language);
-    if (!business_id) {
-      return;
-    }
-
-    const invoice = await getInvoiceService(id, business_id, language);
+    const invoice = await getInvoiceService(id, businessId, language);
 
     res.status(200).json({
       success: true,
@@ -127,8 +78,9 @@ export const getInvoiceController: RequestHandler = asyncHandler(async (req, res
 export const createInvoiceController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
+    const businessId = getBusinessId(req);
 
-    const invoice = await createInvoiceService(req.body, language);
+    const invoice = await createInvoiceService({ ...req.body, business_id: businessId }, language);
 
     res.status(201).json({
       success: true,
@@ -146,14 +98,10 @@ export const updateInvoiceController: RequestHandler = asyncHandler(async (req, 
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-    const { business_id: _bodyBusinessId, ...updateData } = req.body;
+    const businessId = getBusinessId(req);
+    const { business_id: _ignored, ...updateData } = req.body;
 
-    const business_id = validateBusinessIdFromBody(req, res, language);
-    if (!business_id) {
-      return;
-    }
-
-    const invoice = await updateInvoiceService(id, business_id, updateData, language);
+    const invoice = await updateInvoiceService(id, businessId, updateData, language);
 
     res.status(200).json({
       success: true,
@@ -173,14 +121,10 @@ export const sendInvoiceController: RequestHandler = asyncHandler(async (req, re
     const language = getLanguageFromReq(req);
     const { tSuccess } = createTranslationHelpers(language);
     const { id } = req.params;
+    const businessId = getBusinessId(req);
     const { email } = req.body;
 
-    const business_id = validateBusinessIdFromBody(req, res, language);
-    if (!business_id) {
-      return;
-    }
-
-    const invoice = await sendInvoiceService(id, business_id, language, email);
+    const invoice = await sendInvoiceService(id, businessId, language, email);
 
     res.status(200).json({
       success: true,
@@ -199,16 +143,12 @@ export const markInvoicePaidController: RequestHandler = asyncHandler(async (req
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
+    const businessId = getBusinessId(req);
     const { payment_method, payment_reference, amount } = req.body;
-
-    const business_id = validateBusinessIdFromBody(req, res, language);
-    if (!business_id) {
-      return;
-    }
 
     const invoice = await markInvoicePaidService(
       id,
-      business_id,
+      businessId,
       { payment_method, payment_reference, amount },
       language
     );
@@ -229,14 +169,10 @@ export const voidInvoiceController: RequestHandler = asyncHandler(async (req, re
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
+    const businessId = getBusinessId(req);
     const { reason } = req.body;
 
-    const business_id = validateBusinessIdFromBody(req, res, language);
-    if (!business_id) {
-      return;
-    }
-
-    const invoice = await voidInvoiceService(id, business_id, reason, language);
+    const invoice = await voidInvoiceService(id, businessId, reason, language);
 
     res.status(200).json({
       success: true,
@@ -253,14 +189,10 @@ export const voidInvoiceController: RequestHandler = asyncHandler(async (req, re
 export const deleteInvoicesController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
+    const businessId = getBusinessId(req);
     const { ids } = req.body;
 
-    const business_id = validateBusinessIdFromBody(req, res, language);
-    if (!business_id) {
-      return;
-    }
-
-    const result = await deleteInvoicesService(ids, business_id, language);
+    const result = await deleteInvoicesService(ids, businessId, language);
 
     res.status(200).json({
       success: true,
@@ -277,13 +209,9 @@ export const deleteInvoicesController: RequestHandler = asyncHandler(async (req,
 export const getInvoiceStatsController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
+    const businessId = getBusinessId(req);
 
-    const business_id = validateBusinessIdFromQuery(req, res, language);
-    if (!business_id) {
-      return;
-    }
-
-    const stats = await getInvoiceStatsService(business_id, language);
+    const stats = await getInvoiceStatsService(businessId, language);
 
     res.status(200).json({
       success: true,
@@ -301,15 +229,10 @@ export const getInvoicePdfController: RequestHandler = asyncHandler(async (req, 
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-
-    const business_id = validateBusinessIdFromQuery(req, res, language);
-    if (!business_id) {
-      return;
-    }
+    const businessId = getBusinessId(req);
 
     // Verify invoice exists and belongs to the business using the service layer
-    // This throws NotFoundError if invoice doesn't exist
-    const invoice = await getInvoiceService(id, business_id, language);
+    const invoice = await getInvoiceService(id, businessId, language);
 
     // Generate PDF
     const pdfBuffer = await getStandaloneInvoicePDFService(id);

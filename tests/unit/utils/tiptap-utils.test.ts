@@ -623,7 +623,7 @@ describe("TipTap Utils", () => {
       };
 
       const result = processTipTapTemplate(doc, {});
-      expect(result).toBe("<p></p>");
+      expect(result).toBe("<p><br></p>");
     });
   });
 });

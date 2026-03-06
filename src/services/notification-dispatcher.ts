@@ -23,6 +23,8 @@ import {
   NotificationChannel as PreferenceChannel,
 } from "./notification-preference-service.js";
 import { sendPushNotification, PushNotificationData } from "./push-notification-service.js";
+import { sendWebPushNotification, WebPushPayload } from "./web-push-service.js";
+import { mapScreenToWebUrl } from "@/utils/web-push-url-mapper.js";
 
 // ============================================================
 // Types
@@ -111,6 +113,7 @@ export interface DispatchResult {
 
 /**
  * Handle push notification channel
+ * Sends to BOTH mobile (Expo) and web (VAPID) push in parallel
  */
 async function handlePushChannel(
   accountId: string,
@@ -118,7 +121,7 @@ async function handlePushChannel(
   event: NotificationEventType
 ): Promise<ChannelResult> {
   try {
-    // Build push notification data
+    // Build Expo push notification data (mobile)
     const pushData: PushNotificationData = {
       title: data.title || "",
       body: data.body || "",
@@ -130,12 +133,52 @@ async function handlePushChannel(
       },
     };
 
-    const result = await sendPushNotification(accountId, pushData);
+    // Build web push payload (browser)
+    const webUrl = mapScreenToWebUrl(data.screen, data.entityType, data.entityId);
+    const webPayload: WebPushPayload = {
+      title: data.title || "",
+      body: data.body || "",
+      icon: "/android-chrome-192x192.png",
+      tag: `${event.toLowerCase()}-${data.entityId || "general"}`,
+      data: {
+        type: event.toLowerCase(),
+        entityType: data.entityType,
+        entityId: data.entityId,
+        url: webUrl,
+      },
+    };
+
+    // Send to BOTH mobile (Expo) and web (VAPID) in parallel
+    const [mobileResult, webResult] = await Promise.allSettled([
+      sendPushNotification(accountId, pushData),
+      sendWebPushNotification(accountId, webPayload),
+    ]);
+
+    const mobileSuccess = mobileResult.status === "fulfilled" && mobileResult.value.success;
+    const webSuccess = webResult.status === "fulfilled" && webResult.value.success;
+
+    const errors: string[] = [];
+    if (!mobileSuccess) {
+      if (mobileResult.status === "rejected") {
+        const reason = mobileResult.reason;
+        errors.push(`mobile: ${reason instanceof Error ? reason.message : "Unknown error"}`);
+      } else if (mobileResult.value.error) {
+        errors.push(`mobile: ${mobileResult.value.error}`);
+      }
+    }
+    if (!webSuccess) {
+      if (webResult.status === "rejected") {
+        const reason = webResult.reason;
+        errors.push(`web: ${reason instanceof Error ? reason.message : "Unknown error"}`);
+      } else if (webResult.value.error) {
+        errors.push(`web: ${webResult.value.error}`);
+      }
+    }
 
     return {
-      sent: result.success,
-      error: result.error,
-      messageId: result.ticketId,
+      sent: mobileSuccess || webSuccess,
+      error: errors.length > 0 ? errors.join("; ") : undefined,
+      messageId: mobileResult.status === "fulfilled" ? mobileResult.value.ticketId : undefined,
     };
   } catch (error) {
     logger.error("Push notification handler failed", {

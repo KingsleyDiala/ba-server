@@ -259,8 +259,9 @@ export const handleJiraWebhook = expressAsyncHandler(async (req: Request, res: R
   const webhookSecret = process.env.JIRA_WEBHOOK_SECRET;
 
   // Validate webhook secret if configured using timing-safe comparison
+  // Accepts secret via query parameter (?secret=xxx) since Jira Cloud webhooks don't support custom headers
   if (webhookSecret) {
-    const providedSecret = (req.headers["x-jira-webhook-secret"] as string) || "";
+    const providedSecret = (req.query.secret as string) || "";
     const secretBuffer = Buffer.from(webhookSecret);
     const providedBuffer = Buffer.from(providedSecret);
 

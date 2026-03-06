@@ -117,7 +117,9 @@ async function seedStudentAndInstructorAccounts() {
         success: true,
       });
 
-      console.log(`   ✅ Created account for student: ${student.first_name} ${student.last_name} (${student.email})`);
+      console.log(
+        `   ✅ Created account for student: ${student.first_name} ${student.last_name} (${student.email})`
+      );
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
       results.push({
@@ -132,7 +134,9 @@ async function seedStudentAndInstructorAccounts() {
     }
   }
 
-  console.log(`\n   Students summary: ${studentsCreated} created, ${studentsSkipped} skipped (already exist)\n`);
+  console.log(
+    `\n   Students summary: ${studentsCreated} created, ${studentsSkipped} skipped (already exist)\n`
+  );
 
   // ============================================
   // PROCESS INSTRUCTORS
@@ -203,7 +207,9 @@ async function seedStudentAndInstructorAccounts() {
         success: true,
       });
 
-      console.log(`   ✅ Created account for instructor: ${instructor.first_name} ${instructor.last_name} (${instructor.email})`);
+      console.log(
+        `   ✅ Created account for instructor: ${instructor.first_name} ${instructor.last_name} (${instructor.email})`
+      );
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
       results.push({
@@ -214,11 +220,15 @@ async function seedStudentAndInstructorAccounts() {
         success: false,
         error: errorMessage,
       });
-      console.error(`   ❌ Failed to create account for instructor ${instructor.id}: ${errorMessage}`);
+      console.error(
+        `   ❌ Failed to create account for instructor ${instructor.id}: ${errorMessage}`
+      );
     }
   }
 
-  console.log(`\n   Instructors summary: ${instructorsCreated} created, ${instructorsSkipped} skipped (already exist)\n`);
+  console.log(
+    `\n   Instructors summary: ${instructorsCreated} created, ${instructorsSkipped} skipped (already exist)\n`
+  );
 
   // ============================================
   // FINAL SUMMARY

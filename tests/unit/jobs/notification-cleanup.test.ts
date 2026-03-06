@@ -7,6 +7,7 @@ jest.unstable_mockModule("@/services/notification-service.js", () => ({
   __esModule: true,
   cleanupExpiredNotifications: mockCleanupExpiredNotifications,
   createNotification: jest.fn(),
+  fireWebPushIfEnabled: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Mock session service

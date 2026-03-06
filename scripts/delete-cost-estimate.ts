@@ -5,8 +5,8 @@ async function deleteKostenvoranschlag() {
   const student = await prisma.student.findFirst({
     where: {
       first_name: "Thomas",
-      last_name: "Müller"
-    }
+      last_name: "Müller",
+    },
   });
 
   if (!student) {
@@ -25,11 +25,11 @@ async function deleteKostenvoranschlag() {
       id: true,
       document_type: true,
       document_name: true,
-    }
+    },
   });
 
   console.log("\nAll documents for this student:");
-  allDocs.forEach((d) => {
+  allDocs.forEach(d => {
     console.log(`  - ${d.document_type}: ${d.document_name} (ID: ${d.id})`);
   });
   console.log("");
@@ -39,8 +39,8 @@ async function deleteKostenvoranschlag() {
   let doc = await prisma.studentDocument.findFirst({
     where: {
       student_id: student.id,
-      document_type: "COST_ESTIMATE"
-    }
+      document_type: "COST_ESTIMATE",
+    },
   });
 
   // Fallback to KOSTENVORANSCHLAG if not found
@@ -48,8 +48,8 @@ async function deleteKostenvoranschlag() {
     doc = await prisma.studentDocument.findFirst({
       where: {
         student_id: student.id,
-        document_name: { contains: "Kostenvoranschlag" }
-      }
+        document_name: { contains: "Kostenvoranschlag" },
+      },
     });
   }
 
@@ -62,7 +62,7 @@ async function deleteKostenvoranschlag() {
 
   // Delete the document
   await prisma.studentDocument.delete({
-    where: { id: doc.id }
+    where: { id: doc.id },
   });
 
   console.log("✅ Deleted COST_ESTIMATE document successfully");

@@ -48,10 +48,10 @@ async function main() {
   console.log("\n🔍 Checking for drivingSchool placeholder in rendered HTML...\n");
 
   const hasDrivingSchoolType = renderedContent.includes('data-type="drivingSchool"');
-  console.log("Contains data-type=\"drivingSchool\":", hasDrivingSchoolType);
+  console.log('Contains data-type="drivingSchool":', hasDrivingSchoolType);
 
   const hasSignaturePlaceholderClass = renderedContent.includes('class="signature-placeholder"');
-  console.log("Contains class=\"signature-placeholder\":", hasSignaturePlaceholderClass);
+  console.log('Contains class="signature-placeholder":', hasSignaturePlaceholderClass);
 
   // Test the regex
   const placeholderRegex =

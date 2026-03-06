@@ -229,7 +229,7 @@ async function updateBenefactor(
   }
 
   // Extract relation arrays before spreading scalar data
-  const { branch_ids, payment_method_ids, students, ...safeData } = data;
+  const { branch_ids, payment_method_ids, students: _students, ...safeData } = data;
 
   const record = await prisma.benefactor.update({
     where: { id: id },
@@ -348,9 +348,15 @@ async function checkBenefactorExist({
   email?: string;
 }): Promise<boolean> {
   const conditions: Prisma.BenefactorWhereInput[] = [];
-  if (id !== undefined) conditions.push({ id });
-  if (email !== undefined) conditions.push({ email });
-  if (conditions.length === 0) return false;
+  if (id !== undefined) {
+    conditions.push({ id });
+  }
+  if (email !== undefined) {
+    conditions.push({ email });
+  }
+  if (conditions.length === 0) {
+    return false;
+  }
 
   const record = await prisma.benefactor.findFirst({
     where: {

@@ -220,6 +220,8 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
     },
     custom: (key: string, options?: any) => `${key}${options ? ` (${JSON.stringify(options)})` : ""}`,
   }),
+
+  serviceMessages: {} as any,
 }));
 
 // Mock document validation helper

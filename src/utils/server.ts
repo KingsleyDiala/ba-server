@@ -7,6 +7,10 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { customLimiter, globalLimiter, authLimiter } from "@/middleware/rateLimiterMiddlware.js";
 import { setupI18n } from "@/middleware/i18n-middleware.js";
+import swaggerUi from "swagger-ui-express";
+import { readFileSync, existsSync } from "fs";
+import { fileURLToPath } from "url";
+import path from "path";
 import accountRoutes from "@/routes/account-routes.js";
 import twoFactorRoutes from "@/routes/two-factor-routes.js";
 import adminRoutes from "@/routes/admin-routes.js";
@@ -74,6 +78,7 @@ import { handleWebhook } from "@/controllers/stripe-controller.js";
 import standaloneRoutes from "@/routes/standalone/index.js";
 import emailRoutes from "@/routes/email-routes.js";
 import qrAttendanceRoutes from "@/routes/fahrschule/qrAttendanceRoutes.js";
+import webPushRoutes from "@/routes/web-push-routes.js";
 
 export function createServer() {
   // Environment variables are loaded by @/config/env.ts (imported at top of file)
@@ -139,6 +144,36 @@ export function createServer() {
   app.use(express.json({ limit: "10mb" }));
   // ...other middleware
 
+  // Swagger API Documentation (disabled in production for security)
+  if (process.env.NODE_ENV !== "production") {
+    const __filename = fileURLToPath(import.meta.url);
+    const __dirname = path.dirname(__filename);
+    const swaggerPath = path.resolve(__dirname, "../../swagger-output.json");
+
+    if (existsSync(swaggerPath)) {
+      const swaggerDocument = JSON.parse(readFileSync(swaggerPath, "utf-8"));
+      app.use(
+        "/api-docs",
+        swaggerUi.serve,
+        swaggerUi.setup(swaggerDocument, {
+          customCss: ".swagger-ui .topbar { display: none }",
+          customSiteTitle: "BABM API Documentation",
+          swaggerOptions: {
+            persistAuthorization: true,
+            docExpansion: "none",
+            filter: true,
+            tagsSorter: "alpha",
+            operationsSorter: "alpha",
+          },
+        })
+      );
+      // Serve raw spec for programmatic access
+      app.get("/api-docs.json", (_req, res) => {
+        res.json(swaggerDocument);
+      });
+    }
+  }
+
   // Authentication Routes (Account-based only) - Apply auth limiter for security
   app.use("/api/v1/accounts", authLimiter, accountRoutes);
   app.use("/api/v1/2fa", twoFactorRoutes);
@@ -160,6 +195,7 @@ export function createServer() {
   app.use("/api/v1/document-sign-sessions", customLimiter, documentSignSessionRoutes);
   app.use("/api/v1/audit", customLimiter, auditRoutes);
   app.use("/api/v1/notifications", customLimiter, notificationRoutes);
+  app.use("/api/v1/web-push", customLimiter, webPushRoutes);
 
   // Fahrschule Routes
   app.use("/api/v1/fahrschule/students", customLimiter, studentRoutes);

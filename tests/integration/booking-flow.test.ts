@@ -188,6 +188,7 @@ jest.unstable_mockModule("../../src/services/notification-service.js", () => ({
   createNotification: jest.fn().mockResolvedValue({ id: "notification-1" }),
   createBookingApprovedNotification: jest.fn().mockResolvedValue({ id: "notification-1" }),
   createBookingCancelledNotification: jest.fn().mockResolvedValue({ id: "notification-1" }),
+  fireWebPushIfEnabled: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.unstable_mockModule("../../src/services/db/fahrschule/appointmentInvoiceService.js", () => ({

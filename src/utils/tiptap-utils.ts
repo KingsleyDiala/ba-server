@@ -104,7 +104,21 @@ export function processTipTapTemplate(
 
   // Process Handlebars template with variables
   const template = Handlebars.compile(html);
-  return template(variables);
+  let rendered = template(variables);
+
+  // Clean up empty table rows left by Handlebars {{#each}}/{{/each}} and {{#if}}/{{/if}} control tags.
+  // These tags are placed in dedicated <tr><td colspan="N"><p></p></td></tr> rows which become
+  // empty after Handlebars processing. Remove them to avoid blank rows in tables.
+  rendered = rendered.replace(
+    /<tr>\s*<td[^>]*>\s*(?:<p[^>]*>\s*<\/p>|<p[^>]*>\s*<br\s*\/?>\s*<\/p>)\s*<\/td>\s*<\/tr>/gi,
+    ""
+  );
+
+  // Clean up truly empty paragraphs left by Handlebars control tags ({{#if}}/{{/if}}, {{#each}}/{{/each}}).
+  // Intentional TipTap spacer paragraphs contain <br> and are NOT matched by this regex.
+  rendered = rendered.replace(/<p[^>]*>\s*<\/p>/g, "");
+
+  return rendered;
 }
 
 /**
@@ -131,9 +145,12 @@ function convertNodeToHTML(node: TipTapNode): string {
     case "doc":
       return convertNodesToHTML(node.content || []);
 
-    case "paragraph":
+    case "paragraph": {
       const paragraphContent = convertNodesToHTML(node.content || []);
-      return `<p${getAlignmentStyle(node.attrs?.textAlign)}>${paragraphContent}</p>`;
+      // Empty paragraphs need <br> to preserve line breaks (matches TipTap editor behavior)
+      const inner = paragraphContent || "<br>";
+      return `<p${getAlignmentStyle(node.attrs?.textAlign)}>${inner}</p>`;
+    }
 
     case "heading":
       const level = node.attrs?.level || 1;
@@ -174,6 +191,39 @@ function convertNodeToHTML(node: TipTapNode): string {
     case "codeBlock":
       const codeContent = convertNodesToHTML(node.content || []);
       return `<pre><code>${codeContent}</code></pre>`;
+
+    case "table": {
+      const tableContent = convertNodesToHTML(node.content || []);
+      return `<table>${tableContent}</table>`;
+    }
+
+    case "tableRow": {
+      const rowContent = convertNodesToHTML(node.content || []);
+      return `<tr>${rowContent}</tr>`;
+    }
+
+    case "tableHeader": {
+      const colspan = node.attrs?.colspan || 1;
+      const rowspan = node.attrs?.rowspan || 1;
+      const colwidth = node.attrs?.colwidth;
+      const widthStyle = colwidth ? ` style="width: ${colwidth[0]}px"` : "";
+      const spanAttrs =
+        (colspan > 1 ? ` colspan="${colspan}"` : "") + (rowspan > 1 ? ` rowspan="${rowspan}"` : "");
+      const thContent = convertNodesToHTML(node.content || []);
+      return `<th${spanAttrs}${widthStyle}>${thContent}</th>`;
+    }
+
+    case "tableCell": {
+      const cellColspan = node.attrs?.colspan || 1;
+      const cellRowspan = node.attrs?.rowspan || 1;
+      const cellColwidth = node.attrs?.colwidth;
+      const cellWidthStyle = cellColwidth ? ` style="width: ${cellColwidth[0]}px"` : "";
+      const cellSpanAttrs =
+        (cellColspan > 1 ? ` colspan="${cellColspan}"` : "") +
+        (cellRowspan > 1 ? ` rowspan="${cellRowspan}"` : "");
+      const cellContent = convertNodesToHTML(node.content || []);
+      return `<td${cellSpanAttrs}${cellWidthStyle}>${cellContent}</td>`;
+    }
 
     case "horizontalRule":
       return "<hr>";

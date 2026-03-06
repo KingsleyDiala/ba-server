@@ -52,6 +52,7 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
 const mockSendPushNotification = jest.fn().mockResolvedValue(undefined);
 jest.unstable_mockModule("../../../../../src/services/push-notification-service.js", () => ({
   sendPushNotification: mockSendPushNotification,
+  fireWebPushIfEnabled: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Mock notification service

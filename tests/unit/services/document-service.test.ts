@@ -200,6 +200,7 @@ jest.unstable_mockModule("../../../src/utils/tiptap-utils.js", () => ({
 jest.unstable_mockModule("../../../src/utils/pdf-generator.js", () => ({
   generateDocumentPDF: jest.fn().mockResolvedValue(Buffer.from("PDF content")),
   generatePreviewPDF: jest.fn().mockResolvedValue(Buffer.from("Preview PDF")),
+  generatePreviewHTML: jest.fn().mockResolvedValue("<html><body>Preview</body></html>"),
 }));
 
 // Mock format date
@@ -235,6 +236,7 @@ jest.unstable_mockModule("../../../src/utils/document-translations.js", () => ({
 // Mock notification service
 jest.unstable_mockModule("../../../src/services/notification-service.js", () => ({
   createNotification: jest.fn().mockResolvedValue({ id: "notif-1" }),
+  fireWebPushIfEnabled: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Mock notification templates

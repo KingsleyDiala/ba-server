@@ -16,6 +16,17 @@ jest.unstable_mockModule("../../../src/services/push-notification-service.js", (
   sendPushNotification: mockSendPushNotification,
 }));
 
+// Mock web-push-service (browser VAPID push)
+const mockSendWebPushNotification = jest.fn();
+
+jest.unstable_mockModule("../../../src/services/web-push-service.js", () => ({
+  __esModule: true,
+  sendWebPushNotification: mockSendWebPushNotification,
+  sendWebPushToAccount: jest.fn().mockResolvedValue({ success: false, accountId: "test", sentCount: 0 }),
+  getVapidPublicKey: jest.fn().mockReturnValue(null),
+  initVapid: jest.fn(),
+}));
+
 // Mock logger
 jest.unstable_mockModule("../../../src/utils/logger.js", () => ({
   __esModule: true,
@@ -44,11 +55,17 @@ describe("Notification Dispatcher Service", () => {
     jest.clearAllMocks();
     // Default: preferences are enabled
     mockIsNotificationEnabledForChannel.mockResolvedValue(true);
-    // Default: push notification succeeds
+    // Default: mobile push succeeds
     mockSendPushNotification.mockResolvedValue({
       success: true,
       accountId: "test-account",
       ticketId: "ticket-123",
+    });
+    // Default: web push succeeds (no VAPID in tests, but mock returns success)
+    mockSendWebPushNotification.mockResolvedValue({
+      success: true,
+      accountId: "test-account",
+      sentCount: 1,
     });
   });
 
@@ -307,6 +324,12 @@ describe("Notification Dispatcher Service", () => {
           accountId: "account-123",
           error: "No push token",
         });
+        // Both mobile and web must fail for overall push to fail
+        mockSendWebPushNotification.mockResolvedValue({
+          success: false,
+          accountId: "account-123",
+          sentCount: 0,
+        });
 
         const result = await dispatch({
           event: "BOOKING_APPROVED",
@@ -316,7 +339,7 @@ describe("Notification Dispatcher Service", () => {
         });
 
         expect(result.success).toBe(false);
-        expect(result.channels.push?.error).toBe("No push token");
+        expect(result.channels.push?.error).toBe("mobile: No push token");
       });
 
       it("should include event and recipient in result", async () => {
@@ -346,6 +369,7 @@ describe("Notification Dispatcher Service", () => {
       it("should handle push notification errors gracefully", async () => {
         mockIsNotificationEnabledForChannel.mockResolvedValue(true);
         mockSendPushNotification.mockRejectedValue(new Error("Network error"));
+        mockSendWebPushNotification.mockRejectedValueOnce(new Error("Web push failed"));
 
         const result = await dispatch({
           event: "BOOKING_APPROVED",
@@ -355,7 +379,7 @@ describe("Notification Dispatcher Service", () => {
         });
 
         expect(result.channels.push?.sent).toBe(false);
-        expect(result.channels.push?.error).toBe("Network error");
+        expect(result.channels.push?.error).toContain("mobile: Network error");
       });
     });
   });
@@ -385,6 +409,10 @@ describe("Notification Dispatcher Service", () => {
       mockSendPushNotification
         .mockResolvedValueOnce({ success: true, accountId: "account-1" })
         .mockResolvedValueOnce({ success: false, accountId: "account-2", error: "Failed" });
+      // Web push must also fail for account-2 so the overall push channel fails
+      mockSendWebPushNotification
+        .mockResolvedValueOnce({ success: true, accountId: "account-1", sentCount: 1 })
+        .mockResolvedValueOnce({ success: false, accountId: "account-2", sentCount: 0 });
 
       const results = await dispatchBulk(
         "LESSON_REMINDER",
@@ -687,6 +715,7 @@ describe("Notification Dispatcher Service", () => {
     it("should handle non-Error objects thrown by push service", async () => {
       mockIsNotificationEnabledForChannel.mockResolvedValue(true);
       mockSendPushNotification.mockRejectedValue("String error");
+      mockSendWebPushNotification.mockRejectedValueOnce("Web push error");
 
       const result = await dispatch({
         event: "BOOKING_APPROVED",
@@ -696,7 +725,7 @@ describe("Notification Dispatcher Service", () => {
       });
 
       expect(result.channels.push?.sent).toBe(false);
-      expect(result.channels.push?.error).toBe("Unknown error");
+      expect(result.channels.push?.error).toContain("mobile: Unknown error");
     });
 
     it("should include error message from push notification failure", async () => {
@@ -706,6 +735,11 @@ describe("Notification Dispatcher Service", () => {
         accountId: "account-123",
         error: "No push token registered",
       });
+      mockSendWebPushNotification.mockResolvedValueOnce({
+        success: false,
+        accountId: "account-123",
+        sentCount: 0,
+      });
 
       const result = await dispatch({
         event: "BOOKING_APPROVED",
@@ -715,7 +749,7 @@ describe("Notification Dispatcher Service", () => {
       });
 
       expect(result.channels.push?.sent).toBe(false);
-      expect(result.channels.push?.error).toBe("No push token registered");
+      expect(result.channels.push?.error).toBe("mobile: No push token registered");
     });
   });
 

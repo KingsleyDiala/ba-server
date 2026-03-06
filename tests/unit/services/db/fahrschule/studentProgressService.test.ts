@@ -47,6 +47,8 @@ jest.unstable_mockModule("../../../../../src/utils/service-translation-helper.js
       recordNotFound: (entity: string) => `${entity} not found`,
     },
   }),
+
+  serviceMessages: {} as any,
 }));
 
 // Mock BadRequestError

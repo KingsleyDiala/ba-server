@@ -84,59 +84,155 @@ async function seedPermissions() {
     // ============================================
     { name: "CREATE_USERS", description: "Benutzer erstellen", category: "user_management" },
     { name: "READ_USERS", description: "Benutzerdaten lesen", category: "user_management" },
-    { name: "UPDATE_USERS", description: "Benutzerdaten aktualisieren", category: "user_management" },
+    {
+      name: "UPDATE_USERS",
+      description: "Benutzerdaten aktualisieren",
+      category: "user_management",
+    },
     { name: "DELETE_USERS", description: "Benutzerdaten löschen", category: "user_management" },
     { name: "MANAGE_ROLES", description: "Benutzerrollen verwalten", category: "user_management" },
 
     // ============================================
     // STUDENT MANAGEMENT (Granular CRUD)
     // ============================================
-    { name: "CREATE_STUDENTS", description: "Fahrschüler erstellen", category: "student_management" },
-    { name: "READ_STUDENTS", description: "Fahrschülerdaten lesen", category: "student_management" },
-    { name: "UPDATE_STUDENTS", description: "Fahrschülerdaten aktualisieren", category: "student_management" },
-    { name: "DELETE_STUDENTS", description: "Fahrschülerdaten löschen", category: "student_management" },
+    {
+      name: "CREATE_STUDENTS",
+      description: "Fahrschüler erstellen",
+      category: "student_management",
+    },
+    {
+      name: "READ_STUDENTS",
+      description: "Fahrschülerdaten lesen",
+      category: "student_management",
+    },
+    {
+      name: "UPDATE_STUDENTS",
+      description: "Fahrschülerdaten aktualisieren",
+      category: "student_management",
+    },
+    {
+      name: "DELETE_STUDENTS",
+      description: "Fahrschülerdaten löschen",
+      category: "student_management",
+    },
 
     // ============================================
     // INSTRUCTOR MANAGEMENT (Granular CRUD)
     // ============================================
-    { name: "CREATE_INSTRUCTORS", description: "Fahrlehrer erstellen", category: "instructor_management" },
-    { name: "READ_INSTRUCTORS", description: "Fahrlehrerdaten lesen", category: "instructor_management" },
-    { name: "UPDATE_INSTRUCTORS", description: "Fahrlehrerdaten aktualisieren", category: "instructor_management" },
-    { name: "DELETE_INSTRUCTORS", description: "Fahrlehrerdaten löschen", category: "instructor_management" },
-    { name: "MANAGE_INSTRUCTOR_MOBILE_ACCESS", description: "Mobilen Zugriff von Fahrlehrern verwalten", category: "instructor_management" },
+    {
+      name: "CREATE_INSTRUCTORS",
+      description: "Fahrlehrer erstellen",
+      category: "instructor_management",
+    },
+    {
+      name: "READ_INSTRUCTORS",
+      description: "Fahrlehrerdaten lesen",
+      category: "instructor_management",
+    },
+    {
+      name: "UPDATE_INSTRUCTORS",
+      description: "Fahrlehrerdaten aktualisieren",
+      category: "instructor_management",
+    },
+    {
+      name: "DELETE_INSTRUCTORS",
+      description: "Fahrlehrerdaten löschen",
+      category: "instructor_management",
+    },
+    {
+      name: "MANAGE_INSTRUCTOR_MOBILE_ACCESS",
+      description: "Mobilen Zugriff von Fahrlehrern verwalten",
+      category: "instructor_management",
+    },
 
     // ============================================
     // LESSON MANAGEMENT (Action-based)
     // ============================================
-    { name: "TEACH_LESSONS", description: "Fahrstunden durchführen", category: "lesson_management" },
+    {
+      name: "TEACH_LESSONS",
+      description: "Fahrstunden durchführen",
+      category: "lesson_management",
+    },
     { name: "BOOK_LESSONS", description: "Fahrstunden buchen", category: "lesson_management" },
-    { name: "CANCEL_LESSONS", description: "Fahrstunden stornieren", category: "lesson_management" },
-    { name: "MANAGE_SCHEDULE", description: "Stundenplan verwalten", category: "lesson_management" },
+    {
+      name: "CANCEL_LESSONS",
+      description: "Fahrstunden stornieren",
+      category: "lesson_management",
+    },
+    {
+      name: "MANAGE_SCHEDULE",
+      description: "Stundenplan verwalten",
+      category: "lesson_management",
+    },
 
     // ============================================
     // DOCUMENT MANAGEMENT (Granular CRUD)
     // ============================================
-    { name: "CREATE_DOCUMENTS", description: "Dokumente erstellen", category: "document_management" },
+    {
+      name: "CREATE_DOCUMENTS",
+      description: "Dokumente erstellen",
+      category: "document_management",
+    },
     { name: "READ_DOCUMENTS", description: "Dokumente einsehen", category: "document_management" },
-    { name: "UPDATE_DOCUMENTS", description: "Dokumente aktualisieren", category: "document_management" },
+    {
+      name: "UPDATE_DOCUMENTS",
+      description: "Dokumente aktualisieren",
+      category: "document_management",
+    },
     { name: "DELETE_DOCUMENTS", description: "Dokumente löschen", category: "document_management" },
-    { name: "SIGN_DOCUMENTS", description: "Dokumente unterschreiben", category: "document_management" },
+    {
+      name: "SIGN_DOCUMENTS",
+      description: "Dokumente unterschreiben",
+      category: "document_management",
+    },
 
     // ============================================
     // DOCUMENT TEMPLATES (Granular CRUD)
     // ============================================
-    { name: "CREATE_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen erstellen", category: "document_templates" },
-    { name: "READ_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen lesen", category: "document_templates" },
-    { name: "UPDATE_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen bearbeiten", category: "document_templates" },
-    { name: "DELETE_DOCUMENT_TEMPLATE", description: "Dokumentvorlagen löschen", category: "document_templates" },
+    {
+      name: "CREATE_DOCUMENT_TEMPLATE",
+      description: "Dokumentvorlagen erstellen",
+      category: "document_templates",
+    },
+    {
+      name: "READ_DOCUMENT_TEMPLATE",
+      description: "Dokumentvorlagen lesen",
+      category: "document_templates",
+    },
+    {
+      name: "UPDATE_DOCUMENT_TEMPLATE",
+      description: "Dokumentvorlagen bearbeiten",
+      category: "document_templates",
+    },
+    {
+      name: "DELETE_DOCUMENT_TEMPLATE",
+      description: "Dokumentvorlagen löschen",
+      category: "document_templates",
+    },
 
     // ============================================
     // STUDENT DOCUMENTS (Granular CRUD)
     // ============================================
-    { name: "CREATE_STUDENT_DOCUMENT", description: "Schülerdokumente erstellen", category: "student_documents" },
-    { name: "READ_STUDENT_DOCUMENT", description: "Schülerdokumente lesen", category: "student_documents" },
-    { name: "UPDATE_STUDENT_DOCUMENT", description: "Schülerdokumente bearbeiten", category: "student_documents" },
-    { name: "DELETE_STUDENT_DOCUMENT", description: "Schülerdokumente löschen", category: "student_documents" },
+    {
+      name: "CREATE_STUDENT_DOCUMENT",
+      description: "Schülerdokumente erstellen",
+      category: "student_documents",
+    },
+    {
+      name: "READ_STUDENT_DOCUMENT",
+      description: "Schülerdokumente lesen",
+      category: "student_documents",
+    },
+    {
+      name: "UPDATE_STUDENT_DOCUMENT",
+      description: "Schülerdokumente bearbeiten",
+      category: "student_documents",
+    },
+    {
+      name: "DELETE_STUDENT_DOCUMENT",
+      description: "Schülerdokumente löschen",
+      category: "student_documents",
+    },
 
     // ============================================
     // INVOICES (Granular CRUD)
@@ -150,22 +246,38 @@ async function seedPermissions() {
     // ============================================
     // FINANCIAL REPORTS
     // ============================================
-    { name: "READ_FINANCIAL_REPORTS", description: "Finanzberichte anzeigen", category: "financial_reports" },
+    {
+      name: "READ_FINANCIAL_REPORTS",
+      description: "Finanzberichte anzeigen",
+      category: "financial_reports",
+    },
 
     // ============================================
     // EXAM MANAGEMENT (Action-based)
     // ============================================
     { name: "SCHEDULE_EXAMS", description: "Prüfungen anmelden", category: "exam_management" },
-    { name: "MANAGE_EXAM_RESULTS", description: "Prüfungsergebnisse verwalten", category: "exam_management" },
+    {
+      name: "MANAGE_EXAM_RESULTS",
+      description: "Prüfungsergebnisse verwalten",
+      category: "exam_management",
+    },
 
     // ============================================
     // VEHICLES (Granular CRUD)
     // ============================================
     { name: "CREATE_VEHICLES", description: "Fahrzeuge erstellen", category: "vehicle_management" },
     { name: "READ_VEHICLES", description: "Fahrzeugdaten lesen", category: "vehicle_management" },
-    { name: "UPDATE_VEHICLES", description: "Fahrzeugdaten aktualisieren", category: "vehicle_management" },
+    {
+      name: "UPDATE_VEHICLES",
+      description: "Fahrzeugdaten aktualisieren",
+      category: "vehicle_management",
+    },
     { name: "DELETE_VEHICLES", description: "Fahrzeuge löschen", category: "vehicle_management" },
-    { name: "MANAGE_VEHICLE_ISSUES", description: "Fahrzeugprobleme melden, Wartung und Verfügbarkeit verwalten", category: "vehicle_management" },
+    {
+      name: "MANAGE_VEHICLE_ISSUES",
+      description: "Fahrzeugprobleme melden, Wartung und Verfügbarkeit verwalten",
+      category: "vehicle_management",
+    },
 
     // ============================================
     // REPORTS (Granular CRUD)
@@ -178,42 +290,110 @@ async function seedPermissions() {
     // ============================================
     // AUDIT LOGS
     // ============================================
-    { name: "READ_AUDIT_LOGS", description: "Audit-Logs lesen und abrufen", category: "audit_logs" },
+    {
+      name: "READ_AUDIT_LOGS",
+      description: "Audit-Logs lesen und abrufen",
+      category: "audit_logs",
+    },
 
     // ============================================
     // SYSTEM ADMINISTRATION (Action-based)
     // ============================================
     { name: "MANAGE_SYSTEM", description: "Systemverwaltung", category: "system_administration" },
-    { name: "MANAGE_BRANCHES", description: "Filialen verwalten", category: "system_administration" },
+    {
+      name: "MANAGE_BRANCHES",
+      description: "Filialen verwalten",
+      category: "system_administration",
+    },
     { name: "READ_BRANCHES", description: "Filialen anzeigen", category: "system_administration" },
-    { name: "MANAGE_COMPANY_SETTINGS", description: "Unternehmenseinstellungen verwalten", category: "system_administration" },
-    { name: "MANAGE_FAHRSCHULE", description: "Fahrschule verwalten", category: "system_administration" },
-    { name: "READ_FAHRSCHULE", description: "Fahrschuldaten anzeigen", category: "system_administration" },
-    { name: "MANAGE_NOTIFICATIONS", description: "Benachrichtigungen verwalten", category: "system_administration" },
-    { name: "MANAGE_BOOKINGS", description: "Buchungsanfragen verwalten", category: "lesson_management" },
+    {
+      name: "MANAGE_COMPANY_SETTINGS",
+      description: "Unternehmenseinstellungen verwalten",
+      category: "system_administration",
+    },
+    {
+      name: "MANAGE_FAHRSCHULE",
+      description: "Fahrschule verwalten",
+      category: "system_administration",
+    },
+    {
+      name: "READ_FAHRSCHULE",
+      description: "Fahrschuldaten anzeigen",
+      category: "system_administration",
+    },
+    {
+      name: "MANAGE_NOTIFICATIONS",
+      description: "Benachrichtigungen verwalten",
+      category: "system_administration",
+    },
+    {
+      name: "MANAGE_BOOKINGS",
+      description: "Buchungsanfragen verwalten",
+      category: "lesson_management",
+    },
 
     // ============================================
     // DATA RETENTION
     // ============================================
-    { name: "READ_RETENTION_CONFIGS", description: "Aufbewahrungsrichtlinien anzeigen", category: "data_retention" },
-    { name: "UPDATE_RETENTION_CONFIGS", description: "Aufbewahrungsrichtlinien bearbeiten", category: "data_retention" },
-    { name: "READ_RETENTION_LOGS", description: "Löschprotokolle anzeigen", category: "data_retention" },
-    { name: "RUN_CLEANUP", description: "Datenbereinigung durchführen", category: "data_retention" },
+    {
+      name: "READ_RETENTION_CONFIGS",
+      description: "Aufbewahrungsrichtlinien anzeigen",
+      category: "data_retention",
+    },
+    {
+      name: "UPDATE_RETENTION_CONFIGS",
+      description: "Aufbewahrungsrichtlinien bearbeiten",
+      category: "data_retention",
+    },
+    {
+      name: "READ_RETENTION_LOGS",
+      description: "Löschprotokolle anzeigen",
+      category: "data_retention",
+    },
+    {
+      name: "RUN_CLEANUP",
+      description: "Datenbereinigung durchführen",
+      category: "data_retention",
+    },
 
     // ============================================
     // ANALYTICS
     // ============================================
-    { name: "READ_ANALYTICS", description: "Analysen und Berichte anzeigen", category: "analytics" },
-    { name: "READ_FINANCIAL_ANALYTICS", description: "Finanzanalysen anzeigen", category: "analytics" },
+    {
+      name: "READ_ANALYTICS",
+      description: "Analysen und Berichte anzeigen",
+      category: "analytics",
+    },
+    {
+      name: "READ_FINANCIAL_ANALYTICS",
+      description: "Finanzanalysen anzeigen",
+      category: "analytics",
+    },
     { name: "READ_OWN_ANALYTICS", description: "Eigene Analysen anzeigen", category: "analytics" },
 
     // ============================================
     // COST ESTIMATES (Granular CRUD)
     // ============================================
-    { name: "CREATE_COST_ESTIMATE", description: "Kostenvoranschläge erstellen", category: "cost_estimates" },
-    { name: "READ_COST_ESTIMATE", description: "Kostenvoranschläge anzeigen", category: "cost_estimates" },
-    { name: "UPDATE_COST_ESTIMATE", description: "Kostenvoranschläge bearbeiten", category: "cost_estimates" },
-    { name: "DELETE_COST_ESTIMATE", description: "Kostenvoranschläge löschen", category: "cost_estimates" },
+    {
+      name: "CREATE_COST_ESTIMATE",
+      description: "Kostenvoranschläge erstellen",
+      category: "cost_estimates",
+    },
+    {
+      name: "READ_COST_ESTIMATE",
+      description: "Kostenvoranschläge anzeigen",
+      category: "cost_estimates",
+    },
+    {
+      name: "UPDATE_COST_ESTIMATE",
+      description: "Kostenvoranschläge bearbeiten",
+      category: "cost_estimates",
+    },
+    {
+      name: "DELETE_COST_ESTIMATE",
+      description: "Kostenvoranschläge löschen",
+      category: "cost_estimates",
+    },
 
     // ============================================
     // CONTACTS (Granular CRUD)
@@ -222,20 +402,36 @@ async function seedPermissions() {
     { name: "READ_CONTACTS", description: "Kontakte anzeigen", category: "contacts" },
     { name: "UPDATE_CONTACTS", description: "Kontakte bearbeiten", category: "contacts" },
     { name: "DELETE_CONTACTS", description: "Kontakte löschen", category: "contacts" },
-    { name: "MANAGE_CONTACTS", description: "Kontakteinstellungen verwalten", category: "contacts" },
+    {
+      name: "MANAGE_CONTACTS",
+      description: "Kontakteinstellungen verwalten",
+      category: "contacts",
+    },
 
     // ============================================
     // EMAIL CLIENT
     // ============================================
     { name: "ACCESS_EMAIL", description: "Zugriff auf E-Mail-Client", category: "email" },
     { name: "SEND_EMAIL", description: "E-Mails senden", category: "email" },
-    { name: "MANAGE_EMAIL_ACCOUNTS", description: "E-Mail-Konten verwalten", category: "email_admin" },
-    { name: "MANAGE_EMAIL_TEMPLATES", description: "E-Mail-Vorlagen verwalten", category: "email_templates" },
+    {
+      name: "MANAGE_EMAIL_ACCOUNTS",
+      description: "E-Mail-Konten verwalten",
+      category: "email_admin",
+    },
+    {
+      name: "MANAGE_EMAIL_TEMPLATES",
+      description: "E-Mail-Vorlagen verwalten",
+      category: "email_templates",
+    },
 
     // ============================================
     // LEAVE MANAGEMENT
     // ============================================
-    { name: "APPROVE_LEAVE_REQUESTS", description: "Urlaubsanträge genehmigen oder ablehnen", category: "leave_management" },
+    {
+      name: "APPROVE_LEAVE_REQUESTS",
+      description: "Urlaubsanträge genehmigen oder ablehnen",
+      category: "leave_management",
+    },
   ];
 
   for (const permData of permissions) {
@@ -288,39 +484,87 @@ async function seedRolePermissions() {
       permissions: [
         // Full admin access except system management
         // User Management
-        "CREATE_USERS", "READ_USERS", "UPDATE_USERS", "DELETE_USERS", "MANAGE_ROLES",
+        "CREATE_USERS",
+        "READ_USERS",
+        "UPDATE_USERS",
+        "DELETE_USERS",
+        "MANAGE_ROLES",
         // Student Management
-        "CREATE_STUDENTS", "READ_STUDENTS", "UPDATE_STUDENTS", "DELETE_STUDENTS",
+        "CREATE_STUDENTS",
+        "READ_STUDENTS",
+        "UPDATE_STUDENTS",
+        "DELETE_STUDENTS",
         // Instructor Management
-        "CREATE_INSTRUCTORS", "READ_INSTRUCTORS", "UPDATE_INSTRUCTORS", "DELETE_INSTRUCTORS", "MANAGE_INSTRUCTOR_MOBILE_ACCESS",
+        "CREATE_INSTRUCTORS",
+        "READ_INSTRUCTORS",
+        "UPDATE_INSTRUCTORS",
+        "DELETE_INSTRUCTORS",
+        "MANAGE_INSTRUCTOR_MOBILE_ACCESS",
         // Lesson Management
-        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
+        "TEACH_LESSONS",
+        "BOOK_LESSONS",
+        "CANCEL_LESSONS",
+        "MANAGE_SCHEDULE",
+        "MANAGE_BOOKINGS",
         // Document Management
-        "CREATE_DOCUMENTS", "READ_DOCUMENTS", "UPDATE_DOCUMENTS", "DELETE_DOCUMENTS", "SIGN_DOCUMENTS",
+        "CREATE_DOCUMENTS",
+        "READ_DOCUMENTS",
+        "UPDATE_DOCUMENTS",
+        "DELETE_DOCUMENTS",
+        "SIGN_DOCUMENTS",
         // Document Templates
-        "CREATE_DOCUMENT_TEMPLATE", "READ_DOCUMENT_TEMPLATE", "UPDATE_DOCUMENT_TEMPLATE", "DELETE_DOCUMENT_TEMPLATE",
+        "CREATE_DOCUMENT_TEMPLATE",
+        "READ_DOCUMENT_TEMPLATE",
+        "UPDATE_DOCUMENT_TEMPLATE",
+        "DELETE_DOCUMENT_TEMPLATE",
         // Student Documents
-        "CREATE_STUDENT_DOCUMENT", "READ_STUDENT_DOCUMENT", "UPDATE_STUDENT_DOCUMENT", "DELETE_STUDENT_DOCUMENT",
+        "CREATE_STUDENT_DOCUMENT",
+        "READ_STUDENT_DOCUMENT",
+        "UPDATE_STUDENT_DOCUMENT",
+        "DELETE_STUDENT_DOCUMENT",
         // Invoices
-        "CREATE_INVOICES", "READ_INVOICES", "UPDATE_INVOICES", "DELETE_INVOICES", "MANAGE_PAYMENTS",
+        "CREATE_INVOICES",
+        "READ_INVOICES",
+        "UPDATE_INVOICES",
+        "DELETE_INVOICES",
+        "MANAGE_PAYMENTS",
         // Financial Reports
         "READ_FINANCIAL_REPORTS",
         // Exams
-        "SCHEDULE_EXAMS", "MANAGE_EXAM_RESULTS",
+        "SCHEDULE_EXAMS",
+        "MANAGE_EXAM_RESULTS",
         // Vehicles
-        "CREATE_VEHICLES", "READ_VEHICLES", "UPDATE_VEHICLES", "DELETE_VEHICLES",
+        "CREATE_VEHICLES",
+        "READ_VEHICLES",
+        "UPDATE_VEHICLES",
+        "DELETE_VEHICLES",
         // Reports
-        "CREATE_REPORTS", "READ_REPORTS", "UPDATE_REPORTS", "DELETE_REPORTS",
+        "CREATE_REPORTS",
+        "READ_REPORTS",
+        "UPDATE_REPORTS",
+        "DELETE_REPORTS",
         // Audit Logs
         "READ_AUDIT_LOGS",
         // System Administration (limited)
-        "MANAGE_COMPANY_SETTINGS", "MANAGE_BRANCHES", "READ_BRANCHES", "MANAGE_FAHRSCHULE", "READ_FAHRSCHULE", "MANAGE_NOTIFICATIONS",
+        "MANAGE_COMPANY_SETTINGS",
+        "MANAGE_BRANCHES",
+        "READ_BRANCHES",
+        "MANAGE_FAHRSCHULE",
+        "READ_FAHRSCHULE",
+        "MANAGE_NOTIFICATIONS",
         // Data Retention
-        "READ_RETENTION_CONFIGS", "UPDATE_RETENTION_CONFIGS", "READ_RETENTION_LOGS", "RUN_CLEANUP",
+        "READ_RETENTION_CONFIGS",
+        "UPDATE_RETENTION_CONFIGS",
+        "READ_RETENTION_LOGS",
+        "RUN_CLEANUP",
         // Analytics
-        "READ_ANALYTICS", "READ_FINANCIAL_ANALYTICS",
+        "READ_ANALYTICS",
+        "READ_FINANCIAL_ANALYTICS",
         // Email Client
-        "ACCESS_EMAIL", "SEND_EMAIL", "MANAGE_EMAIL_ACCOUNTS", "MANAGE_EMAIL_TEMPLATES",
+        "ACCESS_EMAIL",
+        "SEND_EMAIL",
+        "MANAGE_EMAIL_ACCOUNTS",
+        "MANAGE_EMAIL_TEMPLATES",
         // Leave Management
         "APPROVE_LEAVE_REQUESTS",
       ],
@@ -332,21 +576,32 @@ async function seedRolePermissions() {
         // User Management (read only)
         "READ_USERS",
         // Student Management (read + update for teaching purposes)
-        "READ_STUDENTS", "UPDATE_STUDENTS",
+        "READ_STUDENTS",
+        "UPDATE_STUDENTS",
         // Instructor Management (read own profile)
         "READ_INSTRUCTORS",
         // Lesson Management
-        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
+        "TEACH_LESSONS",
+        "BOOK_LESSONS",
+        "CANCEL_LESSONS",
+        "MANAGE_SCHEDULE",
+        "MANAGE_BOOKINGS",
         // Document Management
-        "CREATE_DOCUMENTS", "READ_DOCUMENTS", "SIGN_DOCUMENTS",
+        "CREATE_DOCUMENTS",
+        "READ_DOCUMENTS",
+        "SIGN_DOCUMENTS",
         // Student Documents
-        "CREATE_STUDENT_DOCUMENT", "READ_STUDENT_DOCUMENT", "UPDATE_STUDENT_DOCUMENT",
+        "CREATE_STUDENT_DOCUMENT",
+        "READ_STUDENT_DOCUMENT",
+        "UPDATE_STUDENT_DOCUMENT",
         // Invoices (read only)
         "READ_INVOICES",
         // Exams
-        "SCHEDULE_EXAMS", "MANAGE_EXAM_RESULTS",
+        "SCHEDULE_EXAMS",
+        "MANAGE_EXAM_RESULTS",
         // Vehicles (read + manage issues for issue reports, maintenance, availability)
-        "READ_VEHICLES", "MANAGE_VEHICLE_ISSUES",
+        "READ_VEHICLES",
+        "MANAGE_VEHICLE_ISSUES",
         // Fahrschule (read only)
         "READ_FAHRSCHULE",
         // Analytics (own data only)
@@ -373,39 +628,85 @@ async function seedRolePermissions() {
       permissions: [
         // All permissions like SUPER_ADMIN - driving school owner (except MANAGE_SYSTEM)
         // User Management
-        "CREATE_USERS", "READ_USERS", "UPDATE_USERS", "DELETE_USERS", "MANAGE_ROLES",
+        "CREATE_USERS",
+        "READ_USERS",
+        "UPDATE_USERS",
+        "DELETE_USERS",
+        "MANAGE_ROLES",
         // Student Management
-        "CREATE_STUDENTS", "READ_STUDENTS", "UPDATE_STUDENTS", "DELETE_STUDENTS",
+        "CREATE_STUDENTS",
+        "READ_STUDENTS",
+        "UPDATE_STUDENTS",
+        "DELETE_STUDENTS",
         // Instructor Management
-        "CREATE_INSTRUCTORS", "READ_INSTRUCTORS", "UPDATE_INSTRUCTORS", "DELETE_INSTRUCTORS", "MANAGE_INSTRUCTOR_MOBILE_ACCESS",
+        "CREATE_INSTRUCTORS",
+        "READ_INSTRUCTORS",
+        "UPDATE_INSTRUCTORS",
+        "DELETE_INSTRUCTORS",
+        "MANAGE_INSTRUCTOR_MOBILE_ACCESS",
         // Lesson Management
-        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
+        "TEACH_LESSONS",
+        "BOOK_LESSONS",
+        "CANCEL_LESSONS",
+        "MANAGE_SCHEDULE",
+        "MANAGE_BOOKINGS",
         // Document Management
-        "CREATE_DOCUMENTS", "READ_DOCUMENTS", "UPDATE_DOCUMENTS", "DELETE_DOCUMENTS", "SIGN_DOCUMENTS",
+        "CREATE_DOCUMENTS",
+        "READ_DOCUMENTS",
+        "UPDATE_DOCUMENTS",
+        "DELETE_DOCUMENTS",
+        "SIGN_DOCUMENTS",
         // Document Templates
-        "CREATE_DOCUMENT_TEMPLATE", "READ_DOCUMENT_TEMPLATE", "UPDATE_DOCUMENT_TEMPLATE", "DELETE_DOCUMENT_TEMPLATE",
+        "CREATE_DOCUMENT_TEMPLATE",
+        "READ_DOCUMENT_TEMPLATE",
+        "UPDATE_DOCUMENT_TEMPLATE",
+        "DELETE_DOCUMENT_TEMPLATE",
         // Student Documents
-        "CREATE_STUDENT_DOCUMENT", "READ_STUDENT_DOCUMENT", "UPDATE_STUDENT_DOCUMENT", "DELETE_STUDENT_DOCUMENT",
+        "CREATE_STUDENT_DOCUMENT",
+        "READ_STUDENT_DOCUMENT",
+        "UPDATE_STUDENT_DOCUMENT",
+        "DELETE_STUDENT_DOCUMENT",
         // Invoices
-        "CREATE_INVOICES", "READ_INVOICES", "UPDATE_INVOICES", "DELETE_INVOICES", "MANAGE_PAYMENTS",
+        "CREATE_INVOICES",
+        "READ_INVOICES",
+        "UPDATE_INVOICES",
+        "DELETE_INVOICES",
+        "MANAGE_PAYMENTS",
         // Financial Reports
         "READ_FINANCIAL_REPORTS",
         // Exams
-        "SCHEDULE_EXAMS", "MANAGE_EXAM_RESULTS",
+        "SCHEDULE_EXAMS",
+        "MANAGE_EXAM_RESULTS",
         // Vehicles
-        "CREATE_VEHICLES", "READ_VEHICLES", "UPDATE_VEHICLES", "DELETE_VEHICLES",
+        "CREATE_VEHICLES",
+        "READ_VEHICLES",
+        "UPDATE_VEHICLES",
+        "DELETE_VEHICLES",
         // Reports
-        "CREATE_REPORTS", "READ_REPORTS", "UPDATE_REPORTS", "DELETE_REPORTS",
+        "CREATE_REPORTS",
+        "READ_REPORTS",
+        "UPDATE_REPORTS",
+        "DELETE_REPORTS",
         // Audit Logs
         "READ_AUDIT_LOGS",
         // System Administration (all except MANAGE_SYSTEM)
-        "MANAGE_BRANCHES", "READ_BRANCHES", "MANAGE_COMPANY_SETTINGS", "MANAGE_FAHRSCHULE", "READ_FAHRSCHULE", "MANAGE_NOTIFICATIONS",
+        "MANAGE_BRANCHES",
+        "READ_BRANCHES",
+        "MANAGE_COMPANY_SETTINGS",
+        "MANAGE_FAHRSCHULE",
+        "READ_FAHRSCHULE",
+        "MANAGE_NOTIFICATIONS",
         // Data Retention (read-only)
-        "READ_RETENTION_CONFIGS", "READ_RETENTION_LOGS",
+        "READ_RETENTION_CONFIGS",
+        "READ_RETENTION_LOGS",
         // Analytics
-        "READ_ANALYTICS", "READ_FINANCIAL_ANALYTICS",
+        "READ_ANALYTICS",
+        "READ_FINANCIAL_ANALYTICS",
         // Email Client
-        "ACCESS_EMAIL", "SEND_EMAIL", "MANAGE_EMAIL_ACCOUNTS", "MANAGE_EMAIL_TEMPLATES",
+        "ACCESS_EMAIL",
+        "SEND_EMAIL",
+        "MANAGE_EMAIL_ACCOUNTS",
+        "MANAGE_EMAIL_TEMPLATES",
         // Leave Management
         "APPROVE_LEAVE_REQUESTS",
       ],
@@ -415,35 +716,56 @@ async function seedRolePermissions() {
       permissions: [
         // Branch manager - operational access
         // User Management (create + read + update, no delete)
-        "CREATE_USERS", "READ_USERS", "UPDATE_USERS",
+        "CREATE_USERS",
+        "READ_USERS",
+        "UPDATE_USERS",
         // Student Management (full CRUD)
-        "CREATE_STUDENTS", "READ_STUDENTS", "UPDATE_STUDENTS", "DELETE_STUDENTS",
+        "CREATE_STUDENTS",
+        "READ_STUDENTS",
+        "UPDATE_STUDENTS",
+        "DELETE_STUDENTS",
         // Instructor Management (read only)
         "READ_INSTRUCTORS",
         // Lesson Management
-        "TEACH_LESSONS", "BOOK_LESSONS", "CANCEL_LESSONS", "MANAGE_SCHEDULE", "MANAGE_BOOKINGS",
+        "TEACH_LESSONS",
+        "BOOK_LESSONS",
+        "CANCEL_LESSONS",
+        "MANAGE_SCHEDULE",
+        "MANAGE_BOOKINGS",
         // Document Management
-        "CREATE_DOCUMENTS", "READ_DOCUMENTS", "UPDATE_DOCUMENTS", "SIGN_DOCUMENTS",
+        "CREATE_DOCUMENTS",
+        "READ_DOCUMENTS",
+        "UPDATE_DOCUMENTS",
+        "SIGN_DOCUMENTS",
         // Document Templates (read only)
         "READ_DOCUMENT_TEMPLATE",
         // Student Documents
-        "CREATE_STUDENT_DOCUMENT", "READ_STUDENT_DOCUMENT", "UPDATE_STUDENT_DOCUMENT",
+        "CREATE_STUDENT_DOCUMENT",
+        "READ_STUDENT_DOCUMENT",
+        "UPDATE_STUDENT_DOCUMENT",
         // Invoices (create, read, update)
-        "CREATE_INVOICES", "READ_INVOICES", "UPDATE_INVOICES", "MANAGE_PAYMENTS",
+        "CREATE_INVOICES",
+        "READ_INVOICES",
+        "UPDATE_INVOICES",
+        "MANAGE_PAYMENTS",
         // Financial Reports
         "READ_FINANCIAL_REPORTS",
         // Exams
-        "SCHEDULE_EXAMS", "MANAGE_EXAM_RESULTS",
+        "SCHEDULE_EXAMS",
+        "MANAGE_EXAM_RESULTS",
         // Vehicles (read + update)
-        "READ_VEHICLES", "UPDATE_VEHICLES",
+        "READ_VEHICLES",
+        "UPDATE_VEHICLES",
         // Reports (read only)
         "READ_REPORTS",
         // Fahrschule (read only)
-        "READ_FAHRSCHULE", "READ_BRANCHES",
+        "READ_FAHRSCHULE",
+        "READ_BRANCHES",
         // Analytics
         "READ_ANALYTICS",
         // Email Client
-        "ACCESS_EMAIL", "SEND_EMAIL",
+        "ACCESS_EMAIL",
+        "SEND_EMAIL",
       ],
     },
   ];
@@ -518,7 +840,7 @@ if (isMainModule) {
       console.log("✅ Seed completed");
       process.exit(0);
     })
-    .catch((error) => {
+    .catch(error => {
       console.error("❌ Seed failed:", error);
       process.exit(1);
     });

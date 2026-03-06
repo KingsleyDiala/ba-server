@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
+import { getBusinessId } from "@/middleware/resolve-business-middleware.js";
 import {
   getSenderPresetsService,
   getSenderPresetService,
@@ -21,22 +22,9 @@ import { getLanguageFromReq } from "@/utils/response-translation-helper.js";
 export const getSenderPresetsController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
-    const { business_id } = req.query;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const presets = await getSenderPresetsService(
-      {
-        business_id: business_id as string,
-      },
-      language
-    );
+    const presets = await getSenderPresetsService({ business_id: businessId }, language);
 
     res.status(200).json({
       success: true,
@@ -53,17 +41,9 @@ export const getSenderPresetsController: RequestHandler = asyncHandler(async (re
 export const getSenderOptionsController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
-    const { business_id } = req.query;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const options = await getAllSenderOptionsService(business_id as string, language);
+    const options = await getAllSenderOptionsService(businessId, language);
 
     res.status(200).json({
       success: true,
@@ -81,17 +61,9 @@ export const getSenderPresetController: RequestHandler = asyncHandler(async (req
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-    const { business_id } = req.query;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const preset = await getSenderPresetService(id, business_id as string, language);
+    const preset = await getSenderPresetService(id, businessId, language);
 
     res.status(200).json({
       success: true,
@@ -108,8 +80,12 @@ export const getSenderPresetController: RequestHandler = asyncHandler(async (req
 export const createSenderPresetController: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
+    const businessId = getBusinessId(req);
 
-    const preset = await createSenderPresetService(req.body, language);
+    const preset = await createSenderPresetService(
+      { ...req.body, business_id: businessId },
+      language
+    );
 
     res.status(201).json({
       success: true,
@@ -127,17 +103,10 @@ export const updateSenderPresetController: RequestHandler = asyncHandler(async (
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-    const { business_id, ...updateData } = req.body;
+    const businessId = getBusinessId(req);
+    const { business_id: _ignored, ...updateData } = req.body;
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    const preset = await updateSenderPresetService(id, business_id, updateData, language);
+    const preset = await updateSenderPresetService(id, businessId, updateData, language);
 
     res.status(200).json({
       success: true,
@@ -155,17 +124,9 @@ export const deleteSenderPresetController: RequestHandler = asyncHandler(async (
   try {
     const language = getLanguageFromReq(req);
     const { id } = req.params;
-    const { business_id } = req.query;
+    const businessId = getBusinessId(req);
 
-    if (!business_id) {
-      res.status(400).json({
-        success: false,
-        message: "business_id is required",
-      });
-      return;
-    }
-
-    await deleteSenderPresetService(id, business_id as string, language);
+    await deleteSenderPresetService(id, businessId, language);
 
     res.status(200).json({
       success: true,
@@ -183,17 +144,9 @@ export const setDefaultSenderPresetController: RequestHandler = asyncHandler(
     try {
       const language = getLanguageFromReq(req);
       const { id } = req.params;
-      const { business_id } = req.body;
+      const businessId = getBusinessId(req);
 
-      if (!business_id) {
-        res.status(400).json({
-          success: false,
-          message: "business_id is required",
-        });
-        return;
-      }
-
-      const preset = await setDefaultSenderPresetService(id, business_id, language);
+      const preset = await setDefaultSenderPresetService(id, businessId, language);
 
       res.status(200).json({
         success: true,

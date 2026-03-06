@@ -20,7 +20,7 @@ import {
   getPaymentStatusController,
   getPaymentLinkController,
 } from "@/controllers/standalone/standalone-payment-controller.js";
-import { authenticateAccount } from "@/middleware/account-auth-middleware.js";
+
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
 import {
   createInvoiceValidatorMiddleware,
@@ -36,7 +36,6 @@ const invoiceRoutes = express.Router();
 
 // Fields allowed for invoice create
 const createInvoiceFields = [
-  "business_id",
   "customer_id",
   "invoice_type",
   "issue_date",
@@ -57,44 +56,37 @@ const createInvoiceFields = [
 ];
 
 // Fields allowed for invoice update
-const updateInvoiceFields = [
-  "business_id",
-  "customer_id",
-  "due_date",
-  "notes",
-  "internal_notes",
-  "line_items",
-];
+const updateInvoiceFields = ["customer_id", "due_date", "notes", "internal_notes", "line_items"];
 
 // Fields for send (with optional custom email)
-const sendInvoiceFields = ["business_id", "email"];
+const sendInvoiceFields = ["email"];
 
 // Fields for void with reason
-const voidFields = ["business_id", "reason"];
+const voidFields = ["reason"];
 
 // Fields for mark paid
-const markPaidFields = ["business_id", "payment_method", "payment_reference", "amount"];
+const markPaidFields = ["payment_method", "payment_reference", "amount"];
 
 // Fields for delete
-const deleteInvoiceFields = ["ids", "business_id"];
+const deleteInvoiceFields = ["ids"];
 
 // ============================================================
 // Invoice Routes
 // ============================================================
 
 // GET /invoices/stats - Get invoice statistics
-invoiceRoutes.get("/stats", authenticateAccount, getInvoiceStatsController);
+invoiceRoutes.get("/stats", getInvoiceStatsController);
 
 // GET /invoices - List all invoices for a business
-invoiceRoutes.get("/", authenticateAccount, getInvoicesController);
+invoiceRoutes.get("/", getInvoicesController);
 
 // GET /invoices/:id/pdf - Download invoice as PDF
-invoiceRoutes.get("/:id/pdf", authenticateAccount, getInvoicePdfController);
+invoiceRoutes.get("/:id/pdf", getInvoicePdfController);
 
 // POST /invoices - Create a new invoice
 invoiceRoutes.post(
   "/",
-  authenticateAccount,
+
   validateExactFields(createInvoiceFields),
   createInvoiceValidatorMiddleware,
   auditLogMiddleware("StandaloneInvoice"),
@@ -104,7 +96,7 @@ invoiceRoutes.post(
 // DELETE /invoices - Soft delete multiple invoices
 invoiceRoutes.delete(
   "/",
-  authenticateAccount,
+
   validateExactFields(deleteInvoiceFields),
   deleteInvoicesValidatorMiddleware,
   auditLogMiddleware("StandaloneInvoice"),
@@ -112,12 +104,12 @@ invoiceRoutes.delete(
 );
 
 // GET /invoices/:id - Get a single invoice
-invoiceRoutes.get("/:id", authenticateAccount, getInvoiceController);
+invoiceRoutes.get("/:id", getInvoiceController);
 
 // PATCH /invoices/:id - Update an invoice
 invoiceRoutes.patch(
   "/:id",
-  authenticateAccount,
+
   validateExactFields(updateInvoiceFields),
   updateInvoiceValidatorMiddleware,
   auditLogMiddleware("StandaloneInvoice"),
@@ -127,7 +119,7 @@ invoiceRoutes.patch(
 // POST /invoices/:id/send - Send an invoice
 invoiceRoutes.post(
   "/:id/send",
-  authenticateAccount,
+
   validateExactFields(sendInvoiceFields),
   sendInvoiceValidatorMiddleware,
   auditLogMiddleware("StandaloneInvoice"),
@@ -137,7 +129,7 @@ invoiceRoutes.post(
 // POST /invoices/:id/mark-paid - Mark invoice as paid
 invoiceRoutes.post(
   "/:id/mark-paid",
-  authenticateAccount,
+
   validateExactFields(markPaidFields),
   markPaidValidatorMiddleware,
   auditLogMiddleware("StandaloneInvoice"),
@@ -147,7 +139,7 @@ invoiceRoutes.post(
 // POST /invoices/:id/void - Void an invoice
 invoiceRoutes.post(
   "/:id/void",
-  authenticateAccount,
+
   validateExactFields(voidFields),
   voidInvoiceValidatorMiddleware,
   auditLogMiddleware("StandaloneInvoice"),
@@ -159,20 +151,20 @@ invoiceRoutes.post(
 // ============================================================
 
 // Fields for payment operations
-const paymentLinkFields = ["business_id", "success_url", "cancel_url"];
-const paypalFields = ["business_id", "return_url", "cancel_url"];
-const recordPaymentFields = ["business_id", "amount", "payment_method", "payment_reference"];
+const paymentLinkFields = ["success_url", "cancel_url"];
+const paypalFields = ["return_url", "cancel_url"];
+const recordPaymentFields = ["amount", "payment_method", "payment_reference"];
 
 // GET /invoices/:id/payment-status - Get payment status
-invoiceRoutes.get("/:id/payment-status", authenticateAccount, getPaymentStatusController);
+invoiceRoutes.get("/:id/payment-status", getPaymentStatusController);
 
 // GET /invoices/:id/payment-link - Get active payment link
-invoiceRoutes.get("/:id/payment-link", authenticateAccount, getPaymentLinkController);
+invoiceRoutes.get("/:id/payment-link", getPaymentLinkController);
 
 // POST /invoices/:id/stripe/create-link - Create Stripe payment link
 invoiceRoutes.post(
   "/:id/stripe/create-link",
-  authenticateAccount,
+
   validateExactFields(paymentLinkFields),
   auditLogMiddleware("StandaloneInvoice"),
   createStripePaymentLinkController
@@ -181,7 +173,7 @@ invoiceRoutes.post(
 // POST /invoices/:id/paypal/create-order - Create PayPal order
 invoiceRoutes.post(
   "/:id/paypal/create-order",
-  authenticateAccount,
+
   validateExactFields(paypalFields),
   auditLogMiddleware("StandaloneInvoice"),
   createPayPalOrderController
@@ -190,19 +182,18 @@ invoiceRoutes.post(
 // POST /invoices/paypal/capture/:orderId - Capture PayPal order
 invoiceRoutes.post(
   "/paypal/capture/:orderId",
-  authenticateAccount,
-  validateExactFields(["business_id"]),
+
   auditLogMiddleware("StandaloneInvoice"),
   capturePayPalOrderController
 );
 
 // GET /invoices/paypal/status/:orderId - Get PayPal order status
-invoiceRoutes.get("/paypal/status/:orderId", authenticateAccount, getPayPalOrderStatusController);
+invoiceRoutes.get("/paypal/status/:orderId", getPayPalOrderStatusController);
 
 // POST /invoices/:id/record-payment - Record a manual payment
 invoiceRoutes.post(
   "/:id/record-payment",
-  authenticateAccount,
+
   validateExactFields(recordPaymentFields),
   auditLogMiddleware("StandaloneInvoice"),
   recordPaymentController

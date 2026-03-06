@@ -32,25 +32,67 @@ import { getRecipientEmail } from "../src/utils/email-utils.js";
 import { getEmailCompanyData } from "../src/templates/email/email-service.js";
 
 // Import all email templates
-import { twoFactorCodeEmail, twoFactorCodeEmailPlainText } from "../src/templates/email/two-factor-code.js";
-import { studentWelcomeEmail, studentWelcomeEmailPlainText } from "../src/templates/email/student-welcome.js";
-import { setPasswordEmail, setPasswordEmailPlainText } from "../src/templates/email/set-password.js";
-import { emailVerifiedEmail, emailVerifiedEmailPlainText } from "../src/templates/email/email-verified.js";
+import {
+  twoFactorCodeEmail,
+  twoFactorCodeEmailPlainText,
+} from "../src/templates/email/two-factor-code.js";
+import {
+  studentWelcomeEmail,
+  studentWelcomeEmailPlainText,
+} from "../src/templates/email/student-welcome.js";
+import {
+  setPasswordEmail,
+  setPasswordEmailPlainText,
+} from "../src/templates/email/set-password.js";
+import {
+  emailVerifiedEmail,
+  emailVerifiedEmailPlainText,
+} from "../src/templates/email/email-verified.js";
 import { datenschutzEmail, datenschutzEmailPlainText } from "../src/templates/email/datenschutz.js";
-import { passwordChangedEmail, passwordChangedEmailPlainText } from "../src/templates/email/password-changed.js";
-import { resetPasswordEmail, resetPasswordEmailPlainText } from "../src/templates/email/resetPassword.js";
+import {
+  passwordChangedEmail,
+  passwordChangedEmailPlainText,
+} from "../src/templates/email/password-changed.js";
+import {
+  resetPasswordEmail,
+  resetPasswordEmailPlainText,
+} from "../src/templates/email/resetPassword.js";
 import { invoiceEmail, invoiceEmailPlainText } from "../src/templates/email/invoice.js";
-import { paymentReminderEmail, paymentReminderEmailPlainText } from "../src/templates/email/payment-reminder.js";
+import {
+  paymentReminderEmail,
+  paymentReminderEmailPlainText,
+} from "../src/templates/email/payment-reminder.js";
 import { creditNoteEmail, creditNoteEmailPlainText } from "../src/templates/email/credit-note.js";
-import { invoiceVoidEmail, invoiceVoidEmailPlainText } from "../src/templates/email/invoice-void.js";
-import { lessonBookedEmail, lessonBookedEmailPlainText } from "../src/templates/email/lesson-booked.js";
-import { lessonReminderEmail, lessonReminderEmailPlainText } from "../src/templates/email/lesson-reminder.js";
-import { lessonCancelledEmail, lessonCancelledEmailPlainText } from "../src/templates/email/lesson-cancelled.js";
+import {
+  invoiceVoidEmail,
+  invoiceVoidEmailPlainText,
+} from "../src/templates/email/invoice-void.js";
+import {
+  lessonBookedEmail,
+  lessonBookedEmailPlainText,
+} from "../src/templates/email/lesson-booked.js";
+import {
+  lessonReminderEmail,
+  lessonReminderEmailPlainText,
+} from "../src/templates/email/lesson-reminder.js";
+import {
+  lessonCancelledEmail,
+  lessonCancelledEmailPlainText,
+} from "../src/templates/email/lesson-cancelled.js";
 import { examBookedEmail, examBookedEmailPlainText } from "../src/templates/email/exam-booked.js";
 import { examResultEmail, examResultEmailPlainText } from "../src/templates/email/exam-result.js";
-import { documentApprovedEmail, documentApprovedEmailPlainText } from "../src/templates/email/document-approved.js";
-import { documentRejectedEmail, documentRejectedEmailPlainText } from "../src/templates/email/document-rejected.js";
-import { adminRatingDigestEmail, adminRatingDigestEmailPlainText } from "../src/templates/email/admin-rating-digest.js";
+import {
+  documentApprovedEmail,
+  documentApprovedEmailPlainText,
+} from "../src/templates/email/document-approved.js";
+import {
+  documentRejectedEmail,
+  documentRejectedEmailPlainText,
+} from "../src/templates/email/document-rejected.js";
+import {
+  adminRatingDigestEmail,
+  adminRatingDigestEmailPlainText,
+} from "../src/templates/email/admin-rating-digest.js";
 
 import type { EmailCompanyData } from "../src/templates/email/types.js";
 
@@ -282,7 +324,8 @@ const templates = [
       examType: "practical" as "theory" | "practical",
       examDate: "15. Februar 2025",
       passed: true,
-      nextSteps: "Führerscheinantrag beim Bürgeramt abholen. Führerschein wird in ca. 2-3 Wochen per Post zugestellt.",
+      nextSteps:
+        "Führerscheinantrag beim Bürgeramt abholen. Führerschein wird in ca. 2-3 Wochen per Post zugestellt.",
       language: "de" as const,
     }),
     render: (data: any) => examResultEmail(data, companyData),
@@ -325,14 +368,29 @@ const templates = [
         {
           instructorName: "Hans Schmidt",
           lowRatings: [
-            { rating: 2, lessonDate: new Date("2025-01-10"), studentName: "Lisa Beispiel", feedback: "Fahrlehrer war ungeduldig" },
+            {
+              rating: 2,
+              lessonDate: new Date("2025-01-10"),
+              studentName: "Lisa Beispiel",
+              feedback: "Fahrlehrer war ungeduldig",
+            },
           ],
         },
         {
           instructorName: "Peter Weber",
           lowRatings: [
-            { rating: 1, lessonDate: new Date("2025-01-12"), studentName: "Tom Muster", feedback: "Sehr unfreundlich" },
-            { rating: 2, lessonDate: new Date("2025-01-14"), studentName: "Anna Test", feedback: null },
+            {
+              rating: 1,
+              lessonDate: new Date("2025-01-12"),
+              studentName: "Tom Muster",
+              feedback: "Sehr unfreundlich",
+            },
+            {
+              rating: 2,
+              lessonDate: new Date("2025-01-14"),
+              studentName: "Anna Test",
+              feedback: null,
+            },
           ],
         },
       ],

@@ -96,6 +96,20 @@ jest.unstable_mockModule("../../../../src/middleware/account-auth-middleware.js"
   authenticateAccount: mockAuthenticateAccount,
 }));
 
+// Mock resolve business middleware
+const mockResolveBusinessId = jest.fn((req: any, res: any, next: any) => {
+  if (!shouldAuthenticate) {
+    return res.status(401).json({ success: false, message: "Business not found" });
+  }
+  req.businessId = "business-123";
+  next();
+});
+
+jest.unstable_mockModule("../../../../src/middleware/resolve-business-middleware.js", () => ({
+  __esModule: true,
+  resolveBusinessId: mockResolveBusinessId,
+}));
+
 describe("Bank Account Preset Routes Integration Tests", () => {
   let app: express.Express;
   let bankAccountPresetRoutes: any;
@@ -110,6 +124,8 @@ describe("Bank Account Preset Routes Integration Tests", () => {
     // Set up Express app
     app = express();
     app.use(express.json());
+    app.use(mockAuthenticateAccount);
+    app.use(mockResolveBusinessId);
     app.use("/api/v1/standalone/bank-account-presets", bankAccountPresetRoutes);
   });
 
@@ -165,7 +181,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/bank-account-presets?business_id=business-123")
+        .get("/api/v1/standalone/bank-account-presets")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -173,17 +189,6 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       expect(mockGetBankAccountPresets).toHaveBeenCalled();
     });
 
-    it("should pass query parameters correctly", async () => {
-      mockGetBankAccountPresets.mockImplementation((req: any, res: any) => {
-        res.json({ success: true, data: [], query: req.query });
-      });
-
-      const response = await request(app)
-        .get("/api/v1/standalone/bank-account-presets?business_id=business-123")
-        .expect(200);
-
-      expect(response.body.query.business_id).toBe("business-123");
-    });
   });
 
   describe("GET /bank-account-presets/options", () => {
@@ -215,7 +220,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/bank-account-presets/options?business_id=business-123")
+        .get("/api/v1/standalone/bank-account-presets/options")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -245,7 +250,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/bank-account-presets/preset-123?business_id=business-123")
+        .get("/api/v1/standalone/bank-account-presets/preset-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -260,7 +265,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/bank-account-presets/non-existent?business_id=business-123")
+        .get("/api/v1/standalone/bank-account-presets/non-existent")
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -270,7 +275,6 @@ describe("Bank Account Preset Routes Integration Tests", () => {
   describe("POST /bank-account-presets", () => {
     it("should create a new bank account preset", async () => {
       const presetData = {
-        business_id: "business-123",
         name: "New Account",
         bank_name: "Sparkasse",
         iban: "DE12500105170648489890",
@@ -295,19 +299,6 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       expect(mockCreateBankAccountPreset).toHaveBeenCalled();
     });
 
-    it("should return 400 when required fields are missing", async () => {
-      mockCreateBankAccountPreset.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .post("/api/v1/standalone/bank-account-presets")
-        .send({ name: "Test" })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-    });
-
     it("should return 409 when preset name already exists", async () => {
       mockCreateBankAccountPreset.mockImplementation((req: any, res: any) => {
         res
@@ -318,7 +309,6 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       const response = await request(app)
         .post("/api/v1/standalone/bank-account-presets")
         .send({
-          business_id: "business-123",
           name: "Existing Name",
           bank_name: "Test Bank",
           iban: "DE89370400440532013000",
@@ -333,7 +323,6 @@ describe("Bank Account Preset Routes Integration Tests", () => {
   describe("PATCH /bank-account-presets/:id", () => {
     it("should update a bank account preset", async () => {
       const updateData = {
-        business_id: "business-123",
         name: "Updated Account Name",
         bank_name: "Updated Bank",
       };
@@ -353,7 +342,6 @@ describe("Bank Account Preset Routes Integration Tests", () => {
 
     it("should set preset as default", async () => {
       const updateData = {
-        business_id: "business-123",
         is_default: true,
       };
       mockUpdateBankAccountPreset.mockImplementation((req: any, res: any) => {
@@ -375,7 +363,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
 
       const response = await request(app)
         .patch("/api/v1/standalone/bank-account-presets/non-existent")
-        .send({ business_id: "business-123", name: "Updated" })
+        .send({ name: "Updated" })
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -389,7 +377,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .delete("/api/v1/standalone/bank-account-presets/preset-123?business_id=business-123")
+        .delete("/api/v1/standalone/bank-account-presets/preset-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -402,7 +390,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .delete("/api/v1/standalone/bank-account-presets/non-existent?business_id=business-123")
+        .delete("/api/v1/standalone/bank-account-presets/non-existent")
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -422,25 +410,12 @@ describe("Bank Account Preset Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/bank-account-presets/preset-123/default")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(200);
 
       expect(response.body.success).toBe(true);
       expect(response.body.data.is_default).toBe(true);
       expect(mockSetDefaultBankAccountPreset).toHaveBeenCalled();
-    });
-
-    it("should return 400 when business_id is missing", async () => {
-      mockSetDefaultBankAccountPreset.mockImplementation((req: any, res: any) => {
-        res.status(400).json({ success: false, message: "business_id is required" });
-      });
-
-      const response = await request(app)
-        .post("/api/v1/standalone/bank-account-presets/preset-123/default")
-        .send({})
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
     });
 
     it("should return 404 when preset not found", async () => {
@@ -450,7 +425,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
 
       const response = await request(app)
         .post("/api/v1/standalone/bank-account-presets/non-existent/default")
-        .send({ business_id: "business-123" })
+        .send({})
         .expect(404);
 
       expect(response.body.success).toBe(false);
@@ -464,7 +439,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/bank-account-presets/test-preset-id?business_id=business-123")
+        .get("/api/v1/standalone/bank-account-presets/test-preset-id")
         .expect(200);
 
       expect(response.body.params.id).toBe("test-preset-id");
@@ -481,7 +456,7 @@ describe("Bank Account Preset Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/standalone/bank-account-presets?business_id=business-123")
+        .get("/api/v1/standalone/bank-account-presets")
         .expect(200);
 
       expect(response.body).toHaveProperty("success");

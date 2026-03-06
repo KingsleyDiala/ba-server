@@ -132,6 +132,8 @@ jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", 
   createServiceMessages: jest.fn(() => ({
     custom: mockCustomTranslation,
   })),
+
+  serviceMessages: {} as any,
 }));
 
 describe("Stripe Payment Service", () => {

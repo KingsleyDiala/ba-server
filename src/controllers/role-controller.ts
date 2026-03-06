@@ -83,12 +83,12 @@ const assignRole = expressAsyncHandler(
 
     if (userId) {
       // Use new function that handles users without accounts
-      const result = await assignRoleToUser(userId, roleId, language);
+      const result = await assignRoleToUser(userId, roleId, language, currentUserId);
       assignment = result.accountRole;
       accountCreated = result.accountCreated;
     } else {
       // Legacy path: use accountId directly
-      assignment = await assignRoleToAccount(accountId, roleId);
+      assignment = await assignRoleToAccount(accountId, roleId, currentUserId, language);
     }
 
     // Log the role assignment
@@ -135,7 +135,7 @@ const removeRole = expressAsyncHandler(
       return;
     }
 
-    await removeRoleFromAccount(accountId, roleId);
+    await removeRoleFromAccount(accountId, roleId, currentUserId, language);
 
     // Log the role removal
     if (currentUserId) {
