@@ -2623,38 +2623,102 @@ export async function getStudentDocuments(
     }
   }
 
-  // Get both documents and all available document types
-  const [documents, allDocumentTypes] = await Promise.all([
-    prisma.studentDocument.findMany({
-      where,
-      orderBy: { created_at: "desc" },
-      include: {
-        student: {
-          include: {
-            branch: true,
-          },
+  // Fetch documents
+  const documents = await prisma.studentDocument.findMany({
+    where,
+    orderBy: { created_at: "desc" },
+    include: {
+      student: {
+        include: {
+          branch: true,
+          classes: true,
         },
-        template: {
-          include: {
-            template_versions: {
-              where: { is_active: true },
-              take: 1,
-            },
+      },
+      template: {
+        include: {
+          template_versions: {
+            where: { is_active: true },
+            take: 1,
           },
         },
       },
-    }),
-    // Get all document types with their descriptions (excluding OTHER as it's a catch-all)
-    Promise.resolve(
-      Object.values(DocumentType)
-        .filter(type => type !== DocumentType.OTHER)
-        .map(type => ({
-          value: type,
-          label: getDocumentTypeLabel(type, language),
-          description: getDocumentTypeDescription(type, language),
-        }))
-    ),
-  ]);
+    },
+  });
+
+  // Build available document types from templates applicable to this student's branch/classes
+  let allDocumentTypes: Array<{
+    value: DocumentType;
+    label: string;
+    description: string;
+    template_id?: string;
+    is_active?: boolean;
+  }> = [];
+
+  if (filters?.student_id) {
+    // Get student's branch and classes for template filtering
+    const student =
+      documents[0]?.student ??
+      (await prisma.student.findUnique({
+        where: { id: filters.student_id },
+        include: { branch: true, classes: true },
+      }));
+
+    if (student) {
+      const classIds = (student as any).classes?.map((c: any) => c.id) ?? [];
+      const branchId = student.branch_id;
+
+      // Find active templates applicable to this student
+      const applicableTemplates = await prisma.documentTemplate.findMany({
+        where: {
+          status: DocumentTemplateStatus.ACTIVE,
+          document_type: {
+            notIn: [
+              DocumentType.OTHER,
+              DocumentType.EXCUSE_LETTER,
+              DocumentType.EXAM_APPLICATION,
+              DocumentType.TRAINING_CERTIFICATE,
+              DocumentType.COST_ESTIMATE,
+            ],
+          },
+          OR: [
+            { branches: { some: { id: branchId } } },
+            { branches: { none: {} } }, // Global templates
+          ],
+          ...(classIds.length > 0 ? { applicable_classes: { hasSome: classIds } } : {}),
+        },
+        select: {
+          id: true,
+          document_type: true,
+          name: true,
+          template_versions: {
+            where: { is_active: true },
+            take: 1,
+            select: { id: true },
+          },
+        },
+      });
+
+      // Only include templates that have an active version
+      allDocumentTypes = applicableTemplates
+        .filter(t => t.template_versions.length > 0)
+        .map(t => ({
+          value: t.document_type,
+          label: getDocumentTypeLabel(t.document_type, language),
+          description: t.name,
+          template_id: t.id,
+          is_active: true,
+        }));
+    }
+  } else {
+    // Fallback: return all document types (admin/global view)
+    allDocumentTypes = Object.values(DocumentType)
+      .filter(type => type !== DocumentType.OTHER)
+      .map(type => ({
+        value: type,
+        label: getDocumentTypeLabel(type, language),
+        description: getDocumentTypeDescription(type, language),
+      }));
+  }
 
   // Add translated document_type and signature counts to each document
   const documentsWithTranslation = documents.map(doc => {

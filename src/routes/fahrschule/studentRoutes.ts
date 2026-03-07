@@ -45,6 +45,7 @@ import {
   authorizeAccountPermissions,
   requireEntityOwnerOrPermission,
 } from "@/middleware/account-auth-middleware.js";
+import { restrictSelfUpdateFields } from "@/middleware/validators/fahrschule/restrictSelfUpdateFields.js";
 import {
   createStudentValidatorMiddleware as validateCreateBody,
   editStudentValidatorMiddleware as validateUpdateBody,
@@ -109,7 +110,8 @@ studentRoutes
   .route("/:id")
   .patch(
     authenticateAccount,
-    authorizeAccountPermissions("UPDATE_STUDENTS"),
+    requireEntityOwnerOrPermission("id", "UPDATE_STUDENTS"),
+    restrictSelfUpdateFields("id"),
     validateUpdateBody,
     auditLogMiddleware("Student"),
     updateStudent

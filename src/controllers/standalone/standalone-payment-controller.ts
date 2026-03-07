@@ -11,6 +11,7 @@ import {
   recordPaymentService,
   getPaymentStatusService,
   getPaymentLinkService,
+  resendPaymentLinkService,
 } from "@/services/db/standalone/standalonePaymentService.js";
 import {
   createPayPalOrder,
@@ -18,6 +19,10 @@ import {
   getPayPalOrderStatus,
 } from "@/services/paypal/paypal-payment-service.js";
 import { env } from "@/config/env.js";
+import {
+  getLanguageFromReq,
+  createTranslationHelpers,
+} from "@/utils/response-translation-helper.js";
 
 /**
  * Create a Stripe payment link for an invoice
@@ -169,6 +174,33 @@ export const getPaymentLinkController: RequestHandler = asyncHandler(async (req,
 
     res.status(200).json({
       success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Resend payment link for an invoice
+ * Invalidates the old link, creates a new one, and sends it to the customer
+ */
+export const resendPaymentLinkController: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const businessId = getBusinessId(req);
+    const language = getLanguageFromReq(req);
+    const { tSuccess } = createTranslationHelpers(language);
+
+    const result = await resendPaymentLinkService({
+      invoiceId: id,
+      businessId,
+      language,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: tSuccess("invoice.payment_link_resent"),
       data: result,
     });
   } catch (error) {

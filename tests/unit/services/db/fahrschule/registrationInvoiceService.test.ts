@@ -257,7 +257,10 @@ describe("RegistrationInvoiceService", () => {
 
     it("should use provided transaction client", async () => {
       const customTx = {
-        student: { findUnique: jest.fn().mockResolvedValue(mockStudent) },
+        student: {
+          findUnique: jest.fn().mockResolvedValue(mockStudent),
+          update: jest.fn().mockResolvedValue({ id: studentId }),
+        },
         trainingInvoice: {
           findFirst: jest.fn().mockResolvedValue(null),
           create: jest.fn().mockResolvedValue(mockInvoice),
@@ -448,7 +451,7 @@ describe("RegistrationInvoiceService", () => {
       });
     });
 
-    it("should decrement student to_pay for voided fees", async () => {
+    it("should decrement student to_pay by invoice total_amount", async () => {
       const invoiceWithTransactions = {
         ...mockInvoice,
         credit_transactions: [mockTransaction],
@@ -461,11 +464,12 @@ describe("RegistrationInvoiceService", () => {
 
       await voidRegistrationInvoice("invoice-123", "Reason");
 
+      // Decrements by the invoice's total_amount (59.5), not individual transaction amounts
       expect(mockTxClient.student.update).toHaveBeenCalledWith({
         where: { id: studentId },
         data: {
           to_pay: {
-            decrement: 50,
+            decrement: 59.5,
           },
         },
       });

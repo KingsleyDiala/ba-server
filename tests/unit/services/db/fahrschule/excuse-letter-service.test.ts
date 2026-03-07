@@ -147,6 +147,11 @@ jest.unstable_mockModule("../../../../../src/config/lesson-types.js", () => ({
 jest.unstable_mockModule("../../../../../src/utils/email-utils.js", () => ({
   __esModule: true,
   getRecipientEmail: jest.fn().mockImplementation((email: string) => email),
+  getFahrschuleRecipientEmail: jest.fn(async (email: string) => ({
+    email,
+    overridden: false,
+    originalEmail: email,
+  })),
 }));
 
 // Mock tiptap utils

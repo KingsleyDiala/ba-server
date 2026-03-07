@@ -19,6 +19,7 @@ import {
   recordPaymentController,
   getPaymentStatusController,
   getPaymentLinkController,
+  resendPaymentLinkController,
 } from "@/controllers/standalone/standalone-payment-controller.js";
 
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
@@ -31,6 +32,7 @@ import {
   deleteInvoicesValidatorMiddleware,
 } from "@/middleware/validators/standalone/invoice-validation.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import { paymentTestLimiter } from "@/middleware/rateLimiterMiddlware.js";
 
 const invoiceRoutes = express.Router();
 
@@ -160,6 +162,14 @@ invoiceRoutes.get("/:id/payment-status", getPaymentStatusController);
 
 // GET /invoices/:id/payment-link - Get active payment link
 invoiceRoutes.get("/:id/payment-link", getPaymentLinkController);
+
+// POST /invoices/:id/resend-payment-link - Resend payment link (invalidates old, creates new, emails customer)
+invoiceRoutes.post(
+  "/:id/resend-payment-link",
+  paymentTestLimiter,
+  auditLogMiddleware("StandaloneInvoice"),
+  resendPaymentLinkController
+);
 
 // POST /invoices/:id/stripe/create-link - Create Stripe payment link
 invoiceRoutes.post(

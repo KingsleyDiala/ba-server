@@ -16,3 +16,10 @@ export {
   standalonePaymentReminderEmailPlainText,
   type StandalonePaymentReminderEmailData,
 } from "./payment-reminder.js";
+
+// Payment confirmation templates
+export {
+  standalonePaymentConfirmationEmail,
+  standalonePaymentConfirmationEmailPlainText,
+  type StandalonePaymentConfirmationEmailData,
+} from "./payment-confirmation.js";

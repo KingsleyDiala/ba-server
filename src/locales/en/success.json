@@ -271,7 +271,8 @@
     "finalized": "Invoice finalized and sent successfully",
     "voided": "Invoice voided successfully",
     "credit_note_created": "Credit note created successfully",
-    "registration_invoice_created": "Registration invoice created successfully"
+    "registration_invoice_created": "Registration invoice created successfully",
+    "payment_link_resent": "Payment link resent successfully"
   },
   "registration": {
     "fees_booked": "Registration fees have been booked",

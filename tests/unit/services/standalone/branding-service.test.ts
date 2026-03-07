@@ -29,6 +29,14 @@ jest.unstable_mockModule("../../../../src/utils/crypto-utils.js", () => ({
   encrypt: jest.fn((value: string) => `encrypted_${value}`),
 }));
 
+// Mock email-utils
+jest.unstable_mockModule("../../../../src/utils/email-utils.js", () => ({
+  __esModule: true,
+  clearEmailOverrideCache: jest.fn(),
+  getRecipientEmail: jest.fn((email: string) => email),
+  getAdminEmailOverride: jest.fn().mockResolvedValue(null),
+}));
+
 // Mock prisma
 const mockPrisma = {
   businessBranding: {
@@ -72,6 +80,8 @@ describe("Branding Service", () => {
     invoice_terms_text: "Payment due within 30 days",
     invoice_payment_instructions: "Please transfer to IBAN...",
     email_signature: "Best regards, The Team",
+    email_override_enabled: false,
+    email_override_address: null,
     logo_file_id: "file-123",
     logo_file: {
       id: "file-123",
@@ -321,6 +331,7 @@ describe("Branding Service", () => {
       stripe_enabled: true,
       stripe_publishable_key: "pk_test_xxx",
       stripe_secret_key_encrypted: "encrypted_sk_test_xxx",
+      stripe_webhook_secret_encrypted: null,
       paypal_enabled: false,
       paypal_client_id: null,
       paypal_secret_encrypted: null,
@@ -339,6 +350,7 @@ describe("Branding Service", () => {
         stripe_enabled: true,
         stripe_publishable_key: "pk_test_xxx",
         has_stripe_secret: true,
+        has_stripe_webhook_secret: false,
         paypal_enabled: false,
         paypal_client_id: null,
         has_paypal_secret: false,

@@ -37,6 +37,7 @@ export type ProductListParams = {
   business_id: string;
   search?: string;
   status?: ProductStatus;
+  product_type?: ProductType;
   category_id?: string;
   limit?: number;
   offset?: number;
@@ -110,7 +111,7 @@ export async function getAllProductsService(
   params: ProductListParams,
   _language?: string
 ): Promise<{ data: Product[]; total: number }> {
-  const { business_id, search, status, category_id, limit, offset } = params;
+  const { business_id, search, status, product_type, category_id, limit, offset } = params;
 
   const where: Prisma.ProductWhereInput = {
     business_id,
@@ -120,6 +121,11 @@ export async function getAllProductsService(
   // Filter by status
   if (status) {
     where.status = status;
+  }
+
+  // Filter by product type
+  if (product_type) {
+    where.product_type = product_type;
   }
 
   // Filter by category

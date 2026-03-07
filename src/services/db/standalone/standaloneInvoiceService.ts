@@ -7,7 +7,10 @@ import {
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { createServiceMessages, serviceMessages } from "@/utils/service-translation-helper.js";
+import { logger } from "@/utils/logger.js";
+import { env } from "@/config/env.js";
 import { generateAndUploadStandaloneInvoicePDF } from "./standaloneInvoicePDFService.js";
+import { createStripePaymentLink } from "./standalonePaymentService.js";
 
 // ============================================================
 // Types
@@ -579,6 +582,31 @@ export async function sendInvoiceService(
     throw new BadRequestError(messages.custom("invoice.no_recipient_email"));
   }
 
+  // Auto-generate Stripe payment link if configured and invoice has balance due
+  let paymentUrl: string | undefined;
+  if (invoice.status !== "PAID") {
+    try {
+      const paymentSettings = await prisma.businessPaymentSettings.findUnique({
+        where: { business_id },
+      });
+
+      if (paymentSettings?.stripe_enabled && paymentSettings?.stripe_secret_key_encrypted) {
+        const result = await createStripePaymentLink({
+          invoiceId: id,
+          businessId: business_id,
+          successUrl: `${env.CLIENT_URL}/invoice/pay/success`,
+          cancelUrl: `${env.CLIENT_URL}/invoice/pay/cancel`,
+        });
+        paymentUrl = result.url;
+      }
+    } catch (err: any) {
+      // Don't block sending if payment link creation fails
+      logger.error("Failed to create Stripe payment link — sending invoice without it", {
+        error: err?.message || err,
+      });
+    }
+  }
+
   // Send the email
   const { sendStandaloneInvoiceEmail } =
     await import("../../email/standaloneInvoiceEmailService.js");
@@ -587,6 +615,7 @@ export async function sendInvoiceService(
     recipientEmail,
     businessId: business_id,
     language: language as "de" | "en" | undefined,
+    paymentUrl,
   });
 
   if (!emailResult.success) {

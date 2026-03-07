@@ -55,6 +55,11 @@ jest.unstable_mockModule("@/prismaClient.js", () => ({
 jest.unstable_mockModule("@/utils/email-utils.js", () => ({
   __esModule: true,
   getRecipientEmail: jest.fn((email: string) => email),
+  getFahrschuleRecipientEmail: jest.fn(async (email: string) => ({
+    email,
+    overridden: false,
+    originalEmail: email,
+  })),
 }));
 
 // Mock email templates
