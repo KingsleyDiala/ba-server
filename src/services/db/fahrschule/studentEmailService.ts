@@ -11,7 +11,7 @@
  */
 
 import { Resend } from "resend";
-import { getRecipientEmail } from "../../../utils/email-utils.js";
+import { getFahrschuleRecipientEmail } from "../../../utils/email-utils.js";
 import { env } from "../../../config/env.js";
 import { logger } from "@/utils/logger.js";
 import { getEmailCompanyData } from "../../../templates/email/email-service.js";
@@ -74,14 +74,21 @@ async function sendEmail(options: {
     return { status: "skipped" };
   }
 
-  // Apply development email override if configured
-  const recipientEmail = getRecipientEmail(to);
+  // Apply email override (ENV or DB-level CompanySettings)
+  const {
+    email: recipientEmail,
+    overridden,
+    originalEmail,
+  } = await getFahrschuleRecipientEmail(to);
+
+  // If overridden, prepend original recipient to subject for traceability
+  const finalSubject = overridden ? `[→ ${originalEmail}] ${subject}` : subject;
 
   try {
     const { data, error } = await resend.emails.send({
       from: fromEmail,
       to: recipientEmail,
-      subject,
+      subject: finalSubject,
       html,
       text: text || undefined,
       attachments: attachments?.map(a => ({

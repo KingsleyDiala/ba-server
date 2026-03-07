@@ -10,7 +10,7 @@ import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { env } from "@/config/env.js";
 import { Resend } from "resend";
-import { getRecipientEmail } from "@/utils/email-utils.js";
+import { getFahrschuleRecipientEmail } from "@/utils/email-utils.js";
 import { logger } from "@/utils/logger.js";
 import { TrainingHoursType, AttendanceStatus, ExamResult } from "@prisma/client";
 import { v4 as uuidv4 } from "uuid";
@@ -721,7 +721,7 @@ export async function sendAusbildungsnachweisEmail(
       pdfParams.branchId
     );
 
-    const subject = `Ausbildungsnachweis - ${data.student.first_name} ${data.student.last_name}`;
+    let subject = `Ausbildungsnachweis - ${data.student.first_name} ${data.student.last_name}`;
 
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -769,7 +769,14 @@ ${data.branch.phone ? `Tel: ${data.branch.phone}` : ""}
 ${data.branch.email ? `E-Mail: ${data.branch.email}` : ""}
     `.trim();
 
-    const finalRecipient = getRecipientEmail(recipientEmail);
+    const {
+      email: finalRecipient,
+      overridden,
+      originalEmail: origEmail,
+    } = await getFahrschuleRecipientEmail(recipientEmail);
+    if (overridden) {
+      subject = `[→ ${origEmail}] ${subject}`;
+    }
 
     logger.info(`Sending Ausbildungsnachweis email to: ${finalRecipient}`);
 

@@ -1504,6 +1504,10 @@ model CompanySettings {
   // Leave Request Settings
   leave_types_requiring_approval String @default("[\"VACATION\",\"PERSONAL_DAY\"]") @db.VarChar(500)
 
+  // Email Override (for testing - redirects all outgoing driving school emails to this address)
+  email_override_enabled Boolean @default(false)
+  email_override_address String? @db.VarChar(255)
+
   // Timestamps
   created_at DateTime  @default(now()) @db.Timestamp(6)
   updated_at DateTime? @updatedAt @db.Timestamp(6)
@@ -4092,8 +4096,9 @@ model StandaloneInvoice {
   original_invoice_id String? @db.VarChar(36)
 
   // Payment link
-  payment_link_url        String?   @db.VarChar(500)
-  payment_link_expires_at DateTime? @db.Timestamp(6)
+  payment_link_url          String?   @db.VarChar(500)
+  payment_link_expires_at   DateTime? @db.Timestamp(6)
+  payment_link_resend_count Int       @default(0)
 
   // Payment info (when paid)
   payment_method    String? @db.VarChar(50)
@@ -4327,6 +4332,10 @@ model BusinessBranding {
   // Email Customization
   email_signature String? @db.Text
 
+  // Email Override (for testing - redirects all outgoing invoice emails to this address)
+  email_override_enabled Boolean @default(false)
+  email_override_address String? @db.VarChar(255)
+
   // Timestamps
   created_at DateTime @default(now()) @db.Timestamp(6)
   updated_at DateTime @updatedAt @db.Timestamp(6)
@@ -4348,10 +4357,11 @@ model BusinessPaymentSettings {
   business_id String @unique @db.VarChar(36)
 
   // Stripe
-  stripe_enabled              Boolean @default(false)
-  stripe_account_id           String? @db.VarChar(100)
-  stripe_publishable_key      String? @db.VarChar(200)
-  stripe_secret_key_encrypted String? @db.VarChar(500)
+  stripe_enabled                Boolean @default(false)
+  stripe_account_id             String? @db.VarChar(100)
+  stripe_publishable_key        String? @db.VarChar(200)
+  stripe_secret_key_encrypted   String? @db.VarChar(500)
+  stripe_webhook_secret_encrypted String? @db.VarChar(500)
 
   // PayPal
   paypal_enabled          Boolean @default(false)
@@ -4363,7 +4373,7 @@ model BusinessPaymentSettings {
   bank_transfer_enabled Boolean @default(true)
 
   // Payment Link Settings
-  payment_link_expiry_hours Int @default(72)
+  payment_link_expiry_hours Int @default(24)
 
   // Timestamps
   created_at DateTime @default(now()) @db.Timestamp(6)

@@ -148,6 +148,7 @@ export const updatePaymentSettingsController: RequestHandler = asyncHandler(
           stripe_enabled: settings.stripe_enabled,
           stripe_publishable_key: settings.stripe_publishable_key,
           has_stripe_secret: !!settings.stripe_secret_key_encrypted,
+          has_stripe_webhook_secret: !!settings.stripe_webhook_secret_encrypted,
           paypal_enabled: settings.paypal_enabled,
           paypal_client_id: settings.paypal_client_id,
           has_paypal_secret: !!settings.paypal_secret_encrypted,

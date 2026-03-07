@@ -276,7 +276,8 @@
     "finalized": "Rechnung erfolgreich finalisiert und versendet",
     "voided": "Rechnung erfolgreich storniert",
     "credit_note_created": "Gutschrift erfolgreich erstellt",
-    "registration_invoice_created": "Anmelderechnung erfolgreich erstellt"
+    "registration_invoice_created": "Anmelderechnung erfolgreich erstellt",
+    "payment_link_resent": "Zahlungslink erfolgreich erneut gesendet"
   },
   "registration": {
     "fees_booked": "Anmeldegebühren wurden gebucht",

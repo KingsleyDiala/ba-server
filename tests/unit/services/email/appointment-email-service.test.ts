@@ -45,6 +45,11 @@ jest.unstable_mockModule("../../../../src/config/env.js", () => ({
 jest.unstable_mockModule("../../../../src/utils/email-utils.js", () => ({
   __esModule: true,
   getRecipientEmail: jest.fn((email: string) => email),
+  getFahrschuleRecipientEmail: jest.fn(async (email: string) => ({
+    email,
+    overridden: false,
+    originalEmail: email,
+  })),
 }));
 
 // Mock email company data

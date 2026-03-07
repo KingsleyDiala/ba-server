@@ -180,7 +180,10 @@ export async function createStripePaymentLink(
     throw new AppError("Invoice has no balance due", 400);
   }
 
-  const expiresInHours = input.expiresInHours ?? paymentSettings.payment_link_expiry_hours ?? 72;
+  // Stripe Checkout Sessions have a maximum expiry of 24 hours
+  const MAX_CHECKOUT_EXPIRY_HOURS = 24;
+  const requestedHours = input.expiresInHours ?? paymentSettings.payment_link_expiry_hours ?? 72;
+  const expiresInHours = Math.min(requestedHours, MAX_CHECKOUT_EXPIRY_HOURS);
   const expiresAt = new Date(Date.now() + expiresInHours * 60 * 60 * 1000);
 
   const invoiceNumber =
@@ -213,7 +216,7 @@ export async function createStripePaymentLink(
         source: "babm_standalone",
       },
     },
-    success_url: input.successUrl,
+    success_url: `${input.successUrl}?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: input.cancelUrl,
     expires_at: Math.floor(expiresAt.getTime() / 1000),
     metadata: {
@@ -458,10 +461,147 @@ export async function getPaymentLinkService(
   };
 }
 
+/**
+ * Resends a payment link for an invoice.
+ * Invalidates any existing Stripe Checkout Session before creating a new one.
+ * Increments the resend counter and sends the invoice email with the new link.
+ */
+export async function resendPaymentLinkService(input: {
+  invoiceId: string;
+  businessId: string;
+  language?: string;
+}): Promise<{
+  url: string;
+  expiresAt: Date;
+  resendCount: number;
+}> {
+  const invoice = await prisma.standaloneInvoice.findUnique({
+    where: {
+      id: input.invoiceId,
+      business_id: input.businessId,
+      deleted_at: null,
+    },
+    include: {
+      customer: true,
+      business: {
+        include: {
+          payment_settings: true,
+        },
+      },
+    },
+  });
+
+  if (!invoice) {
+    throw new NotFoundError("Invoice not found");
+  }
+
+  if (invoice.status === StandaloneInvoiceStatus.PAID) {
+    throw new AppError("Invoice is already paid", 400);
+  }
+
+  if (invoice.status === StandaloneInvoiceStatus.VOID) {
+    throw new AppError("Invoice is voided", 400);
+  }
+
+  const allowedStatuses = ["SENT", "OVERDUE", "PARTIAL"];
+  if (!allowedStatuses.includes(invoice.status)) {
+    throw new AppError("Invoice must be sent before resending payment link", 400);
+  }
+
+  if (!invoice.customer?.email) {
+    throw new AppError("Customer has no email address", 400);
+  }
+
+  const paymentSettings = invoice.business.payment_settings;
+  if (!paymentSettings?.stripe_enabled || !paymentSettings?.stripe_secret_key_encrypted) {
+    throw new AppError("Stripe is not configured for this business", 400);
+  }
+
+  // Invalidate existing Stripe Checkout Session if it's still active
+  if (invoice.payment_link_url && invoice.payment_link_expires_at) {
+    const isStillActive = new Date(invoice.payment_link_expires_at) > new Date();
+    if (isStillActive) {
+      try {
+        const secretKey = decrypt(paymentSettings.stripe_secret_key_encrypted);
+        const stripe = new (await import("stripe")).default(secretKey, {
+          apiVersion: "2025-12-15.clover" as const,
+        });
+
+        // Extract session ID from the URL
+        const urlParts = invoice.payment_link_url.split("/");
+        const sessionId = urlParts.find(part => part.startsWith("cs_"));
+        if (sessionId) {
+          await stripe.checkout.sessions.expire(sessionId);
+          logger.info(`Expired old Stripe session ${sessionId} for invoice ${invoice.id}`);
+        }
+      } catch (err: any) {
+        // Don't block resend if expiration fails (session may already be expired on Stripe's side)
+        logger.warn("Failed to expire old Stripe session", {
+          error: err?.message || err,
+          invoiceId: invoice.id,
+        });
+      }
+    }
+  }
+
+  // Create new payment link
+  const { env } = await import("../../../config/env.js");
+  const result = await createStripePaymentLink({
+    invoiceId: input.invoiceId,
+    businessId: input.businessId,
+    successUrl: `${env.CLIENT_URL}/invoice/pay/success`,
+    cancelUrl: `${env.CLIENT_URL}/invoice/pay/cancel`,
+  });
+
+  // Increment resend count
+  const newResendCount = (invoice.payment_link_resend_count ?? 0) + 1;
+  await prisma.standaloneInvoice.update({
+    where: { id: invoice.id },
+    data: {
+      payment_link_resend_count: newResendCount,
+    },
+  });
+
+  // Send email with new payment link
+  const { sendStandaloneInvoiceEmail } =
+    await import("../../email/standaloneInvoiceEmailService.js");
+  await sendStandaloneInvoiceEmail({
+    invoiceId: input.invoiceId,
+    recipientEmail: invoice.customer.email,
+    businessId: input.businessId,
+    language: (input.language as "de" | "en") || undefined,
+    paymentUrl: result.url,
+  });
+
+  // Create audit log entry
+  await prisma.standaloneInvoiceAuditLog.create({
+    data: {
+      invoice_id: invoice.id,
+      action: "PAYMENT_LINK_RESENT",
+      new_values: {
+        resend_count: newResendCount,
+        payment_link_expires_at: result.expiresAt.toISOString(),
+      },
+    },
+  });
+
+  logger.info(`Resent payment link for invoice ${invoice.invoice_number_formatted}`, {
+    invoiceId: invoice.id,
+    resendCount: newResendCount,
+  });
+
+  return {
+    url: result.url,
+    expiresAt: result.expiresAt,
+    resendCount: newResendCount,
+  };
+}
+
 export default {
   getOrCreateStripeCustomer,
   createStripePaymentLink,
   recordPaymentService,
   getPaymentStatusService,
   getPaymentLinkService,
+  resendPaymentLinkService,
 };

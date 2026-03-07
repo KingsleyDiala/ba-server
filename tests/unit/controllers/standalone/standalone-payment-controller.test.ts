@@ -31,6 +31,7 @@ jest.unstable_mockModule("../../../../src/services/db/standalone/standalonePayme
   recordPaymentService: jest.fn() as jest.Mock<any>,
   getPaymentStatusService: jest.fn() as jest.Mock<any>,
   getPaymentLinkService: jest.fn() as jest.Mock<any>,
+  resendPaymentLinkService: jest.fn() as jest.Mock<any>,
 }));
 
 // Mock the PayPal payment service
@@ -39,6 +40,23 @@ jest.unstable_mockModule("../../../../src/services/paypal/paypal-payment-service
   createPayPalOrder: jest.fn() as jest.Mock<any>,
   capturePayPalOrder: jest.fn() as jest.Mock<any>,
   getPayPalOrderStatus: jest.fn() as jest.Mock<any>,
+}));
+
+// Mock resolve-business middleware
+jest.unstable_mockModule("../../../../src/middleware/resolve-business-middleware.js", () => ({
+  __esModule: true,
+  getBusinessId: jest.fn().mockReturnValue("business-123"),
+  resolveBusinessId: jest.fn((_req: any, _res: any, next: any) => next()),
+}));
+
+// Mock response translation helper
+jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js", () => ({
+  __esModule: true,
+  getLanguageFromReq: jest.fn().mockReturnValue("de"),
+  createTranslationHelpers: jest.fn().mockReturnValue({
+    tSuccess: jest.fn((key: string) => `success.${key}`),
+    tError: jest.fn((key: string) => `error.${key}`),
+  }),
 }));
 
 // Mock env config

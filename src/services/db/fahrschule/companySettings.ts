@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError } from "@/middleware/appError.js";
+import { clearEmailOverrideCache } from "@/utils/email-utils.js";
 
 import { Decimal } from "@prisma/client/runtime/library";
 
@@ -151,8 +152,9 @@ async function updateCompanySettings(
   data: Partial<CompanySettingsData>,
   tx?: Prisma.TransactionClient
 ) {
-  // Invalidate buffer config cache when settings are updated
+  // Invalidate caches when settings are updated
   _bufferConfigCache = null;
+  clearEmailOverrideCache("fahrschule");
 
   const client = tx || prisma;
 

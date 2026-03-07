@@ -7,7 +7,7 @@
 
 import { Resend } from "resend";
 import { getCompanySettings } from "../../services/db/fahrschule/companySettings.js";
-import { getRecipientEmail } from "../../utils/email-utils.js";
+import { getFahrschuleRecipientEmail } from "../../utils/email-utils.js";
 import { getEmailCompatibleLogoUrl } from "../../utils/svg-to-png.js";
 import { env } from "../../config/env.js";
 import { twoFactorCodeEmail, twoFactorCodeEmailPlainText } from "./two-factor-code.js";
@@ -70,14 +70,19 @@ async function sendEmail(options: {
     return { status: "skipped" };
   }
 
-  // Apply development email override if configured
-  const recipientEmail = getRecipientEmail(to);
+  // Apply development/admin email override if configured
+  const {
+    email: recipientEmail,
+    overridden,
+    originalEmail,
+  } = await getFahrschuleRecipientEmail(to);
+  const finalSubject = overridden ? `[→ ${originalEmail}] ${subject}` : subject;
 
   try {
     const { data, error } = await resend.emails.send({
       from: fromEmail,
       to: recipientEmail,
-      subject,
+      subject: finalSubject,
       html,
       text: text || undefined,
       ...(attachments && attachments.length > 0 && { attachments }),

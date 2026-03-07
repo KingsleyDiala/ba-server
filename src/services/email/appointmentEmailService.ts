@@ -8,7 +8,7 @@ import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { env } from "../../config/env.js";
 import prisma from "../../prismaClient.js";
-import { getRecipientEmail } from "../../utils/email-utils.js";
+import { getFahrschuleRecipientEmail } from "../../utils/email-utils.js";
 import { logger } from "../../utils/logger.js";
 import { getEmailCompanyData } from "../../templates/email/index.js";
 import { getInvoicePDFService } from "../db/fahrschule/invoiceService.js";
@@ -280,10 +280,18 @@ async function sendAppointmentConfirmationEmail(
     const text = appointmentConfirmationEmailPlainText(emailData, company);
 
     // Build email subject
-    const subject = `✅ Termin bestätigt: ${emailData.appointmentFullDate} um ${emailData.appointmentStartTime} - ${branchName}`;
+    let subject = `✅ Termin bestätigt: ${emailData.appointmentFullDate} um ${emailData.appointmentStartTime} - ${branchName}`;
 
-    // Apply development email override if configured
-    const finalRecipient = getRecipientEmail(student.email);
+    // Apply development/admin email override if configured
+    const {
+      email: recipientEmail,
+      overridden,
+      originalEmail,
+    } = await getFahrschuleRecipientEmail(student.email);
+    const finalRecipient = recipientEmail;
+    if (overridden) {
+      subject = `[→ ${originalEmail}] ${subject}`;
+    }
 
     // Prepare attachments
     const attachments: { content: Buffer; filename: string }[] = [];
@@ -388,10 +396,18 @@ async function sendAppointmentReminderEmail(
     const text = appointmentConfirmationEmailPlainText(emailData, company);
 
     // Build email subject
-    const subject = `⏰ Terminerinnerung: ${emailData.appointmentFullDate} um ${emailData.appointmentStartTime} - ${branchName}`;
+    let subject = `⏰ Terminerinnerung: ${emailData.appointmentFullDate} um ${emailData.appointmentStartTime} - ${branchName}`;
 
-    // Apply development email override if configured
-    const finalRecipient = getRecipientEmail(student.email);
+    // Apply development/admin email override if configured
+    const {
+      email: reminderRecipientEmail,
+      overridden: reminderOverridden,
+      originalEmail: reminderOriginalEmail,
+    } = await getFahrschuleRecipientEmail(student.email);
+    const finalRecipient = reminderRecipientEmail;
+    if (reminderOverridden) {
+      subject = `[→ ${reminderOriginalEmail}] ${subject}`;
+    }
 
     // Send email via Resend
     const { data, error } = await resend.emails.send({

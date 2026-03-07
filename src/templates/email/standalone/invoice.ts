@@ -87,23 +87,27 @@ export function standaloneInvoiceEmail(
   const t = translations[language];
   const title = invoiceTypeLabel || t.title;
 
+  const securePaymentNote =
+    language === "de" ? "Sichere Zahlung \u00fcber Stripe" : "Secure payment via Stripe";
+
   const paymentButton = paymentUrl
     ? `
     <!-- Pay Now Button -->
     <tr>
-      <td class="pb-25" style="padding-bottom: 25px;">
+      <td style="padding-bottom: 30px; padding-top: 5px;">
         <table width="100%" border="0" cellspacing="0" cellpadding="0">
           <tr>
-            <td align="center">
-              <table border="0" cellspacing="0" cellpadding="0">
-                <tr>
-                  <td class="btn-secondary" style="border-radius: 10px; background: linear-gradient(to right, #25a0d5 0%, #0a3172 100%);">
-                    <a href="${paymentUrl}" target="_blank" style="display: block; padding: 15px 35px; text-decoration: none; color: #ffffff; font-family: 'PT Sans', Arial, sans-serif; font-size: 16px; font-weight: bold;">
-                      ${t.payNowButton}
-                    </a>
-                  </td>
-                </tr>
-              </table>
+            <td align="center" style="border-radius: 12px; padding: 18px 30px;" bgcolor="#25a0d5">
+              <a href="${paymentUrl}" target="_blank" style="display: block; text-decoration: none; color: #ffffff; font-family: 'PT Sans', Arial, sans-serif; font-size: 18px; font-weight: bold; letter-spacing: 0.3px;">
+                ${t.payNowButton}
+              </a>
+            </td>
+          </tr>
+        </table>
+        <table width="100%" border="0" cellspacing="0" cellpadding="0">
+          <tr>
+            <td align="center" style="padding-top: 10px;">
+              <span style="font-size: 12px; color: #999999; font-family: 'PT Sans', Arial, sans-serif;">${securePaymentNote}</span>
             </td>
           </tr>
         </table>

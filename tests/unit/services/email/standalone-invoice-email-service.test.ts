@@ -36,6 +36,11 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
 jest.unstable_mockModule("../../../../src/utils/email-utils.js", () => ({
   __esModule: true,
   getRecipientEmail: jest.fn((email: string) => email),
+  getStandaloneRecipientEmail: jest.fn(async (email: string) => ({
+    email,
+    overridden: false,
+    originalEmail: email,
+  })),
 }));
 
 // Mock standalone email templates
@@ -43,6 +48,8 @@ jest.unstable_mockModule("../../../../src/templates/email/standalone/index.js", 
   __esModule: true,
   standaloneInvoiceEmail: jest.fn(() => "<html>Mock Standalone Invoice Email</html>"),
   standaloneInvoiceEmailPlainText: jest.fn(() => "Mock Standalone Invoice Plain Text"),
+  standalonePaymentConfirmationEmail: jest.fn(() => "<html>Mock Payment Confirmation</html>"),
+  standalonePaymentConfirmationEmailPlainText: jest.fn(() => "Mock Payment Confirmation Plain Text"),
 }));
 
 // Mock email company data

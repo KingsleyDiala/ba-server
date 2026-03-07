@@ -7,7 +7,7 @@ import { Resend } from "resend";
 import { getAccountService } from "../services/db/auth/account-service.js";
 import { env } from "../config/env.js";
 import { getUserService } from "../services/db/auth/userService.js";
-import { getRecipientEmail } from "./email-utils.js";
+import { getFahrschuleRecipientEmail } from "./email-utils.js";
 
 // Initialize Resend client
 const resend = new Resend(env.RESEND_API_KEY);
@@ -138,17 +138,26 @@ export const sendAccountPasswordResetEmail = async (email: string, resetToken: s
 
     const user = await getUserService({ id: account.entity_id });
 
-    // Apply development email override if configured
-    const recipientEmail = getRecipientEmail(email);
+    // Apply development/admin email override if configured
+    const {
+      email: recipientEmail,
+      overridden,
+      originalEmail,
+    } = await getFahrschuleRecipientEmail(email);
 
     // Generate email content
     const html = generatePasswordResetEmailHtml(user.first_name, resetUrl);
     const text = generatePasswordResetEmailText(user.first_name, resetUrl);
 
+    let subject = "Passwort zurücksetzen - BA Fahrschule";
+    if (overridden) {
+      subject = `[→ ${originalEmail}] ${subject}`;
+    }
+
     const { data, error } = await resend.emails.send({
       from: fromEmail,
       to: recipientEmail,
-      subject: "Passwort zurücksetzen - BA Fahrschule",
+      subject,
       html,
       text,
     });
@@ -384,17 +393,26 @@ export const sendNewDeviceLoginEmail = async (
       return { status: "skipped" };
     }
 
-    // Apply development email override if configured
-    const recipientEmail = getRecipientEmail(account.email);
+    // Apply development/admin email override if configured
+    const {
+      email: recipientEmail,
+      overridden: deviceOverridden,
+      originalEmail: deviceOriginalEmail,
+    } = await getFahrschuleRecipientEmail(account.email);
 
     // Generate email content
     const html = generateNewDeviceLoginEmailHtml(user.first_name, deviceInfo);
     const text = generateNewDeviceLoginEmailText(user.first_name, deviceInfo);
 
+    let subject = "Sicherheitshinweis: Neue Anmeldung bei Ihrem Konto - BA Fahrschule";
+    if (deviceOverridden) {
+      subject = `[→ ${deviceOriginalEmail}] ${subject}`;
+    }
+
     const { data, error } = await resend.emails.send({
       from: fromEmail,
       to: recipientEmail,
-      subject: "Sicherheitshinweis: Neue Anmeldung bei Ihrem Konto - BA Fahrschule",
+      subject,
       html,
       text,
     });
