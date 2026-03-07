@@ -256,27 +256,11 @@ describe("Registration Fee Service Tests", () => {
       });
     });
 
-    it("should update student.to_pay balance", async () => {
+    it("should not update student.to_pay balance (handled by registrationInvoiceService)", async () => {
       await autoBookRegistrationFeesService("student-1", ["class-b"], "price-list-1");
 
-      // Check the transaction client's student.update was called
-      expect(mockTxClient.student.update).toHaveBeenCalledWith({
-        where: { id: "student-1" },
-        data: {
-          to_pay: {
-            increment: expect.any(Number),
-          },
-        },
-      });
-    });
-
-    it("should not update to_pay when total is zero", async () => {
-      // Override mock for this test to return empty array
-      mockTxClient.priceListItem.findMany.mockResolvedValue([]);
-
-      await autoBookRegistrationFeesService("student-1", ["class-b"], "price-list-1");
-
-      // Verify student.update was NOT called
+      // student.update is NOT called here - to_pay is updated in registrationInvoiceService
+      // after the invoice total (including tax) is calculated
       expect(mockTxClient.student.update).not.toHaveBeenCalled();
     });
 
@@ -313,7 +297,7 @@ describe("Registration Fee Service Tests", () => {
       // Should use the external client's methods
       expect(externalTxClient.priceListItem.findMany).toHaveBeenCalled();
       expect(externalTxClient.creditTransaction.create).toHaveBeenCalled();
-      expect(externalTxClient.student.update).toHaveBeenCalled();
+      // student.update is NOT called here - to_pay is updated in registrationInvoiceService
       expect(result.transactions.length).toBeGreaterThan(0);
     });
 
@@ -348,20 +332,13 @@ describe("Registration Fee Service Tests", () => {
       expect(result.totalAmount.toNumber()).toBe(400);
     });
 
-    it("should update student balance with correct total amount", async () => {
+    it("should not update student balance directly (handled by registrationInvoiceService)", async () => {
       mockTxClient.priceListItem.findMany.mockResolvedValue(mockPriceListItems);
 
       await autoBookRegistrationFeesService("student-1", ["class-b"], "price-list-1");
 
-      // Verify the exact increment amount (350 + 50 = 400)
-      expect(mockTxClient.student.update).toHaveBeenCalledWith({
-        where: { id: "student-1" },
-        data: {
-          to_pay: {
-            increment: 400,
-          },
-        },
-      });
+      // student.update is NOT called - to_pay update moved to registrationInvoiceService
+      expect(mockTxClient.student.update).not.toHaveBeenCalled();
     });
 
     it("should return empty result when classIds array is empty", async () => {
@@ -675,6 +652,12 @@ describe("Registration Fee Service Tests", () => {
         student: {
           update: jest.fn().mockResolvedValue({ id: "student-1" }),
         },
+        priceListItem: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: "item-1",
+            tax_rate: { rate: new Decimal(0.19) },
+          }),
+        },
       };
 
       prisma.creditTransaction.findUnique.mockResolvedValue(mockOriginalTransaction);
@@ -749,14 +732,15 @@ describe("Registration Fee Service Tests", () => {
       });
     });
 
-    it("should decrement student to_pay balance by refund amount", async () => {
+    it("should decrement student to_pay balance by gross refund amount (including tax)", async () => {
       await refundAutoBookedFee("tx-1", "Refund reason");
 
+      // Gross amount = 350 + (350 * 0.19) = 416.5
       expect(mockTxClient.student.update).toHaveBeenCalledWith({
         where: { id: "student-1" },
         data: {
           to_pay: {
-            decrement: 350, // Same as original amount
+            decrement: 416.5,
           },
         },
       });
@@ -829,11 +813,12 @@ describe("Registration Fee Service Tests", () => {
         }),
       });
 
+      // Gross amount = 1500 + (1500 * 0.19) = 1785
       expect(mockTxClient.student.update).toHaveBeenCalledWith({
         where: { id: "student-1" },
         data: {
           to_pay: {
-            decrement: 1500,
+            decrement: 1785,
           },
         },
       });

@@ -75,6 +75,7 @@ import stripeRoutes from "@/routes/stripe-routes.js";
 import issueReportRoutes from "@/routes/issue-report-routes.js";
 import webhookRoutes from "@/routes/webhook-routes.js";
 import { handleWebhook } from "@/controllers/stripe-controller.js";
+import { handleStandaloneWebhook } from "@/controllers/standalone/standalone-webhook-controller.js";
 import standaloneRoutes from "@/routes/standalone/index.js";
 import emailRoutes from "@/routes/email-routes.js";
 import qrAttendanceRoutes from "@/routes/fahrschule/qrAttendanceRoutes.js";
@@ -115,9 +116,14 @@ export function createServer() {
 
   app.use(cors(corsOptions));
 
-  // Stripe webhook route - must come BEFORE express.json() middleware
+  // Stripe webhook routes - must come BEFORE express.json() middleware
   // Stripe requires raw body for signature verification
   app.post("/api/v1/stripe/webhooks", express.raw({ type: "application/json" }), handleWebhook);
+  app.post(
+    "/api/v1/standalone/stripe/webhooks",
+    express.raw({ type: "application/json" }),
+    handleStandaloneWebhook
+  );
 
   // Middleware
   app.use(helmet());

@@ -195,17 +195,9 @@ async function executeAutoBookRegistrationFees(
     }
   }
 
-  // Update student's to_pay balance
-  if (totalAmount.gt(0)) {
-    await client.student.update({
-      where: { id: studentId },
-      data: {
-        to_pay: {
-          increment: totalAmount.toNumber(),
-        },
-      },
-    });
-  }
+  // Note: student's to_pay is updated in registrationInvoiceService
+  // after the invoice total (including tax) is calculated.
+  // This ensures to_pay matches the invoice's tax-inclusive total.
 
   return {
     transactions,
@@ -281,13 +273,25 @@ export async function refundAutoBookedFee(
       },
     });
 
-    // Update student's to_pay balance (decrease by refund amount)
+    // Update student's to_pay balance (decrease by refund amount including tax)
     if (originalTransaction.student_id) {
+      // Get the tax rate from the linked price list item
+      const priceListItem = originalTransaction.price_list_item_id
+        ? await tx.priceListItem.findUnique({
+            where: { id: originalTransaction.price_list_item_id },
+            include: { tax_rate: { select: { rate: true } } },
+          })
+        : null;
+      const taxRate = priceListItem?.tax_rate?.rate
+        ? new Decimal(priceListItem.tax_rate.rate.toString())
+        : new Decimal("0.19");
+      const grossAmount = originalTransaction.amount.add(originalTransaction.amount.mul(taxRate));
+
       await tx.student.update({
         where: { id: originalTransaction.student_id },
         data: {
           to_pay: {
-            decrement: originalTransaction.amount.toNumber(),
+            decrement: grossAmount.toNumber(),
           },
         },
       });

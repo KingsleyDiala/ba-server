@@ -86,7 +86,10 @@ describe("Registration Invoice Service Tests", () => {
       };
 
       const mockTxClient = {
-        student: { findUnique: jest.fn().mockResolvedValue(mockStudent) },
+        student: {
+          findUnique: jest.fn().mockResolvedValue(mockStudent),
+          update: jest.fn().mockResolvedValue({ id: "student-1" }),
+        },
         trainingInvoice: {
           findFirst: jest.fn().mockResolvedValue(null), // No existing invoices
           create: jest.fn().mockResolvedValue(mockCreatedInvoice),
@@ -115,7 +118,10 @@ describe("Registration Invoice Service Tests", () => {
       };
 
       const mockTxClient = {
-        student: { findUnique: jest.fn().mockResolvedValue(mockStudent) },
+        student: {
+          findUnique: jest.fn().mockResolvedValue(mockStudent),
+          update: jest.fn().mockResolvedValue({ id: "student-1" }),
+        },
         trainingInvoice: {
           findFirst: jest.fn().mockResolvedValue({ invoice_sequence: 122 }),
           create: jest.fn().mockResolvedValue(mockCreatedInvoice),
@@ -185,6 +191,7 @@ describe("Registration Invoice Service Tests", () => {
     const createMockTxClient = () => ({
       student: {
         findUnique: jest.fn().mockResolvedValue(mockStudent),
+        update: jest.fn().mockResolvedValue({ id: "student-1" }),
       },
       trainingInvoice: {
         findFirst: jest.fn().mockResolvedValue(null),
@@ -325,7 +332,10 @@ describe("Registration Invoice Service Tests", () => {
     it("should use external transaction client when provided", async () => {
       // Create an external transaction client
       const externalTxClient = {
-        student: { findUnique: jest.fn().mockResolvedValue(mockStudent) },
+        student: {
+          findUnique: jest.fn().mockResolvedValue(mockStudent),
+          update: jest.fn().mockResolvedValue({ id: "student-1" }),
+        },
         trainingInvoice: {
           findFirst: jest.fn().mockResolvedValue(null),
           create: jest.fn().mockResolvedValue({
@@ -835,7 +845,9 @@ describe("Registration Invoice Service Tests", () => {
   describe("voidRegistrationInvoice", () => {
     const mockInvoice = {
       id: "invoice-1",
+      student_id: "student-1",
       status: "SENT",
+      total_amount: new Decimal(476),
       credit_transactions: [
         {
           id: "tx-1",
@@ -1013,7 +1025,7 @@ describe("Registration Invoice Service Tests", () => {
       expect(studentUpdateCall).toEqual({
         where: { id: "student-1" },
         data: {
-          to_pay: { decrement: 350 }, // Amount from mockInvoice transaction
+          to_pay: { decrement: 476 }, // Decrements by invoice total_amount (tax-inclusive)
         },
       });
     });
@@ -1104,13 +1116,14 @@ describe("Registration Invoice Service Tests", () => {
       expect(refundCreateCount).toBe(0);
     });
 
-    it("should skip student balance update when transaction has null student_id", async () => {
+    it("should skip student balance update when invoice has null student_id", async () => {
       const invoiceWithNullStudentId = {
         ...mockInvoice,
+        student_id: null, // Null student_id on invoice
         credit_transactions: [
           {
             id: "tx-1",
-            student_id: null, // Null student_id
+            student_id: null,
             amount: new Decimal(350),
             type: "DEDUCTION",
             auto_booked: true,
@@ -1257,8 +1270,8 @@ describe("Registration Invoice Service Tests", () => {
 
       // Should create 2 refund transactions
       expect(refundCreateCount).toBe(2);
-      // Total decrement should be 400 (350 + 50)
-      expect(totalDecrement).toBe(400);
+      // Single decrement by invoice total_amount (476)
+      expect(totalDecrement).toBe(476);
     });
   });
 });

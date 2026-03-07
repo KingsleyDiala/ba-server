@@ -17,6 +17,7 @@ import { Decimal } from "@prisma/client/runtime/library";
 const mockTxClient = {
   priceListItem: {
     findMany: jest.fn() as jest.Mock<any>,
+    findUnique: jest.fn() as jest.Mock<any>,
   },
   creditTransaction: {
     create: jest.fn() as jest.Mock<any>,
@@ -96,6 +97,11 @@ describe("RegistrationFeeService", () => {
     Object.values(mockTxClient.priceListItem).forEach((fn: any) => fn.mockReset());
     Object.values(mockTxClient.creditTransaction).forEach((fn: any) => fn.mockReset());
     Object.values(mockTxClient.student).forEach((fn: any) => fn.mockReset());
+    // Set default for priceListItem.findUnique (used in refundAutoBookedFee)
+    mockTxClient.priceListItem.findUnique.mockResolvedValue({
+      id: "price-item-1",
+      tax_rate: { rate: new Decimal(0.19) },
+    });
   });
 
   describe("autoBookRegistrationFeesService", () => {
@@ -185,21 +191,14 @@ describe("RegistrationFeeService", () => {
       expect(result.totalAmount).toEqual(new Decimal(50));
     });
 
-    it("should update student to_pay balance", async () => {
+    it("should not update student to_pay balance directly (handled by registrationInvoiceService)", async () => {
       mockTxClient.priceListItem.findMany.mockResolvedValue([mockPriceListItem]);
       mockTxClient.creditTransaction.create.mockResolvedValue(mockCreditTransaction);
-      mockTxClient.student.update.mockResolvedValue({ id: studentId });
 
       await autoBookRegistrationFeesService(studentId, classIds, priceListId);
 
-      expect(mockTxClient.student.update).toHaveBeenCalledWith({
-        where: { id: studentId },
-        data: {
-          to_pay: {
-            increment: 50,
-          },
-        },
-      });
+      // student.update is NOT called - to_pay update moved to registrationInvoiceService
+      expect(mockTxClient.student.update).not.toHaveBeenCalled();
     });
 
     it("should query only active auto-book items", async () => {
@@ -341,7 +340,7 @@ describe("RegistrationFeeService", () => {
       });
     });
 
-    it("should decrement student to_pay balance", async () => {
+    it("should decrement student to_pay balance by gross amount (including tax)", async () => {
       mockPrisma.creditTransaction.findUnique.mockResolvedValue(mockCreditTransaction);
       mockTxClient.creditTransaction.create.mockResolvedValue({
         ...mockCreditTransaction,
@@ -351,11 +350,12 @@ describe("RegistrationFeeService", () => {
 
       await refundAutoBookedFee("tx-123", "Refund reason");
 
+      // Gross amount = 50 + (50 * 0.19) = 59.5
       expect(mockTxClient.student.update).toHaveBeenCalledWith({
         where: { id: studentId },
         data: {
           to_pay: {
-            decrement: 50,
+            decrement: 59.5,
           },
         },
       });

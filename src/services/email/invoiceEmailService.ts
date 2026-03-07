@@ -1,7 +1,7 @@
 import { Resend } from "resend";
 import { env } from "../../config/env.js";
 import prisma from "../../prismaClient.js";
-import { getRecipientEmail } from "../../utils/email-utils.js";
+import { getFahrschuleRecipientEmail } from "../../utils/email-utils.js";
 import { logger } from "../../utils/logger.js";
 import {
   invoiceEmail,
@@ -121,8 +121,13 @@ async function sendInvoiceEmail(options: InvoiceEmailOptions): Promise<EmailResu
       reminderLevel,
     });
 
-    // Apply development email override if configured
-    const finalRecipient = getRecipientEmail(toEmail);
+    // Apply email override (ENV or DB-level CompanySettings)
+    const {
+      email: finalRecipient,
+      overridden,
+      originalEmail,
+    } = await getFahrschuleRecipientEmail(toEmail);
+    const finalSubject = overridden ? `[→ ${originalEmail}] ${subject}` : subject;
 
     logger.info(`Sending ${templateType} email`, { recipient: finalRecipient });
 
@@ -141,7 +146,7 @@ async function sendInvoiceEmail(options: InvoiceEmailOptions): Promise<EmailResu
     const { data, error } = await resend.emails.send({
       from: env.RESEND_FROM_EMAIL,
       to: finalRecipient,
-      subject,
+      subject: finalSubject,
       html: content.html,
       text: content.text,
       attachments,
@@ -242,8 +247,13 @@ async function sendConsolidatedReminderEmail(
     const html = consolidatedPaymentReminderEmail(data, company);
     const text = consolidatedPaymentReminderEmailPlainText(data, company);
 
-    // Apply development email override if configured
-    const finalRecipient = getRecipientEmail(recipientEmail);
+    // Apply email override (ENV or DB-level CompanySettings)
+    const {
+      email: finalRecipient,
+      overridden,
+      originalEmail: origEmail,
+    } = await getFahrschuleRecipientEmail(recipientEmail);
+    const finalSubject = overridden ? `[→ ${origEmail}] ${subject}` : subject;
 
     logger.info("Sending consolidated reminder email", {
       reminderLevel: data.reminderLevel,
@@ -255,7 +265,7 @@ async function sendConsolidatedReminderEmail(
     const { data: responseData, error } = await resend.emails.send({
       from: env.RESEND_FROM_EMAIL,
       to: finalRecipient,
-      subject,
+      subject: finalSubject,
       html,
       text,
     });

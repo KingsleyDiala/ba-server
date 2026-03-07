@@ -82,6 +82,7 @@ const mockGetPayPalOrderStatus = jest.fn((req: any, res: any) =>
 const mockRecordPayment = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockGetPaymentStatus = jest.fn((req: any, res: any) => res.json({ success: true, data: {} }));
 const mockGetPaymentLink = jest.fn((req: any, res: any) => res.json({ success: true, data: null }));
+const mockResendPaymentLink = jest.fn((req: any, res: any) => res.json({ success: true }));
 
 jest.unstable_mockModule(
   "../../../../src/controllers/standalone/standalone-payment-controller.js",
@@ -94,6 +95,7 @@ jest.unstable_mockModule(
     recordPaymentController: mockRecordPayment,
     getPaymentStatusController: mockGetPaymentStatus,
     getPaymentLinkController: mockGetPaymentLink,
+    resendPaymentLinkController: mockResendPaymentLink,
   })
 );
 

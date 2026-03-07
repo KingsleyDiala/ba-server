@@ -15,6 +15,11 @@ jest.unstable_mockModule("resend", () => ({
 // Mock email-utils
 jest.unstable_mockModule("../../../src/utils/email-utils.js", () => ({
   getRecipientEmail: jest.fn((email: string) => email),
+  getFahrschuleRecipientEmail: jest.fn(async (email: string) => ({
+    email,
+    overridden: false,
+    originalEmail: email,
+  })),
 }));
 
 // Mock user service

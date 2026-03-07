@@ -47,6 +47,11 @@ jest.unstable_mockModule("@/prismaClient.js", () => ({
 jest.unstable_mockModule("@/utils/email-utils.js", () => ({
   __esModule: true,
   getRecipientEmail: jest.fn((email: string) => email),
+  getStandaloneRecipientEmail: jest.fn(async (email: string) => ({
+    email,
+    overridden: false,
+    originalEmail: email,
+  })),
 }));
 
 // Mock email templates
@@ -54,6 +59,8 @@ jest.unstable_mockModule("@/templates/email/standalone/index.js", () => ({
   __esModule: true,
   standaloneInvoiceEmail: jest.fn().mockReturnValue("<html>Invoice Email</html>"),
   standaloneInvoiceEmailPlainText: jest.fn().mockReturnValue("Invoice Email Plain Text"),
+  standalonePaymentConfirmationEmail: jest.fn().mockReturnValue("<html>Payment Confirmation</html>"),
+  standalonePaymentConfirmationEmailPlainText: jest.fn().mockReturnValue("Payment Confirmation Plain Text"),
 }));
 
 jest.unstable_mockModule("@/templates/email/index.js", () => ({

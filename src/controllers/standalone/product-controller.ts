@@ -14,7 +14,7 @@ import {
   deleteCategoryService,
 } from "@/services/db/standalone/productService.js";
 import { getLanguageFromReq } from "@/utils/response-translation-helper.js";
-import { ProductStatus } from "@prisma/client";
+import { ProductStatus, ProductType } from "@prisma/client";
 
 // ============================================================
 // Product Controllers
@@ -27,7 +27,7 @@ export const getProductsController: RequestHandler = asyncHandler(async (req, re
   try {
     const language = getLanguageFromReq(req);
     const businessId = getBusinessId(req);
-    const { search, status, category_id, limit, offset, page } = req.query;
+    const { search, status, product_type, category_id, limit, offset, page } = req.query;
 
     const parsedLimit = limit ? parseInt(limit as string, 10) : 50;
     const parsedPage = page ? parseInt(page as string, 10) : 1;
@@ -38,6 +38,7 @@ export const getProductsController: RequestHandler = asyncHandler(async (req, re
         business_id: businessId,
         search: search as string | undefined,
         status: status as ProductStatus | undefined,
+        product_type: product_type as ProductType | undefined,
         category_id: category_id as string | undefined,
         limit: parsedLimit,
         offset: parsedOffset,

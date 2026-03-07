@@ -44,6 +44,7 @@ const paymentSettingsFields = [
   "stripe_enabled",
   "stripe_publishable_key",
   "stripe_secret_key",
+  "stripe_webhook_secret",
   "paypal_enabled",
   "paypal_client_id",
   "paypal_secret",

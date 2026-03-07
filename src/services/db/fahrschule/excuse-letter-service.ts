@@ -11,7 +11,7 @@ import { de } from "date-fns/locale";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { env } from "@/config/env.js";
 import { Resend } from "resend";
-import { getRecipientEmail } from "@/utils/email-utils.js";
+import { getFahrschuleRecipientEmail } from "@/utils/email-utils.js";
 import { logger } from "@/utils/logger.js";
 import { LESSON_TYPE_CONFIG, LessonType } from "@/config/lesson-types.js";
 import { DocumentType, DocumentTemplateStatus, Prisma } from "@prisma/client";
@@ -742,7 +742,7 @@ export async function sendExcuseLetterEmail(
     }
 
     // Build email content (simple German email)
-    const subject = `Entschuldigungsschreiben - ${student.first_name} ${student.last_name}`;
+    let subject = `Entschuldigungsschreiben - ${student.first_name} ${student.last_name}`;
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #0066cc;">Entschuldigungsschreiben</h2>
@@ -783,8 +783,15 @@ ${branch.phone ? `Tel: ${branch.phone}` : ""}
 ${branch.email ? `E-Mail: ${branch.email}` : ""}
     `.trim();
 
-    // Apply development email override if configured
-    const finalRecipient = getRecipientEmail(recipientEmail);
+    // Apply development/admin email override if configured
+    const {
+      email: finalRecipient,
+      overridden,
+      originalEmail: origEmail,
+    } = await getFahrschuleRecipientEmail(recipientEmail);
+    if (overridden) {
+      subject = `[→ ${origEmail}] ${subject}`;
+    }
 
     logger.info(`Sending excuse letter email to: ${finalRecipient}`);
 

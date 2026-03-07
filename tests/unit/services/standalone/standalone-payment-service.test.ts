@@ -502,8 +502,8 @@ describe("Standalone Payment Service", () => {
 
       const result = await standalonePaymentService.createStripePaymentLink(mockInput);
 
-      // Verify expires_at is approximately 48 hours from now
-      const expectedExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+      // Stripe caps checkout session expiry at 24 hours, even if settings say 48
+      const expectedExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
       expect(result.expiresAt.getTime()).toBeCloseTo(expectedExpiresAt.getTime(), -4);
     });
 

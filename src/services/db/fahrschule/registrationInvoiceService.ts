@@ -178,6 +178,16 @@ async function executeCreateRegistrationInvoice(
     },
   });
 
+  // Update student's to_pay with the tax-inclusive invoice total
+  await client.student.update({
+    where: { id: studentId },
+    data: {
+      to_pay: {
+        increment: total.toNumber(),
+      },
+    },
+  });
+
   // Create invoice line items from transactions
   const lineItems: CreateRegistrationInvoiceResult["lineItems"] = [];
 
@@ -374,19 +384,19 @@ export async function voidRegistrationInvoice(
             refund_reason: reason,
           },
         });
-
-        // Update student's to_pay balance
-        if (transaction.student_id) {
-          await tx.student.update({
-            where: { id: transaction.student_id },
-            data: {
-              to_pay: {
-                decrement: transaction.amount.toNumber(),
-              },
-            },
-          });
-        }
       }
+    }
+
+    // Decrement student's to_pay by the invoice's tax-inclusive total
+    if (invoice.student_id && invoice.total_amount) {
+      await tx.student.update({
+        where: { id: invoice.student_id },
+        data: {
+          to_pay: {
+            decrement: new Decimal(invoice.total_amount.toString()).toNumber(),
+          },
+        },
+      });
     }
 
     return voidedInvoice;

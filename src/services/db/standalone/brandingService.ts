@@ -6,6 +6,7 @@
 import prisma from "../../../prismaClient.js";
 import { NotFoundError } from "../../../middleware/appError.js";
 import { logger } from "../../../utils/logger.js";
+import { clearEmailOverrideCache } from "../../../utils/email-utils.js";
 
 // ============================================================
 // Types
@@ -20,6 +21,8 @@ export interface BrandingInput {
   invoice_terms_text?: string | null;
   invoice_payment_instructions?: string | null;
   email_signature?: string | null;
+  email_override_enabled?: boolean;
+  email_override_address?: string | null;
 }
 
 // ============================================================
@@ -73,6 +76,8 @@ export async function upsertBrandingService(businessId: string, input: BrandingI
       invoice_terms_text: input.invoice_terms_text,
       invoice_payment_instructions: input.invoice_payment_instructions,
       email_signature: input.email_signature,
+      email_override_enabled: input.email_override_enabled ?? false,
+      email_override_address: input.email_override_address,
     },
     update: {
       primary_color: input.primary_color,
@@ -83,6 +88,12 @@ export async function upsertBrandingService(businessId: string, input: BrandingI
       invoice_terms_text: input.invoice_terms_text,
       invoice_payment_instructions: input.invoice_payment_instructions,
       email_signature: input.email_signature,
+      ...(input.email_override_enabled !== undefined && {
+        email_override_enabled: input.email_override_enabled,
+      }),
+      ...(input.email_override_address !== undefined && {
+        email_override_address: input.email_override_address,
+      }),
     },
     include: {
       logo_file: {
@@ -96,6 +107,9 @@ export async function upsertBrandingService(businessId: string, input: BrandingI
       },
     },
   });
+
+  // Clear email override cache when branding is updated
+  clearEmailOverrideCache("standalone", businessId);
 
   logger.info(`Updated branding for business ${businessId}`);
 
@@ -184,6 +198,7 @@ export interface PaymentSettingsInput {
   stripe_enabled?: boolean;
   stripe_publishable_key?: string | null;
   stripe_secret_key?: string | null; // Will be encrypted before storing
+  stripe_webhook_secret?: string | null; // Will be encrypted before storing
   paypal_enabled?: boolean;
   paypal_client_id?: string | null;
   paypal_secret?: string | null; // Will be encrypted before storing
@@ -200,6 +215,7 @@ export async function getPaymentSettingsService(businessId: string): Promise<{
   stripe_enabled: boolean;
   stripe_publishable_key: string | null;
   has_stripe_secret: boolean;
+  has_stripe_webhook_secret: boolean;
   paypal_enabled: boolean;
   paypal_client_id: string | null;
   has_paypal_secret: boolean;
@@ -220,6 +236,7 @@ export async function getPaymentSettingsService(businessId: string): Promise<{
     stripe_enabled: settings.stripe_enabled,
     stripe_publishable_key: settings.stripe_publishable_key,
     has_stripe_secret: !!settings.stripe_secret_key_encrypted,
+    has_stripe_webhook_secret: !!settings.stripe_webhook_secret_encrypted,
     paypal_enabled: settings.paypal_enabled,
     paypal_client_id: settings.paypal_client_id,
     has_paypal_secret: !!settings.paypal_secret_encrypted,
@@ -260,6 +277,9 @@ export async function updatePaymentSettingsService(
   if (input.stripe_secret_key !== undefined && input.stripe_secret_key !== null) {
     updateData.stripe_secret_key_encrypted = encrypt(input.stripe_secret_key);
   }
+  if (input.stripe_webhook_secret !== undefined && input.stripe_webhook_secret !== null) {
+    updateData.stripe_webhook_secret_encrypted = encrypt(input.stripe_webhook_secret);
+  }
   if (input.paypal_enabled !== undefined) {
     updateData.paypal_enabled = input.paypal_enabled;
   }
@@ -287,6 +307,9 @@ export async function updatePaymentSettingsService(
       stripe_publishable_key: input.stripe_publishable_key ?? null,
       stripe_secret_key_encrypted: input.stripe_secret_key
         ? encrypt(input.stripe_secret_key)
+        : null,
+      stripe_webhook_secret_encrypted: input.stripe_webhook_secret
+        ? encrypt(input.stripe_webhook_secret)
         : null,
       paypal_enabled: input.paypal_enabled ?? false,
       paypal_client_id: input.paypal_client_id ?? null,

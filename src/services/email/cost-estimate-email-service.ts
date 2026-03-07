@@ -1,6 +1,6 @@
 import { Resend } from "resend";
 import { env } from "../../config/env.js";
-import { getRecipientEmail } from "../../utils/email-utils.js";
+import { getFahrschuleRecipientEmail } from "../../utils/email-utils.js";
 import {
   costEstimateEmail,
   costEstimateEmailPlainText,
@@ -110,13 +110,21 @@ export async function sendCostEstimateEmail(
     const text = costEstimateEmailPlainText(emailData, company);
 
     // Build subject
-    const subject =
+    let subject =
       language === "de"
         ? `Kostenvoranschlag ${estimateNumber} - ${company.companyName}`
         : `Cost Estimate ${estimateNumber} - ${company.companyName}`;
 
-    // Apply development email override if configured
-    const finalRecipient = getRecipientEmail(toEmail);
+    // Apply development/admin email override if configured
+    const {
+      email: recipientEmail,
+      overridden,
+      originalEmail,
+    } = await getFahrschuleRecipientEmail(toEmail);
+    const finalRecipient = recipientEmail;
+    if (overridden) {
+      subject = `[→ ${originalEmail}] ${subject}`;
+    }
 
     logger.info(`Sending cost estimate email to: ${finalRecipient}`);
 
