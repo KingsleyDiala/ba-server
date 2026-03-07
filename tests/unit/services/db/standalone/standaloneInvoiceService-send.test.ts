@@ -14,14 +14,15 @@ import { appErrorMock } from "../../../../helpers/app-error.mock.js";
 jest.unstable_mockModule("@/middleware/appError.js", () => appErrorMock);
 
 // Mock logger
+const mockLogger = {
+  info: jest.fn(),
+  error: jest.fn(),
+  warn: jest.fn(),
+  debug: jest.fn(),
+};
 jest.unstable_mockModule("@/utils/logger.js", () => ({
   __esModule: true,
-  logger: {
-    info: jest.fn(),
-    error: jest.fn(),
-    warn: jest.fn(),
-    debug: jest.fn(),
-  },
+  logger: mockLogger,
 }));
 
 // Mock service translation helper
@@ -220,16 +221,15 @@ describe("sendInvoiceService — Stripe payment link integration", () => {
       new Error("Stripe API error: invalid key")
     );
 
-    // Spy on console.warn to verify the warning is logged
-    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
-
     // Should NOT throw — email should still send
     await sendInvoiceService(INVOICE_ID, BUSINESS_ID);
 
-    // Verify warning was logged
-    expect(warnSpy).toHaveBeenCalledWith(
+    // Verify error was logged via logger
+    expect(mockLogger.error).toHaveBeenCalledWith(
       expect.stringContaining("Failed to create Stripe payment link"),
-      expect.any(Error)
+      expect.objectContaining({
+        error: "Stripe API error: invalid key",
+      })
     );
 
     // Email should still be sent, without paymentUrl
@@ -239,8 +239,6 @@ describe("sendInvoiceService — Stripe payment link integration", () => {
         recipientEmail: "kunde@example.com",
       })
     );
-
-    warnSpy.mockRestore();
   });
 
   it("should skip Stripe link for already PAID invoices", async () => {
