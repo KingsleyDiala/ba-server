@@ -226,6 +226,11 @@ async function routeWebhookEvent(event: Stripe.Event): Promise<void> {
       await handleCustomerDeleted(event.data.object as Stripe.Customer);
       break;
 
+    // Checkout session events (standalone invoices)
+    case "checkout.session.completed":
+      await handleCheckoutSessionCompleted(event.data.object as Stripe.Checkout.Session);
+      break;
+
     default:
       // Log unhandled event types for monitoring
       logger.debug(`Unhandled webhook event type: ${event.type}`);
@@ -1025,6 +1030,66 @@ async function handleCustomerDeleted(customer: Stripe.Customer): Promise<void> {
   await prisma.stripeCustomer.deleteMany({
     where: { stripe_customer_id: customer.id },
   });
+}
+
+/**
+ * Handle completed Checkout Session for standalone invoices.
+ * When a customer pays via a Stripe Checkout link on a standalone invoice,
+ * this handler records the payment and updates the invoice status.
+ *
+ * Training invoice payments go through the payment_intent.succeeded path instead
+ * (they create StripePaymentIntent records; standalone invoices do not).
+ */
+async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session): Promise<void> {
+  // Only handle standalone invoice payments
+  if (session.metadata?.source !== "babm_standalone") {
+    logger.debug(`Checkout session ${session.id} is not a standalone invoice — skipping`);
+    return;
+  }
+
+  const invoiceId = session.metadata?.invoice_id;
+  const businessId = session.metadata?.business_id;
+
+  if (!invoiceId || !businessId) {
+    logger.warn(`Checkout session ${session.id} missing invoice_id or business_id metadata`);
+    return;
+  }
+
+  const amountTotal = session.amount_total;
+  if (!amountTotal || amountTotal <= 0) {
+    logger.warn(`Checkout session ${session.id} has no amount_total`);
+    return;
+  }
+
+  const paymentIntentId =
+    typeof session.payment_intent === "string"
+      ? session.payment_intent
+      : session.payment_intent?.id;
+
+  try {
+    const { recordPaymentService } = await import("../db/standalone/standalonePaymentService.js");
+
+    await recordPaymentService({
+      invoiceId,
+      businessId,
+      amount: amountTotal / 100, // Convert from cents
+      paymentMethod: "stripe",
+      paymentReference: paymentIntentId || session.id,
+      paymentProvider: "stripe",
+      externalPaymentId: session.id,
+    });
+
+    logger.info(
+      `Standalone invoice ${invoiceId} payment recorded from checkout session ${session.id}`
+    );
+  } catch (error: any) {
+    // "Invoice has no balance due" means it was already paid (idempotent)
+    if (error?.message?.includes("no balance due")) {
+      logger.info(`Standalone invoice ${invoiceId} already fully paid — skipping duplicate`);
+      return;
+    }
+    throw error;
+  }
 }
 
 // ============================================================
