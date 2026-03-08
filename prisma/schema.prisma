@@ -352,6 +352,7 @@ model DrivingInstructor {
   country                   String?                    @db.VarChar(50)
   salutation                String?                    @db.VarChar(10)
   additional_info           String?                    @db.VarChar(500)
+  languages                 Language[]
   image_id                  String?
   user_id                   String?                    @unique @db.VarChar(191)
   updated_at                DateTime?                  @updatedAt
@@ -394,7 +395,7 @@ model Student {
   registered_at              DateTime?                    @default(now())
   salutation                 String?                      @db.VarChar(10)
   issue_type                 IssueType?
-  language                   String?                      @db.VarChar(50)
+  languages                  Language[]
   citizenship                String?                      @db.VarChar(100)
   visual_aid                 Boolean?                     @default(false)
   deleted_at                 DateTime?                    @db.Timestamp(6)
@@ -2966,6 +2967,31 @@ enum StudentRequestRejection {
 enum TwoFactorMethod {
   TOTP
   EMAIL
+}
+
+// ==========================================
+// Student Language Enum
+// ==========================================
+
+enum Language {
+  DE // Deutsch — German
+  EN // Englisch — English
+  TR // Türkisch — Turkish
+  AR // Arabisch — Arabic
+  RU // Russisch — Russian
+  EL // Griechisch — Greek
+  FR // Französisch — French
+  BG // Bulgarisch — Bulgarian
+  PL // Polnisch — Polish
+  RO // Rumänisch — Romanian
+  SR // Serbisch — Serbian
+  HR // Kroatisch — Croatian
+  ES // Spanisch — Spanish
+  IT // Italienisch — Italian
+  FA // Persisch — Persian/Farsi
+  KU // Kurdisch — Kurdish
+  PT // Portugiesisch — Portuguese
+  UK // Ukrainisch — Ukrainian
 }
 
 // ==========================================

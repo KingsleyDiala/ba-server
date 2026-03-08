@@ -395,7 +395,7 @@ async function createStudentService({
   existing_licenses,
   register_bf17: _register_bf17, // Extract but don't use - not in schema
   registration_date, // Registration date for the student
-  language, // Language for localized messages
+  locale, // Language for localized messages
   // Registration type-specific fields (extract before spreading into data)
   transfer_training_imports,
   reissuance_sub_type,
@@ -414,8 +414,8 @@ async function createStudentService({
   renewal_expiry_date,
   prof_qual_type,
   ...data
-}: StudentCreateInput & { new_image?: UploadedFile; created_by?: string; language?: string }) {
-  const messages = getMessages(language);
+}: StudentCreateInput & { new_image?: UploadedFile; created_by?: string; locale?: string }) {
+  const messages = getMessages(locale);
 
   // =================================================================
   // EMAIL VALIDATION - Check ALL tables that could have this email
@@ -460,7 +460,7 @@ async function createStudentService({
 
   // Validate training hours and price list items exist for all classes
   // This prevents contract generation failures later
-  await validateClassRequirements(data.classes, price_list_id, language);
+  await validateClassRequirements(data.classes, price_list_id, locale);
 
   // Validate guardian information for minors (under 18)
   validateGuardianForMinor(
@@ -807,7 +807,7 @@ async function createStudentService({
       email: data.email,
       firstName: data.first_name,
       verificationToken,
-      language: language as "de" | "en",
+      language: locale as "de" | "en",
     }).catch(emailError => {
       logger.error(`Failed to send onboarding emails for student ${record.id}`, {
         error: emailError instanceof Error ? emailError.message : String(emailError),
@@ -934,9 +934,9 @@ interface StudentUpdateData extends Partial<Omit<Student, "image_id" | "id">> {
 
 async function updateStudentService(
   id: string,
-  { new_image, language, ...data }: StudentUpdateData & { language?: string }
+  { new_image, locale, ...data }: StudentUpdateData & { locale?: string }
 ) {
-  const messages = getMessages(language);
+  const messages = getMessages(locale);
 
   // Check if the student exists
   const recordExists = await checkStudentExist({ id });

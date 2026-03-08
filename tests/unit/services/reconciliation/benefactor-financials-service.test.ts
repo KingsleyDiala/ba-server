@@ -68,7 +68,7 @@ describe("Benefactor Financials Service", () => {
         totalInvoiced: new Decimal(1000),
         totalPaid: new Decimal(600),
         totalToPay: new Decimal(400),
-        balance: new Decimal(200), // 600 paid - 400 to pay = 200 credit
+        balance: new Decimal(-400), // 600 paid - 1000 invoiced = -400 debt
       });
     });
 
@@ -108,8 +108,57 @@ describe("Benefactor Financials Service", () => {
 
       const result = await calculateBenefactorFinancials("benefactor-456");
 
-      // 100 paid - 300 to pay = -200 debt
-      expect(result.balance.equals(new Decimal(-200))).toBe(true);
+      // 100 paid - 500 invoiced = -400 debt
+      expect(result.balance.equals(new Decimal(-400))).toBe(true);
+    });
+
+    it("should use totalInvoiced (not totalToPay) for balance to avoid phantom credit when invoices are paid", async () => {
+      // REGRESSION TEST: Previously balance was calculated as totalPaid - totalToPay.
+      // When a 500 invoice is fully paid, balance_due drops to 0, so:
+      //   Old formula: 500 - 0 = 500 (phantom credit!)
+      //   New formula: 500 - 500 = 0 (correct — fully settled)
+      mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(500),
+          balance_due: new Decimal(0),
+        },
+      });
+      mockPrisma.paymentRecord.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(500),
+        },
+      });
+
+      const result = await calculateBenefactorFinancials("benefactor-regression");
+
+      // balance = totalPaid - totalInvoiced = 500 - 500 = 0
+      expect(result.balance.equals(new Decimal(0))).toBe(true);
+      // Old formula would give 500 - 0 = 500 (phantom credit!)
+      expect(result.balance.equals(new Decimal(500))).toBe(false);
+    });
+
+    it("should not create phantom credit when invoices are partially paid", async () => {
+      // REGRESSION TEST: 1000 invoiced, 600 paid, 400 still due.
+      // Old formula: 600 - 400 = 200 (phantom credit!)
+      // Correct: 600 - 1000 = -400 (still owes 400)
+      mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(1000),
+          balance_due: new Decimal(400),
+        },
+      });
+      mockPrisma.paymentRecord.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(600),
+        },
+      });
+
+      const result = await calculateBenefactorFinancials("benefactor-partial");
+
+      // balance = totalPaid - totalInvoiced = 600 - 1000 = -400
+      expect(result.balance.equals(new Decimal(-400))).toBe(true);
+      // Old formula would give 600 - 400 = 200 (wrong!)
+      expect(result.balance.equals(new Decimal(200))).toBe(false);
     });
 
     it("should exclude VOID and DRAFT invoices and soft-deleted records from calculation", async () => {
@@ -120,12 +169,44 @@ describe("Benefactor Financials Service", () => {
           benefactor_id: "benefactor-789",
           deleted_at: null,
           status: { notIn: ["VOID", "DRAFT"] },
+          invoice_type: { in: ["REGISTRATION", "SERVICE"] },
         },
         _sum: {
           total_amount: true,
           balance_due: true,
         },
       });
+    });
+
+    it("should only include REGISTRATION and SERVICE invoice types in calculation", async () => {
+      await calculateBenefactorFinancials("benefactor-789");
+
+      const callArgs = mockPrisma.trainingInvoice.aggregate.mock.calls[0][0];
+      expect(callArgs.where.invoice_type).toEqual({ in: ["REGISTRATION", "SERVICE"] });
+    });
+
+    it("should not count RECEIPT or ADVANCE_PAYMENT as debt (top-up only benefactor)", async () => {
+      // Benefactor who only does top-ups gets RECEIPTs, not real invoices
+      // The invoice_type filter excludes RECEIPTs, so sums are null
+      mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: null,
+          balance_due: null,
+        },
+      });
+      mockPrisma.paymentRecord.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(1233),
+        },
+      });
+
+      const result = await calculateBenefactorFinancials("benefactor-topup");
+
+      // No real invoices → to_pay = 0, balance = paid (pure credit)
+      expect(result.totalInvoiced).toEqual(new Decimal(0));
+      expect(result.totalToPay).toEqual(new Decimal(0));
+      expect(result.totalPaid).toEqual(new Decimal(1233));
+      expect(result.balance).toEqual(new Decimal(1233));
     });
 
     it("should only include COMPLETED payments and exclude soft-deleted records", async () => {
@@ -203,7 +284,7 @@ describe("Benefactor Financials Service", () => {
       expect(mockPrisma.benefactor.update).toHaveBeenCalledWith({
         where: { id: "benefactor-sync" },
         data: {
-          balance: new Decimal(200),
+          balance: new Decimal(-400),
           to_pay: new Decimal(400),
           paid: new Decimal(600),
         },
@@ -351,8 +432,8 @@ describe("Benefactor Financials Service", () => {
 
       const result = await calculateBenefactorFinancials("precision-test");
 
-      // 666.67 - 567.89 = 98.78
-      expect(result.balance.toFixed(2)).toBe("98.78");
+      // 666.67 - 1234.56 = -567.89
+      expect(result.balance.toFixed(2)).toBe("-567.89");
     });
 
     it("should handle zero invoice amounts", async () => {
@@ -389,7 +470,8 @@ describe("Benefactor Financials Service", () => {
 
       const result = await calculateBenefactorFinancials("exact-match");
 
-      expect(result.balance.equals(new Decimal(500))).toBe(true); // 500 paid - 0 to pay
+      // 500 paid - 500 invoiced = 0 (fully paid, no credit)
+      expect(result.balance.equals(new Decimal(0))).toBe(true);
       expect(result.totalToPay.equals(new Decimal(0))).toBe(true);
     });
 

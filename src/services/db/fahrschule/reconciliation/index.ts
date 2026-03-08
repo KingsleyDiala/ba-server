@@ -7,14 +7,11 @@
 // Types
 export * from "./types.js";
 
-// Balance Calculator
+// Balance Calculator Utilities
 export {
-  calculateStudentBalance,
-  calculateBenefactorBalance,
   calculateInvoiceBalance,
   balancesMatch,
   getBalanceDifference,
-  type CalculatedBalance,
   type InvoiceCalculatedBalance,
 } from "./balanceCalculator.js";
 

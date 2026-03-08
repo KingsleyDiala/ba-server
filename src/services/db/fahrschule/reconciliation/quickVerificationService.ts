@@ -8,11 +8,9 @@
 import { Decimal } from "@prisma/client/runtime/library";
 import prisma from "@/prismaClient.js";
 import { ConflictError, NotFoundError } from "@/middleware/appError.js";
-import {
-  calculateStudentBalance,
-  calculateBenefactorBalance,
-  balancesMatch,
-} from "./balanceCalculator.js";
+import { balancesMatch } from "./balanceCalculator.js";
+import { calculateStudentFinancials } from "./studentFinancialsService.js";
+import { calculateBenefactorFinancials } from "./benefactorFinancialsService.js";
 import {
   type PrismaTransaction,
   type EntityType,
@@ -74,11 +72,11 @@ export async function verifyBeforeTransaction(
   // Calculate balance from first principles
   const calculated =
     entityType === "student"
-      ? await calculateStudentBalance(entityId, tx)
-      : await calculateBenefactorBalance(entityId, tx);
+      ? await calculateStudentFinancials(entityId, tx)
+      : await calculateBenefactorFinancials(entityId, tx);
 
   const storedBalance = new Decimal(entity.balance || 0);
-  const calculatedBalance = calculated.calculatedBalance;
+  const calculatedBalance = calculated.balance;
 
   // Check if balances match (within 1 cent tolerance)
   if (balancesMatch(storedBalance, calculatedBalance, 1)) {
@@ -105,12 +103,9 @@ export async function verifyBeforeTransaction(
       description: `Balance mismatch detected during pre-transaction verification. Stored: ${storedBalance.toFixed(2)}, Calculated: ${calculatedBalance.toFixed(2)}, Difference: ${difference.toFixed(2)}`,
       context_data: {
         breakdown: {
-          invoiceTotal: calculated.invoiceTotal.toString(),
-          paymentTotal: calculated.paymentTotal.toString(),
-          creditNoteTotal: calculated.creditNoteTotal.toString(),
-          topUpTotal: calculated.topUpTotal.toString(),
-          refundTotal: calculated.refundTotal.toString(),
-          adjustmentTotal: calculated.adjustmentTotal.toString(),
+          invoiceTotal: calculated.totalInvoiced.toString(),
+          paymentTotal: calculated.totalPaid.toString(),
+          totalToPay: calculated.totalToPay.toString(),
         },
         ...(entityType === "student"
           ? {
@@ -274,11 +269,11 @@ export async function checkBalanceWithoutBlocking(
 
   const calculated =
     entityType === "student"
-      ? await calculateStudentBalance(entityId, tx)
-      : await calculateBenefactorBalance(entityId, tx);
+      ? await calculateStudentFinancials(entityId, tx)
+      : await calculateBenefactorFinancials(entityId, tx);
 
   const storedBalance = new Decimal(entity.balance || 0);
-  const calculatedBalance = calculated.calculatedBalance;
+  const calculatedBalance = calculated.balance;
   const hasDiscrepancy = !balancesMatch(storedBalance, calculatedBalance, 1);
 
   return {

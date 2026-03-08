@@ -108,7 +108,7 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 
     // Get account ID from authenticated user for document creation
     const created_by = (req as any).account?.id;
-    const language = getLanguageFromReq(req);
+    const locale = getLanguageFromReq(req);
 
     // Create student with data and auto-generate required documents
     // Document generation happens atomically - if it fails, student creation is rolled back
@@ -116,7 +116,7 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res, next) => {
       ...req.body,
       new_image,
       created_by,
-      language,
+      locale,
     });
 
     // Transform credit transactions for frontend compatibility
@@ -132,8 +132,8 @@ const registerStudent: RequestHandler = asyncHandler(async (req, res, next) => {
 const updateStudent: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const new_image = req.files?.new_image as UploadedFile | undefined;
-    const language = getLanguageFromReq(req);
-    const data = { ...req.body, ...(new_image && { new_image }), language };
+    const locale = getLanguageFromReq(req);
+    const data = { ...req.body, ...(new_image && { new_image }), locale };
     const { id } = req.params;
 
     // Patch student with new data

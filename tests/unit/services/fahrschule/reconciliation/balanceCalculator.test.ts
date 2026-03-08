@@ -12,9 +12,6 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
     paymentRecord: {
       aggregate: jest.fn(),
     },
-    creditTransaction: {
-      aggregate: jest.fn(),
-    },
     paymentAllocation: {
       aggregate: jest.fn(),
     },
@@ -23,122 +20,13 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
 
 // Import after mocking
 const prisma = (await import("../../../../../src/prismaClient.js")).default as any;
-const {
-  calculateStudentBalance,
-  calculateBenefactorBalance,
-  calculateInvoiceBalance,
-  balancesMatch,
-  getBalanceDifference,
-} = await import(
+const { calculateInvoiceBalance, balancesMatch, getBalanceDifference } = await import(
   "../../../../../src/services/db/fahrschule/reconciliation/balanceCalculator.js"
 );
 
-describe("Balance Calculator Service", () => {
+describe("Balance Calculator Utilities", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-  });
-
-  describe("calculateStudentBalance", () => {
-    it("should calculate correct balance with invoices and payments", async () => {
-      // Student owes 200€ from invoices, paid 150€
-      prisma.trainingInvoice.aggregate.mockResolvedValue({
-        _sum: { total_amount: new Decimal(200) },
-      });
-      prisma.paymentRecord.aggregate.mockResolvedValue({
-        _sum: { total_amount: new Decimal(150) },
-      });
-      prisma.creditTransaction.aggregate
-        .mockResolvedValueOnce({ _sum: { amount: new Decimal(0) } }) // top-ups
-        .mockResolvedValueOnce({ _sum: { amount: new Decimal(0) } }) // refunds
-        .mockResolvedValueOnce({ _sum: { amount: new Decimal(0) } }) // credit adjustments
-        .mockResolvedValueOnce({ _sum: { amount: new Decimal(0) } }); // debit adjustments
-
-      const result = await calculateStudentBalance("student-123");
-
-      expect(result.invoiceTotal.toNumber()).toBe(200);
-      expect(result.paymentTotal.toNumber()).toBe(150);
-      expect(result.calculatedBalance.toNumber()).toBe(50); // 200 - 150 = 50 owed
-    });
-
-    it("should handle negative balance (credit available)", async () => {
-      // No invoices, but 100€ top-up
-      prisma.trainingInvoice.aggregate.mockResolvedValue({
-        _sum: { total_amount: null },
-      });
-      prisma.paymentRecord.aggregate.mockResolvedValue({
-        _sum: { total_amount: null },
-      });
-      prisma.creditTransaction.aggregate
-        .mockResolvedValueOnce({ _sum: { amount: new Decimal(100) } }) // top-ups
-        .mockResolvedValueOnce({ _sum: { amount: null } }) // refunds
-        .mockResolvedValueOnce({ _sum: { amount: null } }) // credit adjustments
-        .mockResolvedValueOnce({ _sum: { amount: null } }); // debit adjustments
-
-      const result = await calculateStudentBalance("student-123");
-
-      expect(result.calculatedBalance.toNumber()).toBe(-100); // Credit available
-    });
-
-    it("should include refunds in balance calculation", async () => {
-      // Invoice 100€, payment 100€, refund 50€
-      prisma.trainingInvoice.aggregate.mockResolvedValue({
-        _sum: { total_amount: new Decimal(100) },
-      });
-      prisma.paymentRecord.aggregate.mockResolvedValue({
-        _sum: { total_amount: new Decimal(100) },
-      });
-      prisma.creditTransaction.aggregate
-        .mockResolvedValueOnce({ _sum: { amount: null } }) // top-ups
-        .mockResolvedValueOnce({ _sum: { amount: new Decimal(50) } }) // refunds
-        .mockResolvedValueOnce({ _sum: { amount: null } }) // credit adjustments
-        .mockResolvedValueOnce({ _sum: { amount: null } }); // debit adjustments
-
-      const result = await calculateStudentBalance("student-123");
-
-      // balance = invoices - payments + refunds = 100 - 100 + 50 = 50 owed
-      expect(result.refundTotal.toNumber()).toBe(50);
-      expect(result.calculatedBalance.toNumber()).toBe(50);
-    });
-
-    it("should handle zero balance correctly", async () => {
-      prisma.trainingInvoice.aggregate.mockResolvedValue({
-        _sum: { total_amount: new Decimal(500) },
-      });
-      prisma.paymentRecord.aggregate.mockResolvedValue({
-        _sum: { total_amount: new Decimal(500) },
-      });
-      prisma.creditTransaction.aggregate
-        .mockResolvedValueOnce({ _sum: { amount: null } })
-        .mockResolvedValueOnce({ _sum: { amount: null } })
-        .mockResolvedValueOnce({ _sum: { amount: null } })
-        .mockResolvedValueOnce({ _sum: { amount: null } });
-
-      const result = await calculateStudentBalance("student-123");
-
-      expect(result.calculatedBalance.toNumber()).toBe(0);
-    });
-  });
-
-  describe("calculateBenefactorBalance", () => {
-    it("should calculate benefactor balance same as student balance", async () => {
-      prisma.trainingInvoice.aggregate.mockResolvedValue({
-        _sum: { total_amount: new Decimal(1000) },
-      });
-      prisma.paymentRecord.aggregate.mockResolvedValue({
-        _sum: { total_amount: new Decimal(750) },
-      });
-      prisma.creditTransaction.aggregate
-        .mockResolvedValueOnce({ _sum: { amount: null } })
-        .mockResolvedValueOnce({ _sum: { amount: null } })
-        .mockResolvedValueOnce({ _sum: { amount: null } })
-        .mockResolvedValueOnce({ _sum: { amount: null } });
-
-      const result = await calculateBenefactorBalance("benefactor-456");
-
-      expect(result.invoiceTotal.toNumber()).toBe(1000);
-      expect(result.paymentTotal.toNumber()).toBe(750);
-      expect(result.calculatedBalance.toNumber()).toBe(250);
-    });
   });
 
   describe("calculateInvoiceBalance", () => {

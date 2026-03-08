@@ -6,6 +6,16 @@ jest.unstable_mockModule("uuid", () => ({
   v4: jest.fn().mockReturnValue("mock-uuid-123"),
 }));
 
+// Mock syncStudentFinancials
+const mockSyncStudentFinancials = jest.fn() as jest.Mock<any>;
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/reconciliation/index.js",
+  () => ({
+    __esModule: true,
+    syncStudentFinancials: mockSyncStudentFinancials,
+  })
+);
+
 // Mock Prisma client
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,
@@ -46,6 +56,8 @@ const {
 describe("Registration Invoice Service Tests", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSyncStudentFinancials.mockReset();
+    mockSyncStudentFinancials.mockResolvedValue(undefined);
   });
 
   describe("Invoice Number Generation", () => {
@@ -1001,8 +1013,7 @@ describe("Registration Invoice Service Tests", () => {
       );
     });
 
-    it("should decrement student to_pay balance", async () => {
-      let studentUpdateCall: any;
+    it("should call syncStudentFinancials to update balance after voiding", async () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
@@ -1010,24 +1021,15 @@ describe("Registration Invoice Service Tests", () => {
             update: jest.fn().mockResolvedValue({ ...mockInvoice, status: "VOID" }),
           },
           creditTransaction: { create: jest.fn().mockResolvedValue({ id: "refund-tx-1" }) },
-          student: {
-            update: jest.fn().mockImplementation((args) => {
-              studentUpdateCall = args;
-              return Promise.resolve({ id: "student-1" });
-            }),
-          },
+          student: { update: jest.fn().mockResolvedValue({ id: "student-1" }) },
         };
         return callback(mockTx);
       });
 
       await voidRegistrationInvoice("invoice-1", "Test");
 
-      expect(studentUpdateCall).toEqual({
-        where: { id: "student-1" },
-        data: {
-          to_pay: { decrement: 476 }, // Decrements by invoice total_amount (tax-inclusive)
-        },
-      });
+      // syncStudentFinancials must be called to keep balance in sync
+      expect(mockSyncStudentFinancials).toHaveBeenCalledWith("student-1", expect.anything());
     });
 
     it("should skip non-DEDUCTION transactions when creating refunds", async () => {
@@ -1116,7 +1118,7 @@ describe("Registration Invoice Service Tests", () => {
       expect(refundCreateCount).toBe(0);
     });
 
-    it("should skip student balance update when invoice has null student_id", async () => {
+    it("should skip syncStudentFinancials when invoice has null student_id", async () => {
       const invoiceWithNullStudentId = {
         ...mockInvoice,
         student_id: null, // Null student_id on invoice
@@ -1132,7 +1134,6 @@ describe("Registration Invoice Service Tests", () => {
         ],
       };
 
-      let studentUpdateCalled = false;
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
@@ -1140,20 +1141,15 @@ describe("Registration Invoice Service Tests", () => {
             update: jest.fn().mockResolvedValue({ ...invoiceWithNullStudentId, status: "VOID" }),
           },
           creditTransaction: { create: jest.fn().mockResolvedValue({ id: "refund-tx-1" }) },
-          student: {
-            update: jest.fn().mockImplementation(() => {
-              studentUpdateCalled = true;
-              return Promise.resolve({ id: "student-1" });
-            }),
-          },
+          student: { update: jest.fn().mockResolvedValue({ id: "student-1" }) },
         };
         return callback(mockTx);
       });
 
       await voidRegistrationInvoice("invoice-1", "Test");
 
-      // Student balance should not be updated
-      expect(studentUpdateCalled).toBe(false);
+      // syncStudentFinancials should not be called when student_id is null
+      expect(mockSyncStudentFinancials).not.toHaveBeenCalled();
     });
 
     it("should handle invoice with no credit_transactions", async () => {
@@ -1243,7 +1239,6 @@ describe("Registration Invoice Service Tests", () => {
       };
 
       let refundCreateCount = 0;
-      let totalDecrement = 0;
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
@@ -1256,12 +1251,7 @@ describe("Registration Invoice Service Tests", () => {
               return Promise.resolve({ id: `refund-tx-${refundCreateCount}` });
             }),
           },
-          student: {
-            update: jest.fn().mockImplementation((args) => {
-              totalDecrement += args.data.to_pay.decrement;
-              return Promise.resolve({ id: "student-1" });
-            }),
-          },
+          student: { update: jest.fn().mockResolvedValue({ id: "student-1" }) },
         };
         return callback(mockTx);
       });
@@ -1270,8 +1260,8 @@ describe("Registration Invoice Service Tests", () => {
 
       // Should create 2 refund transactions
       expect(refundCreateCount).toBe(2);
-      // Single decrement by invoice total_amount (476)
-      expect(totalDecrement).toBe(476);
+      // syncStudentFinancials should be called to update balance
+      expect(mockSyncStudentFinancials).toHaveBeenCalledWith("student-1", expect.anything());
     });
   });
 });

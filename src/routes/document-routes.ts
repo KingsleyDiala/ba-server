@@ -33,6 +33,7 @@ import {
 import {
   authenticateAccount,
   authorizeAccountPermissions,
+  requireDocumentOwnerOrPermission,
 } from "../middleware/account-auth-middleware.js";
 import {
   validateCreateTemplate,
@@ -239,11 +240,11 @@ documentRoutes.get(
   getDocumentsController
 );
 
-// Download document
+// Download document (students can download their own, others need READ_STUDENT_DOCUMENT)
 documentRoutes.get(
   "/:id/download",
   authenticateAccount,
-  authorizeAccountPermissions(["READ_STUDENT_DOCUMENT"]),
+  requireDocumentOwnerOrPermission("id", "READ_STUDENT_DOCUMENT"),
   validateDocumentId,
   auditLogMiddleware("StudentDocument"),
   downloadDocumentController

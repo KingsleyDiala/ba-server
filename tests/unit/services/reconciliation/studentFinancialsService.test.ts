@@ -73,8 +73,8 @@ describe("Student Financials Service", () => {
       expect(result.totalInvoiced.toNumber()).toBe(500);
       expect(result.totalToPay.toNumber()).toBe(200);
       expect(result.totalPaid.toNumber()).toBe(300);
-      // balance = totalPaid - totalToPay = 300 - 200 = 100 (credit)
-      expect(result.balance.toNumber()).toBe(100);
+      // balance = totalPaid - totalInvoiced = 300 - 500 = -200 (debt)
+      expect(result.balance.toNumber()).toBe(-200);
     });
 
     it("should handle zero values", async () => {
@@ -113,8 +113,57 @@ describe("Student Financials Service", () => {
 
       const result = await financialsService.calculateStudentFinancials("student-1");
 
-      // balance = totalPaid - totalToPay = 200 - 800 = -600 (debt)
-      expect(result.balance.toNumber()).toBe(-600);
+      // balance = totalPaid - totalInvoiced = 200 - 1000 = -800 (debt)
+      expect(result.balance.toNumber()).toBe(-800);
+    });
+
+    it("should use totalInvoiced (not totalToPay) for balance to avoid phantom credit when invoices are paid", async () => {
+      // REGRESSION TEST: Previously balance was calculated as totalPaid - totalToPay.
+      // When a 500 invoice is fully paid, balance_due drops to 0, so:
+      //   Old formula: 500 - 0 = 500 (phantom credit!)
+      //   New formula: 500 - 500 = 0 (correct — fully settled)
+      mockTrainingInvoice.aggregate.mockResolvedValueOnce({
+        _sum: {
+          total_amount: new Decimal(500),    // Total ever invoiced
+          balance_due: new Decimal(0),        // Fully paid — balance_due is 0
+        },
+      });
+      mockPaymentRecord.aggregate.mockResolvedValueOnce({
+        _sum: {
+          total_amount: new Decimal(500),     // Paid exactly what was invoiced
+        },
+      });
+
+      const result = await financialsService.calculateStudentFinancials("student-1");
+
+      // balance = totalPaid - totalInvoiced = 500 - 500 = 0 (settled, no phantom credit)
+      expect(result.balance.toNumber()).toBe(0);
+      // If this were totalPaid - totalToPay, it would incorrectly be 500
+      expect(result.balance.toNumber()).not.toBe(500);
+    });
+
+    it("should not create phantom credit when multiple invoices are partially paid", async () => {
+      // REGRESSION TEST: Two invoices totaling 1000, partially paid (600).
+      // balance_due shows 400 remaining. Old formula: 600 - 400 = 200 (phantom credit!)
+      // Correct: 600 - 1000 = -400 (still owes 400)
+      mockTrainingInvoice.aggregate.mockResolvedValueOnce({
+        _sum: {
+          total_amount: new Decimal(1000),    // Total invoiced
+          balance_due: new Decimal(400),       // 400 still due
+        },
+      });
+      mockPaymentRecord.aggregate.mockResolvedValueOnce({
+        _sum: {
+          total_amount: new Decimal(600),      // Paid 600 of 1000
+        },
+      });
+
+      const result = await financialsService.calculateStudentFinancials("student-1");
+
+      // balance = totalPaid - totalInvoiced = 600 - 1000 = -400 (debt)
+      expect(result.balance.toNumber()).toBe(-400);
+      // Old formula would give 600 - 400 = 200 (wrong!)
+      expect(result.balance.toNumber()).not.toBe(200);
     });
 
     it("should exclude VOID and DRAFT invoices", async () => {
@@ -131,6 +180,7 @@ describe("Student Financials Service", () => {
         where: {
           student_id: "student-1",
           status: { notIn: ["VOID", "DRAFT"] },
+          invoice_type: { in: ["REGISTRATION", "SERVICE"] },
         },
         _sum: {
           total_amount: true,
@@ -185,7 +235,8 @@ describe("Student Financials Service", () => {
       expect(result.totalInvoiced.toNumber()).toBe(500);
       expect(result.totalPaid.toNumber()).toBe(300);
       expect(result.totalToPay.toNumber()).toBe(200);
-      expect(result.balance.toNumber()).toBe(100);
+      // balance = totalPaid - totalInvoiced = 300 - 500 = -200 (debt)
+      expect(result.balance.toNumber()).toBe(-200);
 
       expect(mockStudent.update).toHaveBeenCalledWith({
         where: { id: "student-1" },
