@@ -9,6 +9,7 @@ import prisma from "../../../prismaClient.js";
 import { CreditTransaction, TrainingInvoice, Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 import { v4 as uuidv4 } from "uuid";
+import { syncStudentFinancials } from "./reconciliation/index.js";
 
 /**
  * Default tax rate for Germany (19% MwSt)
@@ -178,15 +179,8 @@ async function executeCreateRegistrationInvoice(
     },
   });
 
-  // Update student's to_pay with the tax-inclusive invoice total
-  await client.student.update({
-    where: { id: studentId },
-    data: {
-      to_pay: {
-        increment: total.toNumber(),
-      },
-    },
-  });
+  // Sync student financials (balance, to_pay, paid) from first principles
+  await syncStudentFinancials(studentId, client);
 
   // Create invoice line items from transactions
   const lineItems: CreateRegistrationInvoiceResult["lineItems"] = [];
@@ -387,16 +381,9 @@ export async function voidRegistrationInvoice(
       }
     }
 
-    // Decrement student's to_pay by the invoice's tax-inclusive total
-    if (invoice.student_id && invoice.total_amount) {
-      await tx.student.update({
-        where: { id: invoice.student_id },
-        data: {
-          to_pay: {
-            decrement: new Decimal(invoice.total_amount.toString()).toNumber(),
-          },
-        },
-      });
+    // Sync student financials (balance, to_pay, paid) from first principles
+    if (invoice.student_id) {
+      await syncStudentFinancials(invoice.student_id, tx);
     }
 
     return voidedInvoice;

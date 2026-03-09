@@ -2,13 +2,26 @@ import { jest } from "@jest/globals";
 import { Decimal } from "@prisma/client/runtime/library";
 import { DiscrepancyEntityType, DiscrepancyType } from "@prisma/client";
 
-// Mock the balance calculator
+// Mock the balance calculator (for balancesMatch utility)
 jest.unstable_mockModule(
   "../../../../../src/services/db/fahrschule/reconciliation/balanceCalculator.js",
   () => ({
-    calculateStudentBalance: jest.fn(),
-    calculateBenefactorBalance: jest.fn(),
     balancesMatch: jest.fn(),
+  })
+);
+
+// Mock the financials services
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/reconciliation/studentFinancialsService.js",
+  () => ({
+    calculateStudentFinancials: jest.fn(),
+  })
+);
+
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js",
+  () => ({
+    calculateBenefactorFinancials: jest.fn(),
   })
 );
 
@@ -26,10 +39,15 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
 
 // Import after mocking
 const prisma = (await import("../../../../../src/prismaClient.js")).default as any;
-const { calculateStudentBalance, calculateBenefactorBalance, balancesMatch } =
-  (await import(
-    "../../../../../src/services/db/fahrschule/reconciliation/balanceCalculator.js"
-  )) as any;
+const { balancesMatch } = (await import(
+  "../../../../../src/services/db/fahrschule/reconciliation/balanceCalculator.js"
+)) as any;
+const { calculateStudentFinancials } = (await import(
+  "../../../../../src/services/db/fahrschule/reconciliation/studentFinancialsService.js"
+)) as any;
+const { calculateBenefactorFinancials } = (await import(
+  "../../../../../src/services/db/fahrschule/reconciliation/benefactorFinancialsService.js"
+)) as any;
 
 const {
   verifyBeforeTransaction,
@@ -64,14 +82,11 @@ describe("Quick Verification Service", () => {
         last_name: "Mustermann",
       });
 
-      calculateStudentBalance.mockResolvedValue({
-        calculatedBalance: new Decimal(100),
-        invoiceTotal: new Decimal(200),
-        paymentTotal: new Decimal(100),
-        creditNoteTotal: new Decimal(0),
-        topUpTotal: new Decimal(0),
-        refundTotal: new Decimal(0),
-        adjustmentTotal: new Decimal(0),
+      calculateStudentFinancials.mockResolvedValue({
+        balance: new Decimal(100),
+        totalInvoiced: new Decimal(200),
+        totalPaid: new Decimal(100),
+        totalToPay: new Decimal(100),
       });
 
       balancesMatch.mockReturnValue(true);
@@ -91,14 +106,11 @@ describe("Quick Verification Service", () => {
         last_name: "Mustermann",
       });
 
-      calculateStudentBalance.mockResolvedValue({
-        calculatedBalance: new Decimal(100), // Correct balance
-        invoiceTotal: new Decimal(200),
-        paymentTotal: new Decimal(100),
-        creditNoteTotal: new Decimal(0),
-        topUpTotal: new Decimal(0),
-        refundTotal: new Decimal(0),
-        adjustmentTotal: new Decimal(0),
+      calculateStudentFinancials.mockResolvedValue({
+        balance: new Decimal(100), // Correct balance
+        totalInvoiced: new Decimal(200),
+        totalPaid: new Decimal(100),
+        totalToPay: new Decimal(100),
       });
 
       balancesMatch.mockReturnValue(false); // Mismatch!
@@ -135,14 +147,11 @@ describe("Quick Verification Service", () => {
         name: "Sponsor GmbH",
       });
 
-      calculateBenefactorBalance.mockResolvedValue({
-        calculatedBalance: new Decimal(500),
-        invoiceTotal: new Decimal(1000),
-        paymentTotal: new Decimal(500),
-        creditNoteTotal: new Decimal(0),
-        topUpTotal: new Decimal(0),
-        refundTotal: new Decimal(0),
-        adjustmentTotal: new Decimal(0),
+      calculateBenefactorFinancials.mockResolvedValue({
+        balance: new Decimal(500),
+        totalInvoiced: new Decimal(1000),
+        totalPaid: new Decimal(500),
+        totalToPay: new Decimal(500),
       });
 
       balancesMatch.mockReturnValue(true);
@@ -150,7 +159,7 @@ describe("Quick Verification Service", () => {
       const result = await verifyBeforeTransaction("benefactor", "benefactor-456", mockTx);
 
       expect(result.verified).toBe(true);
-      expect(calculateBenefactorBalance).toHaveBeenCalledWith("benefactor-456", mockTx);
+      expect(calculateBenefactorFinancials).toHaveBeenCalledWith("benefactor-456", mockTx);
     });
   });
 
@@ -217,14 +226,11 @@ describe("Quick Verification Service", () => {
         balance: new Decimal(50),
       });
 
-      calculateStudentBalance.mockResolvedValue({
-        calculatedBalance: new Decimal(100),
-        invoiceTotal: new Decimal(200),
-        paymentTotal: new Decimal(100),
-        creditNoteTotal: new Decimal(0),
-        topUpTotal: new Decimal(0),
-        refundTotal: new Decimal(0),
-        adjustmentTotal: new Decimal(0),
+      calculateStudentFinancials.mockResolvedValue({
+        balance: new Decimal(100),
+        totalInvoiced: new Decimal(200),
+        totalPaid: new Decimal(100),
+        totalToPay: new Decimal(100),
       });
 
       balancesMatch.mockReturnValue(false);
@@ -242,14 +248,11 @@ describe("Quick Verification Service", () => {
         balance: new Decimal(100),
       });
 
-      calculateStudentBalance.mockResolvedValue({
-        calculatedBalance: new Decimal(100),
-        invoiceTotal: new Decimal(200),
-        paymentTotal: new Decimal(100),
-        creditNoteTotal: new Decimal(0),
-        topUpTotal: new Decimal(0),
-        refundTotal: new Decimal(0),
-        adjustmentTotal: new Decimal(0),
+      calculateStudentFinancials.mockResolvedValue({
+        balance: new Decimal(100),
+        totalInvoiced: new Decimal(200),
+        totalPaid: new Decimal(100),
+        totalToPay: new Decimal(100),
       });
 
       balancesMatch.mockReturnValue(true);

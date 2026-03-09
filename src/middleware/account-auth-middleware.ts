@@ -8,6 +8,7 @@ import {
   getLanguageFromReq,
   createResponseMessages,
 } from "../utils/response-translation-helper.js";
+import prisma from "../prismaClient.js";
 
 // Account-based authentication middleware
 export const authenticateAccount = expressAsyncHandler(
@@ -259,6 +260,50 @@ export const requireEntityFilterOrPermission = (queryParamName: string, permissi
     }
 
     // Otherwise, check permission for accessing all data
+    const hasPermission = await hasAccountPermissions(account.id, [permission]);
+
+    if (!hasPermission) {
+      throw new ForbiddenError(rm.error.auth.accessDenied());
+    }
+
+    next();
+  });
+};
+
+/**
+ * Allow access if the authenticated user owns the document (student_id matches)
+ * OR has the required permission. Used for document download/view endpoints
+ * where students should be able to access their own documents.
+ *
+ * @param resourceIdParam - The route parameter name containing the document ID
+ * @param permission - The permission required to access others' documents
+ */
+export const requireDocumentOwnerOrPermission = (resourceIdParam: string, permission: string) => {
+  return expressAsyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const account = req.account;
+
+    if (!account) {
+      throw new UnauthorizedError(rm.error.auth.accessDenied());
+    }
+
+    const documentId = req.params[resourceIdParam];
+    const userEntityId = (req.user as { entity_id?: string } | undefined)?.entity_id;
+
+    // Check if the document belongs to the authenticated student (exclude soft-deleted)
+    if (documentId && userEntityId) {
+      const document = await prisma.studentDocument.findFirst({
+        where: { id: documentId, deleted_at: null },
+        select: { student_id: true },
+      });
+
+      if (document && document.student_id === userEntityId) {
+        return next();
+      }
+    }
+
+    // Otherwise, check permission for accessing others' documents
     const hasPermission = await hasAccountPermissions(account.id, [permission]);
 
     if (!hasPermission) {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createValidationMessages } from "@/utils/validation-translation-helper.js";
+import { LANGUAGE_CODES } from "./studentValidationMiddleware.js";
 
 // Create Zod schemas with dynamic translation
 function createInstructorSchemas(language: string = "en") {
@@ -18,7 +19,7 @@ function createInstructorSchemas(language: string = "en") {
     postcode: z.string().max(10, vm.student.postcodeMax(10)),
     salutation: z.string().max(10, vm.student.salutationMax(10)).optional(),
     issue_type: z.string().max(30, vm.student.issueTypeMax(30)).optional(),
-    language: z.string().max(50, vm.student.languageMax(50)).optional(),
+    languages: z.array(z.enum(LANGUAGE_CODES)).optional(),
     additional_info: z.string().max(500, vm.description.maxLength(500)).optional(),
     country: z.string().max(50, vm.general.maxLength(50)),
     image_id: z.string().max(36, vm.id.invalidFormat()).optional(),

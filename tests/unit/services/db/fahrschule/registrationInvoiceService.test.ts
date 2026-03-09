@@ -20,6 +20,16 @@ jest.unstable_mockModule("uuid", () => ({
   v4: jest.fn().mockReturnValue("generated-uuid"),
 }));
 
+// Mock syncStudentFinancials
+const mockSyncStudentFinancials = jest.fn() as jest.Mock<any>;
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/reconciliation/index.js",
+  () => ({
+    __esModule: true,
+    syncStudentFinancials: mockSyncStudentFinancials,
+  })
+);
+
 // Mock transaction client
 const mockTxClient = {
   student: {
@@ -115,6 +125,8 @@ describe("RegistrationInvoiceService", () => {
     Object.values(mockTxClient.trainingInvoice).forEach((fn: any) => fn.mockReset());
     Object.values(mockTxClient.invoice_line_items).forEach((fn: any) => fn.mockReset());
     Object.values(mockTxClient.creditTransaction).forEach((fn: any) => fn.mockReset());
+    mockSyncStudentFinancials.mockReset();
+    mockSyncStudentFinancials.mockResolvedValue(undefined);
   });
 
   describe("createRegistrationInvoiceService", () => {
@@ -253,6 +265,23 @@ describe("RegistrationInvoiceService", () => {
           invoice_number_formatted: `RE-${currentYear}-00006`,
         }),
       });
+    });
+
+    it("should call syncStudentFinancials to update balance after invoice creation", async () => {
+      mockTxClient.student.findUnique.mockResolvedValue(mockStudent);
+      mockTxClient.trainingInvoice.findFirst.mockResolvedValue(null);
+      mockTxClient.trainingInvoice.create.mockResolvedValue(mockInvoice);
+      mockTxClient.invoice_line_items.create.mockResolvedValue({});
+      mockTxClient.creditTransaction.update.mockResolvedValue({});
+
+      await createRegistrationInvoiceService(
+        studentId,
+        [mockTransaction] as any,
+        new Decimal(50)
+      );
+
+      // syncStudentFinancials must be called to keep balance in sync
+      expect(mockSyncStudentFinancials).toHaveBeenCalledWith(studentId, mockTxClient);
     });
 
     it("should use provided transaction client", async () => {
@@ -451,7 +480,7 @@ describe("RegistrationInvoiceService", () => {
       });
     });
 
-    it("should decrement student to_pay by invoice total_amount", async () => {
+    it("should call syncStudentFinancials to update balance after voiding", async () => {
       const invoiceWithTransactions = {
         ...mockInvoice,
         credit_transactions: [mockTransaction],
@@ -460,19 +489,11 @@ describe("RegistrationInvoiceService", () => {
       mockTxClient.trainingInvoice.findUnique.mockResolvedValue(invoiceWithTransactions);
       mockTxClient.trainingInvoice.update.mockResolvedValue({ ...mockInvoice, status: "VOID" });
       mockTxClient.creditTransaction.create.mockResolvedValue({});
-      mockTxClient.student.update.mockResolvedValue({});
 
       await voidRegistrationInvoice("invoice-123", "Reason");
 
-      // Decrements by the invoice's total_amount (59.5), not individual transaction amounts
-      expect(mockTxClient.student.update).toHaveBeenCalledWith({
-        where: { id: studentId },
-        data: {
-          to_pay: {
-            decrement: 59.5,
-          },
-        },
-      });
+      // syncStudentFinancials must be called to keep balance in sync
+      expect(mockSyncStudentFinancials).toHaveBeenCalledWith(studentId, mockTxClient);
     });
 
     it("should throw error when invoice not found", async () => {

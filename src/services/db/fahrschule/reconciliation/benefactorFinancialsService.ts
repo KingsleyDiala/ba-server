@@ -38,12 +38,15 @@ export async function calculateBenefactorFinancials(
   const db = tx || prisma;
 
   // Get sum of all non-voided invoice totals
-  // Note: InvoiceStatus enum uses "VOID" not "VOIDED"
+  // Only count actual invoices that create debt (REGISTRATION, SERVICE)
+  // Exclude: RECEIPT (payment confirmation), ADVANCE_PAYMENT (top-up docs),
+  //          CREDIT_NOTE (refunds), STATEMENT (informational)
   const invoiceTotals = await db.trainingInvoice.aggregate({
     where: {
       benefactor_id: benefactorId,
       deleted_at: null,
       status: { notIn: ["VOID", "DRAFT"] },
+      invoice_type: { in: ["REGISTRATION", "SERVICE"] },
     },
     _sum: {
       total_amount: true,
@@ -67,10 +70,13 @@ export async function calculateBenefactorFinancials(
   const totalPaid = new Decimal(paymentTotals._sum.total_amount ?? 0);
 
   // Balance calculation:
-  // Positive balance = credit available (paid more than owed)
-  // Negative balance = amount owed (owes more than paid)
-  // balance = totalPaid - totalToPay (net position)
-  const balance = totalPaid.minus(totalToPay);
+  // Positive balance = credit available (paid more than invoiced)
+  // Negative balance = amount owed (invoiced more than paid)
+  // balance = totalPaid - totalInvoiced (net position)
+  // NOTE: We use totalInvoiced (not totalToPay) because totalToPay (sum of
+  // balance_due) shrinks as invoices get paid, creating phantom credit.
+  // totalInvoiced is stable — it represents the total debt ever incurred.
+  const balance = totalPaid.minus(totalInvoiced);
 
   return {
     totalInvoiced,

@@ -316,7 +316,7 @@ describe("Student Controller", () => {
           first_name: "Max",
           last_name: "Mustermann",
           email: "max@example.com",
-          language: "en",
+          locale: "en",
         })
       );
       expect(res.status).toHaveBeenCalledWith(201);
@@ -392,7 +392,7 @@ describe("Student Controller", () => {
         expect.objectContaining({
           first_name: "Maximilian",
           telephone: "+49987654321",
-          language: "en",
+          locale: "en",
         })
       );
       expect(res.status).toHaveBeenCalledWith(200);

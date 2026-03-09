@@ -14,10 +14,8 @@
 import { PrismaClient, ReconciliationTrigger } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 import { runFullReconciliation } from "@/services/db/fahrschule/reconciliation/fullReconciliationService.js";
-import {
-  calculateStudentBalance,
-  calculateBenefactorBalance,
-} from "@/services/db/fahrschule/reconciliation/balanceCalculator.js";
+import { calculateStudentFinancials } from "@/services/db/fahrschule/reconciliation/studentFinancialsService.js";
+import { calculateBenefactorFinancials } from "@/services/db/fahrschule/reconciliation/benefactorFinancialsService.js";
 
 const prisma = new PrismaClient();
 
@@ -31,10 +29,7 @@ interface DiscrepancyReport {
   breakdown: {
     invoiceTotal: string;
     paymentTotal: string;
-    creditNoteTotal: string;
-    topUpTotal: string;
-    refundTotal: string;
-    adjustmentTotal: string;
+    totalToPay: string;
   };
 }
 
@@ -68,9 +63,9 @@ async function runOneTimeReconciliation() {
 
     let studentDiscrepancies = 0;
     for (const student of students) {
-      const calculated = await calculateStudentBalance(student.id);
+      const calculated = await calculateStudentFinancials(student.id);
       const storedBalance = new Decimal(student.balance ?? 0);
-      const difference = storedBalance.minus(calculated.calculatedBalance).abs();
+      const difference = storedBalance.minus(calculated.balance).abs();
 
       // Check for discrepancy (> 1 cent tolerance)
       if (difference.greaterThan(new Decimal(0.01))) {
@@ -80,22 +75,19 @@ async function runOneTimeReconciliation() {
           entityId: student.id,
           entityName: `${student.first_name} ${student.last_name}`,
           storedBalance: storedBalance.toFixed(2),
-          calculatedBalance: calculated.calculatedBalance.toFixed(2),
+          calculatedBalance: calculated.balance.toFixed(2),
           difference: difference.toFixed(2),
           breakdown: {
-            invoiceTotal: calculated.invoiceTotal.toFixed(2),
-            paymentTotal: calculated.paymentTotal.toFixed(2),
-            creditNoteTotal: calculated.creditNoteTotal.toFixed(2),
-            topUpTotal: calculated.topUpTotal.toFixed(2),
-            refundTotal: calculated.refundTotal.toFixed(2),
-            adjustmentTotal: calculated.adjustmentTotal.toFixed(2),
+            invoiceTotal: calculated.totalInvoiced.toFixed(2),
+            paymentTotal: calculated.totalPaid.toFixed(2),
+            totalToPay: calculated.totalToPay.toFixed(2),
           },
         };
         discrepancyReports.push(report);
 
         console.log(`  ❌ DISCREPANCY: ${student.first_name} ${student.last_name}`);
         console.log(
-          `     Stored: ${storedBalance.toFixed(2)}€ | Calculated: ${calculated.calculatedBalance.toFixed(2)}€ | Diff: ${difference.toFixed(2)}€`
+          `     Stored: ${storedBalance.toFixed(2)}€ | Calculated: ${calculated.balance.toFixed(2)}€ | Diff: ${difference.toFixed(2)}€`
         );
       }
     }
@@ -123,9 +115,9 @@ async function runOneTimeReconciliation() {
 
     let benefactorDiscrepancies = 0;
     for (const benefactor of benefactors) {
-      const calculated = await calculateBenefactorBalance(benefactor.id);
+      const calculated = await calculateBenefactorFinancials(benefactor.id);
       const storedBalance = new Decimal(benefactor.balance ?? 0);
-      const difference = storedBalance.minus(calculated.calculatedBalance).abs();
+      const difference = storedBalance.minus(calculated.balance).abs();
 
       // Check for discrepancy (> 1 cent tolerance)
       if (difference.greaterThan(new Decimal(0.01))) {
@@ -135,22 +127,19 @@ async function runOneTimeReconciliation() {
           entityId: benefactor.id,
           entityName: benefactor.name,
           storedBalance: storedBalance.toFixed(2),
-          calculatedBalance: calculated.calculatedBalance.toFixed(2),
+          calculatedBalance: calculated.balance.toFixed(2),
           difference: difference.toFixed(2),
           breakdown: {
-            invoiceTotal: calculated.invoiceTotal.toFixed(2),
-            paymentTotal: calculated.paymentTotal.toFixed(2),
-            creditNoteTotal: calculated.creditNoteTotal.toFixed(2),
-            topUpTotal: calculated.topUpTotal.toFixed(2),
-            refundTotal: calculated.refundTotal.toFixed(2),
-            adjustmentTotal: calculated.adjustmentTotal.toFixed(2),
+            invoiceTotal: calculated.totalInvoiced.toFixed(2),
+            paymentTotal: calculated.totalPaid.toFixed(2),
+            totalToPay: calculated.totalToPay.toFixed(2),
           },
         };
         discrepancyReports.push(report);
 
         console.log(`  ❌ DISCREPANCY: ${benefactor.name}`);
         console.log(
-          `     Stored: ${storedBalance.toFixed(2)}€ | Calculated: ${calculated.calculatedBalance.toFixed(2)}€ | Diff: ${difference.toFixed(2)}€`
+          `     Stored: ${storedBalance.toFixed(2)}€ | Calculated: ${calculated.balance.toFixed(2)}€ | Diff: ${difference.toFixed(2)}€`
         );
       }
     }
@@ -209,11 +198,8 @@ async function runOneTimeReconciliation() {
         console.log(`  Difference:         ${report.difference}€`);
         console.log(`  Breakdown:`);
         console.log(`    - Invoices:    ${report.breakdown.invoiceTotal}€`);
-        console.log(`    - Payments:    -${report.breakdown.paymentTotal}€`);
-        console.log(`    - Credit Notes: -${report.breakdown.creditNoteTotal}€`);
-        console.log(`    - Top-ups:     -${report.breakdown.topUpTotal}€`);
-        console.log(`    - Refunds:     +${report.breakdown.refundTotal}€`);
-        console.log(`    - Adjustments: ${report.breakdown.adjustmentTotal}€`);
+        console.log(`    - Payments:    ${report.breakdown.paymentTotal}€`);
+        console.log(`    - To Pay:      ${report.breakdown.totalToPay}€`);
         console.log("");
       }
 

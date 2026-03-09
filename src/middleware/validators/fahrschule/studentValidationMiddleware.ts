@@ -18,6 +18,28 @@ const ISSUE_TYPES = [
   "PROFESSIONAL_QUALIFICATION",
 ] as const;
 
+// Valid language codes matching Prisma Language enum
+export const LANGUAGE_CODES = [
+  "DE",
+  "EN",
+  "TR",
+  "AR",
+  "RU",
+  "EL",
+  "FR",
+  "BG",
+  "PL",
+  "RO",
+  "SR",
+  "HR",
+  "ES",
+  "IT",
+  "FA",
+  "KU",
+  "PT",
+  "UK",
+] as const;
+
 const REISSUANCE_SUB_TYPES = [
   "COURT_REVOCATION",
   "ADMINISTRATIVE_REVOCATION",
@@ -60,7 +82,7 @@ const studentBaseSchema = z
     registered_at: z.string().optional(),
     salutation: z.string().max(10, vm.student.salutationMax(10)).optional(),
     issue_type: z.enum(ISSUE_TYPES).optional(),
-    language: z.string().max(50, vm.student.languageMax(50)).optional(),
+    languages: z.array(z.enum(LANGUAGE_CODES)).optional(),
     citizenship: z.string().max(50, vm.student.citizenshipMax(50)).optional(),
     visual_aid: z.boolean().optional(),
     application_date: z.string().optional(),

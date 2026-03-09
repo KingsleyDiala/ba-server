@@ -78,8 +78,8 @@ describe("StudentFinancialsService", () => {
       expect(result.totalInvoiced).toEqual(new Decimal(500));
       expect(result.totalPaid).toEqual(new Decimal(300));
       expect(result.totalToPay).toEqual(new Decimal(200));
-      // Balance = totalPaid - totalToPay = 300 - 200 = 100 (credit)
-      expect(result.balance).toEqual(new Decimal(100));
+      // Balance = totalPaid - totalInvoiced = 300 - 500 = -200 (debt)
+      expect(result.balance).toEqual(new Decimal(-200));
     });
 
     it("should return zero values when student has no invoices or payments", async () => {
@@ -139,8 +139,8 @@ describe("StudentFinancialsService", () => {
 
       const result = await calculateStudentFinancials(studentId);
 
-      // Balance = 600 - 400 = 200 (credit)
-      expect(result.balance).toEqual(new Decimal(200));
+      // Balance = totalPaid - totalInvoiced = 600 - 500 = 100 (credit)
+      expect(result.balance).toEqual(new Decimal(100));
     });
 
     it("should exclude VOID and DRAFT invoices from calculation", async () => {
@@ -162,12 +162,101 @@ describe("StudentFinancialsService", () => {
         where: {
           student_id: studentId,
           status: { notIn: ["VOID", "DRAFT"] },
+          invoice_type: { in: ["REGISTRATION", "SERVICE"] },
         },
         _sum: {
           total_amount: true,
           balance_due: true,
         },
       });
+    });
+
+    it("should only include REGISTRATION and SERVICE invoice types in calculation", async () => {
+      mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(500),
+          balance_due: new Decimal(200),
+        },
+      });
+      mockPrisma.paymentRecord.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(300),
+        },
+      });
+
+      await calculateStudentFinancials(studentId);
+
+      // Verify invoice_type filter is applied
+      const callArgs = mockPrisma.trainingInvoice.aggregate.mock.calls[0][0];
+      expect(callArgs.where.invoice_type).toEqual({ in: ["REGISTRATION", "SERVICE"] });
+    });
+
+    it("should not count RECEIPT, ADVANCE_PAYMENT, CREDIT_NOTE, or STATEMENT as debt", async () => {
+      // If a student only has RECEIPTs/ADVANCE_PAYMENTs, the invoice aggregate
+      // returns null sums because those types are filtered out
+      mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: null,
+          balance_due: null,
+        },
+      });
+      mockPrisma.paymentRecord.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(500),
+        },
+      });
+
+      const result = await calculateStudentFinancials(studentId);
+
+      // With no real invoices but 500 paid, balance should be 500 (pure credit)
+      expect(result.totalInvoiced).toEqual(new Decimal(0));
+      expect(result.totalToPay).toEqual(new Decimal(0));
+      expect(result.totalPaid).toEqual(new Decimal(500));
+      expect(result.balance).toEqual(new Decimal(500));
+    });
+
+    it("should use totalInvoiced (not totalToPay) for balance to avoid phantom credit", async () => {
+      // REGRESSION TEST: When an invoice is fully paid, balance_due drops to 0.
+      // Old formula (totalPaid - totalToPay) would show phantom credit.
+      // New formula (totalPaid - totalInvoiced) correctly shows zero balance.
+      mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(500),    // Total invoiced
+          balance_due: new Decimal(0),        // Fully paid
+        },
+      });
+      mockPrisma.paymentRecord.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(500),     // Paid exactly
+        },
+      });
+
+      const result = await calculateStudentFinancials(studentId);
+
+      // balance = totalPaid - totalInvoiced = 500 - 500 = 0 (correct)
+      expect(result.balance).toEqual(new Decimal(0));
+      // Old formula would give 500 - 0 = 500 (phantom credit!)
+    });
+
+    it("should not create phantom credit when invoices are partially paid", async () => {
+      // REGRESSION TEST: 1000 invoiced, 600 paid, 400 balance_due.
+      // Old formula: 600 - 400 = 200 (phantom credit!)
+      // Correct: 600 - 1000 = -400 (debt)
+      mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(1000),
+          balance_due: new Decimal(400),
+        },
+      });
+      mockPrisma.paymentRecord.aggregate.mockResolvedValue({
+        _sum: {
+          total_amount: new Decimal(600),
+        },
+      });
+
+      const result = await calculateStudentFinancials(studentId);
+
+      expect(result.balance).toEqual(new Decimal(-400));
     });
 
     it("should only count COMPLETED payments", async () => {
@@ -215,8 +304,8 @@ describe("StudentFinancialsService", () => {
       expect(result.totalInvoiced.toString()).toBe("1234.56");
       expect(result.totalToPay.toString()).toBe("567.89");
       expect(result.totalPaid.toString()).toBe("666.67");
-      // Balance = 666.67 - 567.89 = 98.78
-      expect(result.balance.toString()).toBe("98.78");
+      // Balance = totalPaid - totalInvoiced = 666.67 - 1234.56 = -567.89
+      expect(result.balance.toString()).toBe("-567.89");
     });
 
     it("should use transaction client when provided", async () => {
@@ -256,7 +345,7 @@ describe("StudentFinancialsService", () => {
       });
       mockPrisma.student.update.mockResolvedValue({
         id: studentId,
-        balance: new Decimal(100),
+        balance: new Decimal(-200),
         to_pay: new Decimal(200),
         paid: new Decimal(300),
       });
@@ -266,12 +355,13 @@ describe("StudentFinancialsService", () => {
       expect(mockPrisma.student.update).toHaveBeenCalledWith({
         where: { id: studentId },
         data: {
-          balance: new Decimal(100),
+          balance: new Decimal(-200),
           to_pay: new Decimal(200),
           paid: new Decimal(300),
         },
       });
-      expect(result.balance).toEqual(new Decimal(100));
+      // balance = totalPaid - totalInvoiced = 300 - 500 = -200
+      expect(result.balance).toEqual(new Decimal(-200));
       expect(result.totalToPay).toEqual(new Decimal(200));
       expect(result.totalPaid).toEqual(new Decimal(300));
     });
@@ -318,7 +408,8 @@ describe("StudentFinancialsService", () => {
       expect(result.totalInvoiced).toEqual(new Decimal(1000));
       expect(result.totalPaid).toEqual(new Decimal(600));
       expect(result.totalToPay).toEqual(new Decimal(400));
-      expect(result.balance).toEqual(new Decimal(200));
+      // balance = totalPaid - totalInvoiced = 600 - 1000 = -400
+      expect(result.balance).toEqual(new Decimal(-400));
     });
   });
 
@@ -410,7 +501,8 @@ describe("StudentFinancialsService", () => {
       const result = await calculateStudentFinancials(studentId);
 
       expect(result.totalInvoiced.toString()).toBe("999999999.99");
-      expect(result.balance.toString()).toBe("-0.01");
+      // balance = totalPaid - totalInvoiced = 499999999.99 - 999999999.99 = -500000000
+      expect(result.balance.toString()).toBe("-500000000");
     });
 
     it("should handle zero amounts correctly", async () => {
@@ -449,7 +541,8 @@ describe("StudentFinancialsService", () => {
       expect(result.totalInvoiced).toEqual(new Decimal(100));
       expect(result.totalToPay).toEqual(new Decimal(0));
       expect(result.totalPaid).toEqual(new Decimal(0));
-      expect(result.balance).toEqual(new Decimal(0));
+      // balance = totalPaid - totalInvoiced = 0 - 100 = -100
+      expect(result.balance).toEqual(new Decimal(-100));
     });
   });
 });

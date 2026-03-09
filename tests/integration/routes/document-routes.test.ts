@@ -142,10 +142,20 @@ const mockAuthorizePermissions = jest.fn(
   }
 );
 
+const mockRequireDocumentOwnerOrPermission = jest.fn(
+  () => (req: any, res: any, next: any) => {
+    if (!shouldAllowPermissions) {
+      return res.status(403).json({ success: false, message: "Forbidden" });
+    }
+    next();
+  }
+);
+
 jest.unstable_mockModule("../../../src/middleware/account-auth-middleware.js", () => ({
   __esModule: true,
   authenticateAccount: mockAuthenticateAccount,
   authorizeAccountPermissions: mockAuthorizePermissions,
+  requireDocumentOwnerOrPermission: mockRequireDocumentOwnerOrPermission,
 }));
 
 describe("Document Routes Integration Tests", () => {

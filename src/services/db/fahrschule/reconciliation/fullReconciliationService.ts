@@ -9,12 +9,9 @@ import { Decimal } from "@prisma/client/runtime/library";
 import prisma from "@/prismaClient.js";
 import { logger } from "@/utils/logger.js";
 import type { ReconciliationRun, Prisma } from "@prisma/client";
-import {
-  calculateStudentBalance,
-  calculateBenefactorBalance,
-  calculateInvoiceBalance,
-  balancesMatch,
-} from "./balanceCalculator.js";
+import { calculateInvoiceBalance, balancesMatch } from "./balanceCalculator.js";
+import { calculateStudentFinancials } from "./studentFinancialsService.js";
+import { calculateBenefactorFinancials } from "./benefactorFinancialsService.js";
 import { verifyLedgerChain } from "./ledgerService.js";
 import { verifyAllAppointmentPricing } from "./appointmentPricingService.js";
 import {
@@ -265,21 +262,21 @@ async function verifyAllStudentBalances(
 
   for (const student of students) {
     try {
-      const calculated = await calculateStudentBalance(student.id);
+      const calculated = await calculateStudentFinancials(student.id);
       const storedBalance = new Decimal(student.balance || 0);
 
-      if (!balancesMatch(storedBalance, calculated.calculatedBalance, 1)) {
+      if (!balancesMatch(storedBalance, calculated.balance, 1)) {
         discrepancies++;
-        const difference = storedBalance.minus(calculated.calculatedBalance);
+        const difference = storedBalance.minus(calculated.balance);
 
         await upsertDiscrepancy({
           entity_type: DiscrepancyEntityType.STUDENT,
           entity_id: student.id,
           discrepancy_type: DiscrepancyType.BALANCE_MISMATCH,
           stored_value: storedBalance,
-          calculated_value: calculated.calculatedBalance,
+          calculated_value: calculated.balance,
           difference: difference.abs(),
-          description: `Student ${student.first_name} ${student.last_name} balance mismatch. Stored: ${storedBalance.toFixed(2)}, Calculated: ${calculated.calculatedBalance.toFixed(2)}`,
+          description: `Student ${student.first_name} ${student.last_name} balance mismatch. Stored: ${storedBalance.toFixed(2)}, Calculated: ${calculated.balance.toFixed(2)}`,
           context_data: {
             studentName: `${student.first_name} ${student.last_name}`,
             studentNumber: student.id,
@@ -287,10 +284,9 @@ async function verifyAllStudentBalances(
             telephone: student.telephone,
             className: student.classes?.[0]?.name || null,
             breakdown: {
-              invoiceTotal: calculated.invoiceTotal.toString(),
-              paymentTotal: calculated.paymentTotal.toString(),
-              topUpTotal: calculated.topUpTotal.toString(),
-              refundTotal: calculated.refundTotal.toString(),
+              invoiceTotal: calculated.totalInvoiced.toString(),
+              paymentTotal: calculated.totalPaid.toString(),
+              totalToPay: calculated.totalToPay.toString(),
             },
           },
           reconciliation_run_id: runId,
@@ -331,21 +327,21 @@ async function verifyAllBenefactorBalances(
 
   for (const benefactor of benefactors) {
     try {
-      const calculated = await calculateBenefactorBalance(benefactor.id);
+      const calculated = await calculateBenefactorFinancials(benefactor.id);
       const storedBalance = new Decimal(benefactor.balance || 0);
 
-      if (!balancesMatch(storedBalance, calculated.calculatedBalance, 1)) {
+      if (!balancesMatch(storedBalance, calculated.balance, 1)) {
         discrepancies++;
-        const difference = storedBalance.minus(calculated.calculatedBalance);
+        const difference = storedBalance.minus(calculated.balance);
 
         await upsertDiscrepancy({
           entity_type: DiscrepancyEntityType.BENEFACTOR,
           entity_id: benefactor.id,
           discrepancy_type: DiscrepancyType.BALANCE_MISMATCH,
           stored_value: storedBalance,
-          calculated_value: calculated.calculatedBalance,
+          calculated_value: calculated.balance,
           difference: difference.abs(),
-          description: `Benefactor ${benefactor.name} balance mismatch. Stored: ${storedBalance.toFixed(2)}, Calculated: ${calculated.calculatedBalance.toFixed(2)}`,
+          description: `Benefactor ${benefactor.name} balance mismatch. Stored: ${storedBalance.toFixed(2)}, Calculated: ${calculated.balance.toFixed(2)}`,
           context_data: {
             benefactorName: benefactor.name,
             email: benefactor.email,
@@ -353,10 +349,9 @@ async function verifyAllBenefactorBalances(
             contactPerson: benefactor.contact_person,
             benefactorStatus: benefactor.status,
             breakdown: {
-              invoiceTotal: calculated.invoiceTotal.toString(),
-              paymentTotal: calculated.paymentTotal.toString(),
-              topUpTotal: calculated.topUpTotal.toString(),
-              refundTotal: calculated.refundTotal.toString(),
+              invoiceTotal: calculated.totalInvoiced.toString(),
+              paymentTotal: calculated.totalPaid.toString(),
+              totalToPay: calculated.totalToPay.toString(),
             },
           },
           reconciliation_run_id: runId,
@@ -384,6 +379,9 @@ async function verifyAllInvoiceBalances(
     where: {
       deleted_at: null,
       status: { notIn: ["VOID", "DRAFT"] },
+      // Only verify actual debt instruments — RECEIPTs, ADVANCE_PAYMENTs,
+      // CREDIT_NOTEs, and STATEMENTs don't have payment allocations
+      invoice_type: { in: ["REGISTRATION", "SERVICE"] },
     },
     select: {
       id: true,

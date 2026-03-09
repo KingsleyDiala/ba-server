@@ -11,7 +11,10 @@ import { Decimal } from "@prisma/client/runtime/library";
  * The sync functions calculate these fields from first principles:
  * - paid = sum of all completed payments (paymentRecord.total_amount)
  * - to_pay = sum of all unpaid invoice balance_due amounts
- * - balance = paid - to_pay (positive = credit, negative = debt)
+ * - balance = paid - totalInvoiced (positive = credit, negative = debt)
+ *
+ * NOTE: balance uses totalInvoiced (total_amount) NOT totalToPay (balance_due)
+ * because balance_due shrinks as invoices get paid, creating phantom credit.
  */
 
 // Mock Prisma client
@@ -65,8 +68,8 @@ describe("Financial Sync Consistency Tests", () => {
   });
 
   describe("Student Financials Calculation", () => {
-    it("should calculate balance from paid minus to_pay", async () => {
-      // Setup: Student has paid 100, owes 150 on invoices
+    it("should calculate balance from paid minus totalInvoiced", async () => {
+      // Setup: Student has paid 100, total invoiced 200, balance_due 150
       mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
         _sum: { total_amount: new Decimal(200), balance_due: new Decimal(150) },
       });
@@ -76,27 +79,29 @@ describe("Financial Sync Consistency Tests", () => {
 
       const result = await calculateStudentFinancials("student-123");
 
-      // Balance = paid - to_pay = 100 - 150 = -50 (owes money)
+      // Balance = paid - totalInvoiced = 100 - 200 = -100 (owes money)
       expect(result.totalPaid.toNumber()).toBe(100);
       expect(result.totalToPay.toNumber()).toBe(150);
-      expect(result.balance.toNumber()).toBe(-50);
+      expect(result.totalInvoiced.toNumber()).toBe(200);
+      expect(result.balance.toNumber()).toBe(-100);
     });
 
     it("should handle student with positive balance (credit)", async () => {
-      // Setup: Student has paid 200, owes 150 on invoices
+      // Setup: Student has paid 300, total invoiced 200, balance_due 150
       mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
         _sum: { total_amount: new Decimal(200), balance_due: new Decimal(150) },
       });
       mockPrisma.paymentRecord.aggregate.mockResolvedValue({
-        _sum: { total_amount: new Decimal(200) },
+        _sum: { total_amount: new Decimal(300) },
       });
 
       const result = await calculateStudentFinancials("student-123");
 
-      // Balance = paid - to_pay = 200 - 150 = 50 (has credit)
-      expect(result.totalPaid.toNumber()).toBe(200);
+      // Balance = paid - totalInvoiced = 300 - 200 = 100 (has credit)
+      expect(result.totalPaid.toNumber()).toBe(300);
       expect(result.totalToPay.toNumber()).toBe(150);
-      expect(result.balance.toNumber()).toBe(50);
+      expect(result.totalInvoiced.toNumber()).toBe(200);
+      expect(result.balance.toNumber()).toBe(100);
     });
 
     it("should handle student with no transactions", async () => {
@@ -130,6 +135,7 @@ describe("Financial Sync Consistency Tests", () => {
         where: {
           student_id: "student-123",
           status: { notIn: ["VOID", "DRAFT"] },
+          invoice_type: { in: ["REGISTRATION", "SERVICE"] },
         },
         _sum: {
           total_amount: true,
@@ -162,8 +168,8 @@ describe("Financial Sync Consistency Tests", () => {
   });
 
   describe("Benefactor Financials Calculation", () => {
-    it("should calculate balance from paid minus to_pay", async () => {
-      // Setup: Benefactor has paid 500, owes 300 on invoices
+    it("should calculate balance from paid minus totalInvoiced", async () => {
+      // Setup: Benefactor has paid 500, total invoiced 500, balance_due 300
       mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
         _sum: { total_amount: new Decimal(500), balance_due: new Decimal(300) },
       });
@@ -173,14 +179,15 @@ describe("Financial Sync Consistency Tests", () => {
 
       const result = await calculateBenefactorFinancials("benefactor-123");
 
-      // Balance = paid - to_pay = 500 - 300 = 200 (has credit)
+      // Balance = paid - totalInvoiced = 500 - 500 = 0 (even)
       expect(result.totalPaid.toNumber()).toBe(500);
       expect(result.totalToPay.toNumber()).toBe(300);
-      expect(result.balance.toNumber()).toBe(200);
+      expect(result.totalInvoiced.toNumber()).toBe(500);
+      expect(result.balance.toNumber()).toBe(0);
     });
 
     it("should handle benefactor with debt", async () => {
-      // Setup: Benefactor has paid 100, owes 500 on invoices
+      // Setup: Benefactor has paid 100, total invoiced 500
       mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
         _sum: { total_amount: new Decimal(500), balance_due: new Decimal(500) },
       });
@@ -190,9 +197,10 @@ describe("Financial Sync Consistency Tests", () => {
 
       const result = await calculateBenefactorFinancials("benefactor-123");
 
-      // Balance = paid - to_pay = 100 - 500 = -400 (owes money)
+      // Balance = paid - totalInvoiced = 100 - 500 = -400 (owes money)
       expect(result.totalPaid.toNumber()).toBe(100);
       expect(result.totalToPay.toNumber()).toBe(500);
+      expect(result.totalInvoiced.toNumber()).toBe(500);
       expect(result.balance.toNumber()).toBe(-400);
     });
   });
@@ -292,9 +300,9 @@ describe("Financial Sync Consistency Tests", () => {
 
       const result = await calculateStudentFinancials("student-123");
 
-      // Balance = 500 - 0 = 500 (has credit)
+      // Balance = paid - totalInvoiced = 500 - 100 = 400 (has credit)
       // to_pay should be 0, not negative
-      expect(result.balance.toNumber()).toBe(500);
+      expect(result.balance.toNumber()).toBe(400);
       expect(result.totalToPay.toNumber()).toBe(0);
       expect(result.totalToPay.isNegative()).toBe(false);
     });
@@ -315,19 +323,19 @@ describe("Financial Sync Consistency Tests", () => {
       expect(result.totalPaid.isNegative()).toBe(false);
     });
 
-    it("should maintain balance = paid - to_pay relationship", async () => {
-      // Multiple test cases
+    it("should maintain balance = paid - totalInvoiced relationship", async () => {
+      // Multiple test cases (total_amount == balance_due for simplicity)
       const testCases = [
-        { paid: 100, to_pay: 50, expectedBalance: 50 },
-        { paid: 50, to_pay: 100, expectedBalance: -50 },
-        { paid: 100, to_pay: 100, expectedBalance: 0 },
-        { paid: 0, to_pay: 100, expectedBalance: -100 },
-        { paid: 100, to_pay: 0, expectedBalance: 100 },
+        { paid: 100, invoiced: 50, expectedBalance: 50 },
+        { paid: 50, invoiced: 100, expectedBalance: -50 },
+        { paid: 100, invoiced: 100, expectedBalance: 0 },
+        { paid: 0, invoiced: 100, expectedBalance: -100 },
+        { paid: 100, invoiced: 0, expectedBalance: 100 },
       ];
 
       for (const tc of testCases) {
         mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
-          _sum: { total_amount: new Decimal(tc.to_pay), balance_due: new Decimal(tc.to_pay) },
+          _sum: { total_amount: new Decimal(tc.invoiced), balance_due: new Decimal(tc.invoiced) },
         });
         mockPrisma.paymentRecord.aggregate.mockResolvedValue({
           _sum: { total_amount: new Decimal(tc.paid) },
@@ -336,7 +344,7 @@ describe("Financial Sync Consistency Tests", () => {
         const result = await calculateStudentFinancials("student-123");
 
         expect(result.balance.toNumber()).toBe(tc.expectedBalance);
-        expect(result.totalPaid.minus(result.totalToPay).toNumber()).toBe(tc.expectedBalance);
+        expect(result.totalPaid.minus(result.totalInvoiced).toNumber()).toBe(tc.expectedBalance);
       }
     });
   });
@@ -398,8 +406,8 @@ describe("Financial Sync Integration Scenarios", () => {
 
     it("should correctly sync after invoice payment", async () => {
       // Scenario: Invoice of 200€ is fully paid
-      // Before: paid=100, to_pay=200, balance=-100
-      // After: paid=300, to_pay=0, balance=300
+      // total_amount=200 (unchanged), balance_due=0 (fully paid)
+      // paid=300, balance = 300 - 200 = 100
 
       mockPrisma.trainingInvoice.aggregate.mockResolvedValue({
         _sum: { total_amount: new Decimal(200), balance_due: new Decimal(0) },
@@ -409,14 +417,14 @@ describe("Financial Sync Integration Scenarios", () => {
       });
       mockPrisma.student.update.mockResolvedValue({
         id: "student-123",
-        balance: new Decimal(300),
+        balance: new Decimal(100),
         to_pay: new Decimal(0),
         paid: new Decimal(300),
       });
 
       const result = await syncStudentFinancials("student-123", mockPrisma);
 
-      expect(result.balance.toNumber()).toBe(300);
+      expect(result.balance.toNumber()).toBe(100);
       expect(result.totalToPay.toNumber()).toBe(0);
     });
 
@@ -547,13 +555,18 @@ describe("Service Usage Verification", () => {
     expect(true).toBe(true); // Documentation test
   });
 
-  it("defines the formula: balance = totalPaid - totalToPay", () => {
+  it("defines the formula: balance = totalPaid - totalInvoiced", () => {
     /**
      * Financial Field Calculation Rules:
      *
      * totalPaid = SUM(paymentRecord.total_amount WHERE status = 'COMPLETED')
+     * totalInvoiced = SUM(trainingInvoice.total_amount WHERE status NOT IN ['VOID', 'DRAFT'])
      * totalToPay = SUM(trainingInvoice.balance_due WHERE status NOT IN ['VOID', 'DRAFT'])
-     * balance = totalPaid - totalToPay
+     * balance = totalPaid - totalInvoiced
+     *
+     * NOTE: balance uses totalInvoiced (not totalToPay) because balance_due
+     * shrinks as invoices get paid, which would create phantom credit.
+     * totalInvoiced is stable — it represents the total debt ever incurred.
      *
      * Interpretation:
      * - balance > 0: Entity has credit (overpaid)
