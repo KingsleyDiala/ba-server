@@ -118,6 +118,7 @@ const allowedCreateFields = [
   "postcode",
   "salutation",
   "language",
+  "languages",
   "additional_info",
   "country",
   "image_id",

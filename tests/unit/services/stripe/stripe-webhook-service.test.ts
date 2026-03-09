@@ -174,6 +174,21 @@ jest.unstable_mockModule(
   })
 );
 
+// Mock standalone payment service (used by checkout.session.completed handler)
+const mockRecordPaymentService = jest.fn<any>().mockResolvedValue({
+  invoice: { id: "inv_standalone" },
+  amountPaid: 100,
+});
+
+jest.unstable_mockModule(
+  "../../../../src/services/db/standalone/standalonePaymentService.js",
+  () => ({
+    recordPaymentService: mockRecordPaymentService,
+    createStripePaymentLink: jest.fn(),
+    getPaymentHistory: jest.fn(),
+  })
+);
+
 // Mock i18next
 jest.unstable_mockModule("../../../../src/config/i18n.js", () => ({
   __esModule: true,
@@ -1200,6 +1215,210 @@ describe("StripeWebhookService", () => {
           }),
         })
       );
+    });
+  });
+
+  describe("handleCheckoutSessionCompleted (standalone invoices)", () => {
+    const createCheckoutEvent = (metadata: Record<string, string> = {}, overrides: Record<string, unknown> = {}) => ({
+      id: "evt_checkout",
+      type: "checkout.session.completed",
+      api_version: "2023-10-16",
+      data: {
+        object: {
+          id: "cs_test_123",
+          amount_total: 10000, // 100.00 EUR in cents
+          payment_intent: "pi_standalone_123",
+          metadata: {
+            source: "babm_standalone",
+            invoice_id: "inv_standalone_1",
+            business_id: "biz_1",
+            ...metadata,
+          },
+          ...overrides,
+        },
+      },
+    });
+
+    beforeEach(() => {
+      mockRecordPaymentService.mockReset();
+      mockRecordPaymentService.mockResolvedValue({
+        invoice: { id: "inv_standalone_1" },
+        amountPaid: 100,
+      });
+    });
+
+    it("should call recordPaymentService for standalone invoice checkout", async () => {
+      const event = createCheckoutEvent();
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_checkout" });
+
+      await processWebhookEvent(event as any);
+
+      expect(mockRecordPaymentService).toHaveBeenCalledWith({
+        invoiceId: "inv_standalone_1",
+        businessId: "biz_1",
+        amount: 100, // 10000 cents / 100
+        paymentMethod: "stripe",
+        paymentReference: "pi_standalone_123",
+        paymentProvider: "stripe",
+        externalPaymentId: "cs_test_123",
+      });
+    });
+
+    it("should skip non-standalone checkout sessions", async () => {
+      const event = createCheckoutEvent({ source: "other_source" });
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_other" });
+
+      await processWebhookEvent(event as any);
+
+      expect(mockRecordPaymentService).not.toHaveBeenCalled();
+      expect(logger.debug).toHaveBeenCalledWith(
+        expect.stringContaining("not a standalone invoice")
+      );
+    });
+
+    it("should skip checkout sessions without metadata source", async () => {
+      const event = {
+        id: "evt_no_source",
+        type: "checkout.session.completed",
+        api_version: "2023-10-16",
+        data: {
+          object: {
+            id: "cs_no_source",
+            amount_total: 5000,
+            payment_intent: "pi_no_source",
+            metadata: {},
+          },
+        },
+      };
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_no_source" });
+
+      await processWebhookEvent(event as any);
+
+      expect(mockRecordPaymentService).not.toHaveBeenCalled();
+    });
+
+    it("should warn and skip when invoice_id is missing", async () => {
+      const event = createCheckoutEvent({ invoice_id: "" });
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_no_inv" });
+
+      await processWebhookEvent(event as any);
+
+      expect(mockRecordPaymentService).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("missing invoice_id or business_id")
+      );
+    });
+
+    it("should warn and skip when business_id is missing", async () => {
+      const event = createCheckoutEvent({ business_id: "" });
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_no_biz" });
+
+      await processWebhookEvent(event as any);
+
+      expect(mockRecordPaymentService).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("missing invoice_id or business_id")
+      );
+    });
+
+    it("should warn and skip when amount_total is zero", async () => {
+      const event = createCheckoutEvent({}, { amount_total: 0 });
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_zero" });
+
+      await processWebhookEvent(event as any);
+
+      expect(mockRecordPaymentService).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("has no amount_total")
+      );
+    });
+
+    it("should warn and skip when amount_total is null", async () => {
+      const event = createCheckoutEvent({}, { amount_total: null });
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_null_amt" });
+
+      await processWebhookEvent(event as any);
+
+      expect(mockRecordPaymentService).not.toHaveBeenCalled();
+    });
+
+    it("should handle already-paid invoice gracefully (no balance due)", async () => {
+      const event = createCheckoutEvent();
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_dupe" });
+
+      mockRecordPaymentService.mockRejectedValue(new Error("Invoice has no balance due"));
+
+      const result = await processWebhookEvent(event as any);
+
+      // Should not throw — the error is caught and logged
+      expect(result.processed).toBe(true);
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.stringContaining("already fully paid")
+      );
+    });
+
+    it("should use session.id as payment reference when payment_intent is null", async () => {
+      const event = createCheckoutEvent({}, { payment_intent: null });
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_no_pi" });
+
+      await processWebhookEvent(event as any);
+
+      expect(mockRecordPaymentService).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paymentReference: "cs_test_123", // Falls back to session.id
+          externalPaymentId: "cs_test_123",
+        })
+      );
+    });
+
+    it("should extract payment_intent id from object reference", async () => {
+      const event = createCheckoutEvent({}, {
+        payment_intent: { id: "pi_from_object" },
+      });
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_obj_pi" });
+
+      await processWebhookEvent(event as any);
+
+      expect(mockRecordPaymentService).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paymentReference: "pi_from_object",
+        })
+      );
+    });
+
+    it("should rethrow non-idempotent errors from recordPaymentService", async () => {
+      const event = createCheckoutEvent();
+
+      mockPrisma.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.stripeWebhookEvent.upsert.mockResolvedValue({ id: "wh_err" });
+
+      mockRecordPaymentService.mockRejectedValue(new Error("Database connection failed"));
+
+      const result = await processWebhookEvent(event as any);
+
+      // processWebhookEvent catches all errors and marks as failed
+      expect(result.processed).toBe(false);
+      expect(result.message).toBe("Database connection failed");
     });
   });
 });
