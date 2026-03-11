@@ -485,6 +485,20 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
     },
 
     // =========================================================================
+    // Regulatory Messages
+    // =========================================================================
+    regulatory: {
+      grundstoffStatusRetrieved: () => tSuccess("regulatory.grundstoff_status_retrieved"),
+      theoryEligibilityRetrieved: () => tSuccess("regulatory.theory_eligibility_retrieved"),
+      practicalEligibilityRetrieved: () => tSuccess("regulatory.practical_eligibility_retrieved"),
+      regulatoryStatusRetrieved: () => tSuccess("regulatory.regulatory_status_retrieved"),
+      classInclusionsRetrieved: () => tSuccess("regulatory.class_inclusions_retrieved"),
+      b197StatusRetrieved: () => tSuccess("regulatory.b197_status_retrieved"),
+      dClassRequirementsRetrieved: () => tSuccess("regulatory.d_class_requirements_retrieved"),
+      trainingCompletionRetrieved: () => tSuccess("regulatory.training_completion_retrieved"),
+    },
+
+    // =========================================================================
     // Instructor Messages
     // =========================================================================
     instructor: {

@@ -11,6 +11,10 @@ import { validateStudents } from "./students.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import { validateMultipleStudentsDocumentsForActivity } from "@/utils/document-validation-helper.js";
 import { syncLessonAttendances, countSignedAttendances } from "./lessonAttendanceService.js";
+import {
+  validateTheoryLessonDuration,
+  validateMaxTheoryLessonsPerDay,
+} from "./regulatoryValidationService.js";
 import i18next from "i18next";
 import { format } from "date-fns";
 
@@ -198,6 +202,16 @@ async function createLessonService({ payload, language = "en" }: CreateLessonInp
     await validateLessonDatesWithinCourse(payload.training_course_id, payload.start, payload.end);
   }
 
+  // Regulatory: Validate theory lesson duration (90 min Doppelstunde)
+  if (payload.start && payload.end) {
+    validateTheoryLessonDuration(payload.start, payload.end, language);
+  }
+
+  // Regulatory: Validate max 2 theory lessons per day per student (FahrschAusbO §3.1)
+  if (payload.students_id?.length && payload.start) {
+    await validateMaxTheoryLessonsPerDay(payload.students_id, payload.start, undefined, language);
+  }
+
   // Validate that chapters belong to classes in the course
   if (payload.chapter_id?.length) {
     await validateChaptersForCourse(payload.chapter_id, payload.training_course_id, language);
@@ -359,6 +373,15 @@ async function updateLessonService({ id, data, language = "en" }: UpdateLessonIn
     const newStart = data.start || existingLesson.start;
     const newEnd = data.end || existingLesson.end;
     await validateLessonDatesWithinCourse(existingLesson.training_course_id, newStart, newEnd);
+
+    // Regulatory: Validate theory lesson duration (90 min Doppelstunde)
+    validateTheoryLessonDuration(newStart, newEnd, language);
+  }
+
+  // Regulatory: Validate max 2 theory lessons per day per student (FahrschAusbO §3.1)
+  if (data.students_id?.length && (data.start || existingLesson.start)) {
+    const lessonDate = data.start || existingLesson.start;
+    await validateMaxTheoryLessonsPerDay(data.students_id, lessonDate, id, language);
   }
 
   // Validate that chapters belong to classes in the course

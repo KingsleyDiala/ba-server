@@ -496,5 +496,15 @@
     "cancelled": "Urlaubsantrag erfolgreich storniert",
     "approved": "Urlaubsantrag erfolgreich genehmigt",
     "rejected": "Urlaubsantrag erfolgreich abgelehnt"
+  },
+  "regulatory": {
+    "grundstoff_status_retrieved": "Grundstoff-Abschlussstatus erfolgreich abgerufen",
+    "theory_eligibility_retrieved": "Theorieprüfungsberechtigung erfolgreich abgerufen",
+    "practical_eligibility_retrieved": "Praktische Prüfungsberechtigung erfolgreich abgerufen",
+    "regulatory_status_retrieved": "Regulierungsstatus erfolgreich abgerufen",
+    "class_inclusions_retrieved": "Eingeschlossene Klassen erfolgreich abgerufen",
+    "b197_status_retrieved": "B197-Schaltkompetenzstatus erfolgreich abgerufen",
+    "d_class_requirements_retrieved": "D-Klasse dynamische Anforderungen erfolgreich abgerufen",
+    "training_completion_retrieved": "Ausbildungsabschlussstatus erfolgreich abgerufen"
   }
 }

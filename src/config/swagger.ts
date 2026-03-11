@@ -89,7 +89,6 @@ interface RouteInfo {
 function extractRoutes(app: ReturnType<typeof createServer>): RouteInfo[] {
   const routes: RouteInfo[] = [];
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function walkStack(stack: any[], basePath: string) {
     for (const layer of stack) {
       if (layer.route) {
@@ -108,7 +107,9 @@ function extractRoutes(app: ReturnType<typeof createServer>): RouteInfo[] {
   }
 
   function extractPrefix(layer: { regexp?: RegExp; keys?: { name: string }[] }): string {
-    if (!layer.regexp) return "";
+    if (!layer.regexp) {
+      return "";
+    }
     const match = layer.regexp
       .toString()
       .replace("/^", "")
@@ -125,7 +126,6 @@ function extractRoutes(app: ReturnType<typeof createServer>): RouteInfo[] {
       .replace(/:(\w+)/g, "{$1}"); // Express :param → OpenAPI {param}
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   walkStack((app as any)._router.stack, "");
   return routes;
 }
@@ -147,8 +147,12 @@ function resolveTag(routePath: string): string {
   }
 
   // Fallback: lesson attendance and QR routes under /api/v1/fahrschule
-  if (expressPath.includes("attendance")) return "Lesson Attendance";
-  if (expressPath.includes("qr-attendance")) return "Lesson Attendance";
+  if (expressPath.includes("attendance")) {
+    return "Lesson Attendance";
+  }
+  if (expressPath.includes("qr-attendance")) {
+    return "Lesson Attendance";
+  }
 
   return "Other";
 }

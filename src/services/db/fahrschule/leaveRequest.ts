@@ -785,7 +785,9 @@ export async function getLeaveRequestById(requestId: string) {
     },
   });
 
-  if (!r) return null;
+  if (!r) {
+    return null;
+  }
 
   const { reviewer, ...rest } = r;
   return {

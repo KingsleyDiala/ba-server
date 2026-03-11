@@ -79,6 +79,7 @@ import { handleStandaloneWebhook } from "@/controllers/standalone/standalone-web
 import standaloneRoutes from "@/routes/standalone/index.js";
 import emailRoutes from "@/routes/email-routes.js";
 import qrAttendanceRoutes from "@/routes/fahrschule/qrAttendanceRoutes.js";
+import regulatoryRoutes from "@/routes/fahrschule/regulatoryRoutes.js";
 import webPushRoutes from "@/routes/web-push-routes.js";
 
 export function createServer() {
@@ -245,6 +246,7 @@ export function createServer() {
   app.use("/api/v1/fahrschule/analytics", customLimiter, analyticsRoutes);
   app.use("/api/v1/fahrschule/payment-collection", customLimiter, paymentCollectionRoutes);
   app.use("/api/v1/fahrschule/reconciliation", customLimiter, reconciliationRoutes);
+  app.use("/api/v1/fahrschule/regulatory", customLimiter, regulatoryRoutes);
   app.use("/api/v1/fahrschule/cost-estimates", customLimiter, costEstimateRoutes);
   app.use("/api/v1/contacts", customLimiter, contactRoutes);
   app.use("/api/v1/issue-reports", customLimiter, issueReportRoutes);

@@ -732,5 +732,19 @@
     "vapid_not_configured": "Browser push notifications are not configured on this server",
     "invalid_subscription_data": "Invalid push subscription data. Please check endpoint and keys",
     "missing_endpoint": "Endpoint is required"
+  },
+  "regulatory": {
+    "theory_lesson_must_be_90_minutes": "Theory lessons must be exactly 90 minutes (Doppelstunde) per FahrschAusbO. Current duration: {{duration}} minutes.",
+    "max_theory_lessons_per_day_exceeded": "Student {{studentName}} already has {{max}} theory lesson(s) scheduled on this day. Per FahrschAusbO, a maximum of {{max}} Doppelstunden per day is allowed.",
+    "signing_window_expired": "The signing window has expired. Attendance must be signed within {{days}} days of the lesson date.",
+    "grundstoff_incomplete": "Grundstoff topics incomplete: {{completed}} of {{required}} completed. All required Grundstoff topics must be completed before the theory exam.",
+    "zusatzstoff_incomplete": "Zusatzstoff hours incomplete: {{completed}} of {{required}} completed. All required Zusatzstoff hours must be completed before the theory exam.",
+    "practical_hours_incomplete": "Practical driving hours incomplete: {{completed}} of {{required}} completed.",
+    "special_drive_incomplete": "Special drive ({{type}}) incomplete: {{completed}} of {{required}} completed.",
+    "insufficient_grundstoff_for_practical": "Student has completed {{completed}} of {{total}} required Grundstoff topics. At least {{required}} topics must be completed before starting practical training.",
+    "b197_manual_transmission_incomplete": "B197 Schaltstunden incomplete: {{completed}} of {{required}} completed. All manual transmission lessons must be completed before the Schaltkompetenzprüfung.",
+    "b197_competency_test_blocked": "Cannot schedule Schaltkompetenzprüfung: {{completed}} of {{required}} Schaltstunden completed. All manual transmission lessons must be completed first.",
+    "d_class_no_prerequisite": "No valid prerequisite license (B, C, or C1) found for D-class enrollment. A prerequisite license is required per FeV.",
+    "d_class_invalid": "Class {{className}} is not a D-class (D or D1). Dynamic requirements only apply to D-classes."
   }
 }
