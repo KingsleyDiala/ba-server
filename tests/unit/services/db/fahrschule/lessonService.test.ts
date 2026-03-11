@@ -6,31 +6,33 @@ import { LessonStatus, AttendanceStatus } from "@prisma/client";
 jest.unstable_mockModule("@/middleware/appError.js", () => appErrorMock);
 
 // Mock service translation helper
+const mockServiceMessages = {
+  validation: {
+    fieldRequired: (field: string) => `${field} is required`,
+    idRequired: (entity: string) => `${entity} ID is required`,
+    idsRequired: (entity: string) => `${entity} IDs are required`,
+    recordNotFound: (entity: string) => `${entity} not found`,
+    invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
+    cannotCancelLessonWithSignatures: (count: number) =>
+      `Cannot cancel lesson with ${count} signed attendance(s)`,
+    cannotDeleteLessonWithSignatures: (count: number) =>
+      `Cannot delete lesson with ${count} signed attendance(s)`,
+    cannotRemoveChaptersWithSignatures: (count: number) =>
+      `Cannot remove chapters with ${count} signed attendance(s)`,
+    cannotAddStudentsWithSignatures: (count: number) =>
+      `Cannot add students with ${count} signed attendance(s)`,
+    cannotChangeInstructorWithSignatures: (count: number) =>
+      `Cannot change instructor with ${count} signed attendance(s)`,
+    cannotChangeDatetimeWithSignatures: (count: number) =>
+      `Cannot change date/time with ${count} signed attendance(s)`,
+    lessonOutsideCourseDates: (start: string, end: string) =>
+      `Lesson dates must be within course dates (${start} - ${end})`,
+  },
+};
 jest.unstable_mockModule("@/utils/service-translation-helper.js", () => ({
   __esModule: true,
-  serviceMessages: {
-    validation: {
-      fieldRequired: (field: string) => `${field} is required`,
-      idRequired: (entity: string) => `${entity} ID is required`,
-      idsRequired: (entity: string) => `${entity} IDs are required`,
-      recordNotFound: (entity: string) => `${entity} not found`,
-      invalidIds: (entity: string, ids: string) => `Invalid ${entity} IDs: ${ids}`,
-      cannotCancelLessonWithSignatures: (count: number) =>
-        `Cannot cancel lesson with ${count} signed attendance(s)`,
-      cannotDeleteLessonWithSignatures: (count: number) =>
-        `Cannot delete lesson with ${count} signed attendance(s)`,
-      cannotRemoveChaptersWithSignatures: (count: number) =>
-        `Cannot remove chapters with ${count} signed attendance(s)`,
-      cannotAddStudentsWithSignatures: (count: number) =>
-        `Cannot add students with ${count} signed attendance(s)`,
-      cannotChangeInstructorWithSignatures: (count: number) =>
-        `Cannot change instructor with ${count} signed attendance(s)`,
-      cannotChangeDatetimeWithSignatures: (count: number) =>
-        `Cannot change date/time with ${count} signed attendance(s)`,
-      lessonOutsideCourseDates: (start: string, end: string) =>
-        `Lesson dates must be within course dates (${start} - ${end})`,
-    },
-  },
+  serviceMessages: mockServiceMessages,
+  createServiceMessages: () => mockServiceMessages,
 }));
 
 // Mock i18next
@@ -79,6 +81,15 @@ jest.unstable_mockModule("../../../../../src/services/db/fahrschule/lessonAttend
   syncLessonAttendances: mockSyncLessonAttendances,
   countSignedAttendances: mockCountSignedAttendances,
 }));
+
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/regulatoryValidationService.js",
+  () => ({
+    __esModule: true,
+    validateTheoryLessonDuration: jest.fn(),
+    validateMaxTheoryLessonsPerDay: jest.fn(),
+  })
+);
 
 // Mock prisma
 const mockPrisma = {

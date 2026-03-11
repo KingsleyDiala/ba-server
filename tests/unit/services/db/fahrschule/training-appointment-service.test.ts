@@ -194,6 +194,7 @@ jest.unstable_mockModule("../../../../../src/utils/translate.js", () => ({
 
 jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySettings.js", () => ({
   __esModule: true,
+  getCompanySettings: jest.fn().mockResolvedValue({}),
   getBillingTiming: jest.fn().mockResolvedValue("IMMEDIATE"),
   getCancellationPolicy: jest
     .fn()
@@ -208,6 +209,22 @@ jest.unstable_mockModule("../../../../../src/services/db/fahrschule/companySetti
     minimumNoticeHours: 0,
   }),
 }));
+
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/regulatoryValidationService.js",
+  () => ({
+    __esModule: true,
+    checkTrainingCompletion: jest.fn().mockResolvedValue({ allComplete: false }),
+  })
+);
+
+jest.unstable_mockModule(
+  "../../../../../src/services/db/fahrschule/ausbildungsnachweis-service.js",
+  () => ({
+    __esModule: true,
+    generateAusbildungsnachweisPDF: jest.fn().mockResolvedValue(undefined),
+  })
+);
 
 jest.unstable_mockModule(
   "../../../../../src/services/db/fahrschule/appointmentInvoiceService.js",

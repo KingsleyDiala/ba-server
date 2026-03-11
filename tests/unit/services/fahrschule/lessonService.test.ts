@@ -62,27 +62,29 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/students.js", (
   validateStudents: jest.fn() as jest.Mock<any>,
 }));
 
-jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
-  serviceMessages: {
-    validation: {
-      recordNotFound: (entity: string) => `${entity} not found`,
-      fieldRequired: (field: string) => `${field} is required`,
-      cannotCancelLessonWithSignatures: (count: number) =>
-        `Cannot cancel lesson - ${count} student(s) have already signed their attendance`,
-      cannotDeleteLessonWithSignatures: (count: number) =>
-        `Cannot delete lesson - ${count} student(s) have already signed their attendance`,
-      lessonOutsideCourseDates: (courseStart: string, courseEnd: string) =>
-        `Lesson dates must fall within the course period (${courseStart} - ${courseEnd})`,
-      cannotRemoveChaptersWithSignatures: (count: number) =>
-        `Cannot remove chapters from lesson - ${count} student(s) have already signed their attendance`,
-      cannotAddStudentsWithSignatures: (count: number) =>
-        `Cannot add students to lesson - ${count} student(s) have already signed their attendance`,
-      cannotChangeInstructorWithSignatures: (count: number) =>
-        `Cannot change instructor - ${count} student(s) have already signed their attendance`,
-      cannotChangeDatetimeWithSignatures: (count: number) =>
-        `Cannot change lesson date/time - ${count} student(s) have already signed their attendance`,
-    },
+const mockServiceMessages = {
+  validation: {
+    recordNotFound: (entity: string) => `${entity} not found`,
+    fieldRequired: (field: string) => `${field} is required`,
+    cannotCancelLessonWithSignatures: (count: number) =>
+      `Cannot cancel lesson - ${count} student(s) have already signed their attendance`,
+    cannotDeleteLessonWithSignatures: (count: number) =>
+      `Cannot delete lesson - ${count} student(s) have already signed their attendance`,
+    lessonOutsideCourseDates: (courseStart: string, courseEnd: string) =>
+      `Lesson dates must fall within the course period (${courseStart} - ${courseEnd})`,
+    cannotRemoveChaptersWithSignatures: (count: number) =>
+      `Cannot remove chapters from lesson - ${count} student(s) have already signed their attendance`,
+    cannotAddStudentsWithSignatures: (count: number) =>
+      `Cannot add students to lesson - ${count} student(s) have already signed their attendance`,
+    cannotChangeInstructorWithSignatures: (count: number) =>
+      `Cannot change instructor - ${count} student(s) have already signed their attendance`,
+    cannotChangeDatetimeWithSignatures: (count: number) =>
+      `Cannot change lesson date/time - ${count} student(s) have already signed their attendance`,
   },
+};
+jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
+  serviceMessages: mockServiceMessages,
+  createServiceMessages: () => mockServiceMessages,
 }));
 
 jest.unstable_mockModule("../../../../src/utils/document-validation-helper.js", () => ({
@@ -94,6 +96,14 @@ jest.unstable_mockModule(
   () => ({
     syncLessonAttendances: jest.fn() as jest.Mock<any>,
     countSignedAttendances: jest.fn() as jest.Mock<any>,
+  })
+);
+
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/regulatoryValidationService.js",
+  () => ({
+    validateTheoryLessonDuration: jest.fn() as jest.Mock<any>,
+    validateMaxTheoryLessonsPerDay: jest.fn() as jest.Mock<any>,
   })
 );
 

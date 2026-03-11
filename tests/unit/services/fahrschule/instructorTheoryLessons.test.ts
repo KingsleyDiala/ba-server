@@ -29,20 +29,22 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/students.js", (
   validateStudents: jest.fn(),
 }));
 
-jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
-  serviceMessages: {
-    validation: {
-      recordNotFound: (entity: string) => `${entity} not found`,
-      fieldRequired: (field: string) => `${field} is required`,
-      cannotCancelLessonWithSignatures: jest.fn(),
-      cannotDeleteLessonWithSignatures: jest.fn(),
-      lessonOutsideCourseDates: jest.fn(),
-      cannotRemoveChaptersWithSignatures: jest.fn(),
-      cannotAddStudentsWithSignatures: jest.fn(),
-      cannotChangeInstructorWithSignatures: jest.fn(),
-      cannotChangeDatetimeWithSignatures: jest.fn(),
-    },
+const mockServiceMessages = {
+  validation: {
+    recordNotFound: (entity: string) => `${entity} not found`,
+    fieldRequired: (field: string) => `${field} is required`,
+    cannotCancelLessonWithSignatures: jest.fn(),
+    cannotDeleteLessonWithSignatures: jest.fn(),
+    lessonOutsideCourseDates: jest.fn(),
+    cannotRemoveChaptersWithSignatures: jest.fn(),
+    cannotAddStudentsWithSignatures: jest.fn(),
+    cannotChangeInstructorWithSignatures: jest.fn(),
+    cannotChangeDatetimeWithSignatures: jest.fn(),
   },
+};
+jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
+  serviceMessages: mockServiceMessages,
+  createServiceMessages: () => mockServiceMessages,
 }));
 
 jest.unstable_mockModule("../../../../src/utils/document-validation-helper.js", () => ({
@@ -54,6 +56,14 @@ jest.unstable_mockModule(
   () => ({
     syncLessonAttendances: jest.fn(),
     countSignedAttendances: jest.fn(),
+  })
+);
+
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/regulatoryValidationService.js",
+  () => ({
+    validateTheoryLessonDuration: jest.fn(),
+    validateMaxTheoryLessonsPerDay: jest.fn(),
   })
 );
 
