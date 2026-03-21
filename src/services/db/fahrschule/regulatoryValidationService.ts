@@ -783,6 +783,83 @@ export async function checkTrainingCompletion(
 }
 
 // =============================================================================
+// ADK Grundfahraufgaben Readiness (Soft Recommendation — non-blocking)
+// =============================================================================
+
+/**
+ * Checks whether a student has achieved a passing rating (≥ 3 stars) on all
+ * Grundfahraufgaben topics for the specified class.
+ *
+ * This is a **soft recommendation** per FahrschAusbO §5 ADK requirements.
+ * It is intentionally non-blocking — callers should treat the result as a
+ * readiness indicator, NOT a hard gate.
+ *
+ * @param studentId - The student's UUID
+ * @param classId   - The driving class UUID
+ * @param tx        - Optional Prisma transaction client
+ * @returns Object with readiness flag and topic counts
+ */
+export async function checkGrundfahraufgabenReadiness(
+  studentId: string,
+  classId: string,
+  tx?: Prisma.TransactionClient
+): Promise<{
+  ready: boolean;
+  passedCount: number;
+  totalCount: number;
+}> {
+  const db = tx ?? prisma;
+
+  // Resolve class name from classId — applicable_classes stores names, not UUIDs
+  const classRecord = await db.class.findUnique({
+    where: { id: classId },
+    select: { name: true },
+  });
+
+  const className = classRecord?.name;
+
+  // Fetch all Grundfahraufgabe topics applicable to this class (or all classes)
+  const allGfaTopics = await db.adkCurriculumTopic.findMany({
+    where: {
+      is_grundfahraufgabe: true,
+      deleted_at: null,
+      OR: [
+        { applicable_classes: { isEmpty: true } },
+        ...(className ? [{ applicable_classes: { has: className } }] : []),
+      ],
+    },
+    select: { id: true },
+  });
+
+  const totalCount = allGfaTopics.length;
+
+  if (totalCount === 0) {
+    // No GFA topics defined — treat as ready (nothing to fail)
+    return { ready: true, passedCount: 0, totalCount: 0 };
+  }
+
+  const topicIds = allGfaTopics.map(t => t.id);
+
+  // For each GFA topic, get the student's best rating across all appointments
+  // "passed" means at least one rating >= 3 exists for this student/class/topic
+  const passedRatings = await db.adkTopicRating.findMany({
+    where: {
+      topic_id: { in: topicIds },
+      student_id: studentId,
+      class_id: classId,
+      rating: { gte: 3 },
+    },
+    select: { topic_id: true },
+    distinct: ["topic_id"],
+  });
+
+  const passedCount = passedRatings.length;
+  const ready = passedCount >= totalCount;
+
+  return { ready, passedCount, totalCount };
+}
+
+// =============================================================================
 // Export Constants for Testing
 // =============================================================================
 

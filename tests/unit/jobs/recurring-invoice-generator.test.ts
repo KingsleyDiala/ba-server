@@ -17,15 +17,16 @@ jest.unstable_mockModule("../../../src/services/db/standalone/recurringInvoiceSe
 
 // Mock logger
 const mockLoggerInfo = jest.fn();
+const mockLoggerDebug = jest.fn();
 const mockLoggerError = jest.fn();
 
 jest.unstable_mockModule("../../../src/utils/logger.js", () => ({
   __esModule: true,
   logger: {
     info: mockLoggerInfo,
+    debug: mockLoggerDebug,
     error: mockLoggerError,
     warn: jest.fn(),
-    debug: jest.fn(),
   },
 }));
 
@@ -87,7 +88,7 @@ describe("Recurring Invoice Generator Job", () => {
     it("should log that the job is scheduled", () => {
       recurringInvoiceJob.startRecurringInvoiceJob();
 
-      expect(mockLoggerInfo).toHaveBeenCalledWith(
+      expect(mockLoggerDebug).toHaveBeenCalledWith(
         expect.stringContaining("Recurring invoice generator job scheduled")
       );
     });

@@ -338,7 +338,7 @@ describe("IMAP IDLE Service Tests", () => {
       await stopIdleForAllAccounts();
 
       expect(mockImapClient.logout).toHaveBeenCalled();
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.debug).toHaveBeenCalledWith(
         expect.stringContaining("All connections stopped")
       );
 
@@ -349,7 +349,7 @@ describe("IMAP IDLE Service Tests", () => {
     it("should handle empty connections gracefully", async () => {
       await stopIdleForAllAccounts();
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.debug).toHaveBeenCalledWith(
         expect.stringContaining("Stopping for 0 accounts")
       );
     });
@@ -502,7 +502,7 @@ describe("IMAP IDLE Service Tests", () => {
 
       await startIdleForAllAccounts();
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.debug).toHaveBeenCalledWith(
         expect.stringContaining("No active email accounts found")
       );
     });
@@ -519,7 +519,7 @@ describe("IMAP IDLE Service Tests", () => {
 
       await startIdleForAllAccounts();
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.debug).toHaveBeenCalledWith(
         expect.stringContaining("Starting for 2 accounts")
       );
       expect(mockLogger.info).toHaveBeenCalledWith(

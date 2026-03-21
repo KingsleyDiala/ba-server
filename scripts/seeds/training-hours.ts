@@ -461,6 +461,51 @@ async function seedTrainingHours() {
 }
 
 /**
+ * Map TrainingHoursType → PriceListEntryType name.
+ * Used to backfill product_id on TrainingHours records that have none.
+ * This is the single source of truth for the mapping — imported by prisma/seed.ts.
+ */
+export const TRAINING_TYPE_TO_ENTRY_NAME: Partial<Record<TrainingHoursType, string>> = {
+  PRACTICAL: "Übungsfahrt",
+  SPECIAL_RURAL: "Überlandfahrt",
+  SPECIAL_HIGHWAY: "Autobahnfahrt",
+  SPECIAL_NIGHT: "Nachtfahrt/Beleuchtungsfahrt",
+  MANUAL_TRANSMISSION: "Schaltstunde",
+  MANUAL_COMPETENCY: "Schaltkompetenz",
+  SIMULATOR: "Simulatorstunde",
+  THEORY: "Unterweisung",
+  BASIC_DRIVING_TASK: "Grundfahraufgabe",
+  EXAM_DRIVE: "Prüfungsfahrt",
+};
+
+/**
+ * Backfill product_id on TrainingHours records where it is NULL.
+ * Links each TrainingHoursType to its corresponding PriceListEntryType by name.
+ * Idempotent — only updates rows where product_id IS NULL.
+ */
+async function backfillTrainingHoursProductIds() {
+  const entryTypeNames = Object.values(TRAINING_TYPE_TO_ENTRY_NAME) as string[];
+  const entryTypes = await prisma.priceListEntryType.findMany({
+    where: { name: { in: entryTypeNames } },
+    select: { id: true, name: true },
+  });
+  const nameToId = new Map(entryTypes.map(et => [et.name, et.id]));
+
+  let updated = 0;
+  for (const [trainingType, entryName] of Object.entries(TRAINING_TYPE_TO_ENTRY_NAME)) {
+    const entryTypeId = nameToId.get(entryName);
+    if (!entryTypeId) continue;
+    const result = await prisma.trainingHours.updateMany({
+      where: { type: trainingType as TrainingHoursType, product_id: null, deleted_at: null },
+      data: { product_id: entryTypeId },
+    });
+    updated += result.count;
+  }
+
+  console.log(`🔗 TrainingHours product_id backfill: ${updated} records linked.`);
+}
+
+/**
  * Main export function
  */
 export async function seedTrainingHoursData() {
@@ -468,6 +513,7 @@ export async function seedTrainingHoursData() {
     console.log("🌱 Seeding training hours data...\n");
 
     await seedTrainingHours();
+    await backfillTrainingHoursProductIds();
 
     const totalTrainingHours = await prisma.trainingHours.count({
       where: { deleted_at: null },

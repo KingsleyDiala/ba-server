@@ -487,6 +487,24 @@ export function createResponseMessages(language: string = DEFAULT_LANGUAGE) {
     // =========================================================================
     // Regulatory Messages
     // =========================================================================
+    // =========================================================================
+    // ADK (Ausbildungsdiagrammkarte) Messages
+    // =========================================================================
+    adk: {
+      curriculumRetrieved: () => tSuccess("adk.curriculum_retrieved"),
+      topicRetrieved: () => tSuccess("adk.topic_retrieved"),
+      topicCreated: () => tSuccess("adk.topic_created"),
+      topicUpdated: () => tSuccess("adk.topic_updated"),
+      topicDeleted: () => tSuccess("adk.topic_deleted"),
+      ratingsCreated: () => tSuccess("adk.ratings_created"),
+      ratingsRetrieved: () => tSuccess("adk.ratings_retrieved"),
+      ratingUpdated: () => tSuccess("adk.rating_updated"),
+      ratingDeleted: () => tSuccess("adk.rating_deleted"),
+      progressRetrieved: () => tSuccess("adk.progress_retrieved"),
+      grundfahraufgabenRetrieved: () => tSuccess("adk.grundfahraufgaben_retrieved"),
+      pdfGenerated: () => tSuccess("adk.pdf_generated"),
+    },
+
     regulatory: {
       grundstoffStatusRetrieved: () => tSuccess("regulatory.grundstoff_status_retrieved"),
       theoryEligibilityRetrieved: () => tSuccess("regulatory.theory_eligibility_retrieved"),

@@ -889,6 +889,14 @@ async function createStudentAccountService({
     },
   });
 
+  // Auto-assign STUDENT role
+  const studentRole = await prisma.role.findUnique({ where: { name: ROLES.STUDENT } });
+  if (studentRole) {
+    await prisma.accountRole.create({
+      data: { account_id: account.id, role_id: studentRole.id },
+    });
+  }
+
   return { account, verificationToken };
 }
 

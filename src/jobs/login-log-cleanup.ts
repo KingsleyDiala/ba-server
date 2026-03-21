@@ -181,9 +181,9 @@ export function stopLoginLogCleanupJob(): void {
   if (task) {
     task.stop();
     loginLogCleanupTask = null;
-    logger.info("Login log cleanup job stopped");
+    logger.debug("Login log cleanup job stopped");
   } else {
-    logger.info("Login log cleanup job is not running");
+    logger.debug("Login log cleanup job is not running");
   }
 }
 

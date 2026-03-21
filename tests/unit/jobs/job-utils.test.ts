@@ -3,6 +3,7 @@ import { jest, describe, it, expect, beforeEach, afterEach } from "@jest/globals
 // Mock dependencies
 const mockCreateAuditLogService = jest.fn();
 const mockLoggerInfo = jest.fn();
+const mockLoggerDebug = jest.fn();
 const mockLoggerError = jest.fn();
 const mockLoggerWarn = jest.fn();
 
@@ -13,9 +14,9 @@ jest.unstable_mockModule("../../../src/services/db/auth/session-service.js", () 
 jest.unstable_mockModule("../../../src/utils/logger.js", () => ({
   logger: {
     info: mockLoggerInfo,
+    debug: mockLoggerDebug,
     error: mockLoggerError,
     warn: mockLoggerWarn,
-    debug: jest.fn(),
   },
 }));
 
@@ -527,14 +528,8 @@ describe("job-utils", () => {
 
       jobUtils.scheduleJob(config, jest.fn<() => Promise<void>>().mockResolvedValue(undefined));
 
-      expect(mockLoggerInfo).toHaveBeenCalledWith(
-        expect.stringContaining("Initializing job"),
-        expect.any(Object)
-      );
-      expect(mockLoggerInfo).toHaveBeenCalledWith(
-        expect.stringContaining("Job scheduled successfully"),
-        undefined
-      );
+      // scheduleJob no longer logs — it delegates logging to callers
+      expect(mockCronSchedule).toHaveBeenCalled();
     });
   });
 
@@ -550,9 +545,8 @@ describe("job-utils", () => {
 
       expect(result).toBe(true);
       expect(mockTask.stop).toHaveBeenCalled();
-      expect(mockLoggerInfo).toHaveBeenCalledWith(
-        "[stop-test-job] Job stopped",
-        undefined
+      expect(mockLoggerDebug).toHaveBeenCalledWith(
+        "[stop-test-job] Job stopped"
       );
     });
 

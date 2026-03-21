@@ -73,6 +73,7 @@ jest.unstable_mockModule("node-cron", () => ({
 
 // Mock logger
 const mockLoggerInfo = jest.fn();
+const mockLoggerDebug = jest.fn();
 const mockLoggerError = jest.fn();
 const mockLoggerWarn = jest.fn();
 
@@ -80,9 +81,9 @@ jest.unstable_mockModule("@/utils/logger.js", () => ({
   __esModule: true,
   logger: {
     info: mockLoggerInfo,
+    debug: mockLoggerDebug,
     error: mockLoggerError,
     warn: mockLoggerWarn,
-    debug: jest.fn(),
   },
 }));
 
@@ -132,11 +133,8 @@ describe("Cost Estimate Cleanup Job", () => {
     it("should log when job is started", () => {
       costEstimateCleanupJob.startCostEstimateCleanupJob();
 
-      expect(mockLoggerInfo).toHaveBeenCalledWith(
-        "Cost estimate cleanup job scheduled",
-        expect.objectContaining({
-          schedule: "runs at 02:00 UTC daily",
-        })
+      expect(mockLoggerDebug).toHaveBeenCalledWith(
+        "Cost estimate cleanup job scheduled"
       );
     });
   });
@@ -155,7 +153,7 @@ describe("Cost Estimate Cleanup Job", () => {
     it("should log when job is stopped", () => {
       costEstimateCleanupJob.stopCostEstimateCleanupJob();
 
-      expect(mockLoggerInfo).toHaveBeenCalledWith("Cost estimate cleanup job stopped");
+      expect(mockLoggerDebug).toHaveBeenCalledWith("Cost estimate cleanup job stopped");
     });
   });
 

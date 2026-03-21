@@ -182,7 +182,7 @@ export function startInvoiceStatusJob(): void {
     }
   });
 
-  logger.info("Invoice status job scheduler started successfully");
+  logger.debug("Invoice status job scheduler started successfully");
 }
 
 /**
@@ -190,14 +190,14 @@ export function startInvoiceStatusJob(): void {
  */
 export function stopInvoiceStatusJob(): void {
   if (!scheduledTask) {
-    logger.info("Invoice status job is not running");
+    logger.debug("Invoice status job is not running");
     return;
   }
 
-  logger.info("Stopping invoice status job scheduler");
+  logger.debug("Stopping invoice status job scheduler");
   scheduledTask.stop();
   scheduledTask = null;
-  logger.info("Invoice status job scheduler stopped");
+  logger.debug("Invoice status job scheduler stopped");
 }
 
 /**

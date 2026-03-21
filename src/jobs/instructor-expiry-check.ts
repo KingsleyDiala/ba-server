@@ -195,7 +195,7 @@ export function startInstructorExpiryCheckJob(): void {
       // Error already logged in executeInstructorExpiryCheck
     }
   });
-  logger.info("[InstructorExpiryCheck] Cron job started (daily at 1:00 AM)");
+  logger.debug("[InstructorExpiryCheck] Cron job started");
 }
 
 export function stopInstructorExpiryCheckJob(): void {

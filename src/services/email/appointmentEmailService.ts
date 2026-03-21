@@ -201,7 +201,7 @@ async function buildEmailData(
   const instructorFirstName = appointment.instructor?.first_name || "Ihr";
   const instructorLastName = appointment.instructor?.last_name || "Fahrlehrer";
 
-  const location = appointment.notes || student.branch?.address || company.companyAddress || "";
+  const location = student.branch?.address || company.companyAddress || "";
 
   // Generate calendar links
   const calendarDescription = `${appointmentType} mit ${instructorFirstName} ${instructorLastName}${appointment.class ? ` - ${appointment.class.name}` : ""}`;

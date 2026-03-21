@@ -17,6 +17,7 @@ const mockPrisma = {
   },
   trainingHours: {
     findFirst: jest.fn(),
+    findMany: jest.fn(),
   },
 };
 
@@ -548,6 +549,12 @@ describe("BookingPricingService", () => {
   });
 
   describe("getAvailableLessonTypes", () => {
+    // Mock trainingHours data matching the price list entries by name patterns
+    const mockTrainingHoursData = [
+      { type: "PRACTICAL", product_id: null },       // matches "Fahrstunde" in "Normale Fahrstunde"
+      { type: "SPECIAL_HIGHWAY", product_id: null },  // matches "Autobahnfahrt"
+    ];
+
     it("should return available lesson types for student", async () => {
       mockPrisma.student.findUnique.mockResolvedValue({
         ...mockStudent,
@@ -559,6 +566,7 @@ describe("BookingPricingService", () => {
           })),
         },
       });
+      mockPrisma.trainingHours.findMany.mockResolvedValue(mockTrainingHoursData);
 
       const result = await bookingPricingService.getAvailableLessonTypes("student-1");
 
@@ -566,6 +574,7 @@ describe("BookingPricingService", () => {
       expect(result[0].id).toBe("entry-1");
       expect(result[0].name).toBe("Normale Fahrstunde");
       expect(result[0].price_per_unit).toBe(50);
+      expect(result[0].training_type).toBe("PRACTICAL");
     });
 
     it("should throw NotFoundError when student not found", async () => {
@@ -603,6 +612,7 @@ describe("BookingPricingService", () => {
           })),
         },
       });
+      mockPrisma.trainingHours.findMany.mockResolvedValue(mockTrainingHoursData);
 
       const result = await bookingPricingService.getAvailableLessonTypes("student-1", "class-1");
 
@@ -620,6 +630,7 @@ describe("BookingPricingService", () => {
           })),
         },
       });
+      mockPrisma.trainingHours.findMany.mockResolvedValue(mockTrainingHoursData);
 
       const result = await bookingPricingService.getAvailableLessonTypes(
         "student-1",
@@ -651,10 +662,11 @@ describe("BookingPricingService", () => {
       };
 
       mockPrisma.student.findUnique.mockResolvedValue(studentWithDuplicates);
+      mockPrisma.trainingHours.findMany.mockResolvedValue(mockTrainingHoursData);
 
       const result = await bookingPricingService.getAvailableLessonTypes("student-1");
 
-      // Should have 2 unique entries, not 3
+      // Should have 2 unique entries (deduplicated by training type)
       expect(result).toHaveLength(2);
     });
 
@@ -676,7 +688,7 @@ describe("BookingPricingService", () => {
               entry_type: {
                 id: "entry-fee",
                 name: "Gebühr",
-                category: "FEE", // Not bookable
+                category: "FEE", // Not bookable — no training type will match this
               },
               class: { id: "class-1", name: "B" },
               status: "ACTIVE",
@@ -687,6 +699,10 @@ describe("BookingPricingService", () => {
       };
 
       mockPrisma.student.findUnique.mockResolvedValue(studentWithMixedCategories);
+      // Only return PRACTICAL — no training type maps to "Gebühr"
+      mockPrisma.trainingHours.findMany.mockResolvedValue([
+        { type: "PRACTICAL", product_id: null },
+      ]);
 
       const result = await bookingPricingService.getAvailableLessonTypes("student-1");
 

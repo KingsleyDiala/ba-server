@@ -100,7 +100,7 @@ export function startSessionCleanupJob(): void {
     name: "session-cleanup",
   });
 
-  logger.info("Session cleanup job started");
+  logger.debug("Session cleanup job started");
 }
 
 /**
@@ -110,7 +110,7 @@ export function stopSessionCleanupJob(): void {
   const task = cron.getTasks().get("session-cleanup");
   if (task) {
     task.stop();
-    logger.info("Session cleanup job stopped");
+    logger.debug("Session cleanup job stopped");
   }
 }
 

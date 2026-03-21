@@ -501,5 +501,19 @@
     "b197_status_retrieved": "B197 Schaltkompetenz status retrieved successfully",
     "d_class_requirements_retrieved": "D-class dynamic requirements retrieved successfully",
     "training_completion_retrieved": "Training completion status retrieved successfully"
+  },
+  "adk": {
+    "curriculum_retrieved": "ADK curriculum retrieved successfully",
+    "topic_retrieved": "ADK topic retrieved successfully",
+    "topic_created": "ADK topic created successfully",
+    "topic_updated": "ADK topic updated successfully",
+    "topic_deleted": "ADK topic deleted successfully",
+    "ratings_created": "ADK ratings saved successfully",
+    "ratings_retrieved": "ADK ratings retrieved successfully",
+    "rating_updated": "ADK rating updated successfully",
+    "rating_deleted": "ADK rating deleted successfully",
+    "progress_retrieved": "ADK progress retrieved successfully",
+    "grundfahraufgaben_retrieved": "Grundfahraufgaben checklist retrieved successfully",
+    "pdf_generated": "Ausbildungsdiagrammkarte PDF generated successfully"
   }
 }

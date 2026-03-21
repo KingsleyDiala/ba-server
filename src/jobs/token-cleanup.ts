@@ -169,7 +169,7 @@ export function startTokenCleanupJob(): void {
     }
   );
 
-  logger.info("[TokenCleanup] Hourly token cleanup job started");
+  logger.debug("[TokenCleanup] Token cleanup job started");
 }
 
 /**
@@ -179,7 +179,7 @@ export function stopTokenCleanupJob(): void {
   const task = cron.getTasks().get("token-cleanup");
   if (task) {
     task.stop();
-    logger.info("[TokenCleanup] Token cleanup job stopped");
+    logger.debug("[TokenCleanup] Token cleanup job stopped");
   }
 }
 

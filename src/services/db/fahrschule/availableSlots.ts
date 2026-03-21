@@ -38,6 +38,7 @@ export interface DaySlots {
   block_reason?: string; // BlockReason enum value when is_blocked is true
   block_reason_text?: string; // Custom text for OTHER reason
   has_additions: boolean;
+  available_count: number; // Count of available (not blocked/booked) slots
   // Lesson type restriction info (for VEHICLE_UNAVAILABLE, THEORY_ONLY)
   lesson_type_restriction?: {
     type: string; // VEHICLE_UNAVAILABLE or THEORY_ONLY
@@ -391,14 +392,17 @@ async function getAvailableSlotsForRange(
         block_reason: blockInfo?.block_reason ?? undefined,
         block_reason_text: blockInfo?.reason ?? undefined,
         has_additions: false,
+        available_count: 0,
       });
     } else {
       const slots = await getAvailableSlotsForDate(instructorId, date, client);
+      const available_count = slots.filter(s => s.available).length;
       result.push({
         date: dateStr,
         slots,
         is_blocked: false,
         has_additions: hasAdditions,
+        available_count,
         // Include lesson type restriction if present
         lesson_type_restriction: lessonRestriction,
       });

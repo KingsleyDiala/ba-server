@@ -288,7 +288,7 @@ export function startTheoryLessonReminderJob(): void {
     { timezone: TIMEZONE }
   );
 
-  logger.info("[TheoryLessonReminder] Job scheduler started successfully");
+  logger.debug("[TheoryLessonReminder] Job scheduler started");
 }
 
 /**
@@ -296,14 +296,14 @@ export function startTheoryLessonReminderJob(): void {
  */
 export function stopTheoryLessonReminderJob(): void {
   if (!scheduledTask) {
-    logger.info("[TheoryLessonReminder] Job is not running");
+    logger.debug("[TheoryLessonReminder] Job is not running");
     return;
   }
 
-  logger.info("[TheoryLessonReminder] Stopping job scheduler");
+  logger.debug("[TheoryLessonReminder] Stopping job scheduler");
   scheduledTask.stop();
   scheduledTask = null;
-  logger.info("[TheoryLessonReminder] Job scheduler stopped");
+  logger.debug("[TheoryLessonReminder] Job scheduler stopped");
 }
 
 /**

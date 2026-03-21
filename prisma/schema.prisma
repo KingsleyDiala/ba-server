@@ -376,6 +376,7 @@ model DrivingInstructor {
   exams                     StudentExam[]              @relation("InstructorExams")
   lesson_ratings            LessonRating[]
   student_notes             InstructorStudentNote[]
+  adk_ratings               AdkTopicRating[]
   annual_vacation_days      Int                        @default(30)
   leave_requests            LeaveRequest[]
 }
@@ -506,6 +507,7 @@ model Student {
   transfer_certificate_file File?  @relation("TransferCertificateFile", fields: [transfer_certificate_file_id], references: [id])
   upgrade_from_class        Class? @relation("UpgradeFromClass", fields: [upgrade_from_class_id], references: [id])
   transfer_training_imports TransferTrainingImport[]
+  adk_ratings               AdkTopicRating[]
 
   // Analytics indexes
   @@index([created_at, branch_id])
@@ -845,6 +847,7 @@ model TrainingAppointment {
   reschedule_requests   BookingRequest[]          @relation("RescheduleRequest")
   cancellation_requests CancellationRequest[]
   lesson_rating         LessonRating?
+  adk_ratings           AdkTopicRating[]
 
   // Analytics indexes
   @@index([start, status])
@@ -941,6 +944,7 @@ model Class {
   transfer_imports     TransferTrainingImport[]
   includes             ClassInclusion[]         @relation("ClassIncludes")
   included_by          ClassInclusion[]         @relation("ClassIncludedBy")
+  adk_ratings          AdkTopicRating[]
 }
 
 model ClassInclusion {
@@ -1533,6 +1537,11 @@ model CompanySettings {
   // Email Override (for testing - redirects all outgoing driving school emails to this address)
   email_override_enabled Boolean @default(false)
   email_override_address String? @db.VarChar(255)
+
+  // ADK (Ausbildungsdiagrammkarte) Settings
+  adk_enabled                  Boolean @default(true)
+  adk_student_notes_visible    Boolean @default(false)
+  adk_prompt_after_completion  Boolean @default(true)
 
   // Timestamps
   created_at DateTime  @default(now()) @db.Timestamp(6)
@@ -4863,4 +4872,68 @@ model VehicleIssueReport {
   @@index([vehicle_id, deleted_at])
   @@index([status])
   @@map("vehicle_issue_reports")
+}
+
+// ============================================================
+// Ausbildungsdiagrammkarte (ADK) - Training Diagram Card
+// Per §5 FahrschAusbO - tracks practical driving education quality
+// ============================================================
+
+enum AdkStage {
+  BASIC
+  INTERMEDIATE
+  ADVANCED
+  SPECIAL_DRIVES
+  EXAM_PREPARATION
+  BASIC_DRIVING_TASKS
+}
+
+// Master catalog of ADK curriculum topics
+model AdkCurriculumTopic {
+  id                   String    @id @default(uuid()) @db.VarChar(36)
+  stage                AdkStage
+  topic_number         Int // Ordering within stage
+  name_de              String    @db.VarChar(200)
+  name_en              String?   @db.VarChar(200)
+  description_de       String?   @db.VarChar(1000)
+  description_en       String?   @db.VarChar(1000)
+  is_official          Boolean   @default(true) // Official FahrschAusbO topics can't be deleted
+  is_grundfahraufgabe  Boolean   @default(false) // Appears in both stage view + GFA checklist
+  applicable_classes   String[] // Empty = all classes
+  created_at           DateTime  @default(now()) @db.Timestamp(6)
+  updated_at           DateTime  @updatedAt
+  deleted_at           DateTime? @db.Timestamp(6)
+
+  ratings AdkTopicRating[]
+
+  @@index([stage, topic_number])
+  @@index([is_official])
+  @@index([deleted_at])
+  @@map("adk_curriculum_topics")
+}
+
+// Per-lesson, per-topic rating by instructor
+model AdkTopicRating {
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  topic_id       String   @db.VarChar(36)
+  appointment_id String
+  student_id     String   @db.VarChar(10)
+  instructor_id  String   @db.VarChar(10)
+  class_id       String   @db.VarChar(50)
+  rating         Int // 1-5 star rating
+  note           String?  @db.VarChar(1000)
+  created_at     DateTime @default(now()) @db.Timestamp(6)
+  updated_at     DateTime @updatedAt
+
+  topic       AdkCurriculumTopic  @relation(fields: [topic_id], references: [id])
+  appointment TrainingAppointment @relation(fields: [appointment_id], references: [id])
+  student     Student             @relation(fields: [student_id], references: [id])
+  instructor  DrivingInstructor   @relation(fields: [instructor_id], references: [id])
+  class       Class               @relation(fields: [class_id], references: [id])
+
+  @@unique([topic_id, appointment_id])
+  @@index([student_id, class_id])
+  @@index([appointment_id])
+  @@index([topic_id])
+  @@map("adk_topic_ratings")
 }

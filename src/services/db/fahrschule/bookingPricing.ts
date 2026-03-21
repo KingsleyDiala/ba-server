@@ -4,19 +4,19 @@
  */
 
 import prisma from "../../../prismaClient.js";
-import { Prisma, PriceListEntryCategory } from "@prisma/client";
+import { Prisma, TrainingHoursType } from "@prisma/client";
 import { NotFoundError, BadRequestError } from "@/middleware/appError.js";
 import { createServiceMessages } from "@/utils/service-translation-helper.js";
 import { canStudentBookAppointments } from "@/services/document-service.js";
 import { translateDocumentTypes } from "@/utils/document-validation-helper.js";
 import { getSchedulingDefaults } from "./companySettings.js";
 
-// Categories that are valid for booking lessons (excludes FEE, MISSING, MATERIAL, OTHER)
-const BOOKABLE_CATEGORIES: PriceListEntryCategory[] = [
-  PriceListEntryCategory.PRACTICE,
-  PriceListEntryCategory.SPECIAL_TRIP,
-  PriceListEntryCategory.THEORY,
-  PriceListEntryCategory.EXAM,
+// TrainingHoursTypes that students cannot self-book (managed by admin/instructor)
+const NON_STUDENT_BOOKABLE_TYPES: TrainingHoursType[] = [
+  TrainingHoursType.THEORY,
+  TrainingHoursType.BASIC_DRIVING_TASK,
+  TrainingHoursType.EXAM_DRIVE,
+  TrainingHoursType.SIMULATOR,
 ];
 
 export interface CalculatePriceParams {
@@ -360,12 +360,43 @@ export async function calculateBookingPrice(params: CalculatePriceParams): Promi
 }
 
 /**
- * Get available lesson types for a student based on their price list and class
+ * Name patterns used to match price list entry types to TrainingHoursType values.
+ * Matching is case-insensitive and checks if any keyword appears in the entry type name.
+ */
+const TRAINING_TYPE_NAME_PATTERNS: Record<string, string[]> = {
+  PRACTICAL: ["PRACTICAL", "Übungsfahrt", "Fahrstunde", "Übungsfahrstunde", "Fahrübung"],
+  SPECIAL_HIGHWAY: ["SPECIAL_HIGHWAY", "Autobahn", "Autobahnfahrt", "Highway"],
+  SPECIAL_RURAL: ["SPECIAL_RURAL", "Überland", "Überlandfahrt", "Overland", "Landstraße"],
+  SPECIAL_NIGHT: [
+    "SPECIAL_NIGHT",
+    "Nachtfahrt",
+    "Beleuchtungsfahrt",
+    "Nacht/Beleuchtung",
+    "Dämmerung",
+    "Night",
+  ],
+  SIMULATOR: ["Simulator", "Simulatorstunde", "Simulatorfahrt"],
+  MANUAL_TRANSMISSION: ["Schaltstunde", "Schaltgetriebe", "Schalt"],
+  MANUAL_COMPETENCY: ["Schaltkompetenz", "B197"],
+};
+
+/**
+ * Get available lesson types for a student based on their class and price list.
+ *
+ * Uses the student's class TrainingHours configuration as the source of truth for
+ * what training types exist (PRACTICAL, SPECIAL_HIGHWAY, etc.), then finds the
+ * matching price list item for each type. Returns exactly one bookable option per
+ * TrainingHoursType — no duplicates, no noise, aligned with what gets tracked.
+ *
+ * Lookup order per training type:
+ *   1. TrainingHours.product_id (explicitly configured by admin)
+ *   2. Name-based matching against the student's price list items
  */
 export async function getAvailableLessonTypes(
   studentId: string,
   classId?: string,
-  language = "de"
+  language = "de",
+  forStudentBooking = false
 ) {
   const messages = createServiceMessages(language);
 
@@ -375,20 +406,12 @@ export async function getAvailableLessonTypes(
       price_list: {
         include: {
           items: {
-            where: {
-              deleted_at: null,
-              status: "ACTIVE",
-            },
-            include: {
-              entry_type: true,
-              class: true,
-            },
+            where: { deleted_at: null, status: "ACTIVE" },
+            include: { entry_type: true },
           },
         },
       },
-      classes: {
-        select: { id: true, name: true },
-      },
+      classes: { select: { id: true, name: true } },
     },
   });
 
@@ -400,43 +423,88 @@ export async function getAvailableLessonTypes(
     return [];
   }
 
-  // Determine which class to filter by
   const targetClassId = classId || student.classes[0]?.id;
-
   if (!targetClassId) {
     return [];
   }
 
-  // Get unique lesson types for this class from the price list
-  // Filter to only include bookable categories (excludes FEE, MISSING, MATERIAL, OTHER)
-  const lessonTypes = student.price_list.items
-    .filter(
-      item =>
-        item.class_id === targetClassId &&
-        item.entry_type &&
-        BOOKABLE_CATEGORIES.includes(item.entry_type.category as PriceListEntryCategory)
-    )
-    .map(item => {
-      // Return localized name based on language (fallback to German name)
-      const localizedName =
-        language === "en" && item.entry_type.name_en
-          ? item.entry_type.name_en
-          : item.entry_type.name;
+  // Get training types defined for this class, deduplicated by type.
+  // When called from student booking, exclude types that are instructor/admin-managed only.
+  const trainingHours = await prisma.trainingHours.findMany({
+    where: {
+      class_id: targetClassId,
+      deleted_at: null,
+      ...(forStudentBooking ? { type: { notIn: NON_STUDENT_BOOKABLE_TYPES } } : {}),
+    },
+    orderBy: { type: "asc" },
+    select: { type: true, product_id: true },
+  });
 
-      return {
-        id: item.entry_type.id,
-        name: localizedName,
-        name_de: item.entry_type.name, // Always include German name for reference
-        name_en: item.entry_type.name_en, // Always include English name if available
-        category: item.entry_type.category,
-        price_per_unit: item.main_class_price || 0,
-      };
-    });
+  // Deduplicate by type, keeping the one with product_id if both exist
+  const trainingTypeMap = new Map<string, { type: TrainingHoursType; product_id: string | null }>();
+  for (const th of trainingHours) {
+    const existing = trainingTypeMap.get(th.type);
+    if (!existing || (!existing.product_id && th.product_id)) {
+      trainingTypeMap.set(th.type, th);
+    }
+  }
 
-  // Remove duplicates
-  const uniqueTypes = lessonTypes.filter(
-    (type, index, self) => index === self.findIndex(t => t.id === type.id)
+  if (trainingTypeMap.size === 0) {
+    return [];
+  }
+
+  // Price list items for this class — array for name matching, map for id lookup
+  const classItems = student.price_list.items.filter(
+    item => item.class_id === targetClassId && item.entry_type
   );
+  const priceListByProductId = new Map(classItems.map(item => [item.entry_type_id, item]));
 
-  return uniqueTypes;
+  const result: {
+    id: string;
+    name: string;
+    name_de: string;
+    name_en: string | null;
+    category: string;
+    training_type: string;
+    price_per_unit: number;
+  }[] = [];
+
+  for (const [trainingType, config] of trainingTypeMap) {
+    let priceListItem = null;
+
+    // Strategy 1: Explicit product_id link (admin configured)
+    if (config.product_id) {
+      priceListItem = priceListByProductId.get(config.product_id) ?? null;
+    }
+
+    // Strategy 2: Name-based matching against the student's price list
+    if (!priceListItem) {
+      const patterns = TRAINING_TYPE_NAME_PATTERNS[trainingType] || [];
+      priceListItem =
+        classItems.find(item =>
+          patterns.some(p => item.entry_type.name.toLowerCase().includes(p.toLowerCase()))
+        ) ?? null;
+    }
+
+    if (!priceListItem) {
+      continue;
+    }
+
+    const localizedName =
+      language === "en" && priceListItem.entry_type.name_en
+        ? priceListItem.entry_type.name_en
+        : priceListItem.entry_type.name;
+
+    result.push({
+      id: priceListItem.entry_type.id,
+      name: localizedName,
+      name_de: priceListItem.entry_type.name,
+      name_en: priceListItem.entry_type.name_en,
+      category: priceListItem.entry_type.category,
+      training_type: trainingType,
+      price_per_unit: priceListItem.main_class_price || 0,
+    });
+  }
+
+  return result;
 }

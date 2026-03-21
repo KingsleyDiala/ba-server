@@ -279,6 +279,15 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
     // Vehicle Buffer Settings
     vehicle_buffer_enabled: z.boolean().optional().nullable(),
     vehicle_buffer_minutes: z.number().int().min(1).max(120).optional(),
+
+    // ADK (Ausbildungsdiagrammkarte)
+    adk_enabled: z.boolean().optional().nullable(),
+    adk_student_notes_visible: z.boolean().optional().nullable(),
+    adk_prompt_after_completion: z.boolean().optional().nullable(),
+
+    // Email Override
+    email_override_enabled: z.boolean().optional().nullable(),
+    email_override_address: optionalString(200),
   });
 
   return {

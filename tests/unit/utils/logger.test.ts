@@ -7,6 +7,7 @@ describe("logger", () => {
   let consoleWarnSpy: ReturnType<typeof jest.spyOn>;
   let consoleErrorSpy: ReturnType<typeof jest.spyOn>;
   const originalNodeEnv = process.env.NODE_ENV;
+  const originalLogLevel = process.env.LOG_LEVEL;
 
   beforeEach(() => {
     consoleLogSpy = jest.spyOn(console, "log").mockImplementation(() => {});
@@ -19,14 +20,15 @@ describe("logger", () => {
     consoleWarnSpy.mockRestore();
     consoleErrorSpy.mockRestore();
     process.env.NODE_ENV = originalNodeEnv;
+    process.env.LOG_LEVEL = originalLogLevel || "";
   });
 
   // ==========================================================================
   // logger.debug tests
   // ==========================================================================
   describe("debug", () => {
-    it("should log debug messages in non-production environment", () => {
-      process.env.NODE_ENV = "development";
+    it("should log debug messages when LOG_LEVEL=debug", () => {
+      process.env.LOG_LEVEL = "debug";
 
       logger.debug("Debug message");
 
@@ -36,8 +38,17 @@ describe("logger", () => {
       expect(logOutput).toContain("Debug message");
     });
 
-    it("should log debug messages in test environment", () => {
+    it("should NOT log debug messages without LOG_LEVEL=debug", () => {
+      process.env.LOG_LEVEL = "";
+
+      logger.debug("Test debug message");
+
+      expect(consoleLogSpy).not.toHaveBeenCalled();
+    });
+
+    it("should log debug messages in test environment with LOG_LEVEL=debug", () => {
       process.env.NODE_ENV = "test";
+      process.env.LOG_LEVEL = "debug";
 
       logger.debug("Test debug message");
 
@@ -55,7 +66,7 @@ describe("logger", () => {
     });
 
     it("should include data in debug log when provided", () => {
-      process.env.NODE_ENV = "development";
+      process.env.LOG_LEVEL = "debug";
 
       logger.debug("Debug with data", { userId: "123", action: "test" });
 
@@ -68,7 +79,7 @@ describe("logger", () => {
     });
 
     it("should include timestamp in debug log", () => {
-      process.env.NODE_ENV = "development";
+      process.env.LOG_LEVEL = "debug";
 
       logger.debug("Timestamp test");
 
@@ -230,7 +241,7 @@ describe("logger", () => {
   // ==========================================================================
   describe("log format consistency", () => {
     it("should use consistent format across all log levels", () => {
-      process.env.NODE_ENV = "development";
+      process.env.LOG_LEVEL = "debug";
 
       logger.debug("Debug");
       logger.info("Info");

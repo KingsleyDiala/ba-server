@@ -202,7 +202,7 @@ export function startVehicleExpiryCheckJob(): void {
       // Error already logged in executeVehicleExpiryCheck
     }
   });
-  logger.info("[VehicleExpiryCheck] Cron job started (daily at 7:00 AM)");
+  logger.debug("[VehicleExpiryCheck] Cron job started");
 }
 
 export function stopVehicleExpiryCheckJob(): void {

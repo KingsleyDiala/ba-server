@@ -154,9 +154,9 @@ export function stopCourseStatusUpdateJob(): void {
   if (task) {
     task.stop();
     courseStatusUpdateTask = null;
-    logger.info("Course status update job stopped");
+    logger.debug("Course status update job stopped");
   } else {
-    logger.info("Course status update job is not running");
+    logger.debug("Course status update job is not running");
   }
 }
 

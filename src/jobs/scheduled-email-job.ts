@@ -398,7 +398,7 @@ export function startScheduledEmailJob(): void {
     name: JOB_NAME,
   });
 
-  logger.info("[scheduled-email] Job started (runs every minute)");
+  logger.debug("[scheduled-email] Job started");
 }
 
 /**
@@ -408,14 +408,14 @@ export function stopScheduledEmailJob(): void {
   if (scheduledTask) {
     scheduledTask.stop();
     scheduledTask = null;
-    logger.info("[scheduled-email] Scheduled email job stopped");
+    logger.debug("[scheduled-email] Scheduled email job stopped");
   }
 
   // Also check by name
   const task = cron.getTasks().get(JOB_NAME);
   if (task) {
     task.stop();
-    logger.info("[scheduled-email] Scheduled email job stopped (by name)");
+    logger.debug("[scheduled-email] Scheduled email job stopped (by name)");
   }
 }
 

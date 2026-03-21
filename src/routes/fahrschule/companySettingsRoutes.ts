@@ -116,6 +116,15 @@ const updateFields = [
 
   // Leave Management
   "leave_types_requiring_approval",
+
+  // ADK (Ausbildungsdiagrammkarte)
+  "adk_enabled",
+  "adk_student_notes_visible",
+  "adk_prompt_after_completion",
+
+  // Email Override
+  "email_override_enabled",
+  "email_override_address",
 ];
 
 // GET - Any authenticated user can view company settings
