@@ -1,10 +1,10 @@
 [build]
 builder = "nixpacks"
-buildCommand = "pnpm install --frozen-lockfile && pnpm build && pnpm prisma generate"
+buildCommand = "pnpm install && pnpm build && pnpm prisma generate"
 
 [deploy]
 startCommand = "pnpm prisma db push --skip-generate && pnpm start"
-healthcheckPath = "/health"
+healthcheckPath = "/api/v1/health"
 healthcheckTimeout = 120
 restartPolicyType = "on_failure"
 restartPolicyMaxRetries = 3
