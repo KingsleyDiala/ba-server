@@ -12,6 +12,7 @@
 import { jest, describe, it, expect, beforeAll, beforeEach } from "@jest/globals";
 
 // Mock Prisma client
+const mockFindFirst = jest.fn();
 const mockFindUnique = jest.fn();
 const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
@@ -22,6 +23,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
   __esModule: true,
   default: {
     instructorBookingSettings: {
+      findFirst: mockFindFirst,
       findUnique: mockFindUnique,
       create: mockCreate,
       update: mockUpdate,
@@ -86,11 +88,11 @@ describe("Instructor Booking Settings Service Tests", () => {
 
   describe("getOrCreateSettings", () => {
     it("should return existing settings if found", async () => {
-      mockFindUnique.mockResolvedValue(mockSettings);
+      mockFindFirst.mockResolvedValue(mockSettings);
 
       const result = await getOrCreateSettings("instructor-123");
 
-      expect(mockFindUnique).toHaveBeenCalledWith({
+      expect(mockFindFirst).toHaveBeenCalledWith({
         where: { instructor_id: "instructor-123", deleted_at: null },
       });
       expect(mockCreate).not.toHaveBeenCalled();
@@ -98,7 +100,7 @@ describe("Instructor Booking Settings Service Tests", () => {
     });
 
     it("should create new settings with defaults if not found", async () => {
-      mockFindUnique.mockResolvedValue(null);
+      mockFindFirst.mockResolvedValue(null);
       mockCreate.mockResolvedValue(mockSettings);
 
       const result = await getOrCreateSettings("instructor-123");
@@ -118,15 +120,15 @@ describe("Instructor Booking Settings Service Tests", () => {
     it("should use transaction client when provided", async () => {
       const mockTx = {
         instructorBookingSettings: {
-          findUnique: jest.fn().mockResolvedValue(mockSettings),
+          findFirst: jest.fn().mockResolvedValue(mockSettings),
           create: jest.fn(),
         },
       };
 
       const result = await getOrCreateSettings("instructor-123", mockTx as any);
 
-      expect(mockTx.instructorBookingSettings.findUnique).toHaveBeenCalled();
-      expect(mockFindUnique).not.toHaveBeenCalled();
+      expect(mockTx.instructorBookingSettings.findFirst).toHaveBeenCalled();
+      expect(mockFindFirst).not.toHaveBeenCalled();
       expect(result).toEqual(mockSettings);
     });
   });

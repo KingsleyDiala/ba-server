@@ -230,7 +230,7 @@ describe("ADK Routes Integration Tests", () => {
   describe("GET /curriculum/:topicId", () => {
     it("should get a single topic", async () => {
       const mockTopic = {
-        id: "topic-123",
+        id: "550e8400-e29b-41d4-a716-446655440000",
         stage: "BASIC",
         topic_number: 1,
         name_de: "Fahrzeugbedienung",
@@ -243,11 +243,11 @@ describe("ADK Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/fahrschule/adk/curriculum/topic-123")
+        .get("/api/v1/fahrschule/adk/curriculum/550e8400-e29b-41d4-a716-446655440000")
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.data.id).toBe("topic-123");
+      expect(response.body.data.id).toBe("550e8400-e29b-41d4-a716-446655440000");
       expect(response.body.data.name_de).toBe("Fahrzeugbedienung");
     });
 
@@ -257,10 +257,10 @@ describe("ADK Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/fahrschule/adk/curriculum/test-topic-id")
+        .get("/api/v1/fahrschule/adk/curriculum/550e8400-e29b-41d4-a716-446655440001")
         .expect(200);
 
-      expect(response.body.params.topicId).toBe("test-topic-id");
+      expect(response.body.params.topicId).toBe("550e8400-e29b-41d4-a716-446655440001");
     });
   });
 
@@ -305,11 +305,11 @@ describe("ADK Routes Integration Tests", () => {
     it("should update a custom topic", async () => {
       const updateData = { name_de: "Aktualisiertes Thema" };
       mockUpdateTopic.mockImplementation((req: any, res: any) => {
-        res.json({ success: true, data: { id: "topic-123", ...updateData } });
+        res.json({ success: true, data: { id: "550e8400-e29b-41d4-a716-446655440000", ...updateData } });
       });
 
       const response = await request(app)
-        .patch("/api/v1/fahrschule/adk/curriculum/topic-123")
+        .patch("/api/v1/fahrschule/adk/curriculum/550e8400-e29b-41d4-a716-446655440000")
         .send(updateData)
         .expect(200);
 
@@ -321,7 +321,7 @@ describe("ADK Routes Integration Tests", () => {
       shouldAllowPermissions = false;
 
       await request(app)
-        .patch("/api/v1/fahrschule/adk/curriculum/topic-123")
+        .patch("/api/v1/fahrschule/adk/curriculum/550e8400-e29b-41d4-a716-446655440000")
         .send({ name_de: "Test" })
         .expect(403);
     });
@@ -334,7 +334,7 @@ describe("ADK Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .delete("/api/v1/fahrschule/adk/curriculum/topic-123")
+        .delete("/api/v1/fahrschule/adk/curriculum/550e8400-e29b-41d4-a716-446655440000")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -345,7 +345,7 @@ describe("ADK Routes Integration Tests", () => {
       shouldAllowPermissions = false;
 
       await request(app)
-        .delete("/api/v1/fahrschule/adk/curriculum/topic-123")
+        .delete("/api/v1/fahrschule/adk/curriculum/550e8400-e29b-41d4-a716-446655440000")
         .expect(403);
     });
   });
@@ -354,10 +354,12 @@ describe("ADK Routes Integration Tests", () => {
   describe("POST /appointments/:appointmentId/ratings", () => {
     it("should create batch ratings for an appointment", async () => {
       const ratingsData = {
+        student_id: "550e8400-e29b-41d4-a716-446655440030",
+        class_id: "550e8400-e29b-41d4-a716-446655440031",
         ratings: [
-          { topicId: "topic-1", rating: 4, note: "Gut gemacht" },
-          { topicId: "topic-2", rating: 3 },
-          { topicId: "topic-3", rating: 5, note: "Ausgezeichnet" },
+          { topic_id: "550e8400-e29b-41d4-a716-446655440032", rating: 4, note: "Gut gemacht" },
+          { topic_id: "550e8400-e29b-41d4-a716-446655440033", rating: 3 },
+          { topic_id: "550e8400-e29b-41d4-a716-446655440034", rating: 5, note: "Ausgezeichnet" },
         ],
       };
       mockCreateRatings.mockImplementation((req: any, res: any) => {
@@ -368,7 +370,7 @@ describe("ADK Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .post("/api/v1/fahrschule/adk/appointments/appt-123/ratings")
+        .post("/api/v1/fahrschule/adk/appointments/550e8400-e29b-41d4-a716-446655440010/ratings")
         .send(ratingsData)
         .expect(201);
 
@@ -383,19 +385,27 @@ describe("ADK Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .post("/api/v1/fahrschule/adk/appointments/test-appt-id/ratings")
-        .send({ ratings: [] })
+        .post("/api/v1/fahrschule/adk/appointments/550e8400-e29b-41d4-a716-446655440011/ratings")
+        .send({
+          student_id: "550e8400-e29b-41d4-a716-446655440030",
+          class_id: "550e8400-e29b-41d4-a716-446655440031",
+          ratings: [{ topic_id: "550e8400-e29b-41d4-a716-446655440032", rating: 3 }],
+        })
         .expect(201);
 
-      expect(response.body.params.appointmentId).toBe("test-appt-id");
+      expect(response.body.params.appointmentId).toBe("550e8400-e29b-41d4-a716-446655440011");
     });
 
     it("should return 403 without TEACH_LESSONS permission", async () => {
       shouldAllowPermissions = false;
 
       await request(app)
-        .post("/api/v1/fahrschule/adk/appointments/appt-123/ratings")
-        .send({ ratings: [{ topicId: "topic-1", rating: 4 }] })
+        .post("/api/v1/fahrschule/adk/appointments/550e8400-e29b-41d4-a716-446655440010/ratings")
+        .send({
+          student_id: "550e8400-e29b-41d4-a716-446655440030",
+          class_id: "550e8400-e29b-41d4-a716-446655440031",
+          ratings: [{ topic_id: "550e8400-e29b-41d4-a716-446655440032", rating: 4 }],
+        })
         .expect(403);
     });
   });
@@ -411,7 +421,7 @@ describe("ADK Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .get("/api/v1/fahrschule/adk/appointments/appt-123/ratings")
+        .get("/api/v1/fahrschule/adk/appointments/550e8400-e29b-41d4-a716-446655440010/ratings")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -422,7 +432,7 @@ describe("ADK Routes Integration Tests", () => {
       shouldAuthenticate = false;
 
       await request(app)
-        .get("/api/v1/fahrschule/adk/appointments/appt-123/ratings")
+        .get("/api/v1/fahrschule/adk/appointments/550e8400-e29b-41d4-a716-446655440010/ratings")
         .expect(401);
     });
   });
@@ -431,11 +441,11 @@ describe("ADK Routes Integration Tests", () => {
     it("should update a rating", async () => {
       const updateData = { rating: 5, note: "Verbesserung!" };
       mockUpdateRating.mockImplementation((req: any, res: any) => {
-        res.json({ success: true, data: { id: "rating-123", ...updateData } });
+        res.json({ success: true, data: { id: "550e8400-e29b-41d4-a716-446655440020", ...updateData } });
       });
 
       const response = await request(app)
-        .patch("/api/v1/fahrschule/adk/ratings/rating-123")
+        .patch("/api/v1/fahrschule/adk/ratings/550e8400-e29b-41d4-a716-446655440020")
         .send(updateData)
         .expect(200);
 
@@ -449,18 +459,18 @@ describe("ADK Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .patch("/api/v1/fahrschule/adk/ratings/test-rating-id")
+        .patch("/api/v1/fahrschule/adk/ratings/550e8400-e29b-41d4-a716-446655440021")
         .send({ rating: 3 })
         .expect(200);
 
-      expect(response.body.params.ratingId).toBe("test-rating-id");
+      expect(response.body.params.ratingId).toBe("550e8400-e29b-41d4-a716-446655440021");
     });
 
     it("should return 403 without TEACH_LESSONS permission", async () => {
       shouldAllowPermissions = false;
 
       await request(app)
-        .patch("/api/v1/fahrschule/adk/ratings/rating-123")
+        .patch("/api/v1/fahrschule/adk/ratings/550e8400-e29b-41d4-a716-446655440020")
         .send({ rating: 5 })
         .expect(403);
     });
@@ -473,7 +483,7 @@ describe("ADK Routes Integration Tests", () => {
       });
 
       const response = await request(app)
-        .delete("/api/v1/fahrschule/adk/ratings/rating-123")
+        .delete("/api/v1/fahrschule/adk/ratings/550e8400-e29b-41d4-a716-446655440020")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -484,7 +494,7 @@ describe("ADK Routes Integration Tests", () => {
       shouldAllowPermissions = false;
 
       await request(app)
-        .delete("/api/v1/fahrschule/adk/ratings/rating-123")
+        .delete("/api/v1/fahrschule/adk/ratings/550e8400-e29b-41d4-a716-446655440020")
         .expect(403);
     });
   });
