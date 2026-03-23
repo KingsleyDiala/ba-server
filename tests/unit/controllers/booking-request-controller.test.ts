@@ -724,7 +724,8 @@ describe("Booking Request Controller Tests", () => {
       expect(bookingPricingService.getAvailableLessonTypes).toHaveBeenCalledWith(
         "student-1",
         "class-1",
-        "en"
+        "en",
+        true
       );
       expect(mockRes.status).toHaveBeenCalledWith(200);
       expect(mockRes.json).toHaveBeenCalledWith({

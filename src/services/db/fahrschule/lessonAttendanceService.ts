@@ -5,6 +5,7 @@ import { serviceMessages } from "@/utils/service-translation-helper.js";
 import { logger } from "@/utils/logger.js";
 import { robustDeleteFile } from "@/services/files/robustFileOps.js";
 import { notifyFileOperationError } from "@/utils/admin-notification-helper.js";
+import { validateSigningWindow } from "./regulatoryValidationService.js";
 
 // Lesson statuses that don't allow attendance modifications
 const LOCKED_LESSON_STATUSES: LessonStatus[] = [LessonStatus.COMPLETED, LessonStatus.CANCELLED];
@@ -551,6 +552,7 @@ async function signAttendanceService(
       lesson: {
         select: {
           start: true,
+          end: true,
           status: true,
           chapters: {
             select: {
@@ -579,6 +581,9 @@ async function signAttendanceService(
   if (now < existing.lesson.start) {
     throw new BadRequestError(serviceMessages.validation.cannotSignBeforeLessonStart());
   }
+
+  // Regulatory: Prevent signing after the signing window expires
+  validateSigningWindow(existing.lesson.end);
 
   // Check if signing is allowed based on current status
   // ABSENT and EXCUSED are explicit instructor decisions - cannot be overridden
@@ -973,6 +978,7 @@ async function bulkSignAttendancesService(
     select: {
       id: true,
       start: true,
+      end: true,
       status: true,
       chapters: {
         select: {
@@ -997,6 +1003,9 @@ async function bulkSignAttendancesService(
   if (now < lesson.start) {
     throw new BadRequestError(serviceMessages.validation.cannotSignBeforeLessonStart());
   }
+
+  // Regulatory: Prevent signing after the signing window expires
+  validateSigningWindow(lesson.end);
 
   // Verify signature file exists
   const signatureFile = await prisma.file.findUnique({

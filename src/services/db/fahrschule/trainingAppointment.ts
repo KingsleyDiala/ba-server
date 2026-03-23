@@ -71,6 +71,8 @@ import {
   voidAppointmentInvoice,
 } from "./appointmentInvoiceService.js";
 import { sendInvoiceEmail } from "../../email/invoiceEmailService.js";
+import { checkTrainingCompletion } from "./regulatoryValidationService.js";
+import { generateAusbildungsnachweisPDF } from "./ausbildungsnachweis-service.js";
 
 // Return all training appointments
 async function getAllTrainingAppointments() {
@@ -1854,6 +1856,51 @@ async function completeLesson(
       // Log but don't fail - the lesson completion succeeded
       logger.error("Failed to send invoice email after lesson completion:", emailError);
     }
+  }
+
+  // Check if all training requirements are now complete → auto-generate Ausbildungsbescheinigung
+  // Fire-and-forget: do not block or fail the lesson completion response
+  if (result.appointment?.student_id && result.appointment?.class_id) {
+    const studentId = result.appointment.student_id;
+    const classId = result.appointment.class_id;
+
+    checkTrainingCompletion(studentId, classId)
+      .then(async completion => {
+        if (!completion.allComplete) {
+          return;
+        }
+
+        logger.info(
+          `🎓 All training requirements complete for student ${studentId}, class ${completion.className} — generating Ausbildungsbescheinigung`
+        );
+
+        // Look up student's branch for PDF generation
+        const student = await prisma.student.findUnique({
+          where: { id: studentId },
+          select: { branch_id: true },
+        });
+
+        if (!student?.branch_id) {
+          logger.warn(
+            `Cannot auto-generate Ausbildungsbescheinigung: student ${studentId} has no branch assigned`
+          );
+          return;
+        }
+
+        await generateAusbildungsnachweisPDF({
+          studentId,
+          classId,
+          branchId: student.branch_id,
+        });
+
+        logger.info(
+          `📄 Ausbildungsbescheinigung auto-generated for student ${studentId}, class ${completion.className}`
+        );
+      })
+      .catch(certError => {
+        // Log but never fail - the lesson completion already succeeded
+        logger.error("Failed to auto-generate Ausbildungsbescheinigung:", certError);
+      });
   }
 
   return {

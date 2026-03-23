@@ -610,7 +610,8 @@ const getAvailableLessonTypesHandler: RequestHandler = asyncHandler(async (req, 
     const lessonTypes = await getAvailableLessonTypes(
       studentId,
       class_id as string | undefined,
-      language
+      language,
+      true // student self-booking: apply exclusions
     );
 
     res.status(200).json({

@@ -113,7 +113,7 @@ export function startPaymentReminderJob(): void {
     }
   });
 
-  logger.info("Payment reminder job scheduler started successfully");
+  logger.debug("Payment reminder job scheduler started successfully");
 }
 
 /**
@@ -121,14 +121,14 @@ export function startPaymentReminderJob(): void {
  */
 export function stopPaymentReminderJob(): void {
   if (!scheduledTask) {
-    logger.info("Payment reminder job is not running");
+    logger.debug("Payment reminder job is not running");
     return;
   }
 
-  logger.info("Stopping payment reminder job scheduler");
+  logger.debug("Stopping payment reminder job scheduler");
   scheduledTask.stop();
   scheduledTask = null;
-  logger.info("Payment reminder job scheduler stopped");
+  logger.debug("Payment reminder job scheduler stopped");
 }
 
 /**

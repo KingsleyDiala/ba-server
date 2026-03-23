@@ -147,7 +147,7 @@ export function startNotificationCleanupJob(): void {
  */
 export function stopNotificationCleanupJob(): void {
   notificationCleanupJob.stop();
-  logger.info("Notification cleanup job stopped");
+  logger.debug("Notification cleanup job stopped");
 }
 
 /**

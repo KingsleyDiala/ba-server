@@ -62,7 +62,7 @@ export function startRecurringInvoiceJob(): cron.ScheduledTask {
     }
   );
 
-  logger.info("🔄 Recurring invoice generator job scheduled (daily at 6:00 AM Berlin time)");
+  logger.debug("Recurring invoice generator job scheduled");
 
   return task;
 }

@@ -3,6 +3,7 @@ import { jest } from "@jest/globals";
 // Mock Prisma client
 const mockPrisma = {
   instructorBookingSettings: {
+    findFirst: jest.fn() as jest.Mock<any>,
     findUnique: jest.fn() as jest.Mock<any>,
     findMany: jest.fn() as jest.Mock<any>,
     create: jest.fn() as jest.Mock<any>,
@@ -57,11 +58,11 @@ describe("Instructor Booking Settings Service Tests", () => {
 
   describe("getOrCreateSettings", () => {
     it("should return existing settings when found", async () => {
-      mockPrisma.instructorBookingSettings.findUnique.mockResolvedValue(mockSettings);
+      mockPrisma.instructorBookingSettings.findFirst.mockResolvedValue(mockSettings);
 
       const result = await getOrCreateSettings("instructor-1");
 
-      expect(mockPrisma.instructorBookingSettings.findUnique).toHaveBeenCalledWith({
+      expect(mockPrisma.instructorBookingSettings.findFirst).toHaveBeenCalledWith({
         where: { instructor_id: "instructor-1", deleted_at: null },
       });
       expect(result).toEqual(mockSettings);
@@ -73,7 +74,7 @@ describe("Instructor Booking Settings Service Tests", () => {
         ...mockSettings,
         id: "settings-new",
       };
-      mockPrisma.instructorBookingSettings.findUnique.mockResolvedValue(null);
+      mockPrisma.instructorBookingSettings.findFirst.mockResolvedValue(null);
       mockPrisma.instructorBookingSettings.create.mockResolvedValue(newSettings);
 
       const result = await getOrCreateSettings("instructor-1");
@@ -93,15 +94,15 @@ describe("Instructor Booking Settings Service Tests", () => {
     it("should use transaction client when provided", async () => {
       const txClient = {
         instructorBookingSettings: {
-          findUnique: jest.fn().mockResolvedValue(mockSettings),
+          findFirst: jest.fn().mockResolvedValue(mockSettings),
           create: jest.fn(),
         },
       };
 
       await getOrCreateSettings("instructor-1", txClient as any);
 
-      expect(txClient.instructorBookingSettings.findUnique).toHaveBeenCalled();
-      expect(mockPrisma.instructorBookingSettings.findUnique).not.toHaveBeenCalled();
+      expect(txClient.instructorBookingSettings.findFirst).toHaveBeenCalled();
+      expect(mockPrisma.instructorBookingSettings.findFirst).not.toHaveBeenCalled();
     });
   });
 

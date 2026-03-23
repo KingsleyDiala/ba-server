@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ausbildungsdiagrammkarte</title>
+    <style>
+      @page {
+        margin: 0;
+        size: A4;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        font-size: 10px;
+        line-height: 1.3;
+        color: #333;
+        background: white;
+        padding: 15mm 15mm 22mm 15mm;
+        min-height: 297mm;
+      }
+
+      /* Fixed Header */
+      .page-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 22mm;
+        background: white;
+        padding: 6mm 15mm;
+        border-bottom: 2px solid #1a56db;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 100;
+      }
+
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .logo-container img,
+      .logo-container svg {
+        max-width: 90px;
+        height: auto;
+        max-height: 36px;
+        object-fit: contain;
+      }
+
+      .header-title h1 {
+        font-size: 14px;
+        font-weight: bold;
+        color: #1a56db;
+        margin: 0;
+      }
+
+      .header-title p {
+        font-size: 9px;
+        color: #666;
+        margin: 2px 0 0 0;
+      }
+
+      .header-right {
+        text-align: right;
+        font-size: 9px;
+        color: #555;
+      }
+
+      .header-right .branch-name {
+        font-weight: bold;
+        font-size: 10px;
+        color: #333;
+      }
+
+      /* Fixed Footer */
+      .page-footer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 18mm;
+        background: white;
+        padding: 4mm 15mm;
+        border-top: 1px solid #ddd;
+        font-size: 8px;
+        color: #777;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 100;
+      }
+
+      /* Main content */
+      .content {
+        margin-top: 15mm;
+        padding-bottom: 5mm;
+      }
+
+      /* Student info card */
+      .student-info {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 12px;
+        background-color: #f0f4ff;
+        padding: 10px 12px;
+        border-radius: 4px;
+        border: 1px solid #c3d0f5;
+      }
+
+      .info-col {
+        width: 32%;
+      }
+
+      .info-label {
+        font-size: 8px;
+        color: #666;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 2px;
+      }
+
+      .info-value {
+        font-size: 11px;
+        font-weight: bold;
+        color: #1a1a2e;
+      }
+
+      .info-value-sm {
+        font-size: 10px;
+        color: #333;
+      }
+
+      /* Overall stats bar */
+      .stats-bar {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 14px;
+        padding: 8px 12px;
+        background-color: #f9fafb;
+        border: 1px solid #e5e7eb;
+        border-radius: 4px;
+      }
+
+      .stat-item {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .stat-label {
+        font-size: 8px;
+        color: #888;
+        text-transform: uppercase;
+      }
+
+      .stat-value {
+        font-size: 12px;
+        font-weight: bold;
+        color: #1a56db;
+      }
+
+      .stat-divider {
+        width: 1px;
+        background: #ddd;
+        margin: 0 4px;
+      }
+
+      /* Stage section */
+      .stage-section {
+        margin-bottom: 14px;
+        /* Do NOT use page-break-inside: avoid here — large stages would
+           create blank page gaps. Instead we keep only the header glued
+           to the table via page-break-after: avoid on .stage-header. */
+      }
+
+      .stage-header {
+        background-color: #1a56db;
+        color: white;
+        padding: 5px 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        /* Keep stage header on the same page as the table that follows */
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+
+      .stage-header-title {
+        font-weight: bold;
+        font-size: 10px;
+      }
+
+      .stage-header-stats {
+        font-size: 9px;
+        opacity: 0.9;
+      }
+
+      /* Topic table */
+      .topic-table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid #c3d0f5;
+        border-top: none;
+      }
+
+      /* Repeat column headers on every page when table spans pages */
+      .topic-table thead {
+        display: table-header-group;
+      }
+
+      .topic-table th {
+        background-color: #e8efff;
+        padding: 4px 6px;
+        text-align: left;
+        font-size: 8px;
+        font-weight: bold;
+        color: #374151;
+        border-bottom: 1px solid #c3d0f5;
+        border-right: 1px solid #c3d0f5;
+      }
+
+      .topic-table td {
+        padding: 4px 6px;
+        border-bottom: 1px solid #e9ecef;
+        border-right: 1px solid #e9ecef;
+        font-size: 9px;
+        vertical-align: middle;
+      }
+
+      /* Prevent individual rows from splitting across a page break */
+      .topic-table tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+
+      .topic-table tr:nth-child(even) td {
+        background-color: #f8faff;
+      }
+
+      .topic-table tr:last-child td {
+        border-bottom: none;
+      }
+
+      .col-nr { width: 30px; text-align: center; }
+      .col-thema { width: auto; }
+      .col-gfa { width: 30px; text-align: center; }
+      .col-geubt { width: 40px; text-align: center; }
+      .col-avg { width: 55px; text-align: center; }
+      .col-best { width: 55px; text-align: center; }
+      .col-anmerkung { width: 120px; }
+
+      /* Star display */
+      .stars {
+        color: #f59e0b;
+        letter-spacing: -1px;
+        font-size: 10px;
+      }
+
+      .stars-empty {
+        color: #d1d5db;
+        letter-spacing: -1px;
+        font-size: 10px;
+      }
+
+      .no-data {
+        color: #9ca3af;
+        font-style: italic;
+      }
+
+      .practiced-badge {
+        display: inline-block;
+        background-color: #d1fae5;
+        color: #065f46;
+        border-radius: 10px;
+        padding: 1px 6px;
+        font-size: 8px;
+        font-weight: bold;
+      }
+
+      .not-practiced {
+        color: #9ca3af;
+      }
+
+      .gfa-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #059669;
+      }
+
+      /* GFA summary section */
+      .gfa-section {
+        margin-bottom: 14px;
+      }
+
+      .gfa-header {
+        background-color: #059669;
+        color: white;
+        padding: 5px 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+
+      .gfa-header-title {
+        font-weight: bold;
+        font-size: 10px;
+      }
+
+      .gfa-status {
+        font-size: 9px;
+        padding: 2px 8px;
+        border-radius: 10px;
+      }
+
+      .gfa-status-pass {
+        background-color: #d1fae5;
+        color: #065f46;
+      }
+
+      .gfa-status-pending {
+        background-color: #fef3c7;
+        color: #92400e;
+      }
+
+      /* Signature section */
+      .signature-section {
+        margin-top: 20px;
+        display: flex;
+        justify-content: space-between;
+        page-break-inside: avoid;
+      }
+
+      .signature-box {
+        width: 45%;
+        border-top: 1px solid #333;
+        padding-top: 6px;
+        font-size: 9px;
+        color: #555;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+
+    <!-- Fixed Header -->
+    <div class="page-header">
+      <div class="header-left">
+        {{#if branch.logo_url}}
+          <div class="logo-container">
+            {{#if branch.logo_is_svg}}
+              {{{branch.logo_svg_content}}}
+            {{else}}
+              <img src="{{branch.logo_url}}" alt="Logo" />
+            {{/if}}
+          </div>
+        {{/if}}
+        <div class="header-title">
+          <h1>Ausbildungsdiagrammkarte</h1>
+          <p>gemäß §5 FahrschAusbO — Ausbildungsnachweis für Fahrschüler</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="branch-name">{{branch.name}}</div>
+        {{#if branch.address}}<div>{{branch.address}}</div>{{/if}}
+        {{#if branch.city}}<div>{{branch.postcode}} {{branch.city}}</div>{{/if}}
+        {{#if branch.phone}}<div>Tel: {{branch.phone}}</div>{{/if}}
+      </div>
+    </div>
+
+    <!-- Fixed Footer -->
+    <div class="page-footer">
+      <div>Ausbildungsdiagrammkarte · {{student.first_name}} {{student.last_name}} · Klasse {{student.license_class}}</div>
+      <div>Erstellt am {{document.generated_date}} um {{document.generated_time}} Uhr · Dok-Nr: {{document.id}}</div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="content">
+
+      <!-- Student Info -->
+      <div class="student-info">
+        <div class="info-col">
+          <div class="info-label">Fahrschüler</div>
+          <div class="info-value">{{student.last_name}}, {{student.first_name}}</div>
+          {{#if student.birthday}}
+            <div class="info-value-sm">geb. {{student.birthday}}</div>
+          {{/if}}
+        </div>
+        <div class="info-col">
+          <div class="info-label">Klasse · Anmeldedatum</div>
+          <div class="info-value">Klasse {{student.license_class}}</div>
+          {{#if student.registration_date}}
+            <div class="info-value-sm">seit {{student.registration_date}}</div>
+          {{/if}}
+        </div>
+        <div class="info-col">
+          <div class="info-label">Fahrlehrer</div>
+          <div class="info-value-sm">{{student.instructor_name}}</div>
+        </div>
+      </div>
+
+      <!-- Overall Stats -->
+      <div class="stats-bar">
+        <div class="stat-item">
+          <div class="stat-label">Themen geübt</div>
+          <div class="stat-value">{{overall.topics_practiced}} / {{overall.total_topics}}</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-label">Ø Bewertung gesamt</div>
+          <div class="stat-value">
+            {{#if overall.average_rating}}
+              {{overall.average_rating_display}} / 5
+            {{else}}
+              —
+            {{/if}}
+          </div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-label">Grundfahraufgaben</div>
+          <div class="stat-value">{{overall.gfa_completed}} / {{overall.gfa_total}}
+            {{#if overall.gfa_all_passed}} ✓{{/if}}
+          </div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-label">Erstellt</div>
+          <div class="stat-value" style="font-size:10px; color:#555;">{{document.generated_date}}</div>
+        </div>
+      </div>
+
+      <!-- Stages -->
+      {{#each stages}}
+        {{#if this.total_topics}}
+        <div class="stage-section">
+          <div class="stage-header">
+            <div class="stage-header-title">{{this.stage_name}}</div>
+            <div class="stage-header-stats">
+              {{this.completed_topics}} / {{this.total_topics}} Themen geübt
+              {{#if this.average_rating_display}}
+                · Ø {{this.average_rating_display}} Sterne
+              {{/if}}
+            </div>
+          </div>
+          <table class="topic-table">
+            <thead>
+              <tr>
+                <th class="col-nr">Nr.</th>
+                <th class="col-thema">Thema</th>
+                <th class="col-gfa">GFA</th>
+                <th class="col-geubt">Geübt</th>
+                <th class="col-avg">Ø Bew.</th>
+                <th class="col-best">Beste</th>
+                {{#if ../show_notes}}<th class="col-anmerkung">Letzte Anmerkung</th>{{/if}}
+              </tr>
+            </thead>
+            <tbody>
+              {{#each this.topics}}
+                <tr>
+                  <td class="col-nr">{{this.topic_number}}</td>
+                  <td class="col-thema">{{this.name_de}}</td>
+                  <td class="col-gfa" style="text-align:center;">
+                    {{#if this.is_grundfahraufgabe}}<span class="gfa-dot"></span>{{/if}}
+                  </td>
+                  <td class="col-geubt" style="text-align:center;">
+                    {{#if this.times_practiced}}
+                      <span class="practiced-badge">{{this.times_practiced}}×</span>
+                    {{else}}
+                      <span class="not-practiced">—</span>
+                    {{/if}}
+                  </td>
+                  <td class="col-avg" style="text-align:center;">
+                    {{#if this.average_rating_display}}
+                      <span>{{this.average_rating_display}}</span>
+                      <span class="stars">{{this.avg_stars}}</span><span class="stars-empty">{{this.avg_empty_stars}}</span>
+                    {{else}}
+                      <span class="no-data">—</span>
+                    {{/if}}
+                  </td>
+                  <td class="col-best" style="text-align:center;">
+                    {{#if this.best_rating}}
+                      <span class="stars">{{this.best_stars}}</span><span class="stars-empty">{{this.best_empty_stars}}</span>
+                    {{else}}
+                      <span class="no-data">—</span>
+                    {{/if}}
+                  </td>
+                  {{#if ../../show_notes}}
+                    <td class="col-anmerkung" style="font-size:8px; color:#555;">
+                      {{#if this.latest_note}}{{this.latest_note}}{{else}}<span class="no-data">—</span>{{/if}}
+                    </td>
+                  {{/if}}
+                </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+        {{/if}}
+      {{/each}}
+
+      <!-- Grundfahraufgaben Checklist -->
+      {{#if gfa_topics.length}}
+      <div class="gfa-section">
+        <div class="gfa-header">
+          <div class="gfa-header-title">Grundfahraufgaben (Übersicht)</div>
+          <div>
+            {{#if overall.gfa_all_passed}}
+              <span class="gfa-status gfa-status-pass">✓ Alle bestanden (≥ 3 Sterne)</span>
+            {{else}}
+              <span class="gfa-status gfa-status-pending">{{overall.gfa_completed}} / {{overall.gfa_total}} bestanden</span>
+            {{/if}}
+          </div>
+        </div>
+        <table class="topic-table">
+          <thead>
+            <tr>
+              <th style="width:30px;" class="col-nr">Nr.</th>
+              <th>Grundfahraufgabe</th>
+              <th style="width:55px;" class="col-geubt">Geübt</th>
+              <th style="width:60px;" class="col-best">Beste Bew.</th>
+              <th style="width:70px;">Status</th>
+              {{#if show_notes}}<th class="col-anmerkung">Anmerkung</th>{{/if}}
+            </tr>
+          </thead>
+          <tbody>
+            {{#each gfa_topics}}
+              <tr>
+                <td class="col-nr">{{this.topic_number}}</td>
+                <td>{{this.name_de}}</td>
+                <td style="text-align:center;">
+                  {{#if this.times_practiced}}
+                    <span class="practiced-badge">{{this.times_practiced}}×</span>
+                  {{else}}
+                    <span class="not-practiced">—</span>
+                  {{/if}}
+                </td>
+                <td style="text-align:center;">
+                  {{#if this.best_rating}}
+                    <span class="stars">{{this.best_stars}}</span><span class="stars-empty">{{this.best_empty_stars}}</span>
+                  {{else}}
+                    <span class="no-data">—</span>
+                  {{/if}}
+                </td>
+                <td style="text-align:center; font-size:9px;">
+                  {{#if this.is_passed}}
+                    <span style="color:#059669; font-weight:bold;">✓ Bestanden</span>
+                  {{else if this.times_practiced}}
+                    <span style="color:#d97706;">In Bearbeitung</span>
+                  {{else}}
+                    <span style="color:#9ca3af;">Nicht geübt</span>
+                  {{/if}}
+                </td>
+                {{#if ../show_notes}}
+                  <td style="font-size:8px; color:#555;">
+                    {{#if this.latest_note}}{{this.latest_note}}{{else}}<span class="no-data">—</span>{{/if}}
+                  </td>
+                {{/if}}
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+      {{/if}}
+
+      <!-- Signature Section -->
+      <div class="signature-section">
+        <div class="signature-box">
+          <div>Ort, Datum</div>
+        </div>
+        <div class="signature-box">
+          <div>Unterschrift Fahrlehrer</div>
+        </div>
+      </div>
+
+    </div>
+  </body>
+</html>

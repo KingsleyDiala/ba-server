@@ -337,7 +337,9 @@ export async function fireWebPushIfEnabled(
 ): Promise<void> {
   try {
     const enabled = await isNotificationEnabledForChannel(accountId, preferenceEvent, "push");
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
 
     await sendWebPushNotification(accountId, {
       title: payload.title,

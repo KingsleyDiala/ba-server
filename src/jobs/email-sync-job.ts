@@ -282,7 +282,7 @@ export function startEmailSyncJob(): void {
     name: JOB_NAME,
   });
 
-  logger.info("[email-sync] Job started (runs every 5 minutes)");
+  logger.debug("[email-sync] Job started");
 }
 
 /**
@@ -292,14 +292,14 @@ export function stopEmailSyncJob(): void {
   if (scheduledTask) {
     scheduledTask.stop();
     scheduledTask = null;
-    logger.info("[email-sync] Email sync job stopped");
+    logger.debug("[email-sync] Email sync job stopped");
   }
 
   // Also check by name
   const task = cron.getTasks().get(JOB_NAME);
   if (task) {
     task.stop();
-    logger.info("[email-sync] Email sync job stopped (by name)");
+    logger.debug("[email-sync] Email sync job stopped (by name)");
   }
 }
 

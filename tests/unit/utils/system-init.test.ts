@@ -24,6 +24,7 @@ jest.unstable_mockModule("../../../src/prismaClient.js", () => ({
 
 // Mock logger
 const mockLoggerInfo = jest.fn();
+const mockLoggerDebug = jest.fn();
 const mockLoggerError = jest.fn();
 const mockLoggerWarn = jest.fn();
 
@@ -31,6 +32,7 @@ jest.unstable_mockModule("../../../src/utils/logger.js", () => ({
   __esModule: true,
   logger: {
     info: mockLoggerInfo,
+    debug: mockLoggerDebug,
     error: mockLoggerError,
     warn: mockLoggerWarn,
   },
@@ -198,7 +200,7 @@ describe("System Initialization Utility Tests", () => {
 
       await initializeSystemData();
 
-      expect(mockLoggerInfo).toHaveBeenCalledWith("Initializing system data");
+      expect(mockLoggerDebug).toHaveBeenCalledWith("Initializing system data");
     });
 
     it("should log successful initialization", async () => {
@@ -209,7 +211,7 @@ describe("System Initialization Utility Tests", () => {
 
       await initializeSystemData();
 
-      expect(mockLoggerInfo).toHaveBeenCalledWith("System data initialization completed successfully");
+      expect(mockLoggerDebug).toHaveBeenCalledWith("System data initialization completed successfully");
     });
 
     it("should call ensureSystemAccount", async () => {
@@ -241,7 +243,7 @@ describe("System Initialization Utility Tests", () => {
         expect.any(Error)
       );
       // initializeSystemData still logs success since ensureSystemAccount doesn't throw
-      expect(mockLoggerInfo).toHaveBeenCalledWith("System data initialization completed successfully");
+      expect(mockLoggerDebug).toHaveBeenCalledWith("System data initialization completed successfully");
     });
 
     it("should complete even when database has errors", async () => {
@@ -252,7 +254,7 @@ describe("System Initialization Utility Tests", () => {
       await initializeSystemData();
 
       // The initialization still "completes" even though ensureSystemAccount failed
-      expect(mockLoggerInfo).toHaveBeenCalledWith("System data initialization completed successfully");
+      expect(mockLoggerDebug).toHaveBeenCalledWith("System data initialization completed successfully");
     });
 
     it("should complete successfully when system account exists", async () => {
@@ -263,7 +265,7 @@ describe("System Initialization Utility Tests", () => {
 
       await initializeSystemData();
 
-      expect(mockLoggerInfo).toHaveBeenCalledWith("System data initialization completed successfully");
+      expect(mockLoggerDebug).toHaveBeenCalledWith("System data initialization completed successfully");
       expect(mockLoggerError).not.toHaveBeenCalled();
     });
 
@@ -276,7 +278,7 @@ describe("System Initialization Utility Tests", () => {
 
       await initializeSystemData();
 
-      expect(mockLoggerInfo).toHaveBeenCalledWith("System data initialization completed successfully");
+      expect(mockLoggerDebug).toHaveBeenCalledWith("System data initialization completed successfully");
     });
   });
 

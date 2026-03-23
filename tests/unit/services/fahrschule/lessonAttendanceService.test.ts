@@ -61,23 +61,32 @@ jest.unstable_mockModule("../../../../src/utils/admin-notification-helper.js", (
   notifyFileOperationError: mockNotifyFileOperationError,
 }));
 
-jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
-  serviceMessages: {
-    validation: {
-      recordNotFound: (entity: string) => `${entity} not found`,
-      fieldRequired: (field: string) => `${field} is required`,
-      invalidStatus: (entity: string, status: string) =>
-        `Cannot perform action on ${entity} - current status is ${status}`,
-      cannotModifySignedAttendance: () =>
-        "Cannot change attendance status - student has already signed as present",
-      lessonCompletedOrCancelled: (status: string) =>
-        `Cannot modify attendance - lesson is ${status}`,
-      cannotSignBeforeLessonStart: () => "Cannot sign attendance before the lesson has started",
-      cannotRemoveSignedStudent: () =>
-        "Cannot remove student from lesson - they have already signed their attendance",
-    },
+const mockServiceMessages = {
+  validation: {
+    recordNotFound: (entity: string) => `${entity} not found`,
+    fieldRequired: (field: string) => `${field} is required`,
+    invalidStatus: (entity: string, status: string) =>
+      `Cannot perform action on ${entity} - current status is ${status}`,
+    cannotModifySignedAttendance: () =>
+      "Cannot change attendance status - student has already signed as present",
+    lessonCompletedOrCancelled: (status: string) =>
+      `Cannot modify attendance - lesson is ${status}`,
+    cannotSignBeforeLessonStart: () => "Cannot sign attendance before the lesson has started",
+    cannotRemoveSignedStudent: () =>
+      "Cannot remove student from lesson - they have already signed their attendance",
   },
+};
+jest.unstable_mockModule("../../../../src/utils/service-translation-helper.js", () => ({
+  serviceMessages: mockServiceMessages,
+  createServiceMessages: () => mockServiceMessages,
 }));
+
+jest.unstable_mockModule(
+  "../../../../src/services/db/fahrschule/regulatoryValidationService.js",
+  () => ({
+    validateSigningWindow: jest.fn(),
+  })
+);
 
 describe("Lesson Attendance Service", () => {
   let attendanceService: any;

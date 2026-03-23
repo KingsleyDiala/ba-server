@@ -7,7 +7,7 @@
   "scripts": {
     "init": "ts-patch install -s",
     "dev": "lsof -ti:8000 | xargs kill -9 2>/dev/null; nodemon",
-    "dev:staging": "lsof -ti:8000 | xargs kill -9 2>/dev/null; DB_ENV=staging nodemon",
+    "dev:staging": "lsof -ti:8000 | xargs kill -9 2>/dev/null; DB_ENV=staging NODE_ENV=staging nodemon",
     "dev:kill": "lsof -ti:8000 | xargs kill -9 2>/dev/null || true",
     "build": "tsc && pnpm exec tsc-alias -p tsconfig.json && cp -r src/templates dist/ && cp -r src/assets dist/",
     "start": "node dist/server.js",

@@ -131,9 +131,7 @@ export const costEstimateCleanupJob = cron.schedule(SCHEDULE, executeCostEstimat
  */
 export function startCostEstimateCleanupJob(): void {
   costEstimateCleanupJob.start();
-  logger.info("Cost estimate cleanup job scheduled", {
-    schedule: "runs at 02:00 UTC daily",
-  });
+  logger.debug("Cost estimate cleanup job scheduled");
 }
 
 /**
@@ -141,7 +139,7 @@ export function startCostEstimateCleanupJob(): void {
  */
 export function stopCostEstimateCleanupJob(): void {
   costEstimateCleanupJob.stop();
-  logger.info("Cost estimate cleanup job stopped");
+  logger.debug("Cost estimate cleanup job stopped");
 }
 
 /**

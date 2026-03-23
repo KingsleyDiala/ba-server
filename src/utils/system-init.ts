@@ -47,14 +47,14 @@ export async function ensureSystemAccount(): Promise<void> {
  */
 export async function initializeSystemData(): Promise<void> {
   try {
-    logger.info("Initializing system data");
+    logger.debug("Initializing system data");
     await ensureSystemAccount();
 
     // Add other system initialization here as needed
     // await ensureSystemRoles();
     // await ensureDefaultSettings();
 
-    logger.info("System data initialization completed successfully");
+    logger.debug("System data initialization completed successfully");
   } catch (error) {
     logger.error("System data initialization failed", error as Error);
     // Don't throw - system initialization failure shouldn't stop the server

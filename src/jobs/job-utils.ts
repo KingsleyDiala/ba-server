@@ -373,19 +373,11 @@ export async function executeJob<T extends Record<string, unknown>>(
 export function scheduleJob(config: JobConfig, executor: () => Promise<void>): ScheduledTask {
   const timezone = config.timezone ?? DEFAULT_TIMEZONE;
 
-  logger.info(`[${config.name}] Initializing job`, {
-    schedule: config.schedule,
-    scheduleDescription: config.scheduleDescription,
-    timezone,
-  });
-
   const task = cron.schedule(config.schedule, executor, {
     scheduled: true,
     timezone,
     name: config.name,
   });
-
-  logJob(config.name, "Job scheduled successfully");
 
   return task;
 }
@@ -397,7 +389,7 @@ export function stopJob(jobName: string): boolean {
   const task = cron.getTasks().get(jobName);
   if (task) {
     task.stop();
-    logJob(jobName, "Job stopped");
+    logger.debug(`[${jobName}] Job stopped`);
     return true;
   }
   return false;

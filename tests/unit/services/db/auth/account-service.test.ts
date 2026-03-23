@@ -39,6 +39,12 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
     drivingInstructor: {
       findFirst: jest.fn(),
     },
+    role: {
+      findUnique: jest.fn(),
+    },
+    accountRole: {
+      create: jest.fn(),
+    },
   },
 }));
 
@@ -83,7 +89,7 @@ jest.unstable_mockModule("../../../../../src/services/db/retention/deletion-serv
 // Mock RBAC constants
 jest.unstable_mockModule("../../../../../src/constants/rbac.js", () => ({
   __esModule: true,
-  ROLES: { SUPER_ADMIN: "SUPER_ADMIN", ADMIN: "ADMIN" },
+  ROLES: { SUPER_ADMIN: "SUPER_ADMIN", ADMIN: "ADMIN", STUDENT: "STUDENT" },
 }));
 
 // Import modules after mocking
@@ -918,6 +924,12 @@ describe("Account Service Tests", () => {
     });
 
     it("should create student account without password and with verification token", async () => {
+      prisma.role.findUnique.mockResolvedValue({ id: "role-student", name: "STUDENT" });
+      prisma.accountRole.create.mockResolvedValue({
+        account_id: "new-student-account-id",
+        role_id: "role-student",
+      });
+
       const { createStudentAccountService } =
         await import("../../../../../src/services/db/auth/account-service.js");
 

@@ -9,6 +9,8 @@ import { seedTrainingHoursData } from "./training-hours.js";
 import { seedDefaultPriceList } from "./default-price-list.js";
 import { seedDataRetentionConfigs } from "./data-retention.js";
 import { seedDocumentTemplates } from "./document-templates.js";
+import { seedClassInclusions } from "./class-inclusions.js";
+import { seedAdkCurriculum } from "./adk-curriculum.js";
 
 // Initialize Prisma Client
 const prisma = new PrismaClient();
@@ -50,6 +52,12 @@ export async function runAllSeeds() {
     console.log("\n9. Seeding document templates...");
     await seedDocumentTemplates();
 
+    console.log("\n10. Seeding class inclusions (§6 FeV)...");
+    await seedClassInclusions();
+
+    console.log("\n11. Seeding ADK curriculum topics (§5 FahrschAusbO)...");
+    await seedAdkCurriculum();
+
     console.log("\n==========================================");
     console.log("All seeds completed successfully!");
     console.log("==========================================");
@@ -83,6 +91,8 @@ async function printSummary() {
       prisma.priceList.count({ where: { deleted_at: null } }),
       prisma.priceListItem.count({ where: { deleted_at: null } }),
       prisma.documentTemplate.count({ where: { deleted_at: null } }),
+      prisma.classInclusion.count(),
+      prisma.adkCurriculumTopic.count({ where: { deleted_at: null } }),
     ]);
 
     const [
@@ -95,6 +105,8 @@ async function printSummary() {
       priceLists,
       priceListItems,
       documentTemplates,
+      classInclusions,
+      adkTopics,
     ] = counts;
 
     console.log(`Tax Rates: ${taxRates}`);
@@ -106,6 +118,8 @@ async function printSummary() {
     console.log(`Price Lists: ${priceLists}`);
     console.log(`Price List Items: ${priceListItems}`);
     console.log(`Document Templates: ${documentTemplates}`);
+    console.log(`Class Inclusions (§6 FeV): ${classInclusions}`);
+    console.log(`ADK Curriculum Topics (§5 FahrschAusbO): ${adkTopics}`);
 
     console.log("-------------------");
   } catch (error) {

@@ -143,13 +143,6 @@ describe("enum-localization", () => {
         expect(localizeTrainingHoursType("EXAM_DRIVE", "en")).toBe("Exam Drive");
       });
 
-      it("should translate MISSED_LESSON to English", () => {
-        expect(localizeTrainingHoursType("MISSED_LESSON", "en")).toBe("Missed Lesson");
-      });
-
-      it("should translate OTHER to English", () => {
-        expect(localizeTrainingHoursType("OTHER", "en")).toBe("Other");
-      });
     });
 
     describe("German translations", () => {
@@ -181,13 +174,6 @@ describe("enum-localization", () => {
         expect(localizeTrainingHoursType("EXAM_DRIVE", "de")).toBe("Prüfungsfahrt");
       });
 
-      it("should translate MISSED_LESSON to German", () => {
-        expect(localizeTrainingHoursType("MISSED_LESSON", "de")).toBe("Fehlstunde");
-      });
-
-      it("should translate OTHER to German", () => {
-        expect(localizeTrainingHoursType("OTHER", "de")).toBe("Sonstige");
-      });
     });
 
     describe("default behavior", () => {

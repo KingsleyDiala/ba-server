@@ -65,6 +65,7 @@ export const studentInclude: Prisma.StudentInclude = {
   },
   branch: true,
   image: true,
+  upgrade_from_class: true,
 };
 
 export const benefactorInclude: Prisma.BenefactorInclude = {

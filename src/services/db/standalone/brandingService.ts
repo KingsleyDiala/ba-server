@@ -381,12 +381,16 @@ export async function testPayPalConnectionService(
       where: { business_id: businessId },
     });
 
-    if (!clientId) clientId = settings?.paypal_client_id || undefined;
+    if (!clientId) {
+      clientId = settings?.paypal_client_id || undefined;
+    }
     if (!clientSecret && settings?.paypal_secret_encrypted) {
       const { decrypt } = await import("../../../utils/crypto-utils.js");
       clientSecret = decrypt(settings.paypal_secret_encrypted);
     }
-    if (!mode) mode = settings?.paypal_mode || "sandbox";
+    if (!mode) {
+      mode = settings?.paypal_mode || "sandbox";
+    }
   }
 
   if (!clientId || !clientSecret) {

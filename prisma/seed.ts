@@ -12,6 +12,8 @@ import {
   getPermissionCategory,
 } from "../src/constants/rbac";
 import bcrypt from "bcryptjs";
+import { TRAINING_TYPE_TO_ENTRY_NAME } from "../scripts/seeds/training-hours";
+import { ADK_CURRICULUM_TOPICS } from "../scripts/seeds/adk-curriculum";
 
 const prisma = new PrismaClient();
 
@@ -2175,6 +2177,32 @@ async function seedClasses() {
   console.log("Classes, Training Details, and Chapters seeded.");
 }
 
+/**
+ * Backfill product_id on TrainingHours records that have none.
+ * Uses the canonical TRAINING_TYPE_TO_ENTRY_NAME mapping from scripts/seeds/training-hours.ts.
+ * Idempotent — only updates rows where product_id IS NULL.
+ */
+async function backfillTrainingHoursProductIds() {
+  const entryTypes = await prisma.priceListEntryType.findMany({
+    where: { name: { in: Object.values(TRAINING_TYPE_TO_ENTRY_NAME) as string[] } },
+    select: { id: true, name: true },
+  });
+  const nameToId = new Map(entryTypes.map(et => [et.name, et.id]));
+
+  let updated = 0;
+  for (const [trainingType, entryName] of Object.entries(TRAINING_TYPE_TO_ENTRY_NAME)) {
+    const entryTypeId = nameToId.get(entryName);
+    if (!entryTypeId) continue;
+    const result = await prisma.trainingHours.updateMany({
+      where: { type: trainingType as TrainingHoursType, product_id: null, deleted_at: null },
+      data: { product_id: entryTypeId },
+    });
+    updated += result.count;
+  }
+
+  console.log(`TrainingHours product_id backfill: ${updated} records updated.`);
+}
+
 async function seedPaymentMethods() {
   const paymentMethods = [
     {
@@ -3404,6 +3432,64 @@ async function seedDemoPriceLists() {
 // MAIN EXECUTION
 // ============================================================================
 
+// ============================================================================
+// ADK CURRICULUM SEEDING (Ausbildungsdiagrammkarte)
+// ============================================================================
+
+// ADK_CURRICULUM_TOPICS is imported from ../scripts/seeds/adk-curriculum (single source of truth)
+
+async function seedAdkCurriculum() {
+  console.log("Seeding ADK curriculum topics...");
+
+  let created = 0;
+  let updated = 0;
+
+  for (const topic of ADK_CURRICULUM_TOPICS) {
+    // Find existing by stage + topic_number + is_official
+    const existing = await prisma.adkCurriculumTopic.findFirst({
+      where: {
+        stage: topic.stage,
+        topic_number: topic.topic_number,
+        is_official: true,
+        deleted_at: null,
+      },
+    });
+
+    if (existing) {
+      await prisma.adkCurriculumTopic.update({
+        where: { id: existing.id },
+        data: {
+          name_de: topic.name_de,
+          name_en: topic.name_en,
+          description_de: topic.description_de,
+          description_en: topic.description_en,
+          is_grundfahraufgabe: topic.is_grundfahraufgabe ?? false,
+          applicable_classes: topic.applicable_classes ?? [],
+          deleted_at: null,
+        },
+      });
+      updated++;
+    } else {
+      await prisma.adkCurriculumTopic.create({
+        data: {
+          stage: topic.stage,
+          topic_number: topic.topic_number,
+          name_de: topic.name_de,
+          name_en: topic.name_en,
+          description_de: topic.description_de,
+          description_en: topic.description_en,
+          is_official: true,
+          is_grundfahraufgabe: topic.is_grundfahraufgabe ?? false,
+          applicable_classes: topic.applicable_classes ?? [],
+        },
+      });
+      created++;
+    }
+  }
+
+  console.log(`ADK curriculum: ${created} created, ${updated} updated.`);
+}
+
 async function main() {
   console.log(`\n🌱 Running seed in "${SEED_MODE}" mode...\n`);
 
@@ -3420,12 +3506,14 @@ async function main() {
   await taxRates();
   await PriceListTypes();
   await seedClasses();
+  await backfillTrainingHoursProductIds();
   await seedPaymentMethods();
   await seedBranches();
   await seedLicensePrerequisites();
   await seedLicenseCreditRules();
   await seedCompanySettings();
   await seedDataRetentionConfigs();
+  await seedAdkCurriculum();
 
   console.log("\n✅ Base seeds completed.\n");
 

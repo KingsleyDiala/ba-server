@@ -27,10 +27,10 @@ function formatMessage(level: LogLevel, message: string, data?: LogData): string
 
 export const logger = {
   /**
-   * Log debug information (development only)
+   * Log debug information (only when LOG_LEVEL=debug is explicitly set)
    */
   debug: (message: string, data?: LogData): void => {
-    if (process.env.NODE_ENV !== "production") {
+    if (process.env.LOG_LEVEL === "debug") {
       console.log(formatMessage("DEBUG", message, data));
     }
   },

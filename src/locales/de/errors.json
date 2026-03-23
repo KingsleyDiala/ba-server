@@ -732,5 +732,19 @@
     "vapid_not_configured": "Browser-Push-Benachrichtigungen sind auf diesem Server nicht konfiguriert",
     "invalid_subscription_data": "Ungültige Push-Abonnementdaten. Bitte überprüfen Sie Endpunkt und Schlüssel",
     "missing_endpoint": "Endpunkt ist erforderlich"
+  },
+  "regulatory": {
+    "theory_lesson_must_be_90_minutes": "Theorieunterricht muss genau 90 Minuten (Doppelstunde) dauern gemäß FahrschAusbO. Aktuelle Dauer: {{duration}} Minuten.",
+    "max_theory_lessons_per_day_exceeded": "Der Fahrschüler {{studentName}} hat bereits {{max}} Theoriestunde(n) an diesem Tag. Gemäß FahrschAusbO sind maximal {{max}} Doppelstunden pro Tag erlaubt.",
+    "signing_window_expired": "Die Unterschriftsfrist ist abgelaufen. Die Anwesenheit muss innerhalb von {{days}} Tagen nach dem Unterrichtstermin unterschrieben werden.",
+    "grundstoff_incomplete": "Grundstoff unvollständig: {{completed}} von {{required}} Themen abgeschlossen. Alle erforderlichen Grundstoff-Themen müssen vor der Theorieprüfung abgeschlossen sein.",
+    "zusatzstoff_incomplete": "Zusatzstoff unvollständig: {{completed}} von {{required}} Stunden abgeschlossen. Alle erforderlichen Zusatzstoff-Stunden müssen vor der Theorieprüfung abgeschlossen sein.",
+    "practical_hours_incomplete": "Praktische Fahrstunden unvollständig: {{completed}} von {{required}} absolviert.",
+    "special_drive_incomplete": "Sonderfahrt ({{type}}) unvollständig: {{completed}} von {{required}} absolviert.",
+    "insufficient_grundstoff_for_practical": "Der Fahrschüler hat {{completed}} von {{total}} erforderlichen Grundstoff-Themen abgeschlossen. Mindestens {{required}} Themen müssen vor Beginn der praktischen Ausbildung abgeschlossen sein.",
+    "b197_manual_transmission_incomplete": "B197 Schaltstunden unvollständig: {{completed}} von {{required}} absolviert. Alle Schaltstunden müssen vor der Schaltkompetenzprüfung abgeschlossen sein.",
+    "b197_competency_test_blocked": "Schaltkompetenzprüfung nicht möglich: {{completed}} von {{required}} Schaltstunden absolviert. Alle Schaltstunden müssen zuerst abgeschlossen werden.",
+    "d_class_no_prerequisite": "Keine gültige Vorbesitzklasse (B, C oder C1) für die D-Klasse gefunden. Eine Vorbesitzklasse ist gemäß FeV erforderlich.",
+    "d_class_invalid": "Klasse {{className}} ist keine D-Klasse (D oder D1). Dynamische Anforderungen gelten nur für D-Klassen."
   }
 }

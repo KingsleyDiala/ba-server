@@ -496,5 +496,29 @@
     "cancelled": "Urlaubsantrag erfolgreich storniert",
     "approved": "Urlaubsantrag erfolgreich genehmigt",
     "rejected": "Urlaubsantrag erfolgreich abgelehnt"
+  },
+  "regulatory": {
+    "grundstoff_status_retrieved": "Grundstoff-Abschlussstatus erfolgreich abgerufen",
+    "theory_eligibility_retrieved": "Theorieprüfungsberechtigung erfolgreich abgerufen",
+    "practical_eligibility_retrieved": "Praktische Prüfungsberechtigung erfolgreich abgerufen",
+    "regulatory_status_retrieved": "Regulierungsstatus erfolgreich abgerufen",
+    "class_inclusions_retrieved": "Eingeschlossene Klassen erfolgreich abgerufen",
+    "b197_status_retrieved": "B197-Schaltkompetenzstatus erfolgreich abgerufen",
+    "d_class_requirements_retrieved": "D-Klasse dynamische Anforderungen erfolgreich abgerufen",
+    "training_completion_retrieved": "Ausbildungsabschlussstatus erfolgreich abgerufen"
+  },
+  "adk": {
+    "curriculum_retrieved": "ADK-Lehrplan erfolgreich abgerufen",
+    "topic_retrieved": "ADK-Thema erfolgreich abgerufen",
+    "topic_created": "ADK-Thema erfolgreich erstellt",
+    "topic_updated": "ADK-Thema erfolgreich aktualisiert",
+    "topic_deleted": "ADK-Thema erfolgreich gelöscht",
+    "ratings_created": "ADK-Bewertungen erfolgreich gespeichert",
+    "ratings_retrieved": "ADK-Bewertungen erfolgreich abgerufen",
+    "rating_updated": "ADK-Bewertung erfolgreich aktualisiert",
+    "rating_deleted": "ADK-Bewertung erfolgreich gelöscht",
+    "progress_retrieved": "ADK-Fortschritt erfolgreich abgerufen",
+    "grundfahraufgaben_retrieved": "Grundfahraufgaben-Checkliste erfolgreich abgerufen",
+    "pdf_generated": "Ausbildungsdiagrammkarte-PDF erfolgreich erstellt"
   }
 }

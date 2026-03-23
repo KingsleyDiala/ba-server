@@ -13,7 +13,7 @@ async function getOrCreateSettings(
   const client = tx || prisma;
 
   // Try to find existing settings
-  let settings = await client.instructorBookingSettings.findUnique({
+  let settings = await client.instructorBookingSettings.findFirst({
     where: { instructor_id: instructorId, deleted_at: null },
   });
 

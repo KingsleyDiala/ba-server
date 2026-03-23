@@ -1,6 +1,59 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, ChapterType } from "@prisma/client";
 
 const prisma = new PrismaClient();
+
+/**
+ * The 12 standard Grundstoff (basic theory) topics per FahrschAusbO Anlage 1.
+ * These are universal across ALL driving license classes.
+ * Topic numbers 1-12 follow the official curriculum order.
+ */
+const GRUNDSTOFF_TOPICS: { name: string; description: string; topic_number: number }[] = [
+  { name: "Persönliche Voraussetzungen", description: "Fitness, Alkohol, Drogen", topic_number: 1 },
+  { name: "Risikofaktoren", description: "Ablenkung, Müdigkeit, Risikobewertung", topic_number: 2 },
+  { name: "Verkehrsrecht", description: "Gesetze, Haftung, Versicherung", topic_number: 3 },
+  { name: "Verkehrszeichen", description: "Warn-, Vorschrift-, Hinweiszeichen", topic_number: 4 },
+  { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen", topic_number: 5 },
+  { name: "Geschwindigkeit und Abstand", description: "Tempolimits, Sicherheitsabstand", topic_number: 6 },
+  { name: "Andere Verkehrsteilnehmer", description: "Fußgänger, Radfahrer, Einsatzfahrzeuge", topic_number: 7 },
+  { name: "Fahrtechniken", description: "Überholen, Abbiegen, Spurwechsel", topic_number: 8 },
+  { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter", topic_number: 9 },
+  { name: "Umweltbewusstes Fahren", description: "Kraftstoffeffizienz, Emissionen", topic_number: 10 },
+  { name: "Unfallverhalten", description: "Erste Hilfe, Unfallsicherung", topic_number: 11 },
+  { name: "Besondere Situationen", description: "Nacht, Regen, Autobahn", topic_number: 12 },
+];
+
+/** Exported for use in tests and data migration */
+export { GRUNDSTOFF_TOPICS };
+
+/** Helper to build chapter array with type annotations */
+function buildChapters(
+  zusatzstoffChapters: { name: string; description: string }[],
+  includeGrundstoff = true
+): { name: string; description: string; type: ChapterType; topic_number: number | null }[] {
+  const chapters: { name: string; description: string; type: ChapterType; topic_number: number | null }[] = [];
+
+  if (includeGrundstoff) {
+    for (const topic of GRUNDSTOFF_TOPICS) {
+      chapters.push({
+        name: topic.name,
+        description: topic.description,
+        type: ChapterType.GRUNDSTOFF,
+        topic_number: topic.topic_number,
+      });
+    }
+  }
+
+  for (const chapter of zusatzstoffChapters) {
+    chapters.push({
+      name: chapter.name,
+      description: chapter.description,
+      type: ChapterType.ZUSATZSTOFF,
+      topic_number: null,
+    });
+  }
+
+  return chapters;
+}
 
 async function seedClasses() {
   const classes = [
@@ -16,56 +69,13 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (12)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
-        // Class A-Specific (4)
+      chapters: buildChapters([
+        // Class A-Specific Zusatzstoff (4)
         { name: "Motorradbedienung", description: "Lenken, Bremsen, Schalten" },
         { name: "Sicherheitsausrüstung", description: "Helm, Schutzkleidung" },
         { name: "Kurvenfahrtechnik", description: "Neigung, Geschwindigkeit" },
         { name: "Motorradwartung", description: "Kette, Bremsen, Öl" },
-      ],
+      ]),
     },
     {
       name: "A1",
@@ -79,64 +89,13 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Same as Class A (12 basic + 4 specific)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
-        {
-          name: "Leichtmotorradbedienung",
-          description: "Lenken, Bremsen für A1",
-        },
+      chapters: buildChapters([
+        // Class A1-Specific Zusatzstoff (4)
+        { name: "Leichtmotorradbedienung", description: "Lenken, Bremsen für A1" },
         { name: "Sicherheitsausrüstung", description: "Helm, Schutzkleidung" },
-        {
-          name: "Kurvenfahrtechnik A1",
-          description: "Neigung für Leichtmotorräder",
-        },
-        {
-          name: "Leichtmotorradwartung",
-          description: "Pflege von 125 cm³ Bikes",
-        },
-      ],
+        { name: "Kurvenfahrtechnik A1", description: "Neigung für Leichtmotorräder" },
+        { name: "Leichtmotorradwartung", description: "Pflege von 125 cm³ Bikes" },
+      ]),
     },
     {
       name: "A2",
@@ -150,61 +109,13 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Same as Class A
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
-        {
-          name: "Motorradbedienung A2",
-          description: "Lenken, Bremsen für 35 kW",
-        },
+      chapters: buildChapters([
+        // Class A2-Specific Zusatzstoff (4)
+        { name: "Motorradbedienung A2", description: "Lenken, Bremsen für 35 kW" },
         { name: "Sicherheitsausrüstung", description: "Helm, Schutzkleidung" },
-        {
-          name: "Kurvenfahrtechnik A2",
-          description: "Neigung für mittlere Motorräder",
-        },
+        { name: "Kurvenfahrtechnik A2", description: "Neigung für mittlere Motorräder" },
         { name: "Motorradwartung A2", description: "Pflege von A2-Bikes" },
-      ],
+      ]),
     },
     {
       name: "ADR",
@@ -213,30 +124,15 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 18, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
-        {
-          name: "Grundlagen Gefahrgut",
-          description: "Gesetzliche Vorschriften, Klassifizierung",
-        },
-        {
-          name: "Verpackungsvorschriften",
-          description: "Kennzeichnung, Verpackung",
-        },
-        {
-          name: "Transportvorschriften",
-          description: "Lade- und Entladeverfahren",
-        },
-        {
-          name: "Sicherheitsausrüstung",
-          description: "Schutzkleidung, Notfallausrüstung",
-        },
-        {
-          name: "Unfallmaßnahmen",
-          description: "Verhalten bei Gefahrgutunfällen",
-        },
-      ],
+      chapters: buildChapters([
+        { name: "Grundlagen Gefahrgut", description: "Gesetzliche Vorschriften, Klassifizierung" },
+        { name: "Verpackungsvorschriften", description: "Kennzeichnung, Verpackung" },
+        { name: "Transportvorschriften", description: "Lade- und Entladeverfahren" },
+        { name: "Sicherheitsausrüstung", description: "Schutzkleidung, Notfallausrüstung" },
+        { name: "Unfallmaßnahmen", description: "Verhalten bei Gefahrgutunfällen" },
+      ], false),
     },
     {
       name: "AM",
@@ -248,57 +144,11 @@ async function seedClasses() {
         { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (12)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
-        // AM-Specific (2)
+      chapters: buildChapters([
+        // AM-Specific Zusatzstoff (2)
         { name: "Rollerbedienung", description: "Lenken, Bremsen für Roller" },
-        {
-          name: "Sicherheitsausrüstung AM",
-          description: "Helm, Schutzkleidung",
-        },
-      ],
+        { name: "Sicherheitsausrüstung AM", description: "Helm, Schutzkleidung" },
+      ]),
     },
     {
       name: "ASF",
@@ -307,14 +157,14 @@ async function seedClasses() {
       is_active: true,
       training_details: [
         { type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "OBSERVATION", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Einführung ASF", description: "Ziele des Seminars" },
         { name: "Verkehrspsychologie", description: "Fahrverhalten, Risiken" },
         { name: "Verkehrssicherheit", description: "Defensives Fahren" },
         { name: "Gruppenarbeit", description: "Diskussion, Fallstudien" },
-      ],
+      ], false),
     },
     {
       name: "B",
@@ -326,60 +176,13 @@ async function seedClasses() {
         { type: "THEORY", mandatory_hours: 12, mins_per_hour: 0 },
         { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 0 },
         { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 0 },
-        { type: "MISSED_LESSON", mandatory_hours: 0, mins_per_hour: 0 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 0 },
       ],
-      chapters: [
-        // Basic (12)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
-        // Class B-Specific (2)
+      chapters: buildChapters([
+        // Class B-Specific Zusatzstoff (2)
         { name: "Fahrzeugbedienung", description: "Lenken, Bremsen, Schalten" },
-        {
-          name: "Sicherheitssysteme",
-          description: "ABS, Airbags, Sicherheitsgurte",
-        },
-      ],
+        { name: "Sicherheitssysteme", description: "ABS, Airbags, Sicherheitsgurte" },
+      ]),
     },
     {
       name: "B196",
@@ -392,18 +195,13 @@ async function seedClasses() {
         { type: "PRACTICAL", mandatory_hours: 3, mins_per_hour: 90 },
         { type: "THEORY", mandatory_hours: 4, mins_per_hour: 90 },
       ],
-      chapters: [
-        {
-          name: "Leichtmotorradbedienung",
-          description: "Lenken, Bremsen für B196",
-        },
+      chapters: buildChapters([
+        // B196-Specific Zusatzstoff (4)
+        { name: "Leichtmotorradbedienung", description: "Lenken, Bremsen für B196" },
         { name: "Sicherheitsausrüstung", description: "Helm, Schutzkleidung" },
         { name: "Fahrtechniken B196", description: "Kurven, Geschwindigkeit" },
-        {
-          name: "Verkehrsregeln Motorrad",
-          description: "Spezifische Vorschriften",
-        },
-      ],
+        { name: "Verkehrsregeln Motorrad", description: "Spezifische Vorschriften" },
+      ]),
     },
     {
       name: "B197",
@@ -412,63 +210,17 @@ async function seedClasses() {
       is_active: true,
       training_details: [
         { type: "MANUAL_TRANSMISSION", mandatory_hours: 10, mins_per_hour: 0 },
-        { type: "MISSED_LESSON", mandatory_hours: 0, mins_per_hour: 0 },
         { type: "THEORY", mandatory_hours: 14, mins_per_hour: 0 },
         { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 0 },
         { type: "SPECIAL_RURAL", mandatory_hours: 5, mins_per_hour: 0 },
         { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 0 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 0 },
       ],
-      chapters: [
-        // Same as Class B
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
+      chapters: buildChapters([
+        // B197-Specific Zusatzstoff (2)
         { name: "Fahrzeugbedienung", description: "Lenken, Bremsen, Schalten" },
-        {
-          name: "Sicherheitssysteme",
-          description: "ABS, Airbags, Sicherheitsgurte",
-        },
-      ],
+        { name: "Sicherheitssysteme", description: "ABS, Airbags, Sicherheitsgurte" },
+      ]),
     },
     {
       name: "B96",
@@ -480,18 +232,13 @@ async function seedClasses() {
         { type: "PRACTICAL", mandatory_hours: 3, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
-        {
-          name: "Anhängerregelungen",
-          description: "Zulässige Massen, Vorschriften",
-        },
+      chapters: buildChapters([
+        // B96-Specific Zusatzstoff (4)
+        { name: "Anhängerregelungen", description: "Zulässige Massen, Vorschriften" },
         { name: "Ladungssicherung", description: "Sicherung von Anhängern" },
-        {
-          name: "Fahrtechniken Anhänger",
-          description: "Rückwärtsfahren, Kurven",
-        },
+        { name: "Fahrtechniken Anhänger", description: "Rückwärtsfahren, Kurven" },
         { name: "Fahrzeugtechnik Anhänger", description: "Kupplung, Bremsen" },
-      ],
+      ]),
     },
     {
       name: "BA",
@@ -505,59 +252,11 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Same as Class B
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
-        {
-          name: "Automatikbedienung",
-          description: "Automatikgetriebe, Bremsen",
-        },
-        {
-          name: "Sicherheitssysteme",
-          description: "ABS, Airbags, Sicherheitsgurte",
-        },
-      ],
+      chapters: buildChapters([
+        // BA-Specific Zusatzstoff (2)
+        { name: "Automatikbedienung", description: "Automatikgetriebe, Bremsen" },
+        { name: "Sicherheitssysteme", description: "ABS, Airbags, Sicherheitsgurte" },
+      ]),
     },
     {
       name: "BE",
@@ -571,19 +270,14 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 1, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
-        {
-          name: "Anhängerregelungen BE",
-          description: "Zulässige Massen, Vorschriften",
-        },
-        {
-          name: "Ladungssicherung BE",
-          description: "Sicherung schwerer Anhänger",
-        },
+      chapters: buildChapters([
+        // BE-Specific Zusatzstoff (5)
+        { name: "Anhängerregelungen BE", description: "Zulässige Massen, Vorschriften" },
+        { name: "Ladungssicherung BE", description: "Sicherung schwerer Anhänger" },
         { name: "Fahrtechniken BE", description: "Rückwärtsfahren, Kurven" },
         { name: "Fahrzeugtechnik BE", description: "Kupplung, Bremsen" },
         { name: "Sicherheitsvorschriften", description: "Anhängersicherheit" },
-      ],
+      ]),
     },
     {
       name: "BF17",
@@ -597,53 +291,11 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 3, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Same as Class B
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
+      chapters: buildChapters([
+        // BF17-Specific Zusatzstoff (2)
         { name: "Fahrzeugbedienung", description: "Lenken, Bremsen, Schalten" },
         { name: "Begleitetes Fahren", description: "Regeln für BF17" },
-      ],
+      ]),
     },
     {
       name: "BOTE",
@@ -652,23 +304,14 @@ async function seedClasses() {
       is_active: true,
       training_details: [
         { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
-        {
-          name: "Schifffahrtsrecht",
-          description: "Regeln auf Binnengewässern",
-        },
+      chapters: buildChapters([
+        { name: "Schifffahrtsrecht", description: "Regeln auf Binnengewässern" },
         { name: "Navigation", description: "Kartenlesen, Orientierung" },
-        {
-          name: "Sicherheitsausrüstung",
-          description: "Rettungswesten, Notfallausrüstung",
-        },
-        {
-          name: "Wetterkunde",
-          description: "Wetterbedingungen auf dem Wasser",
-        },
-      ],
+        { name: "Sicherheitsausrüstung", description: "Rettungswesten, Notfallausrüstung" },
+        { name: "Wetterkunde", description: "Wetterbedingungen auf dem Wasser" },
+      ], false),
     },
     {
       name: "BSP",
@@ -680,18 +323,12 @@ async function seedClasses() {
         { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
-      chapters: [
-        {
-          name: "Schifffahrtsrecht Binnen",
-          description: "Regeln für Binnengewässer",
-        },
+      chapters: buildChapters([
+        { name: "Schifffahrtsrecht Binnen", description: "Regeln für Binnengewässer" },
         { name: "Navigation Binnen", description: "Karten, Orientierung" },
-        {
-          name: "Sicherheitsausrüstung",
-          description: "Rettungswesten, Ausrüstung",
-        },
+        { name: "Sicherheitsausrüstung", description: "Rettungswesten, Ausrüstung" },
         { name: "Manövrieren", description: "Anlegen, Wenden" },
-      ],
+      ], false),
     },
     {
       name: "C",
@@ -705,60 +342,19 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 2, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (10)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        // Class C-Specific (10)
+      chapters: buildChapters([
+        // Class C-Specific Zusatzstoff (10)
         { name: "LKW-Bedienung", description: "Lenken, Bremsen, Schalten" },
         { name: "Ladungssicherung", description: "Sicherung schwerer Ladung" },
         { name: "Fahrphysik LKW", description: "Gewicht, Schwerpunkt" },
         { name: "LKW-Wartung", description: "Technische Inspektion" },
-        {
-          name: "Sicherheitsvorschriften",
-          description: "Arbeitsschutz, Vorschriften",
-        },
+        { name: "Sicherheitsvorschriften", description: "Arbeitsschutz, Vorschriften" },
         { name: "Fahrstreckenplanung", description: "Routen, Pausen" },
         { name: "Gefahrgutgrundlagen", description: "Einführung Gefahrgut" },
         { name: "LKW-Manöver", description: "Rückwärtsfahren, Anlegen" },
-        {
-          name: "Wirtschaftliches Fahren",
-          description: "Kraftstoffeinsparung",
-        },
+        { name: "Wirtschaftliches Fahren", description: "Kraftstoffeinsparung" },
         { name: "Berufskraftfahrer", description: "Rechte und Pflichten" },
-      ],
+      ]),
     },
     {
       name: "C1",
@@ -772,53 +368,15 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 1, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (10)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        // C1-Specific (6)
+      chapters: buildChapters([
+        // C1-Specific Zusatzstoff (6)
         { name: "LKW-Bedienung C1", description: "Lenken, Bremsen für 7,5 t" },
-        {
-          name: "Ladungssicherung C1",
-          description: "Sicherung mittlerer Ladung",
-        },
+        { name: "Ladungssicherung C1", description: "Sicherung mittlerer Ladung" },
         { name: "Fahrphysik C1", description: "Gewicht, Schwerpunkt" },
         { name: "LKW-Wartung C1", description: "Technische Inspektion" },
         { name: "Sicherheitsvorschriften", description: "Arbeitsschutz" },
         { name: "Fahrstreckenplanung", description: "Routen, Pausen" },
-      ],
+      ]),
     },
     {
       name: "C1E",
@@ -831,43 +389,13 @@ async function seedClasses() {
         { type: "SPECIAL_HIGHWAY", mandatory_hours: 2, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (8)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        // C1E-Specific (4)
+      chapters: buildChapters([
+        // C1E-Specific Zusatzstoff (4)
         { name: "Anhängerbedienung C1E", description: "Kuppeln, Bremsen" },
-        {
-          name: "Ladungssicherung C1E",
-          description: "Sicherung Anhängerladung",
-        },
+        { name: "Ladungssicherung C1E", description: "Sicherung Anhängerladung" },
         { name: "Fahrtechniken C1E", description: "Rückwärtsfahren, Kurven" },
         { name: "Sicherheitsvorschriften", description: "Anhängersicherheit" },
-      ],
+      ]),
     },
     {
       name: "CE",
@@ -880,56 +408,15 @@ async function seedClasses() {
         { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (10)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        // CE-Specific (6)
+      chapters: buildChapters([
+        // CE-Specific Zusatzstoff (6)
         { name: "Anhängerbedienung CE", description: "Kuppeln, Bremsen" },
-        {
-          name: "Ladungssicherung CE",
-          description: "Sicherung schwerer Ladung",
-        },
+        { name: "Ladungssicherung CE", description: "Sicherung schwerer Ladung" },
         { name: "Fahrtechniken CE", description: "Rückwärtsfahren, Kurven" },
         { name: "Fahrzeugtechnik CE", description: "Anhängerwartung" },
-        {
-          name: "Sicherheitsvorschriften",
-          description: "Berufskraftfahrerpflichten",
-        },
+        { name: "Sicherheitsvorschriften", description: "Berufskraftfahrerpflichten" },
         { name: "Fahrstreckenplanung", description: "Routen, Pausen" },
-      ],
+      ]),
     },
     {
       name: "D",
@@ -943,66 +430,19 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 2, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (10)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        // D-Specific (10)
+      chapters: buildChapters([
+        // D-Specific Zusatzstoff (10)
         { name: "Busbedienung", description: "Lenken, Bremsen, Türen" },
-        {
-          name: "Passagiersicherheit",
-          description: "Sicherheitsgurte, Notausgänge",
-        },
+        { name: "Passagiersicherheit", description: "Sicherheitsgurte, Notausgänge" },
         { name: "Fahrphysik Bus", description: "Gewicht, Schwerpunkt" },
         { name: "Buswartung", description: "Technische Inspektion" },
-        {
-          name: "Fahrgastvorschriften",
-          description: "Verhalten, Kommunikation",
-        },
+        { name: "Fahrgastvorschriften", description: "Verhalten, Kommunikation" },
         { name: "Fahrstreckenplanung", description: "Routen, Fahrpläne" },
-        {
-          name: "Sicherheitsvorschriften",
-          description: "Arbeitsschutz, Vorschriften",
-        },
+        { name: "Sicherheitsvorschriften", description: "Arbeitsschutz, Vorschriften" },
         { name: "Busmanöver", description: "Rückwärtsfahren, Anlegen" },
-        {
-          name: "Wirtschaftliches Fahren",
-          description: "Kraftstoffeinsparung",
-        },
+        { name: "Wirtschaftliches Fahren", description: "Kraftstoffeinsparung" },
         { name: "Berufskraftfahrer", description: "Rechte und Pflichten" },
-      ],
+      ]),
     },
     {
       name: "D-A1/A3",
@@ -1011,13 +451,13 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 4, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Luftfahrtrecht", description: "Drohnenvorschriften" },
         { name: "Sicherheitsregeln", description: "Flugsicherheit" },
         { name: "Drohnenbedienung", description: "Steuerung, Funktionen" },
-      ],
+      ], false),
     },
     {
       name: "D-A2",
@@ -1026,14 +466,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 6, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Luftfahrtrecht A2", description: "Erweiterte Vorschriften" },
         { name: "Sicherheitsregeln A2", description: "Flugsicherheit" },
         { name: "Drohnenbedienung A2", description: "Steuerung, Funktionen" },
         { name: "Flugplanung", description: "Routen, Einschränkungen" },
-      ],
+      ], false),
     },
     {
       name: "D1",
@@ -1047,53 +487,15 @@ async function seedClasses() {
         { type: "SPECIAL_NIGHT", mandatory_hours: 1, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (10)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        // D1-Specific (6)
+      chapters: buildChapters([
+        // D1-Specific Zusatzstoff (6)
         { name: "Kleinbusbedienung", description: "Lenken, Bremsen" },
         { name: "Passagiersicherheit D1", description: "Sicherheitsgurte" },
         { name: "Fahrphysik D1", description: "Gewicht, Schwerpunkt" },
         { name: "Kleinbuswartung", description: "Technische Inspektion" },
-        {
-          name: "Fahrgastvorschriften",
-          description: "Verhalten, Kommunikation",
-        },
+        { name: "Fahrgastvorschriften", description: "Verhalten, Kommunikation" },
         { name: "Fahrstreckenplanung", description: "Routen, Fahrpläne" },
-      ],
+      ]),
     },
     {
       name: "D1E",
@@ -1106,43 +508,13 @@ async function seedClasses() {
         { type: "SPECIAL_HIGHWAY", mandatory_hours: 2, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (8)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        // D1E-Specific (4)
+      chapters: buildChapters([
+        // D1E-Specific Zusatzstoff (4)
         { name: "Anhängerbedienung D1E", description: "Kuppeln, Bremsen" },
-        {
-          name: "Ladungssicherung D1E",
-          description: "Sicherung Anhängerladung",
-        },
+        { name: "Ladungssicherung D1E", description: "Sicherung Anhängerladung" },
         { name: "Fahrtechniken D1E", description: "Rückwärtsfahren, Kurven" },
         { name: "Sicherheitsvorschriften", description: "Anhängersicherheit" },
-      ],
+      ]),
     },
     {
       name: "DE",
@@ -1155,56 +527,15 @@ async function seedClasses() {
         { type: "SPECIAL_HIGHWAY", mandatory_hours: 4, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (10)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        // DE-Specific (6)
+      chapters: buildChapters([
+        // DE-Specific Zusatzstoff (6)
         { name: "Anhängerbedienung DE", description: "Kuppeln, Bremsen" },
-        {
-          name: "Ladungssicherung DE",
-          description: "Sicherung schwerer Ladung",
-        },
+        { name: "Ladungssicherung DE", description: "Sicherung schwerer Ladung" },
         { name: "Fahrtechniken DE", description: "Rückwärtsfahren, Kurven" },
         { name: "Fahrzeugtechnik DE", description: "Anhängerwartung" },
-        {
-          name: "Sicherheitsvorschriften",
-          description: "Berufskraftfahrerpflichten",
-        },
+        { name: "Sicherheitsvorschriften", description: "Berufskraftfahrerpflichten" },
         { name: "Fahrstreckenplanung", description: "Routen, Pausen" },
-      ],
+      ]),
     },
     {
       name: "ECO",
@@ -1213,17 +544,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
-        {
-          name: "Kraftstoffeffizienz",
-          description: "Fahrtechniken zur Einsparung",
-        },
+      chapters: buildChapters([
+        { name: "Kraftstoffeffizienz", description: "Fahrtechniken zur Einsparung" },
         { name: "Fahrzeugwartung", description: "Technik für Ökofahren" },
         { name: "Verkehrsplanung", description: "Routenoptimierung" },
         { name: "Umweltvorschriften", description: "Emissionsregeln" },
-      ],
+      ], false),
     },
     {
       name: "EH",
@@ -1231,15 +559,12 @@ async function seedClasses() {
       category: "Seminar",
       is_active: true,
       training_details: [{ type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 }],
-      chapters: [
-        {
-          name: "Grundlagen Erste Hilfe",
-          description: "Lebensrettende Maßnahmen",
-        },
+      chapters: buildChapters([
+        { name: "Grundlagen Erste Hilfe", description: "Lebensrettende Maßnahmen" },
         { name: "Wundversorgung", description: "Verbände, Blutstillung" },
         { name: "Notruf", description: "Verhalten bei Notfällen" },
         { name: "Reanimation", description: "Herz-Lungen-Wiederbelebung" },
-      ],
+      ], false),
     },
     {
       name: "ERDB.",
@@ -1248,17 +573,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 4, mins_per_hour: 45 },
       ],
-      chapters: [
-        {
-          name: "Maschinenbedienung",
-          description: "Grundlagen Bagger, Radlader",
-        },
+      chapters: buildChapters([
+        { name: "Maschinenbedienung", description: "Grundlagen Bagger, Radlader" },
         { name: "Sicherheitsvorschriften", description: "Arbeitsschutz" },
         { name: "Wartung", description: "Technische Inspektion" },
         { name: "Baustellenregeln", description: "Verhalten auf Baustellen" },
-      ],
+      ], false),
     },
     {
       name: "FES",
@@ -1267,14 +589,14 @@ async function seedClasses() {
       is_active: true,
       training_details: [
         { type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "OBSERVATION", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Einführung FES", description: "Ziele des Seminars" },
         { name: "Verkehrspsychologie", description: "Fahrverhalten, Risiken" },
         { name: "Verkehrssicherheit", description: "Defensives Fahren" },
         { name: "Gruppenarbeit", description: "Diskussion, Fallstudien" },
-      ],
+      ], false),
     },
     {
       name: "GQC",
@@ -1283,20 +605,17 @@ async function seedClasses() {
       is_active: true,
       training_details: [
         { type: "THEORY", mandatory_hours: 35, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 5, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Verkehrsrecht LKW", description: "Berufskraftfahrerrecht" },
         { name: "Sicherheitsvorschriften", description: "Arbeitsschutz" },
         { name: "Ladungssicherung", description: "Techniken und Vorschriften" },
         { name: "Fahrphysik", description: "Gewicht, Schwerpunkt" },
-        {
-          name: "Wirtschaftliches Fahren",
-          description: "Kraftstoffeinsparung",
-        },
+        { name: "Wirtschaftliches Fahren", description: "Kraftstoffeinsparung" },
         { name: "Fahrstreckenplanung", description: "Routen, Pausen" },
         { name: "Fahrzeugtechnik", description: "Wartung, Inspektion" },
-      ],
+      ], false),
     },
     {
       name: "GWD",
@@ -1305,23 +624,17 @@ async function seedClasses() {
       is_active: true,
       training_details: [
         { type: "THEORY", mandatory_hours: 35, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 5, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Verkehrsrecht Bus", description: "Berufskraftfahrerrecht" },
         { name: "Passagiersicherheit", description: "Sicherheitsvorkehrungen" },
-        {
-          name: "Fahrgastvorschriften",
-          description: "Kommunikation, Verhalten",
-        },
+        { name: "Fahrgastvorschriften", description: "Kommunikation, Verhalten" },
         { name: "Fahrphysik", description: "Gewicht, Schwerpunkt" },
-        {
-          name: "Wirtschaftliches Fahren",
-          description: "Kraftstoffeinsparung",
-        },
+        { name: "Wirtschaftliches Fahren", description: "Kraftstoffeinsparung" },
         { name: "Fahrstreckenplanung", description: "Routen, Fahrpläne" },
         { name: "Fahrzeugtechnik", description: "Wartung, Inspektion" },
-      ],
+      ], false),
     },
     {
       name: "HUBA.",
@@ -1330,14 +643,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 4, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Hebebühnenbedienung", description: "Grundlagen, Steuerung" },
         { name: "Sicherheitsvorschriften", description: "Arbeitsschutz" },
         { name: "Wartung", description: "Technische Inspektion" },
         { name: "Arbeitsregeln", description: "Verhalten bei Hebebühnen" },
-      ],
+      ], false),
     },
     {
       name: "L",
@@ -1349,57 +662,11 @@ async function seedClasses() {
         { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (12)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
-        // L-Specific (2)
+      chapters: buildChapters([
+        // L-Specific Zusatzstoff (2)
         { name: "Traktorbedienung", description: "Lenken, Bremsen" },
-        {
-          name: "Landwirtschaftsregeln",
-          description: "Vorschriften für Traktoren",
-        },
-      ],
+        { name: "Landwirtschaftsregeln", description: "Vorschriften für Traktoren" },
+      ]),
     },
     {
       name: "LADE",
@@ -1408,14 +675,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 3, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 3, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Ladebedienung", description: "Grundlagen, Steuerung" },
         { name: "Sicherheitsvorschriften", description: "Arbeitsschutz" },
         { name: "Wartung", description: "Technische Inspektion" },
         { name: "Ladevorschriften", description: "Regeln für Ladung" },
-      ],
+      ], false),
     },
     {
       name: "LASI.",
@@ -1424,17 +691,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 14, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 2, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Ladungssicherung", description: "Techniken, Vorschriften" },
         { name: "Sicherheitsausrüstung", description: "Gurte, Netze" },
         { name: "Verpackungsvorschriften", description: "Ladeeinheiten" },
-        {
-          name: "Unfallmaßnahmen",
-          description: "Verhalten bei Ladungsverlust",
-        },
-      ],
+        { name: "Unfallmaßnahmen", description: "Verhalten bei Ladungsverlust" },
+      ], false),
     },
     {
       name: "LRC",
@@ -1443,14 +707,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Funkrecht", description: "Vorschriften für Funk" },
         { name: "Funktechnik", description: "Bedienung Funkgeräte" },
         { name: "Notfallkommunikation", description: "Notrufe, Prozeduren" },
         { name: "Navigation", description: "Funkunterstützte Navigation" },
-      ],
+      ], false),
     },
     {
       name: "MO",
@@ -1462,57 +726,11 @@ async function seedClasses() {
         { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (12)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
-        // MO-Specific (2)
+      chapters: buildChapters([
+        // MO-Specific Zusatzstoff (2)
         { name: "Mofabedienung", description: "Lenken, Bremsen" },
-        {
-          name: "Sicherheitsausrüstung MO",
-          description: "Helm, Schutzkleidung",
-        },
-      ],
+        { name: "Sicherheitsausrüstung MO", description: "Helm, Schutzkleidung" },
+      ]),
     },
     {
       name: "MPU",
@@ -1521,14 +739,14 @@ async function seedClasses() {
       is_active: true,
       training_details: [
         { type: "THEORY", mandatory_hours: 10, mins_per_hour: 90 },
-        { type: "OBSERVATION", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Einführung MPU", description: "Ziele der Untersuchung" },
         { name: "Verkehrspsychologie", description: "Verhalten, Risiken" },
         { name: "Vorbereitung MPU", description: "Fragen, Tests" },
         { name: "Verkehrsrecht", description: "Relevante Gesetze" },
-      ],
+      ], false),
     },
     {
       name: "PERFI",
@@ -1537,17 +755,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 35, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 5, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 5, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Fortgeschrittene Fahrtechniken", description: "Optimierung" },
         { name: "Sicherheitsvorschriften", description: "Erweiterte Regeln" },
         { name: "Fahrphysik", description: "Dynamik, Schwerpunkt" },
-        {
-          name: "Wirtschaftliches Fahren",
-          description: "Kraftstoffeinsparung",
-        },
-      ],
+        { name: "Wirtschaftliches Fahren", description: "Kraftstoffeinsparung" },
+      ], false),
     },
     {
       name: "S",
@@ -1556,12 +771,12 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 4, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Grundlagen Sonstiges", description: "Allgemeine Schulung" },
         { name: "Sicherheitsregeln", description: "Grundlegende Vorschriften" },
-      ],
+      ], false),
     },
     {
       name: "SBF-B",
@@ -1573,18 +788,12 @@ async function seedClasses() {
         { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 90 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
-      chapters: [
-        {
-          name: "Schifffahrtsrecht Binnen",
-          description: "Regeln für Binnengewässer",
-        },
+      chapters: buildChapters([
+        { name: "Schifffahrtsrecht Binnen", description: "Regeln für Binnengewässer" },
         { name: "Navigation Binnen", description: "Karten, Orientierung" },
-        {
-          name: "Sicherheitsausrüstung",
-          description: "Rettungswesten, Ausrüstung",
-        },
+        { name: "Sicherheitsausrüstung", description: "Rettungswesten, Ausrüstung" },
         { name: "Manövrieren", description: "Anlegen, Wenden" },
-      ],
+      ], false),
     },
     {
       name: "SBFS",
@@ -1596,15 +805,12 @@ async function seedClasses() {
         { type: "PRACTICAL", mandatory_hours: 2, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 0, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Schifffahrtsrecht See", description: "Regeln für See" },
         { name: "Navigation See", description: "Karten, GPS" },
-        {
-          name: "Sicherheitsausrüstung",
-          description: "Rettungswesten, Ausrüstung",
-        },
+        { name: "Sicherheitsausrüstung", description: "Rettungswesten, Ausrüstung" },
         { name: "Manövrieren See", description: "Anlegen, Wenden" },
-      ],
+      ], false),
     },
     {
       name: "SON",
@@ -1613,12 +819,12 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 4, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Grundlagen Sonstiges", description: "Allgemeine Schulung" },
         { name: "Sicherheitsregeln", description: "Grundlegende Vorschriften" },
-      ],
+      ], false),
     },
     {
       name: "SRC",
@@ -1627,13 +833,13 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Funkrecht", description: "Vorschriften für Funk" },
         { name: "Funktechnik", description: "Bedienung Funkgeräte" },
         { name: "Notfallkommunikation", description: "Notrufe, Prozeduren" },
-      ],
+      ], false),
     },
     {
       name: "STAP.",
@@ -1642,14 +848,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 12, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 4, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 4, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Staplerbedienung", description: "Grundlagen, Steuerung" },
         { name: "Sicherheitsvorschriften", description: "Arbeitsschutz" },
         { name: "Wartung", description: "Technische Inspektion" },
         { name: "Ladevorschriften", description: "Regeln für Paletten" },
-      ],
+      ], false),
     },
     {
       name: "T",
@@ -1661,54 +867,11 @@ async function seedClasses() {
         { type: "PRACTICAL", mandatory_hours: 3, mins_per_hour: 45 },
         { type: "BASIC_DRIVING_TASK", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
-        // Basic (12)
-        {
-          name: "Persönliche Voraussetzungen",
-          description: "Fitness, Alkohol, Drogen",
-        },
-        {
-          name: "Risikofaktoren",
-          description: "Ablenkung, Müdigkeit, Risikobewertung",
-        },
-        {
-          name: "Verkehrsrecht",
-          description: "Gesetze, Haftung, Versicherung",
-        },
-        {
-          name: "Verkehrszeichen",
-          description: "Warn-, Vorschrift-, Hinweiszeichen",
-        },
-        { name: "Vorfahrtsregeln", description: "Kreuzungen, Vorfahrtstraßen" },
-        {
-          name: "Geschwindigkeit und Abstand",
-          description: "Tempolimits, Sicherheitsabstand",
-        },
-        {
-          name: "Andere Verkehrsteilnehmer",
-          description: "Fußgänger, Radfahrer, Einsatzfahrzeuge",
-        },
-        {
-          name: "Fahrtechniken",
-          description: "Überholen, Abbiegen, Spurwechsel",
-        },
-        { name: "Fahrzeugtechnik", description: "Bremsen, Reifen, Lichter" },
-        {
-          name: "Umweltbewusstes Fahren",
-          description: "Kraftstoffeffizienz, Emissionen",
-        },
-        {
-          name: "Unfallverhalten",
-          description: "Erste Hilfe, Unfallsicherung",
-        },
-        {
-          name: "Besondere Situationen",
-          description: "Nacht, Regen, Autobahn",
-        },
-        // T-Specific (2)
+      chapters: buildChapters([
+        // T-Specific Zusatzstoff (2)
         { name: "Traktorbedienung T", description: "Lenken, Bremsen" },
         { name: "Anhänger Traktor", description: "Vorschriften für Anhänger" },
-      ],
+      ]),
     },
     {
       name: "UBI",
@@ -1717,14 +880,14 @@ async function seedClasses() {
       is_active: false,
       training_details: [
         { type: "THEORY", mandatory_hours: 8, mins_per_hour: 90 },
-        { type: "PRACTICAL_EXERCISE", mandatory_hours: 1, mins_per_hour: 45 },
+        { type: "PRACTICAL", mandatory_hours: 1, mins_per_hour: 45 },
       ],
-      chapters: [
+      chapters: buildChapters([
         { name: "Funkrecht", description: "Vorschriften für UKW-Funk" },
         { name: "Funktechnik", description: "Bedienung von Funkgeräten" },
         { name: "Notfallkommunikation", description: "Notrufe, Prozeduren" },
         { name: "Navigation", description: "Funkunterstützte Navigation" },
-      ],
+      ], false),
     },
   ];
 
@@ -1766,6 +929,8 @@ async function seedClasses() {
             where: { id: existingChapter.id },
             data: {
               description: chapterData.description,
+              type: chapterData.type,
+              topic_number: chapterData.topic_number,
               classes: { connect: { id: existingClass.id } },
             },
           });
@@ -1775,6 +940,8 @@ async function seedClasses() {
             data: {
               name: chapterData.name,
               description: chapterData.description,
+              type: chapterData.type,
+              topic_number: chapterData.topic_number,
               classes: { connect: { id: existingClass.id } },
             },
           });
@@ -1810,6 +977,8 @@ async function seedClasses() {
           await prisma.chapter.update({
             where: { id: existingChapter.id },
             data: {
+              type: chapterData.type,
+              topic_number: chapterData.topic_number,
               classes: { connect: { id: newClass.id } },
             },
           });
@@ -1819,6 +988,8 @@ async function seedClasses() {
             data: {
               name: chapterData.name,
               description: chapterData.description,
+              type: chapterData.type,
+              topic_number: chapterData.topic_number,
               classes: { connect: { id: newClass.id } },
             },
           });

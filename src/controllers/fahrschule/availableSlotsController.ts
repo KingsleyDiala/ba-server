@@ -5,7 +5,7 @@ import {
   getAvailableSlotsForRange,
 } from "@/services/db/fahrschule/availableSlots.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
-import { addDays } from "date-fns";
+import { addDays, startOfDay } from "date-fns";
 
 /**
  * Get available slots for a specific date
@@ -30,9 +30,15 @@ const getAvailableSlots: RequestHandler = asyncHandler(async (req, res, next) =>
       return;
     }
 
+    // Parse a YYYY-MM-DD string as local midnight (not UTC) to avoid timezone shift
+    const parseLocalDate = (dateStr: string): Date => {
+      const [year, month, day] = dateStr.split("-").map(Number);
+      return startOfDay(new Date(year!, month! - 1, day!));
+    };
+
     // If specific date is provided, return slots for that date
     if (date) {
-      const targetDate = new Date(date as string);
+      const targetDate = parseLocalDate(date as string);
       const slots = await getAvailableSlotsForDate(instructorId, targetDate);
 
       res.status(200).json({
@@ -46,8 +52,10 @@ const getAvailableSlots: RequestHandler = asyncHandler(async (req, res, next) =>
     }
 
     // If date range is provided, return slots for the range
-    const startDate = start_date ? new Date(start_date as string) : new Date();
-    const endDate = end_date ? new Date(end_date as string) : addDays(new Date(), 14); // Default to 2 weeks
+    const startDate = start_date ? parseLocalDate(start_date as string) : startOfDay(new Date());
+    const endDate = end_date
+      ? parseLocalDate(end_date as string)
+      : startOfDay(addDays(new Date(), 14));
 
     const { days, settings } = await getAvailableSlotsForRange(instructorId, startDate, endDate);
 

@@ -270,7 +270,7 @@ export async function stopImapIdle(emailAccountId: string): Promise<void> {
     try {
       connection.isActive = false;
       await connection.client.logout();
-      logger.info(`[IMAP IDLE] Stopped for account ${emailAccountId}`);
+      logger.debug(`[IMAP IDLE] Stopped for account ${emailAccountId}`);
     } catch (error) {
       logger.error(`[IMAP IDLE] Error stopping for ${emailAccountId}`, error as Error);
     } finally {
@@ -303,11 +303,11 @@ export async function startIdleForAllAccounts(): Promise<void> {
     });
 
     if (accounts.length === 0) {
-      logger.info("[IMAP IDLE] No active email accounts found");
+      logger.debug("[IMAP IDLE] No active email accounts found");
       return;
     }
 
-    logger.info(`[IMAP IDLE] Starting for ${accounts.length} accounts`);
+    logger.debug(`[IMAP IDLE] Starting for ${accounts.length} accounts`);
 
     // Start IDLE for each account (in parallel)
     const results = await Promise.allSettled(accounts.map(account => startImapIdle(account.id)));
@@ -332,7 +332,7 @@ export async function startIdleForAllAccounts(): Promise<void> {
  * Call this during graceful shutdown
  */
 export async function stopIdleForAllAccounts(): Promise<void> {
-  logger.info(`[IMAP IDLE] Stopping for ${activeConnections.size} accounts`);
+  logger.debug(`[IMAP IDLE] Stopping for ${activeConnections.size} accounts`);
 
   const stopPromises = Array.from(activeConnections.keys()).map(accountId =>
     stopImapIdle(accountId)
@@ -340,7 +340,7 @@ export async function stopIdleForAllAccounts(): Promise<void> {
 
   await Promise.allSettled(stopPromises);
 
-  logger.info("[IMAP IDLE] All connections stopped");
+  logger.debug("[IMAP IDLE] All connections stopped");
 }
 
 /**

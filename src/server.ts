@@ -16,13 +16,12 @@ const port = env.PORT || 8000;
 
 if (process.env.NODE_ENV !== "test") {
   const server = app.listen(port, async () => {
-    logger.info(`Server running and listening on port ${port}`);
-    logger.info(`API Docs: http://localhost:${port}/api-docs`);
+    logger.info(`Server running on port ${port} — API Docs: http://localhost:${port}/api-docs`);
 
     // Initialize system data first (non-blocking)
     initializeSystemData()
       .then(() => {
-        logger.info("System initialization completed");
+        logger.debug("System initialization completed");
         // Start cron jobs after system initialization
         startAllJobs();
         // Start IMAP IDLE for all active email accounts
@@ -68,7 +67,7 @@ if (process.env.NODE_ENV !== "test") {
       .catch(error => logger.error("Error stopping IMAP IDLE connections", error as Error))
       .finally(() => {
         server.close(() => {
-          logger.info("Server closed");
+          logger.debug("Server closed");
           process.exit(0);
         });
       });

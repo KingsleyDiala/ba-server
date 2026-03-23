@@ -89,7 +89,7 @@ export function startBookingRequestExpirationJob(): void {
     name: "booking-request-expiration",
   });
 
-  logger.info("Booking request expiration job started");
+  logger.debug("Booking request expiration job started");
 }
 
 /**
@@ -99,7 +99,7 @@ export function stopBookingRequestExpirationJob(): void {
   const task = cron.getTasks().get("booking-request-expiration");
   if (task) {
     task.stop();
-    logger.info("Booking request expiration job stopped");
+    logger.debug("Booking request expiration job stopped");
   }
 }
 

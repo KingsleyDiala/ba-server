@@ -102,16 +102,9 @@ const SKILL_NAME_KEYS: Record<TrainingHoursType, string> = {
   SPECIAL_NIGHT: "student.progress.skillNames.nightDriving",
   SIMULATOR: "student.progress.skillNames.simulator",
   BASIC_DRIVING_TASK: "student.progress.skillNames.basicDrivingTask",
-  PRACTICE_TYPE1: "student.progress.skillNames.practiceType1",
-  PRACTICE_TYPE2: "student.progress.skillNames.practiceType2",
   MANUAL_TRANSMISSION: "student.progress.skillNames.manualTransmission",
   MANUAL_COMPETENCY: "student.progress.skillNames.manualCompetency",
-  TEST_DRIVE: "student.progress.skillNames.testDrive",
-  OBSERVATION: "student.progress.skillNames.observation",
-  PRACTICAL_EXERCISE: "student.progress.skillNames.practicalExercise",
   EXAM_DRIVE: "student.progress.skillNames.examDrive",
-  OTHER: "student.progress.skillNames.other",
-  MISSED_LESSON: "student.progress.skillNames.missedLesson",
 };
 
 /** Milestone hour thresholds */

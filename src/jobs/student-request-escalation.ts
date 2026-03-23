@@ -89,7 +89,7 @@ export function startStudentRequestEscalationJob(): void {
     name: "student-request-escalation",
   });
 
-  logger.info("Student request escalation job started");
+  logger.debug("Student request escalation job started");
 }
 
 /**
@@ -99,7 +99,7 @@ export function stopStudentRequestEscalationJob(): void {
   const task = cron.getTasks().get("student-request-escalation");
   if (task) {
     task.stop();
-    logger.info("Student request escalation job stopped");
+    logger.debug("Student request escalation job stopped");
   }
 }
 

@@ -1,0 +1,11 @@
+[build]
+builder = "nixpacks"
+buildCommand = "pnpm install && pnpm prisma generate && pnpm build"
+
+[deploy]
+startCommand = "pnpm prisma db push --skip-generate && pnpm start"
+healthcheckPath = "/api/v1/health"
+healthcheckTimeout = 120
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3
+numReplicas = 1
