@@ -53,6 +53,9 @@ const mockPrisma = {
     create: jest.fn(),
     deleteMany: jest.fn(),
   },
+  companySettings: {
+    findFirst: jest.fn().mockResolvedValue({ prices_include_tax: false, default_tax_rate: 19 }),
+  },
   $transaction: jest.fn(callback => callback(mockPrisma)),
 };
 
