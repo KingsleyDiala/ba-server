@@ -42,7 +42,7 @@ import {
 // Contact Form
 import {
   submitContactForm,
-  // getContactRecipientEmail, // TODO: uncomment when email templates are ready
+  getContactRecipientEmail,
   getAllSubmissions,
   markSubmissionAsRead,
 } from "@/services/db/fahrschule/contact-form-service.js";
@@ -55,6 +55,7 @@ import {
   reviewLead,
   sendPaymentLink,
   markPaymentCompleted,
+  createStudentFromLead,
 } from "@/services/db/fahrschule/registration-lead-service.js";
 
 // Website Settings
@@ -65,6 +66,31 @@ import {
 
 // Prisma for public data queries
 import prisma from "@/prismaClient.js";
+
+// Email templates & service
+import { getEmailCompanyData, sendEmail } from "@/templates/email/email-service.js";
+import {
+  contactFormNotificationEmail,
+  contactFormNotificationEmailPlainText,
+} from "@/templates/email/contact-form-notification.js";
+import {
+  registrationLeadConfirmationEmail,
+  registrationLeadConfirmationEmailPlainText,
+} from "@/templates/email/registration-lead-confirmation.js";
+import {
+  registrationLeadAdminNotificationEmail,
+  registrationLeadAdminNotificationEmailPlainText,
+} from "@/templates/email/registration-lead-admin-notification.js";
+import {
+  registrationPaymentLinkEmail,
+  registrationPaymentLinkEmailPlainText,
+} from "@/templates/email/registration-payment-link.js";
+import {
+  registrationLeadRejectionEmail,
+  registrationLeadRejectionEmailPlainText,
+} from "@/templates/email/registration-lead-rejection.js";
+import { env } from "@/config/env.js";
+import { logger } from "@/utils/logger.js";
 
 // ============================================================
 // PUBLIC ENDPOINTS (no auth)
@@ -279,9 +305,44 @@ export const submitPublicContactForm: RequestHandler = asyncHandler(async (req, 
       ip_address: req.ip,
     });
 
-    // TODO: Send email notification via Resend
-    // const recipientEmail = await getContactRecipientEmail(req.body.branch_id);
-    // This will be implemented when we create the email templates
+    // Send contact form notification email to admin
+    try {
+      const recipientEmail = await getContactRecipientEmail(req.body.branch_id);
+      if (recipientEmail) {
+        const companyData = await getEmailCompanyData();
+
+        // Resolve branch name if branch_id is provided
+        let branchName: string | null = null;
+        if (req.body.branch_id) {
+          const branch = await prisma.branch.findUnique({
+            where: { id: req.body.branch_id },
+            select: { name: true },
+          });
+          branchName = branch?.name ?? null;
+        }
+
+        const emailData = {
+          name: req.body.name,
+          email: req.body.email,
+          phone: req.body.phone ?? null,
+          subject: req.body.subject ?? null,
+          message: req.body.message,
+          branchName,
+        };
+
+        const html = contactFormNotificationEmail(emailData, companyData);
+        const text = contactFormNotificationEmailPlainText(emailData, companyData);
+
+        await sendEmail({
+          to: recipientEmail,
+          subject: `Neue Kontaktanfrage von ${req.body.name}`,
+          html,
+          text,
+        });
+      }
+    } catch (emailError) {
+      logger.error("Failed to send contact form notification email", emailError as Error);
+    }
 
     res.status(201).json({
       data: { id: submission.id },
@@ -303,8 +364,97 @@ export const submitPublicRegistration: RequestHandler = asyncHandler(async (req,
       ip_address: req.ip,
     });
 
-    // TODO: Send confirmation email to applicant
-    // TODO: Send notification email to admin
+    // Send emails asynchronously (don't block the response)
+    try {
+      const companyData = await getEmailCompanyData();
+
+      // Resolve class and branch names if IDs are provided
+      let className: string | null = null;
+      let branchName: string | null = null;
+
+      if (req.body.class_id) {
+        const cls = await prisma.class.findUnique({
+          where: { id: req.body.class_id },
+          select: { name: true },
+        });
+        className = cls?.name ?? null;
+      }
+      if (req.body.branch_id) {
+        const branch = await prisma.branch.findUnique({
+          where: { id: req.body.branch_id },
+          select: { name: true },
+        });
+        branchName = branch?.name ?? null;
+      }
+
+      // 1. Send confirmation email to applicant
+      const confirmationHtml = registrationLeadConfirmationEmail(
+        { firstName: req.body.first_name },
+        companyData
+      );
+      const confirmationText = registrationLeadConfirmationEmailPlainText(
+        { firstName: req.body.first_name },
+        companyData
+      );
+
+      await sendEmail({
+        to: req.body.email,
+        subject: `Ihre Anmeldung bei ${companyData.companyName}`,
+        html: confirmationHtml,
+        text: confirmationText,
+      });
+
+      // 2. Send notification email to admin
+      const adminEmail = companyData.companyEmail;
+      if (adminEmail) {
+        // Build the full address if available
+        const addressParts = [req.body.address, req.body.postcode, req.body.city]
+          .filter(Boolean)
+          .join(", ");
+
+        const adminDashboardUrl = `${env.CLIENT_URL}/website/leads`;
+
+        const adminHtml = registrationLeadAdminNotificationEmail(
+          {
+            firstName: req.body.first_name,
+            lastName: req.body.last_name,
+            email: req.body.email,
+            phone: req.body.phone,
+            birthday: req.body.birthday ?? null,
+            address: addressParts || null,
+            className,
+            branchName,
+            message: req.body.message ?? null,
+            adminDashboardUrl,
+          },
+          companyData
+        );
+        const adminText = registrationLeadAdminNotificationEmailPlainText(
+          {
+            firstName: req.body.first_name,
+            lastName: req.body.last_name,
+            email: req.body.email,
+            phone: req.body.phone,
+            birthday: req.body.birthday ?? null,
+            address: addressParts || null,
+            className,
+            branchName,
+            message: req.body.message ?? null,
+            adminDashboardUrl,
+          },
+          companyData
+        );
+
+        await sendEmail({
+          to: adminEmail,
+          subject: `Neue Online-Anmeldung: ${req.body.first_name} ${req.body.last_name}`,
+          html: adminHtml,
+          text: adminText,
+        });
+      }
+    } catch (emailError) {
+      logger.error("Failed to send registration emails", emailError as Error);
+    }
 
     res.status(201).json({
       data: { id: lead.id },
@@ -570,6 +720,30 @@ export const reviewAdminLead: RequestHandler = asyncHandler(async (req, res, nex
       rejection_reason: req.body.rejection_reason,
     });
 
+    // Send rejection email if status is REJECTED
+    if (req.body.status === "REJECTED") {
+      try {
+        const companyData = await getEmailCompanyData();
+
+        const emailData = {
+          firstName: lead.first_name,
+          rejectionReason: req.body.rejection_reason ?? null,
+        };
+
+        const html = registrationLeadRejectionEmail(emailData, companyData);
+        const text = registrationLeadRejectionEmailPlainText(emailData, companyData);
+
+        await sendEmail({
+          to: lead.email,
+          subject: `Ihre Anmeldung bei ${companyData.companyName}`,
+          html,
+          text,
+        });
+      } catch (emailError) {
+        logger.error("Failed to send rejection email", emailError as Error);
+      }
+    }
+
     res.status(200).json({ data: lead, message: rm.general.dataSaved() });
   } catch (error) {
     next(error);
@@ -584,7 +758,48 @@ export const sendAdminPaymentLink: RequestHandler = asyncHandler(async (req, res
 
     const lead = await sendPaymentLink(req.params.id, req.body.payment_link_url);
 
-    // TODO: Send payment link email to lead
+    // Send payment link email to the applicant
+    try {
+      const companyData = await getEmailCompanyData();
+
+      // Resolve class and branch names
+      let className: string | null = null;
+      let branchName: string | null = null;
+
+      if (lead.class_id) {
+        const cls = await prisma.class.findUnique({
+          where: { id: lead.class_id },
+          select: { name: true },
+        });
+        className = cls?.name ?? null;
+      }
+      if (lead.branch_id) {
+        const branch = await prisma.branch.findUnique({
+          where: { id: lead.branch_id },
+          select: { name: true },
+        });
+        branchName = branch?.name ?? null;
+      }
+
+      const emailData = {
+        firstName: lead.first_name,
+        paymentLinkUrl: req.body.payment_link_url,
+        className,
+        branchName,
+      };
+
+      const html = registrationPaymentLinkEmail(emailData, companyData);
+      const text = registrationPaymentLinkEmailPlainText(emailData, companyData);
+
+      await sendEmail({
+        to: lead.email,
+        subject: "Ihre Anmeldung wurde genehmigt — Zahlungslink",
+        html,
+        text,
+      });
+    } catch (emailError) {
+      logger.error("Failed to send payment link email", emailError as Error);
+    }
 
     res.status(200).json({ data: lead, message: rm.general.dataSaved() });
   } catch (error) {
@@ -605,12 +820,23 @@ export const markAdminLeadPaid: RequestHandler = asyncHandler(async (req, res, n
 });
 
 // POST /website/leads/:id/create-student
-export const createStudentFromAdminLead: RequestHandler = asyncHandler(async (_req, res, next) => {
+export const createStudentFromAdminLead: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
-    // TODO: Implement full student creation from lead data
-    // This will call the existing createStudent service and then linkStudentToLead
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const accountId = (req as any).account?.id;
 
-    res.status(501).json({ message: "Student creation from lead — not yet implemented" });
+    const result = await createStudentFromLead(req.params.id, accountId);
+
+    // TODO: Send welcome/verification email to the new student
+
+    res.status(201).json({
+      data: {
+        student_id: result.student.id,
+        account_id: result.account.id,
+      },
+      message: rm.general.dataSaved(),
+    });
   } catch (error) {
     next(error);
   }

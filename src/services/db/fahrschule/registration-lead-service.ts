@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
+import { createStudentService } from "./students.js";
+import { createStudentAccountService } from "@/services/db/auth/account-service.js";
 
 const leadInclude: Prisma.RegistrationLeadInclude = {
   documents: {
@@ -242,6 +244,62 @@ async function addDocumentToLead(
   });
 }
 
+/**
+ * Create a Student + Account from an approved & paid registration lead.
+ * The student is stored in the database with an account only after admin approval.
+ */
+async function createStudentFromLead(id: string, createdBy?: string) {
+  const lead = await getLead(id);
+
+  // Only allow creation from PAYMENT_COMPLETED or APPROVED status
+  if (lead.status !== "PAYMENT_COMPLETED" && lead.status !== "APPROVED") {
+    throw new BadRequestError(
+      "Student can only be created after payment is completed or lead is approved"
+    );
+  }
+
+  // Prevent duplicate creation
+  if (lead.student_id) {
+    throw new BadRequestError("A student account has already been created for this lead");
+  }
+
+  // Build minimal student data from lead
+  const student = await createStudentService({
+    id: "", // Will be auto-generated
+    first_name: lead.first_name,
+    last_name: lead.last_name,
+    email: lead.email,
+    telephone: lead.phone,
+    gender: "nicht angegeben",
+    birthday: lead.birthday || "01.01.2000",
+    address: lead.address || "",
+    city: lead.city || "",
+    postcode: lead.postcode || "",
+    classes: lead.class_id ? [lead.class_id] : [],
+    instructors: [],
+    tuvs: [],
+    branch_id: lead.branch_id || undefined,
+    registration_date: new Date().toISOString(),
+    locale: lead.language || "de",
+    created_by: createdBy,
+  });
+
+  // Create account with verification email flow
+  const { account, verificationToken } = await createStudentAccountService({
+    email: lead.email,
+    entityId: student.id,
+  });
+
+  // Link student to lead and update status
+  await linkStudentToLead(id, student.id);
+
+  return {
+    student,
+    account,
+    verificationToken,
+  };
+}
+
 export {
   createRegistrationLead,
   getAllLeads,
@@ -251,4 +309,5 @@ export {
   markPaymentCompleted,
   linkStudentToLead,
   addDocumentToLead,
+  createStudentFromLead,
 };
