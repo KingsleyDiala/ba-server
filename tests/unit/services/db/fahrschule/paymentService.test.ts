@@ -282,6 +282,7 @@ describe("PaymentService", () => {
             update: jest.fn().mockResolvedValue({ ...mockStudent, balance: new Decimal(150) }),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findMany: jest.fn().mockResolvedValue([]),
             update: jest.fn(),
           },
@@ -358,6 +359,7 @@ describe("PaymentService", () => {
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findMany: jest.fn().mockResolvedValue([mockUnpaidInvoice]),
             update: jest.fn().mockImplementation(() => {
               invoiceUpdateCalled = true;
@@ -396,6 +398,7 @@ describe("PaymentService", () => {
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findMany: jest.fn().mockImplementation(() => {
               invoiceFindManyCalled = true;
               return [];
@@ -439,6 +442,7 @@ describe("PaymentService", () => {
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findMany: jest.fn().mockResolvedValue([]),
           },
         };
@@ -710,6 +714,7 @@ describe("PaymentService", () => {
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(null),
           },
         };
@@ -752,6 +757,7 @@ describe("PaymentService", () => {
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(null),
           },
         };
@@ -842,6 +848,7 @@ describe("PaymentService", () => {
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(null),
           },
         };
@@ -885,6 +892,7 @@ describe("PaymentService", () => {
             update: jest.fn().mockResolvedValue(mockStudent),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(mockInvoice),
             update: jest.fn().mockImplementation(() => {
               invoiceUpdated = true;
@@ -1132,6 +1140,7 @@ describe("PaymentService", () => {
             create: jest.fn().mockResolvedValue(mockTransaction),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             update: jest.fn().mockResolvedValue({ ...mockInvoice, amount_paid: new Decimal(50) }),
           },
           student: {
@@ -1160,6 +1169,7 @@ describe("PaymentService", () => {
             create: jest.fn().mockResolvedValue({ id: "tx-1" }),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             update: jest.fn().mockImplementation(args => {
               capturedInvoiceUpdate = args.data;
               return {};
@@ -1277,6 +1287,7 @@ describe("PaymentService", () => {
               }),
             },
             trainingInvoice: {
+              findFirst: jest.fn().mockResolvedValue(null),
               update: jest.fn().mockResolvedValue({
                 ...mockBenefactorInvoice,
                 amount_paid: new Decimal(100),
@@ -1319,6 +1330,7 @@ describe("PaymentService", () => {
               create: jest.fn().mockResolvedValue({ id: "tx-1" }),
             },
             trainingInvoice: {
+              findFirst: jest.fn().mockResolvedValue(null),
               update: jest.fn().mockImplementation(args => {
                 capturedInvoiceUpdate = args.data;
                 return {};
@@ -1349,6 +1361,7 @@ describe("PaymentService", () => {
               create: jest.fn().mockResolvedValue({ id: "tx-1" }),
             },
             trainingInvoice: {
+              findFirst: jest.fn().mockResolvedValue(null),
               update: jest.fn().mockResolvedValue({}),
             },
             benefactor: {
@@ -1392,6 +1405,7 @@ describe("PaymentService", () => {
       mockPrisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             update: jest.fn().mockResolvedValue(mockUpdatedInvoice),
           },
           invoiceAuditLog: {
@@ -1435,6 +1449,7 @@ describe("PaymentService", () => {
       mockPrisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             update: jest.fn().mockResolvedValue(mockDraftInvoice),
           },
           invoiceAuditLog: {
@@ -1469,6 +1484,7 @@ describe("PaymentService", () => {
       mockPrisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             update: jest.fn().mockResolvedValue({ ...mockDraftInvoice, status: "SENT" }),
           },
           invoiceAuditLog: {
@@ -1539,6 +1555,7 @@ describe("PaymentService", () => {
             }),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             update: jest.fn().mockImplementation(() => {
               invoiceVoided = true;
               return { ...mockInvoice, status: "VOID" };
@@ -1588,6 +1605,7 @@ describe("PaymentService", () => {
             }),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             update: jest.fn().mockResolvedValue({ ...mockInvoice, status: "VOID" }),
           },
           student: {
@@ -1616,6 +1634,7 @@ describe("PaymentService", () => {
             create: jest.fn().mockResolvedValue({}),
           },
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             update: jest.fn().mockResolvedValue({ ...mockInvoice, status: "VOID" }),
           },
           student: {

@@ -25,6 +25,7 @@ jest.unstable_mockModule("uuid", () => ({
 // Use a single mock tx client that persists across tests
 const mockTxClient = {
   trainingInvoice: {
+    findFirst: jest.fn() as jest.Mock<any>,
     findUnique: jest.fn() as jest.Mock<any>,
     update: jest.fn() as jest.Mock<any>,
   },
@@ -43,6 +44,7 @@ const mockPrisma = {
     findUnique: jest.fn() as jest.Mock<any>,
   },
   trainingInvoice: {
+    findFirst: jest.fn() as jest.Mock<any>,
     findUnique: jest.fn() as jest.Mock<any>,
     update: jest.fn() as jest.Mock<any>,
   },

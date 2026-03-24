@@ -28,6 +28,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       delete: mockInvoiceLineItemsDelete,
     },
     trainingInvoice: {
+      findFirst: jest.fn(),
       findUnique: mockTrainingInvoiceFindUnique,
       update: mockTrainingInvoiceUpdate,
     },
@@ -181,6 +182,7 @@ describe("Invoice Line Item Service", () => {
     it("should create a line item and recalculate invoice totals", async () => {
       const mockTx = {
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(mockInvoice),
           update: jest.fn().mockResolvedValue(mockInvoice),
         },
@@ -215,6 +217,7 @@ describe("Invoice Line Item Service", () => {
     it("should throw NotFoundError when invoice does not exist", async () => {
       const mockTx = {
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(null),
         },
         invoice_line_items: {
@@ -237,6 +240,7 @@ describe("Invoice Line Item Service", () => {
     it("should calculate line_total and line_tax correctly", async () => {
       const mockTx = {
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(mockInvoice),
           update: jest.fn().mockResolvedValue(mockInvoice),
         },
@@ -272,6 +276,7 @@ describe("Invoice Line Item Service", () => {
     it("should use default tax rate of 0.19 when not provided", async () => {
       const mockTx = {
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(mockInvoice),
           update: jest.fn().mockResolvedValue(mockInvoice),
         },
@@ -302,6 +307,7 @@ describe("Invoice Line Item Service", () => {
     it("should default quantity to 1 when not provided", async () => {
       const mockTx = {
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(mockInvoice),
           update: jest.fn().mockResolvedValue(mockInvoice),
         },
@@ -332,6 +338,7 @@ describe("Invoice Line Item Service", () => {
     it("should include appointment_id when provided", async () => {
       const mockTx = {
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(mockInvoice),
           update: jest.fn().mockResolvedValue(mockInvoice),
         },
@@ -374,6 +381,7 @@ describe("Invoice Line Item Service", () => {
           findMany: jest.fn().mockResolvedValue([mockLineItem]),
         },
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(mockInvoice),
           update: jest.fn().mockResolvedValue(mockInvoice),
         },
@@ -419,6 +427,7 @@ describe("Invoice Line Item Service", () => {
           findMany: jest.fn().mockResolvedValue([existingItem]),
         },
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(mockInvoice),
           update: jest.fn().mockResolvedValue(mockInvoice),
         },
@@ -450,6 +459,7 @@ describe("Invoice Line Item Service", () => {
           findMany: jest.fn().mockResolvedValue([mockLineItem]),
         },
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(mockInvoice),
           update: jest.fn().mockResolvedValue(mockInvoice),
         },
@@ -485,6 +495,7 @@ describe("Invoice Line Item Service", () => {
           findMany: jest.fn().mockResolvedValue([]),
         },
         trainingInvoice: {
+          findFirst: jest.fn().mockResolvedValue(null),
           findUnique: jest.fn().mockResolvedValue(mockInvoice),
           update: jest.fn().mockResolvedValue(mockInvoice),
         },

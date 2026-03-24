@@ -49,6 +49,7 @@ const mockPrisma = {
     findMany: jest.fn() as jest.Mock<any>,
   },
   stripePaymentIntent: {
+    findFirst: jest.fn() as jest.Mock<any>,
     findUnique: jest.fn() as jest.Mock<any>,
     update: jest.fn() as jest.Mock<any>,
   },

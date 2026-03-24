@@ -27,6 +27,7 @@ function toDecimal(value: number): Decimal {
 const mockTransactionCallback = jest.fn();
 const mockPrisma = {
   trainingInvoice: {
+    findFirst: jest.fn(),
     findUnique: jest.fn(),
     findMany: jest.fn(),
     create: jest.fn(),

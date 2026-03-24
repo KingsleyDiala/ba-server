@@ -16,6 +16,7 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       count: jest.fn(),
     },
     trainingInvoice: {
+      findFirst: jest.fn(),
       findUnique: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
@@ -318,6 +319,7 @@ describe("PaymentService", () => {
             update: jest.fn<any>().mockResolvedValue({ ...mockStudent, balance: new Decimal(150) }),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             findMany: jest.fn<any>().mockResolvedValue([]),
           },
         };
@@ -387,6 +389,7 @@ describe("PaymentService", () => {
             update: jest.fn(),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             findMany: jest.fn<any>().mockResolvedValue(mockInvoices),
             update: jest.fn().mockImplementation((args: any) => {
               invoiceUpdates.push(args);
@@ -766,6 +769,7 @@ describe("PaymentService", () => {
             create: jest.fn<any>().mockResolvedValue(mockTransaction),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             update: jest.fn<any>().mockResolvedValue({
               ...mockInvoice,
               amount_paid: new Decimal(100),

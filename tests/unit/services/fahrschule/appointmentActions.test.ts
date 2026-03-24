@@ -450,6 +450,9 @@ describe("Appointment Action Functions", () => {
           trainingHours: {
             findFirst: jest.fn().mockResolvedValue({ mins_per_hour: 45 }),
           },
+          stripePaymentIntent: {
+            findFirst: jest.fn().mockResolvedValue(null),
+          },
         };
         return callback(tx);
       });
@@ -483,6 +486,9 @@ describe("Appointment Action Functions", () => {
           },
           trainingHours: {
             findFirst: jest.fn().mockResolvedValue({ mins_per_hour: 45 }),
+          },
+          stripePaymentIntent: {
+            findFirst: jest.fn().mockResolvedValue(null),
           },
         };
         return callback(tx);
@@ -522,6 +528,9 @@ describe("Appointment Action Functions", () => {
           },
           trainingHours: {
             findFirst: jest.fn().mockResolvedValue({ mins_per_hour: 45 }),
+          },
+          stripePaymentIntent: {
+            findFirst: jest.fn().mockResolvedValue(null),
           },
         };
         return callback(tx);
