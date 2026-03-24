@@ -48,6 +48,12 @@ const mockPrisma = {
     findUnique: jest.fn() as jest.Mock<any>,
     update: jest.fn() as jest.Mock<any>,
   },
+  companySettings: {
+    findFirst: jest.fn().mockResolvedValue({
+      prices_include_tax: false,
+      default_tax_rate: 19,
+    }) as jest.Mock<any>,
+  },
   $transaction: jest.fn().mockImplementation(async (callback: any) => {
     return callback(mockTxClient);
   }),
@@ -545,7 +551,7 @@ describe("InvoiceLineItemService", () => {
         data: expect.objectContaining({
           unit_price: new Decimal("33.33"),
           line_total: new Decimal("99.99"), // 33.33 * 3
-          line_tax: new Decimal("18.9981"), // 99.99 * 0.19
+          line_tax: new Decimal("19"), // 99.99 * 0.19 rounded to 2dp
         }),
         include: expect.any(Object),
       });

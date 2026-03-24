@@ -44,6 +44,12 @@ const mockPrisma = {
   student: {
     update: jest.fn() as jest.Mock<any>,
   },
+  companySettings: {
+    findFirst: jest.fn().mockResolvedValue({
+      prices_include_tax: false,
+      default_tax_rate: 19,
+    }) as jest.Mock<any>,
+  },
   $transaction: jest.fn().mockImplementation(async (callback: any) => {
     return callback(mockTxClient);
   }),
