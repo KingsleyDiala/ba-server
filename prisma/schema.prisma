@@ -379,6 +379,9 @@ model DrivingInstructor {
   adk_ratings               AdkTopicRating[]
   annual_vacation_days      Int                        @default(30)
   leave_requests            LeaveRequest[]
+  website_visible           Boolean                    @default(false)
+  website_bio               String?                    @db.Text
+  website_languages         String[]
 }
 
 model Student {
@@ -715,6 +718,8 @@ model Branch {
   document_sign_sessions        DocumentSignSession[] @relation("DocumentSignSessionBranch")
   vehicles                      Vehicle[]           @relation("BranchToVehicle")
   test_planners                 TestPlanner[]       @relation("BranchToTestPlanner")
+  contact_email                 String?             @db.VarChar(100)
+  slug                          String?             @db.VarChar(100)
 }
 
 model File {
@@ -751,6 +756,9 @@ model File {
   standalone_invoice_pdfs               StandaloneInvoice[]           @relation("StandaloneInvoicePdf")
   business_branding_logos               BusinessBranding[]            @relation("BusinessBrandingLogo")
   transfer_certificate_students         Student[]                     @relation("TransferCertificateFile")
+  website_content_images                WebsiteContentBlock[]         @relation("WebsiteContentImage")
+  website_testimonial_images            WebsiteTestimonial[]          @relation("TestimonialImage")
+  registration_lead_documents           RegistrationLeadDocument[]    @relation("RegistrationLeadDocumentFile")
 }
 
 model FeaturedImage {
@@ -4937,4 +4945,188 @@ model AdkTopicRating {
   @@index([appointment_id])
   @@index([topic_id])
   @@map("adk_topic_ratings")
+}
+
+// ============================================================
+// Website CMS Models
+// ============================================================
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum LeadStatus {
+  NEW
+  UNDER_REVIEW
+  APPROVED
+  PAYMENT_SENT
+  PAYMENT_COMPLETED
+  ACCOUNT_CREATED
+  REJECTED
+}
+
+// CMS-managed content blocks per page/section/language
+model WebsiteContentBlock {
+  id           String        @id @default(uuid()) @db.VarChar(36)
+  page         String        @db.VarChar(50)
+  section      String        @db.VarChar(50)
+  language     String        @db.VarChar(5)
+  content      Json
+  image_id     String?
+  sort_order   Int           @default(0)
+  status       ContentStatus @default(DRAFT)
+  published_at DateTime?     @db.Timestamp(6)
+  created_at   DateTime      @default(now()) @db.Timestamp(6)
+  updated_at   DateTime?     @updatedAt
+  deleted_at   DateTime?     @db.Timestamp(6)
+
+  image File? @relation("WebsiteContentImage", fields: [image_id], references: [id])
+
+  @@unique([page, section, language])
+  @@index([page, language, status])
+  @@map("website_content_blocks")
+}
+
+// FAQ entries with categories, multilingual, reorderable
+model WebsiteFaq {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  category   String    @db.VarChar(50)
+  language   String    @db.VarChar(5)
+  question   String    @db.Text
+  answer     String    @db.Text
+  sort_order Int       @default(0)
+  is_active  Boolean   @default(true)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
+  deleted_at DateTime? @db.Timestamp(6)
+
+  @@index([category, language, is_active])
+  @@index([sort_order])
+  @@map("website_faqs")
+}
+
+// Admin-curated student testimonials
+model WebsiteTestimonial {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  name        String    @db.VarChar(100)
+  language    String    @db.VarChar(5)
+  content     String    @db.Text
+  rating      Int       @default(5)
+  image_id    String?
+  course_name String?   @db.VarChar(100)
+  is_active   Boolean   @default(true)
+  sort_order  Int       @default(0)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime? @updatedAt
+  deleted_at  DateTime? @db.Timestamp(6)
+
+  image File? @relation("TestimonialImage", fields: [image_id], references: [id])
+
+  @@index([language, is_active])
+  @@map("website_testimonials")
+}
+
+// Rich text legal pages (Impressum, Datenschutz)
+model WebsiteLegalPage {
+  id           String        @id @default(uuid()) @db.VarChar(36)
+  slug         String        @db.VarChar(50)
+  language     String        @db.VarChar(5)
+  title        String        @db.VarChar(200)
+  content      String        @db.Text
+  status       ContentStatus @default(DRAFT)
+  published_at DateTime?     @db.Timestamp(6)
+  created_at   DateTime      @default(now()) @db.Timestamp(6)
+  updated_at   DateTime?     @updatedAt
+  deleted_at   DateTime?     @db.Timestamp(6)
+
+  @@unique([slug, language])
+  @@map("website_legal_pages")
+}
+
+// Public registration requests (lead capture)
+model RegistrationLead {
+  id                   String     @id @default(uuid()) @db.VarChar(36)
+  first_name           String     @db.VarChar(50)
+  last_name            String     @db.VarChar(50)
+  email                String     @db.VarChar(100)
+  phone                String     @db.VarChar(20)
+  birthday             String?    @db.VarChar(10)
+  address              String?    @db.VarChar(100)
+  city                 String?    @db.VarChar(50)
+  postcode             String?    @db.VarChar(10)
+  class_id             String?    @db.VarChar(50)
+  branch_id            String?    @db.VarChar(50)
+  message              String?    @db.Text
+  language             String     @default("de") @db.VarChar(5)
+  status               LeadStatus @default(NEW)
+  reviewed_at          DateTime?  @db.Timestamp(6)
+  reviewed_by          String?    @db.VarChar(36)
+  rejection_reason     String?    @db.Text
+  payment_link_url     String?    @db.VarChar(500)
+  payment_link_sent_at DateTime?  @db.Timestamp(6)
+  payment_completed_at DateTime?  @db.Timestamp(6)
+  student_id           String?    @db.VarChar(10)
+  ip_address           String?    @db.VarChar(45)
+  created_at           DateTime   @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?  @updatedAt
+  deleted_at           DateTime?  @db.Timestamp(6)
+
+  documents RegistrationLeadDocument[]
+
+  @@index([status, created_at])
+  @@index([email])
+  @@map("registration_leads")
+}
+
+// Files attached to registration leads
+model RegistrationLeadDocument {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  lead_id    String   @db.VarChar(36)
+  file_id    String
+  label      String?  @db.VarChar(100)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  lead RegistrationLead @relation(fields: [lead_id], references: [id], onDelete: Cascade)
+  file File             @relation("RegistrationLeadDocumentFile", fields: [file_id], references: [id])
+
+  @@index([lead_id])
+  @@map("registration_lead_documents")
+}
+
+// Contact form submissions
+model ContactFormSubmission {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  name       String    @db.VarChar(100)
+  email      String    @db.VarChar(100)
+  phone      String?   @db.VarChar(20)
+  subject    String?   @db.VarChar(200)
+  message    String    @db.Text
+  branch_id  String?   @db.VarChar(50)
+  language   String    @default("de") @db.VarChar(5)
+  ip_address String?   @db.VarChar(45)
+  is_read    Boolean   @default(false)
+  read_at    DateTime? @db.Timestamp(6)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+
+  @@index([is_read, created_at])
+  @@index([branch_id])
+  @@map("contact_form_submissions")
+}
+
+// Singleton website configuration
+model WebsiteSettings {
+  id                    String    @id @default(uuid()) @db.VarChar(36)
+  whatsapp_number       String?   @db.VarChar(20)
+  whatsapp_message      String?   @db.VarChar(500)
+  whatsapp_enabled      Boolean   @default(true)
+  ga4_measurement_id    String?   @db.VarChar(20)
+  default_contact_email String?   @db.VarChar(100)
+  default_contact_phone String?   @db.VarChar(20)
+  meta_title_suffix     String?   @db.VarChar(100)
+  created_at            DateTime  @default(now()) @db.Timestamp(6)
+  updated_at            DateTime? @updatedAt
+
+  @@map("website_settings")
 }
