@@ -16,6 +16,7 @@ import { AppError, BadRequestError } from "../../middleware/appError.js";
 import { encrypt } from "../../utils/crypto-utils.js";
 import { logger } from "../../utils/logger.js";
 import { createServiceMessages } from "../../utils/service-translation-helper.js";
+import { differenceInMinutes } from "date-fns";
 
 // ============================================================
 // Types
@@ -235,17 +236,21 @@ export async function createTerminalPaymentIntent(
     throw new AppError("Payment amount must be positive", 400);
   }
 
-  // Validate training hours exist for the appointment's class + product BEFORE payment
+  // Validate training hours and time slot BEFORE payment
   // This prevents collecting payment for lessons that can't be properly completed
   if (input.appointmentId) {
     const appointment = await prisma.trainingAppointment.findUnique({
       where: { id: input.appointmentId, deleted_at: null },
-      select: { class_id: true, product_id: true },
+      select: { class_id: true, product_id: true, start: true, end: true },
     });
 
     if (appointment?.class_id && appointment?.product_id) {
+      // Check for training hours: first try exact class+product match, then fall back to class-only (product_id NULL)
       const trainingHour = await prisma.trainingHours.findFirst({
-        where: { class_id: appointment.class_id, product_id: appointment.product_id },
+        where: {
+          class_id: appointment.class_id,
+          OR: [{ product_id: appointment.product_id }, { product_id: null }],
+        },
       });
 
       if (!trainingHour) {
@@ -267,6 +272,97 @@ export async function createTerminalPaymentIntent(
             productId: appointment.product_id,
           })
         );
+      }
+
+      // Validate time slot divisibility before collecting payment
+      // This catches the same error that would fail during completion
+      if (trainingHour.mins_per_hour > 0 && appointment.start && appointment.end) {
+        const diffMin = differenceInMinutes(new Date(appointment.end), new Date(appointment.start));
+        if (diffMin % trainingHour.mins_per_hour !== 0) {
+          const localizedSm = createServiceMessages(input.language || "de");
+          throw new BadRequestError(
+            localizedSm.custom("appointment.time_slot_not_divisible", {
+              minutes: diffMin,
+              minsPerHour: trainingHour.mins_per_hour,
+            })
+          );
+        }
+      }
+    }
+  }
+
+  // --- Prevent double payment for the same appointment ---
+  if (input.appointmentId) {
+    const existingPayment = await prisma.stripePaymentIntent.findFirst({
+      where: {
+        appointment_id: input.appointmentId,
+        status: { in: [StripePaymentStatus.SUCCEEDED, StripePaymentStatus.PENDING] },
+      },
+      select: {
+        id: true,
+        stripe_payment_intent_id: true,
+        status: true,
+        amount: true,
+      },
+    });
+
+    if (existingPayment) {
+      const localizedSm = createServiceMessages(input.language || "de");
+
+      if (existingPayment.status === StripePaymentStatus.SUCCEEDED) {
+        // Already paid — block duplicate
+        throw new BadRequestError(
+          localizedSm.custom("appointment.already_paid", {
+            amount: Number(existingPayment.amount).toFixed(2),
+          })
+        );
+      }
+
+      // Status is PENDING — verify with Stripe whether it was actually captured
+      try {
+        const stripe = await getStripeClient();
+        const stripePI = await stripe.paymentIntents.retrieve(
+          existingPayment.stripe_payment_intent_id
+        );
+
+        if (stripePI.status === "succeeded") {
+          // Stripe says it succeeded — sync our DB and block duplicate
+          await prisma.stripePaymentIntent.update({
+            where: { id: existingPayment.id },
+            data: {
+              status: StripePaymentStatus.SUCCEEDED,
+              succeeded_at: new Date(),
+              amount_received: stripePI.amount_received
+                ? new Prisma.Decimal(stripePI.amount_received / 100)
+                : undefined,
+            },
+          });
+          throw new BadRequestError(
+            localizedSm.custom("appointment.already_paid", {
+              amount: Number(existingPayment.amount).toFixed(2),
+            })
+          );
+        }
+
+        // Not captured on Stripe — cancel the stale intent and allow a new one
+        await stripe.paymentIntents.cancel(existingPayment.stripe_payment_intent_id);
+        await prisma.stripePaymentIntent.update({
+          where: { id: existingPayment.id },
+          data: { status: StripePaymentStatus.CANCELED },
+        });
+        logger.info(
+          `🗑️ Cancelled stale PENDING payment intent ${existingPayment.stripe_payment_intent_id} for appointment ${input.appointmentId}`
+        );
+      } catch (err) {
+        // Re-throw if it's our own BadRequestError (already_paid)
+        if (err instanceof BadRequestError) {
+          throw err;
+        }
+        logger.error(
+          `❌ Failed to verify/cancel stale payment intent ${existingPayment.stripe_payment_intent_id}:`,
+          err
+        );
+        // Proceed with creating a new intent — worst case is two intents, but only one gets captured
       }
     }
   }

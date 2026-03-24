@@ -11,6 +11,8 @@ import {
   deleteAccountsService,
   authenticateAccountService,
   generatePasswordResetTokenService,
+  generatePasswordResetCodeService,
+  verifyPasswordResetCodeService,
   resetPasswordService,
   changePasswordService,
   verifyEmailService,
@@ -38,6 +40,7 @@ import {
 } from "../services/db/auth/session-service.js";
 import { getAccountPermissions, getAccountRolesService } from "../services/db/auth/role-service.js";
 import { sendAccountPasswordResetEmail } from "../utils/sendGrid.js";
+import { sendPasswordResetCodeTemplateEmail } from "../templates/email/email-service.js";
 import { BadRequestError, UnauthorizedError } from "../middleware/appError.js";
 import {
   refreshTokens as refreshTokensService,
@@ -902,10 +905,11 @@ const requestPasswordReset = expressAsyncHandler(
   async (req: Request<{}, {}, RequestPasswordResetBody>, res: Response) => {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { tError } = createTranslationHelpers(language);
     const { email } = req.body;
 
     if (!email) {
-      throw new BadRequestError("Email is required");
+      throw new BadRequestError(tError("validation.email.required"));
     }
 
     try {
@@ -965,6 +969,68 @@ const resetPassword = expressAsyncHandler(
     });
   }
 );
+
+// Request password reset code (mobile flow — sends 6-digit code via email)
+const requestPasswordResetCode = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+  const { tError } = createTranslationHelpers(language);
+  const { email } = req.body;
+
+  if (!email) {
+    throw new BadRequestError(tError("validation.email.required"));
+  }
+
+  try {
+    const { code, firstName } = await generatePasswordResetCodeService(email);
+
+    // Send email with 6-digit code
+    await sendPasswordResetCodeTemplateEmail(email, code, firstName);
+
+    // Audit log
+    try {
+      const account = await getAccountService({ email });
+      if (account) {
+        await createAuditLogService({
+          account_id: account.id,
+          action: "PASSWORD_RESET_CODE_REQUESTED",
+          entity: "Account",
+          entity_id: account.id,
+          ip_address: req.ip,
+          user_agent: req.get("User-Agent"),
+        });
+      }
+    } catch {
+      // Don't fail if audit logging fails
+    }
+
+    res.status(200).json({
+      success: true,
+      message: rm.auth.passwordResetSent(),
+    });
+  } catch {
+    // Always return success to prevent email enumeration
+    res.status(200).json({
+      success: true,
+      message: rm.auth.passwordResetSent(),
+    });
+  }
+});
+
+// Verify password reset code (mobile flow — returns a reset token)
+const verifyPasswordResetCode = expressAsyncHandler(async (req: Request, res: Response) => {
+  const language = getLanguageFromReq(req);
+  const rm = createResponseMessages(language);
+  const { email, code } = req.body;
+
+  const resetToken = await verifyPasswordResetCodeService({ email, code });
+
+  res.status(200).json({
+    success: true,
+    message: rm.auth.passwordResetSuccess(),
+    data: { resetToken },
+  });
+});
 
 // Change password (for authenticated users)
 const changePassword = expressAsyncHandler(async (req: Request, res: Response) => {
@@ -2088,6 +2154,8 @@ export {
   getAccountProfile,
   updateAccountProfile,
   requestPasswordReset,
+  requestPasswordResetCode,
+  verifyPasswordResetCode,
   resetPassword,
   changePassword,
   verifyEmail,

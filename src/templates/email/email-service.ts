@@ -11,6 +11,7 @@ import { getFahrschuleRecipientEmail } from "../../utils/email-utils.js";
 import { getEmailCompatibleLogoUrl } from "../../utils/svg-to-png.js";
 import { env } from "../../config/env.js";
 import { twoFactorCodeEmail, twoFactorCodeEmailPlainText } from "./two-factor-code.js";
+import { passwordResetCodeEmail, passwordResetCodeEmailPlainText } from "./password-reset-code.js";
 import type { EmailCompanyData, TwoFactorEmailData } from "./types.js";
 
 // Initialize Resend client
@@ -144,6 +145,36 @@ export async function sendTwoFactorEmail(
     return { status: result.status };
   } catch {
     // Return sent to prevent enumeration
+    return { status: "sent" };
+  }
+}
+
+/**
+ * Send password reset code email (mobile flow)
+ */
+export async function sendPasswordResetCodeTemplateEmail(
+  email: string,
+  code: string,
+  firstName: string
+): Promise<{ status: "sent" | "skipped" }> {
+  try {
+    const companyData = await getEmailCompanyData();
+
+    const html = passwordResetCodeEmail({ firstName, code, expiryMinutes: 15 }, companyData);
+    const text = passwordResetCodeEmailPlainText(
+      { firstName, code, expiryMinutes: 15 },
+      companyData
+    );
+
+    const result = await sendEmail({
+      to: email,
+      subject: "Ihr Passwort-Code - " + companyData.companyName,
+      html,
+      text,
+    });
+
+    return { status: result.status };
+  } catch {
     return { status: "sent" };
   }
 }

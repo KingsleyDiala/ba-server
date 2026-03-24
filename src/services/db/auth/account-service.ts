@@ -446,6 +446,122 @@ async function resetPasswordService({
   return true;
 }
 
+/**
+ * Generate a 6-digit numeric password reset code (for mobile app flow).
+ * Stores the code in password_reset_token with a 15-minute expiry.
+ * Returns the code and the account's first name (for email personalization).
+ */
+async function generatePasswordResetCodeService(
+  email: string
+): Promise<{ code: string; firstName: string }> {
+  const account = await prisma.account.findFirst({
+    where: {
+      email,
+      deleted_at: null,
+      is_active: true,
+    },
+  });
+
+  if (!account) {
+    throw new NotFoundError(serviceMessages.auth.accountNotFound());
+  }
+
+  // Generate 6-digit numeric code (zero-padded)
+  const code = crypto.randomInt(0, 1000000).toString().padStart(6, "0");
+  const codeExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+  // Store code with a "code:" prefix to distinguish from hex tokens
+  await prisma.account.update({
+    where: { id: account.id },
+    data: {
+      password_reset_token: `code:${code}`,
+      password_reset_expires: codeExpiry,
+    },
+  });
+
+  // Get user name for email personalization
+  let firstName = "Nutzer";
+  try {
+    if (account.entity_type === "USER") {
+      const user = await prisma.user.findUnique({
+        where: { id: account.entity_id },
+        select: { first_name: true },
+      });
+      if (user?.first_name) {
+        firstName = user.first_name;
+      }
+    } else if (account.entity_type === "STUDENT") {
+      const student = await prisma.student.findUnique({
+        where: { id: account.entity_id },
+        select: { first_name: true },
+      });
+      if (student?.first_name) {
+        firstName = student.first_name;
+      }
+    } else if (account.entity_type === "INSTRUCTOR") {
+      const instructor = await prisma.drivingInstructor.findUnique({
+        where: { id: account.entity_id },
+        select: { first_name: true },
+      });
+      if (instructor?.first_name) {
+        firstName = instructor.first_name;
+      }
+    }
+  } catch {
+    // Non-critical — use default name
+  }
+
+  return { code, firstName };
+}
+
+/**
+ * Verify a 6-digit password reset code.
+ * On success, generates a standard reset token (for use with resetPasswordService)
+ * and clears the code (one-time use).
+ * Returns the reset token.
+ */
+async function verifyPasswordResetCodeService({
+  email,
+  code,
+}: {
+  email: string;
+  code: string;
+}): Promise<string> {
+  if (!email || !code) {
+    throw new BadRequestError(serviceMessages.validation.fieldsRequired("Email and code"));
+  }
+
+  const account = await prisma.account.findFirst({
+    where: {
+      email,
+      deleted_at: null,
+      is_active: true,
+      password_reset_token: `code:${code}`,
+      password_reset_expires: {
+        gt: new Date(),
+      },
+    },
+  });
+
+  if (!account) {
+    throw new UnauthorizedError(serviceMessages.auth.tokenInvalid());
+  }
+
+  // Code is valid — generate a standard reset token for the confirm step
+  const resetToken = crypto.randomBytes(32).toString("hex");
+  const resetTokenExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+  await prisma.account.update({
+    where: { id: account.id },
+    data: {
+      password_reset_token: resetToken,
+      password_reset_expires: resetTokenExpiry,
+    },
+  });
+
+  return resetToken;
+}
+
 // Verify email
 async function verifyEmailService(accountId: string): Promise<boolean> {
   const account = await checkAccountExist({ id: accountId });
@@ -1229,6 +1345,8 @@ export {
   checkAccountExist,
   authenticateAccountService,
   generatePasswordResetTokenService,
+  generatePasswordResetCodeService,
+  verifyPasswordResetCodeService,
   resetPasswordService,
   changePasswordService,
   verifyEmailService,

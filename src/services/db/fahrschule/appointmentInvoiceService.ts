@@ -15,9 +15,7 @@ import { serviceMessages } from "../../../utils/service-translation-helper.js";
 import { NotFoundError } from "@/middleware/appError.js";
 import { createGutschriftForRefund, generateAndStoreGutschriftPDF } from "./gutschriftService.js";
 import { syncBenefactorFinancials, syncStudentFinancials } from "./reconciliation/index.js";
-
-// German VAT rate
-const TAX_RATE = new Decimal(0.19);
+import { calculateLineTax, getTaxConfig } from "@/utils/tax-utils.js";
 
 // Include relations for invoice queries
 const invoiceInclude = {
@@ -198,14 +196,19 @@ export async function createAppointmentInvoice(
     },
   });
 
-  // Calculate totals
+  // Get tax configuration before transaction
+  const taxConfig = await getTaxConfig();
+  const { pricesIncludeTax, defaultTaxRate } = taxConfig;
+
+  // Calculate totals using tax utility
   const unitPrice = new Decimal(price_per_unit.toString());
   const quantity = units;
-  const lineTotal = unitPrice.times(quantity);
-  const lineTax = lineTotal.times(TAX_RATE);
-  const subtotal = lineTotal;
-  const taxAmount = lineTax;
-  const totalAmount = subtotal.plus(taxAmount);
+  const lineTaxResult = calculateLineTax(unitPrice, quantity, defaultTaxRate, pricesIncludeTax);
+  const subtotal = lineTaxResult.netAmount;
+  const taxAmount = lineTaxResult.taxAmount;
+  const totalAmount = lineTaxResult.grossAmount;
+  const lineTotal = lineTaxResult.netAmount;
+  const lineTax = lineTaxResult.taxAmount;
 
   // Format date for description
   const formatDateForDescription = (date: Date | undefined): string => {
@@ -313,7 +316,7 @@ export async function createAppointmentInvoice(
         description: buildLineDescription(),
         quantity,
         unit_price: unitPrice,
-        tax_rate: TAX_RATE,
+        tax_rate: defaultTaxRate,
         line_total: lineTotal,
         line_tax: lineTax,
         // Link to appointment for reference
@@ -542,14 +545,23 @@ export async function createAppointmentInvoiceWithTx(
     },
   });
 
-  // Calculate totals
+  // Get tax configuration
+  const txTaxConfig = await getTaxConfig();
+
+  // Calculate totals using tax utility
   const unitPrice = new Decimal(price_per_unit.toString());
   const quantity = units;
-  const lineTotal = unitPrice.times(quantity);
-  const lineTax = lineTotal.times(TAX_RATE);
-  const subtotal = lineTotal;
-  const taxAmount = lineTax;
-  const totalAmount = subtotal.plus(taxAmount);
+  const txLineTaxResult = calculateLineTax(
+    unitPrice,
+    quantity,
+    txTaxConfig.defaultTaxRate,
+    txTaxConfig.pricesIncludeTax
+  );
+  const subtotal = txLineTaxResult.netAmount;
+  const taxAmount = txLineTaxResult.taxAmount;
+  const totalAmount = txLineTaxResult.grossAmount;
+  const lineTotal = txLineTaxResult.netAmount;
+  const lineTax = txLineTaxResult.taxAmount;
 
   // Format date for description
   const formatDateForDescription = (date: Date | undefined): string => {
@@ -653,7 +665,7 @@ export async function createAppointmentInvoiceWithTx(
       description: buildLineDescription(),
       quantity,
       unit_price: unitPrice,
-      tax_rate: TAX_RATE,
+      tax_rate: txTaxConfig.defaultTaxRate,
       line_total: lineTotal,
       line_tax: lineTax,
       // Link to appointment for reference

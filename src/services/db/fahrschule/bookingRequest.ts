@@ -418,9 +418,14 @@ async function createBookingRequest(
 
   // Validate training hours are configured for this class + product
   // This prevents booking requests for combos that would fail at lesson completion
+  // Falls back to product_id = NULL (applies to ALL products for that class)
   if (data.class_id && data.product_id) {
     const trainingHour = await client.trainingHours.findFirst({
-      where: { class_id: data.class_id, product_id: data.product_id },
+      where: {
+        class_id: data.class_id,
+        OR: [{ product_id: data.product_id }, { product_id: null }],
+      },
+      orderBy: { product_id: "desc" },
     });
     if (!trainingHour) {
       const [classData, product] = await Promise.all([
@@ -897,33 +902,17 @@ async function _approveBookingRequestCore(
   const end = typeof finalEnd === "string" ? parseISO(finalEnd) : finalEnd;
   const durationMinutes = differenceInMinutes(end, start);
 
-  // Get training hours config to calculate units
+  // Get training hours config to calculate units (with product_id fallback)
   const trainingHour = await client.trainingHours.findFirst({
     where: {
       class_id: request.class_id,
-      product_id: request.product_id,
+      OR: [{ product_id: request.product_id }, { product_id: null }],
     },
+    orderBy: { product_id: "desc" },
   });
 
-  if (!trainingHour) {
-    const [classData, product] = await Promise.all([
-      client.class.findUnique({ where: { id: request.class_id }, select: { name: true } }),
-      client.priceListEntryType.findUnique({
-        where: { id: request.product_id },
-        select: { name: true },
-      }),
-    ]);
-    const trainingHourMessages = createServiceMessages("de");
-    throw new Error(
-      trainingHourMessages.custom("appointment.training_hours_not_configured", {
-        className: classData?.name || request.class_id,
-        productName: product?.name || request.product_id,
-        productId: request.product_id,
-      })
-    );
-  }
-
-  const minsPerHour = trainingHour.mins_per_hour;
+  const minsPerHour =
+    trainingHour?.mins_per_hour && trainingHour.mins_per_hour > 0 ? trainingHour.mins_per_hour : 45;
   const hours = durationMinutes / minsPerHour;
   const priceValue = request.price || new Prisma.Decimal(0);
 
@@ -1415,9 +1404,14 @@ async function createLessonOffer(
 
   // Validate training hours are configured for this class + product
   // This prevents offers for combos that would fail at lesson completion
+  // Falls back to product_id = NULL (applies to ALL products for that class)
   if (data.class_id && data.product_id) {
     const trainingHour = await client.trainingHours.findFirst({
-      where: { class_id: data.class_id, product_id: data.product_id },
+      where: {
+        class_id: data.class_id,
+        OR: [{ product_id: data.product_id }, { product_id: null }],
+      },
+      orderBy: { product_id: "desc" },
     });
     if (!trainingHour) {
       const [classData, product] = await Promise.all([
@@ -1620,33 +1614,17 @@ async function _acceptLessonOfferCore(
       : request.requested_end;
   const durationMinutes = differenceInMinutes(end, start);
 
-  // Get training hours config to calculate units
+  // Get training hours config to calculate units (with product_id fallback)
   const trainingHour = await client.trainingHours.findFirst({
     where: {
       class_id: request.class_id,
-      product_id: request.product_id,
+      OR: [{ product_id: request.product_id }, { product_id: null }],
     },
+    orderBy: { product_id: "desc" },
   });
 
-  if (!trainingHour) {
-    const [classData, product] = await Promise.all([
-      client.class.findUnique({ where: { id: request.class_id }, select: { name: true } }),
-      client.priceListEntryType.findUnique({
-        where: { id: request.product_id },
-        select: { name: true },
-      }),
-    ]);
-    const trainingHourMessages = createServiceMessages("de");
-    throw new Error(
-      trainingHourMessages.custom("appointment.training_hours_not_configured", {
-        className: classData?.name || request.class_id,
-        productName: product?.name || request.product_id,
-        productId: request.product_id,
-      })
-    );
-  }
-
-  const minsPerHour = trainingHour.mins_per_hour;
+  const minsPerHour =
+    trainingHour?.mins_per_hour && trainingHour.mins_per_hour > 0 ? trainingHour.mins_per_hour : 45;
   const hours = durationMinutes / minsPerHour;
   const priceValue = request.price || new Prisma.Decimal(0);
 
@@ -3825,15 +3803,19 @@ async function approveAdminRequest(
         : request.requested_end;
     const durationMinutes = differenceInMinutes(end, start);
 
-    // Get training hours config
+    // Get training hours config (with product_id fallback)
     const trainingHour = await client.trainingHours.findFirst({
       where: {
         class_id: request.class_id,
-        product_id: request.product_id,
+        OR: [{ product_id: request.product_id }, { product_id: null }],
       },
+      orderBy: { product_id: "desc" },
     });
 
-    const minsPerHour = trainingHour?.mins_per_hour || 45;
+    const minsPerHour =
+      trainingHour?.mins_per_hour && trainingHour.mins_per_hour > 0
+        ? trainingHour.mins_per_hour
+        : 45;
     const hours = durationMinutes / minsPerHour;
     const priceValue = request.price || new Prisma.Decimal(0);
 

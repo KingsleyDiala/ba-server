@@ -11,6 +11,7 @@ import {
   TrainingAppointment,
   TrainingAppointmentStatus,
   TrainingHours,
+  TrainingHoursType,
   // TrainingPayment, // Model removed
 } from "@prisma/client";
 import {
@@ -73,6 +74,61 @@ import {
 import { sendInvoiceEmail } from "../../email/invoiceEmailService.js";
 import { checkTrainingCompletion } from "./regulatoryValidationService.js";
 import { generateAusbildungsnachweisPDF } from "./ausbildungsnachweis-service.js";
+
+/**
+ * Map appointment lesson type to TrainingHoursType for progress tracking.
+ * Used as a fallback when TrainingHours has no product_id configured.
+ */
+function mapAppointmentTypeToTrainingHoursType(appointmentType: string): TrainingHoursType | null {
+  const mapping: Record<string, TrainingHoursType> = {
+    NORMAL: "PRACTICAL",
+    PRACTICE: "PRACTICAL",
+    THEORY: "THEORY",
+    SIMULATOR: "SIMULATOR",
+    EXAM: "EXAM_DRIVE",
+    SPECIAL_HIGHWAY: "SPECIAL_HIGHWAY",
+    SPECIAL_RURAL: "SPECIAL_RURAL",
+    SPECIAL_NIGHT: "SPECIAL_NIGHT",
+    BASIC_DRIVING_TASK: "BASIC_DRIVING_TASK",
+    MANUAL_TRANSMISSION: "MANUAL_TRANSMISSION",
+    MANUAL_COMPETENCY: "MANUAL_COMPETENCY",
+  };
+  return mapping[appointmentType] || null;
+}
+
+/**
+ * Find the matching TrainingHours record for an appointment.
+ * First tries product_id match, then falls back to type-based matching.
+ */
+async function findTrainingHourForAppointment(
+  classId: string,
+  productId: string | null | undefined,
+  appointmentType: string,
+  tx: Prisma.TransactionClient
+): Promise<TrainingHours | null> {
+  // Strategy 1: Direct product_id match
+  if (productId) {
+    const byProduct = await tx.trainingHours.findFirst({
+      where: { class_id: classId, product_id: productId, deleted_at: null },
+    });
+    if (byProduct) {
+      return byProduct;
+    }
+  }
+
+  // Strategy 2: Map appointment type to training hours type
+  const trainingType = mapAppointmentTypeToTrainingHoursType(appointmentType);
+  if (trainingType) {
+    const byType = await tx.trainingHours.findFirst({
+      where: { class_id: classId, type: trainingType, deleted_at: null },
+    });
+    if (byType) {
+      return byType;
+    }
+  }
+
+  return null;
+}
 
 // Return all training appointments
 async function getAllTrainingAppointments() {
@@ -600,8 +656,13 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
         );
       }
 
+      // Check for training hours: first try exact class+product match, then fall back to class-only (product_id NULL)
       const trainingHour = await tx.trainingHours.findFirst({
-        where: { class_id: payload.class, product_id: payload.product_id },
+        where: {
+          class_id: payload.class,
+          OR: [{ product_id: payload.product_id }, { product_id: null }],
+        },
+        orderBy: { product_id: "desc" },
       });
       if (!trainingHour) {
         throw new BadRequestError(
@@ -617,7 +678,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
       const end = parseISO(payload.end);
       const diffMin = differenceInMinutes(end, start);
 
-      if (diffMin % trainingHour.mins_per_hour !== 0) {
+      if (trainingHour.mins_per_hour > 0 && diffMin % trainingHour.mins_per_hour !== 0) {
         throw new BadRequestError(
           localizedSm.custom("appointment.time_slot_not_divisible", {
             minutes: diffMin,
@@ -628,7 +689,7 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
 
       const dayLocale = language === "de" ? de : undefined;
       const slotDay = format(start, "EEEE", { locale: dayLocale });
-      const hours = diffMin / trainingHour.mins_per_hour;
+      const hours = trainingHour.mins_per_hour > 0 ? diffMin / trainingHour.mins_per_hour : 1;
 
       const price = new Prisma.Decimal(priceListItem.main_class_price).mul(hours);
 
@@ -844,6 +905,39 @@ async function createDriveAppointment(payload: IRegisterDriveAppointment, langua
   return { data: result.data, isOverlapping: result.isOverlapping };
 }
 
+/**
+ * Calculate training units from appointment duration.
+ * Uses the training hour's mins_per_hour if available, otherwise falls back to the 45-min standard.
+ *
+ * @param existingUnits - Pre-existing units value (from payload or current appointment)
+ * @param start - Appointment start time
+ * @param end - Appointment end time
+ * @param minsPerHour - mins_per_hour from training hour config (0 or undefined = no config)
+ * @returns Calculated units, or the existing value if already set
+ */
+function calculateUnitsFromDuration(
+  existingUnits: number | null | undefined,
+  start: Date | string | null | undefined,
+  end: Date | string | null | undefined,
+  minsPerHour: number | undefined
+): number | null | undefined {
+  let units = existingUnits;
+  if (!units && start && end && minsPerHour && minsPerHour > 0) {
+    const parsedStart = typeof start === "string" ? parseISO(start) : start;
+    const parsedEnd = typeof end === "string" ? parseISO(end) : end;
+    const diffMin = differenceInMinutes(parsedEnd, parsedStart);
+    units = diffMin / minsPerHour;
+  }
+  // Fallback: calculate from duration using 45-min standard
+  if (!units && start && end) {
+    const parsedStart = typeof start === "string" ? parseISO(start) : start;
+    const parsedEnd = typeof end === "string" ? parseISO(end) : end;
+    const diffMin = differenceInMinutes(parsedEnd, parsedStart);
+    units = Math.ceil(diffMin / 45);
+  }
+  return units;
+}
+
 async function updateDriveAppointment(
   id: string,
   data: Partial<
@@ -859,7 +953,8 @@ async function updateDriveAppointment(
   >,
   language: string = "en"
 ) {
-  const { product_id, signatureId, payment_intent_id, ...payload } = data;
+  const { product_id, signatureId, payment_intent_id: _payment_intent_id, ...payload } = data;
+  let payment_intent_id = _payment_intent_id;
   return await prisma.$transaction(
     async tx => {
       // Fetch the current appointment from DB
@@ -1061,8 +1156,13 @@ async function updateDriveAppointment(
           );
         }
 
+        // Check for training hours: first try exact class+product match, then fall back to class-only (product_id NULL)
         trainingHour = await tx.trainingHours.findFirst({
-          where: { class_id: newClassId, product_id: newProductId },
+          where: {
+            class_id: newClassId,
+            OR: [{ product_id: newProductId }, { product_id: null }],
+          },
+          orderBy: { product_id: "desc" },
         });
         if (!trainingHour) {
           throw new BadRequestError(
@@ -1076,6 +1176,7 @@ async function updateDriveAppointment(
       }
 
       // Validate start/end and time slot
+      const sm = createServiceMessages(language);
       if ((payload.start && !newEnd) || (payload.end && !newStart)) {
         throw new BadRequestError(
           serviceMessages.validation.fieldsRequired("Both start and end dates")
@@ -1083,9 +1184,12 @@ async function updateDriveAppointment(
       }
       if (newStart && newEnd && trainingHour) {
         const diffMin = differenceInMinutes(parseISO(newEnd), parseISO(newStart));
-        if (diffMin % trainingHour.mins_per_hour !== 0) {
+        if (trainingHour.mins_per_hour > 0 && diffMin % trainingHour.mins_per_hour !== 0) {
           throw new BadRequestError(
-            `Die gewählte Zeitspanne (${diffMin} Minuten) ist nicht durch die für diese Klasse und diesen Produkttyp festgelegte Ausbildungsstundenlänge (${trainingHour.mins_per_hour} Minuten) teilbar.`
+            sm.custom("appointment.time_slot_not_divisible", {
+              minutes: diffMin,
+              minsPerHour: trainingHour.mins_per_hour,
+            })
           );
         }
         // Check instructor availability
@@ -1240,9 +1344,13 @@ async function updateDriveAppointment(
           const studentId = payload.student ?? current.student_id;
           const classId = payload.class ?? current.class_id;
           // Find the relevant training hour for this appointment
-          const trainingHour = await tx.trainingHours.findFirst({
-            where: { class_id: classId, product_id: current.product_id },
-          });
+          // Tries product_id match first, then falls back to type-based matching
+          const trainingHour = await findTrainingHourForAppointment(
+            classId,
+            current.product_id,
+            current.type,
+            tx
+          );
           if (studentId && classId && trainingHour) {
             // Find the student's training progress record
             const trainingProgress = await tx.trainingProgress.findFirst({
@@ -1253,14 +1361,12 @@ async function updateDriveAppointment(
               },
             });
             // Calculate units if not present
-            let units = payload.units ?? current.units;
-            if (!units && current.start && current.end && trainingHour.mins_per_hour) {
-              const start =
-                typeof current.start === "string" ? parseISO(current.start) : current.start;
-              const end = typeof current.end === "string" ? parseISO(current.end) : current.end;
-              const diffMin = differenceInMinutes(end, start);
-              units = diffMin / trainingHour.mins_per_hour;
-            }
+            const units = calculateUnitsFromDuration(
+              payload.units ?? current.units,
+              current.start,
+              current.end,
+              trainingHour.mins_per_hour
+            );
             if (trainingProgress && units) {
               await tx.trainingProgress.update({
                 where: { id: trainingProgress.id },
@@ -1325,6 +1431,24 @@ async function updateDriveAppointment(
         }
 
         // --- Payment reconciliation: verify and link Stripe payment if provided ---
+        // If no payment_intent_id provided, check if a successful payment already exists
+        // This handles retry after: payment succeeded but previous completion failed
+        if (!payment_intent_id) {
+          const existingPayment = await tx.stripePaymentIntent.findFirst({
+            where: {
+              appointment_id: id,
+              status: "SUCCEEDED",
+            },
+            select: { stripe_payment_intent_id: true, amount: true },
+          });
+          if (existingPayment) {
+            payment_intent_id = existingPayment.stripe_payment_intent_id;
+            logger.info(
+              `Auto-reconciled existing payment ${existingPayment.stripe_payment_intent_id} for appointment ${id}`
+            );
+          }
+        }
+
         if (payment_intent_id) {
           logger.info(`🔍 Looking up payment intent: ${payment_intent_id}`);
 
@@ -1410,9 +1534,12 @@ async function updateDriveAppointment(
         // Reverse the progress counting if appointment was previously completed and counted
         const studentId = current.student_id;
         const classId = current.class_id;
-        const trainingHour = await tx.trainingHours.findFirst({
-          where: { class_id: classId, product_id: current.product_id },
-        });
+        const trainingHour = await findTrainingHourForAppointment(
+          classId,
+          current.product_id,
+          current.type,
+          tx
+        );
 
         if (studentId && classId && trainingHour) {
           const trainingProgress = await tx.trainingProgress.findFirst({
@@ -1424,14 +1551,12 @@ async function updateDriveAppointment(
           });
 
           // Calculate units to deduct
-          let units = current.units;
-          if (!units && current.start && current.end && trainingHour.mins_per_hour) {
-            const start =
-              typeof current.start === "string" ? parseISO(current.start) : current.start;
-            const end = typeof current.end === "string" ? parseISO(current.end) : current.end;
-            const diffMin = differenceInMinutes(end, start);
-            units = diffMin / trainingHour.mins_per_hour;
-          }
+          const units = calculateUnitsFromDuration(
+            current.units,
+            current.start,
+            current.end,
+            trainingHour.mins_per_hour
+          );
 
           if (trainingProgress && units) {
             // Deduct the previously counted hours
@@ -1450,6 +1575,32 @@ async function updateDriveAppointment(
             });
           }
         }
+      }
+
+      // Calculate units if completing and not already set
+      if (
+        payload.status === TrainingAppointmentStatus.COMPLETED &&
+        !payload.units &&
+        !current.units &&
+        current.start &&
+        current.end
+      ) {
+        const completionStart =
+          typeof current.start === "string" ? parseISO(current.start) : current.start;
+        const completionEnd = typeof current.end === "string" ? parseISO(current.end) : current.end;
+        const completionDuration = differenceInMinutes(completionEnd, completionStart);
+        const completionTrainingHr = await tx.trainingHours.findFirst({
+          where: {
+            class_id: current.class_id,
+            OR: [{ product_id: current.product_id }, { product_id: null }],
+          },
+          orderBy: { product_id: "desc" },
+        });
+        const completionMinsPerUnit =
+          completionTrainingHr?.mins_per_hour && completionTrainingHr.mins_per_hour > 0
+            ? completionTrainingHr.mins_per_hour
+            : 45;
+        payload.units = completionDuration / completionMinsPerUnit;
       }
 
       // Update appointment
@@ -1669,10 +1820,29 @@ async function completeLesson(
     }
 
     // Payment reconciliation: verify and link Stripe payment if provided
+    // If no paymentIntentId provided, check if a successful payment already exists
+    // This handles retry after: payment succeeded but previous completion failed
+    let paymentIntentIdResolved = paymentIntentId;
+    if (!paymentIntentIdResolved) {
+      const existingPayment = await tx.stripePaymentIntent.findFirst({
+        where: {
+          appointment_id: appointmentId,
+          status: "SUCCEEDED",
+        },
+        select: { stripe_payment_intent_id: true, amount: true },
+      });
+      if (existingPayment) {
+        paymentIntentIdResolved = existingPayment.stripe_payment_intent_id;
+        logger.info(
+          `Auto-reconciled existing payment ${existingPayment.stripe_payment_intent_id} for appointment ${appointmentId}`
+        );
+      }
+    }
+
     let paymentVerified = false;
-    if (paymentIntentId) {
+    if (paymentIntentIdResolved) {
       const stripePaymentIntent = await tx.stripePaymentIntent.findUnique({
-        where: { stripe_payment_intent_id: paymentIntentId },
+        where: { stripe_payment_intent_id: paymentIntentIdResolved },
       });
 
       if (stripePaymentIntent) {
@@ -1687,16 +1857,16 @@ async function completeLesson(
               data: { appointment_id: appointmentId },
             });
             logger.info(
-              `💳 Linked payment intent ${paymentIntentId} to appointment ${appointmentId}`
+              `💳 Linked payment intent ${paymentIntentIdResolved} to appointment ${appointmentId}`
             );
           }
         } else {
           logger.warn(
-            `⚠️ Payment intent ${paymentIntentId} has status ${stripePaymentIntent.status}, expected SUCCEEDED`
+            `⚠️ Payment intent ${paymentIntentIdResolved} has status ${stripePaymentIntent.status}, expected SUCCEEDED`
           );
         }
       } else {
-        logger.warn(`⚠️ Payment intent ${paymentIntentId} not found in database`);
+        logger.warn(`⚠️ Payment intent ${paymentIntentIdResolved} not found in database`);
       }
     }
 
@@ -1713,18 +1883,27 @@ async function completeLesson(
       !paymentVerified &&
       priceValue.greaterThan(0);
 
-    // Calculate hours/units for charging if needed
+    // Calculate hours/units for charging and saving
     let chargeApplied = false;
-    let calculatedUnits = 1;
-    if (shouldChargeNow && appointment.student) {
-      const start = new Date(appointment.start);
-      const end = new Date(appointment.end);
-      const durationMinutes = differenceInMinutes(end, start);
-      // Use company scheduling defaults for minutes per unit
-      const completionSchedulingDefaults = await getSchedulingDefaults(tx);
-      const minsPerHour = completionSchedulingDefaults.lessonDurationMinutes;
-      calculatedUnits = durationMinutes / minsPerHour;
+    const start = new Date(appointment.start);
+    const end = new Date(appointment.end);
+    const durationMinutes = differenceInMinutes(end, start);
 
+    // Find training hour config for accurate unit calculation
+    const completionTrainingHour = await tx.trainingHours.findFirst({
+      where: {
+        class_id: appointment.class_id,
+        OR: [{ product_id: appointment.product_id }, { product_id: null }],
+      },
+      orderBy: { product_id: "desc" },
+    });
+    const minsPerUnit =
+      completionTrainingHour?.mins_per_hour && completionTrainingHour.mins_per_hour > 0
+        ? completionTrainingHour.mins_per_hour
+        : 45; // Standard 45-min training unit fallback
+    const calculatedUnits = durationMinutes / minsPerUnit;
+
+    if (shouldChargeNow && appointment.student) {
       // Charge the student or benefactor
       await chargeStudentOrBenefactorOnCreate(
         tx,
@@ -1744,6 +1923,7 @@ async function completeLesson(
       data: {
         status: TrainingAppointmentStatus.COMPLETED,
         completed_at: now,
+        units: calculatedUnits,
         ...(notes && { instructor_notes: notes }),
         ...(chargeApplied && { is_charged: true }),
         ...(paymentVerified && { is_paid: true }),
@@ -1753,7 +1933,7 @@ async function completeLesson(
 
     if (paymentVerified) {
       logger.info(
-        `✅ Appointment ${appointmentId} marked as paid via Tap-to-Pay (${paymentIntentId})`
+        `✅ Appointment ${appointmentId} marked as paid via Tap-to-Pay (${paymentIntentIdResolved})`
       );
     }
 
@@ -1764,9 +1944,13 @@ async function completeLesson(
       const classId = appointment.class_id;
 
       // Find the relevant training hour configuration for this appointment
-      const trainingHour = await tx.trainingHours.findFirst({
-        where: { class_id: classId, product_id: appointment.product_id },
-      });
+      // Tries product_id match first, then falls back to type-based matching
+      const trainingHour = await findTrainingHourForAppointment(
+        classId,
+        appointment.product_id,
+        appointment.type,
+        tx
+      );
 
       if (studentId && classId && trainingHour) {
         // Find the student's training progress record
@@ -1780,13 +1964,23 @@ async function completeLesson(
 
         // Calculate units based on appointment duration
         let units = appointment.units;
-        if (!units && appointment.start && appointment.end && trainingHour.mins_per_hour) {
+        if (!units && appointment.start && appointment.end && trainingHour.mins_per_hour > 0) {
           const start =
             typeof appointment.start === "string" ? parseISO(appointment.start) : appointment.start;
           const end =
             typeof appointment.end === "string" ? parseISO(appointment.end) : appointment.end;
           const diffMin = differenceInMinutes(end, start);
           units = diffMin / trainingHour.mins_per_hour;
+        }
+
+        // Fallback: if units is still 0/null, calculate from appointment duration using 45-min standard
+        if (!units && appointment.start && appointment.end) {
+          const start =
+            typeof appointment.start === "string" ? parseISO(appointment.start) : appointment.start;
+          const end =
+            typeof appointment.end === "string" ? parseISO(appointment.end) : appointment.end;
+          const diffMin = differenceInMinutes(end, start);
+          units = Math.ceil(diffMin / 45); // Standard 45-min training unit
         }
 
         if (trainingProgress && units) {
@@ -1805,9 +1999,17 @@ async function completeLesson(
           });
 
           logger.info(
-            `📊 Training progress updated for student ${studentId}: +${units} hours (appointment ${appointmentId})`
+            `📊 Training progress updated for student ${studentId}: +${units} hours (type: ${appointment.type} → ${trainingHour.type}, appointment ${appointmentId})`
+          );
+        } else {
+          logger.warn(
+            `⚠️ Training progress NOT updated for appointment ${appointmentId}: trainingProgress=${!!trainingProgress}, units=${units}`
           );
         }
+      } else {
+        logger.warn(
+          `⚠️ No matching TrainingHours found for appointment ${appointmentId} (class=${classId}, product=${appointment.product_id}, type=${appointment.type})`
+        );
       }
     }
 
@@ -2200,6 +2402,9 @@ export {
   completeLesson,
   markNoShow,
   cancelAppointment,
+  // Training progress helpers (exported for testing)
+  mapAppointmentTypeToTrainingHoursType,
+  findTrainingHourForAppointment,
   // Constants
   START_LESSON_WINDOW_MINUTES,
   COMPLETE_LESSON_WINDOW_MINUTES,

@@ -1420,6 +1420,7 @@ model CompanySettings {
   billing_timing String? @default("IMMEDIATE") @db.VarChar(20) // IMMEDIATE | ON_COMPLETION
 
   // Invoice Configuration
+  prices_include_tax           Boolean  @default(true)
   default_tax_rate             Decimal? @default(0.19) @db.Decimal(5, 4)
   invoice_payment_terms_days   Int?     @default(14)
   invoice_footer_text          String?  @db.Text

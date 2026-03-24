@@ -68,7 +68,7 @@ const ratingItemSchema = z.object({
 
 /** POST /appointments/:appointmentId/ratings — batch create ratings */
 export const createRatingsBodySchema = z.object({
-  student_id: uuidSchema,
+  student_id: z.string().min(1, "Student ID is required"),
   class_id: uuidSchema,
   ratings: z.array(ratingItemSchema).min(1, "At least one rating is required"),
 });

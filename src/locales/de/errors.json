@@ -354,7 +354,8 @@
     "product_price_not_found": "Kein Preis für Produkt-ID \"{{productId}}\" in der Preisliste für Klasse {{className}} gefunden",
     "lesson_type_price_not_found": "Kein Preis für \"{{lessonType}}\" in der Preisliste für Klasse {{className}} gefunden. Bitte überprüfen Sie, ob ein Eintrag für diese Fahrstundenart in der Preisliste vorhanden ist.",
     "vehicle_mileage_required": "Fahrzeugkilometerstand ist erforderlich, um den Termin als abgeschlossen zu markieren.",
-    "vehicle_mileage_must_be_greater": "Der neue Kilometerstand ({{newMileage}} km) muss größer oder gleich dem aktuellen Stand ({{currentMileage}} km) sein."
+    "vehicle_mileage_must_be_greater": "Der neue Kilometerstand ({{newMileage}} km) muss größer oder gleich dem aktuellen Stand ({{currentMileage}} km) sein.",
+    "already_paid": "Für diesen Termin wurde bereits eine Zahlung über {{amount}} € verarbeitet. Eine erneute Zahlung ist nicht möglich."
   },
   "notification": {
     "document_generation_failed_title": "Dokumentengenerierung fehlgeschlagen",

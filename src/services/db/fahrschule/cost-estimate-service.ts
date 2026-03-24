@@ -3,6 +3,8 @@ import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { createServiceMessages } from "@/utils/service-translation-helper.js";
 import { logger } from "@/utils/logger.js";
+import { calculateTax, getTaxConfig } from "@/utils/tax-utils.js";
+import { Decimal } from "@prisma/client/runtime/library";
 import { addDays, format } from "date-fns";
 import { de } from "date-fns/locale";
 import { getPuppeteerBrowser } from "@/utils/puppeteer-browser.js";
@@ -143,46 +145,51 @@ const costEstimateInclude: Prisma.CostEstimateInclude = {
 
 /**
  * Calculate totals from line items and discount
+ * Uses tax utility for correct tax extraction/addition based on company settings
  */
 function calculateTotals(
   lineItems: CostEstimateLineItem[],
   discountType?: string | null,
-  discountValue?: number | null
+  discountValue?: number | null,
+  pricesIncludeTax: boolean = true
 ): {
   subtotal: number;
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
 } {
-  const subtotal = lineItems.reduce((sum, item) => sum + item.total, 0);
+  const rawSubtotal = lineItems.reduce((sum, item) => sum + item.total, 0);
 
   let discount_amount = 0;
   if (discountType && discountValue) {
     if (discountType === "PERCENTAGE") {
-      discount_amount = subtotal * (discountValue / 100);
+      discount_amount = rawSubtotal * (discountValue / 100);
     } else if (discountType === "FIXED") {
       discount_amount = discountValue;
     }
   }
 
-  const subtotalAfterDiscount = subtotal - discount_amount;
+  // Calculate tax using tax utility, applying proportional discount per item
+  let totalNet = 0;
+  let totalTax = 0;
 
-  // Calculate tax (assumes all items have same tax rate - typically 19% in Germany)
-  // For driving schools, many items may be tax exempt
-  const tax_amount = lineItems.reduce((sum, item) => {
-    // Avoid division by zero when subtotal is 0
-    const discountProportion = subtotal > 0 ? item.total / subtotal : 0;
-    const itemSubtotal = item.total - discount_amount * discountProportion;
-    const taxRate = item.tax_rate ?? 0;
-    return sum + itemSubtotal * (taxRate / 100);
-  }, 0);
+  for (const item of lineItems) {
+    // Proportionally apply discount to each item
+    const discountProportion = rawSubtotal > 0 ? item.total / rawSubtotal : 0;
+    const itemAmount = item.total - discount_amount * discountProportion;
+    // tax_rate in CostEstimateLineItem is a percentage (e.g. 19), convert to decimal (0.19)
+    const taxRateDecimal = new Decimal((item.tax_rate ?? 0) / 100);
+    const taxResult = calculateTax(new Decimal(itemAmount), taxRateDecimal, pricesIncludeTax);
+    totalNet += taxResult.netAmount.toNumber();
+    totalTax += taxResult.taxAmount.toNumber();
+  }
 
-  const total_amount = subtotalAfterDiscount + tax_amount;
+  const total_amount = totalNet + totalTax;
 
   return {
-    subtotal: Math.round(subtotal * 100) / 100,
+    subtotal: Math.round(totalNet * 100) / 100,
     discount_amount: Math.round(discount_amount * 100) / 100,
-    tax_amount: Math.round(tax_amount * 100) / 100,
+    tax_amount: Math.round(totalTax * 100) / 100,
     total_amount: Math.round(total_amount * 100) / 100,
   };
 }
@@ -277,8 +284,16 @@ export async function createCostEstimate(
     }
   }
 
+  // Get tax configuration for correct tax calculation
+  const ceTaxConfig = await getTaxConfig();
+
   // Calculate totals
-  const totals = calculateTotals(input.line_items, input.discount_type, input.discount_value);
+  const totals = calculateTotals(
+    input.line_items,
+    input.discount_type,
+    input.discount_value,
+    ceTaxConfig.pricesIncludeTax
+  );
 
   const validDays = input.valid_days ?? 30;
   const validUntil = addDays(new Date(), validDays);
@@ -412,6 +427,9 @@ export async function updateCostEstimate(
     throw new BadRequestError(msg.costEstimate.onlyDraftCanBeEdited());
   }
 
+  // Get tax configuration for correct tax calculation
+  const updateTaxConfig = await getTaxConfig();
+
   // Recalculate totals if line items or discount changed
   let updateData: Prisma.CostEstimateUpdateInput = {};
 
@@ -421,7 +439,8 @@ export async function updateCostEstimate(
       input.discount_type ?? existing.discount_type,
       input.discount_value !== undefined
         ? input.discount_value
-        : existing.discount_value?.toNumber()
+        : existing.discount_value?.toNumber(),
+      updateTaxConfig.pricesIncludeTax
     );
     updateData = {
       ...updateData,
@@ -436,7 +455,8 @@ export async function updateCostEstimate(
     const totals = calculateTotals(
       lineItems,
       input.discount_type ?? existing.discount_type,
-      input.discount_value ?? existing.discount_value?.toNumber()
+      input.discount_value ?? existing.discount_value?.toNumber(),
+      updateTaxConfig.pricesIncludeTax
     );
     updateData = {
       ...updateData,
@@ -678,8 +698,8 @@ export async function generateCostEstimatePdf(
   // Fetch logo from S3 and convert to base64
   const logoResult = await fetchS3ImageAsBase64(companySettings?.logo_file);
 
-  // Calculate totals
-  const subtotalNet = costEstimate.subtotal.toNumber() - costEstimate.tax_amount.toNumber();
+  // Calculate totals - subtotal already stores NET amount after tax utility update
+  const subtotalNet = costEstimate.subtotal.toNumber();
   const vatRate = 19; // Standard German VAT
   const discountAmount = costEstimate.discount_amount?.toNumber() || 0;
 

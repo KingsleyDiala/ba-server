@@ -8,6 +8,8 @@ import {
   getAccountProfile,
   updateAccountProfile,
   requestPasswordReset,
+  requestPasswordResetCode,
+  verifyPasswordResetCode,
   resetPassword,
   changePassword,
   verifyEmail,
@@ -56,6 +58,7 @@ import {
   validateProfileUpdate,
   validatePasswordUpdateRequest,
   validatePasswordUpdate,
+  validatePasswordResetCode,
   validateEmailUpdate,
   validateRoleAssignment,
   validateBulkRoleAssignment,
@@ -78,6 +81,19 @@ router.post(
   passwordResetLimiter, // Additional stricter limiting for password reset
   validatePasswordUpdate,
   resetPassword
+);
+// Mobile password reset flow (6-digit code)
+router.post(
+  "/password-reset/request-code",
+  passwordResetLimiter,
+  validatePasswordUpdateRequest,
+  requestPasswordResetCode
+);
+router.post(
+  "/password-reset/verify-code",
+  passwordResetLimiter,
+  validatePasswordResetCode,
+  verifyPasswordResetCode
 );
 
 // Student onboarding routes (PUBLIC - no authentication required)

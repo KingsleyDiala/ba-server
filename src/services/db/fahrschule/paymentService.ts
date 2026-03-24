@@ -30,6 +30,7 @@ import {
   syncStudentFinancials,
   syncBenefactorFinancials,
 } from "./reconciliation/index.js";
+import { calculateTax, getTaxConfig, DEFAULT_TAX_RATE } from "@/utils/tax-utils.js";
 
 /**
  * Payment Service
@@ -38,7 +39,7 @@ import {
 
 const DEFAULT_CREDIT_LIMIT = new Decimal(500); // Default credit limit if not set on student
 const DEFAULT_BENEFACTOR_CREDIT_LIMIT = new Decimal(2000); // Default credit limit if not set on benefactor
-const TAX_RATE = new Decimal(0.19); // 19% German VAT
+const TAX_RATE = DEFAULT_TAX_RATE; // Re-export for backward compatibility (cashPaymentService imports this)
 
 const transactionInclude: Prisma.CreditTransactionInclude = {
   student: true,
@@ -666,6 +667,10 @@ async function createInvoiceService(
     throw new NotFoundError(serviceMessages.validation.recordNotFound("Student"));
   }
 
+  // Get tax configuration before transaction
+  const taxConfig = await getTaxConfig();
+  const { pricesIncludeTax } = taxConfig;
+
   // Calculate totals from line items
   let subtotal = new Decimal(0);
   let taxAmount = new Decimal(0);
@@ -674,10 +679,10 @@ async function createInvoiceService(
     const qty = new Decimal(item.quantity);
     const unitPrice = new Decimal(item.unit_price);
     const lineTotal = qty.times(unitPrice);
-    const taxRate = item.tax_rate ? new Decimal(item.tax_rate) : TAX_RATE;
-    const lineTax = lineTotal.times(taxRate);
-    subtotal = subtotal.plus(lineTotal);
-    taxAmount = taxAmount.plus(lineTax);
+    const taxRate = item.tax_rate ? new Decimal(item.tax_rate) : taxConfig.defaultTaxRate;
+    const taxResult = calculateTax(lineTotal, taxRate, pricesIncludeTax);
+    subtotal = subtotal.plus(taxResult.netAmount);
+    taxAmount = taxAmount.plus(taxResult.taxAmount);
   }
 
   const totalAmount = subtotal.plus(taxAmount);
@@ -716,8 +721,8 @@ async function createInvoiceService(
       const qty = typeof item.quantity === "number" ? item.quantity : Number(item.quantity);
       const unitPrice = new Decimal(item.unit_price);
       const lineTotal = unitPrice.times(qty);
-      const taxRate = item.tax_rate ? new Decimal(item.tax_rate) : TAX_RATE;
-      const lineTax = lineTotal.times(taxRate);
+      const taxRate = item.tax_rate ? new Decimal(item.tax_rate) : taxConfig.defaultTaxRate;
+      const taxResult = calculateTax(lineTotal, taxRate, pricesIncludeTax);
 
       await tx.invoice_line_items.create({
         data: {
@@ -727,8 +732,8 @@ async function createInvoiceService(
           quantity: qty,
           unit_price: unitPrice,
           tax_rate: taxRate,
-          line_total: lineTotal,
-          line_tax: lineTax,
+          line_total: taxResult.netAmount,
+          line_tax: taxResult.taxAmount,
           category: item.category as CoverageCategory | undefined,
         },
       });
@@ -1192,6 +1197,10 @@ async function createCreditNoteService(
     throw new BadRequestError("Can only create credit notes for PAID or SENT invoices");
   }
 
+  // Get tax configuration before transaction
+  const cnTaxConfig = await getTaxConfig();
+  const { pricesIncludeTax: cnPricesIncludeTax } = cnTaxConfig;
+
   return await prisma.$transaction(async tx => {
     // Generate GS-prefixed invoice number
     const { prefix, year, sequence, formatted } = await generateInvoiceNumber("CREDIT_NOTE", tx);
@@ -1216,17 +1225,16 @@ async function createCreditNoteService(
     }
 
     // Calculate totals (will be negative)
-    const subtotal = lineItems.reduce((sum, item) => {
-      const lineTotal = new Decimal(item.quantity).times(item.unit_price);
-      return sum.plus(lineTotal);
-    }, new Decimal(0));
+    let subtotal = new Decimal(0);
+    let taxAmount = new Decimal(0);
 
-    const taxAmount = lineItems.reduce((sum, item) => {
+    for (const item of lineItems) {
       const lineTotal = new Decimal(item.quantity).times(item.unit_price);
-      const taxRate = item.tax_rate ? new Decimal(item.tax_rate) : TAX_RATE;
-      const lineTax = lineTotal.times(taxRate);
-      return sum.plus(lineTax);
-    }, new Decimal(0));
+      const taxRate = item.tax_rate ? new Decimal(item.tax_rate) : cnTaxConfig.defaultTaxRate;
+      const taxResult = calculateTax(lineTotal, taxRate, cnPricesIncludeTax);
+      subtotal = subtotal.plus(taxResult.netAmount);
+      taxAmount = taxAmount.plus(taxResult.taxAmount);
+    }
 
     const totalAmount = subtotal.plus(taxAmount);
 
@@ -1258,9 +1266,11 @@ async function createCreditNoteService(
     for (const lineItem of lineItems) {
       const qty = new Decimal(lineItem.quantity);
       const price = new Decimal(lineItem.unit_price);
-      const taxRate = lineItem.tax_rate ? new Decimal(lineItem.tax_rate) : TAX_RATE;
+      const taxRate = lineItem.tax_rate
+        ? new Decimal(lineItem.tax_rate)
+        : cnTaxConfig.defaultTaxRate;
       const lineTotal = qty.times(price);
-      const lineTax = lineTotal.times(taxRate);
+      const taxResult = calculateTax(lineTotal, taxRate, cnPricesIncludeTax);
 
       await tx.invoice_line_items.create({
         data: {
@@ -1270,8 +1280,8 @@ async function createCreditNoteService(
           quantity: lineItem.quantity,
           unit_price: lineItem.unit_price,
           tax_rate: taxRate,
-          line_total: lineTotal,
-          line_tax: lineTax,
+          line_total: taxResult.netAmount,
+          line_tax: taxResult.taxAmount,
           category: lineItem.category as CoverageCategory | undefined,
         },
       });

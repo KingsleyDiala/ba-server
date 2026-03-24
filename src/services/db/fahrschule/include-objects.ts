@@ -64,6 +64,7 @@ export const studentInclude: Prisma.StudentInclude = {
     orderBy: { created_at: "desc" },
   },
   branch: true,
+  price_list: true,
   image: true,
   upgrade_from_class: true,
 };

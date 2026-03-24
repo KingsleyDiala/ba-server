@@ -46,6 +46,7 @@ export type CompanySettingsData = {
   // Billing Configuration
   billing_timing?: "IMMEDIATE" | "ON_COMPLETION" | null;
   // Invoice Configuration
+  prices_include_tax?: boolean;
   default_tax_rate?: number | null;
   invoice_payment_terms_days?: number | null;
   invoice_footer_text?: string | null;

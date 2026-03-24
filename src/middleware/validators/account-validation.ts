@@ -60,6 +60,15 @@ export function createAccountValidationSchemas(language: string = "en") {
     new_password: passwordSchema,
   });
 
+  // Password reset code verification schema (mobile flow — 6-digit code)
+  const passwordResetCodeSchema = z.object({
+    email: emailSchema,
+    code: z
+      .string()
+      .min(6, vm.general.minLength ? vm.general.minLength(6) : "Code must be 6 characters")
+      .max(6, vm.general.maxLength(6)),
+  });
+
   // Login schema - only validate presence, not complexity
   // Password complexity should only be validated during registration/password reset
   const loginSchema = z.object({
@@ -134,6 +143,7 @@ export function createAccountValidationSchemas(language: string = "en") {
     profileUpdateSchema,
     passwordUpdateRequestSchema,
     passwordUpdateSchema,
+    passwordResetCodeSchema,
     loginSchema,
     roleAssignmentSchema,
     bulkRoleAssignmentSchema,
@@ -243,6 +253,25 @@ export const validatePasswordUpdate = (req: any, res: any, next: any) => {
 
   try {
     passwordUpdateSchema.parse(req.body);
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.errors[0]?.message || "Validation failed",
+        errors: error.errors,
+      });
+    }
+    next(error);
+  }
+};
+
+export const validatePasswordResetCode = (req: any, res: any, next: any) => {
+  const language = req.getLanguage?.() || "en";
+  const { passwordResetCodeSchema } = createAccountValidationSchemas(language);
+
+  try {
+    passwordResetCodeSchema.parse(req.body);
     next();
   } catch (error) {
     if (error instanceof z.ZodError) {
