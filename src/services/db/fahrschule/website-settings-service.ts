@@ -9,6 +9,17 @@ export type WebsiteSettingsData = {
   default_contact_email?: string | null;
   default_contact_phone?: string | null;
   meta_title_suffix?: string | null;
+  // Department-specific contact details
+  registration_phone?: string | null;
+  registration_email?: string | null;
+  billing_phone?: string | null;
+  billing_email?: string | null;
+  general_phone?: string | null;
+  general_email?: string | null;
+  // Office hours
+  office_hours_weekday?: string | null;
+  office_hours_saturday?: string | null;
+  office_hours_sunday?: string | null;
 };
 
 /**

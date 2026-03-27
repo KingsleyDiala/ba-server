@@ -74,12 +74,14 @@ async function upsertLegalPage(data: UpsertLegalPageData, tx?: Prisma.Transactio
       language: data.language,
       title: data.title,
       content: data.content,
-      status: "DRAFT",
+      status: "PUBLISHED",
+      published_at: new Date(),
     },
     update: {
       title: data.title,
       content: data.content,
-      status: "DRAFT",
+      status: "PUBLISHED",
+      published_at: new Date(),
     },
   });
 }

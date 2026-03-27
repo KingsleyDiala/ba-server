@@ -137,6 +137,7 @@ const allowedEditFieldsFields = [
   "deleted_at",
   "availability",
   "status",
+  "new_image",
 ];
 
 const instructorRoutes = express.Router();

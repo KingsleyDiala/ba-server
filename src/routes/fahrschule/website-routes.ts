@@ -1,6 +1,7 @@
 import express from "express";
 import { authenticateAccount, requireRoles } from "@/middleware/account-auth-middleware.js";
 import { validateBody } from "@/middleware/validators/zod-validation.js";
+import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
 import {
   upsertContentBlockSchema,
   createFaqSchema,
@@ -14,6 +15,17 @@ import {
   reviewLeadSchema,
   sendPaymentLinkSchema,
   updateWebsiteSettingsSchema,
+  createTeamMemberSchema,
+  updateTeamMemberSchema,
+  createSuccessStorySchema,
+  updateSuccessStorySchema,
+  createTheoryCourseSchema,
+  updateTheoryCourseSchema,
+  createKompaktkursSchema,
+  updateKompaktkursSchema,
+  createCarouselSlideSchema,
+  updateCarouselSlideSchema,
+  reorderCarouselSlidesSchema,
 } from "@/middleware/validators/fahrschule/website-validators.js";
 import {
   // Public
@@ -62,6 +74,44 @@ import {
   // Admin - Settings
   getAdminWebsiteSettings,
   updateAdminWebsiteSettings,
+  // Public - Team Members
+  getPublicTeamMembers,
+  // Admin - Team Members
+  getAdminTeamMembers,
+  createAdminTeamMember,
+  updateAdminTeamMember,
+  deleteAdminTeamMember,
+  // Public - Success Stories
+  getPublicSuccessStories,
+  // Admin - Success Stories
+  getAdminSuccessStories,
+  createAdminSuccessStory,
+  updateAdminSuccessStory,
+  deleteAdminSuccessStory,
+  // Public - Theory Calendar
+  getPublicTheoryCalendar,
+  getPublicTheoryCourses,
+  getPublicTheoryCourseSchedule,
+  getPublicTheoryTopics,
+  // Admin - Theory Courses
+  getAdminTheoryCourses,
+  createAdminTheoryCourse,
+  updateAdminTheoryCourse,
+  deleteAdminTheoryCourse,
+  // Admin - Kompaktkurse
+  getAdminKompaktkurse,
+  createAdminKompaktkurs,
+  updateAdminKompaktkurs,
+  deleteAdminKompaktkurs,
+  // Public - Carousel
+  getPublicCarouselSlides,
+  // Admin - Carousel
+  getAdminCarouselSlides,
+  getAdminCarouselSlide,
+  createAdminCarouselSlide,
+  updateAdminCarouselSlide,
+  deleteAdminCarouselSlide,
+  reorderAdminCarouselSlides,
 } from "@/controllers/fahrschule/website-controller.js";
 
 const router = express.Router();
@@ -80,6 +130,13 @@ router.get("/public/courses", getPublicCourses);
 router.get("/public/instructors", getPublicInstructors);
 router.get("/public/branches", getPublicBranches);
 router.get("/public/branches/:slug", getPublicBranch);
+router.get("/public/team-members", getPublicTeamMembers);
+router.get("/public/success-stories", getPublicSuccessStories);
+router.get("/public/theory-calendar", getPublicTheoryCalendar);
+router.get("/public/theory-courses", getPublicTheoryCourses);
+router.get("/public/theory-courses/:id/schedule", getPublicTheoryCourseSchedule);
+router.get("/public/theory-topics", getPublicTheoryTopics);
+router.get("/public/carousel-slides/:language", getPublicCarouselSlides);
 router.get("/public/settings", getPublicSettings);
 
 router.post("/public/contact", validateBody(contactFormSchema), submitPublicContactForm);
@@ -107,6 +164,17 @@ router.put(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(upsertContentBlockSchema),
+  auditLogMiddleware("WebsiteContentBlock"),
+  upsertAdminContent
+);
+
+// POST alias for content upsert (proxy compatibility)
+router.post(
+  "/content/upsert",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(upsertContentBlockSchema),
+  auditLogMiddleware("WebsiteContentBlock"),
   upsertAdminContent
 );
 
@@ -114,6 +182,7 @@ router.post(
   "/content/:id/publish",
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteContentBlock"),
   publishAdminContent
 );
 
@@ -121,6 +190,7 @@ router.post(
   "/content/:id/unpublish",
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteContentBlock"),
   unpublishAdminContent
 );
 
@@ -128,6 +198,7 @@ router.delete(
   "/content/:id",
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteContentBlock"),
   deleteAdminContent
 );
 
@@ -139,6 +210,7 @@ router.post(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(createFaqSchema),
+  auditLogMiddleware("WebsiteFaq"),
   createAdminFaq
 );
 
@@ -147,6 +219,7 @@ router.put(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(reorderFaqsSchema),
+  auditLogMiddleware("WebsiteFaq"),
   reorderAdminFaqs
 );
 
@@ -155,10 +228,17 @@ router.put(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(updateFaqSchema),
+  auditLogMiddleware("WebsiteFaq"),
   updateAdminFaq
 );
 
-router.delete("/faqs/:id", authenticateAccount, requireRoles(manageWebsiteRoles), deleteAdminFaq);
+router.delete(
+  "/faqs/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteFaq"),
+  deleteAdminFaq
+);
 
 // --- Testimonials ---
 router.get(
@@ -173,6 +253,7 @@ router.post(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(createTestimonialSchema),
+  auditLogMiddleware("WebsiteTestimonial"),
   createAdminTestimonial
 );
 
@@ -181,6 +262,7 @@ router.put(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(updateTestimonialSchema),
+  auditLogMiddleware("WebsiteTestimonial"),
   updateAdminTestimonial
 );
 
@@ -188,6 +270,7 @@ router.delete(
   "/testimonials/:id",
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteTestimonial"),
   deleteAdminTestimonial
 );
 
@@ -199,6 +282,17 @@ router.put(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(upsertLegalPageSchema),
+  auditLogMiddleware("WebsiteLegalPage"),
+  upsertAdminLegalPage
+);
+
+// Also accept POST for upsert (proxy compatibility)
+router.post(
+  "/legal",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(upsertLegalPageSchema),
+  auditLogMiddleware("WebsiteLegalPage"),
   upsertAdminLegalPage
 );
 
@@ -206,6 +300,7 @@ router.post(
   "/legal/:id/publish",
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteLegalPage"),
   publishAdminLegalPage
 );
 
@@ -219,6 +314,7 @@ router.put(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(reviewLeadSchema),
+  auditLogMiddleware("RegistrationLead"),
   reviewAdminLead
 );
 
@@ -227,6 +323,7 @@ router.post(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(sendPaymentLinkSchema),
+  auditLogMiddleware("RegistrationLead"),
   sendAdminPaymentLink
 );
 
@@ -234,6 +331,7 @@ router.post(
   "/leads/:id/mark-paid",
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("RegistrationLead"),
   markAdminLeadPaid
 );
 
@@ -241,6 +339,7 @@ router.post(
   "/leads/:id/create-student",
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("RegistrationLead"),
   createStudentFromAdminLead
 );
 
@@ -256,6 +355,7 @@ router.put(
   "/contact-submissions/:id/read",
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("ContactFormSubmission"),
   markAdminSubmissionRead
 );
 
@@ -272,7 +372,197 @@ router.put(
   authenticateAccount,
   requireRoles(manageWebsiteRoles),
   validateBody(updateWebsiteSettingsSchema),
+  auditLogMiddleware("WebsiteSettings"),
   updateAdminWebsiteSettings
+);
+
+// --- Team Members ---
+router.get(
+  "/team-members",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  getAdminTeamMembers
+);
+
+router.post(
+  "/team-members",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(createTeamMemberSchema),
+  auditLogMiddleware("WebsiteTeamMember"),
+  createAdminTeamMember
+);
+
+router.put(
+  "/team-members/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(updateTeamMemberSchema),
+  auditLogMiddleware("WebsiteTeamMember"),
+  updateAdminTeamMember
+);
+
+router.delete(
+  "/team-members/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteTeamMember"),
+  deleteAdminTeamMember
+);
+
+// --- Success Stories ---
+router.get(
+  "/success-stories",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  getAdminSuccessStories
+);
+
+router.post(
+  "/success-stories",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(createSuccessStorySchema),
+  auditLogMiddleware("WebsiteSuccessStory"),
+  createAdminSuccessStory
+);
+
+router.put(
+  "/success-stories/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(updateSuccessStorySchema),
+  auditLogMiddleware("WebsiteSuccessStory"),
+  updateAdminSuccessStory
+);
+
+router.delete(
+  "/success-stories/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteSuccessStory"),
+  deleteAdminSuccessStory
+);
+
+// --- Theory Courses (Regular) ---
+router.get(
+  "/theory-courses",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  getAdminTheoryCourses
+);
+
+router.post(
+  "/theory-courses",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(createTheoryCourseSchema),
+  auditLogMiddleware("WebsiteTheoryCourse"),
+  createAdminTheoryCourse
+);
+
+router.put(
+  "/theory-courses/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(updateTheoryCourseSchema),
+  auditLogMiddleware("WebsiteTheoryCourse"),
+  updateAdminTheoryCourse
+);
+
+router.delete(
+  "/theory-courses/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteTheoryCourse"),
+  deleteAdminTheoryCourse
+);
+
+// --- Kompaktkurse ---
+router.get(
+  "/kompaktkurse",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  getAdminKompaktkurse
+);
+
+router.post(
+  "/kompaktkurse",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(createKompaktkursSchema),
+  auditLogMiddleware("WebsiteTheoryKompaktkurs"),
+  createAdminKompaktkurs
+);
+
+router.put(
+  "/kompaktkurse/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(updateKompaktkursSchema),
+  auditLogMiddleware("WebsiteTheoryKompaktkurs"),
+  updateAdminKompaktkurs
+);
+
+router.delete(
+  "/kompaktkurse/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteTheoryKompaktkurs"),
+  deleteAdminKompaktkurs
+);
+
+// ============================================================
+// Carousel Slides — Admin CRUD
+// ============================================================
+
+router.get(
+  "/carousel-slides",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  getAdminCarouselSlides
+);
+
+router.get(
+  "/carousel-slides/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  getAdminCarouselSlide
+);
+
+router.post(
+  "/carousel-slides",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(createCarouselSlideSchema),
+  auditLogMiddleware("WebsiteCarouselSlide"),
+  createAdminCarouselSlide
+);
+
+router.put(
+  "/carousel-slides/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(updateCarouselSlideSchema),
+  auditLogMiddleware("WebsiteCarouselSlide"),
+  updateAdminCarouselSlide
+);
+
+router.delete(
+  "/carousel-slides/:id",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  auditLogMiddleware("WebsiteCarouselSlide"),
+  deleteAdminCarouselSlide
+);
+
+router.put(
+  "/carousel-slides-reorder",
+  authenticateAccount,
+  requireRoles(manageWebsiteRoles),
+  validateBody(reorderCarouselSlidesSchema),
+  auditLogMiddleware("WebsiteCarouselSlide"),
+  reorderAdminCarouselSlides
 );
 
 export default router;

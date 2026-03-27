@@ -60,7 +60,7 @@ async function getAllContentBlocks(page: string, language: string, tx?: Prisma.T
 async function upsertContentBlock(data: UpsertContentData, tx?: Prisma.TransactionClient) {
   const client = tx || prisma;
 
-  return client.websiteContentBlock.upsert({
+  const result = await client.websiteContentBlock.upsert({
     where: {
       page_section_language: {
         page: data.page,
@@ -75,16 +75,36 @@ async function upsertContentBlock(data: UpsertContentData, tx?: Prisma.Transacti
       content: data.content as Prisma.InputJsonValue,
       image_id: data.image_id ?? null,
       sort_order: data.sort_order ?? 0,
-      status: "DRAFT",
+      status: "PUBLISHED",
+      published_at: new Date(),
     },
     update: {
       content: data.content as Prisma.InputJsonValue,
       image_id: data.image_id ?? null,
       sort_order: data.sort_order ?? 0,
-      status: "DRAFT",
+      status: "PUBLISHED",
+      published_at: new Date(),
     },
     include: contentInclude,
   });
+
+  // Sync image across all language variants of this page+section
+  // (images are language-independent — same photo for all locales)
+  if (data.image_id !== undefined) {
+    await client.websiteContentBlock.updateMany({
+      where: {
+        page: data.page,
+        section: data.section,
+        language: { not: data.language },
+        deleted_at: null,
+      },
+      data: {
+        image_id: data.image_id ?? null,
+      },
+    });
+  }
+
+  return result;
 }
 
 /**

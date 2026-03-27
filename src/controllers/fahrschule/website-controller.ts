@@ -31,6 +31,15 @@ import {
   deleteTestimonial,
 } from "@/services/db/fahrschule/website-testimonial-service.js";
 
+// Team Members
+import {
+  getActiveTeamMembers,
+  getAllTeamMembers,
+  createTeamMember,
+  updateTeamMember,
+  deleteTeamMember,
+} from "@/services/db/fahrschule/website-team-member-service.js";
+
 // Legal Pages
 import {
   getPublishedLegalPage,
@@ -58,11 +67,52 @@ import {
   createStudentFromLead,
 } from "@/services/db/fahrschule/registration-lead-service.js";
 
+// Success Stories
+import {
+  getActiveSuccessStories,
+  getAllSuccessStories,
+  createSuccessStory,
+  updateSuccessStory,
+  deleteSuccessStory,
+} from "@/services/db/fahrschule/website-success-story-service.js";
+
+// Theory Courses
+import {
+  getAllCourses,
+  createCourse,
+  updateCourse,
+  deleteCourse,
+  getAllKompaktkurse,
+  createKompaktkurs,
+  updateKompaktkurs,
+  deleteKompaktkurs,
+  generatePublicCalendar,
+  getPublicCourseList,
+  generateCourseSchedule,
+} from "@/services/db/fahrschule/website-theory-course-service.js";
+
+// Theory Topics (law-fixed constants)
+import { CLASS_B_CYCLE, CLASS_REQUIREMENTS } from "@/utils/theory-topics.js";
+
+// Carousel Slides
+import {
+  getActiveSlides,
+  getAllSlides,
+  getSlide,
+  createSlide,
+  updateSlide,
+  deleteSlide,
+  reorderSlides,
+} from "@/services/db/fahrschule/website-carousel-service.js";
+
 // Website Settings
 import {
   getWebsiteSettings,
   updateWebsiteSettings,
 } from "@/services/db/fahrschule/website-settings-service.js";
+
+// Company Settings (for social media links)
+import { getCompanySettings } from "@/services/db/fahrschule/companySettings.js";
 
 // Prisma for public data queries
 import prisma from "@/prismaClient.js";
@@ -145,7 +195,7 @@ export const getPublicLegalPage: RequestHandler = asyncHandler(async (req, res, 
 export const getPublicCourses: RequestHandler = asyncHandler(async (_req, res, next) => {
   try {
     const classes = await prisma.class.findMany({
-      where: { deleted_at: null },
+      where: { deleted_at: null, is_active: true },
       include: {
         price_list_item: {
           where: { deleted_at: null },
@@ -179,19 +229,21 @@ export const getPublicInstructors: RequestHandler = asyncHandler(async (_req, re
   try {
     const instructors = await prisma.drivingInstructor.findMany({
       where: {
-        website_visible: true,
         deleted_at: null,
         status: "ACTIVE",
+        website_visible: true,
       },
       select: {
         id: true,
         first_name: true,
         last_name: true,
+        website_visible: true,
         website_bio: true,
         website_languages: true,
+        languages: true,
         training_classes: true,
         image: {
-          select: { url: true },
+          select: { id: true, url: true },
         },
         branches: {
           select: { id: true, name: true },
@@ -224,8 +276,16 @@ export const getPublicBranches: RequestHandler = asyncHandler(async (_req, res, 
         country: true,
         email: true,
         phone: true,
+
+        opening_hours_weekday: true,
+        opening_hours_saturday: true,
+        opening_hours_sunday: true,
+        opening_hours: true,
+        latitude: true,
+        longitude: true,
+        is_main: true,
       },
-      orderBy: { name: "asc" },
+      orderBy: [{ is_main: "desc" }, { name: "asc" }],
     });
 
     res.status(200).json({ data: branches });
@@ -254,15 +314,25 @@ export const getPublicBranch: RequestHandler = asyncHandler(async (req, res, nex
         country: true,
         email: true,
         phone: true,
+
+        opening_hours_weekday: true,
+        opening_hours_saturday: true,
+        opening_hours_sunday: true,
+        opening_hours: true,
+        latitude: true,
+        longitude: true,
+        is_main: true,
         instructors: {
-          where: { website_visible: true, deleted_at: null, status: "ACTIVE" },
+          where: { deleted_at: null, status: "ACTIVE" },
           select: {
             id: true,
             first_name: true,
             last_name: true,
             website_bio: true,
             website_languages: true,
-            image: { select: { url: true } },
+            languages: true,
+            training_classes: true,
+            image: { select: { id: true, url: true } },
           },
         },
       },
@@ -274,10 +344,84 @@ export const getPublicBranch: RequestHandler = asyncHandler(async (req, res, nex
   }
 });
 
+// GET /website/public/team-members
+export const getPublicTeamMembers: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const section = req.query.section as string | undefined;
+    const members = await getActiveTeamMembers(section);
+    res.status(200).json({ data: members });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /website/public/success-stories
+export const getPublicSuccessStories: RequestHandler = asyncHandler(async (_req, res, next) => {
+  try {
+    const stories = await getActiveSuccessStories();
+    res.status(200).json({ data: stories });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /website/public/theory-calendar
+export const getPublicTheoryCalendar: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const weeks = Math.min(Math.max(Number(req.query.weeks) || 4, 1), 12);
+    const calendar = await generatePublicCalendar(weeks);
+    res.status(200).json({ data: calendar });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /website/public/theory-courses — list active courses with next session info
+export const getPublicTheoryCourses: RequestHandler = asyncHandler(async (_req, res, next) => {
+  try {
+    const courses = await getPublicCourseList();
+    res.status(200).json({ data: courses });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /website/public/theory-courses/:id/schedule — full schedule for one course
+export const getPublicTheoryCourseSchedule: RequestHandler = asyncHandler(
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const includeNextCycle = req.query.next === "true";
+      const schedule = await generateCourseSchedule(id, includeNextCycle);
+      res.status(200).json({ data: schedule });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// GET /website/public/theory-topics
+export const getPublicTheoryTopics: RequestHandler = asyncHandler(async (_req, res, next) => {
+  try {
+    res.status(200).json({
+      data: {
+        topics: CLASS_B_CYCLE,
+        requirements: CLASS_REQUIREMENTS,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // GET /website/public/settings
 export const getPublicSettings: RequestHandler = asyncHandler(async (_req, res, next) => {
   try {
-    const settings = await getWebsiteSettings();
+    const [settings, companySettings] = await Promise.all([
+      getWebsiteSettings(),
+      getCompanySettings(),
+    ]);
+
     // Only return public-safe fields
     res.status(200).json({
       data: {
@@ -286,9 +430,39 @@ export const getPublicSettings: RequestHandler = asyncHandler(async (_req, res, 
         whatsapp_enabled: settings.whatsapp_enabled,
         ga4_measurement_id: settings.ga4_measurement_id,
         default_contact_phone: settings.default_contact_phone,
+        default_contact_email: settings.default_contact_email,
         meta_title_suffix: settings.meta_title_suffix,
+        // Office hours
+        office_hours_weekday: settings.office_hours_weekday,
+        office_hours_saturday: settings.office_hours_saturday,
+        office_hours_sunday: settings.office_hours_sunday,
+        // Department contact details
+        registration_phone: settings.registration_phone,
+        registration_email: settings.registration_email,
+        billing_phone: settings.billing_phone,
+        billing_email: settings.billing_email,
+        general_phone: settings.general_phone,
+        general_email: settings.general_email,
+        // Social media links from company settings
+        facebook_url: companySettings.facebook_url,
+        instagram_url: companySettings.instagram_url,
+        twitter_url: companySettings.twitter_url,
+        linkedin_url: companySettings.linkedin_url,
+        youtube_url: companySettings.youtube_url,
+        tiktok_url: companySettings.tiktok_url,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /website/public/carousel-slides/:language
+export const getPublicCarouselSlides: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { language } = req.params;
+    const slides = await getActiveSlides(language || "de");
+    res.status(200).json({ data: slides });
   } catch (error) {
     next(error);
   }
@@ -892,6 +1066,271 @@ export const updateAdminWebsiteSettings: RequestHandler = asyncHandler(async (re
     const rm = createResponseMessages(language);
     const settings = await updateWebsiteSettings(req.body);
     res.status(200).json({ data: settings, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// --- Team Members ---
+
+// GET /website/team-members
+export const getAdminTeamMembers: RequestHandler = asyncHandler(async (_req, res, next) => {
+  try {
+    const members = await getAllTeamMembers();
+    res.status(200).json({ data: members });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /website/team-members
+export const createAdminTeamMember: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const member = await createTeamMember(req.body);
+    res.status(201).json({ data: member, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /website/team-members/:id
+export const updateAdminTeamMember: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const member = await updateTeamMember(req.params.id, req.body);
+    res.status(200).json({ data: member, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /website/team-members/:id
+export const deleteAdminTeamMember: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    await deleteTeamMember(req.params.id);
+    res.status(200).json({ message: rm.general.dataDeleted() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// --- Success Stories ---
+
+// GET /website/success-stories
+export const getAdminSuccessStories: RequestHandler = asyncHandler(async (_req, res, next) => {
+  try {
+    const stories = await getAllSuccessStories();
+    res.status(200).json({ data: stories });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /website/success-stories
+export const createAdminSuccessStory: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const story = await createSuccessStory(req.body);
+    res.status(201).json({ data: story, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /website/success-stories/:id
+export const updateAdminSuccessStory: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const story = await updateSuccessStory(req.params.id, req.body);
+    res.status(200).json({ data: story, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /website/success-stories/:id
+export const deleteAdminSuccessStory: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    await deleteSuccessStory(req.params.id);
+    res.status(200).json({ message: rm.general.dataDeleted() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// --- Theory Courses ---
+
+// GET /website/theory-courses
+export const getAdminTheoryCourses: RequestHandler = asyncHandler(async (_req, res, next) => {
+  try {
+    const courses = await getAllCourses();
+    res.status(200).json({ data: courses });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /website/theory-courses
+export const createAdminTheoryCourse: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const course = await createCourse(req.body);
+    res.status(201).json({ data: course, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /website/theory-courses/:id
+export const updateAdminTheoryCourse: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const course = await updateCourse(req.params.id, req.body);
+    res.status(200).json({ data: course, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /website/theory-courses/:id
+export const deleteAdminTheoryCourse: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    await deleteCourse(req.params.id);
+    res.status(200).json({ message: rm.general.dataDeleted() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// --- Kompaktkurse ---
+
+// GET /website/kompaktkurse
+export const getAdminKompaktkurse: RequestHandler = asyncHandler(async (_req, res, next) => {
+  try {
+    const kurse = await getAllKompaktkurse();
+    res.status(200).json({ data: kurse });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /website/kompaktkurse
+export const createAdminKompaktkurs: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const kurs = await createKompaktkurs(req.body);
+    res.status(201).json({ data: kurs, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /website/kompaktkurse/:id
+export const updateAdminKompaktkurs: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const kurs = await updateKompaktkurs(req.params.id, req.body);
+    res.status(200).json({ data: kurs, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /website/kompaktkurse/:id
+export const deleteAdminKompaktkurs: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    await deleteKompaktkurs(req.params.id);
+    res.status(200).json({ message: rm.general.dataDeleted() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================================
+// Carousel Slides — Admin CRUD
+// ============================================================
+
+// GET /website/carousel-slides
+export const getAdminCarouselSlides: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = req.query.language as string | undefined;
+    const slides = await getAllSlides(language);
+    res.status(200).json({ data: slides });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /website/carousel-slides/:id
+export const getAdminCarouselSlide: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const slide = await getSlide(req.params.id);
+    res.status(200).json({ data: slide });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /website/carousel-slides
+export const createAdminCarouselSlide: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const slide = await createSlide(req.body);
+    res.status(201).json({ data: slide, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /website/carousel-slides/:id
+export const updateAdminCarouselSlide: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const slide = await updateSlide(req.params.id, req.body);
+    res.status(200).json({ data: slide, message: rm.general.dataSaved() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /website/carousel-slides/:id
+export const deleteAdminCarouselSlide: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    await deleteSlide(req.params.id);
+    res.status(200).json({ message: rm.general.dataDeleted() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /website/carousel-slides/reorder
+export const reorderAdminCarouselSlides: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    await reorderSlides(req.body.ids);
+    res.status(200).json({ message: rm.general.dataSaved() });
   } catch (error) {
     next(error);
   }

@@ -87,8 +87,11 @@ export const createRegistrationLeadSchema = z.object({
   address: z.string().max(100).nullable().optional(),
   city: z.string().max(50).nullable().optional(),
   postcode: z.string().max(10).nullable().optional(),
-  class_id: z.string().uuid().nullable().optional(),
-  branch_id: z.string().uuid().nullable().optional(),
+  class_id: z.string().max(100).nullable().optional(),
+  branch_id: z.string().max(100).nullable().optional(),
+  privacy_accepted: z.literal(true, {
+    errorMap: () => ({ message: "Privacy policy must be accepted" }),
+  }),
   message: z.string().max(2000).nullable().optional(),
   language: z.string().min(2).max(5).optional(),
 });
@@ -103,6 +106,113 @@ export const sendPaymentLinkSchema = z.object({
 });
 
 // ============================================================
+// Team Member Validators
+// ============================================================
+
+export const createTeamMemberSchema = z.object({
+  name: z.string().min(1).max(100),
+  role: z.string().min(1).max(100),
+  section: z.enum(["ceo", "director", "admin"]),
+  bio_de: z.string().nullable().optional(),
+  bio_en: z.string().nullable().optional(),
+  email: z.string().email().max(100).nullable().optional(),
+  phone: z.string().max(20).nullable().optional(),
+  image_id: z.string().uuid().nullable().optional(),
+  sort_order: z.number().int().min(0).optional(),
+  is_active: z.boolean().optional(),
+});
+
+export const updateTeamMemberSchema = createTeamMemberSchema.partial();
+
+// ============================================================
+// Theory Course Validators
+// ============================================================
+
+export const VALID_CLASS_CATEGORIES = ["B", "A", "C/CE", "D/D1", "Mofa", "L", "T"] as const;
+
+export const createTheoryCourseSchema = z.object({
+  branch_id: z.string().min(1),
+  class_category: z.enum(VALID_CLASS_CATEGORIES),
+  days_of_week: z.array(z.number().int().min(0).max(6)).min(1),
+  start_time: z.string().regex(/^\d{2}:\d{2}$/, "Format: HH:MM"),
+  end_time: z.string().regex(/^\d{2}:\d{2}$/, "Format: HH:MM"),
+  repeat_interval_weeks: z.number().int().min(0).max(12).optional(),
+  cycle_start_date: z.string().min(1),
+  cycle_start_topic: z.number().int().min(1).max(22).optional(),
+  sessions_per_cycle: z.number().int().min(1).max(30).optional(),
+  topics_per_session: z.number().int().min(1).max(6).optional(),
+  instructor: z.string().max(100).nullable().optional(),
+  is_active: z.boolean().optional(),
+});
+
+export const updateTheoryCourseSchema = createTheoryCourseSchema.partial();
+
+export const createKompaktkursSchema = z
+  .object({
+    branch_id: z.string().min(1),
+    class_category: z.enum(VALID_CLASS_CATEGORIES).optional(),
+    name: z.string().min(1).max(200),
+    start_date: z.string().min(1),
+    end_date: z.string().min(1),
+    session1_start: z.string().regex(/^\d{2}:\d{2}$/, "Format: HH:MM"),
+    session1_end: z.string().regex(/^\d{2}:\d{2}$/, "Format: HH:MM"),
+    session2_start: z.string().regex(/^\d{2}:\d{2}$/, "Format: HH:MM"),
+    session2_end: z.string().regex(/^\d{2}:\d{2}$/, "Format: HH:MM"),
+    instructor: z.string().max(100).nullable().optional(),
+    notes: z.string().max(500).nullable().optional(),
+    is_active: z.boolean().optional(),
+  })
+  .refine(
+    data => !data.session1_start || !data.session1_end || data.session1_start < data.session1_end,
+    { path: ["session1_end"], message: "Block 1 end must be after Block 1 start" }
+  )
+  .refine(
+    data => !data.session2_start || !data.session2_end || data.session2_start < data.session2_end,
+    { path: ["session2_end"], message: "Block 2 end must be after Block 2 start" }
+  )
+  .refine(
+    data => !data.session1_end || !data.session2_start || data.session1_end <= data.session2_start,
+    { path: ["session2_start"], message: "Block 2 must start after Block 1 ends" }
+  );
+
+export const updateKompaktkursSchema = createKompaktkursSchema;
+
+// ============================================================
+// Success Story Validators
+// ============================================================
+
+export const createSuccessStorySchema = z.object({
+  quote: z.string().min(1).max(2000),
+  class_name: z.string().max(20).nullable().optional(),
+  rating: z.number().int().min(1).max(5).nullable().optional(),
+  image_id: z.string().uuid(),
+  sort_order: z.number().int().min(0).optional(),
+  is_active: z.boolean().optional(),
+});
+
+export const updateSuccessStorySchema = createSuccessStorySchema.partial();
+
+// ============================================================
+// Carousel Slide Validators
+// ============================================================
+
+export const createCarouselSlideSchema = z.object({
+  image_id: z.string().uuid(),
+  title_de: z.string().optional(),
+  title_en: z.string().optional(),
+  subtitle_de: z.string().optional(),
+  subtitle_en: z.string().optional(),
+  link_url: z.string().url().optional(),
+  sort_order: z.number().int().optional(),
+});
+
+export const updateCarouselSlideSchema = createCarouselSlideSchema.partial();
+
+export const reorderCarouselSlidesSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1),
+});
+
+// ============================================================
 // Website Settings Validators
 // ============================================================
 
@@ -114,4 +224,13 @@ export const updateWebsiteSettingsSchema = z.object({
   default_contact_email: z.string().email().max(100).nullable().optional(),
   default_contact_phone: z.string().max(20).nullable().optional(),
   meta_title_suffix: z.string().max(100).nullable().optional(),
+  registration_phone: z.string().max(20).nullable().optional(),
+  registration_email: z.string().email().max(100).nullable().optional(),
+  billing_phone: z.string().max(20).nullable().optional(),
+  billing_email: z.string().email().max(100).nullable().optional(),
+  general_phone: z.string().max(20).nullable().optional(),
+  general_email: z.string().email().max(100).nullable().optional(),
+  office_hours_weekday: z.string().max(200).nullable().optional(),
+  office_hours_saturday: z.string().max(100).nullable().optional(),
+  office_hours_sunday: z.string().max(100).nullable().optional(),
 });

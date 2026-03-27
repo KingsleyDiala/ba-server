@@ -66,7 +66,8 @@ const registerInstructor: RequestHandler = asyncHandler(async (req, res, next) =
 const updateInstructor: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const new_image = req.files?.new_image as UploadedFile | undefined;
-    const payload = { ...req.body, ...(new_image && { new_image }) };
+    const { new_image: _bodyImage, ...bodyWithoutImage } = req.body;
+    const payload = { ...bodyWithoutImage, ...(new_image && { new_image }) };
     const { id } = req.params;
     const updatedRecord = await updateInstructorService(id, payload);
     res.status(200).json(updatedRecord);

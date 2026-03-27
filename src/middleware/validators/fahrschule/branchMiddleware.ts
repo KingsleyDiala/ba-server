@@ -21,6 +21,17 @@ function createBranchValidationSchemas(language: string = "en") {
       .or(z.literal("")),
     phone: z.string().max(80, vm.general.maxLength(80)).optional().or(z.literal("")),
     owner_name: z.string().max(200, vm.general.maxLength(200)).optional().or(z.literal("")),
+    opening_hours_weekday: z
+      .string()
+      .max(50, vm.general.maxLength(50))
+      .optional()
+      .or(z.literal("")),
+    opening_hours_saturday: z
+      .string()
+      .max(50, vm.general.maxLength(50))
+      .optional()
+      .or(z.literal("")),
+    opening_hours_sunday: z.string().max(50, vm.general.maxLength(50)).optional().or(z.literal("")),
     is_active: z.boolean(),
   });
 
@@ -30,15 +41,9 @@ function createBranchValidationSchemas(language: string = "en") {
     archived_at: z.string().datetime(vm.date.invalid()).optional(),
   });
 
-  // Delete branch schema
-  const deleteBranchSchema = z.object({
-    ids: z.array(z.string().min(1, vm.id.required())).min(1, vm.id.arrayRequired()),
-  });
-
   return {
     branchSchema,
     updateBranchSchema,
-    deleteBranchSchema,
     vm,
   };
 }
@@ -70,26 +75,6 @@ export const updateBranchValidatorMiddleware = expressAsyncHandler(async (req, r
 
   try {
     updateBranchSchema.parse(req.body);
-    next();
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      res.status(400).json({
-        success: false,
-        message: error.errors[0]?.message || vm.general.validationFailed(),
-        errors: error.errors,
-      });
-      return;
-    }
-    next(error);
-  }
-});
-
-export const deleteBranchValidatorMiddleware = expressAsyncHandler(async (req, res, next) => {
-  const language = req.getLanguage?.() || "en";
-  const { deleteBranchSchema, vm } = createBranchValidationSchemas(language);
-
-  try {
-    deleteBranchSchema.parse(req.body);
     next();
   } catch (error) {
     if (error instanceof z.ZodError) {

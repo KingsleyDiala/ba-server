@@ -5,6 +5,7 @@ import {
   deleteBranch,
   getBranches,
   getBranch,
+  getBranchDependencies,
 } from "@/controllers/fahrschule/branchController.js";
 import { authenticateAccount, requirePermissions } from "@/middleware/account-auth-middleware.js";
 import validateExactFields from "@/middleware/validators/fahrschule/validateExactFields.js";
@@ -26,6 +27,9 @@ const createFields = [
   "is_active",
   "country",
   "owner_name",
+  "opening_hours_weekday",
+  "opening_hours_saturday",
+  "opening_hours_sunday",
 ];
 
 const updateFields = [...createFields, "archived_at", "deleted_at"];
@@ -40,14 +44,14 @@ branchRoutes.post(
   registerBranch
 );
 branchRoutes.get("/", authenticateAccount, requirePermissions("READ_BRANCHES"), getBranches);
-branchRoutes.delete(
-  "/",
-  validateExactFields(["id"]),
+
+branchRoutes.get(
+  "/:id/dependencies",
   authenticateAccount,
-  requirePermissions("MANAGE_BRANCHES"),
-  auditLogMiddleware("Branch"),
-  deleteBranch
+  requirePermissions("READ_BRANCHES"),
+  getBranchDependencies
 );
+
 branchRoutes
   .route("/:id")
   .get(authenticateAccount, requirePermissions("READ_BRANCHES"), getBranch)
@@ -58,6 +62,12 @@ branchRoutes
     updateBranchValidatorMiddleware,
     auditLogMiddleware("Branch"),
     updateBranch
+  )
+  .delete(
+    authenticateAccount,
+    requirePermissions("MANAGE_BRANCHES"),
+    auditLogMiddleware("Branch"),
+    deleteBranch
   );
 
 export default branchRoutes;

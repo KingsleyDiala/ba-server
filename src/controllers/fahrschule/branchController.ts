@@ -5,10 +5,12 @@ import {
   getBranch as getSingleBranch,
   createBranch,
   updateBranch as patchBranch,
-  deleteBranches,
+  deleteBranch as deleteBranchService,
+  checkBranchDependencies,
   CreateBranchType,
 } from "@/services/db/fahrschule/branches.js";
 import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import { geocodeAddress } from "@/utils/geocode.js";
 
 // @desc        Get branches
 // route        GET api/v1/branches/
@@ -44,9 +46,23 @@ const getBranch: RequestHandler = asyncHandler(async (req, res, next) => {
 const registerBranch: RequestHandler<{}, {}, CreateBranchType> = asyncHandler(
   async (req, res, next) => {
     try {
-      // Create branch with data
-      const branch = await createBranch(req.body);
+      const data: CreateBranchType = { ...req.body };
 
+      // Auto-geocode if no coordinates provided
+      if (!data.latitude && !data.longitude && data.address && data.city) {
+        const coords = await geocodeAddress(
+          data.address,
+          data.postcode || "",
+          data.city,
+          data.country || "Germany"
+        );
+        if (coords) {
+          data.latitude = coords.latitude;
+          data.longitude = coords.longitude;
+        }
+      }
+
+      const branch = await createBranch(data);
       res.status(201).json(branch);
     } catch (error) {
       next(error);
@@ -61,11 +77,28 @@ const updateBranch: RequestHandler<{ id: string }, {}, Partial<CreateBranchType>
   async (req, res, next) => {
     try {
       const { id } = req.params;
+      const data: Partial<CreateBranchType> = { ...req.body };
 
-      const data = { ...req.body };
-      // Patch branch with new data
+      // Auto-geocode if address fields changed but no coordinates provided
+      const addressChanged = data.address || data.city || data.postcode;
+      const hasExplicitCoords = data.latitude !== undefined || data.longitude !== undefined;
+
+      if (addressChanged && !hasExplicitCoords) {
+        // Fetch current branch to get full address
+        const current = await getSingleBranch(id);
+        const address = data.address || current?.address || "";
+        const postcode = data.postcode || current?.postcode || "";
+        const city = data.city || current?.city || "";
+        const country = data.country || current?.country || "Germany";
+
+        const coords = await geocodeAddress(address, postcode, city, country);
+        if (coords) {
+          data.latitude = coords.latitude;
+          data.longitude = coords.longitude;
+        }
+      }
+
       const updatedRecord = await patchBranch(id, data);
-
       res.status(200).json(updatedRecord);
     } catch (error) {
       next(error);
@@ -73,27 +106,43 @@ const updateBranch: RequestHandler<{ id: string }, {}, Partial<CreateBranchType>
   }
 );
 
-// @desc        Delete branches/destroy token. Branch/s id must be sent in array
-// route        DELETE api/branches/branch
-// @access      Public
+// @desc        Delete a single branch (soft delete)
+// route        DELETE api/branches/:id
+// @access      Private
 const deleteBranch: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
+    const { id } = req.params;
 
-    const idArray = req.body.id;
-
-    // Delete Record
-    const deletedRecord = await deleteBranches(idArray);
+    await deleteBranchService(id);
 
     res.status(200).json({
-      deleted: deletedRecord,
-      message: rm.general.recordsDeleted(),
-      records: idArray,
+      message: rm.general.dataDeleted(),
     });
   } catch (error) {
     next(error);
   }
 });
 
-export { registerBranch, updateBranch, deleteBranch, getBranches, getBranch };
+// @desc        Check branch dependencies before delete
+// route        GET api/v1/branches/:id/dependencies
+// @access      Private
+const getBranchDependencies: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const dependencies = await checkBranchDependencies(id);
+    res.status(200).json({ data: dependencies });
+  } catch (error) {
+    next(error);
+  }
+});
+
+export {
+  registerBranch,
+  updateBranch,
+  deleteBranch,
+  getBranches,
+  getBranch,
+  getBranchDependencies,
+};

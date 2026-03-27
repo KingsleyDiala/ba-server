@@ -53,10 +53,11 @@ async function getAllFaqs(
   };
 
   if (filters?.language) {
-    where.language = filters.language;
+    // Handle both string and array (Express may parse as array)
+    where.language = Array.isArray(filters.language) ? filters.language[0] : filters.language;
   }
   if (filters?.category) {
-    where.category = filters.category;
+    where.category = Array.isArray(filters.category) ? filters.category[0] : filters.category;
   }
 
   return client.websiteFaq.findMany({

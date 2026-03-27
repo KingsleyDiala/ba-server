@@ -29,6 +29,13 @@ async function getBranch(id: string, tx?: Prisma.TransactionClient) {
   return record;
 }
 
+export interface OpeningHoursEntry {
+  day: string;
+  open: string;
+  close: string;
+  closed?: boolean;
+}
+
 export type CreateBranchType = {
   name: string;
   address: string;
@@ -38,32 +45,54 @@ export type CreateBranchType = {
   country: string;
   email?: string;
   phone?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  is_main?: boolean;
+  opening_hours?: Prisma.InputJsonValue | null;
 };
 
 // Create new branch
 async function createBranch(data: CreateBranchType, tx?: Prisma.TransactionClient) {
-  // generate new id
-  let branchID: string;
-  let branchIdExists: boolean = true;
-  const client = tx || prisma;
+  const executeCreate = async (client: Prisma.TransactionClient | typeof prisma) => {
+    // generate new id
+    let branchID!: string;
+    let branchIdExists: boolean = true;
 
-  // Generate new id if id already assigned to a user.
-  while (branchIdExists) {
-    branchID = generateUniqueAlphanumericID(20);
-    branchIdExists = !!(await client.branch.findUnique({
-      where: { id: branchID },
-    }));
+    // Generate new id if id already assigned to a user.
+    while (branchIdExists) {
+      branchID = generateUniqueAlphanumericID(20);
+      branchIdExists = !!(await client.branch.findUnique({
+        where: { id: branchID },
+      }));
+    }
+
+    // If setting this branch as main, unset all others first
+    if (data.is_main === true) {
+      await client.branch.updateMany({
+        where: { is_main: true },
+        data: { is_main: false },
+      });
+    }
+
+    const body = {
+      ...data,
+      id: branchID,
+    };
+    const record = await client.branch.create({
+      data: body,
+    });
+
+    return record;
+  };
+
+  // If already inside a transaction, use it; otherwise create one
+  if (tx) {
+    return executeCreate(tx);
   }
 
-  const body = {
-    ...data,
-    id: branchID,
-  };
-  const record = client.branch.create({
-    data: body,
+  return prisma.$transaction(async txClient => {
+    return executeCreate(txClient);
   });
-
-  return record;
 }
 
 // Update branch
@@ -72,36 +101,100 @@ async function updateBranch(
   data: Partial<CreateBranchType>,
   tx?: Prisma.TransactionClient
 ) {
-  await checkBranchExist(id, tx);
+  const executeUpdate = async (client: Prisma.TransactionClient | typeof prisma) => {
+    await checkBranchExist(id, client as Prisma.TransactionClient);
 
-  const client = tx || prisma;
-  const record = await client.branch.update({
-    where: { id: id },
-    data: data,
+    // If setting this branch as main, unset all others first
+    if (data.is_main === true) {
+      await client.branch.updateMany({
+        where: { id: { not: id }, is_main: true },
+        data: { is_main: false },
+      });
+    }
+
+    const record = await client.branch.update({
+      where: { id: id },
+      data: data,
+    });
+
+    return record;
+  };
+
+  // If already inside a transaction, use it; otherwise create one
+  if (tx) {
+    return executeUpdate(tx);
+  }
+
+  return prisma.$transaction(async txClient => {
+    return executeUpdate(txClient);
   });
-
-  return record;
 }
 
-// Delete branch
-async function deleteBranches(
-  ids: string[],
+// Pre-delete check — count related active records
+export type BranchDependencies = {
+  branch_id: string;
+  branch_name: string;
+  students: number;
+  instructors: number;
+  vehicles: number;
+  theory_courses: number;
+  kompaktkurse: number;
+  training_courses: number;
+  contacts: number;
+  total: number;
+  safe_to_delete: boolean;
+};
+
+async function checkBranchDependencies(
+  id: string,
   tx?: Prisma.TransactionClient
-): Promise<Prisma.BatchPayload> {
-  // Check if 'ids' is provided and is an array
-  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+): Promise<BranchDependencies> {
+  const client = tx || prisma;
+  const branch = await client.branch.findFirst({ where: { id, deleted_at: null } });
+  if (!branch) throw new NotFoundError(serviceMessages.validation.recordNotFound("Branch"));
+
+  const [students, instructors, vehicles, theoryCourses, kompaktkurse, trainingCourses, contacts] =
+    await Promise.all([
+      client.student.count({ where: { branch_id: id, deleted_at: null, archived_at: null } }),
+      client.drivingInstructor.count({ where: { branches: { some: { id } }, deleted_at: null } }),
+      client.vehicle.count({ where: { branches: { some: { id } }, deleted_at: null } }),
+      client.websiteTheoryCourse.count({ where: { branch_id: id, deleted_at: null } }),
+      client.websiteTheoryKompaktkurs.count({ where: { branch_id: id, deleted_at: null } }),
+      client.trainingCourse.count({ where: { branch_id: id, deleted_at: null } }),
+      client.contact.count({ where: { branch_id: id, deleted_at: null } }),
+    ]);
+
+  const total =
+    students + instructors + vehicles + theoryCourses + kompaktkurse + trainingCourses + contacts;
+
+  return {
+    branch_id: id,
+    branch_name: branch.name,
+    students,
+    instructors,
+    vehicles,
+    theory_courses: theoryCourses,
+    kompaktkurse,
+    training_courses: trainingCourses,
+    contacts,
+    total,
+    safe_to_delete: total === 0,
+  };
+}
+
+// Delete a single branch (soft delete)
+async function deleteBranch(id: string, tx?: Prisma.TransactionClient) {
+  if (!id) {
     throw new BadRequestError(serviceMessages.validation.idsRequired("branch"));
   }
 
-  await checkBranchExist(ids, tx);
+  await checkBranchExist(id, tx);
 
   const client = tx || prisma;
-  const deletedBranches = await client.branch.updateMany({
-    where: { id: { in: ids } },
+  return client.branch.update({
+    where: { id },
     data: { deleted_at: new Date() },
   });
-
-  return deletedBranches;
 }
 
 // Check branch exist
@@ -139,4 +232,12 @@ async function checkBranchExist(
   }
 }
 
-export { getAllBranches, getBranch, createBranch, updateBranch, deleteBranches, checkBranchExist };
+export {
+  getAllBranches,
+  getBranch,
+  createBranch,
+  updateBranch,
+  deleteBranch,
+  checkBranchExist,
+  checkBranchDependencies,
+};
