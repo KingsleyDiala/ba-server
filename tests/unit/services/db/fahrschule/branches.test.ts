@@ -25,7 +25,7 @@ jest.unstable_mockModule("@/utils/service-translation-helper.js", () => ({
 }));
 
 // Mock prisma
-const mockPrisma = {
+const mockPrisma: any = {
   branch: {
     findMany: jest.fn(),
     findUnique: jest.fn(),
@@ -34,6 +34,8 @@ const mockPrisma = {
     updateMany: jest.fn(),
   },
 };
+// $transaction passes mockPrisma itself as the tx client so assertions on mockPrisma.branch.* work
+mockPrisma.$transaction = jest.fn((fn: any) => fn(mockPrisma));
 
 jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   __esModule: true,
@@ -45,7 +47,7 @@ describe("Branch Service", () => {
   let getBranch: typeof import("../../../../../src/services/db/fahrschule/branches.js").getBranch;
   let createBranch: typeof import("../../../../../src/services/db/fahrschule/branches.js").createBranch;
   let updateBranch: typeof import("../../../../../src/services/db/fahrschule/branches.js").updateBranch;
-  let deleteBranches: typeof import("../../../../../src/services/db/fahrschule/branches.js").deleteBranches;
+  let deleteBranch: typeof import("../../../../../src/services/db/fahrschule/branches.js").deleteBranch;
   let checkBranchExist: typeof import("../../../../../src/services/db/fahrschule/branches.js").checkBranchExist;
 
   const mockBranch = {
@@ -69,7 +71,7 @@ describe("Branch Service", () => {
     getBranch = module.getBranch;
     createBranch = module.createBranch;
     updateBranch = module.updateBranch;
-    deleteBranches = module.deleteBranches;
+    deleteBranch = module.deleteBranch;
     checkBranchExist = module.checkBranchExist;
   });
 
@@ -304,44 +306,35 @@ describe("Branch Service", () => {
     });
   });
 
-  describe("deleteBranches", () => {
-    it("should soft delete multiple branches", async () => {
-      mockPrisma.branch.findMany.mockResolvedValue([
-        { id: "branch-1" },
-        { id: "branch-2" },
-      ]);
-      mockPrisma.branch.updateMany.mockResolvedValue({ count: 2 });
+  describe("deleteBranch", () => {
+    it("should soft delete a single branch", async () => {
+      mockPrisma.branch.findUnique.mockResolvedValue(mockBranch);
+      mockPrisma.branch.update.mockResolvedValue({
+        ...mockBranch,
+        deleted_at: new Date(),
+      });
 
-      const result = await deleteBranches(["branch-1", "branch-2"]);
+      const result = await deleteBranch("branch-123");
 
-      expect(result.count).toBe(2);
-      expect(mockPrisma.branch.updateMany).toHaveBeenCalledWith({
-        where: { id: { in: ["branch-1", "branch-2"] } },
+      expect(result.deleted_at).toBeDefined();
+      expect(mockPrisma.branch.update).toHaveBeenCalledWith({
+        where: { id: "branch-123" },
         data: { deleted_at: expect.any(Date) },
       });
     });
 
-    it("should soft delete a single branch", async () => {
-      mockPrisma.branch.findUnique.mockResolvedValue(mockBranch);
-      mockPrisma.branch.updateMany.mockResolvedValue({ count: 1 });
-
-      const result = await deleteBranches(["branch-123"]);
-
-      expect(result.count).toBe(1);
+    it("should throw BadRequestError when id is empty", async () => {
+      await expect(deleteBranch("")).rejects.toThrow(appErrorMock.BadRequestError);
     });
 
-    it("should throw BadRequestError when ids array is empty", async () => {
-      await expect(deleteBranches([])).rejects.toThrow(appErrorMock.BadRequestError);
+    it("should throw BadRequestError when id is null/undefined", async () => {
+      await expect(deleteBranch(null as any)).rejects.toThrow(appErrorMock.BadRequestError);
     });
 
-    it("should throw BadRequestError when ids is null/undefined", async () => {
-      await expect(deleteBranches(null as any)).rejects.toThrow(appErrorMock.BadRequestError);
-    });
+    it("should throw NotFoundError when branch does not exist", async () => {
+      mockPrisma.branch.findUnique.mockResolvedValue(null);
 
-    it("should throw NotFoundError when some branches do not exist", async () => {
-      mockPrisma.branch.findMany.mockResolvedValue([{ id: "branch-1" }]); // Only one found
-
-      await expect(deleteBranches(["branch-1", "branch-2", "branch-3"])).rejects.toThrow(
+      await expect(deleteBranch("non-existent")).rejects.toThrow(
         appErrorMock.NotFoundError
       );
     });
@@ -349,14 +342,14 @@ describe("Branch Service", () => {
     it("should use transaction client when provided", async () => {
       const txClient = {
         branch: {
-          findMany: jest.fn().mockResolvedValue([{ id: "branch-1" }]),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findUnique: jest.fn().mockResolvedValue(mockBranch),
+          update: jest.fn().mockResolvedValue({ ...mockBranch, deleted_at: new Date() }),
         },
       };
 
-      await deleteBranches(["branch-1"], txClient as any);
+      await deleteBranch("branch-123", txClient as any);
 
-      expect(txClient.branch.updateMany).toHaveBeenCalled();
+      expect(txClient.branch.update).toHaveBeenCalled();
     });
   });
 
