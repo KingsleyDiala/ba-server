@@ -1,6 +1,13 @@
 import { RequestHandler } from "express";
 import asyncHandler from "express-async-handler";
-import { getLanguageFromReq, createResponseMessages } from "@/utils/response-translation-helper.js";
+import path from "path";
+import { UploadedFile } from "express-fileupload";
+import { v4 as uuidv4 } from "uuid";
+import {
+  getLanguageFromReq,
+  createResponseMessages,
+  createTranslationHelpers,
+} from "@/utils/response-translation-helper.js";
 
 // Content
 import {
@@ -59,6 +66,7 @@ import {
 // Registration Leads
 import {
   createRegistrationLead,
+  addDocumentToLead,
   getAllLeads,
   getLead,
   reviewLead,
@@ -66,6 +74,7 @@ import {
   markPaymentCompleted,
   createStudentFromLead,
 } from "@/services/db/fahrschule/registration-lead-service.js";
+import { uploadFileService } from "@/services/db/fahrschule/file-upload-service.js";
 
 // Success Stories
 import {
@@ -207,6 +216,7 @@ export const getPublicCourses: RequestHandler = asyncHandler(async (_req, res, n
         },
       },
       orderBy: { name: "asc" },
+      take: 100,
     });
 
     // Group by category and only include standard price list items
@@ -219,6 +229,60 @@ export const getPublicCourses: RequestHandler = asyncHandler(async (_req, res, n
     }));
 
     res.status(200).json({ data: coursesWithPricing });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /website/public/courses/:name
+export const getPublicCourseDetail: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const { name } = req.params;
+
+    const cls = await prisma.class.findFirst({
+      where: { name, deleted_at: null, is_active: true },
+      include: {
+        price_list_item: {
+          where: { deleted_at: null },
+          include: {
+            price_list: {
+              select: { id: true, name: true, is_standard: true },
+            },
+            entry_type: {
+              select: { id: true, name: true, name_en: true, description: true, category: true },
+            },
+          },
+        },
+        training_details: {
+          where: { deleted_at: null },
+          select: {
+            type: true,
+            mandatory_hours: true,
+            mins_per_hour: true,
+            grundstoff_hours: true,
+            zusatzstoff_hours: true,
+          },
+        },
+      },
+    });
+
+    if (!cls) {
+      const language = getLanguageFromReq(req);
+      const { tError } = createTranslationHelpers(language);
+      res.status(404).json({ message: tError("general.resource_not_found") });
+      return;
+    }
+
+    const result = {
+      id: cls.id,
+      name: cls.name,
+      description: cls.description,
+      category: cls.category,
+      price_items: cls.price_list_item.filter(item => item.price_list?.is_standard),
+      training_hours: cls.training_details,
+    };
+
+    res.status(200).json({ data: result });
   } catch (error) {
     next(error);
   }
@@ -250,6 +314,7 @@ export const getPublicInstructors: RequestHandler = asyncHandler(async (_req, re
         },
       },
       orderBy: { first_name: "asc" },
+      take: 50,
     });
 
     res.status(200).json({ data: instructors });
@@ -286,6 +351,7 @@ export const getPublicBranches: RequestHandler = asyncHandler(async (_req, res, 
         is_main: true,
       },
       orderBy: [{ is_main: "desc" }, { name: "asc" }],
+      take: 50,
     });
 
     res.status(200).json({ data: branches });
@@ -527,16 +593,98 @@ export const submitPublicContactForm: RequestHandler = asyncHandler(async (req, 
   }
 });
 
+// POST /website/public/register/upload
+export const uploadRegistrationDocument: RequestHandler = asyncHandler(async (req, res, next) => {
+  try {
+    const language = getLanguageFromReq(req);
+    const { tError } = createTranslationHelpers(language);
+
+    if (!req.files || !req.files.file) {
+      res.status(400).json({ message: tError("file.no_file_uploaded") });
+      return;
+    }
+
+    const file = req.files.file as UploadedFile;
+
+    // Validate file type
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/heif",
+      "application/pdf",
+    ];
+    if (!allowedTypes.includes(file.mimetype)) {
+      res.status(400).json({ message: tError("file.invalid_file_type") });
+      return;
+    }
+
+    // Validate file size (10MB max)
+    const maxSize = 10 * 1024 * 1024;
+    if (file.size > maxSize) {
+      res.status(400).json({ message: tError("file.file_too_large") });
+      return;
+    }
+
+    // Use UUID-based filename to prevent path traversal
+    const safeFileName = `registration-leads/${uuidv4()}${path.extname(file.name)}`;
+
+    const { fileRecord } = await uploadFileService({
+      file: {
+        name: safeFileName,
+        data: file.data,
+        mimetype: file.mimetype,
+        size: file.size,
+      },
+    });
+
+    res.status(201).json({
+      data: {
+        file_id: fileRecord.id,
+        url: fileRecord.url,
+        original_name: file.name,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // POST /website/public/register
 export const submitPublicRegistration: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
     const language = getLanguageFromReq(req);
     const rm = createResponseMessages(language);
 
+    const { document_ids, ...leadData } = req.body;
+
     const lead = await createRegistrationLead({
-      ...req.body,
+      ...leadData,
       ip_address: req.ip,
     });
+
+    // Link uploaded documents to the lead
+    if (document_ids) {
+      const docLabels: Record<string, string> = {
+        id_card: "Personalausweis / Reisepass",
+        eye_test: "Sehtest",
+        first_aid: "Erste-Hilfe-Bescheinigung",
+        biometric_photo: "Biometrisches Passfoto",
+        current_license: "Aktueller Führerschein",
+        medical_exam: "Ärztliche Untersuchung",
+        group2_eye_test: "Augenärztliches Gutachten (Gruppe 2)",
+        training_record: "Ausbildungsnachweis",
+      };
+
+      await Promise.all(
+        Object.entries(document_ids)
+          .filter(([, fileId]) => fileId !== null && fileId !== undefined && fileId !== "")
+          .map(([key, fileId]) =>
+            addDocumentToLead(lead.id, fileId as string, docLabels[key] || key)
+          )
+      );
+    }
 
     // Send emails asynchronously (don't block the response)
     try {
@@ -573,7 +721,7 @@ export const submitPublicRegistration: RequestHandler = asyncHandler(async (req,
 
       await sendEmail({
         to: req.body.email,
-        subject: `Ihre Anmeldung bei ${companyData.companyName}`,
+        subject: `Deine Anmeldung bei ${companyData.companyName}`,
         html: confirmationHtml,
         text: confirmationText,
       });
@@ -858,9 +1006,32 @@ export const publishAdminLegalPage: RequestHandler = asyncHandler(async (req, re
 // GET /website/leads
 export const getAdminLeads: RequestHandler = asyncHandler(async (req, res, next) => {
   try {
+    const toArray = (val: unknown): string[] | undefined => {
+      if (!val) return undefined;
+      if (Array.isArray(val)) return val as string[];
+      return [val as string];
+    };
+
+    // Validate date params — only pass valid ISO dates to the service
+    const rawFrom = req.query.created_at_from as string | undefined;
+    const rawTo = req.query.created_at_to as string | undefined;
+    const created_at_from = rawFrom && !isNaN(Date.parse(rawFrom)) ? rawFrom : undefined;
+    const created_at_to = rawTo && !isNaN(Date.parse(rawTo)) ? rawTo : undefined;
+
     const filters = {
       status: req.query.status as string | undefined,
       search: req.query.search as string | undefined,
+      branch_id: toArray(req.query.branch_id),
+      class_id: toArray(req.query.class_id),
+      issue_type: toArray(req.query.issue_type),
+      created_at_from,
+      created_at_to,
+      has_documents:
+        req.query.has_documents === "true"
+          ? true
+          : req.query.has_documents === "false"
+            ? false
+            : undefined,
       page: req.query.page ? Number(req.query.page) : undefined,
       pageSize: req.query.pageSize ? Number(req.query.pageSize) : undefined,
     };
@@ -909,7 +1080,7 @@ export const reviewAdminLead: RequestHandler = asyncHandler(async (req, res, nex
 
         await sendEmail({
           to: lead.email,
-          subject: `Ihre Anmeldung bei ${companyData.companyName}`,
+          subject: `Deine Anmeldung bei ${companyData.companyName}`,
           html,
           text,
         });
@@ -967,7 +1138,7 @@ export const sendAdminPaymentLink: RequestHandler = asyncHandler(async (req, res
 
       await sendEmail({
         to: lead.email,
-        subject: "Ihre Anmeldung wurde genehmigt — Zahlungslink",
+        subject: "Deine Anmeldung wurde genehmigt — Zahlungslink",
         html,
         text,
       });
@@ -1002,15 +1173,24 @@ export const createStudentFromAdminLead: RequestHandler = asyncHandler(async (re
 
     const result = await createStudentFromLead(req.params.id, accountId);
 
-    // TODO: Send welcome/verification email to the new student
-
-    res.status(201).json({
-      data: {
-        student_id: result.student.id,
-        account_id: result.account.id,
-      },
-      message: rm.general.dataSaved(),
-    });
+    if (result.existingStudent) {
+      const { tSuccess } = createTranslationHelpers(language);
+      res.status(200).json({
+        data: {
+          student_id: result.student.id,
+          existing_student: true,
+        },
+        message: tSuccess("registration.existing_student_class_added"),
+      });
+    } else {
+      res.status(201).json({
+        data: {
+          student_id: result.student.id,
+          account_id: result.account?.id,
+        },
+        message: rm.general.dataSaved(),
+      });
+    }
   } catch (error) {
     next(error);
   }

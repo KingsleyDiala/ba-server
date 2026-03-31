@@ -497,12 +497,15 @@ async function getPublicCourseList(): Promise<PublicCourseInfo[]> {
     });
   }
 
-  // Kompaktkurse
+  // Kompaktkurse — skip courses that have already ended
   for (const kk of kompaktkurse) {
     const kkStart = new Date(kk.start_date);
     kkStart.setHours(0, 0, 0, 0);
     const kkEnd = new Date(kk.end_date);
     kkEnd.setHours(0, 0, 0, 0);
+
+    // Skip Kompaktkurse that have already ended
+    if (kkEnd < today) continue;
 
     // Find next session date (first day >= today within the range)
     let nextDate: string | null = null;

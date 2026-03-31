@@ -3,6 +3,7 @@ import prisma from "../../../prismaClient.js";
 import { BadRequestError, NotFoundError } from "@/middleware/appError.js";
 import { createStudentService } from "./students.js";
 import { createStudentAccountService } from "@/services/db/auth/account-service.js";
+import { logger } from "@/utils/logger.js";
 
 const leadInclude: Prisma.RegistrationLeadInclude = {
   documents: {
@@ -17,12 +18,22 @@ export type CreateLeadData = {
   last_name: string;
   email: string;
   phone: string;
+  salutation?: string | null;
+  middle_name?: string | null;
   birthday?: string | null;
+  place_of_birth?: string | null;
   address?: string | null;
   city?: string | null;
   postcode?: string | null;
+  country?: string | null;
   class_id?: string | null;
   branch_id?: string | null;
+  issue_type?: string | null;
+  languages?: string[] | null;
+  guardian_name?: string | null;
+  guardian_phone?: string | null;
+  guardian_email?: string | null;
+  guardian_relationship?: string | null;
   message?: string | null;
   language?: string;
   ip_address?: string | null;
@@ -46,12 +57,22 @@ async function createRegistrationLead(data: CreateLeadData, tx?: Prisma.Transact
       last_name: data.last_name,
       email: data.email,
       phone: data.phone,
+      salutation: data.salutation ?? null,
+      middle_name: data.middle_name ?? null,
       birthday: data.birthday ?? null,
+      place_of_birth: data.place_of_birth ?? null,
       address: data.address ?? null,
       city: data.city ?? null,
       postcode: data.postcode ?? null,
+      country: data.country ?? null,
       class_id: data.class_id ?? null,
       branch_id: data.branch_id ?? null,
+      issue_type: data.issue_type ?? null,
+      languages: data.languages ? JSON.stringify(data.languages) : null,
+      guardian_name: data.guardian_name ?? null,
+      guardian_phone: data.guardian_phone ?? null,
+      guardian_email: data.guardian_email ?? null,
+      guardian_relationship: data.guardian_relationship ?? null,
       message: data.message ?? null,
       language: data.language ?? "de",
       ip_address: data.ip_address ?? null,
@@ -70,6 +91,12 @@ async function getAllLeads(
     page?: number;
     pageSize?: number;
     search?: string;
+    branch_id?: string[];
+    class_id?: string[];
+    issue_type?: string[];
+    created_at_from?: string;
+    created_at_to?: string;
+    has_documents?: boolean;
   },
   tx?: Prisma.TransactionClient
 ) {
@@ -91,6 +118,35 @@ async function getAllLeads(
       { last_name: { contains: filters.search, mode: "insensitive" } },
       { email: { contains: filters.search, mode: "insensitive" } },
     ];
+  }
+
+  if (filters?.branch_id && filters.branch_id.length > 0) {
+    where.branch_id = { in: filters.branch_id };
+  }
+
+  if (filters?.class_id && filters.class_id.length > 0) {
+    where.class_id = { in: filters.class_id };
+  }
+
+  if (filters?.issue_type && filters.issue_type.length > 0) {
+    where.issue_type = { in: filters.issue_type };
+  }
+
+  if (filters?.created_at_from || filters?.created_at_to) {
+    const dateFilter: Prisma.DateTimeFilter = {};
+    if (filters?.created_at_from) {
+      dateFilter.gte = new Date(filters.created_at_from);
+    }
+    if (filters?.created_at_to) {
+      dateFilter.lte = new Date(filters.created_at_to);
+    }
+    where.created_at = dateFilter;
+  }
+
+  if (filters?.has_documents === true) {
+    where.documents = { some: {} };
+  } else if (filters?.has_documents === false) {
+    where.documents = { none: {} };
   }
 
   const [leads, total] = await Promise.all([
@@ -246,7 +302,8 @@ async function addDocumentToLead(
 
 /**
  * Create a Student + Account from an approved & paid registration lead.
- * The student is stored in the database with an account only after admin approval.
+ * If a student with the same email already exists, the new class is added
+ * to their profile instead of creating a duplicate.
  */
 async function createStudentFromLead(id: string, createdBy?: string) {
   const lead = await getLead(id);
@@ -263,18 +320,73 @@ async function createStudentFromLead(id: string, createdBy?: string) {
     throw new BadRequestError("A student account has already been created for this lead");
   }
 
-  // Build minimal student data from lead
+  // Check if a student with this email already exists
+  const existingStudent = await prisma.student.findUnique({
+    where: { email: lead.email },
+    include: { classes: { select: { id: true } } },
+  });
+
+  if (existingStudent) {
+    // Returning student — add the new class to their profile
+    if (lead.class_id) {
+      const alreadyHasClass = existingStudent.classes.some(c => c.id === lead.class_id);
+      if (!alreadyHasClass) {
+        await prisma.student.update({
+          where: { id: existingStudent.id },
+          data: {
+            classes: { connect: { id: lead.class_id } },
+          },
+        });
+      }
+    }
+
+    // Link lead to the existing student
+    await linkStudentToLead(id, existingStudent.id);
+
+    return {
+      student: existingStudent,
+      account: null,
+      verificationToken: null,
+      existingStudent: true,
+    };
+  }
+
+  // New student — create from scratch
+  const genderMap: Record<string, string> = { Herr: "männlich", Frau: "weiblich" };
+  const gender = lead.salutation
+    ? genderMap[lead.salutation] || "nicht angegeben"
+    : "nicht angegeben";
+
+  let languages: string[] = [];
+  if (lead.languages) {
+    try {
+      languages = JSON.parse(lead.languages);
+    } catch (e) {
+      logger.warn(`[RegistrationLead] Malformed languages JSON for lead: ${lead.id}`);
+    }
+  }
+
   const student = await createStudentService({
-    id: "", // Will be auto-generated
+    id: "",
     first_name: lead.first_name,
     last_name: lead.last_name,
+    middle_name: lead.middle_name || undefined,
     email: lead.email,
     telephone: lead.phone,
-    gender: "nicht angegeben",
+    gender,
+    salutation: lead.salutation || undefined,
     birthday: lead.birthday || "01.01.2000",
+    place_of_birth: lead.place_of_birth || undefined,
     address: lead.address || "",
     city: lead.city || "",
     postcode: lead.postcode || "",
+    country: lead.country || "Deutschland",
+    language: languages.length > 0 ? languages[0] : undefined,
+    issue_type: lead.issue_type || undefined,
+    guardian_name: lead.guardian_name || undefined,
+    guardian_phone: lead.guardian_phone || undefined,
+    guardian_email: lead.guardian_email || undefined,
+    guardian_relationship: lead.guardian_relationship || undefined,
     classes: lead.class_id ? [lead.class_id] : [],
     instructors: [],
     tuvs: [],
@@ -284,19 +396,18 @@ async function createStudentFromLead(id: string, createdBy?: string) {
     created_by: createdBy,
   });
 
-  // Create account with verification email flow
   const { account, verificationToken } = await createStudentAccountService({
     email: lead.email,
     entityId: student.id,
   });
 
-  // Link student to lead and update status
   await linkStudentToLead(id, student.id);
 
   return {
     student,
     account,
     verificationToken,
+    existingStudent: false,
   };
 }
 

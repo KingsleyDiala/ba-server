@@ -12,27 +12,27 @@ import type { EmailCompanyData, RegistrationPaymentLinkEmailData } from "./types
  */
 const translations = {
   title: "Anmeldung genehmigt",
-  heading: "Ihre Anmeldung wurde genehmigt!",
-  greeting: (firstName: string) => `Hallo ${firstName},`,
+  heading: "Deine Anmeldung wurde genehmigt!",
+  greeting: (firstName: string) => `Hey ${firstName},`,
   congratulations:
-    "gute Nachrichten! Ihre Anmeldung bei unserer Fahrschule wurde geprüft und genehmigt.",
+    "gute Nachrichten! Deine Anmeldung bei unserer Fahrschule wurde geprüft und genehmigt.",
   approvedDetails: "Genehmigte Anmeldung",
   class: "Führerscheinklasse",
   branch: "Filiale",
   paymentInstructions: "Nächster Schritt: Anmeldegebühr bezahlen",
   paymentDescription:
-    "Um Ihre Anmeldung abzuschließen, klicken Sie bitte auf den Button unten, um die Anmeldegebühr zu bezahlen.",
+    "Um deine Anmeldung abzuschließen, klicke bitte auf den Button unten, um die Anmeldegebühr zu bezahlen.",
   payButton: "Jetzt bezahlen",
   afterPayment: "Was passiert nach der Zahlung?",
-  afterPaymentStep1: "Ihre Zahlung wird automatisch bestätigt.",
-  afterPaymentStep2: "Wir erstellen Ihr Fahrschüler-Konto.",
-  afterPaymentStep3: "Sie erhalten Ihre Zugangsdaten per E-Mail.",
+  afterPaymentStep1: "Deine Zahlung wird automatisch bestätigt.",
+  afterPaymentStep2: "Wir erstellen dein Fahrschüler-Konto.",
+  afterPaymentStep3: "Du erhältst deine Zugangsdaten per E-Mail.",
   securityNote:
-    "Dieser Zahlungslink ist sicher und wird über Stripe abgewickelt. Ihre Zahlungsdaten werden nicht bei uns gespeichert.",
+    "Dieser Zahlungslink ist sicher und wird über Stripe abgewickelt. Deine Zahlungsdaten werden nicht bei uns gespeichert.",
   footerNote: (companyEmail: string | null | undefined) =>
     companyEmail
-      ? `Bei Fragen erreichen Sie uns unter ${companyEmail}.`
-      : "Bei Fragen stehen wir Ihnen gerne zur Verfügung.",
+      ? `Bei Fragen erreichst du uns unter ${companyEmail}.`
+      : "Bei Fragen sind wir gerne für dich da.",
 };
 
 /**

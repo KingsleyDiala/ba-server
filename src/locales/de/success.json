@@ -282,7 +282,8 @@
   "registration": {
     "fees_booked": "Anmeldegebühren wurden gebucht",
     "invoice_created": "Anmelderechnung wurde erstellt",
-    "onboarding_emails_sent": "Willkommens-E-Mails wurden versendet"
+    "onboarding_emails_sent": "Willkommens-E-Mails wurden versendet",
+    "existing_student_class_added": "Ein Schüler mit dieser E-Mail existiert bereits. Die neue Klasse wurde zum bestehenden Profil hinzugefügt."
   },
   "studentRequest": {
     "created": "Fahrschüler-Anfrage erfolgreich erstellt",

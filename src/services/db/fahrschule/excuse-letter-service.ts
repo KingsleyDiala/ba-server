@@ -111,7 +111,7 @@ const sm = createServiceMessages();
 // Lesson type labels for group lessons
 const LESSON_TYPE_LABELS: Record<string, string> = {
   THEORY_CLASS: "Theorieunterricht",
-  PRACTICE_CLASS: "Praktische Übung",
+  PRACTICE_CLASS: "Übungsfahrt",
   GROUP_LESSON: "Gruppenunterricht",
 };
 

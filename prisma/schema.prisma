@@ -5149,6 +5149,16 @@ model RegistrationLead {
   payment_link_sent_at DateTime?  @db.Timestamp(6)
   payment_completed_at DateTime?  @db.Timestamp(6)
   student_id           String?    @db.VarChar(10)
+  salutation             String?    @db.VarChar(10)
+  middle_name            String?    @db.VarChar(50)
+  place_of_birth         String?    @db.VarChar(50)
+  country                String?    @db.VarChar(100)
+  issue_type             String?    @db.VarChar(30)
+  languages              String?    @db.Text
+  guardian_name           String?    @db.VarChar(200)
+  guardian_phone          String?    @db.VarChar(50)
+  guardian_email          String?    @db.VarChar(255)
+  guardian_relationship   String?    @db.VarChar(100)
   ip_address           String?    @db.VarChar(45)
   created_at           DateTime   @default(now()) @db.Timestamp(6)
   updated_at           DateTime?  @updatedAt

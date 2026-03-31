@@ -129,6 +129,7 @@ const allowedCreateFields = [
   "active_since",
   "active_till",
   "also_active_at",
+  "website_visible",
 ];
 
 const allowedEditFieldsFields = [

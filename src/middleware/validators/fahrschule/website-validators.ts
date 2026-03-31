@@ -79,16 +79,54 @@ export const contactFormSchema = z.object({
 // ============================================================
 
 export const createRegistrationLeadSchema = z.object({
+  // Required personal fields
+  salutation: z.enum(["Herr", "Frau"]),
   first_name: z.string().min(1).max(50),
   last_name: z.string().min(1).max(50),
+  middle_name: z.string().max(50).nullable().optional(),
   email: z.string().email().max(100),
   phone: z.string().min(1).max(20),
-  birthday: z.string().max(10).nullable().optional(),
-  address: z.string().max(100).nullable().optional(),
-  city: z.string().max(50).nullable().optional(),
-  postcode: z.string().max(10).nullable().optional(),
+  birthday: z.string().min(1).max(10),
+  place_of_birth: z.string().min(1).max(50),
+
+  // Required address fields
+  address: z.string().min(1).max(100),
+  city: z.string().min(1).max(50),
+  postcode: z.string().min(1).max(10),
+  country: z.string().min(1).max(100),
+
+  // Required languages
+  languages: z.array(z.string().max(5)).min(1).max(20),
+
+  // Optional document file IDs (school will request missing docs later)
+  document_ids: z
+    .object({
+      id_card: z.string().uuid().nullable().optional(),
+      eye_test: z.string().uuid().nullable().optional(),
+      first_aid: z.string().uuid().nullable().optional(),
+      biometric_photo: z.string().uuid().nullable().optional(),
+      current_license: z.string().uuid().nullable().optional(),
+      medical_exam: z.string().uuid().nullable().optional(),
+      group2_eye_test: z.string().uuid().nullable().optional(),
+      training_record: z.string().uuid().nullable().optional(),
+    })
+    .optional(),
+
+  // Course selection
   class_id: z.string().max(100).nullable().optional(),
   branch_id: z.string().max(100).nullable().optional(),
+  issue_type: z
+    .enum(["FIRST_ISSUE", "EXTENSION", "SCHOOL_TRANSFER", "OTHER"])
+    .nullable()
+    .optional(),
+
+  // Guardian fields (optional at backend; frontend enforces for minors)
+  guardian_name: z.string().max(200).nullable().optional(),
+  guardian_phone: z.string().max(50).nullable().optional(),
+  guardian_email: z.string().email().max(255).nullable().optional().or(z.literal("")).or(z.null()),
+  guardian_relationship: z.string().max(100).nullable().optional(),
+
+  // Other
   privacy_accepted: z.literal(true, {
     errorMap: () => ({ message: "Privacy policy must be accepted" }),
   }),

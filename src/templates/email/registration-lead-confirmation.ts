@@ -12,20 +12,20 @@ import type { EmailCompanyData, RegistrationLeadConfirmationEmailData } from "./
  */
 const translations = {
   title: "Anmeldebestätigung",
-  heading: "Vielen Dank für Ihre Anmeldung!",
-  greeting: (firstName: string) => `Hallo ${firstName},`,
+  heading: "Vielen Dank für deine Anmeldung!",
+  greeting: (firstName: string) => `Hey ${firstName},`,
   confirmationMessage:
-    "wir haben Ihre Anmeldung erfolgreich erhalten und freuen uns über Ihr Interesse an unserer Fahrschule.",
+    "wir haben deine Anmeldung erfolgreich erhalten und freuen uns, dass du dich für unsere Fahrschule entschieden hast!",
   whatHappensNext: "Wie geht es weiter?",
-  step1: "Unsere Mitarbeiter prüfen Ihre Anmeldung sorgfältig.",
-  step2: "Sie erhalten zeitnah eine E-Mail mit den nächsten Schritten.",
-  step3: "Nach Freigabe senden wir Ihnen einen Zahlungslink zur Anmeldegebühr.",
+  step1: "Unser Team prüft deine Anmeldung.",
+  step2: "Du erhältst zeitnah eine E-Mail mit den nächsten Schritten.",
+  step3: "Nach Freigabe senden wir dir einen Zahlungslink zur Anmeldegebühr.",
   timeline:
-    "Die Bearbeitung dauert in der Regel 1–2 Werktage. Wir melden uns so schnell wie möglich bei Ihnen!",
+    "Die Bearbeitung dauert in der Regel 1–2 Werktage. Wir melden uns so schnell wie möglich bei dir!",
   footerNote: (companyEmail: string | null | undefined) =>
     companyEmail
-      ? `Bei Fragen erreichen Sie uns unter ${companyEmail}.`
-      : "Bei Fragen stehen wir Ihnen gerne zur Verfügung.",
+      ? `Bei Fragen erreichst du uns unter ${companyEmail}.`
+      : "Bei Fragen sind wir gerne für dich da.",
 };
 
 /**

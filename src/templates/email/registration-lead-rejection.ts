@@ -11,23 +11,23 @@ import type { EmailCompanyData, RegistrationLeadRejectionEmailData } from "./typ
  * German strings for registration rejection email
  */
 const translations = {
-  title: "Ihre Anmeldung bei BA Fahrschule",
-  heading: "Bezüglich Ihrer Anmeldung",
-  greeting: (firstName: string) => `Hallo ${firstName},`,
+  title: "Deine Anmeldung bei BA Fahrschule",
+  heading: "Bezüglich deiner Anmeldung",
+  greeting: (firstName: string) => `Hey ${firstName},`,
   rejectionMessage:
-    "vielen Dank für Ihr Interesse an unserer Fahrschule. Leider können wir Ihre Anmeldung zum jetzigen Zeitpunkt nicht bearbeiten.",
+    "vielen Dank für dein Interesse an unserer Fahrschule. Leider können wir deine Anmeldung zum jetzigen Zeitpunkt nicht bearbeiten.",
   reasonHeading: "Begründung",
   contactUs:
-    "Sollten Sie Fragen haben oder weitere Informationen benötigen, zögern Sie nicht, uns zu kontaktieren. Wir helfen Ihnen gerne weiter.",
+    "Falls du Fragen hast oder weitere Infos brauchst, melde dich gerne bei uns. Wir helfen dir weiter!",
   contactInfo: "Kontakt",
   phone: "Telefon",
   email: "E-Mail",
   reapplyNote:
-    "Sie sind jederzeit willkommen, sich erneut bei uns anzumelden, wenn sich Ihre Situation ändert.",
+    "Du bist jederzeit willkommen, dich erneut bei uns anzumelden, wenn sich deine Situation ändert.",
   footerNote: (companyEmail: string | null | undefined) =>
     companyEmail
-      ? `Bei Fragen erreichen Sie uns unter ${companyEmail}.`
-      : "Bei Fragen stehen wir Ihnen gerne zur Verfügung.",
+      ? `Bei Fragen erreichst du uns unter ${companyEmail}.`
+      : "Bei Fragen sind wir gerne für dich da.",
 };
 
 /**

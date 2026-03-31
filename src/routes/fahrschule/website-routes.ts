@@ -1,7 +1,14 @@
 import express from "express";
+import fileUpload from "express-fileupload";
 import { authenticateAccount, requireRoles } from "@/middleware/account-auth-middleware.js";
 import { validateBody } from "@/middleware/validators/zod-validation.js";
 import auditLogMiddleware from "@/middleware/auditLogMiddleware.js";
+import {
+  registrationUploadLimiter,
+  contactFormLimiter,
+  publicRegistrationLimiter,
+  publicReadLimiter,
+} from "@/middleware/rateLimiterMiddlware.js";
 import {
   upsertContentBlockSchema,
   createFaqSchema,
@@ -34,12 +41,14 @@ import {
   getPublicTestimonials,
   getPublicLegalPage,
   getPublicCourses,
+  getPublicCourseDetail,
   getPublicInstructors,
   getPublicBranches,
   getPublicBranch,
   getPublicSettings,
   submitPublicContactForm,
   submitPublicRegistration,
+  uploadRegistrationDocument,
   // Admin - Content
   getAdminContent,
   upsertAdminContent,
@@ -127,6 +136,7 @@ router.get("/public/faqs/:language", getPublicFaqs);
 router.get("/public/testimonials/:language", getPublicTestimonials);
 router.get("/public/legal/:slug/:language", getPublicLegalPage);
 router.get("/public/courses", getPublicCourses);
+router.get("/public/courses/:name", publicReadLimiter, getPublicCourseDetail);
 router.get("/public/instructors", getPublicInstructors);
 router.get("/public/branches", getPublicBranches);
 router.get("/public/branches/:slug", getPublicBranch);
@@ -139,10 +149,23 @@ router.get("/public/theory-topics", getPublicTheoryTopics);
 router.get("/public/carousel-slides/:language", getPublicCarouselSlides);
 router.get("/public/settings", getPublicSettings);
 
-router.post("/public/contact", validateBody(contactFormSchema), submitPublicContactForm);
+router.post(
+  "/public/contact",
+  contactFormLimiter,
+  validateBody(contactFormSchema),
+  submitPublicContactForm
+);
+
+router.post(
+  "/public/register/upload",
+  registrationUploadLimiter,
+  fileUpload({ limits: { fileSize: 10 * 1024 * 1024 } }),
+  uploadRegistrationDocument
+);
 
 router.post(
   "/public/register",
+  publicRegistrationLimiter,
   validateBody(createRegistrationLeadSchema),
   submitPublicRegistration
 );
