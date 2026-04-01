@@ -75,6 +75,7 @@ import {
   createStudentFromLead,
 } from "@/services/db/fahrschule/registration-lead-service.js";
 import { uploadFileService } from "@/services/db/fahrschule/file-upload-service.js";
+import i18next from "@/config/i18n.js";
 
 // Success Stories
 import {
@@ -565,7 +566,12 @@ export const submitPublicContactForm: RequestHandler = asyncHandler(async (req, 
           name: req.body.name,
           email: req.body.email,
           phone: req.body.phone ?? null,
-          subject: req.body.subject ?? null,
+          subject: req.body.subject
+            ? i18next.t(`website:contact_subjects.${req.body.subject}`, {
+                lng: "de",
+                defaultValue: req.body.subject,
+              })
+            : null,
           message: req.body.message,
           branchName,
         };

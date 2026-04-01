@@ -1,0 +1,9 @@
+{
+  "contact_subjects": {
+    "general": "General Inquiry",
+    "registration": "Registration",
+    "pricing": "Prices & Costs",
+    "lesson": "Driving Lessons",
+    "other": "Other"
+  }
+}

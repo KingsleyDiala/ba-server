@@ -70,7 +70,7 @@ export const contactFormSchema = z.object({
   phone: z.string().max(20).nullable().optional(),
   subject: z.string().max(200).nullable().optional(),
   message: z.string().min(1).max(5000),
-  branch_id: z.string().uuid().nullable().optional(),
+  branch_id: z.string().max(100).nullable().optional(),
   language: z.string().min(2).max(5).optional(),
 });
 
@@ -235,13 +235,12 @@ export const updateSuccessStorySchema = createSuccessStorySchema.partial();
 // ============================================================
 
 export const createCarouselSlideSchema = z.object({
+  language: z.string().min(2).max(5),
+  title: z.string().min(1).max(200),
+  subtitle: z.string().max(500).nullable().optional(),
   image_id: z.string().uuid(),
-  title_de: z.string().optional(),
-  title_en: z.string().optional(),
-  subtitle_de: z.string().optional(),
-  subtitle_en: z.string().optional(),
-  link_url: z.string().url().optional(),
   sort_order: z.number().int().optional(),
+  is_active: z.boolean().optional(),
 });
 
 export const updateCarouselSlideSchema = createCarouselSlideSchema.partial();

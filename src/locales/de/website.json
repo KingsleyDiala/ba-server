@@ -1,0 +1,9 @@
+{
+  "contact_subjects": {
+    "general": "Allgemeine Anfrage",
+    "registration": "Anmeldung",
+    "pricing": "Preise & Kosten",
+    "lesson": "Fahrstunden",
+    "other": "Sonstiges"
+  }
+}
