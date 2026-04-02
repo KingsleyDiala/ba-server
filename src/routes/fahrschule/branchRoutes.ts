@@ -30,6 +30,9 @@ const createFields = [
   "opening_hours_weekday",
   "opening_hours_saturday",
   "opening_hours_sunday",
+  "opening_hours",
+  "latitude",
+  "longitude",
 ];
 
 const updateFields = [...createFields, "archived_at", "deleted_at"];

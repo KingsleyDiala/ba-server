@@ -32,6 +32,9 @@ function createBranchValidationSchemas(language: string = "en") {
       .optional()
       .or(z.literal("")),
     opening_hours_sunday: z.string().max(50, vm.general.maxLength(50)).optional().or(z.literal("")),
+    opening_hours: z.any().optional(),
+    latitude: z.number().min(-90).max(90).optional().nullable(),
+    longitude: z.number().min(-180).max(180).optional().nullable(),
     is_active: z.boolean(),
   });
 

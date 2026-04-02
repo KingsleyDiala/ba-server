@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -75,11 +76,13 @@ export async function seedWebsiteTeamMembers() {
   console.log(`✅ Seeded ${teamMembers.length} team members`);
 }
 
-// Allow running directly
-seedWebsiteTeamMembers()
-  .then(() => prisma.$disconnect())
-  .catch((e) => {
-    console.error(e);
-    prisma.$disconnect();
-    process.exit(1);
-  });
+// Allow running directly: npx tsx prisma/seeds/website-team-seed.ts
+if (process.argv[1]?.includes("website-team-seed")) {
+  seedWebsiteTeamMembers()
+    .then(() => prisma.$disconnect())
+    .catch((e) => {
+      console.error(e);
+      prisma.$disconnect();
+      process.exit(1);
+    });
+}
