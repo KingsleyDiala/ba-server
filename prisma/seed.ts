@@ -15,6 +15,7 @@ import bcrypt from "bcryptjs";
 import { TRAINING_TYPE_TO_ENTRY_NAME } from "../scripts/seeds/training-hours";
 import { ADK_CURRICULUM_TOPICS } from "../scripts/seeds/adk-curriculum";
 import { seedWebsiteContent } from "./seeds/website-content-seed";
+import { seedWebsiteTeamMembers } from "./seeds/website-team-seed";
 
 const prisma = new PrismaClient();
 
@@ -3503,6 +3504,7 @@ async function main() {
 
   // Website CMS content (pre-fills admin-editable content)
   await seedWebsiteContent();
+  await seedWebsiteTeamMembers();
 
   console.log("\n✅ Base seeds completed.\n");
 
