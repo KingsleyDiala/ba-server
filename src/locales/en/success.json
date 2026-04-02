@@ -277,7 +277,8 @@
   "registration": {
     "fees_booked": "Registration fees have been booked",
     "invoice_created": "Registration invoice has been created",
-    "onboarding_emails_sent": "Welcome emails have been sent"
+    "onboarding_emails_sent": "Welcome emails have been sent",
+    "existing_student_class_added": "A student with this email already exists. The new class has been added to their profile."
   },
   "studentRequest": {
     "created": "Student request created successfully",

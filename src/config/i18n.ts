@@ -20,7 +20,7 @@ i18next
 
     // Namespace configuration
     defaultNS: "common",
-    ns: ["common", "errors", "validation", "success", "document-layout"],
+    ns: ["common", "errors", "validation", "success", "document-layout", "website"],
 
     // Backend configuration
     backend: {

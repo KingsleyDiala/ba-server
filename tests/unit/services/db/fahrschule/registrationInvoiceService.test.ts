@@ -60,6 +60,12 @@ const mockPrisma = {
     findMany: jest.fn() as jest.Mock<any>,
     update: jest.fn() as jest.Mock<any>,
   },
+  companySettings: {
+    findFirst: jest.fn().mockResolvedValue({
+      prices_include_tax: false,
+      default_tax_rate: 19,
+    }) as jest.Mock<any>,
+  },
   $transaction: jest.fn().mockImplementation(async (callback: any) => {
     return callback(mockTxClient);
   }),
@@ -587,8 +593,8 @@ describe("RegistrationInvoiceService", () => {
       expect(mockTxClient.trainingInvoice.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           subtotal: new Decimal("99.99"),
-          tax_amount: new Decimal("18.9981"), // 99.99 * 0.19
-          total_amount: new Decimal("118.9881"),
+          tax_amount: new Decimal("19"), // 99.99 * 0.19 rounded to 2dp
+          total_amount: new Decimal("118.99"), // 99.99 + 19.00
         }),
       });
     });

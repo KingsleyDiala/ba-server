@@ -62,6 +62,20 @@ jest.unstable_mockModule("../../../../src/middleware/appError.js", () => ({
       this.name = "AppError";
     }
   },
+  BadRequestError: class BadRequestError extends Error {
+    statusCode = 400;
+    constructor(message: string) {
+      super(message);
+      this.name = "BadRequestError";
+    }
+  },
+  NotFoundError: class NotFoundError extends Error {
+    statusCode = 404;
+    constructor(message: string) {
+      super(message);
+      this.name = "NotFoundError";
+    }
+  },
 }));
 
 describe("Stripe Refund Service", () => {

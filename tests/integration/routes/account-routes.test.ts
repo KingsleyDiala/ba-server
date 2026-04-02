@@ -1,3 +1,7 @@
+import { jest } from "@jest/globals";
+import request from "supertest";
+import express from "express";
+
 jest.unstable_mockModule("../../../src/middleware/validators/account-validation.js", () => ({
   __esModule: true,
   changePasswordSchema: { safeParse: jest.fn(() => ({ success: true, data: {} })) },
@@ -11,10 +15,17 @@ jest.unstable_mockModule("../../../src/middleware/validators/account-validation.
   deleteAccountsSchema: {},
   verifyEmailSchema: {},
   getAllAccountsQuerySchema: {},
+  validateAccountRegistration: (req: any, res: any, next: any) => next(),
+  validateLogin: (req: any, res: any, next: any) => next(),
+  validateProfileUpdate: (req: any, res: any, next: any) => next(),
+  validatePasswordUpdateRequest: (req: any, res: any, next: any) => next(),
+  validatePasswordUpdate: (req: any, res: any, next: any) => next(),
+  validatePasswordResetCode: (req: any, res: any, next: any) => next(),
+  validateEmailUpdate: (req: any, res: any, next: any) => next(),
+  validateRoleAssignment: (req: any, res: any, next: any) => next(),
+  validateBulkRoleAssignment: (req: any, res: any, next: any) => next(),
+  validatePushToken: (req: any, res: any, next: any) => next(),
 }));
-import { jest } from "@jest/globals";
-import request from "supertest";
-import express from "express";
 
 // Mock express-rate-limit to prevent console errors
 jest.unstable_mockModule("express-rate-limit", () => ({
@@ -54,6 +65,12 @@ jest.unstable_mockModule("../../../src/controllers/account-controller.js", () =>
   ),
   requestPasswordReset: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, message: "Reset email sent" })
+  ),
+  requestPasswordResetCode: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Reset code sent" })
+  ),
+  verifyPasswordResetCode: jest.fn((req: any, res: any) =>
+    res.status(200).json({ success: true, message: "Code verified" })
   ),
   resetPassword: jest.fn((req: any, res: any) =>
     res.status(200).json({ success: true, message: "Password reset" })
@@ -185,6 +202,7 @@ jest.unstable_mockModule("../../../src/middleware/validators/account-validation.
   validateProfileUpdate: jest.fn((req: any, res: any, next: any) => next()),
   validatePasswordUpdateRequest: jest.fn((req: any, res: any, next: any) => next()),
   validatePasswordUpdate: jest.fn((req: any, res: any, next: any) => next()),
+  validatePasswordResetCode: jest.fn((req: any, res: any, next: any) => next()),
   validateEmailUpdate: jest.fn((req: any, res: any, next: any) => next()),
   validateRoleAssignment: jest.fn((req: any, res: any, next: any) => next()),
   validateBulkRoleAssignment: jest.fn((req: any, res: any, next: any) => next()),

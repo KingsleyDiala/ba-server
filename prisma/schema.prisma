@@ -168,21 +168,21 @@ model Account {
   verified_transfer_imports TransferTrainingImport[] @relation("TransferImportVerifier")
 
   // Email Client relations
-  email_account_access     EmailAccountAccess[]
-  email_drafts             EmailDraft[]
-  scheduled_emails         ScheduledEmail[]
+  email_account_access EmailAccountAccess[]
+  email_drafts         EmailDraft[]
+  scheduled_emails     ScheduledEmail[]
 
   // Onboarding
-  onboarding_completed_at          DateTime? @db.Timestamp(6)
+  onboarding_completed_at           DateTime? @db.Timestamp(6)
   onboarding_checklist_dismissed_at DateTime? @db.Timestamp(6)
-  onboarding_checklist_completed   Json?
+  onboarding_checklist_completed    Json?
 
   // Vehicle management relations
-  vehicle_availability_exceptions  VehicleAvailabilityException[]
-  vehicle_maintenance_logs         VehicleMaintenanceLog[]
-  vehicle_issue_reports_created    VehicleIssueReport[]           @relation("VehicleIssueReporter")
-  vehicle_issue_reports_resolved   VehicleIssueReport[]           @relation("VehicleIssueResolver")
-  reviewed_leave_requests          LeaveRequest[]                 @relation("LeaveRequestReviewer")
+  vehicle_availability_exceptions VehicleAvailabilityException[]
+  vehicle_maintenance_logs        VehicleMaintenanceLog[]
+  vehicle_issue_reports_created   VehicleIssueReport[]           @relation("VehicleIssueReporter")
+  vehicle_issue_reports_resolved  VehicleIssueReport[]           @relation("VehicleIssueResolver")
+  reviewed_leave_requests         LeaveRequest[]                 @relation("LeaveRequestReviewer")
 
   @@unique([entity_type, entity_id])
   @@index([email, is_active])
@@ -379,6 +379,9 @@ model DrivingInstructor {
   adk_ratings               AdkTopicRating[]
   annual_vacation_days      Int                        @default(30)
   leave_requests            LeaveRequest[]
+  website_visible           Boolean                    @default(false)
+  website_bio               String?                    @db.Text
+  website_languages         String[]
 }
 
 model Student {
@@ -475,18 +478,18 @@ model Student {
 
   // === REISSUANCE (Neuerteilung) fields ===
   reissuance_sub_type  ReissuanceSubType?
-  sperrfrist_end       DateTime? @db.Date
-  mpu_required         Boolean   @default(false)
-  mpu_completed_at     DateTime? @db.Date
-  revocation_date      DateTime? @db.Date
-  revocation_authority String?   @db.VarChar(100)
+  sperrfrist_end       DateTime?          @db.Date
+  mpu_required         Boolean            @default(false)
+  mpu_completed_at     DateTime?          @db.Date
+  revocation_date      DateTime?          @db.Date
+  revocation_authority String?            @db.VarChar(100)
 
   // === SCHOOL_TRANSFER (Fahrschulwechsel) fields ===
-  previous_school_name         String?  @db.VarChar(200)
-  previous_school_city         String?  @db.VarChar(100)
+  previous_school_name         String?   @db.VarChar(200)
+  previous_school_city         String?   @db.VarChar(100)
   transfer_certificate_date    DateTime? @db.Date
   transfer_certificate_file_id String?
-  previous_application_ref     String?  @db.VarChar(50)
+  previous_application_ref     String?   @db.VarChar(50)
 
   // === CLASS_UPGRADE (Aufstieg) fields ===
   upgrade_from_class_id   String?
@@ -501,11 +504,11 @@ model Student {
 
   // === PROFESSIONAL_QUALIFICATION (BKrFQG) fields ===
   prof_qual_type              ProfessionalQualificationType?
-  prof_qual_modules_completed Int @default(0)
+  prof_qual_modules_completed Int                            @default(0)
 
   // === Registration type relations ===
-  transfer_certificate_file File?  @relation("TransferCertificateFile", fields: [transfer_certificate_file_id], references: [id])
-  upgrade_from_class        Class? @relation("UpgradeFromClass", fields: [upgrade_from_class_id], references: [id])
+  transfer_certificate_file File?                    @relation("TransferCertificateFile", fields: [transfer_certificate_file_id], references: [id])
+  upgrade_from_class        Class?                   @relation("UpgradeFromClass", fields: [upgrade_from_class_id], references: [id])
   transfer_training_imports TransferTrainingImport[]
   adk_ratings               AdkTopicRating[]
 
@@ -646,75 +649,136 @@ model PriceListEntryType {
 }
 
 model Vehicle {
-  id                   String                @id @db.VarChar(50)
-  name                 String                @unique @db.VarChar(100)
-  license_plate        String                @unique @db.VarChar(20)
-  chassis_no           String                @db.VarChar(50)
-  transmission         String                @db.VarChar(10)
-  created_at           DateTime              @default(now()) @db.Timestamp(6)
-  deleted_at           DateTime?             @db.Timestamp(6)
-  archived_at          DateTime?             @db.Timestamp(6)
-  updated_at           DateTime?             @updatedAt
-  current_millage      String?               @db.VarChar(10)
-  brand                String?               @db.VarChar(50)
-  color                String?               @db.VarChar(30)
-  fuel_type            String?               @db.VarChar(20)
-  image_id             String?
-  insurance_expiry     DateTime?             @db.Timestamp(6)
-  maintenance_notes    String?
-  model                String?               @db.VarChar(50)
-  next_inspection_date DateTime?             @db.Timestamp(6)
-  purchase_date        DateTime?             @db.Timestamp(6)
-  purchase_price       Decimal?              @db.Decimal(10, 2)
-  registration_date    DateTime?             @db.Timestamp(6)
-  seats                Int?
-  vehicle_type         String?               @db.VarChar(30)
-  vin                  String?               @db.VarChar(17)
-  year                 String?               @db.VarChar(4)
-  status               VehicleStatus         @default(ACTIVE)
-  appointments         TrainingAppointment[]
-  booking_requests     BookingRequest[]
-  classes              Class[]               @relation("ClassToVehicle")
-  driving_instructors        DrivingInstructor[]              @relation("DrivingInstructorToVehicle")
-  availability_exceptions    VehicleAvailabilityException[]
-  maintenance_logs           VehicleMaintenanceLog[]
-  issue_reports              VehicleIssueReport[]
-  branches                   Branch[]              @relation("BranchToVehicle")
+  id                      String                         @id @db.VarChar(50)
+  name                    String                         @unique @db.VarChar(100)
+  license_plate           String                         @unique @db.VarChar(20)
+  chassis_no              String                         @db.VarChar(50)
+  transmission            String                         @db.VarChar(10)
+  created_at              DateTime                       @default(now()) @db.Timestamp(6)
+  deleted_at              DateTime?                      @db.Timestamp(6)
+  archived_at             DateTime?                      @db.Timestamp(6)
+  updated_at              DateTime?                      @updatedAt
+  current_millage         String?                        @db.VarChar(10)
+  brand                   String?                        @db.VarChar(50)
+  color                   String?                        @db.VarChar(30)
+  fuel_type               String?                        @db.VarChar(20)
+  image_id                String?
+  insurance_expiry        DateTime?                      @db.Timestamp(6)
+  maintenance_notes       String?
+  model                   String?                        @db.VarChar(50)
+  next_inspection_date    DateTime?                      @db.Timestamp(6)
+  purchase_date           DateTime?                      @db.Timestamp(6)
+  purchase_price          Decimal?                       @db.Decimal(10, 2)
+  registration_date       DateTime?                      @db.Timestamp(6)
+  seats                   Int?
+  vehicle_type            String?                        @db.VarChar(30)
+  vin                     String?                        @db.VarChar(17)
+  year                    String?                        @db.VarChar(4)
+  status                  VehicleStatus                  @default(ACTIVE)
+  appointments            TrainingAppointment[]
+  booking_requests        BookingRequest[]
+  classes                 Class[]                        @relation("ClassToVehicle")
+  driving_instructors     DrivingInstructor[]            @relation("DrivingInstructorToVehicle")
+  availability_exceptions VehicleAvailabilityException[]
+  maintenance_logs        VehicleMaintenanceLog[]
+  issue_reports           VehicleIssueReport[]
+  branches                Branch[]                       @relation("BranchToVehicle")
 
   @@index([deleted_at])
   @@index([status, deleted_at])
 }
 
 model Branch {
-  id                            String              @id @default(uuid()) @db.VarChar(50)
-  name                          String              @unique @db.VarChar(100)
-  address                       String              @db.VarChar(80)
-  city                          String              @db.VarChar(30)
-  postcode                      String              @db.VarChar(10)
-  country                       String              @db.VarChar(30)
-  created_at                    DateTime            @default(now()) @db.Timestamp(6)
-  deleted_at                    DateTime?           @db.Timestamp(6)
-  archived_at                   DateTime?           @db.Timestamp(6)
-  is_active                     Boolean             @default(true)
-  updated_at                    DateTime?           @updatedAt
-  email                         String?             @db.VarChar(80)
-  phone                         String?             @db.VarChar(80)
-  payment_timing                PaymentTiming       @default(IMMEDIATE)
-  cancellation_window_hours     Int                 @default(24)
-  late_cancellation_fee_percent Int                 @default(100)
-  no_show_fee_percent           Int                 @default(100)
-  owner_name                    String?             @db.VarChar(200)
+  id                            String                @id @default(uuid()) @db.VarChar(50)
+  name                          String                @unique @db.VarChar(100)
+  address                       String                @db.VarChar(80)
+  city                          String                @db.VarChar(30)
+  postcode                      String                @db.VarChar(10)
+  country                       String                @db.VarChar(30)
+  created_at                    DateTime              @default(now()) @db.Timestamp(6)
+  deleted_at                    DateTime?             @db.Timestamp(6)
+  archived_at                   DateTime?             @db.Timestamp(6)
+  is_active                     Boolean               @default(true)
+  updated_at                    DateTime?             @updatedAt
+  email                         String?               @db.VarChar(80)
+  phone                         String?               @db.VarChar(80)
+  payment_timing                PaymentTiming         @default(IMMEDIATE)
+  cancellation_window_hours     Int                   @default(24)
+  late_cancellation_fee_percent Int                   @default(100)
+  no_show_fee_percent           Int                   @default(100)
+  owner_name                    String?               @db.VarChar(200)
   bundesland                    Bundesland?
-  benefactors                   Benefactor[]              @relation("BenefactorToBranch")
+  benefactors                   Benefactor[]          @relation("BenefactorToBranch")
   instructors                   DrivingInstructor[]
   students                      Student[]
   courses                       TrainingCourse[]
-  document_templates            DocumentTemplate[]  @relation("BranchToDocumentTemplate")
+  document_templates            DocumentTemplate[]    @relation("BranchToDocumentTemplate")
   contacts                      Contact[]
   contact_tags                  ContactTag[]
   document_sign_sessions        DocumentSignSession[] @relation("DocumentSignSessionBranch")
-  vehicles                      Vehicle[]           @relation("BranchToVehicle")
-  test_planners                 TestPlanner[]       @relation("BranchToTestPlanner")
+  vehicles                      Vehicle[]             @relation("BranchToVehicle")
+  test_planners                 TestPlanner[]         @relation("BranchToTestPlanner")
+  contact_email                 String?               @db.VarChar(100)
+  slug                          String?               @db.VarChar(100)
+  opening_hours_weekday         String?               @db.VarChar(50)
+  opening_hours_saturday        String?               @db.VarChar(50)
+  opening_hours_sunday          String?               @db.VarChar(50)
+  opening_hours                 Json?
+  latitude                      Float?
+  longitude                     Float?
+  is_main                       Boolean               @default(false)
+  theory_courses                WebsiteTheoryCourse[]
+  theory_kompaktkurse           WebsiteTheoryKompaktkurs[]
+}
+
+// Regular recurring theory course per branch (rolling cycle)
+model WebsiteTheoryCourse {
+  id                     String    @id @default(uuid()) @db.VarChar(36)
+  branch_id              String    @db.VarChar(50)
+  class_category         String    @default("B") @db.VarChar(10) // B, A, C/CE, D/D1, Mofa, L, T
+  days_of_week           Int[]     // e.g. [1, 3] for Tuesday, Thursday (0=Mon..6=Sun)
+  start_time             String    @db.VarChar(5)  // "18:30"
+  end_time               String    @db.VarChar(5)  // "20:00"
+  repeat_interval_weeks  Int       @default(1)     // 1=weekly, 2=bi-weekly, etc.
+  cycle_start_date       DateTime  @db.Date        // Date when cycle_start_topic was/will be taught
+  cycle_start_topic      Int       @default(1)     // Which topic number started on cycle_start_date
+  sessions_per_cycle     Int       @default(14)    // 14 for B (12 Grund + 2 Zusatz B)
+  topics_per_session     Int       @default(2)     // How many topics per session day
+  instructor             String?   @db.VarChar(100)
+  is_active              Boolean   @default(true)
+  created_at             DateTime  @default(now()) @db.Timestamp(6)
+  updated_at             DateTime? @updatedAt
+  deleted_at             DateTime? @db.Timestamp(6)
+
+  branch Branch @relation(fields: [branch_id], references: [id])
+
+  @@index([branch_id, is_active])
+  @@map("website_theory_courses")
+}
+
+// Intensive block courses (Kompaktkurs / Ferienkurs)
+model WebsiteTheoryKompaktkurs {
+  id              String    @id @default(uuid()) @db.VarChar(36)
+  branch_id       String    @db.VarChar(50)
+  class_category  String    @default("B") @db.VarChar(10) // B, A, C/CE, D/D1, Mofa, L, T
+  name            String    @db.VarChar(200)   // "Osterferien Kompaktkurs 2026"
+  start_date      DateTime  @db.Date
+  end_date        DateTime  @db.Date           // Usually start + 6 days
+  session1_start  String    @db.VarChar(5)     // "10:00" (morning block)
+  session1_end    String    @db.VarChar(5)     // "11:30"
+  session2_start  String    @db.VarChar(5)     // "12:00" (afternoon block)
+  session2_end    String    @db.VarChar(5)     // "13:30"
+  instructor      String?   @db.VarChar(100)
+  notes           String?   @db.Text
+  is_active       Boolean   @default(true)
+  created_at      DateTime  @default(now()) @db.Timestamp(6)
+  updated_at      DateTime? @updatedAt
+  deleted_at      DateTime? @db.Timestamp(6)
+
+  branch Branch @relation(fields: [branch_id], references: [id])
+
+  @@index([branch_id, is_active, start_date])
+  @@map("website_theory_kompaktkurse")
 }
 
 model File {
@@ -751,6 +815,12 @@ model File {
   standalone_invoice_pdfs               StandaloneInvoice[]           @relation("StandaloneInvoicePdf")
   business_branding_logos               BusinessBranding[]            @relation("BusinessBrandingLogo")
   transfer_certificate_students         Student[]                     @relation("TransferCertificateFile")
+  website_content_images                WebsiteContentBlock[]         @relation("WebsiteContentImage")
+  website_carousel_slides               WebsiteCarouselSlide[]        @relation("CarouselSlideImage")
+  website_testimonial_images            WebsiteTestimonial[]          @relation("TestimonialImage")
+  registration_lead_documents           RegistrationLeadDocument[]    @relation("RegistrationLeadDocumentFile")
+  website_team_member_images            WebsiteTeamMember[]           @relation("TeamMemberImage")
+  website_success_story_images          WebsiteSuccessStory[]         @relation("SuccessStoryImage")
 }
 
 model FeaturedImage {
@@ -954,8 +1024,8 @@ model ClassInclusion {
   legal_basis       String?  @db.VarChar(100)
   created_at        DateTime @default(now()) @db.Timestamp(6)
 
-  parent_class      Class    @relation("ClassIncludes", fields: [parent_class_id], references: [id])
-  included_class    Class    @relation("ClassIncludedBy", fields: [included_class_id], references: [id])
+  parent_class   Class @relation("ClassIncludes", fields: [parent_class_id], references: [id])
+  included_class Class @relation("ClassIncludedBy", fields: [included_class_id], references: [id])
 
   @@unique([parent_class_id, included_class_id])
   @@index([parent_class_id])
@@ -1309,23 +1379,23 @@ model DocumentAuditLog {
 }
 
 model DocumentSignSession {
-  id            String                      @id @default(uuid())
-  student_id    String
-  document_ids  String[] // Array of document IDs to be signed
-  issued_by     String // Account ID of the user who created this session
-  branch_id     String
-  jti           String                      @unique @db.VarChar(100) // JWT ID for token validation
-  status        DocumentSignSessionStatus   @default(ACTIVE)
-  expires_at    DateTime                    @db.Timestamp(6)
-  accessed_at   DateTime?                   @db.Timestamp(6) // When the token was first accessed
-  used_at       DateTime?                   @db.Timestamp(6) // When signing was completed
-  invalidated_at DateTime?                  @db.Timestamp(6) // If manually invalidated
-  created_at    DateTime                    @default(now()) @db.Timestamp(6)
-  updated_at    DateTime                    @updatedAt @db.Timestamp(6)
+  id             String                    @id @default(uuid())
+  student_id     String
+  document_ids   String[] // Array of document IDs to be signed
+  issued_by      String // Account ID of the user who created this session
+  branch_id      String
+  jti            String                    @unique @db.VarChar(100) // JWT ID for token validation
+  status         DocumentSignSessionStatus @default(ACTIVE)
+  expires_at     DateTime                  @db.Timestamp(6)
+  accessed_at    DateTime?                 @db.Timestamp(6) // When the token was first accessed
+  used_at        DateTime?                 @db.Timestamp(6) // When signing was completed
+  invalidated_at DateTime?                 @db.Timestamp(6) // If manually invalidated
+  created_at     DateTime                  @default(now()) @db.Timestamp(6)
+  updated_at     DateTime                  @updatedAt @db.Timestamp(6)
 
-  student       Student                     @relation(fields: [student_id], references: [id], onDelete: Cascade)
-  issued_by_account Account                 @relation("DocumentSignSessionIssuedBy", fields: [issued_by], references: [id])
-  branch        Branch                      @relation("DocumentSignSessionBranch", fields: [branch_id], references: [id])
+  student           Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  issued_by_account Account @relation("DocumentSignSessionIssuedBy", fields: [issued_by], references: [id])
+  branch            Branch  @relation("DocumentSignSessionBranch", fields: [branch_id], references: [id])
 
   @@index([student_id])
   @@index([issued_by])
@@ -1388,9 +1458,9 @@ model CompanySettings {
   managing_directors  String? @db.VarChar(500) // Geschaeftsfuehrer (comma-separated)
 
   // Legal Document URLs (for mobile app compliance)
-  privacy_policy_url    String? @db.VarChar(500) // Datenschutzerklärung URL
-  terms_of_service_url  String? @db.VarChar(500) // AGB URL
-  imprint_url           String? @db.VarChar(500) // Impressum URL
+  privacy_policy_url   String? @db.VarChar(500) // Datenschutzerklärung URL
+  terms_of_service_url String? @db.VarChar(500) // AGB URL
+  imprint_url          String? @db.VarChar(500) // Impressum URL
 
   // Social Media
   facebook_url  String? @db.VarChar(300)
@@ -1420,6 +1490,7 @@ model CompanySettings {
   billing_timing String? @default("IMMEDIATE") @db.VarChar(20) // IMMEDIATE | ON_COMPLETION
 
   // Invoice Configuration
+  prices_include_tax           Boolean  @default(true)
   default_tax_rate             Decimal? @default(0.19) @db.Decimal(5, 4)
   invoice_payment_terms_days   Int?     @default(14)
   invoice_footer_text          String?  @db.Text
@@ -1482,17 +1553,17 @@ model CompanySettings {
   stripe_paypal_enabled     Boolean @default(true) // PayPal (~3.4% + €0.35 for EU)
 
   // Scheduling Defaults (used as fallbacks when not configured per-instructor)
-  scheduling_slot_increment_minutes        Int     @default(15)
-  scheduling_lesson_duration_minutes       Int     @default(45)
-  scheduling_default_start_time            String  @default("08:00") @db.VarChar(5)
-  scheduling_default_end_time              String  @default("16:30") @db.VarChar(5)
-  scheduling_booking_request_expiry_hours  Int     @default(24)
-  scheduling_booking_window_days           Int     @default(14)
-  scheduling_minimum_notice_hours          Int     @default(0)
+  scheduling_slot_increment_minutes       Int    @default(15)
+  scheduling_lesson_duration_minutes      Int    @default(45)
+  scheduling_default_start_time           String @default("08:00") @db.VarChar(5)
+  scheduling_default_end_time             String @default("16:30") @db.VarChar(5)
+  scheduling_booking_request_expiry_hours Int    @default(24)
+  scheduling_booking_window_days          Int    @default(14)
+  scheduling_minimum_notice_hours         Int    @default(0)
 
   // Vehicle Buffer Settings
-  vehicle_buffer_enabled                   Boolean @default(false)
-  vehicle_buffer_minutes                   Int     @default(15)
+  vehicle_buffer_enabled Boolean @default(false)
+  vehicle_buffer_minutes Int     @default(15)
 
   // Security Settings
   // "OPTIONAL" = users can enable 2FA voluntarily (default)
@@ -1539,9 +1610,9 @@ model CompanySettings {
   email_override_address String? @db.VarChar(255)
 
   // ADK (Ausbildungsdiagrammkarte) Settings
-  adk_enabled                  Boolean @default(true)
-  adk_student_notes_visible    Boolean @default(false)
-  adk_prompt_after_completion  Boolean @default(true)
+  adk_enabled                 Boolean @default(true)
+  adk_student_notes_visible   Boolean @default(false)
+  adk_prompt_after_completion Boolean @default(true)
 
   // Timestamps
   created_at DateTime  @default(now()) @db.Timestamp(6)
@@ -2237,24 +2308,24 @@ model InstructorBookingSettings {
 }
 
 model InstructorMobileSettings {
-  id                         String            @id @default(uuid()) @db.VarChar(36)
-  instructor_id              String            @unique @db.VarChar(10)
+  id            String @id @default(uuid()) @db.VarChar(36)
+  instructor_id String @unique @db.VarChar(10)
 
   // Access Control Toggles
-  mobile_access_enabled      Boolean           @default(true)
-  push_notifications_enabled Boolean           @default(true)
-  availability_self_edit     Boolean           @default(true)
-  student_contact_visible    Boolean           @default(true)
+  mobile_access_enabled      Boolean @default(true)
+  push_notifications_enabled Boolean @default(true)
+  availability_self_edit     Boolean @default(true)
+  student_contact_visible    Boolean @default(true)
 
   // App Feature Restrictions
-  lesson_management_mode     String            @default("FULL") @db.VarChar(20)
-  document_access_enabled    Boolean           @default(true)
-  offline_caching_enabled    Boolean           @default(true)
+  lesson_management_mode  String  @default("FULL") @db.VarChar(20)
+  document_access_enabled Boolean @default(true)
+  offline_caching_enabled Boolean @default(true)
 
-  created_at                 DateTime          @default(now()) @db.Timestamp(6)
-  updated_at                 DateTime?         @updatedAt @db.Timestamp(6)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt @db.Timestamp(6)
 
-  instructor                 DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
+  instructor DrivingInstructor @relation(fields: [instructor_id], references: [id], onDelete: Cascade)
 
   @@map("instructor_mobile_settings")
 }
@@ -2809,9 +2880,9 @@ enum ComplianceDocumentType {
   EYE_TEST_GROUP2
   MEDICAL_EXAM
   BIOMETRIC_PHOTO
-  MPU_CERTIFICATE      // For REISSUANCE
+  MPU_CERTIFICATE // For REISSUANCE
   TRANSFER_CERTIFICATE // Ausbildungsbescheinigung for SCHOOL_TRANSFER
-  MEDICAL_RENEWAL      // Medical cert for C/D RENEWAL
+  MEDICAL_RENEWAL // Medical cert for C/D RENEWAL
 }
 
 enum ComplianceDocumentStatus {
@@ -3050,31 +3121,31 @@ enum Language {
 // ==========================================
 
 enum IssueType {
-  FIRST_ISSUE                // Erstausfertigung — first-time license
-  EXTENSION                  // Erweiterung — adding a new class
-  CONVERSION                 // Umschreibung — foreign license conversion
-  REISSUANCE                 // Neuerteilung — reissuance after revocation
-  SCHOOL_TRANSFER            // Fahrschulwechsel — transfer from another school
-  CLASS_UPGRADE              // Aufstieg — stepped motorcycle upgrade (A1→A2→A)
-  KEY_NUMBER                 // Schlüsselzahl — B196, B96
-  RENEWAL                    // Verlängerung — renewal of time-limited C/D
+  FIRST_ISSUE // Erstausfertigung — first-time license
+  EXTENSION // Erweiterung — adding a new class
+  CONVERSION // Umschreibung — foreign license conversion
+  REISSUANCE // Neuerteilung — reissuance after revocation
+  SCHOOL_TRANSFER // Fahrschulwechsel — transfer from another school
+  CLASS_UPGRADE // Aufstieg — stepped motorcycle upgrade (A1→A2→A)
+  KEY_NUMBER // Schlüsselzahl — B196, B96
+  RENEWAL // Verlängerung — renewal of time-limited C/D
   PROFESSIONAL_QUALIFICATION // BKrFQG — professional driver qualification
 }
 
 enum ReissuanceSubType {
-  COURT_REVOCATION           // Nach gerichtlichem Entzug (DUI etc.)
-  ADMINISTRATIVE_REVOCATION  // Nach behördlichem Entzug (points etc.)
-  VOLUNTARY_SURRENDER        // Nach freiwilligem Verzicht
+  COURT_REVOCATION // Nach gerichtlichem Entzug (DUI etc.)
+  ADMINISTRATIVE_REVOCATION // Nach behördlichem Entzug (points etc.)
+  VOLUNTARY_SURRENDER // Nach freiwilligem Verzicht
 }
 
 enum KeyNumberType {
   B196 // 125cc motorcycle (4 theory + 5 practical, NO exam)
-  B96  // Heavier trailer (1-day course, NO exam)
+  B96 // Heavier trailer (1-day course, NO exam)
 }
 
 enum ProfessionalQualificationType {
   INITIAL_QUALIFICATION // Grundqualifikation — 140h training
-  REFRESHER             // Weiterbildung — 35h refresher (5 modules × 7h)
+  REFRESHER // Weiterbildung — 35h refresher (5 modules × 7h)
 }
 
 // ==========================================
@@ -3733,19 +3804,19 @@ model InstructorStudentNote {
 /// User-submitted issue reports for the mobile app (auto-synced to Jira)
 /// Status values: OPEN, IN_PROGRESS, WAITING_FOR_CUSTOMER, RESOLVED, CLOSED
 model IssueReport {
-  id                 String   @id @default(cuid())
-  title              String   @db.VarChar(200)
-  description        String   @db.Text
-  category           String   @db.VarChar(50)
-  priority           String   @db.VarChar(20)
-  status             String   @default("OPEN") @db.VarChar(30)
+  id                 String    @id @default(cuid())
+  title              String    @db.VarChar(200)
+  description        String    @db.Text
+  category           String    @db.VarChar(50)
+  priority           String    @db.VarChar(20)
+  status             String    @default("OPEN") @db.VarChar(30)
   screenshot_file_id String?
   device_info        Json
   user_context       Json
-  recent_logs        String[] @default([])
+  recent_logs        String[]  @default([])
   account_id         String
-  jira_ticket_key    String?  @db.VarChar(50)
-  jira_ticket_url    String?  @db.VarChar(500)
+  jira_ticket_key    String?   @db.VarChar(50)
+  jira_ticket_url    String?   @db.VarChar(500)
   created_at         DateTime  @default(now()) @db.Timestamp(6)
   updated_at         DateTime  @updatedAt @db.Timestamp(6)
   deleted_at         DateTime? @db.Timestamp(6)
@@ -4196,17 +4267,17 @@ model StandaloneInvoice {
   bank_account_preset_id String? @db.VarChar(36)
 
   // Relations
-  business              Business                    @relation(fields: [business_id], references: [id])
-  customer              Customer                    @relation(fields: [customer_id], references: [id])
-  sender_preset         InvoiceSenderPreset?        @relation(fields: [sender_preset_id], references: [id])
-  bank_account_preset   BankAccountPreset?          @relation(fields: [bank_account_preset_id], references: [id])
-  line_items            StandaloneInvoiceLineItem[]
-  payment_reminders  StandalonePaymentReminder[]
-  recurring_schedule RecurringInvoiceSchedule?   @relation(fields: [recurring_schedule_id], references: [id])
-  original_invoice   StandaloneInvoice?          @relation("CreditNoteRelation", fields: [original_invoice_id], references: [id])
-  credit_notes       StandaloneInvoice[]         @relation("CreditNoteRelation")
-  file               File?                       @relation("StandaloneInvoicePdf", fields: [file_id], references: [id])
-  audit_logs         StandaloneInvoiceAuditLog[]
+  business            Business                    @relation(fields: [business_id], references: [id])
+  customer            Customer                    @relation(fields: [customer_id], references: [id])
+  sender_preset       InvoiceSenderPreset?        @relation(fields: [sender_preset_id], references: [id])
+  bank_account_preset BankAccountPreset?          @relation(fields: [bank_account_preset_id], references: [id])
+  line_items          StandaloneInvoiceLineItem[]
+  payment_reminders   StandalonePaymentReminder[]
+  recurring_schedule  RecurringInvoiceSchedule?   @relation(fields: [recurring_schedule_id], references: [id])
+  original_invoice    StandaloneInvoice?          @relation("CreditNoteRelation", fields: [original_invoice_id], references: [id])
+  credit_notes        StandaloneInvoice[]         @relation("CreditNoteRelation")
+  file                File?                       @relation("StandaloneInvoicePdf", fields: [file_id], references: [id])
+  audit_logs          StandaloneInvoiceAuditLog[]
 
   @@unique([business_id, invoice_prefix, invoice_year, invoice_sequence])
   @@index([business_id, status])
@@ -4434,10 +4505,10 @@ model BusinessPaymentSettings {
   business_id String @unique @db.VarChar(36)
 
   // Stripe
-  stripe_enabled                Boolean @default(false)
-  stripe_account_id             String? @db.VarChar(100)
-  stripe_publishable_key        String? @db.VarChar(200)
-  stripe_secret_key_encrypted   String? @db.VarChar(500)
+  stripe_enabled                  Boolean @default(false)
+  stripe_account_id               String? @db.VarChar(100)
+  stripe_publishable_key          String? @db.VarChar(200)
+  stripe_secret_key_encrypted     String? @db.VarChar(500)
   stripe_webhook_secret_encrypted String? @db.VarChar(500)
 
   // PayPal
@@ -4508,40 +4579,40 @@ model StripeBusinessAccount {
 
 /// Shared email account configuration (admin-managed)
 model EmailAccount {
-  id                      String    @id @default(uuid()) @db.VarChar(36)
-  name                    String    @db.VarChar(100)
-  email_address           String    @unique @db.VarChar(255)
+  id            String @id @default(uuid()) @db.VarChar(36)
+  name          String @db.VarChar(100)
+  email_address String @unique @db.VarChar(255)
 
   // IMAP Configuration
-  imap_host               String    @db.VarChar(255)
-  imap_port               Int       @default(993)
-  imap_secure             Boolean   @default(true)
-  imap_username           String    @db.VarChar(255)
-  imap_password_encrypted String    @db.VarChar(500)
+  imap_host               String  @db.VarChar(255)
+  imap_port               Int     @default(993)
+  imap_secure             Boolean @default(true)
+  imap_username           String  @db.VarChar(255)
+  imap_password_encrypted String  @db.VarChar(500)
 
   // SMTP Configuration
-  smtp_host               String    @db.VarChar(255)
-  smtp_port               Int       @default(587)
-  smtp_secure             Boolean   @default(true)
-  smtp_username           String    @db.VarChar(255)
-  smtp_password_encrypted String    @db.VarChar(500)
+  smtp_host               String  @db.VarChar(255)
+  smtp_port               Int     @default(587)
+  smtp_secure             Boolean @default(true)
+  smtp_username           String  @db.VarChar(255)
+  smtp_password_encrypted String  @db.VarChar(500)
 
   // Sync settings
-  sync_frequency_minutes  Int       @default(5)
-  last_sync_at            DateTime? @db.Timestamp(6)
-  is_active               Boolean   @default(true)
+  sync_frequency_minutes Int       @default(5)
+  last_sync_at           DateTime? @db.Timestamp(6)
+  is_active              Boolean   @default(true)
 
-  created_at              DateTime  @default(now()) @db.Timestamp(6)
-  updated_at              DateTime? @updatedAt
-  deleted_at              DateTime? @db.Timestamp(6)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
+  deleted_at DateTime? @db.Timestamp(6)
 
   // Relations
-  emails                  Email[]
-  drafts                  EmailDraft[]
-  scheduled_emails        ScheduledEmail[]
-  labels                  EmailLabel[]
-  templates               EmailTemplate[]
-  account_access          EmailAccountAccess[]
+  emails           Email[]
+  drafts           EmailDraft[]
+  scheduled_emails ScheduledEmail[]
+  labels           EmailLabel[]
+  templates        EmailTemplate[]
+  account_access   EmailAccountAccess[]
 
   @@index([email_address])
   @@index([is_active])
@@ -4550,14 +4621,14 @@ model EmailAccount {
 
 /// Access control: which accounts can access which email accounts
 model EmailAccountAccess {
-  id               String       @id @default(uuid()) @db.VarChar(36)
-  email_account_id String       @db.VarChar(36)
+  id               String @id @default(uuid()) @db.VarChar(36)
+  email_account_id String @db.VarChar(36)
   account_id       String
 
-  created_at       DateTime     @default(now()) @db.Timestamp(6)
+  created_at DateTime @default(now()) @db.Timestamp(6)
 
-  email_account    EmailAccount @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
-  account          Account      @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  email_account EmailAccount @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  account       Account      @relation(fields: [account_id], references: [id], onDelete: Cascade)
 
   @@unique([email_account_id, account_id])
   @@map("email_account_access")
@@ -4565,39 +4636,39 @@ model EmailAccountAccess {
 
 /// Stored email messages (synced from IMAP)
 model Email {
-  id               String      @id @default(uuid()) @db.VarChar(36)
-  email_account_id String      @db.VarChar(36)
-  message_id       String      @db.VarChar(500)
+  id               String @id @default(uuid()) @db.VarChar(36)
+  email_account_id String @db.VarChar(36)
+  message_id       String @db.VarChar(500)
 
-  from_address     String      @db.VarChar(255)
-  from_name        String?     @db.VarChar(255)
-  to_addresses     String[]
-  cc_addresses     String[]
-  bcc_addresses    String[]
-  reply_to         String?     @db.VarChar(255)
+  from_address  String   @db.VarChar(255)
+  from_name     String?  @db.VarChar(255)
+  to_addresses  String[]
+  cc_addresses  String[]
+  bcc_addresses String[]
+  reply_to      String?  @db.VarChar(255)
 
-  subject          String      @db.VarChar(500)
-  body_text        String?     @db.Text
-  body_html        String?     @db.Text
+  subject   String  @db.VarChar(500)
+  body_text String? @db.Text
+  body_html String? @db.Text
 
-  folder           EmailFolder @default(INBOX)
-  is_read          Boolean     @default(false)
-  is_starred       Boolean     @default(false)
-  is_flagged       Boolean     @default(false)
+  folder     EmailFolder @default(INBOX)
+  is_read    Boolean     @default(false)
+  is_starred Boolean     @default(false)
+  is_flagged Boolean     @default(false)
 
-  thread_id        String?     @db.VarChar(500)
-  in_reply_to      String?     @db.VarChar(500)
+  thread_id   String? @db.VarChar(500)
+  in_reply_to String? @db.VarChar(500)
 
-  sent_at          DateTime    @db.Timestamp(6)
-  received_at      DateTime    @db.Timestamp(6)
-  created_at       DateTime    @default(now()) @db.Timestamp(6)
-  deleted_at       DateTime?   @db.Timestamp(6)
+  sent_at     DateTime  @db.Timestamp(6)
+  received_at DateTime  @db.Timestamp(6)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
 
-  imap_uid         Int?
+  imap_uid Int?
 
-  email_account    EmailAccount          @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
-  attachments      EmailAttachment[]
-  labels           EmailLabelAssignment[]
+  email_account EmailAccount           @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  attachments   EmailAttachment[]
+  labels        EmailLabelAssignment[]
 
   @@unique([email_account_id, message_id])
   @@index([email_account_id, folder])
@@ -4618,30 +4689,30 @@ enum EmailFolder {
 /// Email attachments
 /// Supports both IMAP-sourced (fetched on-demand) and locally-stored (S3) attachments
 model EmailAttachment {
-  id           String   @id @default(uuid()) @db.VarChar(36)
-  email_id     String   @db.VarChar(36)
+  id       String @id @default(uuid()) @db.VarChar(36)
+  email_id String @db.VarChar(36)
 
-  filename     String   @db.VarChar(255)
-  content_type String   @db.VarChar(100)
+  filename     String @db.VarChar(255)
+  content_type String @db.VarChar(100)
   size         Int
 
   /// S3 storage key - only set for locally uploaded attachments (drafts, scheduled)
   /// NULL for IMAP-sourced attachments (fetched on-demand from mail server)
-  storage_key  String?  @db.VarChar(500)
+  storage_key String? @db.VarChar(500)
 
   /// IMAP part identifier - used to fetch attachment content from IMAP server on-demand
   /// Format varies by server but typically like "1.2" or "2"
-  imap_part_id String?  @db.VarChar(100)
+  imap_part_id String? @db.VarChar(100)
 
   /// Content-ID for inline images (e.g., "cid:image001@example.com")
-  content_id   String?  @db.VarChar(255)
+  content_id String? @db.VarChar(255)
 
   /// Whether this is an inline attachment (embedded in email body)
-  is_inline    Boolean  @default(false)
+  is_inline Boolean @default(false)
 
-  created_at   DateTime @default(now()) @db.Timestamp(6)
+  created_at DateTime @default(now()) @db.Timestamp(6)
 
-  email        Email    @relation(fields: [email_id], references: [id], onDelete: Cascade)
+  email Email @relation(fields: [email_id], references: [id], onDelete: Cascade)
 
   @@index([email_id])
   @@map("email_attachments")
@@ -4649,18 +4720,18 @@ model EmailAttachment {
 
 /// Custom labels/tags for email organization
 model EmailLabel {
-  id               String    @id @default(uuid()) @db.VarChar(36)
-  email_account_id String    @db.VarChar(36)
+  id               String @id @default(uuid()) @db.VarChar(36)
+  email_account_id String @db.VarChar(36)
 
-  name             String    @db.VarChar(50)
-  color            String    @db.VarChar(20)
+  name  String @db.VarChar(50)
+  color String @db.VarChar(20)
 
-  created_at       DateTime  @default(now()) @db.Timestamp(6)
-  updated_at       DateTime? @updatedAt
-  deleted_at       DateTime? @db.Timestamp(6)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
+  deleted_at DateTime? @db.Timestamp(6)
 
-  email_account    EmailAccount           @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
-  assignments      EmailLabelAssignment[]
+  email_account EmailAccount           @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  assignments   EmailLabelAssignment[]
 
   @@unique([email_account_id, name])
   @@map("email_labels")
@@ -4668,14 +4739,14 @@ model EmailLabel {
 
 /// Many-to-many: emails to labels
 model EmailLabelAssignment {
-  id         String     @id @default(uuid()) @db.VarChar(36)
-  email_id   String     @db.VarChar(36)
-  label_id   String     @db.VarChar(36)
+  id       String @id @default(uuid()) @db.VarChar(36)
+  email_id String @db.VarChar(36)
+  label_id String @db.VarChar(36)
 
-  created_at DateTime   @default(now()) @db.Timestamp(6)
+  created_at DateTime @default(now()) @db.Timestamp(6)
 
-  email      Email      @relation(fields: [email_id], references: [id], onDelete: Cascade)
-  label      EmailLabel @relation(fields: [label_id], references: [id], onDelete: Cascade)
+  email Email      @relation(fields: [email_id], references: [id], onDelete: Cascade)
+  label EmailLabel @relation(fields: [label_id], references: [id], onDelete: Cascade)
 
   @@unique([email_id, label_id])
   @@map("email_label_assignments")
@@ -4683,25 +4754,25 @@ model EmailLabelAssignment {
 
 /// Email drafts
 model EmailDraft {
-  id                    String   @id @default(uuid()) @db.VarChar(36)
-  email_account_id      String   @db.VarChar(36)
+  id                    String @id @default(uuid()) @db.VarChar(36)
+  email_account_id      String @db.VarChar(36)
   created_by_account_id String
 
-  to_addresses          String[]
-  cc_addresses          String[]
-  bcc_addresses         String[]
+  to_addresses  String[]
+  cc_addresses  String[]
+  bcc_addresses String[]
 
-  subject               String?  @db.VarChar(500)
-  body_html             String?  @db.Text
+  subject   String? @db.VarChar(500)
+  body_html String? @db.Text
 
-  reply_to_email_id     String?  @db.VarChar(36)
+  reply_to_email_id String? @db.VarChar(36)
 
-  created_at            DateTime @default(now()) @db.Timestamp(6)
-  updated_at            DateTime? @updatedAt
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
 
-  email_account         EmailAccount           @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
-  created_by            Account                @relation(fields: [created_by_account_id], references: [id])
-  attachments           EmailDraftAttachment[]
+  email_account EmailAccount           @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  created_by    Account                @relation(fields: [created_by_account_id], references: [id])
+  attachments   EmailDraftAttachment[]
 
   @@index([email_account_id])
   @@index([created_by_account_id])
@@ -4710,47 +4781,47 @@ model EmailDraft {
 
 /// Email draft attachments
 model EmailDraftAttachment {
-  id           String     @id @default(uuid()) @db.VarChar(36)
-  draft_id     String     @db.VarChar(36)
+  id       String @id @default(uuid()) @db.VarChar(36)
+  draft_id String @db.VarChar(36)
 
-  filename     String     @db.VarChar(255)
-  content_type String     @db.VarChar(100)
+  filename     String @db.VarChar(255)
+  content_type String @db.VarChar(100)
   size         Int
-  storage_key  String     @db.VarChar(500)
+  storage_key  String @db.VarChar(500)
 
-  created_at   DateTime   @default(now()) @db.Timestamp(6)
+  created_at DateTime @default(now()) @db.Timestamp(6)
 
-  draft        EmailDraft @relation(fields: [draft_id], references: [id], onDelete: Cascade)
+  draft EmailDraft @relation(fields: [draft_id], references: [id], onDelete: Cascade)
 
   @@map("email_draft_attachments")
 }
 
 /// Scheduled emails
 model ScheduledEmail {
-  id                    String               @id @default(uuid()) @db.VarChar(36)
-  email_account_id      String               @db.VarChar(36)
+  id                    String @id @default(uuid()) @db.VarChar(36)
+  email_account_id      String @db.VarChar(36)
   created_by_account_id String
 
-  to_addresses          String[]
-  cc_addresses          String[]
-  bcc_addresses         String[]
+  to_addresses  String[]
+  cc_addresses  String[]
+  bcc_addresses String[]
 
-  subject               String               @db.VarChar(500)
-  body_html             String               @db.Text
+  subject   String @db.VarChar(500)
+  body_html String @db.Text
 
-  scheduled_for         DateTime             @db.Timestamp(6)
-  status                ScheduledEmailStatus @default(PENDING)
+  scheduled_for DateTime             @db.Timestamp(6)
+  status        ScheduledEmailStatus @default(PENDING)
 
-  sent_at               DateTime?            @db.Timestamp(6)
-  error_message         String?              @db.VarChar(1000)
-  retry_count           Int                  @default(0)
+  sent_at       DateTime? @db.Timestamp(6)
+  error_message String?   @db.VarChar(1000)
+  retry_count   Int       @default(0)
 
-  created_at            DateTime             @default(now()) @db.Timestamp(6)
-  updated_at            DateTime?            @updatedAt
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
 
-  email_account         EmailAccount                @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
-  created_by            Account                     @relation(fields: [created_by_account_id], references: [id])
-  attachments           ScheduledEmailAttachment[]
+  email_account EmailAccount               @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  created_by    Account                    @relation(fields: [created_by_account_id], references: [id])
+  attachments   ScheduledEmailAttachment[]
 
   @@index([scheduled_for, status])
   @@index([email_account_id])
@@ -4766,36 +4837,36 @@ enum ScheduledEmailStatus {
 
 /// Scheduled email attachments
 model ScheduledEmailAttachment {
-  id                 String         @id @default(uuid()) @db.VarChar(36)
-  scheduled_email_id String         @db.VarChar(36)
+  id                 String @id @default(uuid()) @db.VarChar(36)
+  scheduled_email_id String @db.VarChar(36)
 
-  filename           String         @db.VarChar(255)
-  content_type       String         @db.VarChar(100)
-  size               Int
-  storage_key        String         @db.VarChar(500)
+  filename     String @db.VarChar(255)
+  content_type String @db.VarChar(100)
+  size         Int
+  storage_key  String @db.VarChar(500)
 
-  scheduled_email    ScheduledEmail @relation(fields: [scheduled_email_id], references: [id], onDelete: Cascade)
+  scheduled_email ScheduledEmail @relation(fields: [scheduled_email_id], references: [id], onDelete: Cascade)
 
   @@map("scheduled_email_attachments")
 }
 
 /// Email templates
 model EmailTemplate {
-  id               String        @id @default(uuid()) @db.VarChar(36)
-  email_account_id String?       @db.VarChar(36)
+  id               String  @id @default(uuid()) @db.VarChar(36)
+  email_account_id String? @db.VarChar(36)
 
-  name             String        @db.VarChar(100)
-  category         String        @db.VarChar(50)
-  subject          String?       @db.VarChar(500)
-  body_html        String        @db.Text
+  name      String  @db.VarChar(100)
+  category  String  @db.VarChar(50)
+  subject   String? @db.VarChar(500)
+  body_html String  @db.Text
 
-  is_active        Boolean       @default(true)
+  is_active Boolean @default(true)
 
-  created_at       DateTime      @default(now()) @db.Timestamp(6)
-  updated_at       DateTime?     @updatedAt
-  deleted_at       DateTime?     @db.Timestamp(6)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
+  deleted_at DateTime? @db.Timestamp(6)
 
-  email_account    EmailAccount? @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
+  email_account EmailAccount? @relation(fields: [email_account_id], references: [id], onDelete: Cascade)
 
   @@index([category])
   @@index([is_active])
@@ -4807,15 +4878,15 @@ model EmailTemplate {
 // ========================
 
 model VehicleAvailabilityException {
-  id          String    @id @default(uuid()) @db.VarChar(50)
-  vehicle_id  String    @db.VarChar(50)
-  start       DateTime  @db.Timestamp(6)
-  end         DateTime  @db.Timestamp(6)
-  reason      String    @db.VarChar(255)
-  created_by  String    @db.VarChar(50)
-  created_at  DateTime  @default(now()) @db.Timestamp(6)
-  updated_at  DateTime  @updatedAt
-  deleted_at  DateTime? @db.Timestamp(6)
+  id         String    @id @default(uuid()) @db.VarChar(50)
+  vehicle_id String    @db.VarChar(50)
+  start      DateTime  @db.Timestamp(6)
+  end        DateTime  @db.Timestamp(6)
+  reason     String    @db.VarChar(255)
+  created_by String    @db.VarChar(50)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime? @db.Timestamp(6)
 
   vehicle Vehicle @relation(fields: [vehicle_id], references: [id])
   creator Account @relation(fields: [created_by], references: [id])
@@ -4890,19 +4961,19 @@ enum AdkStage {
 
 // Master catalog of ADK curriculum topics
 model AdkCurriculumTopic {
-  id                   String    @id @default(uuid()) @db.VarChar(36)
-  stage                AdkStage
-  topic_number         Int // Ordering within stage
-  name_de              String    @db.VarChar(200)
-  name_en              String?   @db.VarChar(200)
-  description_de       String?   @db.VarChar(1000)
-  description_en       String?   @db.VarChar(1000)
-  is_official          Boolean   @default(true) // Official FahrschAusbO topics can't be deleted
-  is_grundfahraufgabe  Boolean   @default(false) // Appears in both stage view + GFA checklist
-  applicable_classes   String[] // Empty = all classes
-  created_at           DateTime  @default(now()) @db.Timestamp(6)
-  updated_at           DateTime  @updatedAt
-  deleted_at           DateTime? @db.Timestamp(6)
+  id                  String    @id @default(uuid()) @db.VarChar(36)
+  stage               AdkStage
+  topic_number        Int // Ordering within stage
+  name_de             String    @db.VarChar(200)
+  name_en             String?   @db.VarChar(200)
+  description_de      String?   @db.VarChar(1000)
+  description_en      String?   @db.VarChar(1000)
+  is_official         Boolean   @default(true) // Official FahrschAusbO topics can't be deleted
+  is_grundfahraufgabe Boolean   @default(false) // Appears in both stage view + GFA checklist
+  applicable_classes  String[] // Empty = all classes
+  created_at          DateTime  @default(now()) @db.Timestamp(6)
+  updated_at          DateTime  @updatedAt
+  deleted_at          DateTime? @db.Timestamp(6)
 
   ratings AdkTopicRating[]
 
@@ -4936,4 +5007,273 @@ model AdkTopicRating {
   @@index([appointment_id])
   @@index([topic_id])
   @@map("adk_topic_ratings")
+}
+
+// ============================================================
+// Website CMS Models
+// ============================================================
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum LeadStatus {
+  NEW
+  UNDER_REVIEW
+  APPROVED
+  PAYMENT_SENT
+  PAYMENT_COMPLETED
+  ACCOUNT_CREATED
+  REJECTED
+}
+
+// CMS-managed content blocks per page/section/language
+model WebsiteContentBlock {
+  id           String        @id @default(uuid()) @db.VarChar(36)
+  page         String        @db.VarChar(50)
+  section      String        @db.VarChar(50)
+  language     String        @db.VarChar(5)
+  content      Json
+  image_id     String?
+  sort_order   Int           @default(0)
+  status       ContentStatus @default(DRAFT)
+  published_at DateTime?     @db.Timestamp(6)
+  created_at   DateTime      @default(now()) @db.Timestamp(6)
+  updated_at   DateTime?     @updatedAt
+  deleted_at   DateTime?     @db.Timestamp(6)
+
+  image File? @relation("WebsiteContentImage", fields: [image_id], references: [id])
+
+  @@unique([page, section, language])
+  @@index([page, language, status])
+  @@map("website_content_blocks")
+}
+
+// Hero carousel slides — multilingual, reorderable, each with image + text
+model WebsiteCarouselSlide {
+  id           String    @id @default(uuid()) @db.VarChar(36)
+  language     String    @db.VarChar(5)   // de, en, ar, uk, fr
+  title        String    @db.VarChar(200)
+  subtitle     String?   @db.VarChar(500)
+  image_id     String
+  sort_order   Int       @default(0)
+  is_active    Boolean   @default(true)
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  updated_at   DateTime? @updatedAt
+  deleted_at   DateTime? @db.Timestamp(6)
+
+  image File @relation("CarouselSlideImage", fields: [image_id], references: [id])
+
+  @@index([language, is_active, sort_order])
+  @@map("website_carousel_slides")
+}
+
+// FAQ entries with categories, multilingual, reorderable
+model WebsiteFaq {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  category   String    @db.VarChar(50)
+  language   String    @db.VarChar(5)
+  question   String    @db.Text
+  answer     String    @db.Text
+  sort_order Int       @default(0)
+  is_active  Boolean   @default(true)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
+  deleted_at DateTime? @db.Timestamp(6)
+
+  @@index([category, language, is_active])
+  @@index([sort_order])
+  @@map("website_faqs")
+}
+
+// Admin-curated student testimonials
+model WebsiteTestimonial {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  name        String    @db.VarChar(100)
+  language    String    @db.VarChar(5)
+  content     String    @db.Text
+  rating      Int       @default(5)
+  image_id    String?
+  course_name String?   @db.VarChar(100)
+  is_active   Boolean   @default(true)
+  sort_order  Int       @default(0)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime? @updatedAt
+  deleted_at  DateTime? @db.Timestamp(6)
+
+  image File? @relation("TestimonialImage", fields: [image_id], references: [id])
+
+  @@index([language, is_active])
+  @@map("website_testimonials")
+}
+
+// Rich text legal pages (Impressum, Datenschutz)
+model WebsiteLegalPage {
+  id           String        @id @default(uuid()) @db.VarChar(36)
+  slug         String        @db.VarChar(50)
+  language     String        @db.VarChar(5)
+  title        String        @db.VarChar(200)
+  content      String        @db.Text
+  status       ContentStatus @default(DRAFT)
+  published_at DateTime?     @db.Timestamp(6)
+  created_at   DateTime      @default(now()) @db.Timestamp(6)
+  updated_at   DateTime?     @updatedAt
+  deleted_at   DateTime?     @db.Timestamp(6)
+
+  @@unique([slug, language])
+  @@map("website_legal_pages")
+}
+
+// Public registration requests (lead capture)
+model RegistrationLead {
+  id                   String     @id @default(uuid()) @db.VarChar(36)
+  first_name           String     @db.VarChar(50)
+  last_name            String     @db.VarChar(50)
+  email                String     @db.VarChar(100)
+  phone                String     @db.VarChar(20)
+  birthday             String?    @db.VarChar(10)
+  address              String?    @db.VarChar(100)
+  city                 String?    @db.VarChar(50)
+  postcode             String?    @db.VarChar(10)
+  class_id             String?    @db.VarChar(50)
+  branch_id            String?    @db.VarChar(50)
+  message              String?    @db.Text
+  language             String     @default("de") @db.VarChar(5)
+  status               LeadStatus @default(NEW)
+  reviewed_at          DateTime?  @db.Timestamp(6)
+  reviewed_by          String?    @db.VarChar(36)
+  rejection_reason     String?    @db.Text
+  payment_link_url     String?    @db.VarChar(500)
+  payment_link_sent_at DateTime?  @db.Timestamp(6)
+  payment_completed_at DateTime?  @db.Timestamp(6)
+  student_id           String?    @db.VarChar(10)
+  salutation             String?    @db.VarChar(10)
+  middle_name            String?    @db.VarChar(50)
+  place_of_birth         String?    @db.VarChar(50)
+  country                String?    @db.VarChar(100)
+  issue_type             String?    @db.VarChar(30)
+  languages              String?    @db.Text
+  guardian_name           String?    @db.VarChar(200)
+  guardian_phone          String?    @db.VarChar(50)
+  guardian_email          String?    @db.VarChar(255)
+  guardian_relationship   String?    @db.VarChar(100)
+  ip_address           String?    @db.VarChar(45)
+  created_at           DateTime   @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?  @updatedAt
+  deleted_at           DateTime?  @db.Timestamp(6)
+
+  documents RegistrationLeadDocument[]
+
+  @@index([status, created_at])
+  @@index([email])
+  @@map("registration_leads")
+}
+
+// Files attached to registration leads
+model RegistrationLeadDocument {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  lead_id    String   @db.VarChar(36)
+  file_id    String
+  label      String?  @db.VarChar(100)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  lead RegistrationLead @relation(fields: [lead_id], references: [id], onDelete: Cascade)
+  file File             @relation("RegistrationLeadDocumentFile", fields: [file_id], references: [id])
+
+  @@index([lead_id])
+  @@map("registration_lead_documents")
+}
+
+// Contact form submissions
+model ContactFormSubmission {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  name       String    @db.VarChar(100)
+  email      String    @db.VarChar(100)
+  phone      String?   @db.VarChar(20)
+  subject    String?   @db.VarChar(200)
+  message    String    @db.Text
+  branch_id  String?   @db.VarChar(50)
+  language   String    @default("de") @db.VarChar(5)
+  ip_address String?   @db.VarChar(45)
+  is_read    Boolean   @default(false)
+  read_at    DateTime? @db.Timestamp(6)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+
+  @@index([is_read, created_at])
+  @@index([branch_id])
+  @@map("contact_form_submissions")
+}
+
+// Singleton website configuration
+model WebsiteSettings {
+  id                    String    @id @default(uuid()) @db.VarChar(36)
+  whatsapp_number       String?   @db.VarChar(20)
+  whatsapp_message      String?   @db.VarChar(500)
+  whatsapp_enabled      Boolean   @default(true)
+  ga4_measurement_id    String?   @db.VarChar(20)
+  default_contact_email String?   @db.VarChar(100)
+  default_contact_phone String?   @db.VarChar(20)
+  meta_title_suffix     String?   @db.VarChar(100)
+
+  // Department-specific contact details
+  registration_phone    String?   @db.VarChar(20)
+  registration_email    String?   @db.VarChar(100)
+  billing_phone         String?   @db.VarChar(20)
+  billing_email         String?   @db.VarChar(100)
+  general_phone         String?   @db.VarChar(20)
+  general_email         String?   @db.VarChar(100)
+
+  // Office hours
+  office_hours_weekday  String?   @db.VarChar(200)
+  office_hours_saturday String?   @db.VarChar(100)
+  office_hours_sunday   String?   @db.VarChar(100)
+
+  created_at            DateTime  @default(now()) @db.Timestamp(6)
+  updated_at            DateTime? @updatedAt
+
+  @@map("website_settings")
+}
+
+// Non-instructor team members (CEO, Fahrschulleiter, admin staff)
+model WebsiteTeamMember {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  name       String    @db.VarChar(100)
+  role       String    @db.VarChar(100) // e.g. "Geschäftsführer", "Fahrschulleiter", "Assistentin"
+  section    String    @db.VarChar(50) // "ceo", "director", "admin"
+  bio_de     String?   @db.Text
+  bio_en     String?   @db.Text
+  email      String?   @db.VarChar(100)
+  phone      String?   @db.VarChar(20)
+  image_id   String?
+  sort_order Int       @default(0)
+  is_active  Boolean   @default(true)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @updatedAt
+  deleted_at DateTime? @db.Timestamp(6)
+
+  image File? @relation("TeamMemberImage", fields: [image_id], references: [id])
+
+  @@index([section, is_active])
+  @@map("website_team_members")
+}
+
+// Anonymous student success stories (no names for privacy)
+model WebsiteSuccessStory {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  quote       String    @db.Text
+  class_name  String?   @db.VarChar(20)
+  rating      Int?
+  image_id    String
+  sort_order  Int       @default(0)
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime? @updatedAt
+  deleted_at  DateTime? @db.Timestamp(6)
+
+  image File @relation("SuccessStoryImage", fields: [image_id], references: [id])
+
+  @@index([is_active, sort_order])
+  @@map("website_success_stories")
 }

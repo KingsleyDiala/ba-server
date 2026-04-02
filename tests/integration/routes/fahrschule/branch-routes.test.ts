@@ -34,6 +34,9 @@ const mockUpdateBranch = jest.fn((req: any, res: any) => res.json({ success: tru
 const mockDeleteBranch = jest.fn((req: any, res: any) => res.json({ success: true }));
 const mockGetBranches = jest.fn((req: any, res: any) => res.json({ success: true, data: [] }));
 const mockGetBranch = jest.fn((req: any, res: any) => res.json({ success: true }));
+const mockGetBranchDependencies = jest.fn((req: any, res: any) =>
+  res.json({ success: true, data: {} })
+);
 
 jest.unstable_mockModule("../../../../src/controllers/fahrschule/branchController.js", () => ({
   __esModule: true,
@@ -42,6 +45,7 @@ jest.unstable_mockModule("../../../../src/controllers/fahrschule/branchControlle
   deleteBranch: mockDeleteBranch,
   getBranches: mockGetBranches,
   getBranch: mockGetBranch,
+  getBranchDependencies: mockGetBranchDependencies,
 }));
 
 // Mock validators
@@ -311,15 +315,14 @@ describe("Branch Routes Integration Tests", () => {
     });
   });
 
-  describe("DELETE /branches", () => {
+  describe("DELETE /branches/:id", () => {
     it("should delete a branch by ID", async () => {
       mockDeleteBranch.mockImplementation((req: any, res: any) => {
         res.json({ success: true, message: "Branch deleted" });
       });
 
       const response = await request(app)
-        .delete("/api/v1/fahrschule/branches")
-        .send({ id: "branch-123" })
+        .delete("/api/v1/fahrschule/branches/branch-123")
         .expect(200);
 
       expect(response.body.success).toBe(true);
@@ -330,8 +333,7 @@ describe("Branch Routes Integration Tests", () => {
       shouldAllowPermissions = false;
 
       await request(app)
-        .delete("/api/v1/fahrschule/branches")
-        .send({ id: "branch-1" })
+        .delete("/api/v1/fahrschule/branches/branch-1")
         .expect(403);
     });
   });

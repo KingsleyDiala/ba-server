@@ -46,6 +46,7 @@ import prisma from "@/prismaClient.js";
 import { encrypt } from "@/utils/crypto-utils.js";
 import { validateCouponService } from "@/services/db/fahrschule/couponService.js";
 import { v4 as uuidv4 } from "uuid";
+import { hasAccountPermissions } from "@/services/db/auth/role-service.js";
 
 // ============================================================
 // Configuration Endpoints
@@ -1936,6 +1937,73 @@ export const payStudentInvoiceEndpoint = expressAsyncHandler(
 // ============================================================
 // Webhook Endpoint
 // ============================================================
+
+/**
+ * Check if an appointment has an existing successful payment
+ * GET /stripe/appointments/:appointmentId/payment-status
+ */
+export const getAppointmentPaymentStatus = expressAsyncHandler(
+  async (req: Request, res: Response) => {
+    const language = getLanguageFromReq(req);
+    const rm = createResponseMessages(language);
+    const { appointmentId } = req.params;
+    const account = req.account;
+
+    // Authorization: only the appointment's instructor, student, or users with MANAGE_PAYMENTS can query
+    const appointment = await prisma.trainingAppointment.findUnique({
+      where: { id: appointmentId },
+      select: { student_id: true, instructor_id: true },
+    });
+
+    if (!appointment) {
+      throw new NotFoundError("Appointment not found");
+    }
+
+    const userEntityId = (req.user as { entity_id?: string } | undefined)?.entity_id;
+    const isOwner =
+      userEntityId &&
+      (userEntityId === appointment.student_id || userEntityId === appointment.instructor_id);
+
+    if (!isOwner) {
+      const hasPermission = await hasAccountPermissions(account.id, ["MANAGE_PAYMENTS"]);
+      if (!hasPermission) {
+        throw new ForbiddenError(rm.error.auth.accessDenied());
+      }
+    }
+
+    const existingPayment = await prisma.stripePaymentIntent.findFirst({
+      where: {
+        appointment_id: appointmentId,
+        status: "SUCCEEDED",
+        // Exclude payments that have been fully refunded
+        refunds: {
+          none: {
+            status: "SUCCEEDED",
+            refund_type: "FULL",
+          },
+        },
+      },
+      select: {
+        id: true,
+        stripe_payment_intent_id: true,
+        amount: true,
+        succeeded_at: true,
+      },
+      orderBy: { created_at: "desc" },
+    });
+
+    res.json({
+      success: true,
+      data: {
+        isPaid: !!existingPayment,
+        id: existingPayment?.id || null,
+        paymentIntentId: existingPayment?.stripe_payment_intent_id || null,
+        amount: existingPayment ? Number(existingPayment.amount) : null,
+        paidAt: existingPayment?.succeeded_at?.toISOString() || null,
+      },
+    });
+  }
+);
 
 /**
  * Handle Stripe webhooks

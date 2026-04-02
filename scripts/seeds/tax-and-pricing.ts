@@ -103,12 +103,6 @@ async function PriceListTypes() {
 
     // Practice driving - BOOKABLE
     {
-      name: "Grundfahraufgabe",
-      name_en: "Basic Driving Task",
-      description: "Gebühr für die Grundfahraufgabe.",
-      category: PriceListEntryCategory.PRACTICE,
-    },
-    {
       name: "Schaltstunde",
       name_en: "Manual Transmission Lesson",
       description: "Gebühr für eine Fahrstunde mit Schaltgetriebe.",
@@ -127,33 +121,9 @@ async function PriceListTypes() {
       category: PriceListEntryCategory.PRACTICE,
     },
     {
-      name: "Übungsfahrt Typ 1",
-      name_en: "Practice Drive Type 1",
-      description: "Gebühr für Übungsfahrt Typ 1.",
-      category: PriceListEntryCategory.PRACTICE,
-    },
-    {
-      name: "Übungsfahrt Typ 2",
-      name_en: "Practice Drive Type 2",
-      description: "Gebühr für Übungsfahrt Typ 2.",
-      category: PriceListEntryCategory.PRACTICE,
-    },
-    {
-      name: "Praktische Übung",
-      name_en: "Practical Exercise",
-      description: "Gebühr für die praktische Übung.",
-      category: PriceListEntryCategory.PRACTICE,
-    },
-    {
       name: "Beobachtungsfahrt",
       name_en: "Observation Drive",
       description: "Gebühr für die Beobachtungsfahrt.",
-      category: PriceListEntryCategory.PRACTICE,
-    },
-    {
-      name: "Testfahrt",
-      name_en: "Test Drive",
-      description: "Gebühr für die Testfahrt.",
       category: PriceListEntryCategory.PRACTICE,
     },
     {
@@ -231,18 +201,6 @@ async function PriceListTypes() {
       name_en: "Other/Missed Lesson",
       description: "Sonstige Gebühr oder Fehlstunde.",
       category: PriceListEntryCategory.MISSING,
-    },
-    {
-      name: "Retourgebühr Bank",
-      name_en: "Bank Return Fee",
-      description: "Gebühr für Rücküberweisungen von der Bank.",
-      category: PriceListEntryCategory.FEE,
-    },
-    {
-      name: "Sonstige Kosten",
-      name_en: "Other Costs",
-      description: "Sonstige Kosten, die mit der Dienstleistung verbunden sind.",
-      category: PriceListEntryCategory.OTHER,
     },
   ];
 

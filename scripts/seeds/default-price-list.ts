@@ -48,14 +48,9 @@ const entryTypesWithCategories: EntryTypeDef[] = [
 
   // Practice
   { name: "Übungsfahrt", category: "PRACTICE" },
-  { name: "Übungsfahrt Typ 1", category: "PRACTICE" },
-  { name: "Übungsfahrt Typ 2", category: "PRACTICE" },
-  { name: "Grundfahraufgabe", category: "PRACTICE" },
   { name: "Schaltstunde", category: "PRACTICE" },
   { name: "Schaltkompetenz", category: "PRACTICE" },
-  { name: "Praktische Übung", category: "PRACTICE" },
   { name: "Beobachtungsfahrt", category: "PRACTICE" },
-  { name: "Testfahrt", category: "PRACTICE" },
   { name: "Prüfungsfahrt", category: "PRACTICE" },
 
   // Special trips
@@ -71,8 +66,6 @@ const entryTypesWithCategories: EntryTypeDef[] = [
 
   // Other
   { name: "Sonstige/Fehlstunde", category: "OTHER" },
-  { name: "Sonstige Kosten", category: "OTHER" },
-  { name: "Retourgebühr Bank", category: "OTHER" },
 ];
 
 /**
@@ -274,19 +267,6 @@ const defaultPrices: Record<string, Record<string, PriceData>> = {
   },
 
   // ===== OTHER =====
-  Grundfahraufgabe: {
-    PKW: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    Motorrad: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    LKW: { main_class_price: 115, additional_class_price: 105, upgrade_price: 95 },
-    Bus: { main_class_price: 125, additional_class_price: 115, upgrade_price: 105 },
-    Traktor: { main_class_price: 55, additional_class_price: 50, upgrade_price: 45 },
-    Boot: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Drohne: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Seminar: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Qualifikation: { main_class_price: 65, additional_class_price: 55, upgrade_price: 45 },
-    Sonstiges: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
-  },
-
   Schaltstunde: {
     PKW: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
     Motorrad: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
@@ -326,19 +306,6 @@ const defaultPrices: Record<string, Record<string, PriceData>> = {
     Sonstiges: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
   },
 
-  Testfahrt: {
-    PKW: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    Motorrad: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    LKW: { main_class_price: 115, additional_class_price: 105, upgrade_price: 95 },
-    Bus: { main_class_price: 125, additional_class_price: 115, upgrade_price: 105 },
-    Traktor: { main_class_price: 55, additional_class_price: 50, upgrade_price: 45 },
-    Boot: { main_class_price: 75, additional_class_price: 65, upgrade_price: 55 },
-    Drohne: { main_class_price: 45, additional_class_price: 35, upgrade_price: 25 },
-    Seminar: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
-    Qualifikation: { main_class_price: 65, additional_class_price: 55, upgrade_price: 45 },
-    Sonstiges: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
-  },
-
   "Sonstige/Fehlstunde": {
     PKW: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
     Motorrad: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
@@ -350,32 +317,6 @@ const defaultPrices: Record<string, Record<string, PriceData>> = {
     Seminar: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
     Qualifikation: { main_class_price: 65, additional_class_price: 55, upgrade_price: 45 },
     Sonstiges: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
-  },
-
-  "Retourgebühr Bank": {
-    PKW: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-    Motorrad: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-    LKW: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-    Bus: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-    Traktor: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-    Boot: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-    Drohne: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-    Seminar: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-    Qualifikation: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-    Sonstiges: { main_class_price: 15, additional_class_price: 15, upgrade_price: 15 },
-  },
-
-  "Sonstige Kosten": {
-    PKW: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Motorrad: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    LKW: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Bus: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Traktor: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Boot: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Drohne: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Seminar: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Qualifikation: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Sonstiges: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
   },
 
   Unterweisung: {
@@ -391,19 +332,6 @@ const defaultPrices: Record<string, Record<string, PriceData>> = {
     Sonstiges: { main_class_price: 25, additional_class_price: 20, upgrade_price: 15 },
   },
 
-  "Praktische Übung": {
-    PKW: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    Motorrad: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    LKW: { main_class_price: 115, additional_class_price: 105, upgrade_price: 95 },
-    Bus: { main_class_price: 125, additional_class_price: 115, upgrade_price: 105 },
-    Traktor: { main_class_price: 55, additional_class_price: 50, upgrade_price: 45 },
-    Boot: { main_class_price: 75, additional_class_price: 65, upgrade_price: 55 },
-    Drohne: { main_class_price: 45, additional_class_price: 35, upgrade_price: 25 },
-    Seminar: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
-    Qualifikation: { main_class_price: 65, additional_class_price: 55, upgrade_price: 45 },
-    Sonstiges: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
-  },
-
   Beobachtungsfahrt: {
     PKW: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
     Motorrad: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
@@ -417,31 +345,6 @@ const defaultPrices: Record<string, Record<string, PriceData>> = {
     Sonstiges: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
   },
 
-  "Übungsfahrt Typ 1": {
-    PKW: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    Motorrad: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    LKW: { main_class_price: 115, additional_class_price: 105, upgrade_price: 95 },
-    Bus: { main_class_price: 125, additional_class_price: 115, upgrade_price: 105 },
-    Traktor: { main_class_price: 55, additional_class_price: 50, upgrade_price: 45 },
-    Boot: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Drohne: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Seminar: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Qualifikation: { main_class_price: 65, additional_class_price: 55, upgrade_price: 45 },
-    Sonstiges: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
-  },
-
-  "Übungsfahrt Typ 2": {
-    PKW: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    Motorrad: { main_class_price: 65, additional_class_price: 60, upgrade_price: 55 },
-    LKW: { main_class_price: 115, additional_class_price: 105, upgrade_price: 95 },
-    Bus: { main_class_price: 125, additional_class_price: 115, upgrade_price: 105 },
-    Traktor: { main_class_price: 55, additional_class_price: 50, upgrade_price: 45 },
-    Boot: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Drohne: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Seminar: { main_class_price: 0, additional_class_price: 0, upgrade_price: 0 },
-    Qualifikation: { main_class_price: 65, additional_class_price: 55, upgrade_price: 45 },
-    Sonstiges: { main_class_price: 55, additional_class_price: 45, upgrade_price: 35 },
-  },
 };
 
 // Default fallback prices for any entry type not specifically defined

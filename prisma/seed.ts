@@ -14,6 +14,7 @@ import {
 import bcrypt from "bcryptjs";
 import { TRAINING_TYPE_TO_ENTRY_NAME } from "../scripts/seeds/training-hours";
 import { ADK_CURRICULUM_TOPICS } from "../scripts/seeds/adk-curriculum";
+import { seedWebsiteContent } from "./seeds/website-content-seed";
 
 const prisma = new PrismaClient();
 
@@ -302,7 +303,7 @@ async function PriceListTypes() {
     },
     {
       name: "PRACTICAL",
-      description: "Gebühr für die Grundfahraufgabe.",
+      description: "Gebühr für die praktische Fahrstunde.",
     },
     {
       name: "Schaltstunde",
@@ -313,8 +314,6 @@ async function PriceListTypes() {
       description: "Gebühr für die Feststellung der Schaltkompetenz (z.B. B197).",
     },
     { name: "Übungsfahrt", description: "Gebühr für die Übungsfahrt." },
-    { name: "Übungsfahrt Typ 1", description: "Gebühr für Übungsfahrt Typ 1." },
-    { name: "Übungsfahrt Typ 2", description: "Gebühr für Übungsfahrt Typ 2." },
     { name: "SPECIAL_RURAL", description: "Gebühr für die Überlandfahrt." },
     { name: "SPECIAL_HIGHWAY", description: "Gebühr für die Autobahnfahrt." },
     {
@@ -322,11 +321,6 @@ async function PriceListTypes() {
       description: "Gebühr für die Beleuchtungsfahrt.",
     },
     { name: "Prüfungsfahrt", description: "Gebühr für die Prüfungsfahrt." },
-    { name: "Testfahrt", description: "Gebühr für die Testfahrt." },
-    {
-      name: "Praktische Übung",
-      description: "Gebühr für die praktische Übung.",
-    },
     {
       name: "Beobachtungsfahrt",
       description: "Gebühr für die Beobachtungsfahrt.",
@@ -349,20 +343,12 @@ async function PriceListTypes() {
       description: "Gebühr für die praktische Prüfung.",
     },
     {
-      name: "Retourgebühr Bank",
-      description: "Gebühr für Rücküberweisungen von der Bank.",
-    },
-    {
       name: "TÜV Gebühr Theorie",
       description: "Gebühr für die theoretische TÜV-Prüfung.",
     },
     {
       name: "TÜV Gebühr Praxis",
       description: "Gebühr für die praktische TÜV-Prüfung.",
-    },
-    {
-      name: "Sonstige Kosten",
-      description: "Sonstige Kosten, die mit der Dienstleistung verbunden sind.",
     },
   ];
 
@@ -3514,6 +3500,9 @@ async function main() {
   await seedCompanySettings();
   await seedDataRetentionConfigs();
   await seedAdkCurriculum();
+
+  // Website CMS content (pre-fills admin-editable content)
+  await seedWebsiteContent();
 
   console.log("\n✅ Base seeds completed.\n");
 

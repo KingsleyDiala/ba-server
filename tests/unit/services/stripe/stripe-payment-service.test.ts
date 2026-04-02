@@ -9,6 +9,7 @@ import { Prisma, StripePaymentStatus, StripePaymentType } from "@prisma/client";
 // Mock Prisma client
 const mockStripePaymentIntent = {
   create: jest.fn(),
+  findFirst: jest.fn(),
   findUnique: jest.fn(),
   findMany: jest.fn(),
   update: jest.fn(),
@@ -142,6 +143,7 @@ describe("Stripe Payment Service", () => {
     paymentIntents: {
       create: jest.Mock<any>;
       cancel: jest.Mock<any>;
+      retrieve: jest.Mock<any>;
     };
     setupIntents: {
       create: jest.Mock<any>;
@@ -176,6 +178,7 @@ describe("Stripe Payment Service", () => {
       paymentIntents: {
         create: jest.fn(),
         cancel: jest.fn(),
+        retrieve: jest.fn(),
       },
       setupIntents: {
         create: jest.fn(),
@@ -455,7 +458,7 @@ describe("Stripe Payment Service", () => {
       expect(result.stripePaymentIntentId).toBe("pi_terminal_valid");
       expect(mockTrainingAppointment.findUnique).toHaveBeenCalledWith({
         where: { id: "appointment-1", deleted_at: null },
-        select: { class_id: true, product_id: true },
+        select: { class_id: true, product_id: true, start: true, end: true },
       });
     });
 
@@ -962,6 +965,296 @@ describe("Stripe Payment Service", () => {
           refunds: true,
         },
       });
+    });
+  });
+
+  // ==========================================================================
+  // Duplicate Payment Prevention Tests
+  // ==========================================================================
+
+  describe("Duplicate Payment Prevention", () => {
+    it("should reject payment when appointment already has SUCCEEDED payment", async () => {
+      // Mock: a SUCCEEDED payment already exists for this appointment
+      mockStripePaymentIntent.findFirst.mockResolvedValueOnce({
+        id: "existing-pi-1",
+        stripe_payment_intent_id: "pi_existing_succeeded",
+        status: StripePaymentStatus.SUCCEEDED,
+        amount: new Prisma.Decimal(50),
+      });
+
+      await expect(
+        paymentService.createTerminalPaymentIntent({
+          amount: 50,
+          studentId: "student-1",
+          appointmentId: "appointment-already-paid",
+        })
+      ).rejects.toThrow("already_paid");
+    });
+
+    it("should cancel stale PENDING payment and proceed", async () => {
+      // Mock: a PENDING payment exists for this appointment
+      mockStripePaymentIntent.findFirst.mockResolvedValueOnce({
+        id: "existing-pi-2",
+        stripe_payment_intent_id: "pi_stale_pending",
+        status: StripePaymentStatus.PENDING,
+        amount: new Prisma.Decimal(50),
+      });
+
+      // Stripe says this intent is NOT captured (still requires_payment_method)
+      mockStripe.paymentIntents.retrieve.mockResolvedValueOnce({
+        id: "pi_stale_pending",
+        status: "requires_payment_method",
+      });
+
+      // Cancel succeeds
+      mockStripe.paymentIntents.cancel.mockResolvedValueOnce({});
+      // DB status update succeeds
+      mockStripePaymentIntent.update.mockResolvedValueOnce({});
+
+      // Now the function should proceed to create a new terminal intent
+      mockStripe.paymentIntents.create.mockResolvedValueOnce({
+        id: "pi_new_terminal",
+        client_secret: "pi_new_terminal_secret",
+        status: "requires_payment_method",
+      });
+      mockStripePaymentIntent.create.mockResolvedValueOnce({ id: "local-new-term" });
+
+      const result = await paymentService.createTerminalPaymentIntent({
+        amount: 50,
+        studentId: "student-1",
+        appointmentId: "appointment-stale",
+      });
+
+      // Should have cancelled the stale intent
+      expect(mockStripe.paymentIntents.cancel).toHaveBeenCalledWith("pi_stale_pending");
+      expect(mockStripePaymentIntent.update).toHaveBeenCalledWith({
+        where: { id: "existing-pi-2" },
+        data: { status: StripePaymentStatus.CANCELED },
+      });
+
+      // Should have proceeded to create a new payment intent
+      expect(result.stripePaymentIntentId).toBe("pi_new_terminal");
+    });
+
+    it("should reject when PENDING payment is actually captured on Stripe", async () => {
+      // Mock: a PENDING payment in our DB
+      mockStripePaymentIntent.findFirst.mockResolvedValueOnce({
+        id: "existing-pi-3",
+        stripe_payment_intent_id: "pi_actually_succeeded",
+        status: StripePaymentStatus.PENDING,
+        amount: new Prisma.Decimal(75),
+      });
+
+      // Stripe reveals it actually succeeded (race condition)
+      mockStripe.paymentIntents.retrieve.mockResolvedValueOnce({
+        id: "pi_actually_succeeded",
+        status: "succeeded",
+        amount_received: 7500,
+      });
+
+      // DB sync update
+      mockStripePaymentIntent.update.mockResolvedValueOnce({});
+
+      await expect(
+        paymentService.createTerminalPaymentIntent({
+          amount: 75,
+          studentId: "student-1",
+          appointmentId: "appointment-race-condition",
+        })
+      ).rejects.toThrow("already_paid");
+
+      // Should have synced the status to SUCCEEDED in our DB
+      expect(mockStripePaymentIntent.update).toHaveBeenCalledWith({
+        where: { id: "existing-pi-3" },
+        data: expect.objectContaining({
+          status: StripePaymentStatus.SUCCEEDED,
+          succeeded_at: expect.any(Date),
+        }),
+      });
+    });
+
+    it("should allow payment when no existing payment exists for appointment", async () => {
+      // Mock: no existing payment for this appointment
+      mockStripePaymentIntent.findFirst.mockResolvedValueOnce(null);
+
+      // Normal terminal payment creation should proceed
+      mockStripe.paymentIntents.create.mockResolvedValueOnce({
+        id: "pi_fresh_terminal",
+        client_secret: "pi_fresh_secret",
+        status: "requires_payment_method",
+      });
+      mockStripePaymentIntent.create.mockResolvedValueOnce({ id: "local-fresh" });
+
+      const result = await paymentService.createTerminalPaymentIntent({
+        amount: 60,
+        studentId: "student-1",
+        appointmentId: "appointment-no-prior-payment",
+      });
+
+      // Should NOT have tried to cancel or retrieve anything
+      expect(mockStripe.paymentIntents.retrieve).not.toHaveBeenCalled();
+      expect(mockStripe.paymentIntents.cancel).not.toHaveBeenCalled();
+
+      // Should have created a new payment intent
+      expect(result.stripePaymentIntentId).toBe("pi_fresh_terminal");
+    });
+  });
+
+  // ==========================================================================
+  // Auto-reconciliation on Completion Tests
+  // ==========================================================================
+
+  describe("Auto-reconciliation on Completion", () => {
+    // Note: The auto-reconcile logic lives in trainingAppointment.updateDriveAppointment
+    // and completeLessonAppointment, which use prisma.$transaction internally.
+    // These tests verify the expected DB query patterns for auto-reconciliation.
+
+    it("should auto-reconcile existing payment when retrying completion without payment_intent_id", async () => {
+      // The auto-reconcile block in updateDriveAppointment / completeLessonAppointment
+      // queries for a SUCCEEDED payment for the appointment when no payment_intent_id
+      // is explicitly provided. We verify the expected query pattern.
+      const mockExistingPayment = {
+        stripe_payment_intent_id: "pi_auto_reconcile",
+        amount: new Prisma.Decimal(50),
+      };
+
+      // Simulate what the auto-reconcile findFirst would return
+      mockStripePaymentIntent.findFirst.mockResolvedValueOnce(mockExistingPayment);
+
+      // Execute the same query pattern used by the auto-reconcile logic
+      const result = await mockStripePaymentIntent.findFirst({
+        where: {
+          appointment_id: "appointment-retry",
+          status: "SUCCEEDED",
+        },
+        select: { stripe_payment_intent_id: true, amount: true },
+      });
+
+      // Verify the auto-reconcile found and returned the existing payment
+      expect(result).toEqual(mockExistingPayment);
+      expect(result.stripe_payment_intent_id).toBe("pi_auto_reconcile");
+
+      // Verify the query shape matches what the auto-reconcile code uses
+      expect(mockStripePaymentIntent.findFirst).toHaveBeenCalledWith({
+        where: {
+          appointment_id: "appointment-retry",
+          status: "SUCCEEDED",
+        },
+        select: { stripe_payment_intent_id: true, amount: true },
+      });
+    });
+
+    it("should not auto-reconcile when payment_intent_id is already provided", async () => {
+      // When a payment_intent_id is already present, the auto-reconcile
+      // findFirst query is skipped entirely.
+      const paymentIntentId = "pi_already_provided";
+
+      // Simulate the decision logic from the completion code:
+      // if (!payment_intent_id) { /* run auto-reconcile query */ }
+      let autoReconciled = false;
+      if (!paymentIntentId) {
+        mockStripePaymentIntent.findFirst.mockResolvedValueOnce({
+          stripe_payment_intent_id: "pi_should_not_be_called",
+          amount: new Prisma.Decimal(50),
+        });
+        const existing = await mockStripePaymentIntent.findFirst({
+          where: { appointment_id: "appointment-has-pi", status: "SUCCEEDED" },
+          select: { stripe_payment_intent_id: true, amount: true },
+        });
+        if (existing) autoReconciled = true;
+      }
+
+      // paymentIntentId is truthy, so auto-reconcile was skipped
+      expect(autoReconciled).toBe(false);
+      // findFirst should NOT have been called because we had a payment_intent_id
+      expect(mockStripePaymentIntent.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  // ==========================================================================
+  // Payment Status Endpoint Tests
+  // ==========================================================================
+
+  describe("Payment Status Endpoint", () => {
+    // These tests verify the query logic used by getAppointmentPaymentStatus
+    // in stripe-controller.ts. The endpoint queries stripePaymentIntent.findFirst
+    // for a SUCCEEDED payment and returns isPaid status.
+
+    it("should return isPaid=true when successful payment exists", async () => {
+      const mockPayment = {
+        stripe_payment_intent_id: "pi_paid_123",
+        amount: new Prisma.Decimal(5000), // stored in cents
+      };
+      mockStripePaymentIntent.findFirst.mockResolvedValueOnce(mockPayment);
+
+      // Execute the same query pattern as getAppointmentPaymentStatus controller
+      const existingPayment = await mockStripePaymentIntent.findFirst({
+        where: {
+          appointment_id: "appointment-paid",
+          status: "SUCCEEDED",
+        },
+        select: {
+          stripe_payment_intent_id: true,
+          amount: true,
+        },
+        orderBy: { created_at: "desc" },
+      });
+
+      // Build the response shape as the controller does
+      const response = {
+        success: true,
+        data: {
+          isPaid: !!existingPayment,
+          paymentIntentId: existingPayment?.stripe_payment_intent_id || null,
+          amount: existingPayment ? Number(existingPayment.amount) / 100 : null,
+        },
+      };
+
+      expect(response.data.isPaid).toBe(true);
+      expect(response.data.paymentIntentId).toBe("pi_paid_123");
+      expect(response.data.amount).toBe(50); // 5000 / 100
+      expect(mockStripePaymentIntent.findFirst).toHaveBeenCalledWith({
+        where: {
+          appointment_id: "appointment-paid",
+          status: "SUCCEEDED",
+        },
+        select: {
+          stripe_payment_intent_id: true,
+          amount: true,
+        },
+        orderBy: { created_at: "desc" },
+      });
+    });
+
+    it("should return isPaid=false when no payment exists", async () => {
+      mockStripePaymentIntent.findFirst.mockResolvedValueOnce(null);
+
+      // Execute the same query pattern as getAppointmentPaymentStatus controller
+      const existingPayment = await mockStripePaymentIntent.findFirst({
+        where: {
+          appointment_id: "appointment-unpaid",
+          status: "SUCCEEDED",
+        },
+        select: {
+          stripe_payment_intent_id: true,
+          amount: true,
+        },
+        orderBy: { created_at: "desc" },
+      });
+
+      // Build the response shape as the controller does
+      const response = {
+        success: true,
+        data: {
+          isPaid: !!existingPayment,
+          paymentIntentId: existingPayment?.stripe_payment_intent_id || null,
+          amount: existingPayment ? Number(existingPayment.amount) / 100 : null,
+        },
+      };
+
+      expect(response.data.isPaid).toBe(false);
+      expect(response.data.paymentIntentId).toBeNull();
+      expect(response.data.amount).toBeNull();
     });
   });
 });

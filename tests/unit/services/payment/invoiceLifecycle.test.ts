@@ -69,6 +69,9 @@ const mockPrisma = {
     deleteMany: jest.fn(),
     findFirst: jest.fn(),
   },
+  companySettings: {
+    findFirst: jest.fn().mockResolvedValue({ prices_include_tax: false, default_tax_rate: 19 }),
+  },
   $transaction: jest.fn((callback) => callback(mockPrisma)),
 };
 jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
@@ -129,6 +132,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             update: jest.fn<any>().mockResolvedValue(finalizedInvoice),
           },
           invoiceAuditLog: {
@@ -167,6 +171,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             update: jest.fn<any>().mockResolvedValue({ ...mockDraftInvoice, status: "SENT" }),
           },
           invoiceAuditLog: {
@@ -300,6 +305,7 @@ describe("Invoice Lifecycle Tests", () => {
             update: jest.fn(),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             update: jest.fn<any>().mockResolvedValue(voidedInvoice),
           },
           invoiceAuditLog: {
@@ -340,6 +346,7 @@ describe("Invoice Lifecycle Tests", () => {
             update: jest.fn<any>().mockResolvedValue({ id: "s1" }),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             update: jest.fn<any>().mockResolvedValue({
               ...mockPaidInvoice,
               status: "VOID",
@@ -385,6 +392,7 @@ describe("Invoice Lifecycle Tests", () => {
             update: jest.fn(),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             update: jest.fn<any>().mockResolvedValue({
               ...mockSentInvoice,
               status: "VOID",
@@ -447,6 +455,7 @@ describe("Invoice Lifecycle Tests", () => {
             update: jest.fn(),
           },
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             update: jest.fn<any>().mockResolvedValue({
               ...mockSentInvoice,
               status: "VOID",
@@ -536,6 +545,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             create: jest.fn<any>().mockResolvedValue(creditNote),
             update: jest.fn<any>().mockResolvedValue(mockPaidInvoice),
             findUnique: jest.fn<any>().mockResolvedValue(creditNote),
@@ -579,6 +589,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             create: jest.fn<any>().mockImplementation((args: any) => {
               capturedCreditNote = args.data;
               return { id: "cn1", ...args.data };
@@ -627,6 +638,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             create: jest.fn<any>().mockResolvedValue({ id: "cn1" }),
             update: jest.fn<any>().mockResolvedValue(mockPaidInvoice),
             findUnique: jest.fn<any>().mockResolvedValue({ id: "cn1" }),
@@ -678,6 +690,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             create: jest.fn<any>().mockResolvedValue({ id: "cn1" }),
             update: jest.fn<any>().mockResolvedValue(mockPaidInvoice),
             findUnique: jest.fn<any>().mockResolvedValue({ id: "cn1" }),
@@ -757,6 +770,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             create: jest.fn<any>().mockResolvedValue(creditNote),
             update: jest.fn<any>().mockResolvedValue(mockSentInvoice),
             findUnique: jest.fn<any>().mockResolvedValue(creditNote),
@@ -798,6 +812,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             create: jest.fn<any>().mockResolvedValue({ id: "cn1" }),
             update: jest.fn<any>().mockResolvedValue(mockPaidInvoice),
             findUnique: jest.fn<any>().mockResolvedValue({ id: "cn1" }),
@@ -850,6 +865,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             create: jest.fn<any>().mockResolvedValue(draftInvoice),
             findUnique: jest.fn<any>().mockResolvedValue(draftInvoice),
             findFirst: jest.fn<any>().mockResolvedValue(null),
@@ -871,6 +887,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             update: jest.fn<any>().mockResolvedValue({ ...draftInvoice, status: "SENT" }),
           },
           invoiceAuditLog: { create: jest.fn<any>().mockResolvedValue({}) },
@@ -912,6 +929,7 @@ describe("Invoice Lifecycle Tests", () => {
       prisma.$transaction.mockImplementation(async (fn: any) => {
         const tx = {
           trainingInvoice: {
+            findFirst: jest.fn<any>().mockResolvedValue(null),
             create: jest.fn<any>().mockResolvedValue({ id: "cn1", invoice_type: "CREDIT_NOTE" }),
             update: jest.fn<any>().mockResolvedValue(paidInvoice),
             findUnique: jest

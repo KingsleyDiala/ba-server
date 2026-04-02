@@ -129,6 +129,7 @@ const allowedCreateFields = [
   "active_since",
   "active_till",
   "also_active_at",
+  "website_visible",
 ];
 
 const allowedEditFieldsFields = [
@@ -137,6 +138,7 @@ const allowedEditFieldsFields = [
   "deleted_at",
   "availability",
   "status",
+  "new_image",
 ];
 
 const instructorRoutes = express.Router();

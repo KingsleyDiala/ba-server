@@ -35,6 +35,9 @@ const mockPrisma = {
   invoiceAuditLog: {
     create: jest.fn(),
   },
+  companySettings: {
+    findFirst: jest.fn().mockResolvedValue({ prices_include_tax: false, default_tax_rate: 19 }),
+  },
   $transaction: jest.fn(),
 };
 
@@ -42,6 +45,7 @@ jest.unstable_mockModule("../../../../../src/prismaClient.js", () => ({
   __esModule: true,
   default: mockPrisma,
 }));
+
 
 // Mock invoice email service
 const mockSendInvoiceEmail = jest.fn();
@@ -166,6 +170,9 @@ describe("AppointmentInvoiceService", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+
+    // Tax config mock — prices are NET (tax added on top)
+    mockPrisma.companySettings.findFirst.mockResolvedValue({ prices_include_tax: false, default_tax_rate: 19 });
 
     // Default mocks
     mockPrisma.student.findUnique.mockResolvedValue(mockStudent);

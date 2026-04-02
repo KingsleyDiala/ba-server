@@ -38,6 +38,12 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    companySettings: {
+      findFirst: jest.fn().mockResolvedValue({
+        prices_include_tax: false,
+        default_tax_rate: 19,
+      }),
+    },
     $transaction: jest.fn(),
   },
 }));
@@ -876,6 +882,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(mockInvoice),
             update: jest.fn().mockResolvedValue({
               ...mockInvoice,
@@ -898,6 +905,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(null),
           },
         };
@@ -913,6 +921,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue({
               ...mockInvoice,
               status: "PAID",
@@ -940,6 +949,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(mockInvoice),
             update: jest.fn().mockImplementation((args) => {
               mockTxUpdateCall = args;
@@ -962,6 +972,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(mockInvoice),
             update: jest.fn().mockImplementation((args) => {
               mockTxUpdateCall = args;
@@ -984,6 +995,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(mockInvoice),
             update: jest.fn().mockResolvedValue({ ...mockInvoice, status: "VOID" }),
           },
@@ -1017,6 +1029,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(mockInvoice),
             update: jest.fn().mockResolvedValue({ ...mockInvoice, status: "VOID" }),
           },
@@ -1059,6 +1072,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(invoiceWithMixedTransactions),
             update: jest.fn().mockResolvedValue({ ...invoiceWithMixedTransactions, status: "VOID" }),
           },
@@ -1098,6 +1112,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(invoiceWithNonAutobookedTx),
             update: jest.fn().mockResolvedValue({ ...invoiceWithNonAutobookedTx, status: "VOID" }),
           },
@@ -1137,6 +1152,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(invoiceWithNullStudentId),
             update: jest.fn().mockResolvedValue({ ...invoiceWithNullStudentId, status: "VOID" }),
           },
@@ -1161,6 +1177,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(invoiceWithNoTransactions),
             update: jest.fn().mockResolvedValue({ ...invoiceWithNoTransactions, status: "VOID" }),
           },
@@ -1181,6 +1198,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(draftInvoice),
             update: jest.fn().mockResolvedValue({ ...draftInvoice, status: "VOID" }),
           },
@@ -1201,6 +1219,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(overdueInvoice),
             update: jest.fn().mockResolvedValue({ ...overdueInvoice, status: "VOID" }),
           },
@@ -1242,6 +1261,7 @@ describe("Registration Invoice Service Tests", () => {
       prisma.$transaction.mockImplementation(async (callback: any) => {
         const mockTx = {
           trainingInvoice: {
+            findFirst: jest.fn().mockResolvedValue(null),
             findUnique: jest.fn().mockResolvedValue(invoiceWithMultipleTransactions),
             update: jest.fn().mockResolvedValue({ ...invoiceWithMultipleTransactions, status: "VOID" }),
           },

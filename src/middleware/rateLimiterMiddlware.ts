@@ -320,6 +320,85 @@ export const paymentTestLimiter = isDev
     });
 
 // Rate limiter for data export requests: 5 requests per 24 hours per account
+export const registrationUploadLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: 20, // Limit each IP to 20 file uploads per 15 minutes
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
+          "Too many file uploads, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+    });
+
+// Rate limiter for public contact form: 5 submissions per 15 minutes per IP
+export const contactFormLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: 5,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(15 * 60));
+        return createErrorResponse(
+          "Too many contact form submissions, please try again after 15 minutes.",
+          "RATE_LIMITED",
+          15 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+    });
+
+// Rate limiter for public registration: 3 registrations per hour per IP
+export const publicRegistrationLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 60 * 60 * 1000, // 1 hour
+      max: 3,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", Math.ceil(60 * 60));
+        return createErrorResponse(
+          "Too many registration attempts, please try again after 1 hour.",
+          "RATE_LIMITED",
+          60 * 60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+    });
+
+// Rate limiter for public read endpoints: 60 requests per minute per IP
+export const publicReadLimiter = isDev
+  ? noop
+  : rateLimit({
+      windowMs: 60 * 1000, // 1 minute
+      max: 60,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: (_: Request, res: Response) => {
+        res.setHeader("Retry-After", 60);
+        return createErrorResponse(
+          "Too many requests, please try again after 1 minute.",
+          "RATE_LIMITED",
+          60
+        );
+      },
+      skipSuccessfulRequests: false,
+      skipFailedRequests: false,
+    });
+
 export const dataExportLimiter = isDev
   ? noop
   : rateLimit({

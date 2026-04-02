@@ -354,7 +354,8 @@
     "product_price_not_found": "No price found for product ID \"{{productId}}\" in price list for class {{className}}",
     "lesson_type_price_not_found": "No price found for \"{{lessonType}}\" in price list for class {{className}}. Please ensure an entry for this lesson type exists in the price list.",
     "vehicle_mileage_required": "Vehicle mileage is required to mark the appointment as completed.",
-    "vehicle_mileage_must_be_greater": "The new mileage ({{newMileage}} km) must be greater than or equal to the current mileage ({{currentMileage}} km)."
+    "vehicle_mileage_must_be_greater": "The new mileage ({{newMileage}} km) must be greater than or equal to the current mileage ({{currentMileage}} km).",
+    "already_paid": "A payment of {{amount}} € has already been processed for this appointment. Duplicate payment is not possible."
   },
   "notification": {
     "document_generation_failed_title": "Document Generation Failed",

@@ -682,3 +682,98 @@ export interface AccountDeletionResolvedEmailData {
   /** Language for localized content */
   language?: "de" | "en";
 }
+
+// ==========================================
+// WEBSITE CONTACT & REGISTRATION EMAIL TYPES
+// ==========================================
+
+/**
+ * Contact form notification email data
+ * Sent to the driving school admin when someone submits the contact form
+ */
+export interface ContactFormNotificationEmailData {
+  /** Sender's name */
+  name: string;
+  /** Sender's email */
+  email: string;
+  /** Sender's phone (optional) */
+  phone?: string | null;
+  /** Contact subject (optional) */
+  subject?: string | null;
+  /** Contact message */
+  message: string;
+  /** Branch name (optional) */
+  branchName?: string | null;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Registration lead confirmation email data
+ * Sent to the applicant after they submit the registration form
+ */
+export interface RegistrationLeadConfirmationEmailData {
+  /** Applicant's first name */
+  firstName: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Registration lead admin notification email data
+ * Sent to the admin when a new registration comes in
+ */
+export interface RegistrationLeadAdminNotificationEmailData {
+  /** Applicant's first name */
+  firstName: string;
+  /** Applicant's last name */
+  lastName: string;
+  /** Applicant's email */
+  email: string;
+  /** Applicant's phone */
+  phone: string;
+  /** Applicant's birthday (formatted, optional) */
+  birthday?: string | null;
+  /** Applicant's full address (optional) */
+  address?: string | null;
+  /** Driver's license class name (optional) */
+  className?: string | null;
+  /** Branch name (optional) */
+  branchName?: string | null;
+  /** Applicant's message (optional) */
+  message?: string | null;
+  /** Admin dashboard URL for reviewing the lead */
+  adminDashboardUrl?: string;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Registration payment link email data
+ * Sent to the applicant after admin approves and provides a Stripe payment link
+ */
+export interface RegistrationPaymentLinkEmailData {
+  /** Applicant's first name */
+  firstName: string;
+  /** Stripe payment link URL */
+  paymentLinkUrl: string;
+  /** Driver's license class name (optional) */
+  className?: string | null;
+  /** Branch name (optional) */
+  branchName?: string | null;
+  /** Language for localized content */
+  language?: "de" | "en";
+}
+
+/**
+ * Registration lead rejection email data
+ * Sent to the applicant when admin rejects the registration
+ */
+export interface RegistrationLeadRejectionEmailData {
+  /** Applicant's first name */
+  firstName: string;
+  /** Rejection reason (optional) */
+  rejectionReason?: string | null;
+  /** Language for localized content */
+  language?: "de" | "en";
+}

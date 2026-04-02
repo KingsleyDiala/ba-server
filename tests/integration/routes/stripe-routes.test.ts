@@ -309,6 +309,10 @@ jest.unstable_mockModule("../../../src/controllers/stripe-controller.js", () => 
   deletePaymentMethodEndpoint: mockDeletePaymentMethodEndpoint,
   // Webhooks
   handleWebhook: mockHandleWebhook,
+  // Appointment Payment Status
+  getAppointmentPaymentStatus: jest.fn((req: any, res: any) =>
+    res.json({ success: true, data: { status: "unpaid" } })
+  ),
 }));
 
 // ============================================================

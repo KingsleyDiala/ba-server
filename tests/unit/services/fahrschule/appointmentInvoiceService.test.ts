@@ -34,6 +34,9 @@ jest.unstable_mockModule("../../../../src/prismaClient.js", () => ({
     invoiceAuditLog: {
       create: jest.fn(),
     },
+    companySettings: {
+      findFirst: jest.fn().mockResolvedValue({ prices_include_tax: false, default_tax_rate: 19 }),
+    },
     $transaction: jest.fn((callback: any) => callback({
       trainingInvoice: {
         findFirst: jest.fn().mockResolvedValue(null),
@@ -109,6 +112,7 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/reconciliation/
   },
 }));
 
+
 // Import modules after mocking
 const prisma = (await import("../../../../src/prismaClient.js")).default as any;
 const { sendInvoiceEmail } = (await import(
@@ -121,7 +125,6 @@ const { getInvoicePDFService } = (await import(
 const { createAppointmentInvoice, voidAppointmentInvoice } = await import(
   "../../../../src/services/db/fahrschule/appointmentInvoiceService.js"
 );
-
 describe("AppointmentInvoiceService", () => {
   beforeEach(() => {
     jest.clearAllMocks();

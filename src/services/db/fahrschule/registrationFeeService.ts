@@ -8,6 +8,7 @@
 import prisma from "../../../prismaClient.js";
 import { CreditTransaction, Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
+import { calculateTax, getTaxConfig } from "@/utils/tax-utils.js";
 
 /**
  * Result of auto-booking registration fees
@@ -257,6 +258,9 @@ export async function refundAutoBookedFee(
     throw new Error("Can only refund deduction transactions");
   }
 
+  // Get tax configuration before transaction
+  const taxConfig = await getTaxConfig();
+
   return prisma.$transaction(async tx => {
     // Create refund transaction
     const refundTransaction = await tx.creditTransaction.create({
@@ -284,8 +288,13 @@ export async function refundAutoBookedFee(
         : null;
       const taxRate = priceListItem?.tax_rate?.rate
         ? new Decimal(priceListItem.tax_rate.rate.toString())
-        : new Decimal("0.19");
-      const grossAmount = originalTransaction.amount.add(originalTransaction.amount.mul(taxRate));
+        : taxConfig.defaultTaxRate;
+      const taxResult = calculateTax(
+        originalTransaction.amount,
+        taxRate,
+        taxConfig.pricesIncludeTax
+      );
+      const grossAmount = taxResult.grossAmount;
 
       await tx.student.update({
         where: { id: originalTransaction.student_id },

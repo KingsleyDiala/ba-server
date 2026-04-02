@@ -10,11 +10,7 @@ import { CreditTransaction, TrainingInvoice, Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 import { v4 as uuidv4 } from "uuid";
 import { syncStudentFinancials } from "./reconciliation/index.js";
-
-/**
- * Default tax rate for Germany (19% MwSt)
- */
-const DEFAULT_TAX_RATE = new Decimal(0.19);
+import { calculateTax, getTaxConfig } from "@/utils/tax-utils.js";
 
 /**
  * Default payment terms in days
@@ -121,6 +117,10 @@ async function executeCreateRegistrationInvoice(
   totalAmount: Decimal,
   client: Prisma.TransactionClient
 ): Promise<CreateRegistrationInvoiceResult> {
+  // Get tax configuration
+  const taxConfig = await getTaxConfig();
+  const { pricesIncludeTax, defaultTaxRate } = taxConfig;
+
   // Get student information for the invoice
   const student = await client.student.findUnique({
     where: { id: studentId },
@@ -145,11 +145,12 @@ async function executeCreateRegistrationInvoice(
   // Generate invoice number
   const invoiceNumber = await generateInvoiceNumber("RE", client);
 
-  // Calculate tax and totals
-  const taxRate = DEFAULT_TAX_RATE;
-  const subtotal = totalAmount;
-  const taxAmount = subtotal.mul(taxRate);
-  const total = subtotal.add(taxAmount);
+  // Calculate tax and totals using tax utility
+  const taxRate = defaultTaxRate;
+  const taxResult = calculateTax(totalAmount, taxRate, pricesIncludeTax);
+  const subtotal = taxResult.netAmount;
+  const taxAmount = taxResult.taxAmount;
+  const total = taxResult.grossAmount;
 
   // Set dates
   const issueDate = new Date();
@@ -187,8 +188,7 @@ async function executeCreateRegistrationInvoice(
 
   for (const transaction of transactions) {
     const unitPrice = transaction.amount;
-    const lineTotal = unitPrice;
-    const lineTax = lineTotal.mul(taxRate);
+    const lineItemTax = calculateTax(unitPrice, taxRate, pricesIncludeTax);
 
     const lineItemId = uuidv4();
 
@@ -200,8 +200,8 @@ async function executeCreateRegistrationInvoice(
         quantity: 1,
         unit_price: unitPrice,
         tax_rate: taxRate,
-        line_total: lineTotal,
-        line_tax: lineTax,
+        line_total: lineItemTax.netAmount,
+        line_tax: lineItemTax.taxAmount,
         price_list_item_id: transaction.price_list_item_id,
         category: "ALL",
       },
@@ -213,8 +213,8 @@ async function executeCreateRegistrationInvoice(
       quantity: 1,
       unitPrice,
       taxRate,
-      lineTotal,
-      lineTax,
+      lineTotal: lineItemTax.netAmount,
+      lineTax: lineItemTax.taxAmount,
     });
 
     // Link the transaction to the invoice

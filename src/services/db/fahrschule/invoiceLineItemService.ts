@@ -4,6 +4,7 @@ import { NotFoundError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
 import prisma from "../../../prismaClient.js";
 import { CoverageCategory, Prisma } from "@prisma/client";
+import { calculateTax, getTaxConfig } from "@/utils/tax-utils.js";
 
 /**
  * Invoice Line Item Service
@@ -43,6 +44,9 @@ async function getInvoiceLineItemService(id: string) {
  * ATOMIC: Line item creation and total recalculation happen in a single transaction
  */
 async function createInvoiceLineItemService(data: InvoiceLineItemCreateInput) {
+  // Get tax configuration before transaction
+  const taxConfig = await getTaxConfig();
+
   return prisma.$transaction(async tx => {
     const invoice = await tx.trainingInvoice.findUnique({
       where: { id: data.invoice_id },
@@ -52,11 +56,11 @@ async function createInvoiceLineItemService(data: InvoiceLineItemCreateInput) {
     }
 
     const unitPrice = new Decimal(data.unit_price);
-    const taxRate = data.tax_rate ? new Decimal(data.tax_rate) : new Decimal(0.19);
+    const taxRate = data.tax_rate ? new Decimal(data.tax_rate) : taxConfig.defaultTaxRate;
     const quantity = data.quantity || 1;
 
     const lineTotal = unitPrice.times(quantity);
-    const lineTax = lineTotal.times(taxRate);
+    const taxResult = calculateTax(lineTotal, taxRate, taxConfig.pricesIncludeTax);
 
     const lineItem = await tx.invoice_line_items.create({
       data: {
@@ -66,8 +70,8 @@ async function createInvoiceLineItemService(data: InvoiceLineItemCreateInput) {
         quantity,
         unit_price: unitPrice,
         tax_rate: taxRate,
-        line_total: lineTotal,
-        line_tax: lineTax,
+        line_total: taxResult.netAmount,
+        line_tax: taxResult.taxAmount,
         category: data.category || "ALL",
         ...(data.appointment_id && { appointment_id: data.appointment_id }),
         ...(data.class_id && { class_id: data.class_id }),
@@ -85,6 +89,9 @@ async function createInvoiceLineItemService(data: InvoiceLineItemCreateInput) {
  * ATOMIC: Line item update and total recalculation happen in a single transaction
  */
 async function updateInvoiceLineItemService(id: string, data: InvoiceLineItemUpdateInput) {
+  // Get tax configuration before transaction
+  const taxConfig = await getTaxConfig();
+
   return prisma.$transaction(async tx => {
     const existing = await tx.invoice_line_items.findUnique({ where: { id } });
     if (!existing) {
@@ -97,7 +104,7 @@ async function updateInvoiceLineItemService(id: string, data: InvoiceLineItemUpd
     const quantity = data.quantity !== undefined ? data.quantity : existing.quantity;
 
     const lineTotal = unitPrice.times(quantity);
-    const lineTax = lineTotal.times(taxRate);
+    const taxResult = calculateTax(lineTotal, taxRate, taxConfig.pricesIncludeTax);
 
     const lineItem = await tx.invoice_line_items.update({
       where: { id },
@@ -107,8 +114,8 @@ async function updateInvoiceLineItemService(id: string, data: InvoiceLineItemUpd
         ...(data.unit_price !== undefined && { unit_price: unitPrice }),
         ...(data.tax_rate !== undefined && { tax_rate: taxRate }),
         ...(data.category !== undefined && { category: data.category }),
-        line_total: lineTotal,
-        line_tax: lineTax,
+        line_total: taxResult.netAmount,
+        line_tax: taxResult.taxAmount,
       },
       include: invoiceLineItemInclude,
     });

@@ -161,6 +161,7 @@ function createCompanySettingsValidationSchemas(language: string = "en") {
     two_factor_enforcement: z.enum(["OPTIONAL", "REQUIRED_ALL"]).optional().nullable(),
 
     // Invoice Configuration
+    prices_include_tax: z.boolean().optional().nullable(),
     default_tax_rate: z.number().min(0).max(100).optional().nullable(),
     invoice_payment_terms_days: z.number().int().min(0).max(365).optional().nullable(),
     invoice_footer_text: optionalString(2000),

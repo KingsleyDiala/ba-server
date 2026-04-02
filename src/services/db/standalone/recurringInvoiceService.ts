@@ -188,7 +188,7 @@ export async function getAllRecurringSchedulesService(filters: RecurringSchedule
     data: schedules.map(schedule => {
       const totalAmount = schedule.line_items.reduce((sum, item) => {
         const lineTotal = Number(item.quantity) * Number(item.unit_price);
-        const tax = lineTotal * Number(item.tax_rate || 0);
+        const tax = lineTotal * Number(item.tax_rate ?? 0.19);
         return sum + lineTotal + tax;
       }, 0);
 
@@ -293,7 +293,7 @@ export async function createRecurringScheduleService(
           description: item.description,
           quantity: new Decimal(item.quantity),
           unit_price: new Decimal(item.unit_price),
-          tax_rate: new Decimal(item.tax_rate || 0),
+          tax_rate: new Decimal(item.tax_rate ?? 0.19),
           sort_order: index,
         })),
       },
@@ -360,7 +360,7 @@ export async function updateRecurringScheduleService(
           description: item.description,
           quantity: new Decimal(item.quantity),
           unit_price: new Decimal(item.unit_price),
-          tax_rate: new Decimal(item.tax_rate || 0),
+          tax_rate: new Decimal(item.tax_rate ?? 0.19),
           sort_order: index,
         })),
       });
@@ -559,7 +559,7 @@ export async function generateInvoiceFromScheduleService(
   // Calculate totals
   const lineItemsData = schedule.line_items.map((item, index) => {
     const lineTotal = Number(item.quantity) * Number(item.unit_price);
-    const lineTax = lineTotal * Number(item.tax_rate || 0);
+    const lineTax = lineTotal * Number(item.tax_rate ?? 0.19);
     return {
       product_id: item.product_id,
       description: item.description,

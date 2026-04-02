@@ -26,7 +26,14 @@ jest.unstable_mockModule("../../../../src/services/db/fahrschule/branches.js", (
   getBranch: jest.fn() as jest.Mock<any>,
   createBranch: jest.fn() as jest.Mock<any>,
   updateBranch: jest.fn() as jest.Mock<any>,
-  deleteBranches: jest.fn() as jest.Mock<any>,
+  deleteBranch: jest.fn() as jest.Mock<any>,
+  checkBranchDependencies: jest.fn() as jest.Mock<any>,
+}));
+
+// Mock geocode utility
+jest.unstable_mockModule("../../../../src/utils/geocode.js", () => ({
+  __esModule: true,
+  geocodeAddress: jest.fn() as jest.Mock<any>,
 }));
 
 // Mock response translation helper
@@ -36,6 +43,7 @@ jest.unstable_mockModule("../../../../src/utils/response-translation-helper.js",
   createResponseMessages: jest.fn().mockReturnValue({
     general: {
       recordsDeleted: () => "Datensätze gelöscht",
+      dataDeleted: () => "Daten gelöscht",
     },
   }),
 }));
@@ -104,12 +112,8 @@ describe("Branch Controller", () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    branchService = await import(
-      "../../../../src/services/db/fahrschule/branches.js"
-    );
-    controller = await import(
-      "../../../../src/controllers/fahrschule/branchController.js"
-    );
+    branchService = await import("../../../../src/services/db/fahrschule/branches.js");
+    controller = await import("../../../../src/controllers/fahrschule/branchController.js");
   });
 
   // ==========================================================================
@@ -312,46 +316,70 @@ describe("Branch Controller", () => {
   // ==========================================================================
 
   describe("deleteBranch", () => {
-    it("should delete branches and return success message", async () => {
+    it("should delete a branch and return success message", async () => {
       const { req, res, next } = createMockReqRes({
-        body: { id: ["branch-1", "branch-2"] },
+        params: { id: "branch-1" },
       });
 
-      (branchService.deleteBranches as jest.Mock).mockResolvedValue({ count: 2 });
+      (branchService.deleteBranch as jest.Mock).mockResolvedValue(undefined);
 
       await controller.deleteBranch(req, res, next);
 
-      expect(branchService.deleteBranches).toHaveBeenCalledWith(["branch-1", "branch-2"]);
+      expect(branchService.deleteBranch).toHaveBeenCalledWith("branch-1");
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
-        deleted: { count: 2 },
-        message: "Datensätze gelöscht",
-        records: ["branch-1", "branch-2"],
+        message: "Daten gelöscht",
       });
-    });
-
-    it("should delete single branch", async () => {
-      const { req, res, next } = createMockReqRes({
-        body: { id: ["branch-1"] },
-      });
-
-      (branchService.deleteBranches as jest.Mock).mockResolvedValue({ count: 1 });
-
-      await controller.deleteBranch(req, res, next);
-
-      expect(branchService.deleteBranches).toHaveBeenCalledWith(["branch-1"]);
-      expect(res.status).toHaveBeenCalledWith(200);
     });
 
     it("should call next with error when service throws", async () => {
       const { req, res, next } = createMockReqRes({
-        body: { id: ["branch-1"] },
+        params: { id: "branch-1" },
       });
       const error = new Error("Database error");
 
-      (branchService.deleteBranches as jest.Mock).mockRejectedValue(error);
+      (branchService.deleteBranch as jest.Mock).mockRejectedValue(error);
 
       await controller.deleteBranch(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+  });
+
+  // ==========================================================================
+  // GET /branches/:id/dependencies
+  // ==========================================================================
+
+  describe("getBranchDependencies", () => {
+    it("should return branch dependencies with 200 status", async () => {
+      const { req, res, next } = createMockReqRes({
+        params: { id: "branch-1" },
+      });
+      const mockDependencies = {
+        instructors: 2,
+        students: 5,
+        vehicles: 1,
+        canDelete: false,
+      };
+
+      (branchService.checkBranchDependencies as jest.Mock).mockResolvedValue(mockDependencies);
+
+      await controller.getBranchDependencies(req, res, next);
+
+      expect(branchService.checkBranchDependencies).toHaveBeenCalledWith("branch-1");
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({ data: mockDependencies });
+    });
+
+    it("should call next with error when service throws", async () => {
+      const { req, res, next } = createMockReqRes({
+        params: { id: "non-existent" },
+      });
+      const error = new Error("Branch not found");
+
+      (branchService.checkBranchDependencies as jest.Mock).mockRejectedValue(error);
+
+      await controller.getBranchDependencies(req, res, next);
 
       expect(next).toHaveBeenCalledWith(error);
     });

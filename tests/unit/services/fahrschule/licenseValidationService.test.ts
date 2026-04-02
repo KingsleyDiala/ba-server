@@ -278,6 +278,7 @@ describe("validatePrerequisites", () => {
 
   it("should check minimum holding period for prerequisite", async () => {
     const sixMonthsAgo = new Date();
+    sixMonthsAgo.setDate(1); // Avoid day-of-month overflow when subtracting months
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
     prisma.licensePrerequisite.findMany.mockResolvedValue([
@@ -503,6 +504,7 @@ describe("calculateCreditReductions", () => {
 
   it("should not apply credit if holding period not met", async () => {
     const threeMonthsAgo = new Date();
+    threeMonthsAgo.setDate(1); // Avoid day-of-month overflow when subtracting months
     threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
 
     prisma.trainingHours.findMany.mockResolvedValue([
@@ -1604,6 +1606,7 @@ describe("Prerequisite Holding Period Edge Cases", () => {
 
   it("should satisfy holding period when exactly at minimum months", async () => {
     const exactlyTwoYearsAgo = new Date();
+    exactlyTwoYearsAgo.setDate(1); // Avoid day-of-month overflow when subtracting months
     exactlyTwoYearsAgo.setMonth(exactlyTwoYearsAgo.getMonth() - 24);
 
     prisma.licensePrerequisite.findMany.mockResolvedValue([
@@ -1640,6 +1643,7 @@ describe("Prerequisite Holding Period Edge Cases", () => {
 
   it("should fail holding period when one month short", async () => {
     const twentyThreeMonthsAgo = new Date();
+    twentyThreeMonthsAgo.setDate(1); // Avoid day-of-month overflow when subtracting months
     twentyThreeMonthsAgo.setMonth(twentyThreeMonthsAgo.getMonth() - 23);
 
     prisma.licensePrerequisite.findMany.mockResolvedValue([

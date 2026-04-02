@@ -11,6 +11,7 @@ import { seedDataRetentionConfigs } from "./data-retention.js";
 import { seedDocumentTemplates } from "./document-templates.js";
 import { seedClassInclusions } from "./class-inclusions.js";
 import { seedAdkCurriculum } from "./adk-curriculum.js";
+import { seedWebsiteContent } from "../../prisma/seeds/website-content-seed.js";
 
 // Initialize Prisma Client
 const prisma = new PrismaClient();
@@ -58,6 +59,9 @@ export async function runAllSeeds() {
     console.log("\n11. Seeding ADK curriculum topics (§5 FahrschAusbO)...");
     await seedAdkCurriculum();
 
+    console.log("\n12. Seeding website CMS content...");
+    await seedWebsiteContent();
+
     console.log("\n==========================================");
     console.log("All seeds completed successfully!");
     console.log("==========================================");
@@ -93,6 +97,11 @@ async function printSummary() {
       prisma.documentTemplate.count({ where: { deleted_at: null } }),
       prisma.classInclusion.count(),
       prisma.adkCurriculumTopic.count({ where: { deleted_at: null } }),
+      prisma.websiteContentBlock.count({ where: { deleted_at: null } }),
+      prisma.websiteFaq.count({ where: { deleted_at: null } }),
+      prisma.websiteTestimonial.count({ where: { deleted_at: null } }),
+      prisma.websiteLegalPage.count({ where: { deleted_at: null } }),
+      prisma.websiteSettings.count(),
     ]);
 
     const [
@@ -107,6 +116,11 @@ async function printSummary() {
       documentTemplates,
       classInclusions,
       adkTopics,
+      contentBlocks,
+      faqs,
+      testimonials,
+      legalPages,
+      websiteSettings,
     ] = counts;
 
     console.log(`Tax Rates: ${taxRates}`);
@@ -120,6 +134,11 @@ async function printSummary() {
     console.log(`Document Templates: ${documentTemplates}`);
     console.log(`Class Inclusions (§6 FeV): ${classInclusions}`);
     console.log(`ADK Curriculum Topics (§5 FahrschAusbO): ${adkTopics}`);
+    console.log(`Website Content Blocks: ${contentBlocks}`);
+    console.log(`Website FAQs: ${faqs}`);
+    console.log(`Website Testimonials: ${testimonials}`);
+    console.log(`Website Legal Pages: ${legalPages}`);
+    console.log(`Website Settings: ${websiteSettings}`);
 
     console.log("-------------------");
   } catch (error) {

@@ -65,6 +65,7 @@ import lessonOfferRoutes from "@/routes/fahrschule/lessonOfferRoutes.js";
 import studentLessonsRoutes from "@/routes/fahrschule/studentLessonsRoutes.js";
 import lessonRatingRoutes from "@/routes/fahrschule/lessonRatingRoutes.js";
 import companySettingsRoutes from "@/routes/fahrschule/companySettingsRoutes.js";
+import websiteRoutes from "@/routes/fahrschule/website-routes.js";
 import calendarRoutes from "@/routes/fahrschule/calendarRoutes.js";
 import analyticsRoutes from "@/routes/fahrschule/analyticsRoutes.js";
 import paymentCollectionRoutes from "@/routes/fahrschule/paymentCollectionRoutes.js";
@@ -243,6 +244,7 @@ export function createServer() {
   app.use("/api/v1/fahrschule/students/:studentId/lessons", customLimiter, studentLessonsRoutes);
   app.use("/api/v1/fahrschule/ratings", customLimiter, lessonRatingRoutes);
   app.use("/api/v1/fahrschule/company-settings", customLimiter, companySettingsRoutes);
+  app.use("/api/v1/website", customLimiter, websiteRoutes);
   app.use("/api/v1/fahrschule/calendar", customLimiter, calendarRoutes);
   app.use("/api/v1/fahrschule/analytics", customLimiter, analyticsRoutes);
   app.use("/api/v1/fahrschule/payment-collection", customLimiter, paymentCollectionRoutes);

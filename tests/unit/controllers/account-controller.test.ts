@@ -70,6 +70,9 @@ jest.unstable_mockModule("../../../src/services/db/auth/account-service.js", () 
   resendVerificationTokenService: jest.fn(),
   getAccountByVerificationTokenService: jest.fn(),
   getAccountBySetupTokenService: jest.fn(),
+  // Password reset code flow (mobile)
+  generatePasswordResetCodeService: jest.fn(),
+  verifyPasswordResetCodeService: jest.fn(),
 }));
 
 // Mock student email service

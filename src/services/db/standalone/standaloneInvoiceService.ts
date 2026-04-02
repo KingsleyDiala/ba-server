@@ -11,6 +11,8 @@ import { logger } from "@/utils/logger.js";
 import { env } from "@/config/env.js";
 import { generateAndUploadStandaloneInvoicePDF } from "./standaloneInvoicePDFService.js";
 import { createStripePaymentLink } from "./standalonePaymentService.js";
+import { calculateTax, DEFAULT_TAX_RATE } from "@/utils/tax-utils.js";
+import { Decimal } from "@prisma/client/runtime/library";
 
 // ============================================================
 // Types
@@ -156,42 +158,50 @@ async function generateInvoiceNumberComponents(
 }
 
 /**
- * Calculate line item totals
+ * Calculate line item totals using the tax utility.
+ * Standalone invoices are B2B, so prices EXCLUDE tax (additive model).
  */
 function calculateLineItemTotals(item: CreateInvoiceLineItemInput) {
   const baseAmount = item.quantity * item.unit_price;
   const discountAmount = item.discount_percent ? baseAmount * (item.discount_percent / 100) : 0;
   const lineTotal = baseAmount - discountAmount;
-  const taxRate = item.tax_rate ?? 0.19;
-  const lineTax = lineTotal * taxRate;
+
+  const taxRate =
+    item.tax_rate !== undefined && item.tax_rate !== null
+      ? new Decimal(item.tax_rate)
+      : DEFAULT_TAX_RATE;
+
+  // B2B: prices exclude tax (additive), lineTotal is the net amount
+  const taxResult = calculateTax(new Decimal(lineTotal), taxRate, false);
 
   return {
     line_total: lineTotal,
-    line_tax: lineTax,
+    line_tax: Number(taxResult.taxAmount),
     discount_amount: discountAmount,
   };
 }
 
 /**
- * Calculate invoice totals from line items
+ * Calculate invoice totals from line items.
+ * Uses Decimal arithmetic for precision, returns numbers for Prisma compatibility.
  */
 function calculateInvoiceTotals(lineItems: CreateInvoiceLineItemInput[]) {
-  let subtotal = 0;
-  let totalTax = 0;
+  let subtotal = new Decimal(0);
+  let totalTax = new Decimal(0);
 
   for (const item of lineItems) {
     const { line_total, line_tax } = calculateLineItemTotals(item);
-    subtotal += line_total;
-    totalTax += line_tax;
+    subtotal = subtotal.plus(line_total);
+    totalTax = totalTax.plus(line_tax);
   }
 
-  const totalAmount = subtotal + totalTax;
+  const totalAmount = subtotal.plus(totalTax);
 
   return {
-    subtotal,
-    tax_amount: totalTax,
-    total_amount: totalAmount,
-    balance_due: totalAmount,
+    subtotal: Number(subtotal),
+    tax_amount: Number(totalTax),
+    total_amount: Number(totalAmount),
+    balance_due: Number(totalAmount),
   };
 }
 
@@ -383,7 +393,7 @@ export async function createInvoiceService(
           description: item.description,
           quantity: item.quantity,
           unit_price: item.unit_price,
-          tax_rate: item.tax_rate ?? 0.19,
+          tax_rate: item.tax_rate ?? Number(DEFAULT_TAX_RATE),
           line_total: itemTotals.line_total,
           line_tax: itemTotals.line_tax,
           discount_percent: item.discount_percent,
@@ -518,7 +528,7 @@ export async function updateInvoiceService(
             description: item.description,
             quantity: item.quantity,
             unit_price: item.unit_price,
-            tax_rate: item.tax_rate ?? 0.19,
+            tax_rate: item.tax_rate ?? Number(DEFAULT_TAX_RATE),
             line_total: itemTotals.line_total,
             line_tax: itemTotals.line_tax,
             discount_percent: item.discount_percent,

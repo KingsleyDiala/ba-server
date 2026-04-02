@@ -40,6 +40,8 @@ import {
   // Payment Links
   createPayNowLinkEndpoint,
   getCheckoutSessionEndpoint,
+  // Appointment Payment Status
+  getAppointmentPaymentStatus,
   // Student Payments
   getPayableInvoicesEndpoint,
   getStudentPaymentMethodsEndpoint,
@@ -281,6 +283,17 @@ router.get(
   authenticateAccount,
   requireStripeEnabled,
   getCheckoutSessionEndpoint
+);
+
+// ============================================================
+// Appointment Payment Status Routes
+// ============================================================
+
+// GET /api/stripe/appointments/:appointmentId/payment-status - Check if appointment has been paid
+router.get(
+  "/appointments/:appointmentId/payment-status",
+  authenticateAccount,
+  getAppointmentPaymentStatus
 );
 
 // ============================================================

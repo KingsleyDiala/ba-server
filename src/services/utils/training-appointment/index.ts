@@ -25,6 +25,7 @@ import {
 } from "@/services/db/fahrschule/reconciliation/index.js";
 import { BadRequestError } from "@/middleware/appError.js";
 import { serviceMessages } from "@/utils/service-translation-helper.js";
+import { DEFAULT_TAX_RATE } from "@/utils/tax-utils.js";
 
 // Calculate overlap in minutes between two intervals
 export function calculateOverlapMinutes(startA: Date, endA: Date, startB: Date, endB: Date) {
@@ -216,7 +217,7 @@ export async function createAppointmentCreditNote(
           description: `Gutschrift - ${reason}`,
           quantity: 1,
           unit_price: refundAmount.negated(), // Negative amount for credit note
-          tax_rate: new Prisma.Decimal(0.19),
+          tax_rate: DEFAULT_TAX_RATE,
         },
       ],
     });

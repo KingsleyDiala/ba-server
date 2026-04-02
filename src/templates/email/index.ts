@@ -54,6 +54,28 @@ export {
   accountDeletionResolvedEmailPlainText,
 } from "./account-deletion-resolved.js";
 
+// Template functions - Website Contact & Registration
+export {
+  contactFormNotificationEmail,
+  contactFormNotificationEmailPlainText,
+} from "./contact-form-notification.js";
+export {
+  registrationLeadConfirmationEmail,
+  registrationLeadConfirmationEmailPlainText,
+} from "./registration-lead-confirmation.js";
+export {
+  registrationLeadAdminNotificationEmail,
+  registrationLeadAdminNotificationEmailPlainText,
+} from "./registration-lead-admin-notification.js";
+export {
+  registrationPaymentLinkEmail,
+  registrationPaymentLinkEmailPlainText,
+} from "./registration-payment-link.js";
+export {
+  registrationLeadRejectionEmail,
+  registrationLeadRejectionEmailPlainText,
+} from "./registration-lead-rejection.js";
+
 // Template functions - Standalone Invoicing
 export {
   standaloneInvoiceEmail,
@@ -109,4 +131,10 @@ export type {
   // Account Deletion types
   AccountDeletionRequestEmailData,
   AccountDeletionResolvedEmailData,
+  // Website Contact & Registration types
+  ContactFormNotificationEmailData,
+  RegistrationLeadConfirmationEmailData,
+  RegistrationLeadAdminNotificationEmailData,
+  RegistrationPaymentLinkEmailData,
+  RegistrationLeadRejectionEmailData,
 } from "./types.js";
