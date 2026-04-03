@@ -253,21 +253,28 @@ export const reorderCarouselSlidesSchema = z.object({
 // Website Settings Validators
 // ============================================================
 
-export const updateWebsiteSettingsSchema = z.object({
-  whatsapp_number: z.string().max(20).nullable().optional(),
-  whatsapp_message: z.string().max(500).nullable().optional(),
-  whatsapp_enabled: z.boolean().optional(),
-  ga4_measurement_id: z.string().max(20).nullable().optional(),
-  default_contact_email: z.string().email().max(100).nullable().optional(),
-  default_contact_phone: z.string().max(20).nullable().optional(),
-  meta_title_suffix: z.string().max(100).nullable().optional(),
-  registration_phone: z.string().max(20).nullable().optional(),
-  registration_email: z.string().email().max(100).nullable().optional(),
-  billing_phone: z.string().max(20).nullable().optional(),
-  billing_email: z.string().email().max(100).nullable().optional(),
-  general_phone: z.string().max(20).nullable().optional(),
-  general_email: z.string().email().max(100).nullable().optional(),
-  office_hours_weekday: z.string().max(200).nullable().optional(),
-  office_hours_saturday: z.string().max(100).nullable().optional(),
-  office_hours_sunday: z.string().max(100).nullable().optional(),
-});
+const optionalSettingsString = (max: number) =>
+  z.string().max(max).nullable().optional().or(z.literal(""));
+const optionalSettingsEmail = (max: number) =>
+  z.string().email().max(max).nullable().optional().or(z.literal(""));
+
+export const updateWebsiteSettingsSchema = z
+  .object({
+    whatsapp_number: optionalSettingsString(20),
+    whatsapp_message: optionalSettingsString(500),
+    whatsapp_enabled: z.boolean().optional(),
+    ga4_measurement_id: optionalSettingsString(20),
+    default_contact_email: optionalSettingsEmail(100),
+    default_contact_phone: optionalSettingsString(20),
+    meta_title_suffix: optionalSettingsString(100),
+    registration_phone: optionalSettingsString(20),
+    registration_email: optionalSettingsEmail(100),
+    billing_phone: optionalSettingsString(20),
+    billing_email: optionalSettingsEmail(100),
+    general_phone: optionalSettingsString(20),
+    general_email: optionalSettingsEmail(100),
+    office_hours_weekday: optionalSettingsString(200),
+    office_hours_saturday: optionalSettingsString(100),
+    office_hours_sunday: optionalSettingsString(100),
+  })
+  .passthrough();
